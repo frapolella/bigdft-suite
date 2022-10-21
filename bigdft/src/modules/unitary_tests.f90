@@ -865,7 +865,7 @@ module unitary_tests
        use sparsematrix_base, only : sparse_matrix, matrices, DENSE_PARALLEL, ONESIDED_FULL
        use sparsematrix, only : compress_matrix_distributed_wrapper, gather_matrix_from_taskgroups_inplace
        use transposed_operations, only: calculate_overlap_transposed
-       use locregs, only: lr_check_overlap => check_overlap
+       use locregs, lr_check_overlap => check_overlap
        use locreg_operations, only: Lpsi_to_global2
        use module_bigdft_mpi
        use module_bigdft_errors
@@ -1060,7 +1060,7 @@ module unitary_tests
                !!    write(6000+iproc,'(a,2i8,es16.7)') 'i, mod(i-1,nvctr)+1, val', i, mod(i-1,smat%nvctr)+1, mat%matrix_compr(i)
                !!end do
                ! Alternative calculation of the overlap matrix
-               gdim=lzd%glr%wfd%nvctr_c+7*lzd%glr%wfd%nvctr_f
+               gdim = array_dim(lzd%glr)
                psiig = f_malloc(gdim,id='psiig')
                psijg = f_malloc(gdim,id='psijg')
                matp = f_malloc((/smat%nfvctr,smat%nfvctrp/),id='matp')
@@ -1083,7 +1083,7 @@ module unitary_tests
                        !if (iispin/=ispin) cycle
                        niorb=niorb+1
                        ilr=orbs%inwhichlocreg(iiorb)
-                       ldim=lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+                       ldim=array_dim(lzd%llr(ilr))
                        psii = f_malloc(ldim,id='psii')
                        do i=1,ldim
                           call test_value_locreg(1,iiorb,1,i,psival)
@@ -1108,14 +1108,13 @@ module unitary_tests
                                matp(jjjorb,niorb)=0.d0
                                cycle
                            end if
-                           ldim=lzd%llr(jlr)%wfd%nvctr_c+7*lzd%llr(jlr)%wfd%nvctr_f
+                           ldim=array_dim(lzd%llr(jlr))
                            psij = f_malloc(ldim,id='psij')
                            do i=1,ldim
                               call test_value_locreg(1,jjorb,1,i,psival)
                               psij(i)=psival
                            end do
                            call f_zero(psijg)
-                           !!write(4200+iproc,'(a,2i8,l4)') 'iproc, jlr, associated(lzd%llr(jlr)%wfd%keygloc)', iproc, jlr, associated(lzd%llr(jlr)%wfd%keygloc)
                            call Lpsi_to_global2(ldim, gdim, orbs%norb, 1, lzd%glr, &
                                                 lzd%llr(jlr), psij, psijg)
                            matp(jjjorb,niorb)=ddot(gdim, psiig, 1, psijg, 1)
@@ -1207,6 +1206,7 @@ module unitary_tests
        end function ind_orb
 
        function nvctr_orb(iorb)
+         use locregs
          implicit none
          integer, intent(in) :: iorb
          integer :: nvctr_orb
@@ -1214,34 +1214,9 @@ module unitary_tests
          integer :: jlr
 
          jlr = orbs%inwhichlocreg(iorb+orbs%isorb)
-         nvctr_orb=(Lzd%Llr(jlr)%wfd%nvctr_c+7*Lzd%Llr(jlr)%wfd%nvctr_f)
+         nvctr_orb=array_dim(Lzd%Llr(jlr))
 
        end function nvctr_orb
-
-       function nvctr_c_orb(iorb)
-         implicit none
-         integer, intent(in) :: iorb
-         integer :: nvctr_c_orb
-         !local variables
-         integer :: jlr
-
-         jlr = orbs%inwhichlocreg(iorb+orbs%isorb)
-         nvctr_c_orb=Lzd%Llr(jlr)%wfd%nvctr_c
-
-       end function nvctr_c_orb
-
-       function nvctr_f_orb(iorb)
-         implicit none
-         integer, intent(in) :: iorb
-         integer :: nvctr_f_orb
-         !local variables
-         integer :: jlr
-
-         jlr = orbs%inwhichlocreg(iorb+orbs%isorb)
-         nvctr_f_orb=Lzd%Llr(jlr)%wfd%nvctr_f
-
-       end function nvctr_f_orb
-
 
        !> define a value for the wavefunction which is dependent of the indices
        subroutine test_value_locreg(ikpt,iorb,ispinor,icomp,val)

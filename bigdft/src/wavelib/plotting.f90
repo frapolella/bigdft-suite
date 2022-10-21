@@ -273,7 +273,7 @@ END SUBROUTINE read_density_cube_old
 subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
            unit0_, unitx_, unity_, unitz_)
   use module_precisions
-  use locregs, only: locreg_descriptors
+  use locregs
   use module_types, only: atoms_data
   use locreg_operations
   use IObox, only: dump_field
@@ -290,7 +290,7 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   type(atoms_data), intent(in) :: at
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
   integer,intent(in),optional :: unit0_, unitx_, unity_, unitz_
   !Local variables
   character(len=*), parameter :: subname='plot_wf'

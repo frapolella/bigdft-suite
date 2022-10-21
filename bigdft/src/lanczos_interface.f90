@@ -124,6 +124,7 @@ contains
 
   subroutine EP_inizializza(ha_actual)
     use module_bigdft_arrays
+    use locregs
     implicit none
     !Arguments
     type(lanczos_args), target :: ha_actual
@@ -138,7 +139,7 @@ contains
     !!   EP_dim_tot=(ha%Lzd%Glr%wfd%nvctr_c+7*ha%Lzd%Glr%wfd%nvctr_f)*ha%orbs%nspinor*ha%orbs%nkpts
     !! for the direct representation
 
-    EP_dim_tot=(ha%Lzd%Glr%wfd%nvctr_c+7*ha%Lzd%Glr%wfd%nvctr_f)*ha%orbs%nspinor*ha%orbs%norbp
+    EP_dim_tot=array_dim(ha%Lzd%Glr)*ha%orbs%nspinor*ha%orbs%norbp
 
     EP_dim_tot_touse=max(EP_dim_tot,1)
 
@@ -148,7 +149,7 @@ contains
 !!$       stop "array size inconsistency" 
 !!$    endif
 
-    if( (ha%Lzd%Glr%wfd%nvctr_c+7*ha%Lzd%Glr%wfd%nvctr_f) * ha%orbs%nkptsp  /= &
+    if( array_dim(ha%Lzd%Glr) * ha%orbs%nkptsp  /= &
          &   sum(ha%comms%nvctr_par(:, ha%orbs%iskpts+1:ha%orbs%iskpts+ ha%orbs%nkptsp   ))  ) then
        stop "array size inconsistency" 
     endif
@@ -502,6 +503,7 @@ contains
   subroutine EP_initialize_start()
     use communications, only: transpose_v
     use module_bigdft_arrays
+    use locregs
     !Local variables
     integer :: i
 
@@ -545,7 +547,7 @@ contains
     end if
 
     if( ha%nproc/=1) then
-       call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+       call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
             &   Qvect_tmp,wrk,recvbuf=Qvect)
     else
        do i=1, EP_dim_tot
@@ -846,6 +848,7 @@ contains
   subroutine EP_precondition(p,i, ene, gamma)
     !use module_base
     use communications, only: transpose_v, untranspose_v
+    use locregs
     use locreg_operations
     use at_domain, only: domain_geocode
     use module_bigdft_errors
@@ -890,10 +893,10 @@ contains
 
     if( ha%nproc > 1) then
        if(i>=0) then
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   Qvect(1:,i:), wrk,out_add=Qvect_tmp )  
        else
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   dumQvect(1:,-i:), wrk,out_add=Qvect_tmp )  
        endif
     else
@@ -981,7 +984,7 @@ contains
 
     if(p<0) then
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=dumQvect(1:,-p:))  
        else
           do k=1, EP_dim_tot
@@ -990,7 +993,7 @@ contains
        endif
     else
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=Qvect(1:,p:))  
        else
           do k=1, EP_dim_tot
@@ -1009,6 +1012,7 @@ contains
     use module_interfaces, only: FullHamiltonianApplication
     use gaussians, only: gaussian_basis
     use communications, only: transpose_v, untranspose_v
+    use locregs
     use locreg_operations, only: confpot_data
     use module_bigdft_arrays
     use wrapper_linalg
@@ -1023,10 +1027,10 @@ contains
 
     if( ha%nproc > 1) then
        if(i>=0) then
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   Qvect(1:,i:),wrk,out_add=Qvect_tmp )  
        else
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   dumQvect(1:,-i:),wrk,out_add=Qvect_tmp )  
        endif
     else
@@ -1063,7 +1067,7 @@ contains
 
     if(p<0) then
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=dumQvect(1:,-p:))  
        else
           do k=1, EP_dim_tot
@@ -1084,7 +1088,7 @@ contains
 
     else
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,Qvect(1:,p:))  
        else
           do k=1, EP_dim_tot
@@ -1112,6 +1116,7 @@ contains
     use communications, only: transpose_v, untranspose_v
     use locreg_operations, only: confpot_data
     use wrapper_linalg
+    use locregs
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1122,10 +1127,10 @@ contains
 
     if( ha%nproc > 1) then
        if(i>=0) then
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   Qvect(1:,i:),wrk,out_add=Qvect_tmp )  
        else
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   dumQvect(1:,-i:),wrk,out_add=Qvect_tmp )  
        endif
     else
@@ -1193,7 +1198,7 @@ contains
 
     if(p<0) then
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=dumQvect(1:,-p:))  
        else
           do k=1, EP_dim_tot
@@ -1202,7 +1207,7 @@ contains
        endif
     else
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=Qvect(1:,p:))  
        else
           do k=1, EP_dim_tot
@@ -1216,6 +1221,7 @@ contains
   subroutine EP_ApplySinv(p,i)
     use communications, only: transpose_v, untranspose_v
     use module_bigdft_arrays
+    use locregs
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1224,10 +1230,10 @@ contains
 
     if( ha%nproc > 1) then
        if(i>=0) then
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   Qvect(1:,i:),wrk,out_add=Qvect_tmp )  
        else
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   dumQvect(1:,-i:),wrk,out_add=Qvect_tmp )  
        endif
     else
@@ -1258,7 +1264,7 @@ contains
 
     if(p<0) then
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=dumQvect(1:,-p:))  
        else
           do k=1, EP_dim_tot
@@ -1267,7 +1273,7 @@ contains
        endif
     else
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=Qvect(1:,p:))  
        else
           do k=1, EP_dim_tot
@@ -1284,6 +1290,7 @@ contains
   subroutine EP_ApplyS(p,i)
     use communications, only: transpose_v, untranspose_v
     use module_bigdft_arrays
+    use locregs
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1292,10 +1299,10 @@ contains
 
     if( ha%nproc > 1) then
        if(i>=0) then
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   Qvect(1:,i:),wrk,out_add=Qvect_tmp )  
        else
-          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,ha%Lzd%Glr%wfd,ha%comms,&
+          call untranspose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%Lzd%Glr),ha%comms,&
                &   dumQvect(1:,-i:),wrk,out_add=Qvect_tmp )  
        endif
     else
@@ -1324,7 +1331,7 @@ contains
 
     if(p<0) then
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=dumQvect(1:,-p:))  
        else
           do k=1, EP_dim_tot
@@ -1333,7 +1340,7 @@ contains
        endif
     else
        if(  ha%nproc/=1) then
-          call transpose_v(ha%iproc,ha%nproc,ha%orbs,ha%lzd%glr%wfd,ha%comms,&
+          call transpose_v(ha%iproc,ha%nproc,ha%orbs,array_dim(ha%lzd%glr),ha%comms,&
                &   wrk,Qvect_tmp,recvbuf=Qvect(1:,p:))  
        else
           do k=1, EP_dim_tot
@@ -1697,7 +1704,7 @@ contains
 
     GPU%full_locham=.true.
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr,in%nspin,orbs,GPU)
        if (iproc == 0) write(*,*) 'GPU data allocated'
     end if
 
@@ -1853,7 +1860,7 @@ contains
     GPU%full_locham=.true.
 
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr,in%nspin,orbs,GPU)
        if (iproc == 0) write(*,*)&
             &   'GPU data allocated'
     end if
@@ -2093,7 +2100,7 @@ contains
 
     GPU%full_locham=.true.
     if (GPU%OCLconv) then
-       call allocate_data_OCL(Lzd%Glr%mesh,in%nspin,Lzd%Glr%wfd,orbs,GPU)
+       call allocate_data_OCL(Lzd%Glr,in%nspin,orbs,GPU)
        if (iproc == 0) write(*,*)&
             &   'GPU data allocated'
     end if

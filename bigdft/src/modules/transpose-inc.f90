@@ -1,6 +1,6 @@
   integer, intent(in) :: iproc,nproc
   type(orbitals_data), intent(in) :: orbs
-  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, intent(in) :: adim
   type(comms_cubic), intent(in) :: comms
   !local variables
   external :: switch_waves_v,psitransspi
@@ -13,8 +13,7 @@
 !!$  end if
 
   if (nproc > 1) then
-     call switch_waves_v(nproc,orbs,&
-          wfd%nvctr_c+7*wfd%nvctr_f,comms%nvctr_par(0,1),sendbuf,workbuf)
+     call switch_waves_v(nproc,orbs,adim,comms%nvctr_par(0,1),sendbuf,workbuf)
 
      call timing(iproc,'Un-TransSwitch','OF')
      call timing(iproc,'Un-TransComm  ','ON')
@@ -30,7 +29,7 @@
   else
      if(orbs%nspinor /= 1) then
         !for only one processor there is no need to transform this
-        call psitransspi(wfd%nvctr_c+7*wfd%nvctr_f,orbs,sendbuf,.true.)
+        call psitransspi(adim,orbs,sendbuf,.true.)
      end if
   end if
 

@@ -446,6 +446,7 @@ contains
 
   subroutine update_ket(k)
     use yaml_output, only: dump_progress_bar
+    use locregs
     implicit none
     type(ket), intent(inout) :: k
     !local variables
@@ -481,11 +482,11 @@ contains
     k%ispsi=1
     if (associated(k%ob%dd)) then
        do iorbq=1,k%iorbp-1
-          nvctr=k%ob%dd(iorbq)%lr%wfd%nvctr_c+7*k%ob%dd(iorbq)%lr%wfd%nvctr_f
+          nvctr=array_dim(k%ob%dd(iorbq)%lr)
           k%ispsi=k%ispsi+nvctr*k%nspinor
        end do
        k%lr=>k%ob%dd(k%iorbp)%lr
-       k%nphidim=(k%lr%wfd%nvctr_c+7*k%lr%wfd%nvctr_f)*k%nspinor
+       k%nphidim=array_dim(k%lr)*k%nspinor
        k%ket_dims(1)=k%lr%bit%mesh%ndim
        k%ket_dims(2)=int(k%nspinor,f_long)
     end if
@@ -527,6 +528,7 @@ contains
 
   function suborbital_(orb_ptr,lr,ispinor,ncplx) result(k)
     use module_bigdft_arrays
+    use locregs
     implicit none
     real(wp), dimension(:), intent(in), target :: orb_ptr !<coming from orbital_basis
     type(locreg_descriptors), intent(in) :: lr
@@ -537,7 +539,7 @@ contains
     integer :: istart,nvctr,ncomp
     ncomp=1
     if (present(ncplx)) ncomp=ncplx
-    nvctr=lr%wfd%nvctr_c+7*lr%wfd%nvctr_f
+    nvctr=array_dim(lr)
     istart=(ispinor-1)*nvctr
 
     k => f_subptr(orb_ptr,istart+1 .to. istart+nvctr*ncomp)
@@ -961,6 +963,7 @@ contains
     use communications, only: transpose_v
     use module_bigdft_mpi
     use module_bigdft_arrays
+    use locregs
     implicit none
     type(orbital_basis), intent(inout) :: ob
     real(wp), dimension(:), target, optional :: psi
@@ -995,7 +998,7 @@ contains
     work=f_malloc(wsize,id='work')
 
     call transpose_v(bigdft_mpi%iproc,bigdft_mpi%nproc,&
-         ob%orbs,ob%td%Glr%wfd,ob%td%comms,&
+         ob%orbs,array_dim(ob%td%Glr),ob%td%comms,&
          psi_data,work,psit_data) !optional
     
     call f_free(work)
@@ -1012,6 +1015,7 @@ contains
     use module_bigdft_arrays
     use module_bigdft_mpi
     use communications, only: untranspose_v
+    use locregs
     implicit none
     type(orbital_basis), intent(inout) :: ob
     !local variables
@@ -1025,7 +1029,7 @@ contains
     work=f_malloc(psisize,id='work')
 
     call untranspose_v(bigdft_mpi%iproc,bigdft_mpi%nproc,&
-         ob%orbs,ob%td%Glr%wfd,ob%td%comms,&
+         ob%orbs,array_dim(ob%td%Glr),ob%td%comms,&
          ob%phis_wvl_t,work,ob%phis_wvl) !optional
 
     call f_free(work)
@@ -1278,6 +1282,7 @@ contains
     use yaml_strings
     use module_bigdft_arrays
     use module_bigdft_mpi
+    use locregs
     implicit none
     type(orbital_basis), intent(in) :: ob
     type(ket) :: it
@@ -1427,8 +1432,7 @@ contains
           do iorb=isorb,ieorb
              if (ob%orbs%inwhichlocreg(iorb+ob%orbs%isorb) /= ilr) then
                 !increase ispsi to meet orbital index
-                ispsi=ispsi+(ob%dd(iorb)%lr%wfd%nvctr_c+&
-                     7*ob%dd(iorb)%lr%wfd%nvctr_f)*ob%orbs%nspinor
+                ispsi=ispsi+array_dim(ob%dd(iorb)%lr)*ob%orbs%nspinor
                 cycle
              end if
              increase=ket_next(it,ilr=it%ilr)
@@ -1437,8 +1441,7 @@ contains
                 return
              end if
              totreat(it%iorbp)=.false.
-             ispsi=ispsi+(ob%dd(iorb)%lr%wfd%nvctr_c+&
-                  7*ob%dd(iorb)%lr%wfd%nvctr_f)*ob%orbs%nspinor
+             ispsi=ispsi+array_dim(ob%dd(iorb)%lr)*ob%orbs%nspinor
           end do
           if (ket_next(it,ilr=it%ilr)) then
              call f_err_throw('Error for iterator, still valid at the end of the number of iterations, ilr='+ilr,&
@@ -1495,8 +1498,7 @@ contains
              do iorb=isorb,ieorb
                 if (ob%orbs%inwhichlocreg(iorb+ob%orbs%isorb) /= ilr) then
                    !increase ispsi to meet orbital index
-                   ispsi=ispsi+(ob%dd(iorb)%lr%wfd%nvctr_c+&
-                        7*ob%dd(iorb)%lr%wfd%nvctr_f)*nsp
+                   ispsi=ispsi+array_dim(ob%dd(iorb)%lr)*nsp
                    cycle
                 end if
                 increase=ket_next(it,ikpt=it%ikpt)
@@ -1506,8 +1508,7 @@ contains
                 end if
                 totreat(it%iorbp)=.false.
 
-                ispsi=ispsi+(ob%dd(iorb)%lr%wfd%nvctr_c+&
-                     7*ob%dd(iorb)%lr%wfd%nvctr_f)*nsp
+                ispsi=ispsi+array_dim(ob%dd(iorb)%lr)*nsp
              end do
 
           end do loop_lrk

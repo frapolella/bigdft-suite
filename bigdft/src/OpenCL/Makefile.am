@@ -6,22 +6,8 @@ if USE_OCL
 OCL_SOURCES = \
 	Stream.h Tool.h bench_lib.h \
 	OpenCL_wrappers.c         OpenCL_wrappers.h \
-	MagicFilter.c             MagicFilter.h \
-	MagicFilter_Generator.cpp MagicFilter_Generator.h \
-	Kinetic.c                 Kinetic.h \
-	Kinetic_Generator.cpp     Kinetic_Generator.h \
-	Kinetic_k.h \
-	Kinetic_k_Generator.cpp   Kinetic_k_Generator.h \
-	Wavelet.c                 Wavelet.h \
-	Wavelet_Generator.cpp     Wavelet_Generator.h \
-	Uncompress.c \
 	Initialize.c              Initialize.h \
 	Profiling.c \
-	Hamiltonian.c \
-	Reduction.c               Reduction.h \
-	Reduction_Generator.cpp   Reduction_Generator.h \
-	Preconditioner.c \
-	Density.c \
 	dsfft.c \
 	fft_generator_noshared.cpp \
 	fft_noshared.c \
@@ -44,7 +30,7 @@ EXTRA_PROGRAMS = conv_check \
 	stream_check
 
 AM_FCFLAGS = -I$(top_builddir)/includes @MPI_INCLUDE@ @LIBABINIT_INCLUDE@ -I. -I$(srcdir)
-AM_CPPFLAGS = -I@OCL_INCLUDE_PATH@
+AM_CPPFLAGS = -I@OCL_INCLUDE_PATH@ @LIB_LIBORBS_CFLAGS@
 AM_CFLAGS = -Wall -Wno-deprecated-declarations
 AM_CXXFLAGS = -Wall -Wno-deprecated-declarations
 AM_LDFLAGS = -L$(top_builddir)/src

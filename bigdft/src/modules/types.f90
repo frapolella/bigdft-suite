@@ -16,6 +16,7 @@ module module_types
   use module_xc, only : xc_info
   use gaussians, only: gaussian_basis
   use Poisson_Solver, only: coulomb_operator
+  use compression
   use locregs
   use psp_projectors_base
   use module_atoms, only: atoms_data,symmetry_data,atomic_structure
@@ -30,7 +31,7 @@ module module_types
   use m_pawrhoij, only: pawrhoij_type
   use module_input_keys, only: SIC_data,orthon_data,input_variables
   use fragment_base, only: fragmentInputParameters
-  use locreg_operations,only: confpot_data
+  use locreg_operations
   use module_cfd
   use module_asd
   use diis_sd_optimization, only: diis_objects
@@ -136,24 +137,17 @@ module module_types
      logical :: OCLconv  !< True if OCL is used for convolutions for this MPI process
      logical :: useDynamic,full_locham
      integer :: id_proc,ndevices
-     real(kind=8) :: keys,work1,work2,work3,rhopot,r,d
+     type(workarrays_ocl_sumrho), dimension(2) :: sumrho
+     real(kind=8) :: keys,rhopot,r
      real(kind=8) :: rhopot_down, rhopot_up
-     real(kind=8) :: work1_i,work2_i,work3_i,d_i
      real(kind=8) :: pinned_in,pinned_out
      real(kind=8), dimension(:), pointer :: psi
-     real(kind=8) :: psi_c,psi_f
-     real(kind=8) :: psi_c_i,psi_f_i
-     real(kind=8) :: psi_c_r,psi_f_r,psi_c_b,psi_f_b,psi_c_d,psi_f_d
-     real(kind=8) :: psi_c_r_i,psi_f_r_i,psi_c_b_i,psi_f_b_i,psi_c_d_i,psi_f_d_i
-     real(kind=8) :: keyg_c,keyg_f,keyv_c,keyv_f
-     real(kind=8) :: keyg_c_host,keyg_f_host,keyv_c_host,keyv_f_host
+     type(workarrays_ocl_precond), dimension(2) :: precond
      real(kind=8) :: context,queue
      !host pointers to be freed
      real(kind=8) :: rhopot_down_host, rhopot_up_host
      real(kind=8), dimension(:,:,:), pointer :: ekinpot_host
      real(kind=8), dimension(:,:), pointer :: psicf_host
-     real(kind=8), dimension(:,:), pointer :: hpsicf_host
-     real(kind=8), dimension(:), pointer :: bprecond_host
 
      real(gp), dimension(:,:), pointer :: ekin, epot !< values of the kinetic and potential energies to be passed to local_hamiltonian
      real(wp), dimension(:), pointer :: hpsi_ASYNC !<pointer to the wavefunction allocated in the case of asyncronous local_hamiltonian
@@ -486,11 +480,12 @@ contains
   !! Deallocate previous workspaces if already existing
   subroutine old_wavefunction_set(wfn,nat,norbp,Lzd,rxyz,psi)
     use module_bigdft_arrays
+    use locregs
     implicit none
     integer, intent(in) :: nat,norbp
     type(local_zone_descriptors), intent(in) :: Lzd
     real(gp), dimension(3,nat), intent(in) :: rxyz
-    real(wp), dimension((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*norbp), intent(in) :: psi
+    real(wp), dimension(array_dim(Lzd%Glr)*norbp), intent(in) :: psi
     type(old_wavefunction), intent(inout) :: wfn
     !local variables
     character(len=*), parameter :: subname='old_wavefunction_set'
@@ -498,9 +493,9 @@ contains
     !first, free the workspace if not already done
     call old_wavefunction_free(wfn)
     !then allocate the workspaces and fill them
-    wfn%psi = f_malloc_ptr((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*norbp,id='wfn%psi')
+    wfn%psi = f_malloc_ptr(array_dim(Lzd%Glr)*norbp,id='wfn%psi')
 
-    if (norbp>0) call vcopy((Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)*norbp,&
+    if (norbp>0) call vcopy(array_dim(Lzd%Glr)*norbp,&
          psi(1),1,wfn%psi(1),1)
 
     wfn%rxyz = f_malloc_ptr((/ 3, nat /),id='wfn%rxyz')
@@ -625,13 +620,6 @@ contains
 !!!       nullify(Lzd%Glr%bounds%ibyyzz_r)
 !!!    end if
 !!!
-!!!! nullify the wfd of Glr
-!!!   nullify(Lzd%Glr%wfd%keyglob)
-!!!   nullify(Lzd%Glr%wfd%keygloc)
-!!!!   nullify(Lzd%Glr%wfd%keyv)
-!!!   nullify(Lzd%Glr%wfd%keyvloc)
-!!!   nullify(Lzd%Glr%wfd%keyvglob)
-!!!
 !!!! nullify the Gnlpspd
 !!!!   call deallocate_proj_descr(Lzd%Gnlpspd,subname)
 !!!!!$   nullify(Lzd%Gnlpspd%nvctr_p)
@@ -744,8 +732,6 @@ contains
     nullify(gpup%psi)
     nullify(gpup%ekinpot_host)
     nullify(gpup%psicf_host)
-    nullify(gpup%hpsicf_host)
-    nullify(gpup%bprecond_host)
     nullify(gpup%ekin)
     nullify(gpup%epot)
 

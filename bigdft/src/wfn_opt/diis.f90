@@ -58,7 +58,7 @@
 !!       call memocc(i_stat,mom_vec,'mom_vec',subname)
 !!
 !!       call calc_moments(iproc,nproc,orbs%norb,orbs%norb_par,&
-!!            lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,psi,mom_vec)
+!!            array_dim(lr),orbs%nspinor,psi,mom_vec)
 !!    end if
 !!
 !!
@@ -68,13 +68,13 @@
 !!    end if
 !!
 !!  !  !transpose the hpsi wavefunction
-!!  !  call transpose_v(iproc,nproc,orbs,lr%wfd,comms,hpsi,work=psi)
+!!  !  call transpose_v(iproc,nproc,orbs,array_dim(lr),comms,hpsi,work=psi)
 !!  !
 !!    !transpose the psit wavefunction for the non-collinear case
 !!    if (nproc == 1) then
 !!       !associate psit pointer for orthoconstraint and transpose it (for the non-collinear case)
 !!       psit => psi
-!!       call transpose_v(iproc,nproc,orbs,lr%wfd,comms,psit)
+!!       call transpose_v(iproc,nproc,orbs,array_dim(lr),comms,psit)
 !!    end if
 !!
 !!    !calculate overlap matrix of the psi-hamiltonian to find the passage matrix for rho
@@ -145,7 +145,7 @@
 !!  !!$  end do
 !!
 !!  !!$  !apply the same transformation to the hpsi pointer (DEBUG, valid only without spin and Free BC)
-!!  !!$  !call transpose_v(iproc,nproc,orbs,lr%wfd,comms,hpsi,work=psiw)
+!!  !!$  !call transpose_v(iproc,nproc,orbs,array_dim(lr),comms,hpsi,work=psiw)
 !!  !!$  !allocate the pointer for virtual orbitals
 !!  !!$  !iorbst=1
 !!  !!$  !imatrst=1
@@ -163,7 +163,7 @@
 !!  !!$  !imatrst=imatrst+ncplx*norbi**2
 !!  !!$  !end do
 !!  !!$
-!!  !!$  !call untranspose_v(iproc,nproc,orbs,lr%wfd,comms,psiw,work=psit,outadd=hpsi(1))
+!!  !!$  !call untranspose_v(iproc,nproc,orbs,array_dim(lr),comms,psiw,work=psit,outadd=hpsi(1))
 !!  !!$  !call vcopy(orbs%npsidim,psi,1,psiw,1)
 !!  !!$  call DiagHam(iproc,nproc,0,orbs%nspin,orbs,lr%wfd,comms,&
 !!  !!$     psi,psiw,psit,orthpar,passmat)
@@ -171,7 +171,7 @@
 !!  !!$  !print out the passage matrix (valid for one k-point only and ncplx=1)
 !!  !!$  do iorb=1,orbs%norbu
 !!  !!$     write(*,'(i6,100(1pe16.7))')iorb,(passmat(iorb+orbs%norbu*(jorb-1)),jorb=1,orbs%norbu)
-!!  !!$     !print *,'BBB',dot(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,psi(1),1,psi(1+(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*(iorb-1)),1)
+!!  !!$     !print *,'BBB',dot(array_dim(lr),psi(1),1,psi(1+array_dim(lr)*(iorb-1)),1)
 !!  !!$  end do
 !!  !!$  !print *,'AAA',dot(orbs%norbu,passmat(1),1,passmat(orbs%norbu+1),1)
 !!  !!$ stop ! end DEBUG
@@ -253,7 +253,7 @@
 !!    call orthoconstraint(iproc,nproc,orbs,comms,psit,hpsi,trH) !n(m)
 !!
 !!    !retranspose the hpsi wavefunction
-!!    call untranspose_v(iproc,nproc,orbs,lr%wfd,comms,hpsi,work=psi)
+!!    call untranspose_v(iproc,nproc,orbs,array_dim(lr),comms,hpsi,work=psi)
 !!
 !!    !after having calcutated the trace of the hamiltonian, the functional have to be defined
 !!    !new value without the trace, to be added in hpsitopsi

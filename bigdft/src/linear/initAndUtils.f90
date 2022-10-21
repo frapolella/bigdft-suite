@@ -595,7 +595,7 @@ subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, 
                                  initialize_communication_potential
   use foe_base, only: foe_data, foe_data_null
   use foe_common, only: init_foe
-  use locregs, only: locreg_null,copy_locreg_descriptors,locreg_descriptors
+  use locregs
   use locregs_init, only: initLocregs
   use yaml_output
   use module_bigdft_arrays
@@ -668,7 +668,7 @@ subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, 
   npsidim = 0
   do iorb=1,orbs%norbp
    ilr=orbs%inwhichlocreg(iorb+orbs%isorb)
-   npsidim = npsidim + lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f
+   npsidim = npsidim + array_dim(lzd%llr(ilr))
   end do
 
   npsidim_orbs=max(npsidim,1)
@@ -728,6 +728,7 @@ end subroutine update_locreg
 subroutine update_ldiis_arrays(tmb, subname, ldiis)
   use module_bigdft_arrays
   use module_types
+  use locregs
   implicit none
 
   ! Calling arguments
@@ -744,7 +745,7 @@ subroutine update_ldiis_arrays(tmb, subname, ldiis)
   ii=0
   do iorb=1,tmb%orbs%norbp
       ilr=tmb%orbs%inwhichlocreg(tmb%orbs%isorb+iorb)
-      ii=ii+ldiis%isx*(tmb%lzd%llr(ilr)%wfd%nvctr_c+7*tmb%lzd%llr(ilr)%wfd%nvctr_f)
+      ii=ii+ldiis%isx*array_dim(tmb%lzd%llr(ilr))
   end do
 
   ldiis%phiHist = f_malloc_ptr(ii,id='ldiis%phiHist')
@@ -884,6 +885,7 @@ subroutine update_wavefunctions_size(lzd,npsidim_orbs,npsidim_comp,orbs,iproc,np
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
+  use locregs
   implicit none
 
   ! Calling arguments
@@ -904,14 +906,14 @@ subroutine update_wavefunctions_size(lzd,npsidim_orbs,npsidim_comp,orbs,iproc,np
   npsidim = 0
   do iorb=1,orbs%norbp
    ilr=orbs%inwhichlocreg(iorb+orbs%isorb)
-   npsidim = npsidim + lzd%Llr(ilr)%wfd%nvctr_c+7*lzd%Llr(ilr)%wfd%nvctr_f
+   npsidim = npsidim + array_dim(lzd%Llr(ilr))
   end do
   npsidim_orbs=max(npsidim,1)
 
   nvctr_tot = 1
   do iorb=1,orbs%norbp
      ilr=orbs%inwhichlocreg(iorb+orbs%isorb)
-     nvctr_tot = max(nvctr_tot,lzd%llr(ilr)%wfd%nvctr_c+7*lzd%llr(ilr)%wfd%nvctr_f)
+     nvctr_tot = max(nvctr_tot,array_dim(lzd%llr(ilr)))
   end do
   if (nproc > 1) then
      call fmpi_allreduce(nvctr_tot, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)

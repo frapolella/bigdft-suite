@@ -536,6 +536,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
      !this routine should go in the locreg_operation module
      subroutine test_preconditioning()
+       use locregs
        implicit none
 
        !Local variables
@@ -635,7 +636,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
            tt = tt + time
            write(20000+iproc,'(a,i7,2es13.2,5x,11es12.2)') 'iiorb, time, tottime, alltimes', iiorb, time, tt, times
            times_convol(iiorb) = time
-           ist = ist + (lzd_lin%llr(ilr)%wfd%nvctr_c+7*lzd_lin%llr(ilr)%wfd%nvctr_f)*ncplx
+           ist = ist + array_dim(lzd_lin%llr(ilr))*ncplx
        end do
        write(20000+iproc,'(a)') '==========================='
 
@@ -707,7 +708,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      !!  do jorb=1,norb
      !!      jjorb = jjorb + 1
      !!      jlr = lorbs%inwhichlocreg(jorb)
-     !!      ncount = ncount + int(lzd_lin%llr(jlr)%wfd%nvctr_c+7*lzd_lin%llr(jlr)%wfd%nvctr_f,kind=8)
+     !!      ncount = ncount + array_dim(lzd_lin%llr(jlr))
      !!      if (ncount>=isize_ideal*int(jproc+1,kind=8)) then
      !!          norb_par(jproc) = jjorb
      !!          jjorbtot = jjorbtot + jjorb

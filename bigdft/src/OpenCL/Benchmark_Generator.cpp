@@ -218,7 +218,7 @@ out[jg*n+ig]=psi[jg*n+ig];//tmp[j2 * (FILTER_WIDTH + 1) + i2];\n\
 };\n";
 }
 
-extern "C" char* generate_benchmark_program(struct bigdft_device_infos * infos){
+extern "C" char* generate_benchmark_program(struct liborbs_device_infos * infos){
   char * output;
   std::stringstream program;
 

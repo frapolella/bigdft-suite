@@ -190,7 +190,7 @@ module multipole
       use locregs, only: locreg_descriptors
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use module_atoms, only: atoms_data
-      use bounds, only: ext_buffers,isf_box_buffers
+      use bounds, only: isf_box_buffers
       use module_bigdft_output
       use module_bigdft_errors
       use module_bigdft_mpi
@@ -462,9 +462,6 @@ module multipole
       n1i = denspot%dpbox%mesh%ndims(1)
       n2i = denspot%dpbox%mesh%ndims(2)
       n3i = denspot%dpbox%mesh%ndims(3)
-!!$         call ext_buffers(perx,nbl1,nbr1)
-!!$         call ext_buffers(pery,nbl2,nbr2)
-!!$         call ext_buffers(perz,nbl3,nbr3)
       !write(*,*) 'ep%nmpl, n1i, n2i, n3i', ep%nmpl, n1i, n2i, n3i
 
 
@@ -3265,7 +3262,7 @@ module multipole
 !!$          !    iproc, iiorb, lzd%Llr(ilr)%d%n1i*lzd%Llr(ilr)%d%n2i*lzd%Llr(ilr)%d%n3i, &
 !!$          !    istr, ddot(lzd%Llr(ilr)%d%n1i*lzd%Llr(ilr)%d%n2i*lzd%Llr(ilr)%d%n3i, psir(istr), 1, psir(istr), 1)
 !!$          !testarr(1,iiorb) = ddot(lzd%Llr(ilr)%d%n1i*lzd%Llr(ilr)%d%n2i*lzd%Llr(ilr)%d%n3i, psir(istr), 1, psir(istr), 1)
-!!$          ist = ist + lzd%Llr(ilr)%wfd%nvctr_c + 7*lzd%Llr(ilr)%wfd%nvctr_f
+!!$          ist = ist + array_dim(lzd%Llr(ilr))
 !!$          istr = istr + lzd%Llr(ilr)%d%n1i*lzd%Llr(ilr)%d%n2i*lzd%Llr(ilr)%d%n3i
 !!$      end do
 !!$      if(istr/=nphirdim+1) then
@@ -3676,7 +3673,7 @@ module multipole
                                 matrices_null, sparsematrix_malloc_ptr, deallocate_matrices, &
                                 sparse_matrix_metadata
    use locreg_operations,only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
-   use locregs, only: get_isf_offset
+   use locregs
    use module_bigdft_output
    use module_bigdft_errors
 !!$   use bounds, only: geocode_buffers
@@ -3829,7 +3826,7 @@ module multipole
       call initialize_work_arrays_sumrho(lzd%llr(ilr),.true.,w)
       call isf_to_daub(lzd%llr(ilr), w, phi2r(istr), phi2(ist))
       call deallocate_work_arrays_sumrho(w)
-      ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
+      ist = ist + array_dim(lzd%llr(ilr))
       istr = istr + int(lzd%llr(ilr)%mesh%ndim)
    end do
 
@@ -3878,7 +3875,7 @@ module multipole
 !!$       call initialize_work_arrays_sumrho(1,[lzd%llr(ilr)],.false.,w)
 !!$       call isf_to_daub(lzd%llr(ilr), w, phi1r(istr), phi1(ist))
 !!$       call deallocate_work_arrays_sumrho(w)
-!!$       ist = ist + lzd%llr(ilr)%wfd%nvctr_c + 7*lzd%llr(ilr)%wfd%nvctr_f
+!!$       ist = ist + array_dim(lzd%llr(ilr))
 !!$       istr = istr + lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i
 !!$   end do
 !!$
@@ -3973,6 +3970,7 @@ module multipole
  subroutine support_function_gross_multipoles(iproc, nproc, tmb, atoms, shift, denspot)
    use module_precisions
    use module_types
+   use locregs
    use locreg_operations
    use yaml_output
    use multipole_base, only: lmax
@@ -4107,7 +4105,7 @@ module multipole
 
       call calculate_weight_center(tmb%lzd%llr(ilr), tmb%lzd%glr, tmb%lzd%hgrids, &
            phir(istr), center_locreg(1:3,ilr), center_orb(1:3,iiorb))
-      ist = ist + tmb%lzd%Llr(ilr)%wfd%nvctr_c + 7*tmb%lzd%Llr(ilr)%wfd%nvctr_f
+      ist = ist + array_dim(tmb%lzd%Llr(ilr))
       istr = istr + int(tmb%lzd%Llr(ilr)%mesh%ndim)
 
 !!$      mesh=cell_new(tmb%lzd%Llr(ilr)%geocode,&
@@ -5071,7 +5069,7 @@ END SUBROUTINE calculate_dipole_moment
 !!$          call isf_to_daub(lzd%llr(ilr), w, xphir(istr,i), xphi(ist,i))
 !!$      end do
 !!$      call deallocate_work_arrays_sumrho(w)
-!!$      ist = ist + lzd%Llr(ilr)%wfd%nvctr_c + 7*lzd%Llr(ilr)%wfd%nvctr_f
+!!$      ist = ist + array_dim(lzd%Llr(ilr))
 !!$      istr = istr + lzd%Llr(ilr)%d%n1i*lzd%Llr(ilr)%d%n2i*lzd%Llr(ilr)%d%n3i
 !!$  end do
 !!$

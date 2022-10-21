@@ -8,7 +8,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "Reduction_Generator.h"
-#include "OpenCL_wrappers.h"
 
 static void generate_header(std::stringstream &program){
   program<<"#ifdef cl_khr_fp64\n\
@@ -18,7 +17,7 @@ static void generate_header(std::stringstream &program){
 #endif\n";
 }
 
-static void generate_reductionKernel(std::stringstream &program,struct bigdft_device_infos * infos){
+static void generate_reductionKernel(std::stringstream &program,struct liborbs_device_infos * infos){
   size_t max_wgs = infos->MAX_WORK_GROUP_SIZE;
   cl_device_type device_type = infos->DEVICE_TYPE;
   size_t cutoff;
@@ -60,7 +59,7 @@ static void generate_reductionKernel(std::stringstream &program,struct bigdft_de
 }\n";
 }
 
-static void generate_reduction_dotKernel(std::stringstream &program,struct bigdft_device_infos * infos){
+static void generate_reduction_dotKernel(std::stringstream &program,struct liborbs_device_infos * infos){
   size_t max_wgs = infos->MAX_WORK_GROUP_SIZE;
   size_t cutoff;
   if( infos->DEVICE_TYPE != CL_DEVICE_TYPE_GPU or strcasestr(infos->NAME,"Mali") )
@@ -100,7 +99,7 @@ static void generate_reduction_dotKernel(std::stringstream &program,struct bigdf
 }\n";
 }
 
-static void generate_dotKernel(std::stringstream &program,struct bigdft_device_infos * infos){
+static void generate_dotKernel(std::stringstream &program,struct liborbs_device_infos * infos){
   size_t max_wgs = infos->MAX_WORK_GROUP_SIZE;
   size_t cutoff;
   if( infos->DEVICE_TYPE != CL_DEVICE_TYPE_GPU or strcasestr(infos->NAME,"Mali") )
@@ -177,7 +176,7 @@ static void generate_setKernel(std::stringstream &program){
 }\n";
 }
 
-extern "C" char* generate_reduction_program(struct bigdft_device_infos * infos){
+extern "C" char* generate_reduction_program(struct liborbs_device_infos * infos){
   char * output;
   std::stringstream program;
 

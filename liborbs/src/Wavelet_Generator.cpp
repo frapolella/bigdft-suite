@@ -8,7 +8,6 @@
 #include <math.h>
 #include <stdlib.h>
 #include "Wavelet_Generator.h"
-#include "OpenCL_wrappers.h"
 
 #define FILTER_WIDTH 16
 static void generate_ana_header(std::stringstream &program){
@@ -94,7 +93,7 @@ di = mad( *tmp2++, (double2)( 0.00054213233180001068935 ,-0.00338241595100500259
   go to the lower part of the resulting matrix.
   Size  of the data is 2*n * ndat.
 */
-static void generate_ana1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_ana1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"//periodic boundary condition of the filter\n\
 __kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void ana1dKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[FILTER_WIDTH*(3*FILTER_WIDTH+1)];\n\
@@ -142,7 +141,7 @@ out[(jg*(2*n)+ig+n)]=di;\n\
   }
 }
 
-static void generate_anashrink1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_anashrink1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"//non periodic boundary condition version of the filter\n\
 //output data is shrinked in regard of the input data\n\
 __kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void anashrink1dKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
@@ -392,7 +391,7 @@ so = mad(*tmp1b,   -0.0033824159510050025955,  so);\
 se = mad(*tmp1b++, -0.00054213233180001068935, se);\n\
 ";
 }
-static void generate_syn1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_syn1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void syn1dKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[SIZE_I*(2*FILTER_WIDTH+2*SIZE_I+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -443,7 +442,7 @@ out[jg*(2*n)+ig*2+1]=so;\n\
   }
 }
 
-static void generate_syngrow1dKernel(std::stringstream &program, struct bigdft_device_infos * infos){
+static void generate_syngrow1dKernel(std::stringstream &program, struct liborbs_device_infos * infos){
   program<<"__kernel __attribute__((reqd_work_group_size("<<FILTER_WIDTH<<","<<FILTER_WIDTH<<", 1))) void syngrow1dKernel_d(uint n, uint ndat, __global const double * restrict psi, __global double * restrict out){\n\
 __local double tmp1[SIZE_I*(2*FILTER_WIDTH+2*SIZE_I+1)];\n\
 __local double *tmp = &tmp1[0];\n\
@@ -494,7 +493,7 @@ out[jg*2*n+2*ig+1]=se;\n\
   }
 }
 
-extern "C" char* generate_ana_program(struct bigdft_device_infos * infos){
+extern "C" char* generate_ana_program(struct liborbs_device_infos * infos){
   char * output;
   std::stringstream program;
 
@@ -509,7 +508,7 @@ extern "C" char* generate_ana_program(struct bigdft_device_infos * infos){
   return output;
 }
 
-extern "C" char* generate_syn_program(struct bigdft_device_infos * infos){
+extern "C" char* generate_syn_program(struct liborbs_device_infos * infos){
   char * output;
   std::stringstream program;
 

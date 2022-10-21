@@ -493,6 +493,7 @@ contains
     use locreg_operations, only: Lpsi_to_global2,workarr_sumrho,initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho
     use module_bigdft_mpi
     use module_bigdft_profiling
+    use locregs
     implicit none
     type(system_fragment), intent(inout) :: frag
     integer, intent(in) :: ndimrho ! add to fragment structure?
@@ -549,28 +550,27 @@ contains
     indg=1
     indr=1
 
-    gpsi=f_malloc0(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,id='gpsi')
-    !call f_zero(tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f,gpsi)
+    gpsi=f_malloc0(array_dim(tmb%Lzd%glr),id='gpsi')
     call initialize_work_arrays_sumrho(tmb%lzd%glr,.true.,w)
     psir=f_malloc(tmb%lzd%glr%mesh%ndim*frag%fbasis%forbs%norb,id='psir')
 
     do iiorb=1,tmb%orbs%norb
        ilr = tmb%orbs%inwhichlocreg(iiorb)
        if (iiorb < iorb_start) then
-          ind = ind + tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f
+          ind = ind + array_dim(tmb%Lzd%Llr(ilr))
           cycle
        else if (iiorb >= iorb_start + frag%fbasis%forbs%norb) then
           exit
        end if
 
-       call Lpsi_to_global2(tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f, &
-            tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f, &
+       call Lpsi_to_global2(array_dim(tmb%Lzd%Llr(ilr)), &
+            array_dim(tmb%Lzd%glr), &
             1, 1, tmb%Lzd%glr, tmb%Lzd%Llr(ilr), tmb%psi(ind:), gpsi(indg:))
 
        call daub_to_isf(tmb%lzd%glr, w, gpsi(indg), psir(indr))
 
-       !indg = indg + tmb%Lzd%glr%wfd%nvctr_c+7*tmb%Lzd%glr%wfd%nvctr_f
-       ind = ind + tmb%Lzd%Llr(ilr)%wfd%nvctr_c+7*tmb%Lzd%Llr(ilr)%wfd%nvctr_f
+       !indg = indg + array_dim(tmb%Lzd%glr)
+       ind = ind + array_dim(tmb%Lzd%Llr(ilr))
        indr = indr + int(tmb%lzd%glr%mesh%ndim)
     end do
 

@@ -326,15 +326,16 @@ module module_interfaces
 
       interface
         subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,hx,hy,hz,psi,G,coeffs)
-        use module_precisions, only: gp,wp
+         use module_precisions, only: gp,wp
          use module_types
+         use locregs
          implicit none
          integer, intent(in) :: iproc,nproc
          real(gp), intent(in) :: hx,hy,hz
          type(orbitals_data), intent(in) :: orbs
          type(local_zone_descriptors), intent(in) :: Lzd
          type(gaussian_basis), intent(inout) :: G
-         real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%norbp), intent(out) :: psi
+         real(wp), dimension(array_dim(Lzd%Glr),orbs%norbp), intent(out) :: psi
          real(wp), dimension(:,:), pointer :: coeffs
         END SUBROUTINE restart_from_gaussians
       end interface
@@ -435,7 +436,7 @@ module module_interfaces
         real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
         type(locreg_descriptors), intent(in) :: Glr
         type(orbitals_data), intent(in) :: orbs
-        real(wp), dimension(Glr%wfd%nvctr_c+7*Glr%wfd%nvctr_f, orbs%norbp), intent(out) :: psig
+        real(wp), dimension(array_dim(Glr), orbs%norbp), intent(out) :: psig
         real(wp), dimension(:,:,:), pointer, optional :: rhoij
         END SUBROUTINE read_pw_waves
       end interface
@@ -685,7 +686,7 @@ module module_interfaces
          type(coulomb_operator), intent(inout) :: pkernel
          type(xc_info), intent(in) :: xc
          real(gp), dimension(3), intent(in) :: hgrids
-         real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+         real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(in) :: psi
          !real(wp), dimension((lr%d%n1i*lr%d%n2i*lr%d%n3i*((orbs%nspinor/3)*3+1)),max(orbs%norbp,orbs%nspin)), intent(inout) :: poti
          real(wp), intent(inout) :: poti
          real(gp), intent(out) :: eSIC_DC
@@ -1325,7 +1326,7 @@ module module_interfaces
      subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
           unit0_, unitx_, unity_, unitz_)
        use module_precisions, only: gp,dp,wp
-       use locregs, only: locreg_descriptors
+       use locregs
        use module_types, only: atoms_data
        implicit none
        logical,intent(in) :: units_provided
@@ -1336,7 +1337,7 @@ module module_interfaces
        type(atoms_data), intent(in) :: at
        real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
        type(locreg_descriptors), intent(in) :: lr
-       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: psi
+       real(wp), dimension(array_dim(lr)), intent(in) :: psi
        integer,intent(in),optional :: unit0_, unitx_, unity_, unitz_
      END SUBROUTINE plot_wf
   end interface

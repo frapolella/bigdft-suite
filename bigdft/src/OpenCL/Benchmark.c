@@ -36,11 +36,11 @@ void create_benchmark_kernels(bigdft_context * context, struct bigdft_kernels * 
 }
 
 void build_benchmark_programs(bigdft_context * context){
-    struct bigdft_device_infos infos;
-    get_context_devices_infos(context, &infos);
+    struct liborbs_device_infos infos;
+    get_context_devices_infos(&(*context)->parent, &infos);
     cl_int ciErrNum=CL_SUCCESS;
     char * code = generate_benchmark_program(&infos);
-    (*context)->benchmarkProgram = clCreateProgramWithSource((*context)->context,1,(const char**) &code, NULL, &ciErrNum);
+    (*context)->benchmarkProgram = clCreateProgramWithSource((*context)->parent.context,1,(const char**) &code, NULL, &ciErrNum);
     free(code);
     oclErrorCheck(ciErrNum,"Failed to create program!");
     ciErrNum = clBuildProgram((*context)->benchmarkProgram, 0, NULL, "-cl-mad-enable", NULL, NULL);
@@ -48,7 +48,7 @@ void build_benchmark_programs(bigdft_context * context){
     {
         fprintf(stderr,"Error %d: Failed to build benchmark program!\n",ciErrNum);
         char cBuildLog[10240];
-        clGetProgramBuildInfo((*context)->benchmarkProgram, oclGetFirstDev((*context)->context), CL_PROGRAM_BUILD_LOG,sizeof(cBuildLog), cBuildLog, NULL );
+        clGetProgramBuildInfo((*context)->benchmarkProgram, oclGetFirstDev((*context)->parent.context), CL_PROGRAM_BUILD_LOG,sizeof(cBuildLog), cBuildLog, NULL );
 	fprintf(stderr,"%s\n",cBuildLog);
         exit(1);
     }
@@ -87,19 +87,19 @@ static void transpose_generic(cl_kernel kernel, cl_command_queue command_queue, 
 }
 
 void FC_FUNC_(benchmark_flops_d,BENCHMARK_FLOPS_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_mem *in, cl_mem *out){
-    benchmark_generic((*command_queue)->kernels.benchmark_flops_kernel_d, (*command_queue)->command_queue, n, in, out);
+    benchmark_generic((*command_queue)->kernels.benchmark_flops_kernel_d, (*command_queue)->parent.command_queue, n, in, out);
 }
 
 void FC_FUNC_(benchmark_mops_d,BENCHMARK_MOPS_D)(bigdft_command_queue *command_queue, cl_uint *n, cl_mem *in, cl_mem *out){
-    benchmark_generic((*command_queue)->kernels.benchmark_mops_kernel_d, (*command_queue)->command_queue, n, in, out);
+    benchmark_generic((*command_queue)->kernels.benchmark_mops_kernel_d, (*command_queue)->parent.command_queue, n, in, out);
 }
 
 void FC_FUNC_(transpose_d,TRANSPOSE_D)(bigdft_command_queue *command_queue, cl_uint *n,cl_uint *ndat,cl_mem *psi,cl_mem *out){
-    transpose_generic((*command_queue)->kernels.transpose_kernel_d, (*command_queue)->command_queue, n, ndat, psi, out);
+    transpose_generic((*command_queue)->kernels.transpose_kernel_d, (*command_queue)->parent.command_queue, n, ndat, psi, out);
 }
 
 void FC_FUNC_(notranspose_d,NOTRANSPOSE_D)(bigdft_command_queue *command_queue, cl_uint *n,cl_uint *ndat,cl_mem *psi,cl_mem *out){
-    transpose_generic((*command_queue)->kernels.notranspose_kernel_d, (*command_queue)->command_queue, n, ndat, psi, out);
+    transpose_generic((*command_queue)->kernels.notranspose_kernel_d, (*command_queue)->parent.command_queue, n, ndat, psi, out);
 }
 
 void clean_benchmark_kernels(struct bigdft_kernels * kernels){

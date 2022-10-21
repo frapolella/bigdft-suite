@@ -4627,16 +4627,16 @@ module communications_init
          end do
       else
          !first try the naive repartition
-         call kpts_to_procs_via_obj(nproc,orbs%nkpts,(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),nvctr_par(0,1))
+         call kpts_to_procs_via_obj(nproc,orbs%nkpts,array_dim(lr),nvctr_par(0,1))
       end if
       !then silently check whether the distribution agree
       info=-1
-      call check_kpt_distributions(nproc,orbs%nkpts,orbs%norb,(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),&
+      call check_kpt_distributions(nproc,orbs%nkpts,orbs%norb,array_dim(lr),&
            norb_par(0,1),nvctr_par(0,1),info,lubo,lubc)
       if (info/=0 .and. .not. present(basedist)) then !redo the distribution based on the orbitals scheme
          info=-1
-         call components_kpt_distribution(nproc,orbs%nkpts,orbs%norb,(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),norb_par(0,1),nvctr_par(0,1))
-         call check_kpt_distributions(nproc,orbs%nkpts,orbs%norb,(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),&
+         call components_kpt_distribution(nproc,orbs%nkpts,orbs%norb,array_dim(lr),norb_par(0,1),nvctr_par(0,1))
+         call check_kpt_distributions(nproc,orbs%nkpts,orbs%norb,array_dim(lr),&
               norb_par(0,1),nvctr_par(0,1),info,lubo,lubc)
       end if
       if (info /=0) then
@@ -4648,7 +4648,7 @@ module communications_init
          !stop
          if (iproc==0) call print_distribution_schemes(nproc,orbs%nkpts,norb_par(0,1),nvctr_par(0,1))
          call f_err_throw('ERROR for nproc,nkpts,norb,nvctr' // &
-              & trim(yaml_toa( (/ nproc,orbs%nkpts,orbs%norb,(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f) /) )), &
+              & trim(yaml_toa( (/ nproc,orbs%nkpts,orbs%norb,array_dim(lr) /) )), &
               & err_id=BIGDFT_RUNTIME_ERROR)
       end if
 
@@ -4662,7 +4662,7 @@ module communications_init
          do jproc=0,nproc-1
             nvctr_tot=nvctr_tot+nvctr_par(jproc,ikpts)
          end do
-         if(nvctr_tot /= lr%wfd%nvctr_c+7*lr%wfd%nvctr_f) then
+         if(nvctr_tot /= array_dim(lr)) then
             write(*,*)'ERROR: partition of components incorrect, kpoint:',ikpts
             stop
          end if
@@ -4826,7 +4826,7 @@ module communications_init
 
       !calculate the dimension of the wavefunction
       !for the given processor (this is only the cubic strategy)
-      orbs%npsidim_orbs=(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%norb_par(iproc,0)*orbs%nspinor
+      orbs%npsidim_orbs=array_dim(lr)*orbs%norb_par(iproc,0)*orbs%nspinor
       orbs%npsidim_comp=sum(comms%ncntt(0:nproc-1))
 
     !!$  orbs%npsidim=max((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%norb_par(iproc,0)*orbs%nspinor,&

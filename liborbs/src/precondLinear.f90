@@ -32,7 +32,7 @@ subroutine solvePrecondEquation(lr,ncplx,ncong,cprecr,&
   type(locreg_descriptors), intent(in) :: lr  !> Type describing the localization region
   !> on input: the right hand side of the equation (i.e. y)
   !! on output: the solution of the equation (i.e. x)
-  real(wp), dimension((lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*ncplx), intent(inout) :: x
+  real(wp), dimension(array_dim(lr)*ncplx), intent(inout) :: x
   real(kind=8), dimension(3), intent(in) :: rxyzParab !> the center of the confinement potential
 !  type(orbitals_data), intent(in) :: orbs     !> type describing the orbitals
   real(kind=8) :: potentialPrefac             !> prefactor for the confinement potential
@@ -52,9 +52,9 @@ subroutine solvePrecondEquation(lr,ncplx,ncong,cprecr,&
   !!type(workarrays_quartic_convolutions):: work_conv
 
   !arrays for the CG procedure
-  b = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='b')
-  r = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='r')
-  d = f_malloc(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),id='d')
+  b = f_malloc(ncplx*array_dim(lr),id='b')
+  r = f_malloc(ncplx*array_dim(lr),id='r')
+  d = f_malloc(ncplx*array_dim(lr),id='d')
 
   !call allocate_work_arrays(lr%geocode,lr%hybrid_on,ncplx,lr%d,w)
 
@@ -77,7 +77,7 @@ subroutine solvePrecondEquation(lr,ncplx,ncong,cprecr,&
   !this operation should be rewritten in a better way
   !r=b-d ! r=b-Ax
   ! Rewritten using axpy since precondition_preconditioner is now called with r instead of b
-  call axpy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, -1.d0, d(1), 1, r(1), 1)
+  call axpy(array_dim(lr), -1.d0, d(1), 1, r(1), 1)
 
 !!$  call calculate_rmr_new(lr%geocode,lr%hybrid_on,ncplx,lr%wfd,scal,r,d,rmr_new)
   call calculate_rmr_new(lr%mesh,lr%hybrid_on,ncplx,lr%wfd,scal,r,d,rmr_new)
@@ -93,10 +93,10 @@ subroutine solvePrecondEquation(lr,ncplx,ncong,cprecr,&
 
      !in the complex case these objects are to be supposed real
      ! 0/0 here!
-     alpha=rmr_new/dot(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),d(1),1,b(1),1)
+     alpha=rmr_new/dot(ncplx*array_dim(lr),d(1),1,b(1),1)
 
-     call axpy(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),alpha,d(1),1,x(1),1)
-     call axpy(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),-alpha,b(1),1,r(1),1)
+     call axpy(ncplx*array_dim(lr),alpha,d(1),1,x(1),1)
+     call axpy(ncplx*array_dim(lr),-alpha,b(1),1,r(1),1)
 
      if (icong==ncong) exit
 
@@ -108,8 +108,8 @@ subroutine solvePrecondEquation(lr,ncplx,ncong,cprecr,&
      beta=rmr_new/rmr_old
 
      !d=b+beta*d
-     call swap(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, b(1), 1, d(1), 1)
-     call axpy(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f, beta, b(1), 1, d(1), 1)
+     call swap(array_dim(lr), b(1), 1, d(1), 1)
+     call axpy(array_dim(lr), beta, b(1), 1, d(1), 1)
     
   enddo
 
@@ -143,9 +143,9 @@ subroutine differentiateBetweenBoundaryConditions(ncplx,lr,hx,hy,hz,kx,ky,kz,&
   real(gp), intent(in) :: hx,hy,hz,cprecr,kx,ky,kz
   type(locreg_descriptors), intent(in) :: lr
   real(gp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(in) ::  x
+  real(wp), dimension(array_dim(lr),ncplx), intent(in) ::  x
   type(workarr_precond), intent(inout) :: w
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx), intent(out) ::  y
+  real(wp), dimension(array_dim(lr),ncplx), intent(out) ::  y
   real(8),dimension(3),intent(in):: rxyzParab
   real(8):: parabPrefac
   integer:: confPotOrder

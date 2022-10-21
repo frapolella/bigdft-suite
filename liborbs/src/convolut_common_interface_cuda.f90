@@ -225,15 +225,16 @@ subroutine local_hamiltonian_GPU(orbs,lr,hx,hy,hz,& !n(c) iproc (arg:1)
   !n(c) use module_base
   use module_precisions
   use module_types
+  use locregs
   implicit none
   integer, intent(in) :: nspin !n(c) iproc
   real(gp), intent(in) :: hx,hy,hz
   type(orbitals_data), intent(in) :: orbs
   type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(in) :: psi
   real(wp), dimension(lr%d%n1i,lr%d%n2i,lr%d%n3i,nspin) :: pot
   real(gp), intent(out) :: ekin_sum,epot_sum
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), intent(out) :: hpsi
+  real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(out) :: hpsi
 
   type(GPU_pointers), intent(inout) :: GPU
   !local variables
@@ -269,7 +270,7 @@ subroutine local_hamiltonian_GPU(orbs,lr,hx,hy,hz,& !n(c) iproc (arg:1)
         call sg_gpu_send_mem(GPU%psi(iorb),&
              psi(1,(iorb-1)*orbs%nspinor+1),&
              GPU%pinned_in,&
-             (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,8,&
+             array_dim(lr)*orbs%nspinor,8,&
              tab_stream_ptr(iorb),i_stat)
         
 
@@ -283,7 +284,7 @@ subroutine local_hamiltonian_GPU(orbs,lr,hx,hy,hz,& !n(c) iproc (arg:1)
      call sg_gpu_recv_mem(hpsi(1,(iorb-1)*orbs%nspinor+1),&
           GPU%psi(iorb),&
           GPU%pinned_out,&
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,8,&
+          array_dim(lr)*orbs%nspinor,8,&
           tab_stream_ptr(iorb),i_stat)
      
      
@@ -297,13 +298,14 @@ subroutine preconditionall_GPU(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU) !
   use module_precisions
   use module_bigdft_arrays
   use module_types
+  use locregs
   implicit none
   type(orbitals_data), intent(in) :: orbs
   integer, intent(in) :: ncong !n(c) iproc, nproc
   real(gp), intent(in) :: hx,hy,hz
   type(locreg_descriptors), intent(in) :: lr
   real(dp), intent(out) :: gnrm,gnrm_zero
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
+  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
   !local variables
   character(len=*), parameter :: subname='preconditionall_GPU'
   integer ::  iorb,i_stat,ncplx,i_all,inds,ikpt,jorb
@@ -322,7 +324,7 @@ subroutine preconditionall_GPU(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU) !
   call allocate_work_arrays(lr%mesh,lr%hybrid_on,ncplx,lr%d,w)
  
   !arrays for the CG procedure
-  b = f_malloc((/ ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), orbs%norbp /),id='b')
+  b = f_malloc((/ ncplx*array_dim(lr), orbs%norbp /),id='b')
 
   gnrm=0.0_dp
   !norm of gradient of unoccupied orbitals
@@ -344,7 +346,7 @@ subroutine preconditionall_GPU(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU) !
 
      do inds=1,orbs%nspinor,ncplx !the streams should be more if nspinor>1
         !the nrm2 function can be replaced here by ddot
-        scpr=nrm2(ncplx*(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f),hpsi(1,inds,iorb),1)
+        scpr=nrm2(ncplx*array_dim(lr),hpsi(1,inds,iorb),1)
 
         if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
            gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
@@ -364,17 +366,17 @@ subroutine preconditionall_GPU(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU) !
         call sg_gpu_send_mem(GPU%psi(iorb),&
              hpsi(1,inds,iorb),&
              GPU%pinned_in,&
-             (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,8,&
+             array_dim(lr)*orbs%nspinor,8,&
              tab_stream_ptr(iorb),i_stat)
 
         call sg_gpu_send_mem(GPU%rhopot,&
              b(1,iorb),&
              GPU%pinned_in,&
-             (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,8,&
+             array_dim(lr)*orbs%nspinor,8,&
              tab_stream_ptr(iorb),i_stat)
 
         call sg_intprecond_adapter(lr%d%n1,lr%d%n2,lr%d%n3,&
-             lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,&
+             array_dim(lr),&
              0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
              GPU%psi(iorb),&
              GPU%keys,GPU%r,GPU%rhopot,GPU%d,GPU%work1,GPU%work2,GPU%work3,&
@@ -383,7 +385,7 @@ subroutine preconditionall_GPU(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero,GPU) !
      call sg_gpu_recv_mem(hpsi(1,inds,iorb),&
           GPU%psi(iorb),&
           GPU%pinned_out,&  
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,8,&
+          array_dim(lr)*orbs%nspinor,8,&
           tab_stream_ptr(iorb),i_stat)
 
      end do
@@ -406,6 +408,7 @@ subroutine local_partial_density_GPU(orbs,&  !n(c) iproc (arg:1), nproc (arg:2)
   !n(c) use module_base
   use module_precisions
   use module_types
+  use locregs
   !n(c) use module_interfaces
   implicit none
   integer, intent(in) :: nrhotot !n(c) iproc, nproc
@@ -414,7 +417,7 @@ subroutine local_partial_density_GPU(orbs,&  !n(c) iproc (arg:1), nproc (arg:2)
   real(gp), intent(in) :: hxh,hyh,hzh
   type(locreg_descriptors), intent(in) :: lr
  
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%norbp*orbs%nspinor), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),orbs%norbp*orbs%nspinor), intent(in) :: psi
   real(dp), dimension(lr%d%n1i,lr%d%n2i,nrhotot,max(nspin,orbs%nspinor)), intent(inout) :: rho_p
   type(GPU_pointers), intent(inout) :: GPU
   
@@ -431,7 +434,7 @@ subroutine local_partial_density_GPU(orbs,&  !n(c) iproc (arg:1), nproc (arg:2)
      call sg_gpu_send_mem(GPU%psi(iorb),&
           psi(1,(iorb-1)*orbs%nspinor+1),&
           GPU%pinned_in,&
-          (lr%wfd%nvctr_c+7*lr%wfd%nvctr_f)*orbs%nspinor,8,&
+          array_dim(lr)*orbs%nspinor,8,&
           stream_ptr,i_stat)
 
 
@@ -592,7 +595,8 @@ END SUBROUTINE gpu_locham_helper_stream
 subroutine gpu_precond(lr,hx,hy,hz,GPU,norbp,ncong,gnrm) !n(c) eval (arg:8)
   !n(c) use module_base
  use module_precisions
-  use module_types
+ use module_types
+ use locregs
   implicit none
   integer, intent(in) :: norbp,ncong
   real(gp), intent(in) :: hx,hy,hz
@@ -608,7 +612,7 @@ subroutine gpu_precond(lr,hx,hy,hz,GPU,norbp,ncong,gnrm) !n(c) eval (arg:8)
   do iorb=1,norbp
 
      !use rhopotential as a work array here
-     call gpuprecond(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,&
+     call gpuprecond(lr%d%n1,lr%d%n2,lr%d%n3,array_dim(lr),&
           0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
           GPU%psi(iorb),&
           GPU%keys,GPU%r,GPU%rhopot,GPU%d,GPU%work1,GPU%work2,GPU%work3,&
@@ -624,6 +628,7 @@ subroutine gpu_intprecond(lr,hx,hy,hz,GPU,ncong,iorb) !n(c) norbp (args:6), eval
   !n(c) use module_base
   use module_precisions
   use module_types
+  use locregs
   implicit none
   integer, intent(in) :: ncong,iorb !n(c) norbp
   real(gp), intent(in) :: hx,hy,hz
@@ -634,7 +639,7 @@ subroutine gpu_intprecond(lr,hx,hy,hz,GPU,ncong,iorb) !n(c) norbp (args:6), eval
   !n(c) integer :: i_stat
 
   !use rhopotential as a work array here
-  call gpuintprecond(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,&
+  call gpuintprecond(lr%d%n1,lr%d%n2,lr%d%n3,array_dim(lr),&
        0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
        GPU%psi(iorb),&
        GPU%keys,GPU%r,GPU%rhopot,GPU%d,GPU%work1,GPU%work2,GPU%work3,&
@@ -647,6 +652,7 @@ subroutine gpu_precond_helper_stream(lr,hx,hy,hz,GPU,ncong,gnrm,currOrb,stream_p
   !n(c) use module_base
   use module_precisions
   use module_types
+  use locregs
   implicit none
   integer, intent(in) :: ncong !n(c) norbp
   real(gp), intent(in) :: hx,hy,hz
@@ -663,7 +669,7 @@ subroutine gpu_precond_helper_stream(lr,hx,hy,hz,GPU,ncong,gnrm,currOrb,stream_p
   !n(c) real(kind=8) :: callback_pointer,callback_param
   gnrm=0.0_wp
   
-  call sg_precond_adapter(lr%d%n1,lr%d%n2,lr%d%n3,lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,&
+  call sg_precond_adapter(lr%d%n1,lr%d%n2,lr%d%n3,array_dim(lr),&
        0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
        GPU%psi(currOrb),&
        GPU%keys,GPU%r,GPU%rhopot,GPU%d,GPU%work1,GPU%work2,GPU%work3,&
@@ -677,6 +683,7 @@ subroutine gpu_precondprecond_helper_stream(lr,hx,hy,hz,cprecr,scal,ncplx,w,x,b,
   !n(c) use module_base
   use module_precisions
   use module_types
+  use locregs
   implicit none
   integer, intent(in) :: ncplx
   real(wp), intent(in) :: cprecr
@@ -684,8 +691,8 @@ subroutine gpu_precondprecond_helper_stream(lr,hx,hy,hz,cprecr,scal,ncplx,w,x,b,
   type(locreg_descriptors), intent(in) :: lr
   type(workarr_precond), intent(inout) :: w
   real(gp), dimension(0:7), intent(inout) :: scal
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx) ::  x
-  real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,ncplx) ::  b
+  real(wp), dimension(array_dim(lr),ncplx) ::  x
+  real(wp), dimension(array_dim(lr),ncplx) ::  b
 
   !local variables
   !n(c) integer :: i_stat
