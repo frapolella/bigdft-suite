@@ -79,7 +79,8 @@ Basic:
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
   - export PYTHON=python3
 
-.install_git: &install_git
+.push_into_gitlab:
+  before_script:
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null || private_key_available=$?
@@ -92,10 +93,6 @@ Basic:
     - git config --global user.name "BigDFT Gitlab Runner"
     - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
     - source git-subrepo-repo/.rc
-
-.push_into_gitlab:
-  before_script:
-    - *install_git
   after_script:
     # Pull repo
     - echo "Pulling external repo into build"
