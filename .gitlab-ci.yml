@@ -102,7 +102,7 @@ Basic:
     - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
     - git status
     - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
-    - if git remote -v | grep -Fq "\b${LIB_DIRECTORY}\b"; then git remote set-url ${LIB_DIRECTORY} ${REMOTE_URL}; else git remote add ${LIB_DIRECTORY} ${REMOTE_URL}; fi
+    - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi
     - git remote -v
     - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
     - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
