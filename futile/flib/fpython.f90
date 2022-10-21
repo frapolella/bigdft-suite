@@ -53,7 +53,8 @@ module f_python
      end subroutine f_python_execute
   end interface
 
-  public :: ndarray, f_python_execute, f_python_finalize
+  public :: ndarray, ndarray_new, ndarray_free
+  public :: f_python_execute, f_python_finalize
   public :: f_python_execute_dict, f_python_initialize, toNdArray, toNdArray_ptr
 
 contains

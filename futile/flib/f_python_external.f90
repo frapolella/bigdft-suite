@@ -1,5 +1,6 @@
 subroutine f_python_ndarray_init()
   use f_python
+  implicit none
 
   call f_object_add_method("class", "ndarray_new", ndarray_new, 1)
   call f_object_add_method("class", "ndarray_free", ndarray_free, 0)
