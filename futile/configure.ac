@@ -46,6 +46,9 @@ AX_CC_RPATH()
 
 dnl Fortran 77 (to be removed)
 AC_PROG_F77([], [Fortran 77])
+AC_PROG_FC([], [Fortran 90])
+
+AC_FC_SRCEXT(f90)
 
 AC_PROG_FC([], [Fortran 90])
 AC_FC_SRCEXT(f90)

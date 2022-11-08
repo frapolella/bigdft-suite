@@ -60,6 +60,7 @@
      call fmpi_alltoall(sendbuf=sdispls,recvbuf=nsenddspls_remote,comm=comm)
      !info=mpiinfo("no_locks", "true")
      dict_info=>dict_new('no_locks' .is. 'true')
+     call set(dict_info // 'same_disp_unit', 'true')
      !window = mpiwindow(size(sendbuf), sendbuf, comm)
      call fmpi_win_create(window,sendbuf,size=sizets,dict_info=dict_info,comm=comm)
      call fmpi_win_fence(window,FMPI_WIN_OPEN)

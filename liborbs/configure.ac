@@ -13,7 +13,6 @@ AC_PROG_CXX([])
 AC_PROG_FC([], [Fortran 90])
 AC_FC_SRCEXT(f90)
 AX_FORTRAN_COMPILATION_SETUP()
-AC_FC_WRAPPERS()
 
 AC_CHECK_TOOL(RANLIB, ranlib, [AC_MSG_ERROR(["No 'ranlib' program found."])])
 AC_CHECK_TOOL(AR, ar, [AC_MSG_ERROR(["No 'ar' program found."])])
