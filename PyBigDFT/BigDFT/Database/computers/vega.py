@@ -42,7 +42,7 @@ modules:
     - MKL
     - CMake/3.18.4-GCCcore-10.2.0
     - Meson/0.55.3-GCCcore-10.2.0
-rcfile: https://gitlab.com/l_sim/bigdft-rcfiles/-/raw/master/packaging/vega-foss-cuda.rc
+rcfile: vega-foss-cuda.rc
 """
 
 # this version seems slightly unstable on the frontend for a generic MPI
@@ -73,7 +73,7 @@ modules:
     - SciPy-bundle/2022.05-intel-2022a
     - CMake/3.23.1-GCCcore-11.3.0
     - Meson/0.62.1-GCCcore-11.3.0
-rcfile: https://gitlab.com/l_sim/bigdft-rcfiles/-/raw/master/packaging/vega-intel.rc
+rcfile: vega-intel.rc
 """
 
 sources = """
