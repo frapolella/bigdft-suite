@@ -296,12 +296,13 @@ contains
 
   end function projector_has_overlap
 
-  recursive function DFT_PSP_projectors_iter_next(iter, ilr, lr, glr) result(ok)
+  recursive function DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop) result(ok)
     use compression, only: wfd_to_wfd_skip
     implicit none
     type(DFT_PSP_projector_iter), intent(inout) :: iter
     integer, intent(in), optional :: ilr
     type(locreg_descriptors), intent(in), optional :: lr, glr
+    integer, intent(in), optional :: istop
     logical :: ok
 
     logical :: overlap
@@ -311,19 +312,21 @@ contains
     nullify(iter%coeff)
     iter%iregion = iter%iregion + 1
     if (iter%iregion > size(iter%parent%projs)) return
+    if (present(istop)) then
+       if (iter%iregion > istop) return
+    end if
     ok = .true.
     iter%current => iter%parent%projs(iter%iregion)
     iter%pspd => iter%current%region
     iter%mproj = iter%current%mproj
-    if (iter%mproj == 0) ok = DFT_PSP_projectors_iter_next(iter, ilr, lr, glr)
+    if (iter%mproj == 0) ok = DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop)
     if (present(ilr) .and. present(lr) .and. present(glr)) then
        iilr = get_proj_locreg(iter%pspd, ilr)
        if (iilr > 0) iter%tolr => iter%pspd%tolr(iilr)
        overlap = (iilr > 0)
        if (overlap) overlap = .not. wfd_to_wfd_skip(iter%pspd%tolr(iilr))
        if (overlap) call check_overlap(lr, iter%pspd%plr, glr, overlap)
-       if (.not. overlap) ok = DFT_PSP_projectors_iter_next(iter, ilr, lr, glr)
-
+       if (.not. overlap) ok = DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop)
     end if
 
   end function DFT_PSP_projectors_iter_next

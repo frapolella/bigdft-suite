@@ -959,14 +959,16 @@ contains
     call f_free(d2)
   end subroutine paw_to_wavelets_collocation
 
-  subroutine DFT_PSP_projectors_iter_new(iter, nlpsp)
+  subroutine DFT_PSP_projectors_iter_new(iter, nlpsp, istart)
     implicit none
     type(DFT_PSP_projector_iter), intent(out) :: iter
     type(DFT_PSP_projectors), intent(in), target :: nlpsp
+    integer, intent(in), optional :: istart
 
     iter%parent => nlpsp
     nullify(iter%current)
     iter%iregion = 0
+    if (present(istart)) iter%iregion = istart - 1
     nullify(iter%pspd)
     nullify(iter%tolr)
     iter%mproj = 0
