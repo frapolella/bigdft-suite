@@ -54,7 +54,7 @@ end subroutine soft_PCM_forces
 subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxyz,hx,hy,hz, &
      dpbox, &
      i3s,n3p,nspin,&
-     refill_proj,ngatherarr,rho,pot,potxc,nsize_psi,psi,fion,fdisp,fxyz,&
+     refill_proj,ngatherarr,rho,pot,potxc,fion,fdisp,fxyz,&
      calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,psoffset,imode,tmb,paw,fpulay)
   use module_precisions
   use module_bigdft_mpi
@@ -74,7 +74,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   implicit none
   logical, intent(in) :: calculate_strten
   logical, intent(in) :: refill_proj
-  integer, intent(in) :: iproc,nproc,i3s,n3p,nspin,psolver_groupsize,imode,nsize_psi
+  integer, intent(in) :: iproc,nproc,i3s,n3p,nspin,psolver_groupsize,imode
   real(gp), intent(in) :: hx,hy,hz,psoffset
   type(denspot_distribution), intent(inout) :: dpbox
   type(locreg_descriptors), intent(in) :: Glr
@@ -83,7 +83,6 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
   integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
   real(wp), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),n3p), intent(in) :: rho,pot,potxc
-  real(wp), dimension(nsize_psi), intent(in) :: psi
   real(gp), dimension(6), intent(in) :: ewaldstr,hstrten,xcstr
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz,fion,fdisp,fpulay
   real(gp), intent(out) :: pressure
@@ -143,8 +142,8 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   case(1)
      !linear version of nonlocal forces
      !fxyz_tmp = fxyz
-     call nonlocal_forces_linear(iproc,nproc,tmb%npsidim_orbs,tmb%lzd%glr,hx,hy,hz,atoms,rxyz,&
-          tmb%orbs,nlpsp,tmb%lzd,tmb%psi,tmb%linmat%smat(3),tmb%linmat%kernel_,fxyz,refill_proj,&
+     call nonlocal_forces_linear(iproc,nproc,tmb%lzd%glr,atoms,&
+          ob,nlpsp,tmb%lzd,tmb%linmat%smat(3),tmb%linmat%kernel_,fxyz,&
           calculate_strten .and. (domain_geocode(atoms%astruct%dom) == 'P'),strtens(1,2))
      !fxyz_tmp = fxyz - fxyz_tmp
      !do iat=1,atoms%astruct%nat
@@ -162,7 +161,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   if (domain_geocode(atoms%astruct%dom) == 'P' .and. psolver_groupsize == nproc .and. calculate_strten) then
      if (imode==0) then
         ! Otherwise psi is not available
-        call local_hamiltonian_stress(ob%orbs,Glr,hx,hy,hz,psi,strtens(1,3))
+        call local_hamiltonian_stress(ob%orbs,Glr,hx,hy,hz,ob%phis_wvl,strtens(1,3))
      else
         call local_hamiltonian_stress_linear(iproc, nproc, tmb%orbs, tmb%ham_descr%lzd, &
              tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), tmb%ham_descr%npsidim_orbs, &

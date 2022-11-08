@@ -2074,7 +2074,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
 
   !Local variables
   character(len = *), parameter :: subname = "kswfn_post_treatments"
-  integer ::  jproc, nsize_psi, imode, i3xcsh_old,ioffset,ishift
+  integer ::  jproc, imode, i3xcsh_old,ioffset,ishift
   !integer :: i,ispin
   real(dp), dimension(6) :: hstrten
   real(dp), dimension(:,:), pointer :: rho_p
@@ -2251,7 +2251,6 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   ! Calculate the forces. Pass the Pulay forces in the linear scaling case.
   if (linear) then
      imode = 1
-     nsize_psi=1
      ! This is just to save memory, since calculate_forces will require quite a lot
 !     call deallocate_comms_linear(tmb%collcom)
 !     call deallocate_comms_linear(tmb%ham_descr%collcom)
@@ -2280,12 +2279,11 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
 
   else
      imode = 0
-     nsize_psi = array_dim(KSwfn%Lzd%Glr)*KSwfn%orbs%nspinor*KSwfn%orbs%norbp
   end if
   if ((.not. KSwfn%paw%usepaw) .and. calc_forces) then
      !to be checked, as the description might change for the linear case
      if (linear) then
-        call orbital_basis_associate(ob,orbs=KSwfn%orbs,Lzd=KSwfn%Lzd)
+        call orbital_basis_associate(ob,orbs=tmb%orbs,phis_wvl=tmb%psi,Lzd=tmb%Lzd)
      else
         call orbital_basis_associate(ob,orbs=KSwfn%orbs,phis_wvl=KSwfn%psi,Lzd=KSwfn%Lzd)
      end if
@@ -2294,7 +2292,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
        denspot%dpbox, &
           denspot%dpbox%i3s+denspot%dpbox%i3xcsh,denspot%dpbox%n3p,&
           denspot%dpbox%nrhodim,refill_proj,denspot%dpbox%ngatherarr,denspot%rho_work,&
-          denspot%pot_work,denspot%V_XC,nsize_psi,KSwfn%psi,fion,fdisp,fxyz,&
+          denspot%pot_work,denspot%V_XC,fion,fdisp,fxyz,&
        calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,denspot%psoffset,imode,tmb,KSwfn%paw,fpulay)
   call orbital_basis_release(ob)
   end if

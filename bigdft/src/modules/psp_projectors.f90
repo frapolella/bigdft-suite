@@ -19,7 +19,6 @@ module psp_projectors
 
   private
 
-  public :: projector_has_overlap,get_proj_locreg
   public :: DFT_PSP_projector_iter, DFT_PSP_projectors_iter_new
   public :: DFT_PSP_projectors_iter_next, DFT_PSP_projectors_iter_ensure
   public :: DFT_PSP_projectors_iter_apply, DFT_PSP_projectors_iter_scpr
@@ -271,31 +270,6 @@ contains
     end do
 
   end function get_proj_locreg
-
-  function projector_has_overlap(ilr, llr, glr, pspd) result(overlap)
-    use compression, only: wfd_to_wfd_skip
-    implicit none
-    ! Calling arguments
-    integer,intent(in) :: ilr
-    type(locreg_descriptors),intent(in) :: llr, glr
-    type(nonlocal_psp_descriptors),intent(in) :: pspd
-    logical :: overlap
-    ! Local variables
-    integer :: iilr
-
-    overlap = .false.
-
-    !no projector on this atom
-    !if(pspd%mproj == 0) return
-
-    ! Check whether the projectors of this atom have an overlap with locreg ilr
-    iilr = get_proj_locreg(pspd, ilr)
-    if (iilr == 0) return
-    if (wfd_to_wfd_skip(pspd%tolr(iilr))) return
-
-    call check_overlap(llr, pspd%plr, glr, overlap)
-
-  end function projector_has_overlap
 
   recursive function DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop) result(ok)
     use compression, only: wfd_to_wfd_skip

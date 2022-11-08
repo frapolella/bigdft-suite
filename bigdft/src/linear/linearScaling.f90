@@ -2512,7 +2512,7 @@ end if
            denspot%dpbox,&
            denspot%dpbox%i3s+denspot%dpbox%i3xcsh,denspot%dpbox%n3p,denspot%dpbox%nrhodim,&
            .false.,denspot%dpbox%ngatherarr,denspot%rho_work,&
-           denspot%pot_work,denspot%V_XC,size(KSwfn%psi),KSwfn%psi,fion,fdisp,fxyz,&
+           denspot%pot_work,denspot%V_XC,fion,fdisp,fxyz,&
            input%calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,denspot%psoffset,1,tmb,fpulay)
       call orbital_basis_release(ob)
       call clean_forces(iproc,at%astruct,rxyz,fxyz,fnoise)
