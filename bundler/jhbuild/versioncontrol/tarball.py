@@ -125,6 +125,8 @@ class TarballBranch(Branch):
 
     @property
     def _local_tarball(self):
+        if self.repository.name == 'local':
+            return self.srcdir
         if self.tarball_name:
             return os.path.join(self.config.tarballdir, self.tarball_name)
         basename = os.path.basename(self.module)
