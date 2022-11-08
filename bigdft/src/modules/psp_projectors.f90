@@ -22,7 +22,8 @@ module psp_projectors
   public :: projector_has_overlap,get_proj_locreg
   public :: DFT_PSP_projector_iter, DFT_PSP_projectors_iter_new
   public :: DFT_PSP_projectors_iter_next, DFT_PSP_projectors_iter_ensure
-  public :: DFT_PSP_projectors_iter_apply
+  public :: DFT_PSP_projectors_iter_apply, DFT_PSP_projectors_iter_scpr
+  public :: DFT_PSP_projectors_iter_dot
   public :: pregion_size
   public :: update_nlpsp
   public :: locreg_for_atomic_projector
@@ -405,8 +406,7 @@ contains
     call atomic_projector_iter_free(a_it)
   end subroutine DFT_PSP_projectors_iter_ensure
   
-  subroutine DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, &
-       & hcproj_in, hcproj_out, hpsi, paw)
+  subroutine DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, scpr, hcproj_out, paw)
     use module_atoms
     use module_types
     use orbitalbasis
@@ -418,26 +418,22 @@ contains
     type(DFT_PSP_projector_iter), intent(in) :: psp_it
     type(ket), intent(in) :: psi_it
     type(atoms_data), intent(in) :: at
-    real(wp), intent(out) :: eproj
-    real(wp), dimension(max(psp_it%ncplx, psp_it%ncplx), psi_it%n_ket, psp_it%mproj), intent(in), optional :: hcproj_in
-    real(wp), dimension(max(psp_it%ncplx, psp_it%ncplx), psi_it%n_ket, psp_it%mproj), intent(out), optional :: hcproj_out
-    !real(wp), dimension(psi_it%ob%orbs%npsidim_orbs), intent(inout), optional :: hpsi !the dimension of the hpsi should be specified differently
-    real(wp), dimension(:), intent(inout), optional :: hpsi !the dimension of the hpsi should be specified differently
+    real(wp), dimension(psi_it%ncplx, psi_it%n_ket, psp_it%ncplx, psp_it%mproj), intent(out) :: scpr
+    real(wp), dimension(max(psi_it%ncplx, psp_it%ncplx), psi_it%n_ket, psp_it%mproj), intent(out), optional :: hcproj_out
     type(paw_objects), intent(inout), optional :: paw
 
     logical :: usepaw
     integer :: ityp, nc, m, mm
     real(gp), dimension(3,3,4) :: hij
     type(atomic_proj_matrix) :: prj
-    real(wp), dimension(:), pointer :: hpsi_ptr, spsi_ptr
 
     call pr_dot_psi(psp_it%ncplx, psp_it%mproj, psp_it%pspd%plr%wfd, &
          & psp_it%coeff, psi_it%ncplx, psi_it%n_ket, psi_it%lr%wfd, &
          & psi_it%phi_wvl, psp_it%tolr, psp_it%parent%wpack, &
-         & psp_it%parent%scpr, psp_it%parent%cproj)
+         & scpr, psp_it%parent%cproj)
 
     !here the cproj can be extracted to update the density matrix for the atom iat 
-    if (associated(psp_it%parent%iagamma) .and. .not. present(hcproj_in)) then
+    if (associated(psp_it%parent%iagamma) .and. present(hcproj_out)) then
        call cproj_to_gamma(psp_it%parent%pbasis(psp_it%iregion), &
             & psi_it%n_ket, psp_it%mproj, lmax_ao, max(psi_it%ncplx, psp_it%ncplx), &
             & psp_it%parent%cproj, psi_it%kwgt * psi_it%occup, &
@@ -457,70 +453,80 @@ contains
        end do
     end if
 
-    if (.not. present(hcproj_in)) then
+    if (present(hcproj_out)) then
        nc = max(psi_it%ncplx, psp_it%ncplx) * psi_it%n_ket
        ! Compute hcproj.
        if (.not. usepaw) then
           ityp = at%astruct%iatype(psp_it%iregion)
           call hgh_hij_matrix(at%npspcode(ityp), at%psppar(0,0,ityp), hij)
           if (associated(at%gamma_targets) .and. psp_it%parent%apply_gamma_target) then
-             call allocate_atomic_proj_matrix(hij, psp_it%iregion, psi_it%ispin, prj, &
-                  & at%gamma_targets)
+             call allocate_atomic_proj_matrix(hij, psi_it%ispin, prj, &
+                  & at%gamma_targets, psp_it%iregion)
           else
-             call allocate_atomic_proj_matrix(hij, psp_it%iregion, psi_it%ispin, prj)
+             call allocate_atomic_proj_matrix(hij, psi_it%ispin, prj)
           end if
 
-          if (present(hcproj_out)) then
-             call apply_hij_coeff(prj, nc, psp_it%mproj, psp_it%parent%cproj, &
-                  & hcproj_out)
-          else
-             call apply_hij_coeff(prj, nc, psp_it%mproj, psp_it%parent%cproj, &
-                  & psp_it%parent%hcproj)
-          end if
+          call apply_hij_coeff(prj, nc, psp_it%mproj, psp_it%parent%cproj, &
+               & hcproj_out)
 
           call free_atomic_proj_matrix(prj)
        else
-          if (present(hcproj_out)) then
-             call apply_paw_coeff(paw%paw_ij(psp_it%iregion)%dij, &
-                  & paw%paw_ij(psp_it%iregion)%cplex_dij, nc, psp_it%mproj, &
-                  & psp_it%parent%cproj, hcproj_out)
-          else
-             call apply_paw_coeff(paw%paw_ij(psp_it%iregion)%dij, &
-                  & paw%paw_ij(psp_it%iregion)%cplex_dij, nc, psp_it%mproj, &
-                  & psp_it%parent%cproj, psp_it%parent%hcproj)
-          end if
+          call apply_paw_coeff(paw%paw_ij(psp_it%iregion)%dij, &
+               & paw%paw_ij(psp_it%iregion)%cplex_dij, nc, psp_it%mproj, &
+               & psp_it%parent%cproj, hcproj_out)
        end if
     end if
+  end subroutine DFT_PSP_projectors_iter_scpr
 
-    nullify(hpsi_ptr)
-    if (present(hpsi)) hpsi_ptr => ob_ket_map(hpsi, psi_it)
-    if (present(hcproj_in)) then
-       call cproj_dot(psp_it%ncplx, psp_it%mproj, psi_it%ncplx, psi_it%n_ket, &
-            & psp_it%parent%scpr, psp_it%parent%cproj, hcproj_in, eproj)
-       if (associated(hpsi_ptr)) &
-            & call cproj_pr_p_psi(hcproj_in, psp_it%ncplx, psp_it%mproj, &
-            & psp_it%pspd%plr%wfd, psp_it%coeff, psi_it%ncplx, psi_it%n_ket, &
-            & psi_it%lr%wfd, hpsi_ptr, psp_it%tolr, &
-            & psp_it%parent%wpack, psp_it%parent%scpr)
-    else if (present(hcproj_out)) then
-       call cproj_dot(psp_it%ncplx, psp_it%mproj, psi_it%ncplx, psi_it%n_ket, &
-            & psp_it%parent%scpr, psp_it%parent%cproj, hcproj_out, eproj)
-       if (associated(hpsi_ptr)) &
-            & call cproj_pr_p_psi(hcproj_out, psp_it%ncplx, psp_it%mproj, &
-            & psp_it%pspd%plr%wfd, psp_it%coeff, psi_it%ncplx, psi_it%n_ket, &
-            & psi_it%lr%wfd, hpsi_ptr, psp_it%tolr, &
-            & psp_it%parent%wpack, psp_it%parent%scpr)
-    else
-       call cproj_dot(psp_it%ncplx, psp_it%mproj, psi_it%ncplx, psi_it%n_ket, &
-            & psp_it%parent%scpr, psp_it%parent%cproj, psp_it%parent%hcproj, eproj)
-       if (associated(hpsi_ptr)) &
-            & call cproj_pr_p_psi(psp_it%parent%hcproj, psp_it%ncplx, psp_it%mproj, &
-            & psp_it%pspd%plr%wfd, psp_it%coeff, psi_it%ncplx, psi_it%n_ket, &
-            & psi_it%lr%wfd, hpsi_ptr, psp_it%tolr, &
-            & psp_it%parent%wpack, psp_it%parent%scpr)
-    end if
+  function DFT_PSP_projectors_iter_dot(psp_it, psi_it, scpr, hcproj_in) result(eproj)
+    use module_atoms
+    use module_types
+    use orbitalbasis
+    use compression
+    implicit none
+    !Arguments
+    type(DFT_PSP_projector_iter), intent(in) :: psp_it
+    type(ket), intent(in) :: psi_it
+    real(wp) :: eproj
+    real(wp), dimension(psi_it%ncplx, psi_it%n_ket, psp_it%ncplx, psp_it%mproj), intent(in) :: scpr
+    real(wp), dimension(max(psi_it%ncplx, psp_it%ncplx), psi_it%n_ket, psp_it%mproj), intent(in) :: hcproj_in
 
-    if (usepaw .and. present(hpsi)) then
+    call cproj_dot(psp_it%ncplx, psp_it%mproj, psi_it%ncplx, psi_it%n_ket, &
+         & scpr, psp_it%parent%cproj, hcproj_in, eproj)
+  end function DFT_PSP_projectors_iter_dot
+
+  subroutine DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsi, paw)
+    use module_atoms
+    use module_types
+    use orbitalbasis
+    use pseudopotentials
+    use compression
+    implicit none
+    !Arguments
+    type(DFT_PSP_projector_iter), intent(in) :: psp_it
+    type(ket), intent(in) :: psi_it
+    type(atoms_data), intent(in) :: at
+    real(wp), intent(out) :: eproj
+    real(wp), dimension(:), intent(inout) :: hpsi !the dimension of the hpsi should be specified differently
+    type(paw_objects), intent(inout), optional :: paw
+
+    logical :: usepaw
+    integer :: ityp, nc
+    real(wp), dimension(:), pointer :: hpsi_ptr, spsi_ptr
+
+    call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, psp_it%parent%scpr, &
+         psp_it%parent%hcproj, paw)
+    eproj = DFT_PSP_projectors_iter_dot(psp_it, psi_it, psp_it%parent%scpr, psp_it%parent%hcproj)
+
+    hpsi_ptr => ob_ket_map(hpsi, psi_it)
+    call cproj_pr_p_psi(psp_it%parent%hcproj, psp_it%ncplx, psp_it%mproj, &
+         psp_it%pspd%plr%wfd, psp_it%coeff, psi_it%ncplx, psi_it%n_ket, &
+         psi_it%lr%wfd, hpsi_ptr, psp_it%tolr, &
+         psp_it%parent%wpack, psp_it%parent%scpr)
+
+    usepaw = .false.
+    if (present(paw)) usepaw = paw%usepaw
+    if (usepaw) then
        ityp = at%astruct%iatype(psp_it%iregion)
        nc = max(psi_it%ncplx, psp_it%ncplx) * psi_it%n_ket
        call apply_paw_coeff(at%pawtab(ityp)%sij, 1, nc, psp_it%mproj, &

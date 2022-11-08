@@ -251,7 +251,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         call DFT_PSP_projectors_iter_new(psp_it, nlpsp)
         loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it, ilr = 1, lr = lr, glr = lr))
            call DFT_PSP_projectors_iter_ensure(psp_it, [0._gp, 0._gp, 0._gp], 0, nwarnings, lr)
-           call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsi = hpsib, paw = paw)
+           call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsib, paw)
         end do loop_proj
 
         !calculate residue for the single orbital

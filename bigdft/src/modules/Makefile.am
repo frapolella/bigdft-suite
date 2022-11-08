@@ -266,7 +266,7 @@ vdwcorrection.o: atoms_data.o
 private_api.o: types.o interfaces.o
 fragments.o: input_keys.o types.o fragment_base.o
 psp_projectors_base.o:  gaussians.o
-psp_projectors.o: locregs_init.o psp_projectors_base.o atoms_data.o orbital_basis.o
+psp_projectors.o: locregs_init.o psp_projectors_base.o atoms_data.o orbital_basis.o pseudopotentials.o
 #communications_base.o: base.o
 #dpbox.o: base.o bounds.o
 communications_init.o: types.o
