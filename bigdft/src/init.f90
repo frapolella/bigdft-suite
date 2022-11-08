@@ -112,7 +112,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   logical,intent(in) :: init_projectors_completely !< decide if the projectors has to be filled
   !local variables
   character(len=*), parameter :: subname='createProjectorsArrays'
-  integer :: nbseg_dim,npack_dim,mproj_max,nel_tot,n,i
+  integer :: nbseg_dim,nel_tot,n,i
   integer :: ireg,isat,natp,ityp,iat, ikpt, ikptp, nkptsproj
   integer :: igamma,l,nmat
   real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad,zerovol
@@ -219,8 +219,6 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
 
   ! Distribute the data to all process, using an allreduce
   nbseg_dim=0
-  npack_dim=0
-  mproj_max=0
   nel_tot  =0
   call allocate_daubechies_projectors_ptr(nl%projs, nl%nregions)
   do ireg = 1, nl%nregions
@@ -240,8 +238,6 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
         nl%projs(ireg)%region%nlr = 1
         nbseg_dim = max(nbseg_dim, &
              nl%projs(ireg)%region%plr%wfd%nseg_c+nl%projs(ireg)%region%plr%wfd%nseg_f)
-        mproj_max = max(mproj_max, nl%projs(ireg)%mproj)
-        npack_dim = max(npack_dim, array_dim(nl%projs(ireg)%region%plr))
      end if
   end do
 
@@ -299,16 +295,8 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   end if
   nl%nprojel = nkptsproj * nl%nprojel
 
-  !for the work arrays assume always the maximum components
   if (.not. dry_run) then
-     nl%wpack=f_malloc_ptr(4*npack_dim,id='wpack')
-     nl%scpr=f_malloc_ptr(4*2*mproj_max,id='scpr')
-     nl%cproj=f_malloc_ptr(4*mproj_max,id='cproj')
-     nl%hcproj=f_malloc_ptr(4*mproj_max,id='hcproj')
-
-     if (nl%on_the_fly) then
-        nl%shared_proj=f_malloc_ptr(nl%nprojel,id='proj')
-     end if
+     call allocate_DFT_PSP_projectors(nl)
   end if
 
   !assign the total quantity per atom

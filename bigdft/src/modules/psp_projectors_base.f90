@@ -138,6 +138,7 @@ module psp_projectors_base
      real(wp), dimension(:), pointer :: coeff => null()
   end type DFT_PSP_projector_iter
 
+  public :: allocate_DFT_PSP_projectors
   public :: free_DFT_PSP_projectors
   public :: DFT_PSP_projectors_null
   public :: allocate_daubechies_projectors_ptr
@@ -344,6 +345,32 @@ contains
     deallocate(projs)
     nullify(projs)
   end subroutine free_daubechies_projectors_ptr
+
+  subroutine allocate_DFT_PSP_projectors(nl)
+    use module_bigdft_arrays
+    implicit none
+    type(DFT_PSP_projectors), intent(inout) :: nl
+
+    integer :: npack_dim, mproj_max, ireg
+    
+    npack_dim=0
+    mproj_max=0
+    do ireg = 1, nl%nregions
+       mproj_max = max(mproj_max, nl%projs(ireg)%mproj)
+       if (nl%projs(ireg)%mproj > 0) &
+            npack_dim = max(npack_dim, array_dim(nl%projs(ireg)%region%plr))
+    end do
+
+    !for the work arrays assume always the maximum components
+    nl%wpack=f_malloc_ptr(4*npack_dim,id='wpack')
+    nl%scpr=f_malloc_ptr(4*2*mproj_max,id='scpr')
+    nl%cproj=f_malloc_ptr(4*mproj_max,id='cproj')
+    nl%hcproj=f_malloc_ptr(4*mproj_max,id='hcproj')
+
+    if (nl%on_the_fly) then
+       nl%shared_proj=f_malloc_ptr(nl%nprojel,id='proj')
+    end if
+  end subroutine allocate_DFT_PSP_projectors
 
   subroutine deallocate_DFT_PSP_projectors(nl)
     use module_bigdft_arrays
