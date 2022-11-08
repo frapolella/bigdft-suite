@@ -1,0 +1,53 @@
+#This is the configuration file for the BigDFT installer
+##This is a python script which is executed by the build suite
+#
+##Add the condition testing to run tests and includes PyYaml
+#
+
+##Add the condition testing to run tests and includes PyYaml
+#conditions.add("no_upstream")
+##List the module the this rcfile will build
+modules = ['spred',]
+
+def pyyaml():
+   return " " #--with-pyyaml-path=/cvmfs/sling.si/modules/el7/software/PyYAML/5.3.1-GCCcore-10.2.0/lib/python3.8/site-packages/ "
+
+def cuda():
+  return " "# --enable-cuda-gpu --enable-opencl 'NVCC_FLAGS=--compiler-options -fPIC' "
+
+def libxc():
+  return " " # --with-libxc-libs='-L/cvmfs/sling.si/modules/el7/software/libxc/4.3.4-GCC-10.2.0/lib' --with-libxc-incs='-I/cvmfs/sling.si/modules/el7/software/libxc/4.3.4-GCC-10.2.0/include' "
+def lapack():
+   return ' --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl" '
+
+def conf_line():
+  return " FC='mpif90 -fc=ifort' FCFLAGS='-O2 -g -fPIC -fopenmp -m64 -I${MKLROOT}/include' --enable-dynamic-libraries  CC=mpicc CFLAGS='-O2 -fPIC'" + lapack() + pyyaml() + cuda()
+
+
+def env_configuration():
+    return conf_line()
+##example of the potentialities of the python syntax in this file
+#def env_configuration():
+#    return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" FC="mpif90 -fc=ifort" CC=icc CFLAGS=-fPIC --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_scalapack_lp64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -lmkl_blacs_intelmpi_lp64 -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes  --enable-dynamic-libraries CXX=icpc"""
+#the following command sets the environment variable to give these settings
+#to all the modules
+import os
+os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
+#here follow the configuration instructions for the modules built
+#we specify the configurations for the modules to customize the options if needed
+autogenargs = env_configuration()
+module_autogenargs['futile'] = conf_line() + " CFLAGS='-O2 -g -fPIC' "
+module_autogenargs['atlab'] = conf_line()
+module_autogenargs['psolver'] = conf_line()
+module_autogenargs['bigdft'] = conf_line() + libxc()
+module_autogenargs['spred'] = conf_line() + libxc()
+module_autogenargs['libABINIT'] =  conf_line()  + libxc()
+module_autogenargs['chess'] =  conf_line()
+
+from os.path import abspath
+
+os.environ['I_MPI_F90']='ifort'
+os.environ['I_MPI_CC']='icc'
+os.environ['I_MPI_CXX']='icpc'
+module_cmakeargs.update({
+    'ntpoly': '-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER="mpif90" -DCMAKE_Fortran_FLAGS="-O2 -g -fPIC -fopenmp  -m64 -I${MKLROOT}/include $MPI_FFLAGS"  -DCMAKE_Fortran_FLAGS_RELEASE="-O2 -g -fPIC -fopenmp  -m64 -I${MKLROOT}/include $MPI_FFLAGS" -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS=-fopenmp'})
