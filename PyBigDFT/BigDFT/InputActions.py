@@ -548,16 +548,20 @@ def write_density_on_disk(inp):
     __set__(inp, 'dft', 'output_denspot', 21)
 
 
-def use_gpu_acceleration(inp):
+def use_gpu_acceleration(inp, flavour='CUDA'):
     """
     Employ gpu acceleration when available, for convolutions and Fock operator
 
-    Todo:
-       Verify what happens when only one of the functionality is enabled at
-       compile-time
+    Args:
+       flavour (str): can be CUDA or OCL. In one case it activates aceleration
+           for the convolutions (useful for dense electronic systems with many
+           k-points). CUDA is an acceleration useful for exact exchange
+           calculations.
     """
-    __set__(inp, 'perf', 'accel', 'OCLGPU')
-    __set__(inp, 'psolver', 'setup', 'accel', 'CUDA')
+    if flavour == 'OCL':
+        __set__(inp, 'perf', 'accel', 'OCLGPU')
+    elif flavour == 'CUDA'
+        __set__(inp, 'psolver', 'setup', 'accel', 'CUDA')
 
 
 def set_scf_iterations(inp, nit=[50, 1]):

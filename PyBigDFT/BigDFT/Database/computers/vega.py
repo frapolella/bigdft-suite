@@ -34,17 +34,6 @@ modules:
 rcfile: vega-foss.rc
 """
 
-foss_cuda_standalone = """
-prefix: /ceph/hpc/home/eugenovesel/binaries/foss-standalone/install
-modules:
-    - SciPy-bundle/2020.03-foss-2020a-Python-3.8.2
-    - fosscuda
-    - MKL
-    - CMake/3.18.4-GCCcore-10.2.0
-    - Meson/0.55.3-GCCcore-10.2.0
-rcfile: vega-foss-cuda.rc
-"""
-
 # this version seems slightly unstable on the frontend for a generic MPI
 foss_cuda_mkl = """
 prefix: /ceph/hpc/home/eugenovesel/binaries/foss-mkl/install
@@ -67,8 +56,22 @@ modules:
 rcfile: vega-foss-mkl.rc
 """
 
+
+foss_cuda_standalone = """
+prefix: /ceph/hpc/data/d2021-135-users/softwares/BigDFT/binaries-cuda/install
+modules:
+    - SciPy-bundle/2020.03-foss-2020a-Python-3.8.2
+    - fosscuda
+    - MKL
+    - CMake/3.18.4-GCCcore-10.2.0
+    - Meson/0.55.3-GCCcore-10.2.0
+    - GSL/2.6-GCC-10.2.0
+    - Doxygen/1.8.20-GCCcore-10.2.0
+rcfile: vega-foss-cuda.rc
+"""
+
 intel = """
-prefix: /ceph/hpc/home/eugenovesel/binaries/intel-standalone/install
+prefix: /ceph/hpc/data/d2021-135-users/softwares/BigDFT/binaries/install
 modules:
     - SciPy-bundle/2022.05-intel-2022a
     - CMake/3.23.1-GCCcore-11.3.0
@@ -77,7 +80,7 @@ rcfile: vega-intel.rc
 """
 
 sources = """
-sourcedir: $HOME/sources
+sourcedir: /ceph/hpc/data/d2021-135-users/softwares/BigDFT/sources
 package: bigdft
 action: build
 use_installer: Yes
@@ -90,6 +93,7 @@ partition: cpu
 
 gpu_account = """
 cores_per_node: 128
+gpus_per_node: 4
 partition: gpu
 """
 
@@ -98,11 +102,13 @@ class VEGAScriptPrologue(CallableAttrDict):
     def __str__(self):
         shebang = "#!/bin/bash -l"
         pragma = "#SBATCH"
+        nodes = self.get('nodes',
+                         int((self.mpi*self.omp-1)/self.cores_per_node)+1)
+        if 'gpus_per_node' in self:
+            gpus = min(self.gpus_per_node*nodes, self.mpi)
         options = [('-J', self.jobname),
                    ('-n', self.mpi),
-                   ('-N', self.get(
-                       'nodes',
-                       int((self.mpi*self.omp-1)/self.cores_per_node)+1)),
+                   ('-N', nodes),
                    ('-c', self.omp),
                    ('-t', self.time),
                    ('-p', self.partition),
@@ -112,8 +118,7 @@ class VEGAScriptPrologue(CallableAttrDict):
                    # ('-q', self.qos)
                    ]
         if self.partition == 'gpu':
-            options.append(('--gpus-per-task', '1'))
-            options.append(('--gres', 'gpu:'+str(self.mpi)))
+            options.append(('--gres', 'gpu:' + str(gpus)))
         prologue = '\n'.join([shebang] +
                              [' '.join([pragma, opt, str(val)])
                               for opt, val in options])
@@ -161,6 +166,8 @@ class CompileCodeScript(CallableAttrDict):
         rcfile = '-f '+self.rcfile if 'rcfile' in self else ''
         commands = '\n'.join(
             ['mkdir -p $PREFIX/../ && cd $PREFIX/../',
+             'export BIGDFT_SUITE_CHECKOUTROOT=' +
+             '/ceph/hpc/data/d2021-135-users/softwares/BigDFT/extra-packages',
              ' '.join([python, builder, rcfile, self.action, self.package,
                       '1>stdout', '2>stderr']), 'cd -'
              ]
