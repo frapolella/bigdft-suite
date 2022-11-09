@@ -368,7 +368,7 @@ subroutine test_dictionaries1()
 
    call yaml_map('Dict popped',dictA2)
    call dict_free(dictA2)
-   
+
 !  call dict_remove(dict,'Number of Groups')
 !  call yaml_map('Last pop done, still associated',associated(dict))
 
@@ -418,7 +418,7 @@ subroutine test_dictionaries1()
    tmp_arr=dictA//'Stack'//0
    call yaml_map('Array filled with a scalar',tmp_arr,fmt='(1pg12.5)')
 
-   
+
 
    tmp_mat=45.0_f_double
    !retrieve now a rank-two array
@@ -543,7 +543,7 @@ subroutine test_dictionaries1()
    call dict_free(dictA)
 
    !test again the iterator in a compact form
-   dictA=>dict_new('nolocks' .is. 'true')
+   dictA=>dict_new('no_locks' .is. 'true')
    nullify(dict_tmp)
    do while(iterating(dict_tmp,on=dictA))
       call yaml_map('Iterating in dictA, compact form',.true.)
@@ -634,7 +634,7 @@ subroutine test_dictionaries1()
    end do
    call dict_free(dictA)
    !end of perform an iterator with item
-   
+
 
 !!$   !try to steel a argument (does not work, should arrange routine set to be full-proof)
 !!$   !fill a list and iterate over it

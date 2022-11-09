@@ -2837,8 +2837,15 @@ class BioSystemPopulation(BioSystem):
     def fragment_values(self, criteria, view=None):
         if criteria is None:
             return None
-        field_vals = self.populations[criteria].mean
-        errors = self.populations[criteria].std
+        if criteria in self.populations:
+            field_vals = self.populations[criteria].mean
+            errors = self.populations[criteria].std
+        else:
+            field_vals = super(BioSystemPopulation, self).fragment_values(
+                criteria=criteria, view=view)
+            errors = None
+            if field_vals is None:
+                return None
         if view is not None:
             field_vals = _aggregate_values(self.fragment_names,
                                            field_vals, view)

@@ -62,11 +62,6 @@ dnl     AC_MSG_CHECKING([for PSolver modules])
 dnl     FCFLAGS_SVG=$FCFLAGS
 dnl     if test -n "$ax_psolver_incdir" ; then
 dnl       FCFLAGS="$FCFLAGS $ax_psolver_incdir"
-dnl     elif test -n "$C_INCLUDE_PATH" ; then
-dnl       for path in ${C_INCLUDE_PATH//:/ }; do
-dnl         ax_psolver_incdir="$ax_psolver_incdir -I$path"
-dnl       done
-dnl       FCFLAGS="$FCFLAGS $ax_psolver_incdir"
 dnl     fi
 dnl     FCFLAGS="$FCFLAGS $LIB_FLIB_CFLAGS"
 dnl     AC_COMPILE_IFELSE([[program main

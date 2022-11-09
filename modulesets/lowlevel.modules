@@ -14,13 +14,13 @@
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="tarball" name="netlib"
               href="http://www.netlib.org/lapack/"/>
-  <repository type="tarball" name="local" href="./"/>
+  <repository type="tarball" name="local-upstream" href="./"/>
   <repository type="system" name="system"/>
   <repository type="tarball" name="meson" href="https://github.com/mesonbuild/meson/archive/refs/tags/"/>
   <repository type="tarball" name="ninja" href="https://github.com/ninja-build/ninja/archive/refs/tags/"/>
 
   <autotools id="libyaml" autogen-sh="autoreconf">
-    <branch repo="local" module="yaml-0.2.5.tar.gz" version="0.2.5" checkoutdir="yaml" >
+    <branch repo="local-upstream" module="yaml-0.2.5.tar.gz" version="0.2.5" checkoutdir="yaml" >
       <patch file="yaml-doxygen.patch" />
       <patch file="yaml-doxygen-in.patch" />
     </branch>
@@ -46,7 +46,7 @@
   </cmake>
 
   <distutils id="PyYAML">
-    <branch repo="local" module="pyyaml-6.0.tar.gz" version="6.0" checkoutdir="PyYAML"/>
+    <branch repo="local-upstream" module="pyyaml-6.0.tar.gz" version="6.0" checkoutdir="PyYAML"/>
     <dependencies>
       <dep package="libyaml"/>
       <!--<dep package="cython"/>-->

@@ -6,7 +6,7 @@
 [subrepo]
 	remote = rcfiles
 	branch = master
-	commit = 8a23ea4742fd4ccb8ff2b3e5df8c5d14f7f5be6a
+	commit = a30432fdad1a0d095507c895277b40d4a290e776
 	method = merge
 	cmdver = 0.4.0
-	parent = 59563054980e18bbd14b9b7b16f6a7b160606eaf
+	parent = 06715fd3bc1001f071b4b9fe4a3a08db551b5c02

@@ -712,11 +712,6 @@ class RemoteDataset(Dataset):
         else:
             self.to_transfer = set(to_transfer)
 
-        # detect the presence of the result in the local directory
-        # ready = {irun: self.calculators[irun]['calc'].resultfile in
-        #          results[irun].get('remote', (None, None))[1]
-        #          for irun in results}
-
         ready = {}
         for irun in results:
             rfile = self.calculators[irun]['calc'].resultfile
@@ -889,7 +884,7 @@ class RemoteDataset(Dataset):
         return self._is_finished_finalise(False)
 
     def fetch_results(self,
-                      id=None):
+                      id=None, lookup=None):
         """Retrieve some attribute from some of the results.
 
         Selects out of the results the objects which have in their ``id``
@@ -897,20 +892,26 @@ class RemoteDataset(Dataset):
         of each result if needed.
 
         Args:
-           id (dict): dictionary of the retrieved id. Return a list of the
-               runs
-               that have the ``id`` argument inside the provided ``id`` in
-               the
-               order provided by :py:meth:`append_run`.
+           id (dict): dictionary of the retrieved id. Helps in constructing
+               a list of the runs that have the ``id`` argument inside
+               the provided ``id`` in the order provided by
+               :py:meth:`append_run`.
                If absent, then the entire list of runs is returned.
+           lookup (list): list of the runs which will have to be retrieved
+               in the order provided by :py:meth:`append_run`.
         """
         from BigDFT.Datasets import names_from_id
         self._logger.info('fetching dataset results')
         if not hasattr(self, 'transfers'):
             self._logger.info('missing transfer attribute, '
                               'running is_finished')
-            self.is_finished(verbose=self.verbose)
-        if id is None:
+            finished = self.is_finished(verbose=self.verbose)
+            lup = [k for k, v in finished.items() if v]
+            if lookup is None:
+                lookup = lup
+        if lookup is not None:
+            fetch_indices = lookup
+        elif id is None:
             fetch_indices = list(range(len(self.names)))
             self._logger.debug('no id specified, indices are:')
             self._logger.debug(f'{format_iterable(fetch_indices)}')
@@ -929,43 +930,43 @@ class RemoteDataset(Dataset):
         self._logger.debug('retreiving results...')
 
         # check that any local files are more recent than the previous run
-        to_transfer = []
+        self.to_transfer = []
+        self.transfers = {}
         for irun in fetch_indices:
             calc = self.calculators[irun]['calc']
 
             local_dir = calc.local_directory
-            resultfile = calc.resultfile
+            resultfiles = calc.resultfiles
 
-            local_result = os.path.join(local_dir, resultfile)
+            for resultfile in resultfiles:
+                local_result = os.path.join(local_dir, resultfile)
 
-            # if there's no runfile locally, append to transfers for collection
-            if not os.path.isfile(local_result):
-                self._logger.debug(f'result for run {irun} is not present')
-                append = True
-
-            else:
-                # file, check if it's recent
-                rtime = calc.rtime.timestamp()
-                ftime = os.path.getmtime(local_result)
-
-                if ftime < rtime:  # nope, fetch the new one
-                    self._logger.debug(f'result for run {irun} is not recent')
+                # if there's no runfile locally, append to transfers
+                if not os.path.isfile(local_result):
+                    self._logger.debug(f'result for run {irun} is not present')
                     append = True
 
-            if append:  # if this file is marked for collection, add it
-                remote_dir = calc.remote_directory
-                key = (remote_dir, local_dir)
+                else:
+                    # file, check if it's recent
+                    rtime = calc.rtime
+                    ftime = os.path.getmtime(local_result)
+                    append = False
+                    if rtime is None or ftime < rtime.timestamp():
+                        self._logger.debug(
+                            f'result for run {irun} is not recent')
+                        append = True
 
-                if key not in self.transfers:
-                    self.transfers[key] = set()
+                if append:  # if this file is marked for collection, add it
+                    remote_dir = calc.remote_directory
+                    key = (remote_dir, local_dir)
 
-                self.transfers[key].add(resultfile)
-                to_transfer.append(irun)
-        if len(to_transfer) != 0:
-            self._logger.debug('joining transfer lists')
-            self.to_transfer = self.to_transfer | set(to_transfer)
-        if hasattr(self, 'to_transfer') and len(
-             [irun for irun in fetch_indices if irun in self.to_transfer]) > 0:
+                    self.transfers.setdefault(key, set()).add(resultfile)
+                    if irun not in self.to_transfer:
+                        self.to_transfer.append(irun)
+        # if len(to_transfer) != 0:
+        #     self._logger.debug('joining transfer lists')
+        #     self.to_transfer = self.to_transfer | set(to_transfer)
+        if len([self.to_transfer]) > 0:
             self._issue_data_transfer()
 
         # then get the results of the indices to be fetched

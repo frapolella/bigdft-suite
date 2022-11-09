@@ -10,7 +10,7 @@
   <repository type="git" name="openff" href="https://github.com/openforcefield/" />
   <repository type="tarball" name="simtk" href="./openmm/python/"/>
   <repository type="tarball" name="pybel" href="./openbabel/scripts/python/"/>
-  <repository type="tarball" name="local" href="./"/>
+  <repository type="tarball" name="upstream" href="https://gitlab.com/l_sim/bigdft-upstream-tarballs/-/raw/total/"/>
   <repository type="tarball" name="openmmarchive" href="https://github.com/openmm/openmm/archive/refs/tags/" />
   <repository type="tarball" name="pdbfixer" href="https://github.com/openmm/pdbfixer/archive/refs/tags/v1.8.1.tar.gz" />
   <repository type="tarball" name="openmmforcefields" href="https://github.com/openmm/openmmforcefields/archive/refs/tags/" />
@@ -23,21 +23,17 @@
     </dependencies>
   </distutils>
 
-  <!-- <distutils id="openff-units">
-    <branch repo="local" module="openff-units-0.1.8+6.g664d869.tar.gz"  version="0.1.8" checkoutdir="openff-units" />
-  </distutils> -->
-
   <distutils id="openff-units">
-    <branch repo="local" module="openff-units-0.1.8+10.g6106be8.tar.gz"  version="0.1.8" checkoutdir="openff-units" />
+    <branch repo="upstream" module="openff-units-0.1.8+10.g6106be8.tar.gz"  version="0.1.8" checkoutdir="openff-units" />
   </distutils>
 
 
   <distutils id="openff-utilities">
-    <branch repo="local" module="openff-utilities-0.1.5+4.gc327cab.tar.gz" version="0.1.5" checkoutdir="openff-utilities" />
+    <branch repo="upstream" module="openff-utilities-0.1.5+4.gc327cab.tar.gz" version="0.1.5" checkoutdir="openff-utilities" />
   </distutils>
 
   <distutils id="openff-toolkit">
-    <branch repo="local" module="openff-toolkit-0.11.1+2.gcd3b78ef.tar.gz" version="0.11.1" checkoutdir="openff-toolkit" />
+    <branch repo="upstream" module="openff-toolkit-0.11.1+2.gcd3b78ef.tar.gz" version="0.11.1" checkoutdir="openff-toolkit" />
     <dependencies>
       <dep package="simtk"/>
       <if condition-set="amber">
@@ -47,7 +43,7 @@
   </distutils>
 
   <distutils id="openmmforcefields">
-    <branch repo="local" module="openmmforcefields-0.11.2+1.g9309ba8.tar.gz" version="0.11.2" checkoutdir="openmmforcefields" />
+    <branch repo="upstream" module="openmmforcefields-0.11.2+1.g9309ba8.tar.gz" version="0.11.2" checkoutdir="openmmforcefields" />
     <dependencies>
       <dep package="openff-toolkit"/>
       <dep package="openff-units"/>
@@ -111,7 +107,7 @@
   </distutils>
 
   <cmake id="ambertools" use-ninja="no">
-    <branch repo="local" module="AmberTools22.tar.bz2" version="22"
+    <branch repo="upstream" module="AmberTools22.tar.bz2" version="22"
       checkoutdir="ambertools">
     </branch>
     <cmakeargs value="-DCOMPILER=INTEL -DMPI=TRUE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE" />

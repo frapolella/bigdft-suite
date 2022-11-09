@@ -20,7 +20,7 @@
 
 
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
-  <repository type="tarball" name="local" href="./"/>
+  <repository type="tarball" name="local-upstream" href="./"/>
 
   <include href="gnome.modules"/>
   <include href="lowlevel.modules"/>
@@ -30,7 +30,7 @@
   <include href="hpc-upstream.modules"/>
 
   <autotools id="GaIn">
-    <branch repo="local" module="GaIn-1.0.tar.gz"
+    <branch repo="local-upstream" module="GaIn-1.0.tar.gz"
             version="1.0"/>
   </autotools>
 
@@ -67,7 +67,7 @@
   </distutils>
 
   <cmake id="openbabel-old" use-ninja="no">
-    <branch repo="local" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
+    <branch repo="local-upstream" module="openbabel-2.4.1.tar.gz" version="2.4.1" checkoutdir="openbabel"/>
   </cmake>
 
   <cmake id="openbabel" use-ninja="no">

@@ -28,7 +28,7 @@ AC_DEFUN([AX_FLAG_PIC],
      ax_compiler_rpath='-rpath='
      case $[1] in
       # GCC compiler.
-      gcc*)
+      gcc* | *GCC*)
         ax_compiler_wl='-Wl,'
         ax_compiler_pic='-fPIC'
         ax_compiler_static='-static'
@@ -125,7 +125,7 @@ AC_DEFUN([AX_FLAG_PIC],
     AC_COMPILE_IFELSE([AC_LANG_SOURCE([
   subroutine api_func(a)
     integer, intent(out) :: a
-  
+
     a = 1
   end subroutine api_func])],
       [ax_fc_pic=$[1]], [ax_fc_pic="no"])

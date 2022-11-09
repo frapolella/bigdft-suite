@@ -971,3 +971,78 @@ AC_DEFUN([AX_FC_MODULEDIR],
   fi
   AC_SUBST(moduledir)
 ])
+
+# Define a macro to include in the compiler FLAGS the paths of C_INCLUDE_PATH.
+#
+# Copyright (c) 2022 BigDFT Group (Damien Caliste, Luigi Genovese)
+# All rights reserved.
+#
+# This file is part of the BigDFT software package. For license information,
+# please see the COPYING file in the top-level directory of the BigDFT source
+# distribution.
+AC_DEFUN([AX_COMPILER_INCLUDE_FLAGS],
+[
+  AC_MSG_CHECKING([for other include flags of _AC_LANG_PREFIX[]FLAGS])
+  FLAGS_PREVIOUS=$_AC_LANG_PREFIX[]FLAGS
+  AC_MSG_RESULT("Provided value= $FLAGS_PREVIOUS")
+  INCLUDE_SYM="-I"
+  if test -n "$C_INCLUDE_PATH" ; then
+    for path in ${C_INCLUDE_PATH//:/ }; do
+    case "$path" in
+       *"$FLAGS_PREVIOUS"*)
+       ;;
+       *)
+       ax_tmp_incdirs="$ax_tmp_incdirs $INCLUDE_SYM$path"
+       ;;
+    esac
+    done
+    _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_tmp_incdirs"
+  fi
+  AC_MSG_RESULT("Completed values= $_AC_LANG_PREFIX[]FLAGS")
+])
+
+
+# Define a macro to setup the operation for the f90 compiler
+#
+# Copyright (c) 2022 BigDFT Group (Damien Caliste, Luigi Genovese)
+# All rights reserved.
+#
+# This file is part of the BigDFT software package. For license information,
+# please see the COPYING file in the top-level directory of the BigDFT source
+# distribution.
+AC_DEFUN([AX_FORTRAN_COMPILATION_SETUP],
+[
+dnl If FC environment variable is not already set, it
+dnl looks for a modern Fortran compiler, prefering newest
+dnl fortran available (e. g. Fortran95). Then FC variable
+dnl is set.
+AC_REQUIRE([AC_PROG_FC])
+
+dnl Defining Fortran language for tests.
+AC_LANG(Fortran)
+
+AC_FC_WRAPPERS()
+AX_FC_DEFS()
+AX_FC_OPENMP()
+AX_FC_RPATH()
+AX_FC_TYPE_MISMATCH()
+AX_COMPILER_INCLUDE_FLAGS()
+
+dnl Set if the module name are capitalized or not with the FC compiler.
+AX_FC_MOD()
+AM_CONDITIONAL(CAPITALIZE, test "$ax_fc_mod_capitalize" = "yes")
+AC_SUBST(MODULE_EXT, $ax_fc_mod_ext)
+dnl default installation directories
+AX_FC_MODULEDIR()
+
+dnl Set the FCFLAGS and FFLAGS variable
+if test -z "$FFLAGS" ; then
+  AC_SUBST(FFLAGS, "-O2")
+fi
+if test -n "$FCFLAGS_f90" ; then
+  FCFLAGS="$FCFLAGS $FCFLAGS_f90"
+fi
+if test -z "$FCFLAGS" ; then
+  AC_SUBST(FCFLAGS, "-O2")
+fi
+])

@@ -136,8 +136,10 @@ class TarballBranch(Branch):
     @property
     def raw_srcdir(self):
         if self.checkoutdir:
-            return os.path.join(self.checkoutroot, self.checkoutdir)
-
+            if self.repository.name == 'local':
+                return os.path.join(SRCDIR, os.path.basename(self.checkoutdir))
+            else:
+                return os.path.join(self.checkoutroot, self.checkoutdir)
         localdir = os.path.join(self.checkoutroot,
                                 os.path.basename(self.module))
         # strip off packaging extension ...

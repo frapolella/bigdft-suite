@@ -20,26 +20,9 @@ AC_PROG_SED()
 dnl We defined CC for the ABINIT part.
 AC_PROG_CC()
 
-dnl If FC environment variable is not already set, it
-dnl looks for a modern Fortran compiler, prefering newest
-dnl fortran available (e. g. Fortran95). Then FC variable
-dnl is set.
 AC_PROG_FC([], [Fortran 90])
 AC_FC_SRCEXT(f90)
-
-AX_FC_DEFS()
-AX_FC_TYPE_MISMATCH()
-
-dnl Set if the module name are capitalized or not with the FC compiler.
-AX_FC_MOD()
-AM_CONDITIONAL(CAPITALIZE, test "$ax_fc_mod_capitalize" = "yes")
-AC_SUBST(MODULE_EXT, $ax_fc_mod_ext)
-dnl default installation directories
-AX_FC_MODULEDIR()
-
-if test -z "$FCFLAGS" ; then
-  AC_SUBST(FCFLAGS, "-O2")
-fi
+AX_FORTRAN_COMPILATION_SETUP()
 
 dnl Look for ranlib and canonicalize it with the $host variable
 AC_CHECK_TOOL(RANLIB, ranlib, :)

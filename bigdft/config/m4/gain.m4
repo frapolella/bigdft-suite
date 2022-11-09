@@ -12,19 +12,14 @@ AC_DEFUN([AX_LIBGAIN],
 [dnl Test for libGaIn
   AC_ARG_WITH(libgain-libs, AS_HELP_STRING([--with-libgain-libs], [Give the linker flags for an external libGaIn modules (default = None).]), ac_libgain_libdir=$withval, ac_libgain_libdir=)
   AC_ARG_WITH(libgain-incs, AS_HELP_STRING([--with-libgain-incs], [Give the compiler include flags for an external libGaIn library (default = None).]), ac_libgain_incdir=$withval, ac_libgain_incdir=)
-  
+
   AC_LANG_PUSH(Fortran)
   AC_REQUIRE([AC_PROG_FC])
-  
+
   dnl Test the modules for compilation
   AC_MSG_CHECKING([for libGaIn modules])
   FCFLAGS_SVG=$FCFLAGS
   if test -n "$ac_libgain_incdir" ; then
-    FCFLAGS="$FCFLAGS $ac_libgain_incdir"
-  elif test -n "$C_INCLUDE_PATH" ; then
-    for path in ${C_INCLUDE_PATH//:/ }; do
-      ac_libgain_incdir="$ac_libgain_incdir -I$path"
-    done
     FCFLAGS="$FCFLAGS $ac_libgain_incdir"
   fi
   AC_COMPILE_IFELSE([[program main
@@ -44,7 +39,7 @@ end program]], withlibgainmod=yes, withlibgainmod=no)
   fi
   AC_CHECK_LIB(GaIn, cc_coulomb_cc, ac_use_libgain=yes, ac_use_libgain=no, [])
   LIBS=$LIBS_SVG
-  
+
   if test "$ac_use_libgain" = "yes" -a "$withlibgainmod" = "yes" ; then
     LIB_GAIN_CFLAGS=$ac_libgain_incdir
     LIB_GAIN_LIBS=$ac_libgain_libdir
@@ -52,11 +47,11 @@ end program]], withlibgainmod=yes, withlibgainmod=no)
   else
     ac_use_libgain="no"
   fi
-  
+
   if test "$ac_use_libgain" = "no" ; then
     AC_MSG_ERROR([libGaIn is not available, install libGaIn and provide paths --with-libgain-libs --with-libgain-incs.])
   fi
-  
+
   AC_SUBST(LIB_GAIN_CFLAGS)
   AC_SUBST(LIB_GAIN_LIBS)
 
