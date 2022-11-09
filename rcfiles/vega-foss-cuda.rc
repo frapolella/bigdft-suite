@@ -2,7 +2,14 @@
 ##This is a python script which is executed by the build suite
 #
 ##Add the condition testing to run tests and includes PyYaml
-conditions.add("no_upstream")
+conditions.add("bio")
+conditions.add("ase")
+conditions.add("vdw")
+conditions.add("dill")
+conditions.add("sirius")
+conditions.add("spg")
+
+skip = ['ninja', 'meson', 'fftw', 'rdkit', 'gsl']
 ##List the module the this rcfile will build
 modules = ['spred',]
 
@@ -30,3 +37,26 @@ autogenargs = env_configuration()
 
 module_cmakeargs.update({
     'ntpoly': '-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER="mpif90" -DCMAKE_Fortran_FLAGS="-O2 -g -fPIC -fopenmp  -m64 -I${MKLROOT}/include $MPI_FFLAGS"  -DCMAKE_Fortran_FLAGS_RELEASE="-O2 -g -fPIC -fopenmp  -m64 -I${MKLROOT}/include $MPI_FFLAGS" -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS=-fopenmp'})
+
+os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
+os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
+
+def get_include_dir():
+    from subprocess import check_output
+    includes = check_output(['python3-config','--includes'])
+    return includes.split()[0][2:].decode("utf-8")
+
+module_autogenargs.update({
+            'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'dnaviewer': ""
+            })
+
+module_cmakeargs.update({
+               'rdkit': "-DPYTHON_EXECUTABLE=/opt/intel/oneapi/intelpython/latest/bin/python -DPYTHON_LIBRARY=/opt/intel/oneapi/intelpython/latest/lib -DPYTHON_INCLUDE_DIR="+get_include_dir()
+                        })
+
+module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER=mpicxx -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON "
+module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no" #--disable-shared --enable-static=yes
+module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
+module_cmakeargs['costa']= "-DCMAKE_CXX_FLAGS=-fPIC"
+
+module_autogenargs['libxc'] = "FC=mpif90 CC=gcc --enable-shared"

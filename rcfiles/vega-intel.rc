@@ -1,7 +1,6 @@
 #This is the configuration file for the BigDFT installer
 ##This is a python script which is executed by the build suite
 
-conditions.add("bio")
 conditions.add("ase")
 conditions.add("vdw")
 conditions.add("dill")
@@ -22,12 +21,10 @@ os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 #here follow the configuration instructions for the modules built
 #we specify the configurations for the modules to customize the options if needed
 autogenargs = env_configuration()
-
-os.environ['I_MPI_F90']='ifort'
-os.environ['I_MPI_CC']='icc'
-os.environ['I_MPI_CXX']='icpc'
-os.environ['BIGDFT_SUITE_CHECKOUTROOT']=os.path.abspath('extra-packages')
-os.environ['BIGDFT_SUITE_TARBALLDIR']=os.path.abspath('bigdft-upstream-tarballs')
+module_autogenargs['swig'] = env_configuration() + "CXX=mpicxx"
+os.environ['I_MPI_F90'] = 'ifort'
+os.environ['I_MPI_CC'] = 'icc'
+os.environ['I_MPI_CXX'] = 'icpc'
 
 module_cmakeargs.update({
     'ntpoly': '-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER="mpif90" -DCMAKE_Fortran_FLAGS="-O2 -g -fPIC -fopenmp  -m64 -I${MKLROOT}/include $MPI_FFLAGS"  -DCMAKE_Fortran_FLAGS_RELEASE="-O2 -g -fPIC -fopenmp  -m64 -I${MKLROOT}/include $MPI_FFLAGS" -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS=-fopenmp'})
