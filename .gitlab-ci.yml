@@ -101,9 +101,9 @@ Basic:
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     # - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+    # - chmod 644 ~/.ssh/known_hosts
     - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" >> ~/.ssh/config'
     - chmod 644 ~/.ssh/config
-    - chmod 644 ~/.ssh/known_hosts
     - git config --global user.email "bigdft.project@gmail.com"
     - git config --global user.name "BigDFT Gitlab Runner"
     - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
