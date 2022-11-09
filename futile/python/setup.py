@@ -13,7 +13,7 @@ setup(name="futile",
       url="www.bigdft.org",
       license='GNU-LGPL',
       packages=setuptools.find_packages(),
-      install_requires=['matplotlib', 'numpy'],
+      install_requires=['numpy'],
       # setup_requires = ['pytest-runner'],
       tests_require=['nbval'],
       # 'package' package must contain files (see list above)
