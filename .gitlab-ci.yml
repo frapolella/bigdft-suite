@@ -79,6 +79,19 @@ Basic:
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
   - export PYTHON=python3
 
+.commit_and_push: &commit_and_push
+  # Pull repo
+  - echo "Pulling external repo into build"
+  - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
+  - git status
+  - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
+  - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi
+  - git remote -v
+  - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
+  - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
+  - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
+
+
 .push_into_gitlab:
   before_script:
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
@@ -88,22 +101,12 @@ Basic:
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts
+    - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" >> ~/.ssh/config'
     - chmod 644 ~/.ssh/known_hosts
     - git config --global user.email "bigdft.project@gmail.com"
     - git config --global user.name "BigDFT Gitlab Runner"
     - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
     - source git-subrepo-repo/.rc
-  after_script:
-    # Pull repo
-    - echo "Pulling external repo into build"
-    - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
-    - git status
-    - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
-    - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi
-    - git remote -v
-    - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
-    - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
-    - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
   variables:
     LIB_DIRECTORY: $CI_JOB_NAME
     REMOTE: $LIB_DIRECTORY
@@ -119,6 +122,7 @@ Basic:
     - source tmp/install/bin/bigdftvars.sh
     - cd tmp/${LIB_DIRECTORY}
     - make check
+    - *commit_and_push
   artifacts:
     when: always
     paths:
