@@ -950,7 +950,7 @@ class RemoteDataset(Dataset):
                     # file, check if it's recent
                     rtime = calc.rtime
                     ftime = os.path.getmtime(local_result)
-
+                    append = False
                     if rtime is None or ftime < rtime.timestamp():
                         self._logger.debug(
                             f'result for run {irun} is not recent')

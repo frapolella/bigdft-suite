@@ -83,8 +83,8 @@ Basic:
   before_script:
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
     - eval $(ssh-agent -s)
-    - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null || private_key_available=$?
-    - if test $private_key_available==1; then echo "Private key not available to push on remote repo. Generate a public-private key pair and add the private in the CI Variables section. Remember to unprotect it."; fi
+    - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null  # || private_key_available=$?
+    # - if test $private_key_available==1; then echo "Private key not available to push on remote repo. Generate a public-private key pair and add the private in the CI Variables section. Remember to unprotect it."; fi
     - mkdir -p ~/.ssh
     - chmod 700 ~/.ssh
     - ssh-keyscan gitlab.com >> ~/.ssh/known_hosts

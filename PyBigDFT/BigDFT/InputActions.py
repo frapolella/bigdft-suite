@@ -560,7 +560,7 @@ def use_gpu_acceleration(inp, flavour='CUDA'):
     """
     if flavour == 'OCL':
         __set__(inp, 'perf', 'accel', 'OCLGPU')
-    elif flavour == 'CUDA'
+    elif flavour == 'CUDA':
         __set__(inp, 'psolver', 'setup', 'accel', 'CUDA')
 
 
