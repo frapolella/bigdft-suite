@@ -123,6 +123,7 @@ Basic:
     - source tmp/install/bin/bigdftvars.sh
     - cd tmp/${LIB_DIRECTORY}
     - make check
+    - cd ../..
     - *commit_and_push
   artifacts:
     when: always
