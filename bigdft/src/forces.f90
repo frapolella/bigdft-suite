@@ -953,10 +953,17 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
                  !write(*,*) idir, psp_it%iat, falpha
                  falpha = DFT_PSP_projectors_iter_dot(psp_it, psi_it, nlpsp%scpr, hcproj0(1, psi_it%iorbp))
                  if (idir < 4) then
+                    ! forces
                     fsep(idir, psp_it%iregion) = fsep(idir, psp_it%iregion) + &
                          & falpha * psi_it%kwgt * psi_it%occup * 2.0_gp
-                 else
+                 else if (idir < 7) then
+                    ! diagonal comp. of stress
                     strten(idir - 3) = strten(idir - 3) + &
+                         & falpha * psi_it%kwgt * psi_it%occup * 2.0_gp / vol
+                 else
+                    ! non-diagonal comp. of stress
+                    ! requires a resuffle
+                    strten(mod(idir - 5, 3) + 4) = strten(mod(idir - 5, 3) + 4) + &
                          & falpha * psi_it%kwgt * psi_it%occup * 2.0_gp / vol
                  end if
               end do loop_psi_kpt
