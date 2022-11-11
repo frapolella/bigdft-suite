@@ -325,13 +325,12 @@ module module_interfaces
       end interface
 
       interface
-        subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,hx,hy,hz,psi,G,coeffs)
-         use module_precisions, only: gp,wp
+        subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,psi,G,coeffs)
+         use module_precisions, only: wp
          use module_types
          use locregs
          implicit none
          integer, intent(in) :: iproc,nproc
-         real(gp), intent(in) :: hx,hy,hz
          type(orbitals_data), intent(in) :: orbs
          type(local_zone_descriptors), intent(in) :: Lzd
          type(gaussian_basis), intent(inout) :: G

@@ -9,7 +9,7 @@
 
 
 !> Restart from gaussian functions
-subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,hx,hy,hz,psi,G,coeffs)
+subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,psi,G,coeffs)
   use module_precisions
   use module_types
   use gaussians, only: gaussian_basis, deallocate_gwf
@@ -17,7 +17,6 @@ subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,hx,hy,hz,psi,G,coeffs)
   use locregs
   implicit none
   integer, intent(in) :: iproc,nproc
-  real(gp), intent(in) :: hx,hy,hz
   type(orbitals_data), intent(in) :: orbs
   type(local_zone_descriptors), intent(in) :: Lzd
   type(gaussian_basis), intent(inout) :: G
@@ -671,29 +670,26 @@ END SUBROUTINE gaussian_pswf_basis_for_paw
 !>   Calculate the projection of norb wavefunctions on a gaussian basis set
 !!
 !!
-subroutine wavelets_to_gaussians(lr,norbp,nspinor,n1,n2,n3,G,thetaphi,hx,hy,hz,wfd,psi,coeffs)
+subroutine wavelets_to_gaussians(lr,norbp,nspinor,G,thetaphi,psi,coeffs)
   use module_precisions
   use module_types
-  use compression
   use locregs
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: norbp,n1,n2,n3,nspinor
-  real(gp), intent(in) :: hx,hy,hz
+  integer, intent(in) :: norbp,nspinor
   type(gaussian_basis), intent(in) :: G
-  type(wavefunctions_descriptors), intent(in) :: wfd
   real(gp), dimension(2,G%nat), intent(in) :: thetaphi
-  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,nspinor,norbp), intent(in) :: psi
+  real(wp), dimension(array_dim(lr),nspinor,norbp), intent(in) :: psi
   real(wp), dimension(G%ncoeff,nspinor,norbp), intent(out) :: coeffs
   !local variables
   integer :: iorb,ispinor
 
   do iorb=1,norbp
      do ispinor=1,nspinor
-        call orbital_projection(lr,n1,n2,n3,G%nat,G%rxyz,thetaphi,&
+        call orbital_projection(lr,G%nat,G%rxyz,thetaphi,&
              G%nshell,G%ndoc,G%nam,G%xp(1,:),G%psiat(1,:),G%nshltot,G%nexpo,G%ncoeff,&
-             hx,hy,hz,wfd,psi(1,ispinor,iorb),coeffs(1,ispinor,iorb))
+             psi(1,ispinor,iorb),coeffs(1,ispinor,iorb))
         !print *,'iorb, coeffs',iorb,coeffs(:,1,iorb)
      end do
   end do
@@ -706,25 +702,22 @@ END SUBROUTINE wavelets_to_gaussians
 !!   a set of points
 !!
 !!
-subroutine orbital_projection(lr,n1,n2,n3,nat,rxyz,thetaphi,nshell,ndoc,nam,xp,psiat,&
-     nshltot,nexpo,ncoeff,hx,hy,hz,wfd,psi,coeffs)
+subroutine orbital_projection(lr,nat,rxyz,thetaphi,nshell,ndoc,nam,xp,psiat,&
+     nshltot,nexpo,ncoeff,psi,coeffs)
   use module_precisions
   use module_types
   use gaussians
-  use compression
   use locregs
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: n1,n2,n3,nat,nshltot,nexpo,ncoeff
-  real(gp), intent(in) :: hx,hy,hz
-  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, intent(in) :: nat,nshltot,nexpo,ncoeff
   integer, dimension(nat), intent(in) :: nshell
   integer, dimension(nshltot), intent(in) :: ndoc,nam
   real(gp), dimension(nexpo), intent(in) :: xp,psiat
   real(gp), dimension(2,nat), intent(in) :: thetaphi
   real(gp), dimension(3,nat), intent(in) :: rxyz
-  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f), intent(in) :: psi
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
   real(wp), dimension(ncoeff), intent(out) :: coeffs
   !local variables
   integer :: ishell,iexpo,icoeff,iat,isat,ng,l
@@ -737,8 +730,8 @@ subroutine orbital_projection(lr,n1,n2,n3,nat,rxyz,thetaphi,nshell,ndoc,nam,xp,p
         ishell=ishell+1
         ng=ndoc(ishell)
         l=nam(ishell)
-        call lsh_projection(lr,l,ng,xp(iexpo),psiat(iexpo),n1,n2,n3,rxyz(1,iat),&
-             thetaphi(1,iat),hx,hy,hz,wfd,psi,coeffs(icoeff))
+        call lsh_projection(lr,l,ng,xp(iexpo),psiat(iexpo),rxyz(1,iat),&
+             thetaphi(1,iat),psi,coeffs(icoeff))
         iexpo=iexpo+ng
         icoeff=icoeff+2*l-1
      end do
@@ -762,7 +755,7 @@ subroutine dual_gaussian_coefficients(bcell,norbp,G,coeffs)
   real(gp), dimension(G%ncoeff,norbp), intent(inout) :: coeffs !warning: the precision here should be wp
   !local variables
   character(len=*), parameter :: subname='dual_gaussian_coefficients'
-  integer :: nwork,info,i,j,k,ni,pi,nj,pj,nk,pk,iat,u
+  integer :: nwork,info,i,j,k,ni,pi,nj,pj,nk,pk,iat
   integer, dimension(:), allocatable :: iwork
   real(gp), dimension(:), allocatable :: ovrlp,work
   type(gaussian_basis) :: dG
@@ -1098,22 +1091,19 @@ END SUBROUTINE plot_gatom_basis
 !!   centered on a given point and rotated by theta(along z) and phi(along x)
 !!
 !!
-subroutine lsh_projection(lr,l,ng,xp,psiat,n1,n2,n3,rxyz,thetaphi,hx,hy,hz,&
-     wfd,psi,coeffs)
+subroutine lsh_projection(lr,l,ng,xp,psiat,rxyz,thetaphi,&
+     psi,coeffs)
   use module_precisions
   use module_types
-  use compression
   use locregs
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: l,ng,n1,n2,n3
-  real(gp), intent(in) :: hx,hy,hz
-  type(wavefunctions_descriptors), intent(in) :: wfd
+  integer, intent(in) :: l,ng
   real(gp), dimension(2), intent(in) :: thetaphi
   real(gp), dimension(3), intent(in) :: rxyz
   real(gp), dimension(ng), intent(in) :: xp,psiat
-  real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f), intent(in) :: psi
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
   real(wp), dimension(2*l-1), intent(out) :: coeffs
   !local variables
   integer, parameter :: nterm_max=3 !to be enlarged for generic theta and phi
@@ -1125,12 +1115,8 @@ subroutine lsh_projection(lr,l,ng,xp,psiat,n1,n2,n3,rxyz,thetaphi,hx,hy,hz,&
      !for the moment theta and phi are ignored but a new routine should be made
      call calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
 
-     call wavetogau(lr,n1,n2,n3,ng,nterm,lx,ly,lz,fac_arr,xp,psiat,&
-        & rxyz(1),rxyz(2),rxyz(3),hx,hy,hz,wfd%nseg_c,wfd%nvctr_c,wfd%keygloc,wfd%keyvloc,&
-        & wfd%nseg_f,wfd%nvctr_f,&
-        & wfd%keygloc(1,wfd%nseg_c+min(1,wfd%nseg_f)),&
-        & wfd%keyvloc(wfd%nseg_c+min(1,wfd%nseg_f)),&
-        & psi(1),psi(wfd%nvctr_c+min(1,wfd%nvctr_f)),coeffs(m))
+     call wavetogau(lr,ng,nterm,lx,ly,lz,fac_arr,xp,psiat,&
+          rxyz(1),rxyz(2),rxyz(3),psi,coeffs(m))
 
      !print '(a,2(i4),5(1pe12.5))','l,m,rxyz,coeffs(m)',l,m,rxyz(:),coeffs(m)
   end do
@@ -1190,33 +1176,28 @@ END SUBROUTINE lsh_rotation
 !!                  \sum_j=1..nterm psiat(j) [exp(-r^2/(2*(xp(j)^2)))]
 !!                      *((x-rx)^lx(i) *(y-ry)^ly(i) * (z-rz)^lz(i) ))} psi(x,y,z)@f$
 !!   Expressed in Daubechies Basis in the arrays psi_c, psi_f
-subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx,hy,hz, &
-     nseg_c,mvctr_c,keyg_c,keyv_c,nseg_f,mvctr_f,keyg_f,keyv_f,psi_c,psi_f,overlap)
+subroutine wavetogau(lr,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz, &
+     psi,overlap)
   use module_precisions
   use module_bigdft_arrays
   use locregs
+  use compression
   use at_domain, only: domain_periodic_dims
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
   type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: n1,n2,n3,nterm,ntp,nseg_c,nseg_f,mvctr_c,mvctr_f
-  real(gp), intent(in) :: rx,ry,rz,hx,hy,hz
+  integer, intent(in) :: nterm,ntp
+  real(gp), intent(in) :: rx,ry,rz
   integer, dimension(ntp), intent(in) :: lx,ly,lz
-  integer, dimension(nseg_c), intent(in) :: keyv_c
-  integer, dimension(nseg_f), intent(in) :: keyv_f
-  integer, dimension(2,nseg_c), intent(in) :: keyg_c
-  integer, dimension(2,nseg_f), intent(in) :: keyg_f
   real(gp), dimension(ntp), intent(in) :: fac_arr
   real(gp), dimension(nterm), intent(in) :: xp,psiat
-  real(wp), dimension(mvctr_c), intent(in) :: psi_c
-  real(wp), dimension(7,mvctr_f), intent(in) :: psi_f
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
   real(wp), intent(out) :: overlap
   !local variables
   character(len=*), parameter :: subname='wavetogau'
   integer, parameter ::nw=32000
   logical :: perx,pery,perz
-  integer:: iterm,itp,n_gau,ml1,mu1,ml2,mu2,ml3,mu3,i1,i2,i3,iseg,ii,jj,j0,j1,i0,i
-  real(wp) :: ovlp_c,ovlp_f1,ovlp_f2,ovlp_f3,ovlp_f4,ovlp_f5,ovlp_f6,ovlp_f7,ovlp
+  integer:: iterm,itp,n_gau,ml1,mu1,ml2,mu2,ml3,mu3
   real(gp) :: gau_a,te
   real(wp), dimension(0:nw,2) :: work
   real(wp), dimension(:,:), allocatable :: wprojx,wprojy,wprojz
@@ -1231,9 +1212,9 @@ subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx
   pery=peri(2)
   perz=peri(3)
 
-  wprojx = f_malloc((/ 0.to.n1, 1.to.2 /),id='wprojx')
-  wprojy = f_malloc((/ 0.to.n2, 1.to.2 /),id='wprojy')
-  wprojz = f_malloc((/ 0.to.n3, 1.to.2 /),id='wprojz')
+  wprojx = f_malloc((/ lr%mesh_coarse%ndims(1), 2 /),id='wprojx')
+  wprojy = f_malloc((/ lr%mesh_coarse%ndims(2), 2 /),id='wprojy')
+  wprojz = f_malloc((/ lr%mesh_coarse%ndims(3), 2 /),id='wprojz')
 
   overlap=0.0_wp
 
@@ -1242,66 +1223,17 @@ subroutine wavetogau(lr,n1,n2,n3,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz,hx
      do iterm=1,nterm
         gau_a=xp(iterm)
         n_gau=lx(itp)
-        call gauss_to_daub(hx,fac_arr(itp),rx,gau_a,n_gau,n1,ml1,mu1,wprojx(0,1),te,work,nw,&
-             perx)
+        call gauss_to_daub(lr%mesh_coarse%hgrids(1),fac_arr(itp),rx,gau_a,n_gau,&
+             lr%mesh_coarse%ndims(1)-1,ml1,mu1,wprojx,te,work,nw,perx)
         n_gau=ly(itp)
-        call gauss_to_daub(hy,1.0_gp,ry,gau_a,n_gau,n2,ml2,mu2,wprojy(0,1),te,work,nw,pery)
+        call gauss_to_daub(lr%mesh_coarse%hgrids(2),1.0_gp,ry,gau_a,n_gau,&
+             lr%mesh_coarse%ndims(2)-1,ml2,mu2,wprojy,te,work,nw,pery)
         n_gau=lz(itp)
-        call gauss_to_daub(hz,psiat(iterm),rz,gau_a,n_gau,n3,ml3,mu3,wprojz(0,1),te,work,nw,&
-             perz)
+        call gauss_to_daub(lr%mesh_coarse%hgrids(3),psiat(iterm),rz,gau_a,n_gau,&
+             lr%mesh_coarse%ndims(3)-1,ml3,mu3,wprojz,te,work,nw,perz)
 
         !scalar product (in wavefunction precision)
-
-        ! coarse part
-        ovlp_c=0.0_wp
-        do iseg=1,nseg_c
-           jj=keyv_c(iseg)
-           j0=keyg_c(1,iseg)
-           j1=keyg_c(2,iseg)
-           ii=j0-1
-           i3=ii/((n1+1)*(n2+1))
-           ii=ii-i3*(n1+1)*(n2+1)
-           i2=ii/(n1+1)
-           i0=ii-i2*(n1+1)
-           i1=i0+j1-j0
-           do i=i0,i1
-              ovlp_c=ovlp_c+psi_c(i-i0+jj)*wprojx(i,1)*wprojy(i2,1)*wprojz(i3,1)
-           enddo
-        enddo
-
-        ! fine part
-        ovlp_f1=0.0_wp
-        ovlp_f2=0.0_wp
-        ovlp_f3=0.0_wp
-        ovlp_f4=0.0_wp
-        ovlp_f5=0.0_wp
-        ovlp_f6=0.0_wp
-        ovlp_f7=0.0_wp
-        do iseg=1,nseg_f
-           jj=keyv_f(iseg)
-           j0=keyg_f(1,iseg)
-           j1=keyg_f(2,iseg)
-           ii=j0-1
-           i3=ii/((n1+1)*(n2+1))
-           ii=ii-i3*(n1+1)*(n2+1)
-           i2=ii/(n1+1)
-           i0=ii-i2*(n1+1)
-           i1=i0+j1-j0
-           do i=i0,i1
-              !itp=itp+1
-              ovlp_f1=ovlp_f1+psi_f(1,i-i0+jj)*wprojx(i,2)*wprojy(i2,1)*wprojz(i3,1)
-              ovlp_f2=ovlp_f2+psi_f(2,i-i0+jj)*wprojx(i,1)*wprojy(i2,2)*wprojz(i3,1)
-              ovlp_f3=ovlp_f3+psi_f(3,i-i0+jj)*wprojx(i,2)*wprojy(i2,2)*wprojz(i3,1)
-              ovlp_f4=ovlp_f4+psi_f(4,i-i0+jj)*wprojx(i,1)*wprojy(i2,1)*wprojz(i3,2)
-              ovlp_f5=ovlp_f5+psi_f(5,i-i0+jj)*wprojx(i,2)*wprojy(i2,1)*wprojz(i3,2)
-              ovlp_f6=ovlp_f6+psi_f(6,i-i0+jj)*wprojx(i,1)*wprojy(i2,2)*wprojz(i3,2)
-              ovlp_f7=ovlp_f7+psi_f(7,i-i0+jj)*wprojx(i,2)*wprojy(i2,2)*wprojz(i3,2)
-           enddo
-        enddo
-
-        ovlp=ovlp_c+ovlp_f1+ovlp_f2+ovlp_f3+ovlp_f4+ovlp_f5+ovlp_f6+ovlp_f7
-
-        overlap=overlap+ovlp
+        overlap=overlap+lr_wpdot(lr, psi, wprojx, wprojy, wprojz)
 
      end do
 

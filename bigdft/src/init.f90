@@ -2800,7 +2800,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_map('Policy','Quick Wavefunctions Restart (Gaussian basis)')
      end if
      call restart_from_gaussians(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
-          KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
           KSwfn%psi,KSwfn%gbd,KSwfn%gaucoeffs)
 
 
@@ -2829,7 +2828,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              err_name='BIGDFT_RUNTIME_ERROR')
      end if
      call restart_from_gaussians(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
-          KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
           KSwfn%psi,KSwfn%gbd,KSwfn%gaucoeffs)
 
 

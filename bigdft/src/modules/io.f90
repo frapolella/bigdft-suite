@@ -2527,6 +2527,7 @@ module io
       use f_utils
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use compression
       implicit none
 
       ! Calling arguments
@@ -2586,15 +2587,8 @@ module io
 
       jjj=0
       do iseg=1,glr%wfd%nseg_c
-         jj=glr%wfd%keyvloc(iseg)
-         j0=glr%wfd%keygloc(1,iseg)
-         j1=glr%wfd%keygloc(2,iseg)
-         ii=j0-1
-         i3=ii/(glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2))
-         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
-         i2=ii/glr%mesh_coarse%ndims(1)
-         i0=ii-i2*glr%mesh_coarse%ndims(1)
-         i1=i0+j1-j0
+         call local_segment_to_grid(glr%wfd, iseg, glr%mesh_coarse%ndims(1), &
+              glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
          do i=i0,i1
              jjj=jjj+1
              if(phi(jjj)==1.d0) write(2000+iproc,'(a4,2x,3(1x,e10.3))') '  lg ',&
@@ -2607,15 +2601,8 @@ module io
       ishift=glr%wfd%nseg_c
       ! fine part
       do iseg=1,glr%wfd%nseg_f
-         jj=glr%wfd%keyvloc(ishift+iseg)
-         j0=glr%wfd%keygloc(1,ishift+iseg)
-         j1=glr%wfd%keygloc(2,ishift+iseg)
-         ii=j0-1
-         i3=ii/(glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2))
-         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
-         i2=ii/glr%mesh_coarse%ndims(1)
-         i0=ii-i2*glr%mesh_coarse%ndims(1)
-         i1=i0+j1-j0
+         call local_segment_to_grid(glr%wfd, ishift+iseg, glr%mesh_coarse%ndims(1), &
+              glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
          do i=i0,i1
             jjj=jjj+1
             if(phi(jjj)==1.d0) write(2000+iproc,'(a4,2x,3(1x,e10.3))') &

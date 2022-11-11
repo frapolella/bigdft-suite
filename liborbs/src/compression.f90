@@ -59,6 +59,7 @@ module compression
   public :: init_wfd_from_disk, init_wfd_from_disk_with_format
   public :: wfd_keys_from_buffer, wfd_keys_broadcast
   public :: copy_wfd
+  public :: segment_to_grid, local_segment_to_grid, wfd_check
   
   public :: wfd_to_wfd_skip
 
@@ -1211,7 +1212,7 @@ contains
     type(wavefunctions_descriptors), intent(in) :: wfd
     logical(f_byte), dimension(n1,n2,n3), intent(out) :: logrid_c,logrid_f
     !local variables
-    integer :: iseg,j0,j1,ii,i1,i2,i3,i0,nvctr_check,i,np
+    integer :: iseg,i1,i2,i3,i0,nvctr_check,i,np
 
     np=n1*n2
 
@@ -1221,14 +1222,7 @@ contains
     nvctr_check=0
     !write(*,*) 'np, n1p1', np, n1p1
     do iseg=1,wfd%nseg_c
-       j0=wfd%keygloc(1,iseg)
-       j1=wfd%keygloc(2,iseg)
-       ii=j0-1
-       i3=ii/np
-       ii=ii-i3*np
-       i2=ii/n1
-       i0=ii-i2*n1
-       i1=i0+j1-j0
+       call local_segment_to_grid(wfd, iseg, n1, np, i0, i1, i2, i3)
        do i=i0,i1
           nvctr_check=nvctr_check+1
           logrid_c(i+1,i2+1,i3+1)=.true.
@@ -1237,27 +1231,13 @@ contains
     !check
     if (f_err_raise(nvctr_check /= wfd%nvctr_c, 'problem in wfd_to_logrid(coarse)', &
          err_id = LIBORBS_COMPRESSION_ERROR())) return
-    !!do i3=0,n3
-    !!  do i2=0,n2
-    !!    do i1=0,n1
-    !!      write(700,'(a,3i9,l)') 'i1, i2, i3, logrid_c(i1,i2,i3)', i1, i2, i3, logrid_c(i1,i2,i3)
-    !!    end do
-    !!  end do
-    !!end do
 
     !fine part
     logrid_f(:,:,:)=.false.
     !control variable
     nvctr_check=0
     do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
-       j0=wfd%keygloc(1,iseg)
-       j1=wfd%keygloc(2,iseg)
-       ii=j0-1
-       i3=ii/np
-       ii=ii-i3*np
-       i2=ii/n1
-       i0=ii-i2*n1
-       i1=i0+j1-j0
+       call local_segment_to_grid(wfd, iseg, n1, np, i0, i1, i2, i3)
        do i=i0,i1
           nvctr_check=nvctr_check+1
           logrid_f(i+1,i2+1,i3+1)=.true.
@@ -1333,5 +1313,66 @@ contains
     if (GPU%keyv_f /= 0_f_address) call ocl_release_mem_object(GPU%keyv_f)
 
   end subroutine deallocate_ocl_wfd
+
+  pure subroutine segment_to_grid(wfd,iseg,n1,n12,i0,i1,i2,i3,jj)
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: iseg
+    integer, intent(in) :: n1,n12
+    integer, intent(out) :: i0,i1,i2,i3
+    integer, intent(out), optional :: jj
+    !local variables
+    integer :: j0,j1,ii
+
+    if (present(jj)) jj=wfd%keyvglob(iseg)
+    j0=wfd%keyglob(1,iseg)
+    j1=wfd%keyglob(2,iseg)
+    ii=j0-1
+    i3=ii/n12
+    ii=ii-i3*n12
+    i2=ii/n1
+    i0=ii-i2*n1
+    i1=i0+j1-j0
+  END SUBROUTINE segment_to_grid
+  
+  pure subroutine local_segment_to_grid(wfd,iseg,n1,n12,i0,i1,i2,i3,jj)
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    integer, intent(in) :: iseg
+    integer, intent(in) :: n1,n12
+    integer, intent(out) :: i0,i1,i2,i3
+    integer, intent(out), optional :: jj
+    !local variables
+    integer :: j0,j1,ii
+
+    if (present(jj)) jj=wfd%keyvloc(iseg)
+    j0=wfd%keygloc(1,iseg)
+    j1=wfd%keygloc(2,iseg)
+    ii=j0-1
+    i3=ii/n12
+    ii=ii-i3*n12
+    i2=ii/n1
+    i0=ii-i2*n1
+    i1=i0+j1-j0
+  END SUBROUTINE local_segment_to_grid
+
+  pure function wfd_check(wfd) result(valid)
+    implicit none
+    type(wavefunctions_descriptors), intent(in) :: wfd
+    logical :: valid
+
+    integer :: mvctr1, mvctr2, iseg
+    !check that the number of elements of the projector is coherent
+    mvctr1=0
+    do iseg=1,wfd%nseg_c
+       mvctr1=mvctr1+wfd%keyglob(2,iseg)-wfd%keyglob(1,iseg)+1
+    end do
+    mvctr2=0
+    do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+       mvctr2=mvctr2+wfd%keyglob(2,iseg)-wfd%keyglob(1,iseg)+1
+    end do
+
+    valid = (mvctr1 ==  wfd%nvctr_c) .and. (mvctr2 == wfd%nvctr_f)
+  end function wfd_check
   
 end module compression

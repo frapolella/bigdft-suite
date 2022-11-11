@@ -352,7 +352,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         call destroy_DFT_wavefunction(tmb)
         call f_free_ptr(KSwfn%psi)
         call deallocate_locreg_descriptors(KSwfn%Lzd%Glr)
-        !call deallocate_wfd(KSwfn%Lzd%Glr%wfd)
      else
         !inputpsi = INPUT_PSI_LINEAR_AO
         call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
@@ -877,7 +876,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         call f_free_ptr(fpulay)
         call destroy_DFT_wavefunction(tmb)
         call f_free_ptr(KSwfn%psi)
-        !call deallocate_wfd(KSwfn%Lzd%Glr%wfd)
         call deallocate_locreg_descriptors(KSwfn%Lzd%Glr)
         call f_free_ptr(denspot%rho_work)
         call f_free_ptr(KSwfn%orbs%eval)
@@ -918,9 +916,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      !thetaphi=0.0_gp
 !!$     call wavelets_to_gaussians(atoms%astruct%geocode,KSwfn%orbs%norbp,KSwfn%orbs%nspinor,&
      call wavelets_to_gaussians(KSwfn%Lzd%Glr,KSwfn%orbs%norbp,KSwfn%orbs%nspinor,&
-          n1,n2,n3,KSwfn%gbd,thetaphi,&
-          KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-          KSwfn%Lzd%Glr%wfd,KSwfn%psi,KSwfn%gaucoeffs)
+          KSwfn%gbd,thetaphi,KSwfn%psi,KSwfn%gaucoeffs)
 
      call f_free(thetaphi)
      call timing(iproc,'gauss_proj','OF')
@@ -2324,7 +2320,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      !!end do
      !!call  nonlocal_forces(tmb%lzd%glr,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
      !! atoms,rxyz,&
-     !! KSwfn%orbs,nlpsp,proj,tmb%lzd%glr%wfd,KSwfn%psi,fxyz,refill_proj,strten)
+     !! KSwfn%orbs,nlpsp,proj,tmb%lzd%glr,KSwfn%psi,fxyz,refill_proj,strten)
      !!call nonlocal_forces_linear(iproc,nproc,tmb%lzd%glr,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),&
      !!     KSwfn%Lzd%hgrids(3),atoms,rxyz,&
      !!     tmb%orbs,nlpsp,proj,tmb%lzd,tmb%psi,tmb%wfnmd%density_kernel,fxyz,refill_proj,strten)
