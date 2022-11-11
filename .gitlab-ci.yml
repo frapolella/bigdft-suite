@@ -88,7 +88,7 @@ Basic:
   - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi
   - git remote -v
   - echo $CI_RUNNER_ID
-  - if test $CI_RUNNER_ID==18341170 || $CI_RUNNER_ID==18340166; then echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config; fi
+  - case $CI_RUNNER_ID in 18341170 | 18340166) echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config;; *) echo "Normal Runner";; esac
   - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
   - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
   - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
