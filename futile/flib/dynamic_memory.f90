@@ -170,9 +170,18 @@ module dynamic_memory_base
   end interface f_maxdiff
 
   interface f_subptr
-     module procedure f_subptr_d1,f_subptr_d0,f_subptr_i0,f_subptr_li0
-     module procedure f_subptr_li1,f_subptr_i1
+     module procedure f_subptr_d1,f_subptrl_d1
+     module procedure f_subptr_li1,f_subptr_i1,f_subptrl_li1,f_subptrl_i1
+     module procedure f_subptr_d0,f_subptrl_d0,f_subptr_i0,f_subptr_li0
+     module procedure f_subptrl_i0,f_subptrl_li0
+     module procedure f_subptr_l0,f_subptrl_l0
+     module procedure f_subptr_d2,f_subptrl_d2
+     module procedure f_subptr_i2,f_subptrl_i2
   end interface f_subptr
+
+  interface subpointer_bounds
+     module procedure subpointer_bounds, subpointer_bounds_l
+  end interface subpointer_bounds
 
   ! for rank-two pointers
   interface f_subptr2
@@ -185,7 +194,7 @@ module dynamic_memory_base
   end interface malloc_validate
 
   interface get_lbnd
-     module procedure get_lbnd_d0,get_lbnd_i0,get_lbnd_li0
+     module procedure get_lbnd_l0,get_lbnd_d0,get_lbnd_i0,get_lbnd_li0
   end interface get_lbnd
 
   interface aligned_alloc
@@ -1385,13 +1394,13 @@ contains
 
   end subroutine f_malloc_dump_status
 
-  subroutine subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
+  subroutine subpointer_bounds(is,ie,lb,ub,size,from,lbound,region)
     implicit none
     integer(f_kind) :: lb,ub,is,ie
-    type(array_bounds), intent(in), optional :: region
     integer, intent(in), optional :: from
     integer, intent(in), optional :: size
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    type(array_bounds), intent(in), optional :: region
 
     if (present(region) .eqv. present(size)) then
        call f_err_throw('Error in f_subptr, size of the window unknown or redundant',&
@@ -1413,7 +1422,30 @@ contains
     lb=1
     if (present(lbound)) lb=lbound
     ub=ie-is+lb
+
   end subroutine subpointer_bounds
+
+  subroutine subpointer_bounds_l(is,ie,lb,ub,size,from,lbound,region)
+    implicit none
+    integer(f_kind) :: lb,ub,is,ie
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    type(array_bounds), intent(in), optional :: region !unused on purpose here, do not remove!
+
+    if (present(from)) then
+      is=from
+      ie=from+size-1
+    else
+      is=1
+      ie=size
+    end if
+
+    lb=1
+    if (present(lbound)) lb=lbound
+    ub=ie-is+lb
+
+  end subroutine subpointer_bounds_l
 
   function f_subptr_d0(ptr_addr,region,size,from,lbound) result(win)
     implicit none
@@ -1437,7 +1469,7 @@ contains
     !local variables
     integer(f_kind) :: lb,ub,is,ie
     nullify(win)
-    call subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound,region)
     if (ub < lb) return
 
     call f_map_ptr_addr_d0(lb,ub,is,ie,ptr_addr,win)
@@ -1448,6 +1480,106 @@ contains
          trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
          ERR_MALLOC_INTERNAL)
   end function f_subptr_d0
+
+  function f_subptrl_d0(ptr_addr,size,from,lbound) result(win)
+    implicit none
+    real(f_double) :: ptr_addr
+    real(f_double), dimension(:), pointer :: win
+    interface
+       subroutine f_map_ptr_addr_d0(lb,ub,is,ie,heap,ptr)
+         use module_f_malloc, only: f_kind
+         use f_precisions, only: f_double
+         implicit none
+         integer(f_kind) :: lb,ub,is,ie
+         real(f_double) :: heap
+         real(f_double), dimension(:), pointer :: ptr
+       end subroutine f_map_ptr_addr_d0
+    end interface
+
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    !local variables
+    integer(f_kind) :: lb,ub,is,ie
+    nullify(win)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound)
+    if (ub < lb) return
+
+    call f_map_ptr_addr_d0(lb,ub,is,ie,ptr_addr,win)
+
+    !then perform the check for the subpointer region
+    if (get_lbnd(win) /= lb) call f_err_throw(&
+         'ERROR (f_subptr): expected lbound does not match, '//&
+         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
+         ERR_MALLOC_INTERNAL)
+  end function f_subptrl_d0
+
+  function f_subptr_l0(ptr_addr,region,size,from,lbound) result(win)
+    implicit none
+    logical :: ptr_addr
+    logical, dimension(:), pointer :: win
+    interface
+       subroutine f_map_ptr_addr_l0(lb,ub,is,ie,heap,ptr)
+         use module_f_malloc, only: f_kind
+         use f_precisions, only: f_integer
+         implicit none
+         integer(f_kind) :: lb,ub,is,ie
+         logical :: heap
+         logical, dimension(:), pointer :: ptr
+       end subroutine f_map_ptr_addr_l0
+    end interface
+
+    type(array_bounds), intent(in), optional :: region
+    integer, intent(in), optional :: from
+    integer, intent(in), optional :: size
+    integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    !local variables
+    integer(f_kind) :: lb,ub,is,ie
+    nullify(win)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound,region)
+    if (ub < lb) return
+
+    call f_map_ptr_addr_l0(lb,ub,is,ie,ptr_addr,win)
+
+    !then perform the check for the subpointer region
+    if (get_lbnd(win) /= lb) call f_err_throw(&
+         'ERROR (f_subptr): expected lbound does not match, '//&
+         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
+         ERR_MALLOC_INTERNAL)
+  end function f_subptr_l0
+
+  function f_subptrl_l0(ptr_addr,size,from,lbound) result(win)
+    implicit none
+    logical :: ptr_addr
+    logical, dimension(:), pointer :: win
+    interface
+       subroutine f_map_ptr_addr_l0(lb,ub,is,ie,heap,ptr)
+         use module_f_malloc, only: f_kind
+         use f_precisions, only: f_integer
+         implicit none
+         integer(f_kind) :: lb,ub,is,ie
+         logical :: heap
+         logical, dimension(:), pointer :: ptr
+       end subroutine f_map_ptr_addr_l0
+    end interface
+
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    !local variables
+    integer(f_kind) :: lb,ub,is,ie
+    nullify(win)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound)
+    if (ub < lb) return
+
+    call f_map_ptr_addr_l0(lb,ub,is,ie,ptr_addr,win)
+
+    !then perform the check for the subpointer region
+    if (get_lbnd(win) /= lb) call f_err_throw(&
+         'ERROR (f_subptr): expected lbound does not match, '//&
+         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
+         ERR_MALLOC_INTERNAL)
+  end function f_subptrl_l0
 
   function f_subptr_i0(ptr_addr,region,size,from,lbound) result(win)
     implicit none
@@ -1466,12 +1598,12 @@ contains
 
     type(array_bounds), intent(in), optional :: region
     integer, intent(in), optional :: from
-    integer, intent(in), optional :: size
+    integer, intent(in) :: size
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
     !local variables
     integer(f_kind) :: lb,ub,is,ie
     nullify(win)
-    call subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound,region)
     if (ub < lb) return
 
     call f_map_ptr_addr_i0(lb,ub,is,ie,ptr_addr,win)
@@ -1482,6 +1614,39 @@ contains
          trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
          ERR_MALLOC_INTERNAL)
   end function f_subptr_i0
+
+  function f_subptrl_i0(ptr_addr,size,from,lbound) result(win)
+    implicit none
+    integer(f_integer) :: ptr_addr
+    integer(f_integer), dimension(:), pointer :: win
+    interface
+       subroutine f_map_ptr_addr_i0(lb,ub,is,ie,heap,ptr)
+         use module_f_malloc, only: f_kind
+         use f_precisions, only: f_integer
+         implicit none
+         integer(f_kind) :: lb,ub,is,ie
+         integer(f_integer) :: heap
+         integer(f_integer), dimension(:), pointer :: ptr
+       end subroutine f_map_ptr_addr_i0
+    end interface
+
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in), optional :: size
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    !local variables
+    integer(f_kind) :: lb,ub,is,ie
+    nullify(win)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound)
+    if (ub < lb) return
+
+    call f_map_ptr_addr_i0(lb,ub,is,ie,ptr_addr,win)
+
+    !then perform the check for the subpointer region
+    if (get_lbnd(win) /= lb) call f_err_throw(&
+         'ERROR (f_subptr): expected lbound does not match, '//&
+         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
+         ERR_MALLOC_INTERNAL)
+  end function f_subptrl_i0
 
   function f_subptr_li0(ptr_addr,region,size,from,lbound) result(win)
     implicit none
@@ -1505,7 +1670,7 @@ contains
     !local variables
     integer(f_kind) :: lb,ub,is,ie
     nullify(win)
-    call subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound,region)
     if (ub < lb) return
 
     call f_map_ptr_addr_li0(lb,ub,is,ie,ptr_addr,win)
@@ -1518,115 +1683,173 @@ contains
 
   end function f_subptr_li0
 
+  function f_subptrl_li0(ptr_addr,size,from,lbound) result(win)
+    implicit none
+    integer(f_long) :: ptr_addr
+    integer(f_long), dimension(:), pointer :: win
+    interface
+       subroutine f_map_ptr_addr_li0(lb,ub,is,ie,heap,ptr)
+         use module_f_malloc, only: f_kind
+         use f_precisions, only: f_long
+         implicit none
+         integer(f_kind) :: lb,ub,is,ie
+         integer(f_long) :: heap
+         integer(f_long), dimension(:), pointer :: ptr
+       end subroutine f_map_ptr_addr_li0
+    end interface
+
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    !local variables
+    integer(f_kind) :: lb,ub,is,ie
+    nullify(win)
+    call subpointer_bounds(is,ie,lb,ub,size,from,lbound)
+    if (ub < lb) return
+
+    call f_map_ptr_addr_li0(lb,ub,is,ie,ptr_addr,win)
+
+    !then perform the check for the subpointer region
+    if (get_lbnd(win) /= lb) call f_err_throw(&
+         'ERROR (f_subptr): expected lbound does not match, '//&
+         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
+         ERR_MALLOC_INTERNAL)
+
+  end function f_subptrl_li0
 
   !>points toward a region of a given pointer
   function f_subptr_d1(ptr,region,from,size,lbound) result(win)
     implicit none
     real(f_double), dimension(:), target :: ptr
     real(f_double), dimension(:), pointer :: win
-    type(array_bounds), intent(in), optional :: region
     integer, intent(in), optional :: from
     integer, intent(in), optional :: size
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
-    !local variables
-    integer(f_kind) :: lb,ub,is,ie
 
-    nullify(win)
-    call subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
-    if (ub < lb) return
-
-    !perform the association on the window
-    if (lb==1) then
-       win => ptr(is:ie)
-    else
-       call f_map_ptr(lb,ub,ptr(is:ie),win)
-    end if
-
-    !then perform the check for the subpointer region
-    if (get_lbnd(win) /= lb) call f_err_throw(&
-         'ERROR (f_subptr): expected shape does not match, '//&
-         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
-         ERR_MALLOC_INTERNAL)
-
-    if (f_loc(win(lb)) /= f_loc(ptr(is)) .or. &
-         f_loc(win(ub)) /= f_loc(ptr(ie))) call f_err_throw(&
-         'ERROR (f_subptr): addresses do not match, the allocating system has performed a copy',&
-         ERR_MALLOC_INTERNAL)
+    include 'subpointer_assignment-inc.f90'
 
   end function f_subptr_d1
+
+  !>points toward a region of a given pointer
+  function f_subptr_d2(ptr,region,from,size,lbound) result(win)
+    implicit none
+    real(f_double), dimension(:,:), target :: ptr
+    real(f_double), dimension(:), pointer :: win
+    integer, intent(in), optional :: from
+    integer, intent(in), optional :: size
+    integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    type(array_bounds), intent(in), optional :: region
+
+    win => f_subptr(ptr(1,1),region,from,size,lbound)
+  end function f_subptr_d2
+
+  function f_subptrl_d1(ptr,size,from,lbound,region) result(win)
+    implicit none
+    real(f_double), dimension(:), target :: ptr
+    real(f_double), dimension(:), pointer :: win
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+
+    include 'subpointer_assignment-inc.f90'
+
+  end function f_subptrl_d1
+
+  !>points toward a region of a given pointer
+  function f_subptrl_d2(ptr,size,from,lbound) result(win)
+    implicit none
+    real(f_double), dimension(:,:), target :: ptr
+    real(f_double), dimension(:), pointer :: win
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+
+    win => f_subptr(ptr(1,1),size,from,lbound)
+  end function f_subptrl_d2
 
   !>points toward a region of a given pointer
   function f_subptr_li1(ptr,region,from,size,lbound) result(win)
     implicit none
     integer(f_long), dimension(:), target :: ptr
     integer(f_long), dimension(:), pointer :: win
-    type(array_bounds), intent(in), optional :: region
     integer, intent(in), optional :: from
     integer, intent(in), optional :: size
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
-    !local variables
-    integer(f_kind) :: lb,ub,is,ie
 
-    nullify(win)
-    call subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
-    if (ub < lb) return
-
-    !perform the association on the window
-    if (lb==1) then
-       win => ptr(is:ie)
-    else
-       call f_map_ptr(lb,ub,ptr(is:ie),win)
-    end if
-
-    !then perform the check for the subpointer region
-    if (get_lbnd(win) /= lb) call f_err_throw(&
-         'ERROR (f_subptr): expected shape does not match, '//&
-         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
-         ERR_MALLOC_INTERNAL)
-
-    if (f_loc(win(lb)) /= f_loc(ptr(is)) .or. &
-         f_loc(win(ub)) /= f_loc(ptr(ie))) call f_err_throw(&
-         'ERROR (f_subptr): addresses do not match, the allocating system has performed a copy',&
-         ERR_MALLOC_INTERNAL)
+    include 'subpointer_assignment-inc.f90'
 
   end function f_subptr_li1
+
+  function f_subptrl_li1(ptr,size,from,lbound,region) result(win)
+    implicit none
+    integer(f_long), dimension(:), target :: ptr
+    integer(f_long), dimension(:), pointer :: win
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+
+    include 'subpointer_assignment-inc.f90'
+
+  end function f_subptrl_li1
+
 
   !>points toward a region of a given pointer
   function f_subptr_i1(ptr,region,from,size,lbound) result(win)
     implicit none
     integer(f_integer), dimension(:), target :: ptr
     integer(f_integer), dimension(:), pointer :: win
-    type(array_bounds), intent(in), optional :: region
     integer, intent(in), optional :: from
     integer, intent(in), optional :: size
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
-    !local variables
-    integer(f_kind) :: lb,ub,is,ie
 
-    nullify(win)
-    call subpointer_bounds(is,ie,lb,ub,region,from,size,lbound)
-    if (ub < lb) return
-
-    !perform the association on the window
-    if (lb==1) then
-       win => ptr(is:ie)
-    else
-       call f_map_ptr(lb,ub,ptr(is:ie),win)
-    end if
-
-    !then perform the check for the subpointer region
-    if (get_lbnd(win) /= lb) call f_err_throw(&
-         'ERROR (f_subptr): expected shape does not match, '//&
-         trim(yaml_toa(get_lbnd(win)))//' vs. '//trim(yaml_toa(lb)),&
-         ERR_MALLOC_INTERNAL)
-
-    if (f_loc(win(lb)) /= f_loc(ptr(is)) .or. &
-         f_loc(win(ub)) /= f_loc(ptr(ie))) call f_err_throw(&
-         'ERROR (f_subptr): addresses do not match, the allocating system has performed a copy',&
-         ERR_MALLOC_INTERNAL)
+    include 'subpointer_assignment-inc.f90'
 
   end function f_subptr_i1
 
+  !>points toward a region of a given pointer
+  function f_subptr_i2(ptr,region,from,size,lbound) result(win)
+    implicit none
+    integer(f_integer), dimension(:,:), target :: ptr
+    integer(f_integer), dimension(:), pointer :: win
+    integer, intent(in), optional :: from
+    integer, intent(in), optional :: size
+    integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
+    type(array_bounds), intent(in), optional :: region
+
+    win => f_subptr(ptr(1,1),region,size,from,lbound)
+  end function f_subptr_i2
+
+  !>points toward a region of a given pointer
+  function f_subptrl_i2(ptr,size,from,lbound) result(win)
+    implicit none
+    integer(f_integer), dimension(:,:), target :: ptr
+    integer(f_integer), dimension(:), pointer :: win
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+
+    win => f_subptr(ptr(1,1),size,from,lbound)
+  end function f_subptrl_i2
+
+  !>points toward a region of a given pointer
+  function f_subptrl_i1(ptr,size,from,lbound,region) result(win)
+    implicit none
+    integer(f_integer), dimension(:), target :: ptr
+    integer(f_integer), dimension(:), pointer :: win
+    integer(f_long), intent(in) :: size
+    integer(f_long), intent(in), optional :: from
+    integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
+
+    include 'subpointer_assignment-inc.f90'
+
+  end function f_subptrl_i1
+
+  pure function get_lbnd_l0(win) result(get_lbnd)
+    implicit none
+    logical, dimension(:), pointer :: win
+    integer :: get_lbnd
+    get_lbnd=lbound(win,1)
+  end function get_lbnd_l0
 
   pure function get_lbnd_d0(win) result(get_lbnd)
     implicit none

@@ -62,6 +62,10 @@ module f_onesided
      integer(fmpi_address) :: size=0
      integer(fmpi_address) :: comm=FMPI_COMM_NULL
      type(dictionary), pointer :: dict_info=>null() !<copy of the information passed to the window
+     logical, dimension(:), pointer :: l1_ptr
+     integer(f_integer), dimension(:), pointer :: i1_ptr
+     real(f_double), dimension(:), pointer :: d1_ptr
+     integer(f_long), dimension(:), pointer :: li1_ptr
   end type fmpi_win
 
   integer, parameter :: FMPI_OPEN=100
@@ -138,169 +142,219 @@ module f_onesided
     end subroutine fmpi_info_free
 
     subroutine mpiwindowl_d0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       real(f_double) :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%d1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_d0
 
     subroutine mpiwindowi_d0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       real(f_double) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%d1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_d0
 
     subroutine mpiwindowl_d1(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       real(f_double), dimension(:), intent(in) :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%d1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_d1
 
     subroutine mpiwindowi_d1(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       real(f_double), dimension(:), intent(in) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
-
+      !local pointer to the window region
+      win%d1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_d1
 
     subroutine mpiwindowl_d2(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       real(f_double), dimension(:,:), intent(in) :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%d1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_d2
 
     subroutine mpiwindowi_d2(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       real(f_double), dimension(:,:), intent(in) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%d1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_d2
 
-
-
     subroutine mpiwindowi_i0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_integer) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%i1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_i0
 
     subroutine mpiwindowl_i0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_integer) :: base
       integer(f_long),intent(in) :: size
 
+
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%i1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_i0
 
     subroutine mpiwindowi_i1(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_integer), dimension(:), intent(in) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%i1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_i1
 
     subroutine mpiwindowl_i1(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_integer), dimension(:), intent(in) :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%i1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_i1
 
     subroutine mpiwindowi_i2(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_integer), dimension(:,:), intent(in) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%i1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_i2
 
     subroutine mpiwindowl_i2(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_integer), dimension(:,:), intent(in) :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%i1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_i2
 
-
-
     subroutine mpiwindowi_li0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_long) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%li1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_li0
 
     subroutine mpiwindowl_li0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_long) :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%li1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_li0
 
     subroutine mpiwindowi_li1(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_long), dimension(:), intent(in) :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%li1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_li1
 
     subroutine mpiwindowl_li1(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       integer(f_long), dimension(:), intent(in) :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%li1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_li1
 
     subroutine mpiwindowi_l0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       logical :: base
       integer(f_integer),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%l1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowi_l0
 
     subroutine mpiwindowl_l0(win,base,size,comm,dict_info,info)
+      use dynamic_memory, only: f_subptr
       implicit none
       logical :: base
       integer(f_long),intent(in) :: size
 
       include 'win-create-inc.f90'
 
+      !local pointer to the window region
+      win%l1_ptr=>f_subptr(base,size=size)
     end subroutine mpiwindowl_l0
 
 
@@ -657,7 +711,7 @@ module f_onesided
     ! Local variables
     integer :: ierr
 
-    call mpi_get(origin,count,mpitype(origin),target_rank, &
+    call MPI_GET(origin,count,mpitype(origin),target_rank, &
          target_disp,count,mpitype(origin), window, ierr)
     if (ierr/=0) then
        call f_err_throw('Error in mpi_get',&
