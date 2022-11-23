@@ -2183,11 +2183,11 @@ class BioSystem(System):
         """
         Identify the system's charge by looking at the protonation state
         at physiological ph.
-    
+
         The protonation state of each amminoacid is only identified by the
         total number of atoms of the residue, except for histidine. It is 
         the user's responsibility to check that the atoms are placed correctly.
-    
+
         Returns:
             tuple: charge of the system, list of residues for which the
                 charge cannot be determined.
@@ -2197,40 +2197,40 @@ class BioSystem(System):
               'MET': 0, 'PHE': 0, 'PRO': 0, 'SER': 0, 'THR': 0, 'TRP': 0,
               'VAL': 0, 'CYS': 0}
         # titrable aa, except histidine
-        aat = {'GLU': {15: -1, 16: 0},'ASP': {12: -1, 13: 0},
+        aat = {'GLU': {15: -1, 16: 0}, 'ASP': {12: -1, 13: 0},
                'TYR': {21: 0, 22: 1}, 'LYS': {22: 1, 21: 0},
                'ARG': {24: 1, 23: 0}}
-    
+
         chg = 0
         unknown = []
         stats = {}
         # atom number difference at edges
-        ndiff = [-2,-1] # [NH > NH3+, CO > COO-] 
+        ndiff = [-2, -1]  # [NH > NH3+, CO > COO-] 
         # scan all the residues
         residues = self.residues
         for ch in self.chains_to_residues:
             for i in ch:
                 res = residues[i]
                 nat = len(res)
-                if i in [ch[0],ch[-1]]:
-                    nat += ndiff[[ch[0],ch[-1]].index(i)] 
+                if i in [ch[0], ch[-1]]:
+                    nat += ndiff[[ch[0], ch[-1]].index(i)] 
                 name = res.resname
                 if name in aa:
                     tchg = aa[name]  # zero essentially
                 elif name in aat and nat in aat[name]:
                     tchg = aat[name][nat]
-                elif name=='HIS':
+                elif name == 'HIS':
                     labels = [x.name for x in res.get_atoms()]
-                    if all(x in labels for x in ['HD1','HE2']): 
+                    if all(x in labels for x in ['HD1', 'HE2']):
                         tchg = 1
                     else: 
                         tchg = 0
                 else:
-                    frag = '%s-%s:%s'%(res.segid.strip(),name,i)
+                    frag = '%s-%s:%s' % (res.segid.strip(), name, i)
                     unknown.append(frag)
                     tchg = 0
                 chg += tchg
-                stats.setdefault(name,[]).append(tchg)
+                stats.setdefault(name, []).append(tchg)
         return chg, unknown, stats
 
     def override_fragment_association(self, fragment_names, new_names=None):

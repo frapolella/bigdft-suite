@@ -106,7 +106,8 @@ class BigDFTool(object):
                 db = YamlIO.load(stream=ifile)[0]
         except Exception as e:
             raise IOError("Couldn't find or load postprocess.yaml. " +
-                          "Check your python path.")
+                          "Check your python path." +
+                          f"The exception raised was {e}")
 
         # Create the subroutines of the class from the dictionary
         if self.bigdftroot is not None:

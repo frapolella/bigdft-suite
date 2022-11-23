@@ -1,6 +1,10 @@
 '''This is the configuration file for the BigDFT installer
-for use on the Hokusai computer when targeting Big Waterfall.
-Before using this, you should load the intel module.
+for use on the summer cluster at CEA Grenoble. 
+Before using this, you should load the following modules:
+module load gcc/9.3.0
+module load impi/20
+module load mkl/20
+module load python/anaconda-3.8
 '''
 
 conditions.add("testing")
