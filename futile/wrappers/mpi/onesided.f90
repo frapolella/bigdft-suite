@@ -62,10 +62,10 @@ module f_onesided
      integer(fmpi_address) :: size=0
      integer(fmpi_address) :: comm=FMPI_COMM_NULL
      type(dictionary), pointer :: dict_info=>null() !<copy of the information passed to the window
-     logical, dimension(:), pointer :: l1_ptr
-     integer(f_integer), dimension(:), pointer :: i1_ptr
-     real(f_double), dimension(:), pointer :: d1_ptr
-     integer(f_long), dimension(:), pointer :: li1_ptr
+     logical, dimension(:), pointer :: l1_ptr=>null()
+     integer(f_integer), dimension(:), pointer :: i1_ptr=>null()
+     real(f_double), dimension(:), pointer :: d1_ptr=>null()
+     integer(f_long), dimension(:), pointer :: li1_ptr=>null()
   end type fmpi_win
 
   integer, parameter :: FMPI_OPEN=100

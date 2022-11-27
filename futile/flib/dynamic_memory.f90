@@ -1740,7 +1740,11 @@ contains
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
     type(array_bounds), intent(in), optional :: region
 
-    win => f_subptr(ptr(1,1),region,from,size,lbound)
+    if (f_size(ptr) > 0) then
+      win => f_subptr(ptr(1,1),region,from,size,lbound)
+    else
+      nullify(win)
+    end if
   end function f_subptr_d2
 
   function f_subptrl_d1(ptr,size,from,lbound,region) result(win)
@@ -1764,7 +1768,11 @@ contains
     integer(f_long), intent(in) :: size
     integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
 
-    win => f_subptr(ptr(1,1),size,from,lbound)
+    if (f_size(ptr) > 0) then
+      win => f_subptr(ptr(1,1),size,from,lbound)
+    else
+      nullify(win)
+    end if
   end function f_subptrl_d2
 
   !>points toward a region of a given pointer
@@ -1816,7 +1824,11 @@ contains
     integer, intent(in), optional :: lbound !<in the case of different bounds for the pointer
     type(array_bounds), intent(in), optional :: region
 
-    win => f_subptr(ptr(1,1),region,size,from,lbound)
+    if (f_size(ptr) > 0) then
+      win => f_subptr(ptr(1,1),region,size,from,lbound)
+    else
+      nullify(win)
+    end if
   end function f_subptr_i2
 
   !>points toward a region of a given pointer
@@ -1828,7 +1840,11 @@ contains
     integer(f_long), intent(in) :: size
     integer(f_long), intent(in), optional :: lbound !<in the case of different bounds for the pointer
 
-    win => f_subptr(ptr(1,1),size,from,lbound)
+    if (f_size(ptr) > 0) then
+      win => f_subptr(ptr(1,1),size,from,lbound)
+    else
+      nullify(win)
+    end if
   end function f_subptrl_i2
 
   !>points toward a region of a given pointer
