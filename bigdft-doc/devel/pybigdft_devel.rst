@@ -45,3 +45,28 @@ notebook. Once a notebook has been created, you should add it to the
 `bigdft-doc` project.
 
 .. todo:: Regression for the notebooks.
+
+PyPI Distribution
+-----------------
+
+`PyBigDFT`_ and `PyFutile`_ are distributed on PyPI under the `l_sim` account.
+To update the packages, follow the official `guide`_.
+
+.. _PyBigDFT: https://pypi.org/project/PyBigDFT/
+.. _PyFutile: https://pypi.org/project/pyFutile/
+.. _guide: https://packaging.python.org/en/latest/tutorials/packaging-projects/
+
+Setup the environment:
+
+.. code:: bash
+
+    python -m pip install --upgrade build
+    python -m pip install --upgrade twine
+
+Build and upload:
+
+.. code:: bash
+
+    python -m build
+    python -m twine upload --repository pypi dist/*
+
