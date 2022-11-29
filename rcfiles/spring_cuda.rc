@@ -22,10 +22,12 @@ def env_configuration():
     env["--with-ext-linalg"] = "-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 " \
                                "-lmkl_intel_thread -lmkl_core -liomp5 " \
                                " -lpthread -lm -ldl"
-    cuda = " --enable-dynamic-libraries --enable-cuda-gpu "\
-           "'NVCC_FLAGS=--compiler-options -fPIC'"
+    env["--enable-dynamic-libraries"] = None
+    env["--enable-cuda-gpu"] = None
+    env["NVCC_FLAGS"] = "--compiler-options -fPIC"
 
-    return " ".join(['"' + x + '=' + y + '"' for x, y in env.items()]) + cuda
+    return " ".join(['"' + x + '=' + y + '"' if y is not None else
+                     '"' + x + '"' for x, y in env.items()])
 
 def ntpoly_configuration():
     ''' 
