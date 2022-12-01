@@ -615,6 +615,10 @@ module f_onesided
     win%size=0
     win%comm=FMPI_COMM_NULL
     call dict_free(win%dict_info)
+    nullify(win%l1_ptr)
+    nullify(win%i1_ptr)
+    nullify(win%d1_ptr)
+    nullify(win%li1_ptr)
   end subroutine fmpi_win_free
 
   subroutine mpiwinstart(grp,win,assert)
