@@ -1632,6 +1632,8 @@ subroutine PS_input_fill(k,opt, level, val)
      case (ACCEL)
         strn=val
         select case(trim(strn))
+        case('ONEMKL')
+           k%igpu=2
         case('CUDA')
            k%igpu=1
         case('none')

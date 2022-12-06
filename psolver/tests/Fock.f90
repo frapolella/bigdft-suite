@@ -24,7 +24,7 @@ program Fock_Operator_Program
   !Order of interpolating scaling function
   real(kind=8), parameter :: a_gauss = 1.0, a2 = a_gauss**2
   real(kind=8), parameter :: acell = 10.d0
-  logical :: symmetric,usegpu
+  logical :: symmetric,usegpu,useonemkl
   character(len=1) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
   real(f_double) :: offset,eexctX,tel,sfac,trm,ehartree_exp
   integer :: iproc,nproc,norb,norbu,norbd,norbpj,nspin,prc
@@ -69,11 +69,16 @@ program Fock_Operator_Program
   nxyz=options//'ndim'
   geocode=options//'geocode'
   usegpu = options // 'accel'
+  useonemkl = options // 'onemkl'
 
   call dict_init(dict_input)
-  if (usegpu) then 
-    call dict_set(dict_input//'setup'//'accel','CUDA')
-    call dict_set(dict_input//'setup'//'use_gpu_direct',.true.)
+  if (usegpu) then
+     if (useonemkl) then
+       call dict_set(dict_input//'setup'//'accel','ONEMKL')
+     else
+       call dict_set(dict_input//'setup'//'accel','CUDA')
+     end if
+     call dict_set(dict_input//'setup'//'use_gpu_direct',.true.)
   end if
   !lower the verbosity for the kernel initialization
   call dict_set(dict_input //'setup'//'verbose', .false.)
@@ -310,7 +315,7 @@ contains
        'help_dict: {Allowed values: list of integers}}')
 
    call yaml_cl_parse_option(parser,&
-       '{name: oneMKL,'//&
+       '{name: onemkl,'//&
        'default: No,'//&
        'help_string: Use oneMKL path of the code. If accel is also set to yes, it offloads, otherwise it uses it on the CPU.'//&
        'help_dict: {Allowed values: Yes, No}}')
