@@ -286,7 +286,7 @@ contains
     !between these lines, for another executable using BigDFT as a blackbox,
     !other command line options can be specified
     !then the bigdft options can be specified
-    call PS_check_options(parser)
+    call PS_check_options(parser) !note that this is defined in functions.f90
     !extra options of the Fock test
     call Fock_test_options(parser)
     !parse command line, and retrieve arguments
@@ -308,6 +308,12 @@ contains
        'default: 10,'//&
        'help_string: Number of orbitals for each spin,'//&
        'help_dict: {Allowed values: list of integers}}')
+
+   call yaml_cl_parse_option(parser,&
+       '{name: oneMKL,'//&
+       'default: No,'//&
+       'help_string: Use oneMKL path of the code. If accel is also set to yes, it offloads, otherwise it uses it on the CPU.'//&
+       'help_dict: {Allowed values: Yes, No}}')
 
 end subroutine Fock_test_options
 
