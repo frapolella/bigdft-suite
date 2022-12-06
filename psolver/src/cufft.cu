@@ -1224,7 +1224,8 @@ reduce_kernel(int n, int reduceOnly, Real* p_GPU, Real* q_GPU, Real* r_GPU, Real
         // Reduce final warp using shuffle
         for (int offset = warpSize/2; offset > 0; offset /= 2)
         {
-            mySum += __shfl_down(mySum, offset);
+            //mySum += __shfl_down(mySum, offset);
+            mySum += __shfl_down_sync(0xFFFFFFFF, mySum, offset);
         }
     }
 #else

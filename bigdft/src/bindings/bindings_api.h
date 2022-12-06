@@ -879,6 +879,8 @@ integer :: unit
 void FC_FUNC_(dict_dump_to_file, DICT_DUMP_TO_FILE)(f90_dictionary_pointer *dict, 
                                                     const char *path, 
                                                     int str_ln_1);
+
+void FC_FUNC_(dict_free_binding, DICT_FREE_BINDING)(f90_dictionary_pointer *dict);
 /* dict_free_binding  */
 /* dict_init_binding src/bindings/bindingsf.f90:1978 */
 /* Fortran header:
@@ -1112,6 +1114,11 @@ void FC_FUNC_(fill_logrid, FILL_LOGRID)(const char *geocode,
                                         const double *hz, 
                                         int *logrid, 
                                         int str_ln_1);
+
+void FC_FUNC_(f_lib_initialize, F_LIB_INITIALIZE)();
+
+void FC_FUNC_(f_lib_finalize, F_LIB_FINALIZE)();
+
 /* f_lib_finalize  */
 /* f_lib_initialize  */
 /* free_wave_to_isf  */
@@ -2633,6 +2640,9 @@ logical :: dict_from_files
 */
 void FC_FUNC_(run_objects_update, RUN_OBJECTS_UPDATE)(f90_run_objects *runObj, 
                                                       f90_dictionary_pointer *dict);
+
+void FC_FUNC_(run_objects_update_bind, RUN_OBJECTS_UPDATE_BIND)(f90_run_objects *runObj, f90_dictionary_pointer *dict);
+
 /* state_properties_alloc src/bindings/bindingsf.f90:1281 */
 /* Fortran header:
 subroutine state_properties_alloc(outs, nat)
