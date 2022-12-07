@@ -395,7 +395,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
   end if
 
   kernelnproc=kernel%mpi_env%nproc
-  if (kernel%igpu == 1) kernelnproc=1
+  if (kernel%igpu > 0) kernelnproc=1
 
   geocode=domain_geocode(kernel%mesh%dom)
 
@@ -691,7 +691,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
   end if
 
   if(kernel%keepzf == 1) then
-    if(kernel%igpu /= 1) then
+    if(kernel%igpu == 0) then
     !  kernel%w%zf = f_malloc_ptr([md1, md3, md2/kernel%mpi_env%nproc],id='zf')
     !else
       kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
