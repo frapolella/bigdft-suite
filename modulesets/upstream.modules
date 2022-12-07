@@ -12,6 +12,7 @@
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
   <repository type="tarball" name="dill" href="https://github.com/uqfoundation/dill/releases/download/dill-0.3.3/"/>
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
+  <repository type="tarball" name="mstore" href="https://github.com/grimme-lab/mstore/releases/download/v0.2.0/"/>
   <repository type="tarball" name="test-drive" href="https://github.com/fortran-lang/test-drive/releases/download/v0.4.0/"/>
   <repository type="tarball" name="toml-f" href="https://github.com/toml-f/toml-f/releases/download/v0.3.1/"/>
   <repository type="tarball" name="json-fortran" href="https://github.com/jacobwilliams/json-fortran/archive/refs/tags/"/>
@@ -112,6 +113,10 @@
     </dependencies>
   </cmake>
 
+  <meson id="mstore">
+    <branch repo="mstore"  module="mstore-0.2.0.tar.xz" version="0.2.0" checkoutdir="mstore"/>
+  </meson>
+
   <meson id="test-drive">
     <branch repo="test-drive"  module="test-drive-0.4.0.tar.xz" version="0.4.0" checkoutdir="test-drive"/>
   </meson>
@@ -120,7 +125,7 @@
     <branch repo="toml-f"  module="toml-f-0.3.1.tar.xz" version="0.3.1" checkoutdir="toml-f"/>
     <dependencies>
       <dep package="test-drive"/>
-    </dependencies>  
+    </dependencies>
   </meson>
 
   <meson id="dftd3">
