@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "PyBigDFT"
-version = "1.0.2"
+version = "1.0.3"
 authors = [
   { name="William Dawson", email="william.dawson@riken.jp"},
   { name="Damien Caliste", email="Damien.Caliste@cea.fr"},
@@ -21,7 +21,15 @@ classifiers = [
    "Operating System :: OS Independent",
 ]
 
+dependencies = ["numpy", "scipy", "pyyaml"]
+
+[project.optional-dependencies]
+materials = ["ase", "spglib"]
+viz = ["py3dmol", "matplotlib"]
+
 [project.urls]
 "Homepage" = "https://bigdft.org"
 "Bug Tracker" = "https://gitlab.com/l_sim/bigdft-suite/-/issues"
 
+[tool.hatch.build]
+artifacts = ["*.xyz", "psppar*.yaml", "postprocess.yaml"]
