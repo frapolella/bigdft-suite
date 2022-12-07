@@ -52,6 +52,7 @@
     <mesonargs value="-Dpython=true -Dpython_version=$(which python3)"/>
     <dependencies>
       <dep package="mctc-lib"/>
+      <dep package="mstore"/>
     </dependencies>
   </meson>
 
