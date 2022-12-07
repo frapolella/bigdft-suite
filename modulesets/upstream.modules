@@ -12,6 +12,8 @@
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
   <repository type="tarball" name="dill" href="https://github.com/uqfoundation/dill/releases/download/dill-0.3.3/"/>
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
+  <repository type="tarball" name="test-drive" href="https://github.com/fortran-lang/test-drive/releases/download/v0.4.0/"/>
+  <repository type="tarball" name="toml-f" href="https://github.com/toml-f/toml-f/releases/download/v0.3.1/"/>
   <repository type="tarball" name="json-fortran" href="https://github.com/jacobwilliams/json-fortran/archive/refs/tags/"/>
   <repository type="tarball" name="mctc-lib" href="https://github.com/grimme-lab/mctc-lib/archive/refs/tags/"/>
   <repository type="tarball" name="dftd3" href="https://github.com/dftd3/simple-dftd3/archive/refs/tags/"/>
@@ -106,8 +108,20 @@
     <branch repo="mctc-lib"  module="v0.3.1.tar.gz" version="0.3.1" checkoutdir="mctc-lib"/>
     <dependencies>
       <dep package="json-fortran"/>
+      <dep package="toml-f"/>
     </dependencies>
   </cmake>
+
+  <meson id="test-drive">
+    <branch repo="test-drive"  module="test-drive-0.4.0.tar.xz" version="0.4.0" checkoutdir="test-drive"/>
+  </meson>
+
+  <meson id="toml-f">
+    <branch repo="toml-f"  module="toml-f-0.3.1.tar.xz" version="0.3.1" checkoutdir="toml-f"/>
+    <dependencies>
+      <dep package="test-drive"/>
+    </dependencies>  
+  </meson>
 
   <meson id="dftd3">
     <branch repo="dftd3"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dftd3"/>
