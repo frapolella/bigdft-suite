@@ -12,7 +12,8 @@
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
   <repository type="tarball" name="dill" href="https://github.com/uqfoundation/dill/releases/download/dill-0.3.3/"/>
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
-
+  <repository type="tarball" name="json-fortran" href="https://github.com/jacobwilliams/json-fortran/archive/refs/tags/"/>
+  <repository type="tarball" name="mctc-lib" href="https://github.com/grimme-lab/mctc-lib/archive/refs/tags/"/>
   <repository type="tarball" name="dftd3" href="https://github.com/dftd3/simple-dftd3/archive/refs/tags/"/>
   <repository type="tarball" name="s-dftd3" href="./dftd3/python/"/>
   <repository type="git" name="dftd4" href="https://github.com/dftd4/"/>
@@ -95,9 +96,25 @@
     </dependencies>
   </cmake>
 
+  <cmake id="json-fortran" use-ninja="no">
+    <branch repo="json-fortran" module="8.2.5.tar.gz"
+            version="8.2.5" checkoutdir="json-fortran"/>
+    <cmakeargs value="-DUSE_GNU_INSTALL_CONVENTION=Yes -DENABLE_IN_SOURCE_BUILDS=ON"/>
+  </cmake>
+
+  <cmake id="mctc-lib">
+    <branch repo="mctc-lib"  module="v0.3.1.tar.gz" version="0.3.1" checkoutdir="mctc-lib"/>
+    <dependencies>
+      <dep package="json-fortran"/>
+    </dependencies>
+  </cmake>
+
   <meson id="dftd3">
     <branch repo="dftd3"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dftd3"/>
     <mesonargs value="-Dpython=true -Dpython_version=$(which python3)"/>
+    <dependencies>
+      <dep package="mctc-lib"/>
+    </dependencies>
   </meson>
 
   <distutils id="s-dftd3" supports-non-srcdir-builds='no'>

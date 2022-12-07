@@ -15,6 +15,7 @@ modulesets/patches/libffi-toolexeclibdir.patch
 modulesets/patches/pygobject-tp_print.patch
 modulesets/patches/sirius-pkgconfig.patch
 modulesets/patches/spglib.patch
+modulesets/patches/mctc-lib.patch
 modulesets/patches/v_sim-dev.patch
 modulesets/patches/wannier90-2.0.0.patch
 modulesets/patches/yaml-doxygen-in.patch
