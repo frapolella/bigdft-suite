@@ -19,9 +19,9 @@ time: {filler}
 queue: short
 sourcepath: {filler}
 modules:
-   - icc
-   - impi
-   - mkl/18
+   - gcc/9.3.0
+   - impi/20
+   - mkl/20
    - python/anaconda3
 submitter: qsub
 max_per_node: 32
@@ -107,7 +107,7 @@ class SummerScript(CallableAttrDict):
 
         if self.sourcepath == filler:
             # sourcepath = '/W/$USER/build/install/bin/bigdftvars.sh'
-            sourcepath = '/W/$USER/build/bigdft/bigdftvars.sh'
+            sourcepath = '/home/sd271316/files/bigdft-suite/build_gnu/install/bin/bigdftvars.sh'
         else:
             sourcepath = self.sourcepath
 
