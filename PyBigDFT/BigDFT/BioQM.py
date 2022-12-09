@@ -2213,12 +2213,16 @@ class BioSystem(System):
 
     def charge_by_protonation(self):
         """
-        Identify the system's charge by looking at the protonation state
-        at physiological ph.
+        Identify the system's charge by looking at the protonation state.
 
         The protonation state of each amminoacid is only identified by the
-        total number of atoms of the residue, except for histidine. It is 
+        total number of atoms of the residue, except for histidine. It is
         the user's responsibility to check that the atoms are placed correctly.
+
+        Warning:
+            Histidines have to be titrated wit the correct atom names.
+            Hydrogens which are badly named in the delta1 and epsilon2 position
+            may provide incorrect charge.
 
         Returns:
             tuple: charge of the system, list of residues for which the
@@ -2237,32 +2241,55 @@ class BioSystem(System):
         unknown = []
         stats = {}
         # atom number difference at edges
-        ndiff = [-2, -1]  # [NH > NH3+, CO > COO-] 
-        # scan all the residues
-        residues = self.residues
-        for ch in self.chains_to_residues:
-            for i in ch:
-                res = residues[i]
-                nat = len(res)
-                if i in [ch[0], ch[-1]]:
-                    nat += ndiff[[ch[0], ch[-1]].index(i)] 
-                name = res.resname
-                if name in aa:
-                    tchg = aa[name]  # zero essentially
-                elif name in aat and nat in aat[name]:
-                    tchg = aat[name][nat]
-                elif name == 'HIS':
-                    labels = [x.name for x in res.get_atoms()]
-                    if all(x in labels for x in ['HD1', 'HE2']):
-                        tchg = 1
-                    else: 
-                        tchg = 0
-                else:
-                    frag = '%s-%s:%s' % (res.segid.strip(), name, i)
-                    unknown.append(frag)
-                    tchg = 0
-                chg += tchg
-                stats.setdefault(name, []).append(tchg)
+        ndiff = [-2, -1]  # [NH > NH3+, CO > COO-]
+        # update the number of atoms for the extremal residues
+        extremes = {}
+        for ch in self.sequences_to_fragments:
+            for i in [0, -1]:
+                extremes[ch[i]] = ndiff[i]
+        for frag in self:
+            ch, res, i = construct_frag_tuple(frag)
+            fragment = self[frag]
+            nat = len(fragment)
+            nat_possible = nat + extremes.get(frag, 0)
+            # neutral by hypothesis
+            tchg = aa.get(res, 0)
+            if res in aat and (nat in aat[res] or nat_possible in aat[res]):
+                tchg = aat[res][nat_possible if frag in extremes else nat]
+            elif res == 'HIS':
+                labels = [at.store['name'] for at in fragment]
+                if all(x in labels for x in ['HD1', 'HE2']):
+                    tchg = 1
+            elif res not in aa:
+                unknown.append(frag)
+            chg += tchg
+            stats.setdefault(res, []).append(tchg)
+        #
+        # # scan all the residues
+        # residues = self.residues
+        # for ch in self.chains_to_residues:
+        #     for i in ch:
+        #         res = residues[i]
+        #         nat = len(res)
+        #         if i in [ch[0], ch[-1]]:
+        #             nat += ndiff[[ch[0], ch[-1]].index(i)]
+        #         name = res.resname
+        #         if name in aa:
+        #             tchg = aa[name]  # zero essentially
+        #         elif name in aat and nat in aat[name]:
+        #             tchg = aat[name][nat]
+        #         elif name == 'HIS':
+        #             labels = [x.name for x in res.get_atoms()]
+        #             if all(x in labels for x in ['HD1', 'HE2']):
+        #                 tchg = 1
+        #             else:
+        #                 tchg = 0
+        #         else:
+        #             frag = '%s-%s:%s' % (res.segid.strip(), name, i)
+        #             unknown.append(frag)
+        #             tchg = 0
+        #         chg += tchg
+        #         stats.setdefault(name, []).append(tchg)
         return chg, unknown, stats
 
     def override_fragment_association(self, fragment_names, new_names=None):
