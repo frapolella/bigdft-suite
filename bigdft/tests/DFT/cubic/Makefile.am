@@ -54,9 +54,10 @@ LONG_TESTDIRS += $(SHORT_TESTDIRS) \
 	  ElectronGas \
 	  CH4-D3 \
 	  PAW \
+    occupancy \
 	  counterions
 
-EXTRA_DIST = 
+EXTRA_DIST =
 
 # Give here the pseudo-potentials used by each test.
 H.psp: psppar.H
@@ -102,7 +103,7 @@ SIC-test.post-in:
 	if test -n "$$name" ; then log=log-$$name.yaml ; else log=log.yaml ; fi ;\
 	echo "$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py -r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@" ; \
 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@ 
+		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@
 
 H-Rydberg-test.post-in:
 	@if test -f "H.perf" ; then \
@@ -114,5 +115,3 @@ H-Rydberg-test.post-in:
 	fi
 
 include $(srcdir)/../../check.mk
-
-

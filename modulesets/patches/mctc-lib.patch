@@ -1,0 +1,11 @@
+--- CMakeLists.txt	2022-12-07 11:02:16.066846597 +0000
++++ CMakeLists.txt	2022-12-07 11:03:09.235063701 +0000
+@@ -29,7 +29,7 @@
+ 
+ # Dependencies
+ if(NOT TARGET "jsonfortran::jsonfortran" AND WITH_JSON)
+-  find_package("jsonfortran" REQUIRED)
++  find_package(jsonfortran-${CMAKE_Fortran_COMPILER_ID} <version> REQUIRED)
+ endif()
+ 
+ # Collect source of the project
