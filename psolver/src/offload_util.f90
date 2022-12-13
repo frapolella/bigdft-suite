@@ -17,7 +17,7 @@ module offload_util
 
 contains
     subroutine set_offload_device(igpu)
-        use wrapper_MPI, ONLY : mpiworld
+        use wrapper_MPI, ONLY : mpiworld, mpirank, mpisize, mpinoderanks
         use omp_lib, ONLY : omp_set_default_device, omp_get_num_devices
 
         implicit none 
@@ -41,7 +41,7 @@ contains
             end if 
         end if
 
-    end subroutine SetDevice
+    end subroutine set_offload_device
 
 
 end module offload_util

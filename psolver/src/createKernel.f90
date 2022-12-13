@@ -401,287 +401,287 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
 
   select case(geocode)
     !if (kernel%geocode == 'P') then
-  case('P')
+    case('P')
 
-    if (dump) then
-      call yaml_map('Boundary Conditions','Periodic')
-    end if
-    call new_P_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-        kernel%grid,kernel%mpi_env%nproc,.false.)
+      if (dump) then
+        call yaml_map('Boundary Conditions','Periodic')
+      end if
+      call new_P_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+          kernel%grid,kernel%mpi_env%nproc,.false.)
 
-    if (kernel%igpu > 0) then
-      kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-    else
-      if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-            call f_err_throw('Parallel convolution:ERROR:nd3')
-      kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
-    endif
-     !!! PSolver n1-n2 plane mpi partitioning !!!
-    call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
-          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$          ' taskgroups')
-!!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
-!!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !!$omp master !commented out, no parallel region
-!!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !!$omp end master
-!!$       !!$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$
-!!$     !!$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !!$omp end master
-!!$     !!$omp barrier
+      if (kernel%igpu > 0) then
+        kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+      else
+        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+              call f_err_throw('Parallel convolution:ERROR:nd3')
+        kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
+      endif
+      !!! PSolver n1-n2 plane mpi partitioning !!!
+      call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
+            kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$          ' taskgroups')
+  !!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
+  !!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !!$omp master !commented out, no parallel region
+  !!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !!$omp end master
+  !!$       !!$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$
+  !!$     !!$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !!$omp end master
+  !!$     !!$omp barrier
 
-     ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-    call Periodic_Kernel(kernel%grid%n1,kernel%grid%n2,kernel%grid%n3, &
-          kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-          kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
-          kernel%itype_scf,kernel%kernel,kernel%mpi_env%iproc,kernelnproc,&
-          !mu0t,alphat,betat,gammat,&
-          n3pr2,n3pr1)
+      ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+      call Periodic_Kernel(kernel%grid%n1,kernel%grid%n2,kernel%grid%n3, &
+            kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+            kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
+            kernel%itype_scf,kernel%kernel,kernel%mpi_env%iproc,kernelnproc,&
+            !mu0t,alphat,betat,gammat,&
+            n3pr2,n3pr1)
 
-    nlimd=kernel%grid%n2
-    nlimk=kernel%grid%n3/2+1
+      nlimd=kernel%grid%n2
+      nlimk=kernel%grid%n3/2+1
 
-     !no powers of hgrid because they are incorporated in the plane wave treatment
-    kernel%grid%scal=1.0_dp/(real(kernel%grid%n1,dp)*real(kernel%grid%n2*kernel%grid%n3,dp)) !to reduce chances of integer overflow
-
-
-  !else if (kernel%geocode == 'S') then
-  case('S')
-
-    if (dump) then
-      call yaml_map('Boundary Conditions','Surface')
-    end if
-     !Build the Kernel
-    call new_S_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-        kernel%grid,kernel%mpi_env%nproc,&
-        kernel%igpu,.false.,non_ortho=.not. kernel%mesh%dom%orthorhombic)
+      !no powers of hgrid because they are incorporated in the plane wave treatment
+      kernel%grid%scal=1.0_dp/(real(kernel%grid%n1,dp)*real(kernel%grid%n2*kernel%grid%n3,dp)) !to reduce chances of integer overflow
 
 
-    if (kernel%igpu > 0) then
-      kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-    else
-      if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-        call f_err_throw('Parallel convolution:ERROR:nd3')
-      kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
-    endif
+    !else if (kernel%geocode == 'S') then
+    case('S')
 
-     !!! PSolver n1-n2 plane mpi partitioning !!!
-    call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
-          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
-
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) &
-!!$            call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$            trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$            ' taskgroups')
-!!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
-!!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !$omp master
-!!$       if (n3pr1>1) &
-!!$            call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$            kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !$omp end master
-!!$       !$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$
-!!$     !$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,&
-!!$          kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !$omp end master
-!!$     !$omp barrier
-
-     ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+      if (dump) then
+        call yaml_map('Boundary Conditions','Surface')
+      end if
+      !Build the Kernel
+      call new_S_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+          kernel%grid,kernel%mpi_env%nproc,&
+          kernel%igpu,.false.,non_ortho=.not. kernel%mesh%dom%orthorhombic)
 
 
-    !the kernel must be built and scattered to all the processes
-    call Surfaces_Kernel(kernel%mpi_env%iproc,kernelnproc,&
-          kernel%mpi_env%mpi_comm,kernel%inplane_mpi%mpi_comm,&
-          kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
-          kernel%grid%m3,kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-          kernel%mesh,&
-          kernel%itype_scf,kernel%kernel,mu0t)!,alphat)!,betat,gammat)!,n3pr2,n3pr1)
+      if (kernel%igpu > 0) then
+        kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+      else
+        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+          call f_err_throw('Parallel convolution:ERROR:nd3')
+        kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
+      endif
 
-    !last plane calculated for the density and the kernel
-    nlimd=kernel%grid%n2
-    nlimk=kernel%grid%n3/2+1
+      !!! PSolver n1-n2 plane mpi partitioning !!!
+      call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
+            kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
 
-    !only one power of hgrid
-    !factor of -4*pi for the definition of the Poisson equation
-    kernel%grid%scal=-16.0_dp*atan(1.0_dp)*real(kernel%mesh%hgrids(2),dp)/&
-          real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) &
+  !!$            call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$            trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$            ' taskgroups')
+  !!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
+  !!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !$omp master
+  !!$       if (n3pr1>1) &
+  !!$            call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$            kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !$omp end master
+  !!$       !$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$
+  !!$     !$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,&
+  !!$          kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !$omp end master
+  !!$     !$omp barrier
 
-  !else if (kernel%geocode == 'F') then
-  case('F')
-    if (dump) then
-      call yaml_map('Boundary Conditions','Free')
-    end if
-!     print *,'debug',kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3)
-    !Build the Kernel
-    call new_F_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-        kernel%grid,kernel%mpi_env%nproc,kernel%igpu,.false.)
+      ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-    if (kernel%igpu > 0) then
-      kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-    else
-      !allocate(kernel%kernel(nd1*nd2*nd3/kernelnproc+ndebug),stat=i_stat)
-      if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-        call f_err_throw('Parallel convolution:ERROR:nd3')
-      kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
-    endif
 
-     !!! PSolver n1-n2 plane mpi partitioning !!!
-    call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2/2,&
-        kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2/2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$          ' taskgroups')
-!!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
-!!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !$omp master
-!!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !$omp end master
-!!$       !$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$     !$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !$omp end master
-!!$     !$omp barrier
+      !the kernel must be built and scattered to all the processes
+      call Surfaces_Kernel(kernel%mpi_env%iproc,kernelnproc,&
+            kernel%mpi_env%mpi_comm,kernel%inplane_mpi%mpi_comm,&
+            kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
+            kernel%grid%m3,kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+            kernel%mesh,&
+            kernel%itype_scf,kernel%kernel,mu0t)!,alphat)!,betat,gammat)!,n3pr2,n3pr1)
 
-    ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
-    !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+      !last plane calculated for the density and the kernel
+      nlimd=kernel%grid%n2
+      nlimk=kernel%grid%n3/2+1
 
-    !the kernel must be built and scattered to all the processes
-    call Free_Kernel(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-          kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
-          kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-          kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
-          kernel%itype_scf,kernel%mpi_env%iproc,kernelnproc,kernel%kernel,mu0t,n3pr2,n3pr1)
+      !only one power of hgrid
+      !factor of -4*pi for the definition of the Poisson equation
+      kernel%grid%scal=-16.0_dp*atan(1.0_dp)*real(kernel%mesh%hgrids(2),dp)/&
+            real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
 
-    !last plane calculated for the density and the kernel
-    nlimd=kernel%grid%n2/2
-    nlimk=kernel%grid%n3/2+1
-
-    !hgrid=max(hx,hy,hz)
-    !kernel%grid%scal=product(kernel%mesh%hgrids)/real(n1*n2,dp)/real(n3,dp)
-    kernel%grid%scal=kernel%mesh%volume_element/real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
-
-  !else if (kernel%geocode == 'W') then
-  case('W')
-    if (dump) then
-      call yaml_map('Boundary Conditions','Wire')
-    end if
-    call new_W_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+    !else if (kernel%geocode == 'F') then
+    case('F')
+      if (dump) then
+        call yaml_map('Boundary Conditions','Free')
+      end if
+  !     print *,'debug',kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3)
+      !Build the Kernel
+      call new_F_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
           kernel%grid,kernel%mpi_env%nproc,kernel%igpu,.false.)
 
-    if (kernel%igpu > 0) then
-      kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-    else
-      if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-        call f_err_throw('Parallel convolution:ERROR:nd3')
-      kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
-    endif
+      if (kernel%igpu > 0) then
+        kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+      else
+        !allocate(kernel%kernel(nd1*nd2*nd3/kernelnproc+ndebug),stat=i_stat)
+        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+          call f_err_throw('Parallel convolution:ERROR:nd3')
+        kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
+      endif
 
-    !!! PSolver n1-n2 plane mpi partitioning !!!
-    call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2,&
-        kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+      !!! PSolver n1-n2 plane mpi partitioning !!!
+      call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2/2,&
+          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2/2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$          ' taskgroups')
+  !!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
+  !!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !$omp master
+  !!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !$omp end master
+  !!$       !$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$     !$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !$omp end master
+  !!$     !$omp barrier
 
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$          ' taskgroups')
-!!$       if (md2plus) call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !$omp master
-!!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !$omp end master
-!!$       !$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$
-!!$     !$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !$omp end master
-!!$     !$omp barrier
-!!$
-!!$     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+      ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+      !the kernel must be built and scattered to all the processes
+      call Free_Kernel(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+            kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
+            kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+            kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
+            kernel%itype_scf,kernel%mpi_env%iproc,kernelnproc,kernel%kernel,mu0t,n3pr2,n3pr1)
+
+      !last plane calculated for the density and the kernel
+      nlimd=kernel%grid%n2/2
+      nlimk=kernel%grid%n3/2+1
+
+      !hgrid=max(hx,hy,hz)
+      !kernel%grid%scal=product(kernel%mesh%hgrids)/real(n1*n2,dp)/real(n3,dp)
+      kernel%grid%scal=kernel%mesh%volume_element/real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
+
+    !else if (kernel%geocode == 'W') then
+    case('W')
+      if (dump) then
+        call yaml_map('Boundary Conditions','Wire')
+      end if
+      call new_W_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+            kernel%grid,kernel%mpi_env%nproc,kernel%igpu,.false.)
+
+      if (kernel%igpu > 0) then
+        kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+      else
+        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+          call f_err_throw('Parallel convolution:ERROR:nd3')
+        kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
+      endif
+
+      !!! PSolver n1-n2 plane mpi partitioning !!!
+      call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2,&
+          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$          ' taskgroups')
+  !!$       if (md2plus) call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !$omp master
+  !!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !$omp end master
+  !!$       !$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$
+  !!$     !$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !$omp end master
+  !!$     !$omp barrier
+  !!$
+  !!$     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
 
-    call Wires_Kernel(kernel%mpi_env%iproc,kernelnproc,&
-        kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-        kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
-        kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-        kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
-        kernel%itype_scf,kernel%kernel,mu0t)
+      call Wires_Kernel(kernel%mpi_env%iproc,kernelnproc,&
+          kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+          kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
+          kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+          kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
+          kernel%itype_scf,kernel%kernel,mu0t)
 
-    nlimd=kernel%grid%n2
-    nlimk=kernel%grid%n3/2+1
+      nlimd=kernel%grid%n2
+      nlimk=kernel%grid%n3/2+1
 
-    !only one power of hgrid
-    !factor of -1/(2pi) already included in the kernel definition
-    kernel%grid%scal=-2.0_dp*kernel%mesh%hgrids(1)*kernel%mesh%hgrids(2)/&
-          real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
+      !only one power of hgrid
+      !factor of -1/(2pi) already included in the kernel definition
+      kernel%grid%scal=-2.0_dp*kernel%mesh%hgrids(1)*kernel%mesh%hgrids(2)/&
+            real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
 
-  case default
-    nlimd = 0
-    nlimk = 0
-    !if (iproc==0)
-    !write(*,'(1x,a,3a)')'createKernel, geocode not admitted',kernel%geocode
-    call f_err_throw('createKernel, geocode '//trim(geocode)//&
-          'not admitted')
+    case default
+      nlimd = 0
+      nlimk = 0
+      !if (iproc==0)
+      !write(*,'(1x,a,3a)')'createKernel, geocode not admitted',kernel%geocode
+      call f_err_throw('createKernel, geocode '//trim(geocode)//&
+            'not admitted')
   end select
   !print *,'thereAAA',iproc,nproc,kernel%mpi_env%iproc,kernel%nproc,kernel%mpi_env%mpi_comm
 !call MPI_BARRIER(kernel%mpi_env%mpi_comm,ierr)
@@ -1083,7 +1083,7 @@ subroutine cuda_estimate_memory_needs(kernel, n, nproc_node, initCufftPlan, gpuP
   ! if(ndevices>1) then
   !   call cudasetdevice(modulo(myiproc_node,ndevices))
   ! end if
-  set_offload_device(kernel%igpu)
+  call set_offload_device(kernel%igpu)
 
  !estimate with CUDA the free memory size, and the size of the plans
   call cuda_estimate_memory_needs_cu(kernel%mpi_env%iproc,n,&
