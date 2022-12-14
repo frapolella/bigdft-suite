@@ -236,29 +236,17 @@ contains
 
     if (igpu == 1) then !cuda case
       call cudamalloc(nsize, w%z, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(nsize, w%r, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(nsize, w%p, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(nsize, w%q, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(nsize, w%x, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(nsize, w%oneoeps, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(nsize, w%corr, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(sizeof(alpha), w%alpha, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(sizeof(alpha), w%beta, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(sizeof(alpha), w%beta0, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(sizeof(alpha), w%kappa, i_stat)
-      if (i_stat /= 0) return
-      call cudamalloc(sizeof(alpha), w%reduc, i_stat)
-      if (i_stat /= 0) return
+      if (i_stat == 0) call cudamalloc(nsize, w%r, i_stat)
+      if (i_stat == 0) call cudamalloc(nsize, w%p, i_stat)
+      if (i_stat == 0) call cudamalloc(nsize, w%q, i_stat)
+      if (i_stat == 0) call cudamalloc(nsize, w%x, i_stat)
+      if (i_stat == 0) call cudamalloc(nsize, w%oneoeps, i_stat)
+      if (i_stat == 0) call cudamalloc(nsize, w%corr, i_stat)
+      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%alpha, i_stat)
+      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta, i_stat)
+      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta0, i_stat)
+      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%kappa, i_stat)
+      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%reduc, i_stat)
    else if (igpu == 2) then !omp case
       print *, "*Calling alloc_PCG_GPU_workarrays"
    end if
