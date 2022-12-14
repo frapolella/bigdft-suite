@@ -222,40 +222,49 @@ contains
     w%used = .true.
   end subroutine free_PCG_GPU_workarrays
 
-  subroutine alloc_PCG_GPU_workarrays(w, nsize, i_stat)
-    use dynamic_memory
+  subroutine alloc_PCG_GPU_workarrays(w, nsize, igpu, i_stat)
+    use dictionaries, only: f_err_throw
     implicit none
     type(PCG_GPU_workarrays), intent(inout) :: w
-    integer, intent(in) :: nsize
+    integer, intent(in) :: nsize, igpu
     integer, intent(out) :: i_stat
     real(dp) :: alpha
 
+   i_stat = 0
+
     if (.not. w%used) return
 
-    call cudamalloc(nsize, w%z, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(nsize, w%r, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(nsize, w%p, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(nsize, w%q, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(nsize, w%x, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(nsize, w%oneoeps, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(nsize, w%corr, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(sizeof(alpha), w%alpha, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(sizeof(alpha), w%beta, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(sizeof(alpha), w%beta0, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(sizeof(alpha), w%kappa, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(sizeof(alpha), w%reduc, i_stat)
-    if (i_stat /= 0) return
+    if (igpu == 1) then !cuda case
+      call cudamalloc(nsize, w%z, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(nsize, w%r, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(nsize, w%p, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(nsize, w%q, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(nsize, w%x, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(nsize, w%oneoeps, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(nsize, w%corr, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(sizeof(alpha), w%alpha, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(sizeof(alpha), w%beta, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(sizeof(alpha), w%beta0, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(sizeof(alpha), w%kappa, i_stat)
+      if (i_stat /= 0) return
+      call cudamalloc(sizeof(alpha), w%reduc, i_stat)
+      if (i_stat /= 0) return
+   else if (igpu == 2) then !omp case
+      print *, "*Calling alloc_PCG_GPU_workarrays"
+   end if
+
+   if (i_stat /= 0) call f_err_throw('error alloc_PCG_GPU_workarrays (GPU out of memory ?) ')
+
   end subroutine alloc_PCG_GPU_workarrays
 
   pure function allocated_PCG_GPU(w) result(alloc)

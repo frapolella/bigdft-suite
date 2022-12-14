@@ -51,7 +51,6 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	PSbox.f90 \
 	PSbase.f90 \
 	exctx_calculation.f90 \
-	offload_util.f90 \
 	onemklfft.f90 \
 	$(fdder_file) \
 	$(c_level)
@@ -66,7 +65,6 @@ modules = POISSON_SOLVER.@MODULE_EXT@ \
 	PSBOX.@MODULE_EXT@ \
 	WORKARRAYS.@MODULE_EXT@ \
 	FDDER.@MODULE_EXT@ \
-	OFFLOAD_UTIL.@MODULE_EXT@ \
 	ONEMKLFFT.@MODULE_EXT@
 else
 modules = poisson_solver.@MODULE_EXT@ \
@@ -77,7 +75,6 @@ modules = poisson_solver.@MODULE_EXT@ \
 	psbox.@MODULE_EXT@ \
 	workarrays.@MODULE_EXT@ \
 	fdder.@MODULE_EXT@ \
-	offload_util.@MODULE_EXT@ \
 	onemklfft.@MODULE_EXT@
 endif
 
@@ -162,7 +159,7 @@ install-data-hook:
 
 #dependencies
 $(modules): $(libPSolver_1_a_OBJECTS)
-Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o workarrays.o PSolver_Base_new.o offload_util.o onemklfft.o
+Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o workarrays.o PSolver_Base_new.o onemklfft.o
 PStypes.o: environment.o FDder.o workarrays.o
 workarrays.o: environment.o FDder.o
 PSbox.o: PStypes.o PSbase.o

@@ -711,7 +711,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
      lPCG_GPU = kernel%PCG_GPU
      localPCG_GPU = lPCG_GPU%used .and. .not. allocated_PCG_GPU(lPCG_GPU)
      if (localPCG_GPU) then
-        call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, i_stat)
+        call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, kernel%igpu, i_stat)
         if (i_stat /= 0) print *,'error cudamalloc',i_stat
      end if
      call init_PCG_GPU_workarrays(lPCG_GPU, diel, w%PCG%res)
