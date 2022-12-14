@@ -14,10 +14,15 @@
 
 module offload_util
 !add mkl and cuda here
+    
 
     implicit none
 
 contains
+    !> subroutine which takes the current igpu value and sets the default 
+    !! device the code should run on.
+    !! igpu==1 means Nvidia, igpu==2 means omp offload. All other values
+    !! are not doing anything.
     subroutine set_offload_device(igpu)
         use wrapper_MPI, ONLY : mpiworld, mpirank, mpisize, mpinoderanks
         use omp_lib, ONLY : omp_set_default_device, omp_get_num_devices
@@ -44,6 +49,7 @@ contains
         end if
 
     end subroutine set_offload_device
+
 
 
 end module offload_util
