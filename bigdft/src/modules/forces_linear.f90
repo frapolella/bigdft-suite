@@ -203,8 +203,8 @@ module forces_linear
     !> Calculates the nonlocal forces on all atoms arising from the wavefunctions 
     !! belonging to iproc and adds them to the force array
     !! recalculate the projectors at the end if refill flag is .true.
-    subroutine nonlocal_forces_linear(iproc,nproc,npsidim_orbs,lr,hx,hy,hz,at,rxyz,&
-         orbs,nlpsp,lzd,phi,denskern,denskern_mat,fsep,refill,calculate_strten,strten)
+    subroutine nonlocal_forces_linear(iproc,nproc,glr,at,&
+         ob,nlpsp,lzd,denskern,denskern_mat,fsep,calculate_strten,strten)
       use module_precisions
       use module_types
       use module_bigdft_profiling
@@ -218,50 +218,35 @@ module forces_linear
       use locregs
       use at_domain, only: domain_volume
       use module_bigdft_arrays
+      use orbitalbasis
       implicit none
       !Arguments-------------
       type(atoms_data), intent(in) :: at
       type(local_zone_descriptors), intent(in) :: lzd
       type(DFT_PSP_projectors), intent(inout) :: nlpsp
-      logical, intent(in) :: refill,calculate_strten
-      integer, intent(in) :: iproc, nproc, npsidim_orbs
-      real(gp), intent(in) :: hx,hy,hz
-      type(locreg_descriptors) :: lr
-      type(orbitals_data), intent(in) :: orbs
-      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-      real(wp), dimension(npsidim_orbs), intent(in) :: phi
+      logical, intent(in) :: calculate_strten
+      integer, intent(in) :: iproc, nproc
+      type(locreg_descriptors) :: glr
+      type(orbital_basis), intent(in) :: ob
       type(sparse_matrix),intent(in) :: denskern
       type(matrices),intent(inout) :: denskern_mat
       real(gp), dimension(3,at%astruct%nat), intent(inout) :: fsep
       real(gp), dimension(6), intent(out) :: strten
       !local variables--------------
-      integer :: iat,ityp,i,j,l,m,iorbout,iiorb,ilr
-      integer :: mbseg_c,mbseg_f,jseg_c,jseg_f,ind,iseg,jjorb,ispin
-      integer :: mbvctr_c,mbvctr_f,iorb,nwarnings,nspinor,ispinor,jorbd,ncount,ist_send
-      real(gp) :: offdiagcoeff,hij,sp0,spi,sp0i,sp0j,spj,Enl,vol
-      !real(gp) :: orbfac,strc
-      real(gp) :: strc
-      integer :: idir,ncplx,icplx,isorb,ikpt,ieorb,istart_ck,ispsi_k,ispsi,jorb,jproc,ii,ist,ierr,iiat,iiiat
-      real(gp), dimension(2,2,3) :: offdiagarr
-      !real(gp), dimension(:,:), allocatable :: fxyz_orb
-      real(dp), dimension(:,:,:,:,:,:,:), allocatable :: scalprod
-      !real(gp), dimension(6) :: sab
+      integer :: i
+      real(gp) :: Enl,vol
+      integer :: jproc,ii
       integer,dimension(:),allocatable :: nat_par, isat_par!, sendcounts, recvcounts, senddspls, recvdspls
       integer,dimension(:),allocatable :: is_supfun_per_atom, supfun_per_atom, scalprod_send_lookup
       integer,dimension(:),pointer :: scalprod_lookup
       !integer,dimension(:,:),allocatable :: iat_startend
       !real(dp),dimension(:,:,:,:,:,:,:),allocatable :: scalprod_sendbuf
-      real(dp),dimension(:,:,:,:,:,:),allocatable :: scalprod_sendbuf_new
-      real(dp),dimension(:,:,:,:,:,:),pointer :: scalprod_new
-      real(dp),dimension(:),allocatable :: scalprod_recvbuf
+      real(dp),dimension(:,:,:),allocatable :: scalprod_sendbuf_new
+      real(dp),dimension(:,:,:),pointer :: scalprod_new
       integer :: ndir!=9 !3 for forces, 9 for forces and stresses
       real(kind=8),dimension(:),allocatable :: denskern_gathered
       !integer,dimension(:,:),allocatable :: iorbminmax, iatminmax 
-      integer :: iorbmin, jorbmin, iorbmax, jorbmax, nscalprod_send, jat
-      integer :: i1s, i1e, j1s, j1e, i2s, i2e, j2s, j2e, i3s, i3e, j3s, j3e
-      integer :: nat_per_iteration, isat, natp, iat_out, nat_out, norbp_max
-      integer :: l_max, i_max, m_max
-      real(kind=8),dimension(:,:),allocatable :: fxyz_orb
+      integer :: nscalprod_send, jat
     
       !integer,parameter :: MAX_SIZE=268435456 !max size of the array scalprod, in elements
     
@@ -272,7 +257,7 @@ module forces_linear
       !!allocate(phiglobal(array_dim(lzd%glr)))
     
       real(kind=4) :: tr0, tr1, trt0, trt1
-      real(kind=8) :: time0, time1, time2, time3, time4, time5, time6, time7, ttime
+      real(kind=8) :: time0, time1, time2, ttime
       logical, parameter :: extra_timing=.false.
     
     
@@ -282,24 +267,17 @@ module forces_linear
       if (extra_timing) call cpu_time(trt0)
     
     
-      !fxyz_orb = f_malloc0((/ 3, at%astruct%nat /),id='fxyz_orb')
-    
       ! Gather together the entire density kernel
       denskern_gathered = sparsematrix_malloc(denskern,iaction=SPARSE_FULL,id='denskern_gathered')
       call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
            denskern, denskern_mat%matrix_compr, denskern_gathered)
     
-      isat = 1
-    
-    
-      natp = at%astruct%nat
-    
       ! Determine how many atoms each MPI task will handle
       nat_par = f_malloc(0.to.nproc-1,id='nat_par')
       isat_par = f_malloc(0.to.nproc-1,id='isat_par')
-      ii=natp/nproc
+      ii=nlpsp%nregions/nproc
       nat_par(0:nproc-1)=ii
-      ii=natp-ii*nproc
+      ii=nlpsp%nregions-ii*nproc
       do i=0,ii-1
          nat_par(i)=nat_par(i)+1
       end do
@@ -310,83 +288,32 @@ module forces_linear
     
     
       ! Number of support functions having an overlap with the projector of a given atom
-      supfun_per_atom = f_malloc0(at%astruct%nat,id='supfun_per_atom')
-      is_supfun_per_atom = f_malloc0(at%astruct%nat,id='is_supfun_per_atom')
-    
-    
-      call f_zero(strten) 
-    
+      supfun_per_atom = f_malloc0(nlpsp%nregions,id='supfun_per_atom')
+      is_supfun_per_atom = f_malloc0(nlpsp%nregions,id='is_supfun_per_atom')
     
       !always put complex scalprod
       !also nspinor for the moment is the biggest as possible
     
+      if (calculate_strten) then
+         ndir=9
+      else
+         ndir=3
+      end if
     
-      Enl=0._gp
       !strten=0.d0
       !vol=real(at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),gp)
       vol=domain_volume(at%astruct%cell_dim,at%astruct%dom)
       !sab=0.d0
     
-      !calculate the coefficients for the off-diagonal terms
-      do l=1,3
-         do i=1,2
-            do j=i+1,3
-               offdiagcoeff=0.0_gp
-               if (l==1) then
-                  if (i==1) then
-                     if (j==2) offdiagcoeff=-0.5_gp*sqrt(3._gp/5._gp)
-                     if (j==3) offdiagcoeff=0.5_gp*sqrt(5._gp/21._gp)
-                  else
-                     offdiagcoeff=-0.5_gp*sqrt(100._gp/63._gp)
-                  end if
-               else if (l==2) then
-                  if (i==1) then
-                     if (j==2) offdiagcoeff=-0.5_gp*sqrt(5._gp/7._gp)
-                     if (j==3) offdiagcoeff=1._gp/6._gp*sqrt(35._gp/11._gp)
-                  else
-                     offdiagcoeff=-7._gp/3._gp*sqrt(1._gp/11._gp)
-                  end if
-               else if (l==3) then
-                  if (i==1) then
-                     if (j==2) offdiagcoeff=-0.5_gp*sqrt(7._gp/9._gp)
-                     if (j==3) offdiagcoeff=0.5_gp*sqrt(63._gp/143._gp)
-                  else
-                     offdiagcoeff=-9._gp*sqrt(1._gp/143._gp)
-                  end if
-               end if
-               offdiagarr(i,j-i,l)=offdiagcoeff
-            end do
-         end do
-      end do
-    
-    
-      ! Determine the maximal value of l and i
-      l_max = 1
-      i_max = 1
-      do iat=1,natp
-         iiat = iat+isat-1
-         ityp=at%astruct%iatype(iiat)
-         do l=1,4
-            do i=1,3
-               if (at%psppar(l,i,ityp) /= 0.0_gp) then
-                  l_max = max(l,l_max)
-                  i_max = max(i,i_max)
-               end if
-            end do
-         end do
-      end do
-      m_max = 2*l_max-1
-    
-    
       ! Determine the size of the array scalprod_sendbuf (indicated by iat_startend)
-      call determine_dimension_scalprod(calculate_strten, natp, isat, at, lzd, nlpsp, &
-               orbs, supfun_per_atom, ndir, nscalprod_send)
-      scalprod_sendbuf_new = f_malloc0((/ 1.to.2, 0.to.ndir, 1.to.m_max, 1.to.i_max, 1.to.l_max, &
+      call determine_dimension_scalprod(lzd, nlpsp, &
+               ob%orbs, supfun_per_atom, nscalprod_send)
+      scalprod_sendbuf_new = f_malloc0((/ 1.to.size(nlpsp%scpr), -1.to.ndir, &
            1.to.max(nscalprod_send,1) /),id='scalprod_sendbuf_new')
       scalprod_send_lookup = f_malloc(max(nscalprod_send,1), id='scalprod_send_lookup')
     
       is_supfun_per_atom(1) = 0
-      do jat=2,at%astruct%nat
+      do jat=2,nlpsp%nregions
          is_supfun_per_atom(jat) = is_supfun_per_atom(jat-1) + supfun_per_atom(jat-1)
       end do
     
@@ -394,8 +321,8 @@ module forces_linear
     
       if (extra_timing) call cpu_time(tr0)
       !call calculate_scalprod()
-      call  calculate_scalprod(iproc, natp, isat, ndir, i_max, l_max, m_max, npsidim_orbs, orbs, &
-            lzd, nlpsp, at, lr, hx, hy, hz, is_supfun_per_atom, phi, &
+      call  calculate_scalprod(iproc, ndir, size(nlpsp%scpr), ob, &
+            lzd, nlpsp, at, glr, is_supfun_per_atom, &
             size(scalprod_send_lookup), scalprod_send_lookup, scalprod_sendbuf_new)
       if (extra_timing) call cpu_time(tr1)
       if (extra_timing) time0=real(tr1-tr0,kind=8)
@@ -403,22 +330,17 @@ module forces_linear
     
       ! Communicate scalprod
       !call transpose_scalprod()
-      call transpose_scalprod(iproc, nproc, at, nat_par, isat_par, &
-               ndir, i_max, l_max, m_max, scalprod_sendbuf_new, &
+      call transpose_scalprod(iproc, nproc, nlpsp, nat_par, isat_par, &
+               ndir, size(nlpsp%scpr), scalprod_sendbuf_new, &
                supfun_per_atom, is_supfun_per_atom, &
                size(scalprod_send_lookup), scalprod_send_lookup, scalprod_new, scalprod_lookup)
       if (extra_timing) call cpu_time(tr0)
       if (extra_timing) time1=real(tr0-tr1,kind=8)
     
-      !allocate the temporary array
-      fxyz_orb = f_malloc0((/3,nat_par(iproc)/),id='fxyz_orb')
-    
-      !call calculate_forces(nat_par(iproc),fxyz_orb)
-      call calculate_forces_kernel(iproc, nproc, ndir, nat_par(iproc), isat, i_max, l_max, m_max, isat_par, orbs, &
-               denskern, at, offdiagarr, denskern_gathered, scalprod_new, supfun_per_atom, &
+      call calculate_forces_kernel(ndir, nat_par(iproc), size(nlpsp%scpr), isat_par(iproc), ob, &
+               denskern, nlpsp, at%astruct%nat, denskern_gathered, scalprod_new, supfun_per_atom, &
                is_supfun_per_atom, calculate_strten, vol, size(scalprod_lookup), scalprod_lookup, &
-               fxyz_orb, Enl, strten, fsep)
-      call f_free(fxyz_orb)
+               Enl, strten, fsep)
     
       if (extra_timing) call cpu_time(tr1)
       if (extra_timing) time2=real(tr1-tr0,kind=8)
@@ -438,7 +360,6 @@ module forces_linear
       call f_free_ptr(scalprod_new)
       call f_free(nat_par)
       call f_free(isat_par)
-      !call f_free(fxyz_orb)
       call f_free(denskern_gathered)
     
       if (extra_timing) call cpu_time(trt1)
@@ -453,8 +374,8 @@ module forces_linear
     
     END SUBROUTINE nonlocal_forces_linear
     
-    subroutine determine_dimension_scalprod(calculate_strten, natp, isat, at, lzd, nlpsp, &
-               orbs, supfun_per_atom, ndir, nscalprod_send)
+    subroutine determine_dimension_scalprod(lzd, nlpsp, &
+               orbs, supfun_per_atom, nscalprod_send)
       use module_bigdft_profiling
       use module_types, only: atoms_data, local_zone_descriptors, &
                               DFT_PSP_projectors, orbitals_data
@@ -462,28 +383,18 @@ module forces_linear
       implicit none
     
       ! Calling arguments
-      logical,intent(in) :: calculate_strten
-      integer,intent(in) :: natp, isat
-      type(atoms_data),intent(in) :: at
       type(local_zone_descriptors),intent(in) :: lzd
       type(DFT_PSP_projectors), intent(in) :: nlpsp
       type(orbitals_data),intent(in) :: orbs
-      integer,dimension(at%astruct%nat),intent(inout) :: supfun_per_atom 
-      integer,intent(out) :: ndir, nscalprod_send
-      !logical :: projector_has_overlap
+      integer,dimension(nlpsp%nregions),intent(inout) :: supfun_per_atom 
+      integer,intent(out) :: nscalprod_send
 
       ! Local variables
       type(DFT_PSP_projector_iter) :: iter
-      integer :: ikpt, ii, isorb, ieorb, iorb, iiorb, ilr, nspinor, iat, iiat, ityp 
+      integer :: ikpt, isorb, ieorb, iorb, iiorb, ilr, nspinor 
 
       call f_routine(id='determine_dimension_scalprod')
-
-      if (calculate_strten) then
-         ndir=9
-      else
-         ndir=3
-      end if
-    
+   
       nscalprod_send = 0
       norbp_if: if (orbs%norbp>0) then
     
@@ -560,44 +471,42 @@ module forces_linear
     end subroutine determine_dimension_scalprod
     
     
-    subroutine calculate_scalprod(iproc, natp, isat, ndir, i_max, l_max, m_max, npsidim_orbs, orbs, &
-               lzd, nlpsp, at, lr, hx, hy, hz, is_supfun_per_atom, phi, &
+    subroutine calculate_scalprod(iproc, ndir, scpr_dim, ob, &
+               lzd, nlpsp, at, glr, is_supfun_per_atom, &
                nscalprod_send, scalprod_send_lookup, scalprod_sendbuf_new)
       use module_precisions
       use module_bigdft_profiling
       use module_types, only: orbitals_data, local_zone_descriptors, &
                               atoms_data, DFT_PSP_projectors
-      use psp_projectors, only: projector_has_overlap
       use locregs
+      use orbitalbasis
       use module_bigdft_arrays
+      use psp_projectors_base
+      use psp_projectors
       implicit none
     
       ! Calling arguments
-      integer,intent(in) :: iproc, natp, isat, ndir, i_max, l_max, m_max, npsidim_orbs
+      integer,intent(in) :: iproc, ndir, scpr_dim
       integer,intent(in) :: nscalprod_send
-      type(orbitals_data),intent(in) :: orbs
+      type(orbital_basis),intent(in) :: ob
       type(local_zone_descriptors),intent(in) :: lzd
-      type(DFT_PSP_projectors),intent(in) :: nlpsp
+      type(DFT_PSP_projectors),intent(inout),target :: nlpsp
       type(atoms_data),intent(in) :: at
-      type(locreg_descriptors),intent(in) :: lr
-      real(kind=8),intent(in) :: hx, hy, hz
-      integer,dimension(at%astruct%nat),intent(in) :: is_supfun_per_atom
-      real(wp), dimension(npsidim_orbs),intent(in) :: phi
+      type(locreg_descriptors),intent(in) :: glr
+      integer,dimension(nlpsp%nregions),intent(in) :: is_supfun_per_atom
       integer,dimension(nscalprod_send),intent(inout) :: scalprod_send_lookup
-      real(kind=8),dimension(1:2,0:ndir,1:m_max,1:i_max,1:l_max,1:nscalprod_send),intent(inout) ::  scalprod_sendbuf_new
+      real(kind=8),dimension(scpr_dim,-1:ndir,1:nscalprod_send),intent(inout) ::  scalprod_sendbuf_new
     
       ! Local variables
-      integer :: ikpt, ispsi, ispsi_k, jorb, jorbd, iii, nwarnings, nspinor
-      integer :: iat, isorb, ieorb, iorb, iiorb, ilr, ityp, istart_c, i, m, l, ispinor
-      integer :: mbseg_c, mbseg_f, mbvctr_c, mbvctr_f, jseg_c, jseg_f, idir, ncplx, iiat
-      logical :: increase
+      type(ket) :: psi_it
+      type(DFT_PSP_projector_iter) :: psp_it
+      integer :: iii, nwarnings
+      integer :: idir
       integer,dimension(:),allocatable :: is_supfun_per_atom_tmp
-      real(kind=8) :: scpr
-      logical :: need_proj
+      logical, dimension(:), allocatable :: lr_mask
       real(kind=4) :: tr0, tr1, trt0, trt1
-      real(kind=8) :: time0, time1, time2, time3, time4, time5, time6, time7, ttime
+      real(kind=8) :: time0, time1, ttime
       logical, parameter :: extra_timing=.false.
-
     
       call f_routine(id='calculate_scalprod')
     
@@ -606,134 +515,47 @@ module forces_linear
     
       if (extra_timing) call cpu_time(trt0)
     
-      is_supfun_per_atom_tmp = f_malloc(at%astruct%nat,id='is_supfun_per_atom_tmp')
+      lr_mask=f_malloc0(Lzd%nlr,id='lr_mask')
+      call update_lrmask_array(Lzd%nlr,ob%orbs,lr_mask)
+      call update_nlpsp(nlpsp,Lzd%nlr,Lzd%llr,Lzd%Glr,lr_mask)
+      call f_free(lr_mask)
+
+      is_supfun_per_atom_tmp = f_malloc(nlpsp%nregions,id='is_supfun_per_atom_tmp')
+      call vcopy(nlpsp%nregions, is_supfun_per_atom(1), 1, is_supfun_per_atom_tmp(1), 1)
     
-      norbp_if: if (orbs%norbp>0) then
-    
-         !look for the strategy of projectors application
-         if (nlpsp%on_the_fly) then
-            !apply the projectors on the fly for each k-point of the processor
-            !starting k-point
-            ikpt=orbs%iokpt(1)
-            ispsi_k=1
-            jorb=0
-            loop_kptD: do
-    
-               call orbs_in_kpt(ikpt,orbs,isorb,ieorb,nspinor)
-    
-               call ncplx_kpt(ikpt,orbs,ncplx)
-    
-               nwarnings=0 !not used, simply initialised 
-               jorbd=jorb
-               do iat=1,natp
-                  iiat = iat+isat-1
-    
-                  !first check if we actually need this projector (i.e. if any of our orbs overlap with it)
-                  need_proj=.false.
-                  do iorb=isorb,ieorb
-                     iiorb=orbs%isorb+iorb
-                     ilr=orbs%inwhichlocreg(iiorb)
-                     ! Check whether there is an overlap between projector and support functions
-                     if (nlpsp%projs(iat)%mproj > 0 .and. &
-                          & projector_has_overlap(ilr, lzd%llr(ilr), lzd%glr, nlpsp%projs(iiat)%region)) then
-                        need_proj=.true.
-                        exit
-                     end if
-                  end do
-    
-                  if (.not. need_proj) cycle
-    
-    
-                  call plr_segs_and_vctrs(nlpsp%projs(iiat)%region%plr,&
-                       mbseg_c,mbseg_f,mbvctr_c,mbvctr_f)
-                  jseg_c=1
-                  jseg_f=1
-    
-    
-                  do idir=0,ndir
-    
-                     call vcopy(at%astruct%nat, is_supfun_per_atom(1), 1, is_supfun_per_atom_tmp(1), 1)
-    
-                     ityp=at%astruct%iatype(iiat)
-                     !calculate projectors
-                     if (extra_timing) call cpu_time(tr0)
-                     call atom_projector(nlpsp, iiat, idir, lr, orbs%kpts(:,ikpt), &
-                          & nwarnings)
-                     if (extra_timing) call cpu_time(tr1)
-                     if (extra_timing) time0=time0+real(tr1-tr0,kind=8)
-                     if (extra_timing) call cpu_time(tr0)
-                     !calculate the contribution for each orbital
-                     !here the nspinor contribution should be adjusted
-                     ! loop over all my orbitals
-                     ispsi=ispsi_k
-                     jorb=jorbd
-                     do iorb=isorb,ieorb
-                        iiorb=orbs%isorb+iorb
-                        ilr=orbs%inwhichlocreg(iiorb)
-                        ! Check whether there is an overlap between projector and support functions
-                        if (.not.projector_has_overlap(ilr, lzd%llr(ilr), lzd%glr, nlpsp%projs(iat)%region)) then
-                           jorb=jorb+1
-                           ispsi=ispsi+array_dim(lzd%llr(ilr))*ncplx
-                           cycle 
-                        end if
-                        increase = .true.
-                        do ispinor=1,nspinor,ncplx
-                           jorb=jorb+1
-                           istart_c=1
-                           do l=1,l_max!4
-                              do i=1,i_max!3
-                                 if (at%psppar(l,i,ityp) /= 0.0_gp) then
-                                    do m=1,2*l-1
-                                       call wpdot_wrap(ncplx,&
-                                            lzd%llr(ilr)%wfd%nvctr_c,lzd%llr(ilr)%wfd%nvctr_f,&
-                                            lzd%llr(ilr)%wfd%nseg_c,lzd%llr(ilr)%wfd%nseg_f,&
-                                            lzd%llr(ilr)%wfd%keyvglob,lzd%llr(ilr)%wfd%keyglob,phi(ispsi),&
-                                            mbvctr_c,mbvctr_f,mbseg_c,mbseg_f,&
-                                            nlpsp%projs(iiat)%region%plr%wfd%keyvglob(jseg_c),&
-                                            nlpsp%projs(iiat)%region%plr%wfd%keyglob(1,jseg_c),&
-                                            nlpsp%shared_proj(istart_c),&
-                                            scpr)
-                                       !if (scpr/=0.d0) then
-                                       ! SM: In principle it would be sufficient to update only is_supfun_per_atom_tmp
-                                       ! and then put iii =  is_supfun_per_atom_tmp(iat) after the if, but this
-                                       ! causes a crash with gfortran
-                                       iii = is_supfun_per_atom_tmp(iat)
-                                       if (increase) then
-                                          is_supfun_per_atom_tmp(iat) = is_supfun_per_atom_tmp(iat)+1
-                                          iii = iii + 1
-                                          increase = .false.
-                                       end if
-                                       scalprod_sendbuf_new(1,idir,m,i,l,iii) = scpr
-                                       scalprod_send_lookup(iii) = iiorb
-                                       !else
-                                       !    stop 'scalprod should not be zero'
-                                       !end if
-                                       istart_c=istart_c+ &
-                                            array_dim(nlpsp%projs(iiat)%region%plr)*ncplx
-                                    end do
-                                 end if
-                              end do
-                           end do
-                           ispsi=ispsi+array_dim(lzd%llr(ilr))*ncplx
-                        end do
-                     end do
-                     if (extra_timing) call cpu_time(tr1)
-                     if (extra_timing) time1=time1+real(tr1-tr0,kind=8)
-                  end do
+      psi_it = orbital_basis_iterator(ob)
+      loop_kpt: do while(ket_next_kpt(psi_it))
+         loop_psi: do while(ket_next(psi_it,ikpt=psi_it%ikpt))
+            call DFT_PSP_projectors_iter_new(psp_it, nlpsp)
+            loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it, &
+                 ilr = psi_it%ilr, lr = psi_it%lr, glr = lzd%glr))
+               is_supfun_per_atom_tmp(psp_it%iregion) = &
+                    is_supfun_per_atom_tmp(psp_it%iregion) + 1
+               iii = is_supfun_per_atom_tmp(psp_it%iregion)
+               scalprod_send_lookup(iii) = psi_it%iorb
+
+               do idir=0,ndir
+
+                  !calculate projectors
+                  if (extra_timing) call cpu_time(tr0)
+                  call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, nwarnings, glr)
+                  if (extra_timing) call cpu_time(tr1)
+                  if (extra_timing) time0=time0+real(tr1-tr0,kind=8)
+                  if (extra_timing) call cpu_time(tr0)
+                  if (idir == 0) then
+                     call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, &
+                          scalprod_sendbuf_new(:, idir, iii), &
+                          scalprod_sendbuf_new(1, -1, iii))
+                  else
+                     call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, &
+                          scalprod_sendbuf_new(:, idir, iii))
+                  end if
+                  if (extra_timing) call cpu_time(tr1)
+                  if (extra_timing) time1=time1+real(tr1-tr0,kind=8)
                end do
-    
-               if (ieorb == orbs%norbp) exit loop_kptD
-               ikpt=ikpt+1
-               ispsi_k=ispsi
-            end do loop_kptD
-    
-         else
-            stop "shouldn't enter this section"
-         end if
-    
-      end if norbp_if
-    
-    
+            end do loop_proj
+         end do loop_psi
+      end do loop_kpt
       call f_free(is_supfun_per_atom_tmp)
     
       if (extra_timing) call cpu_time(trt1)
@@ -747,32 +569,33 @@ module forces_linear
     
     
     
-    subroutine transpose_scalprod(iproc, nproc, at, nat_par, isat_par, &
-               ndir, i_max, l_max, m_max, scalprod_sendbuf_new, &
+    subroutine transpose_scalprod(iproc, nproc, nlpsp, nat_par, isat_par, &
+               ndir, scpr_dim, scalprod_sendbuf_new, &
                supfun_per_atom, is_supfun_per_atom, &
                nscalprod_send, scalprod_send_lookup, scalprod_new, scalprod_lookup)
       use module_bigdft_profiling
       use module_bigdft_mpi
       use module_types, only: atoms_data
       use module_bigdft_arrays
+      use psp_projectors_base
       implicit none
     
       ! Calling arguments
-      integer,intent(in) :: iproc, nproc, ndir, i_max, l_max, m_max, nscalprod_send
+      integer,intent(in) :: iproc, nproc, ndir, scpr_dim, nscalprod_send
       integer,dimension(0:nproc-1),intent(in) :: nat_par, isat_par
-      type(atoms_data),intent(in) :: at
+      type(DFT_PSP_projectors),intent(in) :: nlpsp
       !real(kind=8),dimension(1:2,0:ndir,1:m_max,1:i_max,1:l_max,1:nscalprod_send),intent(in) ::  scalprod_sendbuf_new
-      real(kind=8),dimension(2*(ndir+1)*m_max*i_max*l_max*nscalprod_send),intent(in) ::  scalprod_sendbuf_new
-      integer,dimension(at%astruct%nat),intent(inout) :: supfun_per_atom 
-      integer,dimension(at%astruct%nat),intent(inout) :: is_supfun_per_atom
+      real(kind=8),dimension(scpr_dim*(ndir+2)*nscalprod_send),intent(in) ::  scalprod_sendbuf_new
+      integer,dimension(nlpsp%nregions),intent(inout) :: supfun_per_atom 
+      integer,dimension(nlpsp%nregions),intent(inout) :: is_supfun_per_atom
       integer,dimension(nscalprod_send),intent(inout) :: scalprod_send_lookup
-      real(kind=8),dimension(:,:,:,:,:,:),pointer :: scalprod_new
+      real(kind=8),dimension(:,:,:),pointer :: scalprod_new
       integer,dimension(:),pointer :: scalprod_lookup
     
       ! Local variables
-      integer :: window, iatmin, iatmax, is, ie, nat_on_task, ist_recv, nsize, size_of_double, jjat
-      integer :: isrc, idst, ncount, nel, iat, ii, iiat, jat, jproc, iorb, nscalprod_recv
-      integer,dimension(:),allocatable :: datatypes, is_supfun_per_atom_tmp, scalprod_lookup_recvbuf
+      integer :: jjat
+      integer :: isrc, idst, ncount, nel, iat, ii, iiat, jat, jproc, nscalprod_recv
+      integer,dimension(:),allocatable :: is_supfun_per_atom_tmp, scalprod_lookup_recvbuf
       integer,dimension(:),allocatable :: nsendcounts, nsenddspls, nrecvcounts, nrecvdspls, supfun_per_atom_recv
       integer,dimension(:),allocatable :: nsendcounts_tmp, nsenddspls_tmp, nrecvcounts_tmp, nrecvdspls_tmp
       real(kind=8),dimension(:),allocatable :: scalprod_recvbuf
@@ -843,9 +666,9 @@ module forces_linear
     
       ! Determine the size of the receive buffer
       nscalprod_recv = sum(nrecvcounts)
-      scalprod_new = f_malloc_ptr((/ 1.to.2, 0.to.ndir, 1.to.m_max, 1.to.i_max, 1.to.l_max, &
+      scalprod_new = f_malloc_ptr((/ 1.to.scpr_dim, -1.to.ndir, &
            1.to.max(nscalprod_recv,1) /),id='scalprod_new')
-      scalprod_recvbuf = f_malloc(2*(ndir+1)*m_max*i_max*l_max*max(nscalprod_recv,1),id='scalprod_recvbuf')
+      scalprod_recvbuf = f_malloc(scpr_dim*(ndir+2)*max(nscalprod_recv,1),id='scalprod_recvbuf')
       scalprod_lookup_recvbuf = f_malloc(max(nscalprod_recv,1), id='scalprod_send_lookup_recvbuf')
       scalprod_lookup = f_malloc_ptr(max(nscalprod_recv,1), id='scalprod_lookup')
     
@@ -864,7 +687,7 @@ module forces_linear
       end if
     
       ! Communicate the scalprods
-      ncount = 2*(ndir+1)*m_max*i_max*l_max
+      ncount = scpr_dim*(ndir+2)
       nsendcounts(:) = nsendcounts(:)*ncount
       nsenddspls(:) = nsenddspls(:)*ncount
       nrecvcounts(:) = nrecvcounts(:)*ncount
@@ -890,15 +713,15 @@ module forces_linear
       end if
       ! The starting points have to be recalculated.
       is_supfun_per_atom(1) = 0
-      do jat=2,at%astruct%nat
+      do jat=2,nlpsp%nregions
          is_supfun_per_atom(jat) = is_supfun_per_atom(jat-1) + supfun_per_atom(jat-1)
       end do
     
     
       ! Rearrange the elements
-      is_supfun_per_atom_tmp = f_malloc(at%astruct%nat,id='is_supfun_per_atom_tmp')
+      is_supfun_per_atom_tmp = f_malloc(nlpsp%nregions,id='is_supfun_per_atom_tmp')
       !ncount = 2*(ndir+1)*m_max*i_max*l_max
-      call vcopy(at%astruct%nat, is_supfun_per_atom(1), 1, is_supfun_per_atom_tmp(1), 1)
+      call vcopy(nlpsp%nregions, is_supfun_per_atom(1), 1, is_supfun_per_atom_tmp(1), 1)
       ii = 1
       isrc = 1
       do jproc=0,nproc-1
@@ -907,7 +730,7 @@ module forces_linear
             nel = supfun_per_atom_recv(ii)
             idst = is_supfun_per_atom_tmp(iiat) - is_supfun_per_atom(isat_par(iproc)+1) + 1
             if (nel>0) then
-               call vcopy(nel*ncount, scalprod_recvbuf((isrc-1)*ncount+1), 1, scalprod_new(1,0,1,1,1,idst), 1)
+               call vcopy(nel*ncount, scalprod_recvbuf((isrc-1)*ncount+1), 1, scalprod_new(1,-1,idst), 1)
                call vcopy(nel, scalprod_lookup_recvbuf(isrc), 1, scalprod_lookup(idst), 1)
             end if
             is_supfun_per_atom_tmp(iiat) = is_supfun_per_atom_tmp(iiat) + nel
@@ -917,15 +740,6 @@ module forces_linear
       end do
     
       call f_free(is_supfun_per_atom_tmp)
-    
-    
-      do iat=1,nat_par(iproc)
-         iiat = isat_par(iproc) + iat
-         do iorb=1,supfun_per_atom(iiat)
-            ii = is_supfun_per_atom(iiat)+iorb
-         end do
-      end do
-    
       call f_free(scalprod_recvbuf)
       call f_free(nsendcounts)
       call f_free(nsenddspls)
@@ -944,10 +758,10 @@ module forces_linear
     
     
     
-    subroutine calculate_forces_kernel(iproc, nproc, ndir, ntmp, isat, i_max, l_max, m_max, isat_par, orbs, &
-               denskern, at, offdiagarr, denskern_gathered, scalprod_new, supfun_per_atom, &
+    subroutine calculate_forces_kernel(ndir, ntmp, scpr_dim, isat, ob, &
+               denskern, nlpsp, nat, denskern_gathered, scalprod_new, supfun_per_atom, &
                is_supfun_per_atom, calculate_strten, vol, nscalprod_recv, scalprod_lookup, &
-               fxyz_orb, Enl, strten, fsep)
+               Enl, strten, fsep)
       !use module_base
       use module_bigdft_arrays
       use module_precisions
@@ -956,227 +770,142 @@ module forces_linear
       use sparsematrix_init, only: matrixindex_in_compressed
       use public_enums, only: PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
       use module_bigdft_profiling
+      use psp_projectors_base
+      use psp_projectors
+      use compression
+      use orbitalbasis
       implicit none
     
       ! Calling arguments
-      integer, intent(in) :: iproc, nproc, ndir, ntmp, isat, i_max, l_max, m_max, nscalprod_recv
-      integer,dimension(0:nproc-1),intent(in) :: isat_par
-      type(orbitals_data),intent(in) :: orbs
+      integer, intent(in) :: ndir, ntmp, scpr_dim, nscalprod_recv, isat, nat
+      type(orbital_basis),intent(in) :: ob
       type(sparse_matrix),intent(in) :: denskern
-      type(atoms_data),intent(in) :: at
-      real(gp),dimension(2,2,3),intent(in) :: offdiagarr
+      type(DFT_PSP_projectors),intent(in) :: nlpsp
       real(kind=8),dimension(denskern%nvctr*denskern%nspin),intent(in) :: denskern_gathered
-      real(kind=8),dimension(1:2,0:ndir,1:m_max,1:i_max,1:l_max,1:nscalprod_recv),intent(in) :: scalprod_new
-      integer,dimension(at%astruct%nat),intent(in) :: supfun_per_atom 
-      integer,dimension(at%astruct%nat),intent(in) :: is_supfun_per_atom
+      real(kind=8),dimension(scpr_dim,-1:ndir,1:nscalprod_recv),intent(in) :: scalprod_new
+      integer,dimension(nlpsp%nregions),intent(in) :: supfun_per_atom 
+      integer,dimension(nlpsp%nregions),intent(in) :: is_supfun_per_atom
       logical,intent(in) :: calculate_strten
       real(gp),intent(in) :: vol
       integer,dimension(nscalprod_recv),intent(in) :: scalprod_lookup
-      real(gp), dimension(3,ntmp), intent(inout) :: fxyz_orb
-      real(gp),intent(inout) :: Enl
-      real(gp),dimension(6),intent(inout) :: strten
-      real(gp),dimension(3,at%astruct%nat),intent(inout) :: fsep
+      real(gp),intent(out) :: Enl
+      real(gp),dimension(6),intent(out) :: strten
+      real(gp),dimension(3,nat),intent(inout) :: fsep
     
       ! Local variables
-      integer :: jj, iispin, jjspin, ikpt, isorb, ieorb, iorb, ispinor, ncplx, ityp, idir, ispsi, iat
-      integer :: iiat, iiorb, ind, ispin, j, nspinor, jorb, i, l, m, jjorb, ii, icplx
-      !real(kind=8),dimension(:,:),allocatable :: fxyz_orb
-      !real(kind=8),dimension(:),allocatable :: sab, strten_loc
+      type(ket) :: psi_it
+      type(DFT_PSP_projector_iter) :: psp_it
+      integer :: jj, iispin, jjspin, iorb, idir, iat
+      integer :: iiorb, ind, ispin, jorb, i, jjorb, ii
       real(kind=8),dimension(6) :: sab, strten_loc
-      real(gp),dimension(3) :: fxyz_orb_tmp
-      real(kind=8) :: tt, tt1, sp0, spi, spj
-      real(gp) :: hij, sp0i, sp0j, strc
-    
+      real(gp),dimension(3) :: fxyz_orb_tmp, fab
+      real(kind=8),dimension(:,:),allocatable :: fxyz_orb
+
       call f_routine(id='calculate_forces_kernel')
+
+      Enl = 0._gp
+      call f_zero(strten) 
     
-      !fxyz_orb = f_malloc0((/3,nat_par(iproc)/),id='fxyz_orb')
-      !sab = f_malloc0(6,id='sab')
-      !strten_loc = f_malloc(6,id='strten_loc')
-    
-      natp_if2: if (ntmp>0) then
-    
-         !apply the projectors  k-point of the processor
-         !starting k-point
-         ikpt=orbs%iokpt(1)
-         jorb=0
-         loop_kptF2: do
-    
-            call orbs_in_kpt(ikpt,orbs,isorb,ieorb,nspinor)
-    
-            call ncplx_kpt(ikpt,orbs,ncplx)
-            strten_loc(:) = 0.d0
-    
-            ! Do the OMP loop over supfun_per_atom, as ntmp is typically rather small
-    
-            !$omp parallel default(none) &
-            !$omp shared(denskern, ntmp, iproc, isat_par, at, supfun_per_atom, is_supfun_per_atom) &
-            !$omp shared(scalprod_lookup, l_max, i_max, scalprod_new, fxyz_orb, fxyz_orb_tmp, denskern_gathered) &
-            !$omp shared(offdiagarr, strten, strten_loc, vol, Enl, nspinor,ncplx,ndir,calculate_strten) &
-            !$omp private(ispin, iat, iiat, ityp, iorb, ii, iiorb, jorb, jj, jjorb, ind, sab, ispinor) &
-            !$omp private(l, i, m, icplx, sp0, idir, spi, strc, j, hij, sp0i, sp0j, spj, iispin, jjspin, tt, tt1)
-            spin_loop2: do ispin=1,denskern%nspin
-    
-    
-               do iat=1,ntmp
-                  iiat=isat_par(iproc)+iat
-                  ityp=at%astruct%iatype(iiat)
-                  ! Do the reduction over this small array with length 3 instead of the large fxyz_orb, otherwise there 
-                  ! is a problem with ifort14 and OpenMP
-                  !$omp master
-                  fxyz_orb_tmp(1:3) = 0.d0
-                  !$omp end master
-                  !$omp barrier
-                  !$omp do reduction(+:fxyz_orb_tmp,strten_loc,Enl)
-                  do iorb=1,supfun_per_atom(iiat)
-                     ii = is_supfun_per_atom(iiat) - is_supfun_per_atom(isat_par(iproc)+1) + iorb
-                     iiorb = scalprod_lookup(ii)
-                     iispin = (iiorb-1)/denskern%nfvctr + 1
-                     if (iispin/=ispin) cycle
-                     !  if (ispin==2) then
-                     !      ! spin shift
-                     !      iiorb = iiorb + denskern%nfvctr
-                     !  end if
-                     do jorb=1,supfun_per_atom(iiat)
-                        jj = is_supfun_per_atom(iiat) - is_supfun_per_atom(isat_par(iproc)+1) + jorb
-                        jjorb = scalprod_lookup(jj)
-                        jjspin = (jjorb-1)/denskern%nfvctr + 1
-                        if (jjspin/=ispin) cycle
-                        !     if (ispin==2) then
-                        !         !spin shift
-                        !         jjorb = jjorb + denskern%nfvctr
-                        !     end if
-                        ind = matrixindex_in_compressed(denskern, jjorb, iiorb)
-                        if (ind==0) cycle
-                        sab=0.0_gp
-                        ! Loop over all projectors
-                        do ispinor=1,nspinor,ncplx
-                           if (denskern_gathered(ind)==0.d0) cycle
-                           do l=1,l_max!4
-                              do i=1,i_max!3
-                                 if (at%psppar(l,i,ityp) /= 0.0_gp) then
-                                    tt=denskern_gathered(ind)*at%psppar(l,i,ityp)
-                                    do m=1,2*l-1
-                                       do icplx=1,ncplx
-                                          ! scalar product with the derivatives in all the directions
-                                          sp0=real(scalprod_new(icplx,0,m,i,l,ii),gp)
-                                          tt1=tt*sp0
-                                          do idir=1,3
-                                             spi=real(scalprod_new(icplx,idir,m,i,l,jj),gp)
-                                             !fxyz_orb(idir,iat)=fxyz_orb(idir,iat)+&
-                                             !     tt1*spi
-                                             fxyz_orb_tmp(idir)=fxyz_orb_tmp(idir)+&
-                                                  tt1*spi
-                                          end do
-                                          spi=real(scalprod_new(icplx,0,m,i,l,jj),gp)
-                                          Enl=Enl+tt1*spi
-                                          do idir=4,ndir !for stress
-                                             strc=real(scalprod_new(icplx,idir,m,i,l,jj),gp)
-                                             sab(idir-3) = sab(idir-3)+&   
-                                                  tt1*2.0_gp*strc
-                                          end do
-                                       end do
-                                    end do
-                                 end if
-                              end do
-                           end do
-                           !HGH case, offdiagonal terms
-                           if (at%npspcode(ityp) == PSPCODE_HGH .or. &
-                                at%npspcode(ityp) == PSPCODE_HGH_K .or. &
-                                at%npspcode(ityp) == PSPCODE_HGH_K_NLCC) then
-                              do l=1,3!min(l_max,3) !no offdiagoanl terms for l=4 in HGH-K case
-                                 do i=1,2!min(i_max,2)
-                                    if (at%psppar(l,i,ityp) /= 0.0_gp) then 
-                                       loop_j2: do j=i+1,3
-                                          if (at%psppar(l,j,ityp) == 0.0_gp) exit loop_j2
-                                          !offdiagonal HGH term
-                                          if (at%npspcode(ityp) == PSPCODE_HGH) then !traditional HGH convention
-                                             hij=offdiagarr(i,j-i,l)*at%psppar(l,j,ityp)
-                                          else !HGH-K convention
-                                             hij=at%psppar(l,i+j+1,ityp)
-                                          end if
-                                          tt=denskern_gathered(ind)*hij
-                                          do m=1,2*l-1
-                                             !F_t= 2.0*h_ij (<D_tp_i|psi><psi|p_j>+<p_i|psi><psi|D_tp_j>)
-                                             !(the factor two is below)
-                                             do icplx=1,ncplx
-                                                sp0i=real(scalprod_new(icplx,0,m,i,l,ii),gp)
-                                                sp0j=real(scalprod_new(icplx,0,m,j,l,ii),gp)
-                                                do idir=1,3
-                                                   spi=real(scalprod_new(icplx,idir,m,i,l,jj),gp)
-                                                   spj=real(scalprod_new(icplx,idir,m,j,l,jj),gp)
-                                                   !fxyz_orb(idir,iat)=fxyz_orb(idir,iat)+&
-                                                   !     tt*(sp0j*spi+spj*sp0i)
-                                                   fxyz_orb_tmp(idir)=fxyz_orb_tmp(idir)+&
-                                                        tt*(sp0j*spi+spj*sp0i)
-                                                end do
-                                                spi=real(scalprod_new(icplx,0,m,i,l,jj),gp)
-                                                spj=real(scalprod_new(icplx,0,m,j,l,jj),gp)
-                                                Enl=Enl+denskern_gathered(ind)*(sp0i*spj+sp0j*spi)*hij
-                                                do idir=4,ndir
-                                                   spi=real(scalprod_new(icplx,idir,m,i,l,jj),gp)
-                                                   spj=real(scalprod_new(icplx,idir,m,j,l,jj),gp)
-                                                   sab(idir-3)=sab(idir-3)+&   
-                                                        2.0_gp*tt*(sp0j*spi+sp0i*spj)!&
-                                                end do
-                                             end do
-                                          end do
-                                       end do loop_j2
-                                    end if
-                                 end do
-                              end do
-                           end if
-                        end do
-    
-    
-                        !seq: strten(1:6) =  11 22 33 23 13 12 
-                        !!tmparr(1)=tmparr(1)+1.d0!sab(1)/vol 
-                        !!tmparr(2)=tmparr(2)+1.d0!sab(2)/vol 
-                        !!tmparr(3)=tmparr(3)+1.d0!sab(3)/vol 
-                        !!tmparr(4)=tmparr(4)+1.d0!sab(5)/vol
-                        !!tmparr(5)=tmparr(5)+1.d0!sab(6)/vol
-                        !!tmparr(6)=tmparr(6)+1.d0!sab(4)/vol
-                        if (calculate_strten) then
-                           strten_loc(1)=strten_loc(1)+sab(1)/vol 
-                           strten_loc(2)=strten_loc(2)+sab(2)/vol 
-                           strten_loc(3)=strten_loc(3)+sab(3)/vol 
-                           strten_loc(4)=strten_loc(4)+sab(5)/vol
-                           strten_loc(5)=strten_loc(5)+sab(6)/vol
-                           strten_loc(6)=strten_loc(6)+sab(4)/vol
-                        end if
+      if (ntmp == 0) return
+
+      !allocate the temporary array
+      fxyz_orb = f_malloc0((/1.to.3,isat+1.to.isat+ntmp/),id='fxyz_orb')
+
+      !apply the projectors  k-point of the processor
+      psi_it = orbital_basis_iterator(ob)
+      loop_kpt: do while(ket_next_kpt(psi_it))
+         strten_loc(:) = 0.d0
+
+         ! Do the OMP loop over supfun_per_atom, as ntmp is typically rather small
+
+         !$omp parallel default(none) &
+         !$omp shared(denskern, ntmp, isat, supfun_per_atom, is_supfun_per_atom) &
+         !$omp shared(scalprod_lookup, scpr_dim, scalprod_new, fxyz_orb, fxyz_orb_tmp, denskern_gathered) &
+         !$omp shared(strten, strten_loc, vol, Enl, psi_it, ndir,calculate_strten, nlpsp) &
+         !$omp private(ispin, iorb, ii, iiorb, jorb, jj, jjorb, ind, sab, fab) &
+         !$omp private(i, idir, iispin, jjspin, psp_it)
+         spin_loop2: do ispin=1,denskern%nspin
+
+            call DFT_PSP_projectors_iter_new(psp_it, nlpsp, istart = isat + 1)
+            loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it, istop = isat + ntmp))
+               ! Do the reduction over this small array with length 3 instead of the large fxyz_orb, otherwise there
+               psp_it%ncplx = 1
+               ! is a problem with ifort14 and OpenMP
+               !$omp master
+               fxyz_orb_tmp(1:3) = 0.d0
+               !$omp end master
+               !$omp barrier
+               !$omp do reduction(+:fxyz_orb_tmp,strten_loc,Enl)
+               do iorb=1,supfun_per_atom(psp_it%iregion)
+                  ii = is_supfun_per_atom(psp_it%iregion) - is_supfun_per_atom(isat+1) + iorb
+                  iiorb = scalprod_lookup(ii)
+                  iispin = (iiorb-1)/denskern%nfvctr + 1
+                  if (iispin/=ispin) cycle
+                  !  if (ispin==2) then
+                  !      ! spin shift
+                  !      iiorb = iiorb + denskern%nfvctr
+                  !  end if
+                  do jorb=1,supfun_per_atom(psp_it%iregion)
+                     jj = is_supfun_per_atom(psp_it%iregion) - is_supfun_per_atom(isat+1) + jorb
+                     jjorb = scalprod_lookup(jj)
+                     jjspin = (jjorb-1)/denskern%nfvctr + 1
+                     if (jjspin/=ispin) cycle
+                     !     if (ispin==2) then
+                     !         !spin shift
+                     !         jjorb = jjorb + denskern%nfvctr
+                     !     end if
+                     ind = matrixindex_in_compressed(denskern, jjorb, iiorb)
+                     if (ind==0) cycle
+                     if (denskern_gathered(ind)==0.d0) cycle
+
+                     Enl = Enl + denskern_gathered(ind) * DFT_PSP_projectors_iter_dot( &
+                          psp_it, psi_it, scalprod_new(1,0,jj), scalprod_new(1,-1,ii))
+
+                     do idir = 1, 3
+                        fab(idir) = 2.0_gp * denskern_gathered(ind) * &
+                             DFT_PSP_projectors_iter_dot(psp_it, psi_it, &
+                             scalprod_new(1,idir,jj), scalprod_new(1,-1,ii))
                      end do
+                     fxyz_orb_tmp = fxyz_orb_tmp + fab
+
+                     if (calculate_strten) then
+                        do idir = 4, ndir
+                           sab(idir-3) = 2.0_gp * denskern_gathered(ind) * &
+                                DFT_PSP_projectors_iter_dot(psp_it, psi_it, &
+                                scalprod_new(1,idir,jj), scalprod_new(1,-1,ii))
+                        end do
+                        strten_loc(1)=strten_loc(1)+sab(1)/vol 
+                        strten_loc(2)=strten_loc(2)+sab(2)/vol 
+                        strten_loc(3)=strten_loc(3)+sab(3)/vol 
+                        strten_loc(4)=strten_loc(4)+sab(5)/vol
+                        strten_loc(5)=strten_loc(5)+sab(6)/vol
+                        strten_loc(6)=strten_loc(6)+sab(4)/vol
+                     end if
                   end do
-                  !$omp end do
-                  !$omp master
-                  fxyz_orb(1:3,iat) = fxyz_orb(1:3,iat) + fxyz_orb_tmp(1:3)
-                  !$omp end master
                end do
-            end do spin_loop2
-            !$omp end parallel
-            do iat=1,ntmp
-               iiat=isat_par(iproc)+iat+isat-1
-               fsep(1,iiat)=fsep(1,iiat)+2.d0*fxyz_orb(1,iat)
-               fsep(2,iiat)=fsep(2,iiat)+2.d0*fxyz_orb(2,iat)
-               fsep(3,iiat)=fsep(3,iiat)+2.d0*fxyz_orb(3,iat)
-            end do
-            if (calculate_strten) strten(:) = strten(:) + strten_loc(:)
-            if (ieorb == orbs%norbp) exit loop_kptF2
-            ikpt=ikpt+1
-            !ispsi_k=ispsi
-         end do loop_kptF2
-    
-      end if natp_if2
-    
-      !call f_free(sab)
-      !call f_free(strten_loc)
-      !call f_free(fxyz_orb)
+               !$omp end do
+               !$omp master
+               fxyz_orb(1:3,psp_it%iregion) = fxyz_orb(1:3,psp_it%iregion) + fxyz_orb_tmp(1:3)
+               !$omp end master
+            end do loop_proj
+         end do spin_loop2
+         !$omp end parallel
+         do iat=isat+1,isat+ntmp
+            fsep(1,iat)=fsep(1,iat)+fxyz_orb(1,iat)
+            fsep(2,iat)=fsep(2,iat)+fxyz_orb(2,iat)
+            fsep(3,iat)=fsep(3,iat)+fxyz_orb(3,iat)
+         end do
+         if (calculate_strten) strten(:) = strten(:) + strten_loc(:)
+      end do loop_kpt
+
+      call f_free(fxyz_orb)
     
       if (calculate_strten) then
          !Adding Enl to the diagonal components of strten after loop over kpts is finished...
          do i=1,3
             strten(i)=strten(i)+Enl/vol
          end do
-      end if
-    
+      end if    
     
       call f_release_routine()
     
@@ -1216,14 +945,11 @@ module forces_linear
       !real(kind=8),dimension(7*collcom%ndimind_f),intent(inout) :: psit_f
       real(gp), intent(inout) :: tens(6)
       !local variables
-      real(gp) :: ekin_sum,epot_sum
       character(len=*), parameter :: subname='local_hamiltonian_stress'
-      integer :: iorb, npot, iiorb, ilr, ist, idir, iidim, ispin
+      integer :: iorb, iiorb, ilr, ist, idir, ispin
       !real(wp) :: kinstr(6)
-      real(gp) :: ekin,kx,ky,kz,etest, tt, ekino
+      real(gp) :: tt
       type(workarr_locham) :: w
-      real(wp), dimension(:,:), allocatable :: psir
-      real(kind=8),dimension(0:3) :: scal=1.d0
       real(kind=8),dimension(3) :: hgridh
       real(kind=8),dimension(:,:),allocatable :: hpsit_c, hpsit_f, hpsi
       real(kind=8),dimension(:),allocatable :: psit_c, psit_f
@@ -1337,47 +1063,3 @@ module forces_linear
     END SUBROUTINE local_hamiltonian_stress_linear
 
 end module forces_linear
-
-!> Create projectors from gaussian decomposition.
-subroutine atom_projector(nl, iat, idir, lr, kpoint, nwarnings)
-  use module_precisions
-  use module_bigdft_profiling
-  use locregs, only: locreg_descriptors
-  use psp_projectors_base
-  use f_enums
-  implicit none
-  type(DFT_PSP_projectors), intent(inout) :: nl
-  integer, intent(in) :: iat
-  type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: idir
-  real(gp), dimension(3), intent(in) :: kpoint
-  integer, intent(inout) :: nwarnings
-
-  type(atomic_projector_iter) :: iter
-
-  call f_routine(id='atom_projector')
-
-  ! Start an atomic iterator.
-  call atomic_projector_iter_new(iter, nl%pbasis(iat), nl%projs(iat)%region%plr, kpoint)
-  call atomic_projector_iter_set_destination(iter, nl%shared_proj)
-  if (PROJECTION_1D_SEPARABLE == nl%method) then
-     if (nl%pbasis(iat)%kind == PROJ_DESCRIPTION_GAUSSIAN) then
-        call atomic_projector_iter_set_method(iter, PROJECTION_1D_SEPARABLE, lr)
-     else
-        call atomic_projector_iter_set_method(iter, PROJECTION_RS_COLLOCATION) 
-     end if
-  else
-     call atomic_projector_iter_set_method(iter, nl%method)
-  end if
-
-  call atomic_projector_iter_start(iter)
-  ! Loop on shell.
-  do while (atomic_projector_iter_next(iter))
-     call atomic_projector_iter_to_wavelets(iter, idir, nwarnings)
-  end do
-
-  call atomic_projector_iter_free(iter)
-
-  call f_release_routine()
-
-end subroutine atom_projector

@@ -266,7 +266,7 @@ vdwcorrection.o: atoms_data.o
 private_api.o: types.o interfaces.o
 fragments.o: input_keys.o types.o fragment_base.o
 psp_projectors_base.o:  gaussians.o
-psp_projectors.o: locregs_init.o psp_projectors_base.o atoms_data.o orbital_basis.o
+psp_projectors.o: locregs_init.o psp_projectors_base.o atoms_data.o orbital_basis.o pseudopotentials.o
 #communications_base.o: base.o
 #dpbox.o: base.o bounds.o
 communications_init.o: types.o
@@ -302,7 +302,7 @@ multipole.o: multipole_base.o interfaces.o orthonormalization.o io.o orbital_bas
 orbital_basis.o:  types.o interfaces.o communications.o
 orthonormalization.o: types.o communications.o transposed_operations.o atoms_data.o
 locregs_init.o: types.o communications.o sort.o interfaces.o
-forces_linear.o: types.o psp_projectors.o transposed_operations.o
+forces_linear.o: types.o psp_projectors.o transposed_operations.o orbital_basis.o
 sw_potential.o: atoms_data.o
 bigdft_matrices.o: types.o sparsematrix_wrappers.o
 get_basis.o: types.o interfaces.o communications.o rhopotential.o constrained_dft.o fragment_base.o fragments.o transposed_operations.o locregs_init.o get_kernel.o io.o

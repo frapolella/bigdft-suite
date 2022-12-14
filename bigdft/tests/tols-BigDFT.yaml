@@ -1767,6 +1767,8 @@ O2spin_foe:
  EvXC: 2.2e-6
  Enl: 2.6e-9
  Tr(K): 2.81e-5
+ Tr(<phi|H|phi>): 4.e-10
+ Tr(S^-1<phi|SH|phi>): 4.e-10
  D Tr(K): 1.01e-4
  eF: 1.1e-10
  D eF: 4.4e-8
@@ -1791,7 +1793,7 @@ O2spin_foe:
  spin occupations: 2.7e-5
  exp accur: 1.e-8
  D: 2.1e-7
- number of corrected points: 953
+ number of corrected points: 953.
  total charge correction: 5.5e-9
  trace(KH): 7.8e-9
  norm(P): 1.1e-8
