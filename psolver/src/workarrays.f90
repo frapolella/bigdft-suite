@@ -911,39 +911,42 @@ contains
     alloc = (w%work1 /=0 .and. w%work2 /= 0)
   end function allocated_inner_GPU_workarrays
 
-  subroutine alloc_GPU_workarrays(w, nsizek, geocode, i_stat)
+  subroutine alloc_GPU_workarrays(w, nsizek, igpu, geocode, i_stat)
     use dynamic_memory
+    use dictionaries, only: f_err_throw
     implicit none
     type(GPU_workarrays), intent(out) :: w
-    integer, intent(in) :: nsizek
+    integer, intent(in) :: nsizek, igpu
     character(len = 1), intent(in) :: geocode
     integer, intent(out) :: i_stat
 
+    i_stat = 0
+
     select case(geocode)
-    case('P')
-       w%geo=[1,1,1]
-    case('S')
-       w%geo=[1,0,1]
-    case('W')
-       w%geo=[0,0,1]
-    case('F')
-       w%geo=[0,0,0]
+      case('P')
+         w%geo=[1,1,1]
+      case('S')
+         w%geo=[1,0,1]
+      case('W')
+         w%geo=[0,0,1]
+      case('F')
+         w%geo=[0,0,0]
     end select
     
-    call cudacreatestream(i_stat)
-    if (i_stat /= 0) return
-    call cudacreatecublashandle()
-    
-    call cudamalloc(nsizek, w%k, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(1, w%ehart, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(1, w%eexctX, i_stat)
-    if (i_stat /= 0) return
-    call cudamemset(w%eexctX, 0, 1, i_stat)
-    if (i_stat /= 0) return
-    call cudamalloc(64, w%reduc, i_stat)
-    if (i_stat /= 0) return
+    if (igpu == 1) then !cuda case
+      call cudacreatestream(i_stat)
+      if (i_stat == 0) call cudacreatecublashandle()
+      if (i_stat == 0) call cudamalloc(nsizek, w%k, i_stat)
+      if (i_stat == 0) call cudamalloc(1, w%ehart, i_stat)
+      if (i_stat == 0) call cudamalloc(1, w%eexctX, i_stat)
+      if (i_stat == 0) call cudamemset(w%eexctX, 0, 1, i_stat)
+      if (i_stat == 0) call cudamalloc(64, w%reduc, i_stat)
+    else if (igpu == 2) then !omp case
+      print *, "*Calling alloc_GPU_workarrays"
+    end if
+
+    if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
+
   end subroutine alloc_GPU_workarrays
 
   subroutine create_GPU_rho_distribution(w, nproc, m2, md1, md2, md3)

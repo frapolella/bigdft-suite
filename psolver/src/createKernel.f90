@@ -755,11 +755,9 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
       !offset to zero
       if (geocode == 'P') pkernel2(1)=0.0_dp
 
-      !if (kernel%igpu == 2) kernel%kernel=pkernel2
-
-      if (kernel%igpu == 1) then
-        call alloc_GPU_workarrays(kernel%GPU, sizek, geocode, i_stat)
-        if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
+      if (kernel%igpu > 0) then
+        call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
+        !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
         if (kernel%opt%keepGPUmemory) then
           size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
           call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, i_stat)
