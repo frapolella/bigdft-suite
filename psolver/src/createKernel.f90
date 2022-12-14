@@ -338,6 +338,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
   use PStypes
   use f_enums
   use wrapper_MPI
+  use offload_util, only: set_offload_device
   !use box
   use at_domain, only: domain_geocode, domain_periodic_dims
   implicit none
@@ -709,6 +710,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     !perform the estimation of the processors
     call mpinoderanks(kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,&
          myiproc_node,mynproc_node)
+
+    call set_offload_device(kernel%igpu)
 
 
     call cuda_estimate_memory_needs(kernel, n, &
@@ -1083,7 +1086,6 @@ subroutine cuda_estimate_memory_needs(kernel, n, nproc_node, initCufftPlan, gpuP
   ! if(ndevices>1) then
   !   call cudasetdevice(modulo(myiproc_node,ndevices))
   ! end if
-  call set_offload_device(kernel%igpu)
 
  !estimate with CUDA the free memory size, and the size of the plans
   call cuda_estimate_memory_needs_cu(kernel%mpi_env%iproc,n,&

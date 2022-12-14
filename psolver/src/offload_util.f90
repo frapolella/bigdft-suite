@@ -1,5 +1,7 @@
 !> File which contains utility functions associated with offloading the Fock
-!! miniapp
+!! miniapp. Previous cuda-specific subroutines and functions are put here now
+!! and are adjusted to include a runtime switch to choose the appropriate code 
+!! path.
 !!
 !! @author
 !!    Copyright (C) 2022 Intel
