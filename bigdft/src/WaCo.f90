@@ -23,7 +23,7 @@ program WaCo
    use module_atoms, only: deallocate_atoms_data
    use communications_base, only: comms_cubic, deallocate_comms
    use communications_init, only: orbitals_communicators
-   use io, only: writeonewave_linear, writeLinearCoefficients, writeonewave
+   use io
    use bigdft_run
    use locregs, only: copy_locreg_descriptors,locreg_descriptors
    use public_enums, only: LINEAR_PARTITION_NONE, WF_FORMAT_BINARY, WF_FORMAT_ETSF, WF_FORMAT_NONE
@@ -841,9 +841,8 @@ program WaCo
      orbs%eval = f_malloc_ptr(orbs%norb*orbs%nkpts,id='orbs%eval')
      if(orbs%norbp > 0) then
         filename=trim(input%dir_output) // 'wavefunction'
-        call readmywaves(iproc,filename,iformat,orbs,Glr%d%n1,Glr%d%n2,Glr%d%n3,&
-             & input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,  & 
-             Glr%wfd,psi(1,1))
+        call readmywaves(iproc,filename,iformat,orbs,Glr,&
+             atoms,rxyz_old,atoms%astruct%rxyz,psi(1,1))
         !call f_free_ptr(orbs%eval)
      end if
 
@@ -864,9 +863,8 @@ program WaCo
         filename=trim(input%dir_output) // 'virtuals'
         if(associated(orbsv%eval)) nullify(orbsv%eval)
         orbsv%eval = f_malloc_ptr(orbsv%norb*orbsv%nkpts,id='orbsv%eval')
-        call readmywaves(iproc,filename,iformat,orbsv,Glr%d%n1,Glr%d%n2,Glr%d%n3,&
-             & input%hx,input%hy,input%hz,atoms,rxyz_old,atoms%astruct%rxyz,  & 
-             Glr%wfd,psi(1,1+orbs%norbp),virt_list)
+        call readmywaves(iproc,filename,iformat,orbsv,Glr,&
+             atoms,rxyz_old,atoms%astruct%rxyz,psi(1,1+orbs%norbp),virt_list)
         call f_free_ptr(orbsv%eval)
      end if
 
@@ -965,56 +963,22 @@ program WaCo
                  ldim = array_dim(Lzd%Llr(iiwann))
                  gdim = array_dim(Lzd%Glr)
                  lwann = f_malloc(ldim,id='lwann')
-                !DEBUG
-                 !call plot_wf(trim(seedname)//'_'//num,1,atoms,1.0d0,Lzd%Glr,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),rxyz,wann)
-                 !call wpdot_wrap(1,Lzd%Glr%wfd%nvctr_c,Lzd%Glr%wfd%nvctr_f,Lzd%Glr%wfd%nseg_c,Lzd%Glr%wfd%nseg_f,&
-                 !                 Lzd%Glr%wfd%keyvglob,Lzd%Glr%wfd%keyglob,wann,&
-                 !                 Lzd%Glr%wfd%nvctr_c,Lzd%Glr%wfd%nvctr_f,Lzd%Glr%wfd%nseg_c,Lzd%Glr%wfd%nseg_f,&
-                 !                 Lzd%Glr%wfd%keyvglob,Lzd%Glr%wfd%keyglob,wann,Gnorm)
-                !END DEBUG
                  call psi_to_locreg2(iproc, ldim, gdim, Lzd%Llr(iiwann), Lzd%Glr, wann, lwann)
-                !DEBUG
-                 !call wpdot_wrap(1,Lzd%Llr(iiwann)%wfd%nvctr_c,Lzd%Llr(iiwann)%wfd%nvctr_f,Lzd%Llr(iiwann)%wfd%nseg_c,&
-                 !                 Lzd%Llr(iiwann)%wfd%nseg_f,Lzd%Llr(iiwann)%wfd%keyvglob,Lzd%Llr(iiwann)%wfd%keyglob,lwann,&
-                 !                 Lzd%Llr(iiwann)%wfd%nvctr_c,Lzd%Llr(iiwann)%wfd%nvctr_f,Lzd%Llr(iiwann)%wfd%nseg_c,&
-                 !                 Lzd%Llr(iwann)%wfd%nseg_f,Lzd%Llr(iiwann)%wfd%keyvglob,Lzd%Llr(iiwann)%wfd%keyglob,lwann,&
-                 !                 Lnorm)
-                 !write(*,*) 'Norm of wann function',iwann, 'is:',Gnorm, 'while the cutting yields:',Lnorm
-                 !call to_zero(gdim,wann(1))
-                 !call Lpsi_to_global2(iproc, ldim, gdim, 1, 1, 1, Lzd%Glr,Lzd%Llr(iiwann), lwann(1), wann(1))
-                 !Put it in interpolating scaling functions
-                 !call daub_to_isf(Lzd%Glr,w,wann(1),wannr)
-                 !call write_wannier_cube(ifile,trim(seedname)//'_test_'//num//'.cube',atoms,Glr,input,rxyz,wannr)
-                 !stop 
-                !END DEBUG
-                 call writeonewave_linear(ifile,outformat,iiwann,Glr%d%n1,Glr%d%n2,Glr%d%n3,&
-                   Glr%ns1,Glr%ns2,Glr%ns3,input%hx,input%hy,input%hz, &
-                   (/cxyz(1,iwann),cxyz(2,iwann),cxyz(3,iwann) /),locrad(iwann),4,0.0d0,atoms%astruct%nat,atoms%astruct%rxyz,  & 
-                   Lzd%Llr(iiwann)%wfd%nseg_c,Lzd%Llr(iiwann)%wfd%nvctr_c, &
-                   Lzd%Llr(iiwann)%wfd%keygloc(1:,1:),Lzd%Llr(iiwann)%wfd%keyglob(1:,1:), &
-                   Lzd%Llr(iiwann)%wfd%keyvloc(1:), Lzd%Llr(iiwann)%wfd%keyvglob(1:), &
-                   Lzd%Llr(iiwann)%wfd%nseg_f,Lzd%Llr(iiwann)%wfd%nvctr_f,&
-                   Lzd%Llr(iiwann)%wfd%keygloc(1:,Lzd%Llr(iiwann)%wfd%nseg_c+1:),&
-                   Lzd%Llr(iiwann)%wfd%keyglob(1:,Lzd%Llr(iiwann)%wfd%nseg_c+1:),&
-                   Lzd%Llr(iiwann)%wfd%keyvloc(Lzd%Llr(iiwann)%wfd%nseg_c+1:), & 
-                   Lzd%Llr(iiwann)%wfd%keyvglob(Lzd%Llr(iiwann)%wfd%nseg_c+1:), & 
-                   lwann(1),lwann(Lzd%Llr(iiwann)%wfd%nvctr_c+1), ham(1,iwann,iwann),&
+                 call writeonewave_linear(ifile,outformat,iiwann,Lzd%Llr(iiwann), &
+                   4,0.0d0,atoms%astruct%nat,atoms%astruct%rxyz,  & 
+                   lwann, ham(1,iwann,iwann),&
                    -1) !SM: Not sure about the value of onwhichatom, so simply pass -1 to indicate that it is fake
                   call f_free(lwann)
               else if(hamilana) then
                 ! open(ifile, file=trim(seedname)//'_'//num//'.bin', status='unknown',form='formatted')
                  call open_filename_of_iorb(ifile,.not.outformat,trim(seedname),orbsw,iwann,1,iwann_out)
-                 call writeonewave(ifile,outformat,iiwann,Glr%d%n1,Glr%d%n2,Glr%d%n3,input%hx,input%hy,input%hz,&
-                   atoms%astruct%nat,atoms%astruct%rxyz,  & 
-                   Glr%wfd%nseg_c,Glr%wfd%nvctr_c,Glr%wfd%keygloc,Glr%wfd%keyvloc,  & 
-                   Glr%wfd%nseg_f,Glr%wfd%nvctr_f,Glr%wfd%keygloc(1:,Glr%wfd%nseg_c+1:),Glr%wfd%keyvloc(Glr%wfd%nseg_c+1:), & 
-                   wann(1),wann(Glr%wfd%nvctr_c+1), ham(1,iwann,iwann))
+                 call writeonewave(ifile,outformat,iiwann,Glr,&
+                   atoms%astruct%nat,atoms%astruct%rxyz, & 
+                   wann, ham(1,iwann,iwann))
               else
-                 call writeonewave(ifile,outformat,iiwann,Glr%d%n1,Glr%d%n2,Glr%d%n3,input%hx,input%hy,input%hz,&
-                   atoms%astruct%nat,atoms%astruct%rxyz,  & 
-                   Glr%wfd%nseg_c,Glr%wfd%nvctr_c,Glr%wfd%keygloc,Glr%wfd%keyvloc,  & 
-                   Glr%wfd%nseg_f,Glr%wfd%nvctr_f,Glr%wfd%keygloc(1:,Glr%wfd%nseg_c+1:),Glr%wfd%keyvloc(Glr%wfd%nseg_c+1:), & 
-                   wann(1),wann(Glr%wfd%nvctr_c+1), -0.5d0)
+                 call writeonewave(ifile,outformat,iiwann,Glr,&
+                   atoms%astruct%nat,atoms%astruct%rxyz, &
+                   wann, -0.5d0)
               end if
               call f_close(ifile)
            else
@@ -3089,67 +3053,7 @@ END SUBROUTINE read_spread_file
 !  if (verbose >= 2) write(*,'(1x,a)') 'Wavefunction coefficients written'
 !
 !END SUBROUTINE writeLinearCoefficients
-!
-!subroutine writemywaves_linear(iproc,filename,iformat,Lzd,orbs,norb,hx,hy,hz,at,rxyz,psi,coeff)
-!  use module_types
-!  use module_base
-!  use module_interfaces, except_this_one => writeonewave
-!  implicit none
-!  integer, intent(in) :: iproc,iformat
-!  integer, intent(in) :: norb   
-!  real(gp), intent(in) :: hx,hy,hz
-!  type(atoms_data), intent(in) :: at
-!  type(orbitals_data), intent(in) :: orbs         
-!  type(local_zone_descriptors), intent(in) :: Lzd
-!  real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-!  real(wp), dimension(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi  ! Should be the real linear dimension and not the global
-!  real(wp), dimension(orbs%norb,norb), intent(in) :: coeff
-!  character(len=*), intent(in) :: filename
-!  !Local variables
-!  integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,ilr
-!  real(kind=4) :: tr0,tr1
-!  real(kind=8) :: tel
-!
-!  if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
-!
-!  if (iformat == WF_FORMAT_ETSF) then
-!      stop 'Linear scaling with ETSF writing not implemented yet'
-!     call write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
-!  else
-!     call cpu_time(tr0)
-!     call system_clock(ncount1,ncount_rate,ncount_max)
-!
-!     ! Write the TMBs in the Plain BigDFT files.
-!     do iorb=1,orbs%norbp
-!        ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-!        do ispinor=1,orbs%nspinor
-!           call open_filename_of_iorb(99,(iformat == WF_FORMAT_BINARY),filename, &
-!                & orbs,iorb,ispinor,iorb_out)
-!           call writeonewave_linear(99,(iformat == WF_FORMAT_PLAIN),iorb_out,Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,&
-!                Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
-!                at%astruct%nat,rxyz,Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,&
-!                Lzd%Llr(ilr)%wfd%keyglob(1,1),Lzd%Llr(ilr)%wfd%keyvglob(1),Lzd%Llr(ilr)%wfd%nseg_f,Lzd%Llr(ilr)%wfd%nvctr_f,&
-!                Lzd%Llr(ilr)%wfd%keyglob(1,Lzd%Llr(ilr)%wfd%nseg_c+1),Lzd%Llr(ilr)%wfd%keyvglob(Lzd%Llr(ilr)%wfd%nseg_c+1), &
-!                psi(1,ispinor,iorb),psi(Lzd%Llr(ilr)%wfd%nvctr_c+1,ispinor,iorb),orbs%eval(iorb+orbs%isorb))
-!           close(unit=99)
-!        end do
-!     enddo
-!
-!    ! Now write the coefficients to file
-!    ! Must be careful, the orbs%norb is the number of basis functions
-!    ! while the norb is the number of orbitals.
-!    if(iproc == 0) then
-!      call writeLinearCoefficients(99,(iformat == WF_FORMAT_PLAIN),Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3,&
-!           Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),at%astruct%nat,rxyz,norb,orbs%norb,Lzd%Glr%wfd%nvctr_c,Lzd%Glr%wfd%nvctr_f,coeff)
-!    end if
-!     call cpu_time(tr1)
-!     call system_clock(ncount2,ncount_rate,ncount_max)
-!     tel=dble(ncount2-ncount1)/dble(ncount_rate)
-!     write(*,'(a,i4,2(1x,1pe10.3))') '- WRITE WAVES TIME',iproc,tr1-tr0,tel
-!     !write(*,'(a,1x,i0,a)') '- iproc',iproc,' finished writing waves'
-!  end if
-!
-!END SUBROUTINE writemywaves_linear
+
 !
 !subroutine readonewave_linear(unitwf,useFormattedInput,iorb,iproc,n1,n2,n3,&
 !     & hx,hy,hz,at,wfd,rxyz_old,rxyz,locrad,locregCenter,confPotOrder,&

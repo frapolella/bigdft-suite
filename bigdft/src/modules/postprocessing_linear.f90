@@ -738,15 +738,11 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1, &
-           KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1, KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1, &
-           KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
-           at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
+           orbs, KSwfn%Lzd%Glr, at, rxyz, phiwork_global)
 
 !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
-!!$           KSwfn%orbs, KSwfn%Lzd%Glr%d%n1, KSwfn%Lzd%Glr%d%n2, KSwfn%Lzd%Glr%d%n3, &
-!!$           KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
-!!$           at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
+!!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
+!!$           at, rxyz, phiwork_global)
 
 
       if (input%output_wf .hasattr. ENUM_DENSITY) then
@@ -967,14 +963,10 @@ module postprocessing_linear
       filename = 'KS_post'
       if (iproc==0) call yaml_comment('Writing to file '//trim(filename)//'*',hfill='~')
 !!      call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
-!!           orbs_ks, lzd%glr%d%n1, lzd%glr%d%n2, lzd%glr%d%n3, &
-!!           lzd%hgrids(1), lzd%hgrids(2), lzd%hgrids(3), &
-!!           at, rxyz, lzd%glr%wfd, phiwork_global, iorb_shift=istart_ks-1)
+!!           orbs_ks, lzd%glr, &
+!!           at, rxyz, phiwork_global, iorb_shift=istart_ks-1)
       call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
-           orbs_ks, lzd%glr%mesh_coarse%ndims(1)-1, &
-           lzd%glr%mesh_coarse%ndims(2)-1, lzd%glr%mesh_coarse%ndims(3)-1, &
-           lzd%hgrids(1), lzd%hgrids(2), lzd%hgrids(3), &
-           at, rxyz, lzd%glr%wfd, psi_global_local, iorb_shift=istart_ks-1)
+           orbs_ks, lzd%glr, at, rxyz, psi_global_local, iorb_shift=istart_ks-1)
 
       !!lzd_global = local_zone_descriptors_null()
       !!allocate(lzd_global%llr(orbs%norb),stat=istat)
@@ -1162,15 +1154,11 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1, &
-           KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1, KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1, &
-           KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
-           at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
+           orbs, KSwfn%Lzd%Glr, at, rxyz, phiwork_global)
 
     !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
-    !!$           KSwfn%orbs, KSwfn%Lzd%Glr%d%n1, KSwfn%Lzd%Glr%d%n2, KSwfn%Lzd%Glr%d%n3, &
-    !!$           KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
-    !!$           at, rxyz, KSwfn%Lzd%Glr%wfd, phiwork_global)
+    !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
+    !!$           at, rxyz, phiwork_global)
 
 
       if (input%output_wf .hasattr. ENUM_DENSITY) then

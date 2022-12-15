@@ -538,16 +538,9 @@ use locregs
   !first reformat the previous SCF step
   istep=wfn_history+1
   if(iproc.eq.0 .and. debug_flag)print *, "NNdbg, Reformatting the prev. SCF wfn(wfn_history+1)"
-  call reformatmywaves(iproc,orbs,atoms,&
-       oldpsis(istep)%Lzd%hgrids(1),oldpsis(istep)%Lzd%hgrids(2),oldpsis(istep)%Lzd%hgrids(3),&
-       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
-       oldpsis(istep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-       oldpsis(istep)%rxyz,oldpsis(istep)%Lzd%Glr%wfd,&
-       oldpsis(istep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-       Lzd%Glr%mesh_coarse%ndims(1)-1,&
-       Lzd%Glr%mesh_coarse%ndims(2)-1,&
-       Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_nstep(1,1))
+  call reformatmywaves(iproc,orbs%nspinor*orbs%norbp,atoms,&
+       oldpsis(istep)%Lzd%Glr,oldpsis(istep)%rxyz,oldpsis(istep)%psi,&
+       Lzd%Glr,rxyz,psi_nstep(1,1))
 
   !       if(iproc==0)print *, "NNdbg: ....checking"," reformatted prev. SCF wfn"
   !       call myoverlap(iproc,nproc,oldpsis(istep)%Lzd,orbs,comms,psi_nstep(1,1), &
@@ -603,16 +596,9 @@ use locregs
   !  call myoverlap(iproc,nproc,lzd,orbs,comms,psi_tmp,psi_tmp)
   !
   do jstep=0,wfn_history
-     call reformatmywaves(iproc,orbs,atoms,&
-          oldpsis(jstep)%Lzd%hgrids(1),oldpsis(jstep)%Lzd%hgrids(2),oldpsis(jstep)%Lzd%hgrids(3),&
-          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(2)-1,&
-          oldpsis(jstep)%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-          oldpsis(jstep)%rxyz,oldpsis(jstep)%Lzd%Glr%wfd,&
-          oldpsis(jstep)%psi,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-          Lzd%Glr%mesh_coarse%ndims(1)-1,&
-          Lzd%Glr%mesh_coarse%ndims(2)-1,&
-          Lzd%Glr%mesh_coarse%ndims(3)-1,rxyz,Lzd%Glr%wfd,psi_istep(1,1))
+     call reformatmywaves(iproc,orbs%nspinor*orbs%norbp,atoms,&
+          oldpsis(jstep)%Lzd%Glr,oldpsis(jstep)%rxyz,oldpsis(jstep)%psi,&
+          Lzd%Glr,rxyz,psi_istep(1,1))
      if(iproc.eq.0 .and. debug_flag)print *, "NNdbg reformat is done for oldpsis(",jstep,")"
      !dbg
      !     if(iproc.eq.0)print *, "NNdbg checking the reformatted oldpsis(",jstep,")"
@@ -776,40 +762,6 @@ end subroutine input_wf_memory_history_2
 !!$  end if
 !!$
 !!$end subroutine input_wf_memory_history
-
-
-subroutine input_wf_memory(iproc, atoms, &
-     & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
-     & rxyz, lzd, psi, orbs)
-  use module_precisions
-  use module_types
-  use compression
-  use locregs
-  use module_bigdft_arrays
-  implicit none
-
-  integer, intent(in) :: iproc
-  type(atoms_data), intent(in) :: atoms
-  real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
-  real(gp), intent(in) :: hx_old, hy_old, hz_old
-  type(local_zone_descriptors), intent(in) :: lzd
-  integer, intent(in) :: n1_old, n2_old, n3_old
-  type(wavefunctions_descriptors), intent(in) :: wfd_old
-  type(orbitals_data), intent(in) :: orbs
-  real(wp), dimension(:), pointer :: psi, psi_old
-
-  character(len = *), parameter :: subname = "input_wf_memory"
-
-  !these parts should be reworked for the non-collinear spin case
-  call reformatmywaves(iproc,orbs,atoms,hx_old,hy_old,hz_old,&
-       n1_old,n2_old,n3_old,rxyz_old,wfd_old,psi_old,&
-       & lzd%hgrids(1),lzd%hgrids(2),lzd%hgrids(3),lzd%Glr%mesh_coarse%ndims(1)-1,&
-       lzd%Glr%mesh_coarse%ndims(2)-1, lzd%Glr%mesh_coarse%ndims(3)-1, &
-       & rxyz,lzd%Glr%wfd,psi)
-
-
-  call f_free_ptr(psi_old)
-END SUBROUTINE input_wf_memory
 
 
 subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, input, &
@@ -1486,11 +1438,11 @@ END SUBROUTINE input_memory_linear
 
 !> Input wavefunctions from disk
 !! Read the wavefunctions from the directory dir_output (<outdir>/data-<name>)
-subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
-     in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
+subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+     in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   use module_precisions
   use module_types
-  use module_interfaces, only: readmywaves
+  use io, only: readmywaves
   use public_enums
   use compression
   use locregs
@@ -1500,15 +1452,12 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, 
   implicit none
 
   integer, intent(in) :: iproc, nproc, input_wf_format
-  integer, intent(in) :: n1, n2, n3
-  real(gp), intent(in) :: hx, hy, hz
   type(input_variables), intent(in) :: in
   type(atoms_data), intent(in) :: atoms
   type(GPU_pointers), intent(inout) :: GPU
   type(local_zone_descriptors), intent(in) :: Lzd
   real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
 !  real(gp), dimension(3, atoms%astruct%nat), intent(out) :: rxyz_old
-  type(wavefunctions_descriptors), intent(in) :: wfd
   type(orbitals_data), intent(inout) :: orbs
   real(wp), dimension(:), pointer :: psi
   type(paw_objects), intent(inout) :: paw
@@ -1526,11 +1475,11 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, 
 
   if (paw%usepaw) then
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi,pawrhoij=paw%pawrhoij)
+          & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi,pawrhoij=paw%pawrhoij)
      call input_wf_disk_paw(iproc, nproc, atoms, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   else
      call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
-          & orbs,n1,n2,n3,hx,hy,hz,atoms,rxyz_old,rxyz,wfd,psi)
+          & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi)
   end if
 
   !reduce the value for all the eigenvectors
@@ -2393,42 +2342,19 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      END SUBROUTINE input_wf_cp2k
   end interface
   interface
-     subroutine input_wf_memory(iproc, atoms, &
-          & rxyz_old, hx_old, hy_old, hz_old, n1_old, n2_old, n3_old, wfd_old, psi_old, &
-          & rxyz, lzd, psi, orbs)
-       use module_precisions
-       use module_types
-       use compression
-       use locregs
-       implicit none
-       integer, intent(in) :: iproc
-       type(atoms_data), intent(in) :: atoms
-       real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz, rxyz_old
-       real(gp), intent(in) :: hx_old, hy_old, hz_old
-       type(local_zone_descriptors), intent(in) :: lzd
-       integer, intent(in) :: n1_old, n2_old, n3_old
-       type(wavefunctions_descriptors), intent(in) :: wfd_old
-       type(orbitals_data), intent(in) :: orbs
-       real(wp), dimension(:), pointer :: psi, psi_old
-     END SUBROUTINE input_wf_memory
-  end interface
-  interface
-     subroutine input_wf_disk(iproc, nproc, input_wf_format, n1, n2, n3, hx, hy, hz, &
-          in, atoms, rxyz, GPU, Lzd, wfd, orbs, psi, denspot, nlpsp, paw)
+     subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+          in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
        use module_precisions
        use module_types
        use compression
        use locregs
        implicit none
        integer, intent(in) :: iproc, nproc, input_wf_format
-       integer, intent(in) :: n1, n2, n3
-       real(gp), intent(in) :: hx, hy, hz
        type(input_variables), intent(in) :: in
        type(atoms_data), intent(in) :: atoms
        type(GPU_pointers), intent(inout) :: GPU
        type(local_zone_descriptors), intent(in) :: Lzd
        real(gp), dimension(3, atoms%astruct%nat), intent(in) :: rxyz
-       type(wavefunctions_descriptors), intent(in) :: wfd
        type(orbitals_data), intent(inout) :: orbs
        real(wp), dimension(:), pointer :: psi
        type(paw_objects), intent(inout) :: paw
@@ -2707,14 +2633,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      if(displ.eq.0d0 .or. in%inguess_geopt == 0) then
 !         if (in%wfn_history <= 2) then
          if (in%wfn_history < 1) then
-           call timing(iproc,'restart_wvl   ','ON')
-           call input_wf_memory(iproc, atoms, &
-                rxyz_old, lzd_old%hgrids(1), lzd_old%hgrids(2), lzd_old%hgrids(3), &
-                lzd_old%Glr%mesh_coarse%ndims(1)-1, &
-                lzd_old%Glr%mesh_coarse%ndims(2)-1, &
-                lzd_old%Glr%mesh_coarse%ndims(3)-1, lzd_old%Glr%wfd, psi_old, &
-                rxyz,KSwfn%Lzd, KSwfn%psi, KSwfn%orbs)
-              call timing(iproc,'restart_wvl   ','OF')
+            call timing(iproc,'restart_wvl   ','ON')
+            call reformatmywaves(iproc, KSwfn%orbs%nspinor*KSwfn%orbs%norbp, atoms, &
+                 lzd_old%Glr, rxyz_old, psi_old, KSwfn%Lzd%Glr, rxyz, KSwfn%psi)
+            call f_free_ptr(psi_old)
+            call timing(iproc,'restart_wvl   ','OF')
         else
 !            call input_wf_memory_history(iproc,KSwfn%orbs,atoms,in%wfn_history,&
 !                 Kswfn%istep_history,KSwfn%oldpsis,rxyz,Kswfn%Lzd,KSwfn%psi)
@@ -2755,10 +2678,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_mapping_open('Input Hamiltonian')
         call yaml_map('Policy','Reading Wavefunctions from disk')
      end if
-     call input_wf_disk(iproc, nproc, input_wf_format, KSwfn%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-          KSwfn%Lzd%Glr%mesh_coarse%ndims(2)-1,KSwfn%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-          KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-          in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%Lzd%Glr%wfd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
+     call input_wf_disk(iproc, nproc, input_wf_format,&
+          in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
      if (KSwfn%paw%usepaw) &
           & KSwfn%hpsi = f_malloc_ptr(max(KSwfn%orbs%npsidim_comp, &
           & KSwfn%orbs%npsidim_orbs),id='KSwfn%hpsi')
@@ -3511,7 +3432,7 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   use module_types
   use yaml_output
   use module_fragments
-  use module_interfaces, only: verify_file_presence
+  use io
   use dictionaries, only: f_err_throw
   use public_enums
   use f_enums
@@ -3533,7 +3454,7 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   character(len = *), intent(in) :: dir_output
   type(orbitals_data), intent(in) :: orbs, lorbs
 
-  logical :: onefile
+  logical :: onefile, ok
   integer :: ifrag
   type(orbitals_data) :: fake_orbs
 
@@ -3542,54 +3463,30 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   !if the wavefunctions are all present
   !otherwise switch to normal input guess
   if (inputpsi == 'INPUT_PSI_DISK_WVL') then
-     ! Test ETSF file.
-     inquire(file=trim(dir_output)//"wavefunction.etsf",exist=onefile)
-     if (onefile) then
-        input_wf_format = WF_FORMAT_ETSF
-     else
-        call verify_file_presence(trim(dir_output)//"wavefunction",orbs,input_wf_format,nproc)
-     end if
-     if (input_wf_format == WF_FORMAT_NONE) then
-        if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
-        call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
-        !inputpsi=INPUT_PSI_LCAO
-     end if
-  end if
-  ! Test if the files are there for initialization via reading files
-  if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
+     ok = io_files_exists(trim(dir_output), "wavefunction", orbs, input_wf_format)
+  else if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
      do ifrag=1,nfrag
-        ! Test ETSF file.
-        inquire(file=trim(dir_output)//"minBasis.etsf",exist=onefile)
-        if (onefile) then
-           input_wf_format = WF_FORMAT_ETSF
+        if (.not. frag_calc) then
+           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
+                lorbs, input_wf_format)
         else
-           if (.not. frag_calc) then
-               call verify_file_presence(trim(dir_output)//trim(frag_dir(ifrag))//"minBasis",lorbs,&
-                    input_wf_format,nproc)
-           else
-               ! there might be a better way of doing this rather than making the fake_orbs, but this seems easiest for now
-               call nullify_orbitals_data(fake_orbs)
-               call min_orbs_to_orbs_point(ref_frags(ifrag)%fbasis%forbs,fake_orbs)
-               ! only at the gamma point
-               fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
-               fake_orbs%iokpt = 1
-               fake_orbs%isorb = 0
-               fake_orbs%norbp = fake_orbs%norb
-               call verify_file_presence(trim(dir_output)//trim(frag_dir(ifrag))//"minBasis",fake_orbs,&
-                    input_wf_format,nproc)
-               call deallocate_orbs(fake_orbs)
-           end if
-        end if
-        if (input_wf_format == WF_FORMAT_NONE) then
-           if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
-           call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
-           !inputpsi=INPUT_PSI_LINEAR_AO
-           ! if one directory doesn't exist, throw an error than exit
-           !*!*if (nfrag > 1) call f_err_throw('Fragment calculation cannot be done without template',&
-           !*!*     err_name='BIGDFT_INPUT_VARIABLES_ERROR')
-           exit
+           ! there might be a better way of doing this rather than making the fake_orbs, but this seems easiest for now
+           call nullify_orbitals_data(fake_orbs)
+           call min_orbs_to_orbs_point(ref_frags(ifrag)%fbasis%forbs,fake_orbs)
+           ! only at the gamma point
+           fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
+           fake_orbs%iokpt = 1
+           fake_orbs%isorb = 0
+           fake_orbs%norbp = fake_orbs%norb
+           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
+                fake_orbs, input_wf_format)
+           call deallocate_orbs(fake_orbs)
         end if
      end do
+  end if
+  if (.not. ok) then
+     if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
+     call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
   end if
 END SUBROUTINE input_check_psi_id
 

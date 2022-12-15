@@ -80,7 +80,6 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	precond_hyb.f90 \
 	precond_slab.f90 \
 	precond_per_optim.f90 \
-	i-o.f90 \
 	scalprod.f90 \
 	precond.f90 \
 	filterModule.f90 \
@@ -185,7 +184,6 @@ precond_hyb.o: precisions.o
 precond_slab.o: precisions.o
 precond_per_optim.o: precisions.o
 precond.o: precisions.o locregs.o locreg_operations.o
-i-o.o: precisions.o bounds.o compression.o
 scalprod.o: precisions.o
 convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
 convolutions.o: precisions.o

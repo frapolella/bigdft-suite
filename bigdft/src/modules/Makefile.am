@@ -295,7 +295,7 @@ module_bornmayerhugginstosifumi.o: atoms_data.o
 transposed_operations.o: types.o bigdft_matrices.o
 module_forces.o: types.o
 unitary_tests.o: types.o interfaces.o communications_init.o communications.o transposed_operations.o rhopotential.o
-io.o: types.o interfaces.o input_keys.o
+io.o: types.o input_keys.o fragments.o
 postprocessing_linear.o: types.o interfaces.o communications.o transposed_operations.o rhopotential.o sort.o communications_init.o locregs_init.o multipole_base.o multipole.o io.o get_kernel.o
 rhopotential.o: types.o interfaces.o communications.o bigdft_matrices.o constrained_magnetic_field.o atoms_data.o
 multipole.o: multipole_base.o interfaces.o orthonormalization.o io.o orbital_basis.o
