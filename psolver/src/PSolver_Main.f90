@@ -14,7 +14,7 @@
 !! @f$\nabla^2 V(x,y,z)=-4 \pi \rho(x,y,z)@f$
 !! from a given @f$\rho@f$,
 !! for different boundary conditions (free, surface, wire and periodic)
-!! an for different data distributions.
+!! and for different data distributions.
 !! For a nonvacuum calculation it solves the generalized Poisson equation
 !! @f$\nabla \cdot \epsilon( \textbf{r}) \nabla \phi(\textbf{r}) = -4 \pi \rho(\textbf{r})@f$.
 !! Following the boundary conditions, it applies the Poisson Kernel previously calculated.
@@ -29,293 +29,295 @@
 !! @todo
 !!    Wire boundary condition is missing
 subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
-  use FDder
-  use workarrays
-  !use box
-  use at_domain, only: domain_geocode
-  use f_enums
-  use dynamic_memory
-  use yaml_output
-  use psolver_environment
-  use PStypes
-  use PSbox
-  use dictionaries, only: f_err_throw
-  use f_utils
-  use wrapper_linalg
-  implicit none
-  !> kernel of the coulomb operator, it also contains metadata about the parallelisation scheme
-  !! and the data distributions in the grid.
-  !! can be also used to gather the distributed arrays for data processing or poltting purposes
-  type(coulomb_operator), intent(inout) :: kernel
-  !> on input, density of the (G)Pe. On output, electrostatic potential, possibly corrected with extra term in
-  !! the case of rho-dependent sccs cavity when the suitable variable of the options datatype is set.
-  !! The latter correction term is useful to define a KS DFT potential for the definition of the Hamiltonian out of
-  !! the Electrostatic environment defined from rho.
-  !! The last dimension is either kernel%mesh%ndims(3) or kernel%grid%n3p, depending if kernel%opt%datacode is 'G' or 'D' respectively
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),*), intent(inout) :: rhov
-  !> Datatype containing the energies and th stress tensor.
-  !! the components are filled accordin to the coulomb operator set ans the options given to the solver.
-  type(PSolver_energies), intent(out), optional :: energies
-  !> Additional external potential that is added to the output, if present.
-  !! Usually represents the potential of the ions that is needed to define the full electrostatic potential of a Vacuum Poisson Equation
-  real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%grid%n3p), intent(inout), optional, target :: pot_ion
-  !> Additional external density that is added to the output input, if present.
-  !! The treatment of the Poisson Equation is done with the sum of the two densities whereas the rho-dependent cavity and some components
-  !! of the energies are calculated only with the input rho.
-  real(dp), dimension(kernel%mesh%ndims(1), kernel%mesh%ndims(2), kernel%grid%n3p), intent(inout), optional, target :: rho_ion
-  !> Electrostatic Energy of the system given as @f$\int \rho \cdot V @f$, where @f$\rho@f$ and @f$V@f$ correspond to the
-  !! values of rhov array in input and output, respectively. This value is already reduced such that each of the
-  !! MPI tasks have the same value
-  real(dp), intent(out), optional :: ehartree
-  !local variables
-  real(dp), parameter :: max_ratioex_PB = 1.0d2
-  logical :: sum_pi,sum_ri,build_c,is_vextra,plot_cavity,wrtmsg
-  logical :: poisson_boltzmann,calc_nabla2pot,needmem
-  integer :: i3start,n1,n23,i3s,i23s,i23sd2,i3sd2,i_PB,i3s_pot_pb
-  real(dp) :: e_static,norm_nonvac,ehartreeLOC,res_PB
-  type(PSolver_energies) :: energs
-  type(low_level_workarrays) :: w
-  real(dp), dimension(:,:,:), pointer :: wzf
-  real(dp), dimension(:,:), allocatable :: depsdrho,dsurfdrho
-  real(dp), dimension(:,:,:), allocatable :: rhopot_full,nabla2_rhopot,delta_rho,cc_rho
-  real(dp), dimension(:,:,:,:), allocatable :: nabla_rho
-  real(dp), dimension(:,:), allocatable :: rho_pb
-  real(dp), dimension(:,:,:), pointer :: pot_ion_eff,vextra_eff
-  integer, parameter :: ECAV_=1,EREP_=2,EDIS_=3
-  real(dp), dimension(3) :: ecavs
-  !character(len=3) :: quiet
+    use FDder
+    use workarrays
+    !use box
+    use at_domain, only: domain_geocode
+    use f_enums
+    use dynamic_memory
+    use yaml_output
+    use psolver_environment
+    use PStypes
+    use PSbox
+    use dictionaries, only: f_err_throw
+    use f_utils
+    use wrapper_linalg
+    use gpu_utils_interfaces, only: get_gpu_data_interface
+    implicit none
+    !> kernel of the coulomb operator, it also contains metadata about the parallelisation scheme
+    !! and the data distributions in the grid.
+    !! can be also used to gather the distributed arrays for data processing or poltting purposes
+    type(coulomb_operator), intent(inout) :: kernel
+    !> on input, density of the (G)Pe. On output, electrostatic potential, possibly corrected with extra term in
+    !! the case of rho-dependent sccs cavity when the suitable variable of the options datatype is set.
+    !! The latter correction term is useful to define a KS DFT potential for the definition of the Hamiltonian out of
+    !! the Electrostatic environment defined from rho.
+    !! The last dimension is either kernel%mesh%ndims(3) or kernel%grid%n3p, depending if kernel%opt%datacode is 'G' or 'D' respectively
+    real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),*), intent(inout) :: rhov
+    !> Datatype containing the energies and th stress tensor.
+    !! the components are filled accordin to the coulomb operator set ans the options given to the solver.
+    type(PSolver_energies), intent(out), optional :: energies
+    !> Additional external potential that is added to the output, if present.
+    !! Usually represents the potential of the ions that is needed to define the full electrostatic potential of a Vacuum Poisson Equation
+    real(dp), dimension(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%grid%n3p), intent(inout), optional, target :: pot_ion
+    !> Additional external density that is added to the output input, if present.
+    !! The treatment of the Poisson Equation is done with the sum of the two densities whereas the rho-dependent cavity and some components
+    !! of the energies are calculated only with the input rho.
+    real(dp), dimension(kernel%mesh%ndims(1), kernel%mesh%ndims(2), kernel%grid%n3p), intent(inout), optional, target :: rho_ion
+    !> Electrostatic Energy of the system given as @f$\int \rho \cdot V @f$, where @f$\rho@f$ and @f$V@f$ correspond to the
+    !! values of rhov array in input and output, respectively. This value is already reduced such that each of the
+    !! MPI tasks have the same value
+    real(dp), intent(out), optional :: ehartree
+    !local variables
+    real(dp), parameter :: max_ratioex_PB = 1.0d2
+    logical :: sum_pi,sum_ri,build_c,is_vextra,plot_cavity,wrtmsg
+    logical :: poisson_boltzmann,calc_nabla2pot,needmem
+    integer :: i3start,n1,n23,i3s,i23s,i23sd2,i3sd2,i_PB,i3s_pot_pb
+    real(dp) :: e_static,norm_nonvac,ehartreeLOC,res_PB
+    type(PSolver_energies) :: energs
+    type(low_level_workarrays) :: w
+    real(dp), dimension(:,:,:), pointer :: wzf
+    real(dp), dimension(:,:), allocatable :: depsdrho,dsurfdrho
+    real(dp), dimension(:,:,:), allocatable :: rhopot_full,nabla2_rhopot,delta_rho,cc_rho
+    real(dp), dimension(:,:,:,:), allocatable :: nabla_rho
+    real(dp), dimension(:,:), allocatable :: rho_pb
+    real(dp), dimension(:,:,:), pointer :: pot_ion_eff,vextra_eff
+    integer, parameter :: ECAV_=1,EREP_=2,EDIS_=3
+    real(dp), dimension(3) :: ecavs
+    !character(len=3) :: quiet
 
-  call f_routine(id='Electrostatic_Solver')
+    call f_routine(id='Electrostatic_Solver')
 
-   energs=PSolver_energies_null()
+    energs=PSolver_energies_null()
 
-   select case(kernel%opt%datacode)
-   case('G')
-      !starting address of rhopot in the case of global i/o
-      i3start=kernel%grid%istart*kernel%mesh%ndims(1)*kernel%mesh%ndims(2)+1
-      i23s=kernel%grid%istart*kernel%mesh%ndims(2)+1
-      i3s=kernel%grid%istart+1
-      if (kernel%grid%n3p == 0) then
-         i3start=1
-         i23s=1
-         i3s=1
-      end if
-   case('D')
-      !distributed i/o
-      i3start=1
-      i23s=1
-      i3s=1
-   case default
-      i3s = 0
-      call f_err_throw('datacode ("'//kernel%opt%datacode//&
-           '") not admitted in PSolver')
-   end select
+    select case(kernel%opt%datacode)
+        case('G')
+            !starting address of rhopot in the case of global i/o
+            i3start=kernel%grid%istart*kernel%mesh%ndims(1)*kernel%mesh%ndims(2)+1
+            i23s=kernel%grid%istart*kernel%mesh%ndims(2)+1
+            i3s=kernel%grid%istart+1
+            if (kernel%grid%n3p == 0) then
+                i3start=1
+                i23s=1
+                i3s=1
+            end if
+        case('D')
+            !distributed i/o
+            i3start=1
+            i23s=1
+            i3s=1
+        case default
+            i3s = 0
+            call f_err_throw('datacode ("'//kernel%opt%datacode//&
+                '") not admitted in PSolver')
+    end select
 
-   !aliasing
-   n23=kernel%grid%m3*kernel%grid%n3p
-   n1=kernel%grid%m1
+    !aliasing
+    n23=kernel%grid%m3*kernel%grid%n3p
+    n1=kernel%grid%m1
 
-   i3sd2=kernel%grid%istart+1
-   i23sd2=kernel%grid%istart*kernel%mesh%ndims(2)+1
-   if (kernel%grid%n3p==0) then
-      i3sd2=1
-      i23sd2=1
-   end if
+    i3sd2=kernel%grid%istart+1
+    i23sd2=kernel%grid%istart*kernel%mesh%ndims(2)+1
+    if (kernel%grid%n3p==0) then
+        i3sd2=1
+        i23sd2=1
+    end if
 
-   poisson_boltzmann=.not. (kernel%method .hasattr. PS_PB_NONE_ENUM)
+    poisson_boltzmann=.not. (kernel%method .hasattr. PS_PB_NONE_ENUM)
 
 
-   wrtmsg=.true.
-  select case(kernel%opt%verbosity_level)
-  case(0)
-     !call f_strcpy(quiet,'YES')
-     wrtmsg=.false.
-  case(1)
-     !call f_strcpy(quiet,'NO')
-     wrtmsg=.true.
-  end select
-  !in any case only master proc writes messages
-  wrtmsg=wrtmsg .and. kernel%mpi_env%iproc==0 .and. kernel%mpi_env%igroup==0
+    wrtmsg=.true.
+    select case(kernel%opt%verbosity_level)
+    case(0)
+        !call f_strcpy(quiet,'YES')
+        wrtmsg=.false.
+    case(1)
+        !call f_strcpy(quiet,'NO')
+        wrtmsg=.true.
+    end select
+    !in any case only master proc writes messages
+    wrtmsg=wrtmsg .and. kernel%mpi_env%iproc==0 .and. kernel%mpi_env%igroup==0
 
-  !decide what to do
-  sum_pi=present(pot_ion) .and. n23 > 0
-  sum_ri=present(rho_ion) .and. n23 > 0
-  build_c=(kernel%method .hasattr. PS_SCCS_ENUM) .and. kernel%opt%update_cavity
-  calc_nabla2pot=build_c .or. kernel%opt%final_call
-  is_vextra=sum_pi .or. build_c
-  plot_cavity=kernel%opt%cavity_info .and. (kernel%method /= PS_VAC_ENUM)
+    !decide what to do
+    sum_pi=present(pot_ion) .and. n23 > 0
+    sum_ri=present(rho_ion) .and. n23 > 0
+    build_c=(kernel%method .hasattr. PS_SCCS_ENUM) .and. kernel%opt%update_cavity
+    calc_nabla2pot=build_c .or. kernel%opt%final_call
+    is_vextra=sum_pi .or. build_c
+    plot_cavity=kernel%opt%cavity_info .and. (kernel%method /= PS_VAC_ENUM)
 !   if (.not. (kernel%igpu>0 .and. .not. kernel%opt%calculate_strten)) then
 !     kernel%igpu = 0
 !   end if
-  !cudasolver= (kernel%igpu==1 .and. .not. kernel%opt%calculate_strten)
+    !cudasolver= (kernel%igpu==1 .and. .not. kernel%opt%calculate_strten)
 
   !check of the input variables, if needed
 !!$  if (kernel%method /= PS_VAC_ENUM .and. .not. present(rho_ion)) then
 !!$     call f_err_throw('Error in Electrostatic_Solver, for a cavity treatment the array rho_ion is needed')
 !!$  end if
-  if (kernel%method == PS_PI_ENUM .and. .not. dielectric_arrays_forPI(kernel%diel)) then
-     call f_err_throw('The PI method needs the arrays of dlogeps and oneoeps,'//&
-          ' use pkernel_set_epsilon routine to set them')
-  else if (kernel%method == PS_PCG_ENUM .and. .not. dielectric_arrays_forPCG(kernel%diel)) then
-     call f_err_throw('The PCG method needs the arrays corr and oneosqrteps,'//&
-          ' use pkernel_set_epsilon routine to set them')
-  end if
+    if (kernel%method == PS_PI_ENUM .and. .not. dielectric_arrays_forPI(kernel%diel)) then
+        call f_err_throw('The PI method needs the arrays of dlogeps and oneoeps,'//&
+            ' use pkernel_set_epsilon routine to set them')
+    else if (kernel%method == PS_PCG_ENUM .and. .not. dielectric_arrays_forPCG(kernel%diel)) then
+        call f_err_throw('The PCG method needs the arrays corr and oneosqrteps,'//&
+            ' use pkernel_set_epsilon routine to set them')
+    end if
 
-  if (wrtmsg) then
-     call yaml_mapping_open('Poisson Solver')
-     select case(domain_geocode(kernel%mesh%dom))
-     case('F')
-        call yaml_map('BC','Free')
-     case('P')
-        call yaml_map('BC','Periodic')
-     case('S')
-        call yaml_map('BC','Surface')
-     case('W')
-        call yaml_map('BC','Wires')
-     end select
-     call yaml_map('Box',kernel%mesh%ndims,fmt='(i5)')
-     call yaml_map('MPI tasks',kernel%mpi_env%nproc,fmt='(i5)')
-     if (kernel%igpu > 0) call yaml_map('GPU acceleration',.true.)
-  end if
+    if (wrtmsg) then
+        call yaml_mapping_open('Poisson Solver')
+        select case(domain_geocode(kernel%mesh%dom))
+            case('F')
+                call yaml_map('BC','Free')
+            case('P')
+                call yaml_map('BC','Periodic')
+            case('S')
+                call yaml_map('BC','Surface')
+            case('W')
+                call yaml_map('BC','Wires')
+        end select
+        call yaml_map('Box',kernel%mesh%ndims,fmt='(i5)')
+        call yaml_map('MPI tasks',kernel%mpi_env%nproc,fmt='(i5)')
+        if (kernel%igpu > 0) call yaml_map('GPU acceleration',.true.)
+    end if
 
-  !in the case of SC cavity, gather the full density and determine the depsdrho
-  !here the if statement for the SC cavity should be put
-  !print *,'method',trim(char(kernel%method)),associated(kernel%method%family),trim(char(kernel%method%family))
-  if (calc_nabla2pot) then
-     rhopot_full=f_malloc(kernel%mesh%ndims,id='rhopot_full')
-     nabla2_rhopot=f_malloc(kernel%mesh%ndims,id='nabla2_rhopot')
-  end if
+    !in the case of SC cavity, gather the full density and determine the depsdrho
+    !here the if statement for the SC cavity should be put
+    !print *,'method',trim(char(kernel%method)),associated(kernel%method%family),trim(char(kernel%method%family))
+    if (calc_nabla2pot) then
+        rhopot_full=f_malloc(kernel%mesh%ndims,id='rhopot_full')
+        nabla2_rhopot=f_malloc(kernel%mesh%ndims,id='nabla2_rhopot')
+    end if
 
-  if (build_c) then
-     delta_rho=f_malloc(kernel%mesh%ndims,id='delta_rho')
-     cc_rho=f_malloc(kernel%mesh%ndims,id='cc_rho')
-     nabla_rho=f_malloc([kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),3],id='nabla_rho')
-     depsdrho=f_malloc([n1,n23],id='depsdrho')
-     dsurfdrho=f_malloc([n1,n23],id='dsurfdrho')
-     !useless for datacode= G
-     if (kernel%opt%datacode == 'D') then
-        call PS_gather(rhov(1,1,i3s),kernel%grid,kernel%mpi_env,dest=rhopot_full)
-     else
-        call f_memcpy(n=product(kernel%mesh%ndims),src=rhov(1,1,1),dest=rhopot_full(1,1,1))
-     end if
-     !call pkernel_build_epsilon(kernel,work_full,eps0,depsdrho,dsurfdrho)
-     call rebuild_cavity_from_rho(rhopot_full,nabla_rho,nabla2_rhopot,delta_rho,cc_rho,depsdrho,dsurfdrho,&
-          kernel)
-     call f_free(nabla_rho)
-     call f_free(delta_rho)
-     call f_free(cc_rho)
-  end if
-
-  if (kernel%method == PS_PI_ENUM .and. calc_nabla2pot) call f_free(rhopot_full)
-
-  !add the ionic density to the potential, calculate also the integral
-  !between the rho and pot_ion and the extra potential if present
-  e_static=0.0_dp
-  if (sum_ri) then
-     if (sum_pi) then
-        call finalize_hartree_results(.true.,kernel%igpu,kernel%GPU,&
-             kernel%method /= PS_VAC_ENUM,&
-             rho_ion,&
-             kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-             kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-             pot_ion,rhov(1,1,i3s),rhov(1,1,i3s),e_static)
-     else
-        call axpy(n1*n23,1.0_dp,rho_ion(1,1,1),1,rhov(1,1,i3s),1)
-     end if
-     if (wrtmsg) call yaml_map('Summing up ionic density',.true.)
-  end if
-
-  !inform about the quantity of charge "outside" the cavity
-  if (kernel%method /= PS_VAC_ENUM) then
-     call f_zero(norm_nonvac)
-     if (n23 >0) call nonvacuum_projection(n1,n23,rhov(1,1,i3s),kernel%diel%oneoeps,norm_nonvac)
-     norm_nonvac=norm_nonvac*product(kernel%mesh%hgrids)
-     call PS_reduce(norm_nonvac,kernel%mpi_env)
-     if (wrtmsg) call yaml_map('Integral of the density in the nonvacuum region',norm_nonvac)
-  end if
-
-  !we need to reallocate the zf array with the right size when called with stress_tensor and gpu
-  if(kernel%keepzf == 1) then
-     if(kernel%igpu==1 .and. kernel%opt%calculate_strten) then !LG: what means that?
-        call f_free_ptr(kernel%w%zf)
-        kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
-             2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
-     end if
-     wzf => kernel%w%zf
-  else
-     wzf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
-          2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
-  end if
-  select case(trim(toa(kernel%method)))
-  case('PCG')
-     call alloc_PCG_workarrays(w, rhov(1,1,i3s), n1, n23)
-     call ensure_grid_observables_allocations(kernel%arr, n1, n23, n23)
-  case('PI')
-     call alloc_PI_workarrays(w, kernel%mesh%ndims)
-     call ensure_grid_observables_allocations(kernel%arr, n1, n23, &
-          & kernel%mesh%ndims(2)*kernel%mesh%ndims(3))
-  end select
-
-  i3s_pot_pb=0  !in the PCG case
-  if (kernel%method == PS_PI_ENUM) i3s_pot_pb=i23sd2-1
-
-  !switch between neutral and ionic solution (GPe or PBe)
-  if (poisson_boltzmann) then
-     if (.not. associated(kernel%arr%rho_ions))&
-          kernel%arr%rho_ions=f_malloc0_ptr([n1,n23],id='rho_ions')
-     rho_pb = f_malloc([n1, n23], id = 'rho_pb')
-     call f_memcpy(n = n1 * n23, src = rhov(1, 1, i3s), dest = rho_pb)
-     if (kernel%opt%use_pb_input_guess) then
-        call PB_iteration(n1,n23,i3s_pot_pb,1.0_dp,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
-             kernel%arr%rho_ions,rho_pb,res_PB)
-        if (.not. kernel%opt%use_input_guess .and. kernel%method == PS_PCG_ENUM ) call f_zero(kernel%arr%pot)
-     else
-        call f_zero(kernel%arr%rho_ions)
-     end if
-     if (wrtmsg) call yaml_sequence_open('Poisson Boltzmann solver')
-     loop_pb: do i_PB=1,kernel%max_iter_PB
-        if (wrtmsg) then
-           call yaml_sequence(advance='no')
-           call yaml_mapping_open()
+    if (build_c) then
+        delta_rho=f_malloc(kernel%mesh%ndims,id='delta_rho')
+        cc_rho=f_malloc(kernel%mesh%ndims,id='cc_rho')
+        nabla_rho=f_malloc([kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),3],id='nabla_rho')
+        depsdrho=f_malloc([n1,n23],id='depsdrho')
+        dsurfdrho=f_malloc([n1,n23],id='dsurfdrho')
+        !useless for datacode= G
+        if (kernel%opt%datacode == 'D') then
+            call PS_gather(rhov(1,1,i3s),kernel%grid,kernel%mpi_env,dest=rhopot_full)
+        else
+            call f_memcpy(n=product(kernel%mesh%ndims),src=rhov(1,1,1),dest=rhopot_full(1,1,1))
         end if
+        !call pkernel_build_epsilon(kernel,work_full,eps0,depsdrho,dsurfdrho)
+        call rebuild_cavity_from_rho(rhopot_full,nabla_rho,nabla2_rhopot,delta_rho,cc_rho,depsdrho,dsurfdrho,&
+            kernel)
+        call f_free(nabla_rho)
+        call f_free(delta_rho)
+        call f_free(cc_rho)
+    end if
+
+    if (kernel%method == PS_PI_ENUM .and. calc_nabla2pot) call f_free(rhopot_full)
+
+    !add the ionic density to the potential, calculate also the integral
+    !between the rho and pot_ion and the extra potential if present
+    e_static=0.0_dp
+    if (sum_ri) then
+        if (sum_pi) then
+            call finalize_hartree_results(.true.,kernel%igpu,kernel%GPU,&
+                kernel%method /= PS_VAC_ENUM,&
+                rho_ion,&
+                kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+                kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+                pot_ion,rhov(1,1,i3s),rhov(1,1,i3s),e_static)
+        else
+            call axpy(n1*n23,1.0_dp,rho_ion(1,1,1),1,rhov(1,1,i3s),1)
+        end if
+        if (wrtmsg) call yaml_map('Summing up ionic density',.true.)
+    end if
+
+    !inform about the quantity of charge "outside" the cavity
+    if (kernel%method /= PS_VAC_ENUM) then
+        call f_zero(norm_nonvac)
+        if (n23 >0) call nonvacuum_projection(n1,n23,rhov(1,1,i3s),kernel%diel%oneoeps,norm_nonvac)
+        norm_nonvac=norm_nonvac*product(kernel%mesh%hgrids)
+        call PS_reduce(norm_nonvac,kernel%mpi_env)
+        if (wrtmsg) call yaml_map('Integral of the density in the nonvacuum region',norm_nonvac)
+    end if
+
+    !we need to reallocate the zf array with the right size when called with stress_tensor and gpu
+    if(kernel%keepzf == 1) then
+        if(kernel%igpu==1 .and. kernel%opt%calculate_strten) then !LG: what means that?
+            call f_free_ptr(kernel%w%zf)
+            kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
+                2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
+        end if
+        wzf => kernel%w%zf
+    else
+        wzf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
+            2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
+    end if
+    select case(trim(toa(kernel%method)))
+        case('PCG')
+            call alloc_PCG_workarrays(w, rhov(1,1,i3s), n1, n23)
+            call ensure_grid_observables_allocations(kernel%arr, n1, n23, n23)
+        case('PI')
+            call alloc_PI_workarrays(w, kernel%mesh%ndims)
+            call ensure_grid_observables_allocations(kernel%arr, n1, n23, &
+                & kernel%mesh%ndims(2)*kernel%mesh%ndims(3))
+    end select
+
+    i3s_pot_pb=0  !in the PCG case
+    if (kernel%method == PS_PI_ENUM) i3s_pot_pb=i23sd2-1
+
+    !switch between neutral and ionic solution (GPe or PBe)
+    if (poisson_boltzmann) then
+        if (.not. associated(kernel%arr%rho_ions))&
+            kernel%arr%rho_ions=f_malloc0_ptr([n1,n23],id='rho_ions')
+        rho_pb = f_malloc([n1, n23], id = 'rho_pb')
+        call f_memcpy(n = n1 * n23, src = rhov(1, 1, i3s), dest = rho_pb)
+        if (kernel%opt%use_pb_input_guess) then
+            call PB_iteration(n1,n23,i3s_pot_pb,1.0_dp,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
+                kernel%arr%rho_ions,rho_pb,res_PB)
+            if (.not. kernel%opt%use_input_guess .and. kernel%method == PS_PCG_ENUM ) call f_zero(kernel%arr%pot)
+        else
+            call f_zero(kernel%arr%rho_ions)
+        end if
+        if (wrtmsg) call yaml_sequence_open('Poisson Boltzmann solver')
+        loop_pb: do i_PB=1,kernel%max_iter_PB
+            if (wrtmsg) then
+                call yaml_sequence(advance='no')
+                call yaml_mapping_open()
+            end if
+            call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
+                kernel%opt%potential_integral,energs%strten,&
+                wrtmsg,rho_pb,kernel%opt%use_input_guess,w,wzf)
+
+            call PB_iteration(n1,n23,i3s_pot_pb,kernel%PB_eta,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
+                kernel%arr%rho_ions,rho_pb,res_PB)
+            if (kernel%method == PS_PCG_ENUM) call f_memcpy(src=rho_pb,dest=w%PCG%res)
+            call PS_reduce(res_PB,kernel%mpi_env)
+            res_PB=sqrt(res_PB/product(kernel%mesh%ndims))
+            if (wrtmsg) then
+                call yaml_newline()
+                call EPS_iter_output(i_PB,0.0_dp,res_PB,0.0_dp,0.0_dp,0.0_dp)
+                call yaml_mapping_close()
+            end if
+            if (res_PB < kernel%minres_PB .or. res_PB > max_ratioex_PB) exit loop_pb
+        end do loop_pb
+        if (wrtmsg) call yaml_sequence_close()
+        call f_free(rho_pb)
+    else
+        !call the Generalized Poisson Solver
         call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
-             kernel%opt%potential_integral,energs%strten,&
-             wrtmsg,rho_pb,kernel%opt%use_input_guess,w,wzf)
+            kernel%opt%potential_integral,energs%strten,&
+            wrtmsg,rhov(1,1,i3s),kernel%opt%use_input_guess,w,wzf)
+    end if
 
-        call PB_iteration(n1,n23,i3s_pot_pb,kernel%PB_eta,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
-             kernel%arr%rho_ions,rho_pb,res_PB)
-        if (kernel%method == PS_PCG_ENUM) call f_memcpy(src=rho_pb,dest=w%PCG%res)
-        call PS_reduce(res_PB,kernel%mpi_env)
-        res_PB=sqrt(res_PB/product(kernel%mesh%ndims))
-        if (wrtmsg) then
-           call yaml_newline()
-           call EPS_iter_output(i_PB,0.0_dp,res_PB,0.0_dp,0.0_dp,0.0_dp)
-           call yaml_mapping_close()
+    call free_low_level_workarrays(w)
+
+    !this part is not important now, to be fixed later
+    if (plot_cavity) then
+        if (kernel%method == PS_PCG_ENUM) then
+            needmem=.not. allocated(rhopot_full)
+            if (needmem) rhopot_full=f_malloc(kernel%mesh%ndims,id='rhopot_full')
+            call PS_gather(src=kernel%arr%pot,dest=rhopot_full,mpi_env=kernel%mpi_env,grid=kernel%grid)
+            call polarization_charge(kernel,rhopot_full,rhov(1,1,i3s),kernel%arr%rho_pol)
+            if (needmem) call f_free(rhopot_full)
+            if (kernel%mpi_env%iproc==0 .and. kernel%mpi_env%igroup==0) &
+                call yaml_map('Polarization charge calculated',.true.)
         end if
-        if (res_PB < kernel%minres_PB .or. res_PB > max_ratioex_PB) exit loop_pb
-     end do loop_pb
-     if (wrtmsg) call yaml_sequence_close()
-     call f_free(rho_pb)
-  else
-     !call the Generalized Poisson Solver
-     call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
-          kernel%opt%potential_integral,energs%strten,&
-          wrtmsg,rhov(1,1,i3s),kernel%opt%use_input_guess,w,wzf)
-  end if
-  call free_low_level_workarrays(w)
-
-  !this part is not important now, to be fixed later
-  if (plot_cavity) then
-     if (kernel%method == PS_PCG_ENUM) then
-        needmem=.not. allocated(rhopot_full)
-        if (needmem) rhopot_full=f_malloc(kernel%mesh%ndims,id='rhopot_full')
-        call PS_gather(src=kernel%arr%pot,dest=rhopot_full,mpi_env=kernel%mpi_env,grid=kernel%grid)
-        call polarization_charge(kernel,rhopot_full,rhov(1,1,i3s),kernel%arr%rho_pol)
-        if (needmem) call f_free(rhopot_full)
-        if (kernel%mpi_env%iproc==0 .and. kernel%mpi_env%igroup==0) &
-             call yaml_map('Polarization charge calculated',.true.)
-     end if
-  end if
+    end if
 
 !!$  !here we should extract the information on the cavity
 !!$  !--------------------------------------
@@ -323,142 +325,144 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 !!$  call pol_charge(kernel,pot_full,rho,kernel%w%pot)
 !!$  !--------------------------------------
 
-  if (.not. plot_cavity) then
-     call f_free_ptr(kernel%arr%rho_pol)
-     nullify(kernel%arr%rho_pol)
-  end if
+    if (.not. plot_cavity) then
+        call f_free_ptr(kernel%arr%rho_pol)
+        nullify(kernel%arr%rho_pol)
+    end if
 
-  !the external ionic potential is referenced if present
-  if (sum_pi) then
-     pot_ion_eff=>pot_ion
-  else
-     !point to a temporary array
-     pot_ion_eff=>wzf !<however unused
-  end if
-  if (build_c) then
-     if(.not. associated(wzf)) then
-        wzf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, 2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
-     end if
-     vextra_eff=>wzf
-  else if (sum_pi) then
-     vextra_eff=>pot_ion_eff
-  else
-     vextra_eff=>wzf !hovever unused
-  end if
+    !the external ionic potential is referenced if present
+    if (sum_pi) then
+        pot_ion_eff=>pot_ion
+    else
+        !point to a temporary array
+        pot_ion_eff=>wzf !<however unused
+    end if
 
-  ehartreeLOC=0.0_gp
-  select case(trim(toa(kernel%method)))
-  case('VAC')
-     call finalize_hartree_results(present(pot_ion),kernel%igpu,kernel%GPU,&
-          .false.,pot_ion_eff,&
-          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-          kernel%grid%md1,kernel%grid%md3,2*(kernel%grid%md2/kernel%mpi_env%nproc),&
-          rhov(1,1,i3s),wzf,rhov(1,1,i3s),ehartreeLOC)
-  case('PI')
-     !if statement for SC cavity
-     if (calc_nabla2pot) then
-        !in the PI method the potential is allocated as a full array
-        call nabla_u_square(kernel%mesh,kernel%arr%pot,nabla2_rhopot,kernel%diel%nord)
-!!$        call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
-!!$             depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
-!!$             sum_pi,pot_ion_eff,vextra_eff)
-       end if
+    if (build_c) then
+        if(.not. associated(wzf)) then
+            wzf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, 2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
+        end if
+        vextra_eff=>wzf
+    else if (sum_pi) then
+        vextra_eff=>pot_ion_eff
+    else
+        vextra_eff=>wzf !hovever unused
+    end if
 
-!!$     !here the harteee energy can be calculated and the ionic potential
-!!$       !added
-!!$       call finalize_hartree_results(is_vextra,kernel%igpu,kernel,&
-!!$          vextra_eff,&
-!!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-!!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-!!$          rhov(1,1,i3s),kernel%w%pot(1,i23sd2),rhov(1,1,i3s),ehartreeLOC)
+    ehartreeLOC=0.0_gp
+    select case(trim(toa(kernel%method)))
+        case('VAC')
+            call finalize_hartree_results(present(pot_ion),kernel%igpu,kernel%GPU,&
+                .false.,pot_ion_eff,&
+                kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+                kernel%grid%md1,kernel%grid%md3,2*(kernel%grid%md2/kernel%mpi_env%nproc),&
+                rhov(1,1,i3s),wzf,rhov(1,1,i3s),ehartreeLOC)
+        case('PI')
+            !if statement for SC cavity
+            if (calc_nabla2pot) then
+                !in the PI method the potential is allocated as a full array
+                call nabla_u_square(kernel%mesh,kernel%arr%pot,nabla2_rhopot,kernel%diel%nord)
+        !!$        call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
+        !!$             depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
+        !!$             sum_pi,pot_ion_eff,vextra_eff)
+            end if
 
-  case('PCG')
-     !only useful for gpu, bring back the x array
-     if (kernel%PCG_GPU%used .and. allocated_PCG_GPU(kernel%PCG_GPU)) then !GPU case
-        call get_gpu_data(kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1,&
-             kernel%arr%pot,kernel%PCG_GPU%x)
-     end if
+        !!$     !here the harteee energy can be calculated and the ionic potential
+        !!$       !added
+        !!$       call finalize_hartree_results(is_vextra,kernel%igpu,kernel,&
+        !!$          vextra_eff,&
+        !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+        !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+        !!$          rhov(1,1,i3s),kernel%w%pot(1,i23sd2),rhov(1,1,i3s),ehartreeLOC)
 
-     if (calc_nabla2pot) then
-        call PS_gather(src=kernel%arr%pot,dest=rhopot_full,mpi_env=kernel%mpi_env,grid=kernel%grid)
-        call nabla_u_square(kernel%mesh,rhopot_full,nabla2_rhopot,kernel%diel%nord)
-        call f_free(rhopot_full)
-!!$        call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
-!!$             depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
-!!$             sum_pi,pot_ion_eff,vextra_eff)
-     end if
+        case('PCG')
+            !only useful for gpu, bring back the x array
+            if (kernel%PCG_GPU%used .and. allocated_PCG_GPU(kernel%PCG_GPU)) then !GPU case
+                call get_gpu_data_interface(kernel%igpu, .true., kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1,&
+                    kernel%arr%pot,kernel%PCG_GPU%x)
+            end if
 
-!!$     !here the harteee energy can be calculated and the ionic potential
-!!$     !added
-!!$     call finalize_hartree_results(is_vextra,kernel%igpu,kernel,&
-!!$          vextra_eff,&
-!!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-!!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-!!$          rhov(1,1,i3s),kernel%w%pot,rhov(1,1,i3s),ehartreeLOC)
+            if (calc_nabla2pot) then
+                call PS_gather(src=kernel%arr%pot,dest=rhopot_full,mpi_env=kernel%mpi_env,grid=kernel%grid)
+                call nabla_u_square(kernel%mesh,rhopot_full,nabla2_rhopot,kernel%diel%nord)
+                call f_free(rhopot_full)
+        !!$        call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
+        !!$             depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
+        !!$             sum_pi,pot_ion_eff,vextra_eff)
+            end if
 
-  end select
+        !!$     !here the harteee energy can be calculated and the ionic potential
+        !!$     !added
+        !!$     call finalize_hartree_results(is_vextra,kernel%igpu,kernel,&
+        !!$          vextra_eff,&
+        !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+        !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+        !!$          rhov(1,1,i3s),kernel%w%pot,rhov(1,1,i3s),ehartreeLOC)
 
-  if (kernel%method /= PS_VAC_ENUM) then
-     !here the harteee energy can be calculated and the ionic potential
-     !added
+    end select
 
-     if (build_c) then
-        call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
-             depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
-             sum_pi,pot_ion_eff,vextra_eff)
-     end if
+    if (kernel%method /= PS_VAC_ENUM) then
+        !here the harteee energy can be calculated and the ionic potential
+        !added
 
-     call finalize_hartree_results(is_vextra,kernel%igpu,kernel%GPU,&
-          .true., vextra_eff,&
-          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
-          rhov(1,1,i3s),kernel%arr%pot(1,i3s_pot_pb+1),rhov(1,1,i3s),ehartreeLOC)
-  end if
+        if (build_c) then
+            call add_Vextra(n1,n23,nabla2_rhopot(1,1,i3sd2),&
+                depsdrho,dsurfdrho,kernel%cavity,kernel%opt%only_electrostatic,&
+                sum_pi,pot_ion_eff,vextra_eff)
+        end if
 
-  if (calc_nabla2pot) then
-     !destroy oneoverepsilon array in the case of the forces for the rigid case
-     !if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,kernel%w%eps,nabla2_rhopot(1,1,i3sd2),kernel%w%oneoeps)
-     if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,nabla2_rhopot(1,1,i3sd2),kernel%diel%oneoeps)
-     call f_free(nabla2_rhopot)
-  end if
+        call finalize_hartree_results(is_vextra,kernel%igpu,kernel%GPU,&
+            .true., vextra_eff,&
+            kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+            kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
+            rhov(1,1,i3s),kernel%arr%pot(1,i3s_pot_pb+1),rhov(1,1,i3s),ehartreeLOC)
+    end if
+
+    if (calc_nabla2pot) then
+        !destroy oneoverepsilon array in the case of the forces for the rigid case
+        !if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,kernel%w%eps,nabla2_rhopot(1,1,i3sd2),kernel%w%oneoeps)
+        if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,nabla2_rhopot(1,1,i3sd2),kernel%diel%oneoeps)
+        
+        call f_free(nabla2_rhopot)
+    end if
 
 
-  if (build_c) then
-     call f_free(depsdrho)
-     call f_free(dsurfdrho)
-  end if
-  nullify(vextra_eff,pot_ion_eff)
+    if (build_c) then
+        call f_free(depsdrho)
+        call f_free(dsurfdrho)
+    end if
+    nullify(vextra_eff,pot_ion_eff)
 
-  if(kernel%keepzf /= 1) call f_free_ptr(wzf)
-  if (.not. kernel%opt%use_input_guess .and. &
-       & (.not. poisson_boltzmann .or. .not. kernel%opt%use_pb_input_guess)) then
-     call f_free_ptr(kernel%arr%pot)
-     nullify(kernel%arr%pot)
-  end if
+    if(kernel%keepzf /= 1) call f_free_ptr(wzf)
+    if (.not. kernel%opt%use_input_guess .and. &
+        & (.not. poisson_boltzmann .or. .not. kernel%opt%use_pb_input_guess)) then
+        call f_free_ptr(kernel%arr%pot)
+        nullify(kernel%arr%pot)
+    end if
 
-  !gather the full result in the case of datacode = G
-  if (kernel%opt%datacode == 'G') call PS_gather(rhov,kernel%grid,kernel%mpi_env)
+    !gather the full result in the case of datacode = G
+    if (kernel%opt%datacode == 'G') call PS_gather(rhov,kernel%grid,kernel%mpi_env)
 
-  if (kernel%opt%only_electrostatic .or. kernel%method == PS_VAC_ENUM) then
-   kernel%diel%IntSur=0.0_gp
-   kernel%diel%IntVol=0.0_gp
-  end if
-  !evaluating the total ehartree + e_static if needed
-  !also cavitation energy can be given
-  energs%hartree=ehartreeLOC*0.5_dp*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
-  energs%eVextra=e_static*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
-  energs%cavitation=(kernel%cavity%gammaS+kernel%cavity%alphaS)*kernel%diel%IntSur+&
-       kernel%cavity%betaV*kernel%diel%IntVol
+    if (kernel%opt%only_electrostatic .or. kernel%method == PS_VAC_ENUM) then
+    kernel%diel%IntSur=0.0_gp
+    kernel%diel%IntVol=0.0_gp
+    end if
+    !evaluating the total ehartree + e_static if needed
+    !also cavitation energy can be given
+    energs%hartree=ehartreeLOC*0.5_dp*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
+    energs%eVextra=e_static*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
+    energs%cavitation=(kernel%cavity%gammaS+kernel%cavity%alphaS)*kernel%diel%IntSur+&
+        kernel%cavity%betaV*kernel%diel%IntVol
 
-  call PS_reduce(energs,kernel%mpi_env)
+    call PS_reduce(energs,kernel%mpi_env)
 
-  if (present(energies)) then
-     energies=energs
-  end if
+    if (present(energies)) then
+        energies=energs
+    end if
 
-  if (present(ehartree)) then
-     ehartree=energs%hartree
-  end if
+    if (present(ehartree)) then
+        ehartree=energs%hartree
+    end if
 
 !!! Old lines -------------------------------------------------------------------
 !!  if (wrtmsg) then
@@ -472,26 +476,26 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 !!          call yaml_map('Non-eletrostatic energy',energs%cavitation)
 !!  end if
 
-  ecavs=0.0_dp
-  if ((.not.(kernel%method == PS_VAC_ENUM)) .or. (.not.kernel%opt%only_electrostatic)) then
-   ecavs(ECAV_)=kernel%cavity%gammaS*kernel%diel%IntSur
-   ecavs(EREP_)=kernel%cavity%alphaS*kernel%diel%IntSur
-   ecavs(EDIS_)=kernel%cavity%betaV*kernel%diel%IntVol
-   call PS_reduce(ecavs,kernel%mpi_env)
-  end if
-  if (wrtmsg) then
-   if (any(ecavs /= 0.0_gp)) then
-    call yaml_map('Cavitation energy',ecavs(ECAV_))
-    call yaml_map('Repulsion energy',ecavs(EREP_))
-    call yaml_map('Dispersion energy',ecavs(EDIS_))
-     if (energs%cavitation /= 0.0_gp) &
-           call yaml_map('Non-electrostatic energy',energs%cavitation)
-   end if
-  end if
+    ecavs=0.0_dp
+    if ((.not.(kernel%method == PS_VAC_ENUM)) .or. (.not.kernel%opt%only_electrostatic)) then
+        ecavs(ECAV_)=kernel%cavity%gammaS*kernel%diel%IntSur
+        ecavs(EREP_)=kernel%cavity%alphaS*kernel%diel%IntSur
+        ecavs(EDIS_)=kernel%cavity%betaV*kernel%diel%IntVol
+        call PS_reduce(ecavs,kernel%mpi_env)
+    end if
+    if (wrtmsg) then
+        if (any(ecavs /= 0.0_gp)) then
+            call yaml_map('Cavitation energy',ecavs(ECAV_))
+            call yaml_map('Repulsion energy',ecavs(EREP_))
+            call yaml_map('Dispersion energy',ecavs(EDIS_))
+            if (energs%cavitation /= 0.0_gp) &
+                call yaml_map('Non-electrostatic energy',energs%cavitation)
+        end if
+    end if
 
-  if (wrtmsg) call yaml_mapping_close()
+    if (wrtmsg) call yaml_mapping_close()
 
-  call f_release_routine()
+    call f_release_routine()
 end subroutine Electrostatic_Solver
 
 
@@ -896,47 +900,47 @@ END SUBROUTINE H_potential
 
 !>put in pol_charge array the polarization charge
 subroutine polarization_charge(kernel,pot,rho,rho_pol)
-  use FDder
-  use dynamic_memory
-  implicit none
-  type(coulomb_operator), intent(inout) :: kernel
-  !>complete potential, needed to calculate the derivative
-  real(dp), dimension(kernel%grid%m1,kernel%grid%m3,kernel%grid%m2), intent(in) :: pot
-  real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(in) :: rho
-  real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(out) :: rho_pol
-  !local variables
-  integer :: i3,i3s,i2,i1,i23,n01,n02,n03
-  real(dp) :: pi
-  real(dp), dimension(:,:,:,:), allocatable :: nabla_pot
-  real(dp), dimension(:,:,:), allocatable :: lapla_pot
+    use FDder
+    use dynamic_memory
+    implicit none
+    type(coulomb_operator), intent(inout) :: kernel
+    !>complete potential, needed to calculate the derivative
+    real(dp), dimension(kernel%grid%m1,kernel%grid%m3,kernel%grid%m2), intent(in) :: pot
+    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(in) :: rho
+    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(out) :: rho_pol
+    !local variables
+    integer :: i3,i3s,i2,i1,i23,n01,n02,n03
+    real(dp) :: pi
+    real(dp), dimension(:,:,:,:), allocatable :: nabla_pot
+    real(dp), dimension(:,:,:), allocatable :: lapla_pot
 
-  pi=4.0_dp*atan(1.0_dp)
-  n01=kernel%grid%m1
-  n02=kernel%grid%m3
-  n03=kernel%grid%m2
-  !starting point in third direction
-  i3s=kernel%grid%istart+1
+    pi=4.0_dp*atan(1.0_dp)
+    n01=kernel%grid%m1
+    n02=kernel%grid%m3
+    n03=kernel%grid%m2
+    !starting point in third direction
+    i3s=kernel%grid%istart+1
 
-  nabla_pot=f_malloc([n01,n02,n03,3],id='nabla_pot')
-  lapla_pot=f_malloc([n01,n02,n03],id='lapla_pot')
-  !calculate derivative of the potential
+    nabla_pot=f_malloc([n01,n02,n03,3],id='nabla_pot')
+    lapla_pot=f_malloc([n01,n02,n03],id='lapla_pot')
+    !calculate derivative of the potential
 
-  call nabla_u(kernel%mesh,pot,nabla_pot,kernel%diel%nord)
-  call div_u_i(kernel%mesh,nabla_pot,lapla_pot,kernel%diel%nord)
-  i23=1
-  do i3=i3s,i3s+kernel%grid%n3p-1!kernel%mesh%ndims(3)
-     do i2=1,n02
-        do i1=1,n01
-           !this section has to be inserted into a optimized calculation of the
-           !derivative
-           rho_pol(i1,i23)=(-0.25_dp/pi)*lapla_pot(i1,i2,i3)-rho(i1,i23)
+    call nabla_u(kernel%mesh,pot,nabla_pot,kernel%diel%nord)
+    call div_u_i(kernel%mesh,nabla_pot,lapla_pot,kernel%diel%nord)
+    i23=1
+    do i3=i3s,i3s+kernel%grid%n3p-1!kernel%mesh%ndims(3)
+        do i2=1,n02
+            do i1=1,n01
+                !this section has to be inserted into a optimized calculation of the
+                !derivative
+                rho_pol(i1,i23)=(-0.25_dp/pi)*lapla_pot(i1,i2,i3)-rho(i1,i23)
+            end do
+            i23=i23+1
         end do
-        i23=i23+1
-     end do
-  end do
+    end do
 
-  call f_free(nabla_pot)
-  call f_free(lapla_pot)
+    call f_free(nabla_pot)
+    call f_free(lapla_pot)
 end subroutine polarization_charge
 
 subroutine EPS_iter_output(iter,normb,normr,ratio,alpha,beta)
