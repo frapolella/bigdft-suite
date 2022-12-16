@@ -760,92 +760,92 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
 end subroutine Parallel_GPS
 
 subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
-     quiet,rho_ion,stress_tensor) !optional argument
-  use FDder
-  use f_enums
-  use yaml_strings
-  use psolver_environment
-   implicit none
+        quiet,rho_ion,stress_tensor) !optional argument
+    use FDder
+    use f_enums
+    use yaml_strings
+    use psolver_environment
+    implicit none
 
-   !> kernel of the Poisson equation. It is provided in distributed case, with
-   !! dimensions that are related to the output of the PS_dim4allocation routine
-   !! it MUST be created by following the same geocode as the Poisson Solver.
-   !! it is declared as inout as in the cavity treatment it might be modified
-   type(coulomb_operator), intent(inout) :: kernel
+    !> kernel of the Poisson equation. It is provided in distributed case, with
+    !! dimensions that are related to the output of the PS_dim4allocation routine
+    !! it MUST be created by following the same geocode as the Poisson Solver.
+    !! it is declared as inout as in the cavity treatment it might be modified
+    type(coulomb_operator), intent(inout) :: kernel
 
-   !> @copydoc poisson_solver::doc::datacode
-   character(len=1), intent(in) :: datacode
+    !> @copydoc poisson_solver::doc::datacode
+    character(len=1), intent(in) :: datacode
 
-   !> Logical value which states whether to sum pot_ion to the final result or not
-   !!   .true.  rhopot will be the Hartree potential + pot_ion
-   !!           pot_ion will be untouched
-   !!   .false. rhopot will be only the Hartree potential
-   !!           pot_ion will be ignored
-   logical, intent(in) :: sumpion
+    !> Logical value which states whether to sum pot_ion to the final result or not
+    !!   .true.  rhopot will be the Hartree potential + pot_ion
+    !!           pot_ion will be untouched
+    !!   .false. rhopot will be only the Hartree potential
+    !!           pot_ion will be ignored
+    logical, intent(in) :: sumpion
 
-   !> Total integral on the supercell of the final potential on output
-   real(dp), intent(in) :: offset
+    !> Total integral on the supercell of the final potential on output
+    real(dp), intent(in) :: offset
 
-   !> Hartree Energy (Hartree)
-   real(gp), intent(out) :: eh
+    !> Hartree Energy (Hartree)
+    real(gp), intent(out) :: eh
 
-   !> On input, it represents the density values on the grid points
-   !! On output, it is the Hartree potential (and maybe also pot_ion)
-   real(dp), dimension(*), intent(inout) :: rhopot
+    !> On input, it represents the density values on the grid points
+    !! On output, it is the Hartree potential (and maybe also pot_ion)
+    real(dp), dimension(*), intent(inout) :: rhopot
 
-   !> Additional external potential that is added to the output,
-   !! when the XC parameter ixc/=0 and sumpion=.true.
-   !! When sumpion=.true., it is always provided in the distributed form,
-   !! clearly without the overlapping terms which are needed only for the XC part
-   real(dp), dimension(*), intent(inout) :: pot_ion
+    !> Additional external potential that is added to the output,
+    !! when the XC parameter ixc/=0 and sumpion=.true.
+    !! When sumpion=.true., it is always provided in the distributed form,
+    !! clearly without the overlapping terms which are needed only for the XC part
+    real(dp), dimension(*), intent(inout) :: pot_ion
 
-   !> Optional argument to avoid output writings
-   character(len=3), intent(in), optional :: quiet
+    !> Optional argument to avoid output writings
+    character(len=3), intent(in), optional :: quiet
 
-   !> Additional external density added to the input, regardless of the value of sumpion,
-   !! without the overlapping terms which are needed only for the XC part
-   real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout), optional :: rho_ion
+    !> Additional external density added to the input, regardless of the value of sumpion,
+    !! without the overlapping terms which are needed only for the XC part
+    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout), optional :: rho_ion
 
 
-   !> Stress tensor: Add the stress tensor part from the Hartree potential
-   real(dp), dimension(6), intent(out), optional :: stress_tensor
+    !> Stress tensor: Add the stress tensor part from the Hartree potential
+    real(dp), dimension(6), intent(out), optional :: stress_tensor
 
-   !local variables
-   character(len=*), parameter :: subname='H_potential'
-   real(dp), parameter :: max_ratioex = 1.0e10_dp,eps0=78.36d0 !to be inserted in pkernel
-   logical :: global,verb
-   type(PSolver_energies) :: energies
+    !local variables
+    character(len=*), parameter :: subname='H_potential'
+    real(dp), parameter :: max_ratioex = 1.0e10_dp,eps0=78.36d0 !to be inserted in pkernel
+    logical :: global,verb
+    type(PSolver_energies) :: energies
 
-   !kernel%opt=PSolver_options_null()
-   global=.false.
-   global=datacode=='G'
-   verb=.true.
-   if (present(quiet)) then
-      if ((quiet .eqv. 'yes') .and. kernel%method == PS_VAC_ENUM) &
-           verb=.false.
-   end if
+    !kernel%opt=PSolver_options_null()
+    global=.false.
+    global=datacode=='G'
+    verb=.true.
+    if (present(quiet)) then
+        if ((quiet .eqv. 'yes') .and. kernel%method == PS_VAC_ENUM) &
+            verb=.false.
+    end if
 
-   call PS_set_options(kernel,global_data=global,&
+    call PS_set_options(kernel,global_data=global,&
         calculate_strten=present(stress_tensor),verbose=verb,&
         update_cavity=kernel%method .hasattr. PS_SCCS_ENUM,&
         potential_integral=offset,&
         final_call=(kernel%method .hasattr. 'rigid') .and.&
         present(stress_tensor))
 
-   if (sumpion .and. present(rho_ion) .and. kernel%method /= PS_VAC_ENUM) then
-      call Electrostatic_Solver(kernel,rhopot,energies,pot_ion,rho_ion)
-   else if (sumpion) then
-      call Electrostatic_Solver(kernel,rhopot,energies,pot_ion)
-   else if (present(rho_ion)) then
-      call Electrostatic_Solver(kernel,rhopot,energies,rho_ion=rho_ion)
-   else
-      call Electrostatic_Solver(kernel,rhopot,energies)
-   end if
+    if (sumpion .and. present(rho_ion) .and. kernel%method /= PS_VAC_ENUM) then
+        call Electrostatic_Solver(kernel,rhopot,energies,pot_ion,rho_ion)
+    else if (sumpion) then
+        call Electrostatic_Solver(kernel,rhopot,energies,pot_ion)
+    else if (present(rho_ion)) then
+        call Electrostatic_Solver(kernel,rhopot,energies,rho_ion=rho_ion)
+    else
+        call Electrostatic_Solver(kernel,rhopot,energies)
+    end if
 
-   !retrieve the energy and stress
-   !eh=energies%hartree+energies%eVextra
-   eh=energies%hartree+energies%eVextra+energies%cavitation
-   if (present(stress_tensor)) stress_tensor=energies%strten
+    !retrieve the energy and stress
+    !eh=energies%hartree+energies%eVextra
+    eh=energies%hartree+energies%eVextra+energies%cavitation
+    if (present(stress_tensor)) stress_tensor=energies%strten
 
 END SUBROUTINE H_potential
 
@@ -1394,112 +1394,114 @@ END SUBROUTINE W_FFT_dimensions
 !! @author Luigi Genovese
 !! @date February 2006
 subroutine F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,gpu,enlarge_md2)
-  use PStypes
-  implicit none
-  !Arguments
-  logical, intent(in) :: enlarge_md2
-  integer, intent(in) :: n01,n02,n03  !< Original real dimensions
-  integer, intent(in) :: nproc,gpu
-  integer, intent(out) :: n1,n2       !< The first FFT even dimensions greater that 2*m1, 2*m2
-  integer, intent(out) :: n3          !< The double of the first FFT even dimension greater than m3
-  !! (improved for the HalFFT procedure)
-  integer, intent(out) :: md1,md2,md3 !< Half of n1,n2,n3 dimension. They contain the real unpadded space,
-  !! which has been properly enlarged to be compatible with the FFT dimensions n_i.
-  !! md2 is further enlarged to be a multiple of nproc
-  integer, intent(out) :: nd1,nd2,nd3 !< Fourier dimensions for which the kernel FFT is injective,
-  !! formally 1/8 of the fourier grid. Here the dimension nd3 is
-  !! enlarged to be a multiple of nproc
-  integer, intent(out) :: m1,m2,m3
-  type(FFT_metadata) :: grid
+    use PStypes
+    implicit none
+    !Arguments
+    logical, intent(in) :: enlarge_md2
+    integer, intent(in) :: n01,n02,n03  !< Original real dimensions
+    integer, intent(in) :: nproc,gpu
+    integer, intent(out) :: n1,n2       !< The first FFT even dimensions greater that 2*m1, 2*m2
+    integer, intent(out) :: n3          !< The double of the first FFT even dimension greater than m3
+    !! (improved for the HalFFT procedure)
+    integer, intent(out) :: md1,md2,md3 !< Half of n1,n2,n3 dimension. They contain the real unpadded space,
+    !! which has been properly enlarged to be compatible with the FFT dimensions n_i.
+    !! md2 is further enlarged to be a multiple of nproc
+    integer, intent(out) :: nd1,nd2,nd3 !< Fourier dimensions for which the kernel FFT is injective,
+    !! formally 1/8 of the fourier grid. Here the dimension nd3 is
+    !! enlarged to be a multiple of nproc
+    integer, intent(out) :: m1,m2,m3
+    type(FFT_metadata) :: grid
 
-  call new_F_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
-  m1 = grid%m1
-  m2 = grid%m2
-  m3 = grid%m3
-  n1 = grid%n1
-  n2 = grid%n2
-  n3 = grid%n3
-  md1 = grid%md1
-  md2 = grid%md2
-  md3 = grid%md3
-  nd1 = grid%nd1
-  nd2 = grid%nd2
-  nd3 = grid%nd3
+    call new_F_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
+    m1 = grid%m1
+    m2 = grid%m2
+    m3 = grid%m3
+    n1 = grid%n1
+    n2 = grid%n2
+    n3 = grid%n3
+    md1 = grid%md1
+    md2 = grid%md2
+    md3 = grid%md3
+    nd1 = grid%nd1
+    nd2 = grid%nd2
+    nd3 = grid%nd3
 END SUBROUTINE F_FFT_dimensions
 
 !>modifies the options of the poisson solver to switch certain options
 subroutine PS_set_options(kernel,global_data,calculate_strten,verbose,&
-     update_cavity,use_input_guess,cavity_info,cavitation_terms,&
-     potential_integral,final_call)
-  implicit none
-  type(coulomb_operator), intent(inout) :: kernel
-  logical, intent(in), optional :: global_data,calculate_strten,verbose
-  logical, intent(in), optional :: update_cavity,use_input_guess
-  logical, intent(in), optional :: cavity_info,cavitation_terms
-  logical, intent(in), optional :: final_call
-  real(gp), intent(in), optional :: potential_integral
+        update_cavity,use_input_guess,cavity_info,cavitation_terms,&
+        potential_integral,final_call)
+    implicit none
+    type(coulomb_operator), intent(inout) :: kernel
+    logical, intent(in), optional :: global_data,calculate_strten,verbose
+    logical, intent(in), optional :: update_cavity,use_input_guess
+    logical, intent(in), optional :: cavity_info,cavitation_terms
+    logical, intent(in), optional :: final_call
+    real(gp), intent(in), optional :: potential_integral
 
-  if (present(global_data)) then
-     if (global_data) then
-        kernel%opt%datacode='G'
-     else
-        kernel%opt%datacode='D'
-     end if
-  end if
-  if (present(calculate_strten)) kernel%opt%calculate_strten=calculate_strten
-  if (present(verbose)) then
-     if (verbose) then
-        kernel%opt%verbosity_level=1
-     else
-        kernel%opt%verbosity_level=0
-     end if
-  end if
+    if (present(global_data)) then
+        if (global_data) then
+            kernel%opt%datacode='G'
+        else
+            kernel%opt%datacode='D'
+        end if
+    end if
 
-  if (present(update_cavity   )) kernel%opt%update_cavity=update_cavity
-  if (present(use_input_guess )) kernel%opt%use_input_guess=use_input_guess
-  if (present(cavity_info     )) kernel%opt%cavity_info=cavity_info
-  if (present(cavitation_terms)) kernel%opt%only_electrostatic=.not. cavitation_terms
-  if (present(potential_integral)) kernel%opt%potential_integral =potential_integral
-  if (present(final_call)) kernel%opt%final_call=final_call
+    if (present(calculate_strten)) kernel%opt%calculate_strten=calculate_strten
+
+    if (present(verbose)) then
+        if (verbose) then
+            kernel%opt%verbosity_level=1
+        else
+            kernel%opt%verbosity_level=0
+        end if
+    end if
+
+    if (present(update_cavity   )) kernel%opt%update_cavity=update_cavity
+    if (present(use_input_guess )) kernel%opt%use_input_guess=use_input_guess
+    if (present(cavity_info     )) kernel%opt%cavity_info=cavity_info
+    if (present(cavitation_terms)) kernel%opt%only_electrostatic=.not. cavitation_terms
+    if (present(potential_integral)) kernel%opt%potential_integral =potential_integral
+    if (present(final_call)) kernel%opt%final_call=final_call
 
 end subroutine PS_set_options
 
 subroutine PS_fill_variables(k,opt,dict)
-  use dictionaries
-  implicit none
-  type(coulomb_operator), intent(inout) :: k
-  type(PSolver_options), intent(inout) :: opt
-  type(dictionary), pointer :: dict
-  !local variables
-  type(dictionary), pointer :: lvl,var
+    use dictionaries
+    implicit none
+    type(coulomb_operator), intent(inout) :: k
+    type(PSolver_options), intent(inout) :: opt
+    type(dictionary), pointer :: dict
+    !local variables
+    type(dictionary), pointer :: lvl,var
 
-  ! Transfer dict values into input_variables structure.
-  lvl => dict_iter(dict)
-  do while(associated(lvl))
-     var => dict_iter(lvl)
-     do while(associated(var))
-        call PS_input_fill(k,opt,dict_key(lvl),var)
-        var => dict_next(var)
-     end do
-     lvl => dict_next(lvl)
-  end do
+    ! Transfer dict values into input_variables structure.
+    lvl => dict_iter(dict)
+    do while(associated(lvl))
+        var => dict_iter(lvl)
+        do while(associated(var))
+            call PS_input_fill(k,opt,dict_key(lvl),var)
+            var => dict_next(var)
+        end do
+        lvl => dict_next(lvl)
+    end do
 
 end subroutine PS_fill_variables
 
 subroutine PS_get_GPU_setup(k,igpu,gpudirect)
-  use workarrays, only: GPU_has_plan
-  implicit none
-  type(coulomb_operator), intent(inout) :: k
-  integer, intent(out) :: igpu, gpudirect
+    use workarrays, only: GPU_has_plan
+    implicit none
+    type(coulomb_operator), intent(inout) :: k
+    integer, intent(out) :: igpu, gpudirect
 
-  if(k%igpu==1 .and. .not. GPU_has_plan(k%GPU)) then
-     igpu=0
-  else
-     igpu=k%igpu
-  end if
-  gpudirect=0
-  !check that we did not deactivate gpudirect manually
-  if(igpu==1 .and. k%use_gpu_direct) gpudirect=1
+    if(k%igpu==1 .and. .not. GPU_has_plan(k%GPU)) then
+        igpu=0
+    else
+        igpu=k%igpu
+    end if
+    gpudirect=0
+    !check that we did not deactivate gpudirect manually
+    if(igpu==1 .and. k%use_gpu_direct) gpudirect=1
 end subroutine PS_get_GPU_setup
 
 !> Set the dictionary from the input variables
