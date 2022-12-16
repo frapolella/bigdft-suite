@@ -1,5 +1,6 @@
 module workarrays
   use f_precisions, dp => f_double, gp => f_double
+  use gpu_utils_interfaces
   implicit none
   private
 
@@ -186,7 +187,7 @@ contains
     type(PCG_GPU_workarrays), intent(out) :: w
 
     w%used = .false.
-    call f_zero(w%r)
+    call f_zero(w%r) !CB: Why is this working? f_zero seems to live on the CPU
     call f_zero(w%z)
     call f_zero(w%p)
     call f_zero(w%q)
@@ -200,24 +201,38 @@ contains
     call f_zero(w%reduc)
   end subroutine nullify_PCG_GPU_workarrays
   
-  subroutine free_PCG_GPU_workarrays(w)
+  subroutine free_PCG_GPU_workarrays(igpu, w)
     implicit none
+    integer, intent(in) :: igpu
     type(PCG_GPU_workarrays), intent(inout) :: w    
 
     if (.not. w%used) return
 
-    call cudafree(w%z)
-    call cudafree(w%r)
-    call cudafree(w%p)
-    call cudafree(w%q)
-    call cudafree(w%x)
-    call cudafree(w%oneoeps)
-    call cudafree(w%corr)
-    call cudafree(w%alpha)
-    call cudafree(w%beta)
-    call cudafree(w%beta0)
-    call cudafree(w%kappa)
-    call cudafree(w%reduc)
+    call gpufree_interface(igpu, w%z)
+    call gpufree_interface(igpu, w%r)
+    call gpufree_interface(igpu, w%p)
+    call gpufree_interface(igpu, w%q)
+    call gpufree_interface(igpu, w%x)
+    call gpufree_interface(igpu, w%oneoeps)
+    call gpufree_interface(igpu, w%corr)
+    call gpufree_interface(igpu, w%alpha)
+    call gpufree_interface(igpu, w%beta)
+    call gpufree_interface(igpu, w%beta0)
+    call gpufree_interface(igpu, w%kappa)
+    call gpufree_interface(igpu, w%reduc)
+
+    ! call cudafree(w%z)
+    ! call cudafree(w%r)
+    ! call cudafree(w%p)
+    ! call cudafree(w%q)
+    ! call cudafree(w%x)
+    ! call cudafree(w%oneoeps)
+    ! call cudafree(w%corr)
+    ! call cudafree(w%alpha)
+    ! call cudafree(w%beta)
+    ! call cudafree(w%beta0)
+    ! call cudafree(w%kappa)
+    ! call cudafree(w%reduc)
     call nullify_PCG_GPU_workarrays(w)
     w%used = .true.
   end subroutine free_PCG_GPU_workarrays
@@ -230,29 +245,47 @@ contains
     integer, intent(out) :: i_stat
     real(dp) :: alpha
 
-   i_stat = 0
+
+    i_stat = 0
 
     if (.not. w%used) return
 
-    if (igpu == 1) then !cuda case
-      call cudamalloc(nsize, w%z, i_stat)
-      if (i_stat == 0) call cudamalloc(nsize, w%r, i_stat)
-      if (i_stat == 0) call cudamalloc(nsize, w%p, i_stat)
-      if (i_stat == 0) call cudamalloc(nsize, w%q, i_stat)
-      if (i_stat == 0) call cudamalloc(nsize, w%x, i_stat)
-      if (i_stat == 0) call cudamalloc(nsize, w%oneoeps, i_stat)
-      if (i_stat == 0) call cudamalloc(nsize, w%corr, i_stat)
-      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%alpha, i_stat)
-      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta, i_stat)
-      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta0, i_stat)
-      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%kappa, i_stat)
-      if (i_stat == 0) call cudamalloc(sizeof(alpha), w%reduc, i_stat)
-   else if (igpu == 2) then !omp case
-      print *, "*Calling alloc_PCG_GPU_workarrays"
-   end if
+    call gpumalloc_interface(igpu, nsize, w%z)
+    call gpumalloc_interface(igpu, nsize, w%r)
+    call gpumalloc_interface(igpu, nsize, w%p)
+    call gpumalloc_interface(igpu, nsize, w%q)
+    call gpumalloc_interface(igpu, nsize, w%x)
+    call gpumalloc_interface(igpu, nsize, w%oneoeps)
+    call gpumalloc_interface(igpu, nsize, w%corr)
+    call gpumalloc_interface(igpu, 1, w%alpha)
+    call gpumalloc_interface(igpu, 1, w%beta)
+    call gpumalloc_interface(igpu, 1, w%beta0)
+    call gpumalloc_interface(igpu, 1, w%kappa)
+    call gpumalloc_interface(igpu, 1, w%reduc)
+    ! call gpumalloc_interface(igpu, sizeof(alpha), w%alpha)
+    ! call gpumalloc_interface(igpu, sizeof(alpha), w%beta)
+    ! call gpumalloc_interface(igpu, sizeof(alpha), w%beta0)
+    ! call gpumalloc_interface(igpu, sizeof(alpha), w%kappa)
+    ! call gpumalloc_interface(igpu, sizeof(alpha), w%reduc)
 
-   if (i_stat /= 0) call f_err_throw('error alloc_PCG_GPU_workarrays (GPU out of memory ?) ')
+    ! if (igpu == 1) then !cuda case
+    !     call cudamalloc(nsize, w%z, i_stat)
+    !     if (i_stat == 0) call cudamalloc(nsize, w%r, i_stat)
+    !     if (i_stat == 0) call cudamalloc(nsize, w%p, i_stat)
+    !     if (i_stat == 0) call cudamalloc(nsize, w%q, i_stat)
+    !     if (i_stat == 0) call cudamalloc(nsize, w%x, i_stat)
+    !     if (i_stat == 0) call cudamalloc(nsize, w%oneoeps, i_stat)
+    !     if (i_stat == 0) call cudamalloc(nsize, w%corr, i_stat)
+    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%alpha, i_stat)
+    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta, i_stat)
+    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta0, i_stat)
+    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%kappa, i_stat)
+    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%reduc, i_stat)
+    ! else if (igpu == 2) then !omp case
+    !     print *, "*Calling alloc_PCG_GPU_workarrays"
+    ! end if
 
+    ! if (i_stat /= 0) call f_err_throw('error alloc_PCG_GPU_workarrays (GPU out of memory ?) ')
   end subroutine alloc_PCG_GPU_workarrays
 
   pure function allocated_PCG_GPU(w) result(alloc)
@@ -280,23 +313,32 @@ contains
         if (.not. w%used) return
         
         nsize = product(shape(diel%oneoeps))
-        if (igpu == 1) then !cuda case
-            call cudamemset(w%p, 0, nsize, i_stat)
-            if (i_stat /= 0) call cudamemset(w%q, 0, nsize, i_stat)
-            if (i_stat /= 0) call cudamemset(w%x, 0, nsize, i_stat)
+        call gpumemset_interface(igpu, w%p, 0, nsize)
+        call gpumemset_interface(igpu, w%q, 0, nsize)
+        call gpumemset_interface(igpu, w%x, 0, nsize)
 
-            call reset_gpu_data(nsize, res, w%r)
-            call reset_gpu_data(nsize, diel%oneoeps, w%oneoeps)
-            call reset_gpu_data(nsize, diel%corr, w%corr)
-        else if (igpu == 2) then 
-            print *, "*Calling init_PCG_GPU_workarrays"
-        else
-            call f_err_throw('Invalid igpu value in init_PCG_GPU_workarrays')
-        end if
+        call reset_gpu_data_interface(igpu, .false., nsize, res, w%r)
+        call reset_gpu_data_interface(igpu, .false., nsize, diel%oneoeps, w%oneoeps)
+        call reset_gpu_data_interface(igpu, .false., nsize, diel%corr, w%corr)
 
-        if (i_stat /= 0) then
-            call f_err_throw('Error in init_PCG_GPU_workarrays')
-        end if
+
+        ! if (igpu == 1) then !cuda case
+        !     call cudamemset(w%p, 0, nsize, i_stat)
+        !     if (i_stat /= 0) call cudamemset(w%q, 0, nsize, i_stat)
+        !     if (i_stat /= 0) call cudamemset(w%x, 0, nsize, i_stat)
+
+        !     call reset_gpu_data(nsize, res, w%r)
+        !     call reset_gpu_data(nsize, diel%oneoeps, w%oneoeps)
+        !     call reset_gpu_data(nsize, diel%corr, w%corr)
+        ! else if (igpu == 2) then 
+        !     print *, "*Calling init_PCG_GPU_workarrays"
+        ! else
+        !     call f_err_throw('Invalid igpu value in init_PCG_GPU_workarrays')
+        ! end if
+
+        ! if (i_stat /= 0) then
+        !     call f_err_throw('Error in init_PCG_GPU_workarrays')
+        ! end if
 
     end subroutine init_PCG_GPU_workarrays
      
@@ -911,19 +953,24 @@ contains
         integer, intent(in) :: nsize2, nsize3, igpu
         integer, intent(out) :: i_stat
 
+
         i_stat = 0
 
-        if (igpu == 1) then !cuda case
-            call cudamalloc(nsize2, w%work1, i_stat)
-            if (i_stat == 0) call cudamalloc(nsize2, w%work2, i_stat)
-            if (i_stat == 0) call cudamalloc(nsize3, w%rho, i_stat)
-        else if (igpu == 2) then
-            print *, "*Calling alloc_inner_GPU_workarrays"
-        else
-            call f_err_throw('Invalid igpu value in alloc_inner_GPU_workarrays')
-        end if
+        call gpumalloc_interface(igpu, nsize2, w%work1)
+        call gpumalloc_interface(igpu, nsize2, w%work2)
+        call gpumalloc_interface(igpu, nsize3, w%rho)
 
-        if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
+        ! if (igpu == 1) then !cuda case
+        !     call cudamalloc(nsize2, w%work1, i_stat)
+        !     if (i_stat == 0) call cudamalloc(nsize2, w%work2, i_stat)
+        !     if (i_stat == 0) call cudamalloc(nsize3, w%rho, i_stat)
+        ! else if (igpu == 2) then
+        !     print *, "*Calling alloc_inner_GPU_workarrays"
+        ! else
+        !     call f_err_throw('Invalid igpu value in alloc_inner_GPU_workarrays')
+        ! end if
+
+        ! if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
     end subroutine alloc_inner_GPU_workarrays
 
     pure function allocated_inner_GPU_workarrays(w) result(alloc)
@@ -943,6 +990,7 @@ contains
         character(len = 1), intent(in) :: geocode
         integer, intent(out) :: i_stat
 
+
         i_stat = 0
 
         select case(geocode)
@@ -955,22 +1003,30 @@ contains
             case('F')
                 w%geo=[0,0,0]
         end select
-        
-        if (igpu == 1) then !cuda case
-            call cudacreatestream(i_stat)
-            if (i_stat == 0) call cudacreatecublashandle()
-            if (i_stat == 0) call cudamalloc(nsizek, w%k, i_stat)
-            if (i_stat == 0) call cudamalloc(1, w%ehart, i_stat)
-            if (i_stat == 0) call cudamalloc(1, w%eexctX, i_stat)
-            if (i_stat == 0) call cudamemset(w%eexctX, 0, 1, i_stat)
-            if (i_stat == 0) call cudamalloc(64, w%reduc, i_stat)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling alloc_GPU_workarrays"
-        else
-            call f_err_throw('Invalid igpu value in alloc_inner_GPU_workarrays')
-        end if
 
-        if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
+        call gpucreatestream_interface(igpu)
+        call gpucreateblashandle_interface(igpu)
+        call gpumalloc_interface(igpu, nsizek, w%k )
+        call gpumalloc_interface(igpu, 1, w%ehart )
+        call gpumalloc_interface(igpu, 1, w%eexctX )
+        call gpumemset_interface(igpu, w%eexctX, 0, 1 )
+        call gpumalloc_interface(igpu, 64, w%reduc)
+        
+        ! if (igpu == 1) then !cuda case
+        !     call cudacreatestream(i_stat)
+        !     if (i_stat == 0) call cudacreatecublashandle()
+        !     if (i_stat == 0) call cudamalloc(nsizek, w%k, i_stat)
+        !     if (i_stat == 0) call cudamalloc(1, w%ehart, i_stat)
+        !     if (i_stat == 0) call cudamalloc(1, w%eexctX, i_stat)
+        !     if (i_stat == 0) call cudamemset(w%eexctX, 0, 1, i_stat)
+        !     if (i_stat == 0) call cudamalloc(64, w%reduc, i_stat)
+        ! else if (igpu == 2) then !omp case
+        !     print *, "*Calling alloc_GPU_workarrays"
+        ! else
+        !     call f_err_throw('Invalid igpu value in alloc_inner_GPU_workarrays')
+        ! end if
+
+        ! if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
 
     end subroutine alloc_GPU_workarrays
 

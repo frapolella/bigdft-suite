@@ -916,146 +916,147 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
 
 extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERAL)(int *N,
           Complex **d_data, Complex **d_data2, Real **d_kernel,
-          int *geo, Real *scal_p) {
+          int *geo, Real *scal_p) 
+{
 
- cufftHandle plan;
+    cufftHandle plan;
 
- int NX = N[0];
- int NY = N[1];
- int NZ = N[2];
+    int NX = N[0];
+    int NY = N[1];
+    int NZ = N[2];
 
- Real scal = *scal_p;
+    Real scal = *scal_p;
 
- int geo1 = geo[0];
- int geo2 = geo[1];
- int geo3 = geo[2];
+    int geo1 = geo[0];
+    int geo2 = geo[1];
+    int geo3 = geo[2];
 
- int ysize=NY/2+geo2*NY/2;
- int zsize=NZ/2+geo3*NZ/2;
+    int ysize=NY/2+geo2*NY/2;
+    int zsize=NZ/2+geo3*NZ/2;
 
- // transpose kernel parameters
- dim3 grid((NX/2+1+TILE_DIM-1)/TILE_DIM,(ysize*zsize+TILE_DIM-1)/TILE_DIM,1);
- dim3 threads(TILE_DIM,TILE_DIM,1);
+    // transpose kernel parameters
+    dim3 grid((NX/2+1+TILE_DIM-1)/TILE_DIM,(ysize*zsize+TILE_DIM-1)/TILE_DIM,1);
+    dim3 threads(TILE_DIM,TILE_DIM,1);
 
- // spread kernel parameters
- dim3 nblocks(zsize,ysize,1);
+    // spread kernel parameters
+    dim3 nblocks(zsize,ysize,1);
 
- // multiply kernel paramters
- int nThreads = NX/2+1;
- dim3 nBlocks(NZ,NY,1);
+    // multiply kernel paramters
+    int nThreads = NX/2+1;
+    dim3 nBlocks(NZ,NY,1);
 
- Complex* dst = *d_data;
- Complex* src = *d_data2;
+    Complex* dst = *d_data;
+    Complex* src = *d_data2;
 
- int n1d[3]= {1, 1, 1};
+    int n1d[3]= {1, 1, 1};
 
- n1d[0] = NX;
- cufftErrchk(cufftPlanMany(&plan,  1, n1d,
-              NULL, 1, NX,
-              NULL, 1, NX, CUFFT_D2Z, ysize*zsize));
- cufftSetStream(plan, stream1);
+    n1d[0] = NX;
+    cufftErrchk(cufftPlanMany(&plan,  1, n1d,
+                NULL, 1, NX,
+                NULL, 1, NX, CUFFT_D2Z, ysize*zsize));
+    cufftSetStream(plan, stream1);
 
- // X transform
+    // X transform
 
-   if (geo1==0) {
-     src = *d_data;
-     dst = *d_data2;
-     spread<<<nblocks, NX, 0, stream1>>>((Real*)src, NX/2, (Real*)dst, NX);
-   }
+    if (geo1==0) {
+        src = *d_data;
+        dst = *d_data2;
+        spread<<<nblocks, NX, 0, stream1>>>((Real*)src, NX/2, (Real*)dst, NX);
+    }
 
-   cufftErrchk(cufftExecD2Z(plan, (Real*)dst, src));
+    cufftErrchk(cufftExecD2Z(plan, (Real*)dst, src));
 
-   if (geo2==0) {
-     transpose_spread <<< grid, threads, 0, stream1 >>>(src, dst,NX/2+1,ysize*zsize,NY/2);
-   } else {
-     transpose <<< grid, threads, 0, stream1 >>>(src, dst,NX/2+1,ysize*zsize);
-   }
+    if (geo2==0) {
+        transpose_spread <<< grid, threads, 0, stream1 >>>(src, dst,NX/2+1,ysize*zsize,NY/2);
+    } else {
+        transpose <<< grid, threads, 0, stream1 >>>(src, dst,NX/2+1,ysize*zsize);
+    }
 
-   cufftDestroy(plan);
+    cufftDestroy(plan);
 
-   n1d[0] = NY;
-   cufftErrchk(cufftPlanMany(&plan,  1, n1d,
-              NULL, 1, NY,
-              NULL, 1, NY, Transform, (NX/2+1)*zsize));
-   cufftSetStream(plan, stream1);
+    n1d[0] = NY;
+    cufftErrchk(cufftPlanMany(&plan,  1, n1d,
+                NULL, 1, NY,
+                NULL, 1, NY, Transform, (NX/2+1)*zsize));
+    cufftSetStream(plan, stream1);
 
-   // Y transform
-   cufftErrchk(TransformExec(plan, dst, src, CUFFT_FORWARD));
+    // Y transform
+    cufftErrchk(TransformExec(plan, dst, src, CUFFT_FORWARD));
 
-  // Z transform, on entire cube
-   grid.x = (NY+TILE_DIM-1)/TILE_DIM;
-   grid.y = ((NX/2+1)*zsize+TILE_DIM-1)/TILE_DIM;
+    // Z transform, on entire cube
+    grid.x = (NY+TILE_DIM-1)/TILE_DIM;
+    grid.y = ((NX/2+1)*zsize+TILE_DIM-1)/TILE_DIM;
 
-   if (geo3==0) {
-     transpose_spread <<< grid, threads, 0, stream1 >>>(src, dst,NY,(NX/2+1)*NZ/2,NZ/2);
-   } else {
-     transpose <<< grid, threads, 0, stream1 >>>(src, dst,NY,(NX/2+1)*NZ);
-   }
+    if (geo3==0) {
+        transpose_spread <<< grid, threads, 0, stream1 >>>(src, dst,NY,(NX/2+1)*NZ/2,NZ/2);
+    } else {
+        transpose <<< grid, threads, 0, stream1 >>>(src, dst,NY,(NX/2+1)*NZ);
+    }
 
-   cufftDestroy(plan);
-   n1d[0] = NZ;
-   cufftErrchk(cufftPlanMany(&plan,  1, n1d,
-              NULL, 1, NZ,
-              NULL, 1, NZ, Transform, (NX/2+1)*NY));
-   cufftSetStream(plan, stream1);
+    cufftDestroy(plan);
+    n1d[0] = NZ;
+    cufftErrchk(cufftPlanMany(&plan,  1, n1d,
+                NULL, 1, NZ,
+                NULL, 1, NZ, Transform, (NX/2+1)*NY));
+    cufftSetStream(plan, stream1);
 
-   cufftErrchk(TransformExec(plan, dst, src, CUFFT_FORWARD));
+    cufftErrchk(TransformExec(plan, dst, src, CUFFT_FORWARD));
 
-  // multiply with kernel
+    // multiply with kernel
 
-  multiply_kernel <<< nBlocks, nThreads, 0, stream1 >>> (NX/2+1,NY,NZ,src,*d_kernel,scal);
+    multiply_kernel <<< nBlocks, nThreads, 0, stream1 >>> (NX/2+1,NY,NZ,src,*d_kernel,scal);
 
-  // inverse transform
+    // inverse transform
 
-  // Z transform, on entire cube
-   cufftErrchk(TransformExec(plan, src, dst, CUFFT_INVERSE));
+    // Z transform, on entire cube
+    cufftErrchk(TransformExec(plan, src, dst, CUFFT_INVERSE));
 
-   grid.x = (zsize*(NX/2+1)+TILE_DIM-1)/TILE_DIM;
-   grid.y = (NY+TILE_DIM-1)/TILE_DIM;
+    grid.x = (zsize*(NX/2+1)+TILE_DIM-1)/TILE_DIM;
+    grid.y = (NY+TILE_DIM-1)/TILE_DIM;
 
-   if (geo3==0) {
-     transpose_spread_i <<< grid, threads, 0, stream1 >>>(dst, src,NZ/2*(NX/2+1),NY,NZ/2);
-   } else {
-     transpose <<< grid, threads, 0, stream1 >>>(dst, src,NZ*(NX/2+1),NY);
-   }
+    if (geo3==0) {
+        transpose_spread_i <<< grid, threads, 0, stream1 >>>(dst, src,NZ/2*(NX/2+1),NY,NZ/2);
+    } else {
+        transpose <<< grid, threads, 0, stream1 >>>(dst, src,NZ*(NX/2+1),NY);
+    }
 
-  // Y transform
+    // Y transform
 
-   cufftDestroy(plan);
-   n1d[0] = NY;
-   cufftErrchk(cufftPlanMany(&plan,  1, n1d,
-              NULL, 1, NY,
-              NULL, 1, NY, Transform, (NX/2+1)*zsize));
-   cufftSetStream(plan, stream1);
+    cufftDestroy(plan);
+    n1d[0] = NY;
+    cufftErrchk(cufftPlanMany(&plan,  1, n1d,
+                NULL, 1, NY,
+                NULL, 1, NY, Transform, (NX/2+1)*zsize));
+    cufftSetStream(plan, stream1);
 
-   cufftErrchk(TransformExec(plan, src, dst,CUFFT_INVERSE));
+    cufftErrchk(TransformExec(plan, src, dst,CUFFT_INVERSE));
 
-   grid.x = (ysize*zsize+TILE_DIM-1)/TILE_DIM;
-   grid.y = (NX/2+1+TILE_DIM-1)/TILE_DIM;
+    grid.x = (ysize*zsize+TILE_DIM-1)/TILE_DIM;
+    grid.y = (NX/2+1+TILE_DIM-1)/TILE_DIM;
 
-   if (geo2==0) {
-      transpose_spread_i <<< grid, threads, 0, stream1 >>>(dst,src,ysize*zsize,NX/2+1, NY/2);
-   } else
-      transpose <<< grid, threads, 0, stream1 >>>(dst, src,ysize*zsize,NX/2+1);
+    if (geo2==0) {
+        transpose_spread_i <<< grid, threads, 0, stream1 >>>(dst,src,ysize*zsize,NX/2+1, NY/2);
+    } else
+        transpose <<< grid, threads, 0, stream1 >>>(dst, src,ysize*zsize,NX/2+1);
 
-   // X transform
+    // X transform
 
-   cufftDestroy(plan);
-   n1d[0] = NX;
-   cufftErrchk(cufftPlanMany(&plan,  1, n1d,
-              NULL, 1, NX,
-              NULL, 1, NX, CUFFT_Z2D, ysize*zsize));
-   cufftSetStream(plan, stream1);
+    cufftDestroy(plan);
+    n1d[0] = NX;
+    cufftErrchk(cufftPlanMany(&plan,  1, n1d,
+                NULL, 1, NX,
+                NULL, 1, NX, CUFFT_Z2D, ysize*zsize));
+    cufftSetStream(plan, stream1);
 
-   cufftErrchk(cufftExecZ2D(plan, src, (Real*)dst));
+    cufftErrchk(cufftExecZ2D(plan, src, (Real*)dst));
 
-   nblocks.x=zsize;
-   nblocks.y=ysize;
-   if (geo1==0) {
-      spread_i<<<nblocks, NX/2, 0, stream1>>>((Real*)dst,NX/2, (Real*)src, NX);
-   }
+    nblocks.x=zsize;
+    nblocks.y=ysize;
+    if (geo1==0) {
+        spread_i<<<nblocks, NX/2, 0, stream1>>>((Real*)dst,NX/2, (Real*)src, NX);
+    }
 
-   cufftDestroy(plan);
+    cufftDestroy(plan);
 }
 
 

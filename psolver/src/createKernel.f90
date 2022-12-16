@@ -219,7 +219,7 @@ subroutine pkernel_free(kernel)
   call free_grid_observables(kernel%arr)
   if(kernel%keepzf == 1) call free_PS_workarrays(kernel%w)
   !free GPU data
-  call free_PCG_GPU_workarrays(kernel%PCG_GPU)
+  call free_PCG_GPU_workarrays(kernel%igpu, kernel%PCG_GPU)
   if (kernel%igpu == 1) then
      if (kernel%mpi_env%iproc == 0) then
         call free_GPU_workarrays(kernel%GPU)
@@ -1053,30 +1053,29 @@ end function pkernel_get_radius
 !! igpu==1 means Nvidia, igpu==2 means omp offload. All other values
 !! are not doing anything.
 subroutine set_offload_device(igpu)
-  use wrapper_MPI, ONLY : mpiworld, mpirank, mpisize, mpinoderanks
-  use omp_lib, ONLY : omp_set_default_device, omp_get_num_devices
+    use wrapper_MPI, ONLY : mpiworld, mpirank, mpisize, mpinoderanks
+    use omp_lib, ONLY : omp_set_default_device, omp_get_num_devices
 
-  implicit none 
-  integer, intent(in) :: igpu
-  integer :: myiproc_node, mynproc_node, ndevices
+    implicit none 
+    integer, intent(in) :: igpu
+    integer :: myiproc_node, mynproc_node, ndevices
 
-  !perform the estimation of the processors in the world
-  call mpinoderanks(mpirank(mpiworld()),mpisize(mpiworld()),mpiworld(),&
-  myiproc_node,mynproc_node)
+    !perform the estimation of the processors in the world
+    call mpinoderanks(mpirank(mpiworld()),mpisize(mpiworld()),mpiworld(),&
+    myiproc_node,mynproc_node)
 
-  if (igpu == 1) then
-      !assign the process to one GPU, round robin style
-      call cudagetdevicecount(ndevices)
-      if(ndevices>1) then
-          call cudasetdevice(modulo(myiproc_node,ndevices))
-      end if
-  else if (igpu == 2) then
-      ndevices = omp_get_num_devices()
-      if (ndevices>1) then 
-          call omp_set_default_device(modulo(myiproc_node,ndevices))
-      end if 
-  end if
-
+    if (igpu == 1) then
+        !assign the process to one GPU, round robin style
+        call cudagetdevicecount(ndevices)
+        if(ndevices>1) then
+            call cudasetdevice(modulo(myiproc_node,ndevices))
+        end if
+    else if (igpu == 2) then
+        ndevices = omp_get_num_devices()
+        if (ndevices>1) then 
+            call omp_set_default_device(modulo(myiproc_node,ndevices))
+        end if 
+    end if
 end subroutine set_offload_device
 
 
@@ -1085,84 +1084,84 @@ end subroutine set_offload_device
     !! which are chosen based on the kernel%igpu value.
     !! Note that at some point this should go to offload_util.f90
 subroutine estimate_memory_needs(kernel_loc, n, nproc_node, initCufftPlan, gpuPCGRed)
-  use iso_c_binding
-  use wrapper_MPI
-  use yaml_output
-  use dictionaries, only: f_err_throw
-  use onemklfft, only: onemkl_estimate_memory_needs
+    use iso_c_binding
+    use wrapper_MPI
+    use yaml_output
+    use dictionaries, only: f_err_throw
+    use onemklfft, only: onemkl_estimate_memory_needs
 
 implicit none
-  !Arguments
-  type(coulomb_operator), intent(in) :: kernel_loc
-  integer,dimension(3), intent(in) :: n
-  integer(kind=8), intent(in) :: nproc_node
-  logical, intent(out) :: initCufftPlan
-  logical, intent(inout) :: gpuPCGRed
-  !Local variables
-  integer(kind=C_SIZE_T) :: maxPlanSize, freeGPUSize, totalGPUSize
-  integer(kind=8) :: size2,sizek,size3
-  integer(kind=8) :: kernelSize, PCGRedSize, plansSize
-  integer :: myiproc_node, mynproc_node, ndevices
-  real(dp) :: alpha
+    !Arguments
+    type(coulomb_operator), intent(in) :: kernel_loc
+    integer,dimension(3), intent(in) :: n
+    integer(kind=8), intent(in) :: nproc_node
+    logical, intent(out) :: initCufftPlan
+    logical, intent(inout) :: gpuPCGRed
+    !Local variables
+    integer(kind=C_SIZE_T) :: maxPlanSize, freeGPUSize, totalGPUSize
+    integer(kind=8) :: size2,sizek,size3
+    integer(kind=8) :: kernelSize, PCGRedSize, plansSize
+    integer :: myiproc_node, mynproc_node, ndevices
+    real(dp) :: alpha
 
-  kernelSize=0
-  PCGRedSize=0
-  plansSize=0
-  maxPlanSize=0
-  freeGPUSize=0
-  totalGPUSize=0
-  initCufftPlan = .false.
+    kernelSize=0
+    PCGRedSize=0
+    plansSize=0
+    maxPlanSize=0
+    freeGPUSize=0
+    totalGPUSize=0
+    initCufftPlan = .false.
 
-  if (kernel_loc%igpu == 1) then
-      !estimate with CUDA the free memory size, and the size of the plans
-      call cuda_estimate_memory_needs_cu(kernel_loc%mpi_env%iproc,n,&
-          kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
-  else if (kernel_loc%igpu == 2) then !omp offload case
-      call onemkl_estimate_memory_needs(kernel_loc%mpi_env%iproc,n,&
-          kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
-  end if
+    if (kernel_loc%igpu == 1) then
+        !estimate with CUDA the free memory size, and the size of the plans
+        call cuda_estimate_memory_needs_cu(kernel_loc%mpi_env%iproc,n,&
+            kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
+    else if (kernel_loc%igpu == 2) then !omp offload case
+        call onemkl_estimate_memory_needs(kernel_loc%mpi_env%iproc,n,&
+            kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
+    end if
   
-  size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
-  sizek=(n(1)/2+1)*n(2)*n(3)*sizeof(alpha)
-  size3=n(1)*n(2)*n(3)*sizeof(alpha)
+    size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
+    sizek=(n(1)/2+1)*n(2)*n(3)*sizeof(alpha)
+    size3=n(1)*n(2)*n(3)*sizeof(alpha)
 
-  !only the first MPI process of the group needs the GPU for apply_kernel
-  if(kernel_loc%mpi_env%iproc==0) then
-      kernelSize =2*size2+size3+sizek
-  end if
+    !only the first MPI process of the group needs the GPU for apply_kernel
+    if(kernel_loc%mpi_env%iproc==0) then
+        kernelSize =2*size2+size3+sizek
+    end if
 
-  !all processes can use the GPU for apply_reductions
-  if(gpuPCGRed) then
-  !add a 10% margin, because we use a little bit more
-      PCGRedSize=int(real(7*size3+4*sizeof(alpha),kind=8)*1.1d0,kind=8)
-  !print *,"PCG reductions size : %lu\n", PCGRedSize
-  end if
+    !all processes can use the GPU for apply_reductions
+    if(gpuPCGRed) then
+    !add a 10% margin, because we use a little bit more
+        PCGRedSize=int(real(7*size3+4*sizeof(alpha),kind=8)*1.1d0,kind=8)
+    !print *,"PCG reductions size : %lu\n", PCGRedSize
+    end if
 
 
-  !print *,"free mem",freeGPUSize,", total",totalGPUSize,". Trying Total : ",kernelSize+plansSize+PCGRedSize,&
-  !" with kernel ",kernelSize," plans ",plansSize, "maxplan",&
-  !maxPlanSize, "and red ",PCGRedSize, "nprocs/node", nproc_node
+    !print *,"free mem",freeGPUSize,", total",totalGPUSize,". Trying Total : ",kernelSize+plansSize+PCGRedSize,&
+    !" with kernel ",kernelSize," plans ",plansSize, "maxplan",&
+    !maxPlanSize, "and red ",PCGRedSize, "nprocs/node", nproc_node
 
-  if(freeGPUSize<nproc_node*(kernelSize+maxPlanSize)) then
-      if(kernel_loc%mpi_env%iproc==0)then
-          call f_err_throw('Not Enough memory on the card to allocate GPU kernels, free Memory :' // &
-          trim(yaml_toa(freeGPUSize)) // ", total Memory :"// trim(yaml_toa(totalGPUSize)) //&
-          ", minimum needed memory :"// trim(yaml_toa(nproc_node*(kernelSize+maxPlanSize))) )
-      end if
-  else if(freeGPUSize <nproc_node*(kernelSize+plansSize)) then
-      if(kernel_loc%mpi_env%iproc==0) call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
-      initCufftPlan=.false.
-      gpuPCGRed = .false.
-  else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(kernelSize+plansSize+PCGRedSize))) then
-      if(kernel_loc%mpi_env%iproc==0) call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
-      gpuPCGRed = .false.
-  else
-  !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
-      initCufftPlan=.true.
-  end if
-  
+    if(freeGPUSize<nproc_node*(kernelSize+maxPlanSize)) then
+        if(kernel_loc%mpi_env%iproc==0) then
+            call f_err_throw('Not Enough memory on the card to allocate GPU kernels, free Memory :' // &
+            trim(yaml_toa(freeGPUSize)) // ", total Memory :"// trim(yaml_toa(totalGPUSize)) //&
+            ", minimum needed memory :"// trim(yaml_toa(nproc_node*(kernelSize+maxPlanSize))) )
+        end if
+    else if(freeGPUSize <nproc_node*(kernelSize+plansSize)) then
+        if(kernel_loc%mpi_env%iproc==0) call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
+        initCufftPlan=.false.
+        gpuPCGRed = .false.
+    else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(kernelSize+plansSize+PCGRedSize))) then
+        if(kernel_loc%mpi_env%iproc==0) call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
+        gpuPCGRed = .false.
+    else
+    !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
+        initCufftPlan=.true.
+    end if
+    
 
-  call fmpi_barrier(comm=kernel_loc%mpi_env%mpi_comm)
+    call fmpi_barrier(comm=kernel_loc%mpi_env%mpi_comm)
 
 end subroutine estimate_memory_needs
 

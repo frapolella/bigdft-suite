@@ -164,7 +164,7 @@ install-data-hook:
 $(modules): $(libPSolver_1_a_OBJECTS)
 Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o workarrays.o PSolver_Base_new.o gpu_utils_interfaces.o onemklfft.o 
 PStypes.o: environment.o FDder.o workarrays.o
-workarrays.o: environment.o FDder.o
+workarrays.o: environment.o FDder.o gpu_utils_interfaces.o
 PSbox.o: PStypes.o PSbase.o
 PSolver_Core.o: PSbase.o
 PSolver_Base_new.o: PSbase.o workarrays.o PStypes.o PSolver_Core.o gpu_utils_interfaces.o

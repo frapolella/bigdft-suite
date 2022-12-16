@@ -500,262 +500,263 @@ end subroutine Electrostatic_Solver
 !!outside. the only exception for the moment is represented by
 !! apply_kernel as the inner poisson solver still allocates heap memory.
 subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_guess,w,wzf)
-  use FDder!, only: update_rhopol
-  use f_enums
-  use workarrays
-  use wrapper_linalg
-  use yaml_output
-  use yaml_strings
-  use time_profiling
-  use PSbase
-  use PSbox
-  use f_utils
-  implicit none
-  logical, intent(in) :: wrtmsg
-  real(dp), intent(in) :: offset
-  type(coulomb_operator), intent(in) :: kernel
-  type(dielectric_arrays), intent(in) :: diel
-  type(grid_observables), intent(inout) :: arr
-  !>density in input, distributed version. Not modified even if written as inout
-  real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout) :: rho_dist
-  real(dp), dimension(6), intent(out) :: strten !<stress tensor
-  logical, intent(in) :: use_input_guess
-  type(low_level_workarrays), intent(inout) :: w
-  real(dp), dimension(kernel%grid%md1, kernel%grid%md3, &
-             2*kernel%grid%md2/kernel%mpi_env%nproc), intent(inout) :: wzf
-  !local variables
-  integer, parameter :: NEVER_DONE=0,DONE=1
-  real(dp), parameter :: max_ratioex = 1.0e10_dp !< just to avoid crazy results
-  real(dp), parameter :: no_ig_minres=1.0d-2 !< just to neglect wrong inputguess
-  integer :: n1,n23,i1,i23,ip,i23s,iinit,i_stat
-  real(dp) :: rpoints,rhores2,beta,ratio,normr,normb,alpha,q,beta0,kappa
-  logical :: localPCG_GPU
-  type(PCG_GPU_workarrays) :: lPCG_GPU
-  !aliasings
-  call f_timing(TCAT_PSOLV_COMPUT,'ON')
-  rpoints=product(real(kernel%mesh%ndims,dp))
+    use FDder!, only: update_rhopol
+    use f_enums
+    use workarrays
+    use wrapper_linalg
+    use yaml_output
+    use yaml_strings
+    use time_profiling
+    use PSbase
+    use PSbox
+    use f_utils
+    implicit none
+    logical, intent(in) :: wrtmsg
+    real(dp), intent(in) :: offset
+    type(coulomb_operator), intent(in) :: kernel
+    type(dielectric_arrays), intent(in) :: diel
+    type(grid_observables), intent(inout) :: arr
+    !>density in input, distributed version. Not modified even if written as inout
+    real(dp), dimension(kernel%grid%m1,kernel%grid%m3*kernel%grid%n3p), intent(inout) :: rho_dist
+    real(dp), dimension(6), intent(out) :: strten !<stress tensor
+    logical, intent(in) :: use_input_guess
+    type(low_level_workarrays), intent(inout) :: w
+    real(dp), dimension(kernel%grid%md1, kernel%grid%md3, &
+                2*kernel%grid%md2/kernel%mpi_env%nproc), intent(inout) :: wzf
+    !local variables
+    integer, parameter :: NEVER_DONE=0,DONE=1
+    real(dp), parameter :: max_ratioex = 1.0e10_dp !< just to avoid crazy results
+    real(dp), parameter :: no_ig_minres=1.0d-2 !< just to neglect wrong inputguess
+    integer :: n1,n23,i1,i23,ip,i23s,iinit,i_stat
+    real(dp) :: rpoints,rhores2,beta,ratio,normr,normb,alpha,q,beta0,kappa
+    logical :: localPCG_GPU
+    type(PCG_GPU_workarrays) :: lPCG_GPU
+    !aliasings
+    call f_timing(TCAT_PSOLV_COMPUT,'ON')
+    rpoints=product(real(kernel%mesh%ndims,dp))
 
-  n23=kernel%grid%m3*kernel%grid%n3p
-  n1=kernel%grid%m1
+    n23=kernel%grid%m3*kernel%grid%n3p
+    n1=kernel%grid%m1
 
-  !now switch the treatment according to the method used
-  select case(trim(toa(kernel%method)))
-  case('VAC')
-     !initalise to zero the zf array
-     !call f_zero(wzf)
-     !core psolver routine
-     call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
-          kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
-          kernel%inplane_mpi,rho_dist,offset,strten,wzf,.false.)
-  case('PI')
+    !now switch the treatment according to the method used
+    select case(trim(toa(kernel%method)))
+    case('VAC')
+        !initalise to zero the zf array
+        !call f_zero(wzf)
+        !core psolver routine
+        call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+            kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+            kernel%inplane_mpi,rho_dist,offset,strten,wzf,.false.)
+    case('PI')
 
-     if (wrtmsg) &
-          call yaml_sequence_open('Embedded PSolver Polarization Iteration Method')
+        if (wrtmsg) &
+            call yaml_sequence_open('Embedded PSolver Polarization Iteration Method')
 
-     if (use_input_guess) then
-        !gathering the data to obtain the distribution array
-        !call PS_gather(kernel%w%pot,kernel) !not needed as in PI the W%pot array is global
-        call update_rhopol(kernel%mesh,arr%pot,diel%nord,1.0_dp,diel%eps,&
-             diel%dlogeps,w%PI%rho,rhores2)
-     end if
+        if (use_input_guess) then
+            !gathering the data to obtain the distribution array
+            !call PS_gather(kernel%w%pot,kernel) !not needed as in PI the W%pot array is global
+            call update_rhopol(kernel%mesh,arr%pot,diel%nord,1.0_dp,diel%eps,&
+                diel%dlogeps,w%PI%rho,rhores2)
+        end if
 
-     ip=0
-     iinit=NEVER_DONE
-     pi_loop: do while (ip <= kernel%max_iter)
-      ip=ip+1
-!     pi_loop: do ip=1,kernel%max_iter
-        !update the needed part of rhopot array
-        !irho=1
-        !i3s=kernel%grid%istart
-        i23s=kernel%grid%istart*kernel%grid%m3
+        ip=0
+        iinit=NEVER_DONE
+        pi_loop: do while (ip <= kernel%max_iter)
+            ip=ip+1
+    !       pi_loop: do ip=1,kernel%max_iter
+            !update the needed part of rhopot array
+            !irho=1
+            !i3s=kernel%grid%istart
+            i23s=kernel%grid%istart*kernel%grid%m3
+            do i23=1,n23
+                do i1=1,n1
+                    arr%pot(i1,i23+i23s)=& !this is full
+                    !rhopot(irho)=&
+                        diel%oneoeps(i1,i23)*rho_dist(i1,i23)+&
+                        w%PI%rho(i1,i23+i23s) !this is full
+                    arr%rho_pol(i1,i23)=arr%pot(i1,i23+i23s)-rho_dist(i1,i23)
+                    !irho=irho+1
+                end do
+            end do
+
+            !initalise to zero the zf array
+            !call f_zero(wzf)
+            call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+                kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+                kernel%inplane_mpi,arr%pot(1,i23s+1),&
+                offset,strten,wzf,.true.)
+            !gathering the data to obtain the distribution array
+            call PS_gather(arr%pot,kernel%grid,kernel%mpi_env)
+
+            !update rhopol and calculate residue
+            !reduction of the residue not necessary
+            call update_rhopol(kernel%mesh,arr%pot,diel%nord,kernel%PI_eta,diel%eps,&
+                diel%dlogeps,w%PI%rho,rhores2)
+
+            rhores2=sqrt(rhores2/rpoints)
+
+            if (wrtmsg) then
+                call yaml_newline()
+                call yaml_sequence(advance='no')
+                call EPS_iter_output(ip,0.0_dp,rhores2,0.0_dp,0.0_dp,0.0_dp)
+            end if
+
+            if (rhores2 < kernel%minres) exit pi_loop
+
+            if ((rhores2 > no_ig_minres).and.use_input_guess .and. iinit==NEVER_DONE) then
+                call f_zero(w%PI%rho)
+    !!$           i23s=grid%istart*grid%m3
+    !!$           do i23=1,n23
+    !!$              do i1=1,n1
+    !!$                 kernel%w%rho(i1,i23+i23s)=0.0_dp !this is full
+    !!$              end do
+    !!$           end do
+                if (kernel%mpi_env%iproc==0) &
+                    call yaml_warning("Input guess not used due to residual norm > "//trim(yaml_toa(no_ig_minres)))
+                iinit=DONE
+            end if
+        end do pi_loop
+        if (wrtmsg) call yaml_sequence_close()
+    case('PCG')
+        if (wrtmsg) then
+            call yaml_newline()
+            call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+        end if
+
+        normb=dot(n1*n23,w%PCG%res(1,1),1,w%PCG%res(1,1),1)
+        call PS_reduce(normb,kernel%mpi_env)
+        normb=sqrt(normb/rpoints)
+        normr=normb
+
+        iinit=1
+        if (use_input_guess) then
+            iinit=2
+
+            !$omp parallel do default(shared) private(i1,i23,q)
+            do i23=1,n23
+                do i1=1,n1
+                    q=arr%pot(i1,i23)*diel%corr(i1,i23)
+                    w%PCG%q(i1,i23)=arr%pot(i1,i23)
+                    w%PCG%z(i1,i23)=(w%PCG%res(i1,i23)-q)*&
+                                        diel%oneoeps(i1,i23)
+                end do
+            end do
+            !$omp end parallel do
+
+            call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+                kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+                kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
+
+            normr=0.0_dp
+            !$omp parallel do default(shared) private(i1,i23) &
+            !$omp reduction(+:normr)
+            do i23=1,n23
+                do i1=1,n1
+                    arr%pot(i1,i23)=w%PCG%z(i1,i23)*diel%oneoeps(i1,i23)
+                    w%PCG%z(i1,i23)=w%PCG%res(i1,i23)
+                    w%PCG%res(i1,i23)=(w%PCG%q(i1,i23) - arr%pot(i1,i23))*diel%corr(i1,i23)
+            !!$     if (kernel%w%res(i1,i23) /= 0.0_dp) then
+            !!$         print *,'facs',kernel%w%q(i1,i23)
+            !!$         print *,'facs2',kernel%w%pot(i1,i23)
+            !!$         print *,'facs3',kernel%w%corr(i1,i23)
+            !!$         print *,'here',kernel%w%res(i1,i23)
+            !!$         print *,'there',kernel%w%res(i1,i23)**2
+            !!$     end if
+                    w%PCG%q(i1,i23)=0.d0
+                    normr=normr+w%PCG%res(i1,i23)**2
+                end do
+            end do
+            !$omp end parallel do
+            !print *,'here',sum(kernel%w%res)
+            !normr=dot(n1*n23,kernel%w%res(1,1),1,kernel%w%res(1,1),1)
+            call PS_reduce(normr,kernel%mpi_env)
+            normr=sqrt(normr/rpoints)
+            ratio=normr/normb
+
+            if (wrtmsg) then
+                call yaml_newline()
+                call yaml_sequence(advance='no')
+                call EPS_iter_output(1,0.0_dp,normr,0.0_dp,0.0_dp,0.0_dp)
+            end if
+
+            if (normr < kernel%minres) iinit=kernel%max_iter+10
+
+            if (normr > no_ig_minres ) then
+
+                !wipe out the IG information as it turned out to be useless
+                !$omp parallel do default(shared) private(i1,i23)
+                do i23=1,n23
+                    do i1=1,n1
+                        w%PCG%res(i1,i23)=w%PCG%z(i1,i23)
+                        arr%pot(i1,i23)=0.d0
+                    end do
+                end do
+                !$omp end parallel do
+
+                iinit=1
+                !call yaml_warning('Input guess not used due to residual norm > 1')
+                if (kernel%mpi_env%iproc==0) &
+                    call yaml_warning("Input guess not used due to residual norm > "//trim(yaml_toa(no_ig_minres) ))
+            end if
+
+        end if
+
+        beta=1.d0
+        ratio=1.d0
+
+        !$omp parallel do default(shared) private(i1,i23)
         do i23=1,n23
-           do i1=1,n1
-              arr%pot(i1,i23+i23s)=& !this is full
-              !rhopot(irho)=&
-                   diel%oneoeps(i1,i23)*rho_dist(i1,i23)+&
-                   w%PI%rho(i1,i23+i23s) !this is full
-              arr%rho_pol(i1,i23)=arr%pot(i1,i23+i23s)-rho_dist(i1,i23)
-              !irho=irho+1
-           end do
+            do i1=1,n1
+                w%PCG%z(i1,i23)=w%PCG%res(i1,i23)*diel%oneoeps(i1,i23)
+            end do
         end do
+        !$omp end parallel do
 
-        !initalise to zero the zf array
-        !call f_zero(wzf)
-        call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
-             kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
-             kernel%inplane_mpi,arr%pot(1,i23s+1),&
-             offset,strten,wzf,.true.)
-        !gathering the data to obtain the distribution array
-        call PS_gather(arr%pot,kernel%grid,kernel%mpi_env)
+        lPCG_GPU = kernel%PCG_GPU !Why copy?
+        localPCG_GPU = lPCG_GPU%used .and. .not. allocated_PCG_GPU(lPCG_GPU)
+        if (localPCG_GPU) then
+            call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, kernel%igpu, i_stat)
+            if (i_stat /= 0) print *,'error cudamalloc',i_stat
+        end if
+        call init_PCG_GPU_workarrays(lPCG_GPU, diel, kernel%igpu, w%PCG%res)
 
-        !update rhopol and calculate residue
-        !reduction of the residue not necessary
-        call update_rhopol(kernel%mesh,arr%pot,diel%nord,kernel%PI_eta,diel%eps,&
-             diel%dlogeps,w%PI%rho,rhores2)
+        PCG_loop: do ip=iinit,kernel%max_iter
 
-        rhores2=sqrt(rhores2/rpoints)
+            !initalise to zero the zf array
+            !call f_zero(wzf)
+            !  Apply the Preconditioner
+            call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+                kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
+                kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 
-        if (wrtmsg) then
-           call yaml_newline()
-           call yaml_sequence(advance='no')
-           call EPS_iter_output(ip,0.0_dp,rhores2,0.0_dp,0.0_dp,0.0_dp)
+            beta0 = beta
+            beta = dielectric_PCG_reduce_beta(diel, w%PCG, lPCG_GPU)
+            call PS_reduce(beta, kernel%mpi_env)
+            kappa = dielectric_PCG_reduce_kappa(diel, w%PCG, lPCG_GPU, beta, beta0)
+            call PS_reduce(kappa, kernel%mpi_env)
+            alpha = beta / kappa
+            normr = dielectric_PCG_reduce_norm(diel, arr%pot, w%PCG, lPCG_GPU, alpha)
+            call PS_reduce(normr, kernel%mpi_env)
+
+            normr=sqrt(normr/rpoints)
+
+            ratio=normr/normb
+            if (wrtmsg) then
+                call yaml_newline()
+                call yaml_sequence(advance='no')
+                !call EPS_iter_output(ip,normb,normr,ratio,alpha,beta)
+                call EPS_iter_output(ip,0.0_dp,normr,0.0_dp,0.0_dp,0.0_dp)
+            end if
+            if (normr < kernel%minres .or. normr > max_ratioex) exit PCG_loop
+        end do PCG_loop
+
+        if (localPCG_GPU) then
+            call free_PCG_GPU_workarrays(kernel%igpu, lPCG_GPU)
         end if
 
-        if (rhores2 < kernel%minres) exit pi_loop
-
-        if ((rhores2 > no_ig_minres).and.use_input_guess .and. iinit==NEVER_DONE) then
-           call f_zero(w%PI%rho)
-!!$           i23s=grid%istart*grid%m3
-!!$           do i23=1,n23
-!!$              do i1=1,n1
-!!$                 kernel%w%rho(i1,i23+i23s)=0.0_dp !this is full
-!!$              end do
-!!$           end do
-           if (kernel%mpi_env%iproc==0) &
-                call yaml_warning("Input guess not used due to residual norm > "//trim(yaml_toa(no_ig_minres)))
-           iinit=DONE
-        end if
-     end do pi_loop
-     if (wrtmsg) call yaml_sequence_close()
-  case('PCG')
-     if (wrtmsg) then
-        call yaml_newline()
-        call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
-     end if
-
-     normb=dot(n1*n23,w%PCG%res(1,1),1,w%PCG%res(1,1),1)
-     call PS_reduce(normb,kernel%mpi_env)
-     normb=sqrt(normb/rpoints)
-     normr=normb
-
-     iinit=1
-     if (use_input_guess) then
-      iinit=2
-
-      !$omp parallel do default(shared) private(i1,i23,q)
-      do i23=1,n23
-         do i1=1,n1
-            q=arr%pot(i1,i23)*diel%corr(i1,i23)
-            w%PCG%q(i1,i23)=arr%pot(i1,i23)
-            w%PCG%z(i1,i23)=(w%PCG%res(i1,i23)-q)*&
-                                 diel%oneoeps(i1,i23)
-         end do
-      end do
-      !$omp end parallel do
-
-      call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
-           kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
-           kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
-
-      normr=0.0_dp
-      !$omp parallel do default(shared) private(i1,i23) &
-      !$omp reduction(+:normr)
-      do i23=1,n23
-         do i1=1,n1
-            arr%pot(i1,i23)=w%PCG%z(i1,i23)*diel%oneoeps(i1,i23)
-            w%PCG%z(i1,i23)=w%PCG%res(i1,i23)
-            w%PCG%res(i1,i23)=(w%PCG%q(i1,i23) - arr%pot(i1,i23))*diel%corr(i1,i23)
-!!$            if (kernel%w%res(i1,i23) /= 0.0_dp) then
-!!$               print *,'facs',kernel%w%q(i1,i23)
-!!$               print *,'facs2',kernel%w%pot(i1,i23)
-!!$               print *,'facs3',kernel%w%corr(i1,i23)
-!!$               print *,'here',kernel%w%res(i1,i23)
-!!$               print *,'there',kernel%w%res(i1,i23)**2
-!!$            end if
-            w%PCG%q(i1,i23)=0.d0
-            normr=normr+w%PCG%res(i1,i23)**2
-         end do
-      end do
-      !$omp end parallel do
-      !print *,'here',sum(kernel%w%res)
-      !normr=dot(n1*n23,kernel%w%res(1,1),1,kernel%w%res(1,1),1)
-      call PS_reduce(normr,kernel%mpi_env)
-      normr=sqrt(normr/rpoints)
-      ratio=normr/normb
-
-      if (wrtmsg) then
-       call yaml_newline()
-       call yaml_sequence(advance='no')
-       call EPS_iter_output(1,0.0_dp,normr,0.0_dp,0.0_dp,0.0_dp)
-      end if
-      if (normr < kernel%minres) iinit=kernel%max_iter+10
-
-      if (normr > no_ig_minres ) then
-
-       !wipe out the IG information as it turned out to be useless
-       !$omp parallel do default(shared) private(i1,i23)
-       do i23=1,n23
-          do i1=1,n1
-             w%PCG%res(i1,i23)=w%PCG%z(i1,i23)
-             arr%pot(i1,i23)=0.d0
-          end do
-       end do
-       !$omp end parallel do
-
-       iinit=1
-       !call yaml_warning('Input guess not used due to residual norm > 1')
-       if (kernel%mpi_env%iproc==0) &
-            call yaml_warning("Input guess not used due to residual norm > "//trim(yaml_toa(no_ig_minres) ))
-      end if
-
-     end if
-
-     beta=1.d0
-     ratio=1.d0
-
-     !$omp parallel do default(shared) private(i1,i23)
-     do i23=1,n23
-        do i1=1,n1
-           w%PCG%z(i1,i23)=w%PCG%res(i1,i23)*diel%oneoeps(i1,i23)
-        end do
-     end do
-     !$omp end parallel do
-
-     lPCG_GPU = kernel%PCG_GPU !Why copy?
-     localPCG_GPU = lPCG_GPU%used .and. .not. allocated_PCG_GPU(lPCG_GPU)
-     if (localPCG_GPU) then
-        call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, kernel%igpu, i_stat)
-        if (i_stat /= 0) print *,'error cudamalloc',i_stat
-     end if
-     call init_PCG_GPU_workarrays(lPCG_GPU, diel, kernel%igpu, w%PCG%res)
-
-     PCG_loop: do ip=iinit,kernel%max_iter
-
-        !initalise to zero the zf array
-        !call f_zero(wzf)
-        !  Apply the Preconditioner
-        call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
-             kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
-             kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
-
-        beta0 = beta
-        beta = dielectric_PCG_reduce_beta(diel, w%PCG, lPCG_GPU)
-        call PS_reduce(beta, kernel%mpi_env)
-        kappa = dielectric_PCG_reduce_kappa(diel, w%PCG, lPCG_GPU, beta, beta0)
-        call PS_reduce(kappa, kernel%mpi_env)
-        alpha = beta / kappa
-        normr = dielectric_PCG_reduce_norm(diel, arr%pot, w%PCG, lPCG_GPU, alpha)
-        call PS_reduce(normr, kernel%mpi_env)
-
-        normr=sqrt(normr/rpoints)
-
-        ratio=normr/normb
-        if (wrtmsg) then
-           call yaml_newline()
-           call yaml_sequence(advance='no')
-           !call EPS_iter_output(ip,normb,normr,ratio,alpha,beta)
-           call EPS_iter_output(ip,0.0_dp,normr,0.0_dp,0.0_dp,0.0_dp)
-        end if
-        if (normr < kernel%minres .or. normr > max_ratioex) exit PCG_loop
-     end do PCG_loop
-
-     if (localPCG_GPU) then
-        call free_PCG_GPU_workarrays(lPCG_GPU)
-     end if
-
-     if (wrtmsg) call yaml_sequence_close()
-  end select
-  call f_timing(TCAT_PSOLV_COMPUT,'OF')
+        if (wrtmsg) call yaml_sequence_close()
+    end select
+    call f_timing(TCAT_PSOLV_COMPUT,'OF')
 end subroutine Parallel_GPS
 
 subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
