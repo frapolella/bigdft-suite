@@ -220,9 +220,9 @@ subroutine pkernel_free(kernel)
   if(kernel%keepzf == 1) call free_PS_workarrays(kernel%w)
   !free GPU data
   call free_PCG_GPU_workarrays(kernel%igpu, kernel%PCG_GPU)
-  if (kernel%igpu == 1) then
+  if (kernel%igpu > 0) then
      if (kernel%mpi_env%iproc == 0) then
-        call free_GPU_workarrays(kernel%GPU)
+        call free_GPU_workarrays(kernel%igpu, kernel%GPU)
      endif
   end if
   call release_mpi_environment(kernel%inplane_mpi)

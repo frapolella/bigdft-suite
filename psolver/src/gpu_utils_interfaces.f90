@@ -26,6 +26,8 @@ module gpu_utils_interfaces
     public :: gpu_3d_psolver_plangeneral_interface, gpu_3d_psolver_general_interface
     public :: gpucreatestream_interface, gpudestroystream_interface
     public :: gpucreateblashandle_interface, gpudestroyblashandle_interface
+    public :: synchronize_interface
+    public :: destroyfftplan_interface
 
 
     !> generic function for 1d and 2d arrays. Fine since we only move the pointer through
@@ -365,5 +367,24 @@ contains
             call f_err_throw('synchronize_interface called with invalid value of igpu')
         end if
     end subroutine synchronize_interface
+
+
+    !> interface to destroy fft plans
+    subroutine destroyfftplan_interface(igpu, plan)
+        implicit none
+        integer, intent(in) :: igpu
+        integer, intent(inout) :: plan
+
+
+        if (igpu == 1) then !cuda case
+            call cufftdestroy(plan)
+        else if (igpu == 2) then !omp case
+            print *, "*Calling destroyfftplan_interface"
+        else
+            call f_err_throw('destroyfftplan_interface called with invalid value of igpu')
+        end if
+    end subroutine destroyfftplan_interface
+
+
 
 end module gpu_utils_interfaces

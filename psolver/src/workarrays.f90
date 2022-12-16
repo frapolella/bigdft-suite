@@ -916,34 +916,55 @@ contains
         w%plan = (/ 0, 0, 0, 0, 0 /)
     end subroutine nullify_GPU_workarrays
 
-    subroutine free_GPU_workarrays(w)
+    subroutine free_GPU_workarrays(igpu, w)
         use dictionaries
         use dynamic_memory
         implicit none
+        integer, intent(in) :: igpu
         type(GPU_workarrays), intent(inout) :: w
-        integer :: i_stat
 
-        call cudadestroystream(i_stat)
-        if (i_stat /= 0) call f_err_throw('error freeing stream ')
-        call cudadestroycublashandle()
+        call gpudestroystream_interface(igpu)
+        call gpudestroyblashandle_interface(igpu)
         
-        call cudafree(w%k)
-        call cudafree(w%ehart)
-        call cudafree(w%eexctX)
-        call cudafree(w%reduc)
+        call gpufree_interface(igpu, w%k)
+        call gpufree_interface(igpu, w%ehart)
+        call gpufree_interface(igpu, w%eexctX)
+        call gpufree_interface(igpu, w%reduc)
 
-        call cudafree(w%work1)
-        call cudafree(w%work2)
-        call cudafree(w%rho)
-        call cudafree(w%pot_ion)
+        call gpufree_interface(igpu, w%work1)
+        call gpufree_interface(igpu, w%work2)
+        call gpufree_interface(igpu, w%rho)
+        call gpufree_interface(igpu, w%pot_ion)
 
         call f_free_ptr(w%rhocounts)
         call f_free_ptr(w%rhodispls)
 
-        if (w%plan(1) /= 0) call cufftDestroy(w%plan(1))
-        if (w%plan(2) /= 0) call cufftDestroy(w%plan(2))
-        if (w%plan(3) /= 0) call cufftDestroy(w%plan(3))
-        if (w%plan(4) /= 0) call cufftDestroy(w%plan(4))
+        if (w%plan(1) /= 0) call destroyfftplan_interface(igpu, w%plan(1))
+        if (w%plan(2) /= 0) call destroyfftplan_interface(igpu, w%plan(2))
+        if (w%plan(3) /= 0) call destroyfftplan_interface(igpu, w%plan(3))
+        if (w%plan(4) /= 0) call destroyfftplan_interface(igpu, w%plan(4))
+
+        ! call cudadestroystream(i_stat)
+        ! if (i_stat /= 0) call f_err_throw('error freeing stream ')
+        ! call cudadestroycublashandle()
+        
+        ! call cudafree(w%k)
+        ! call cudafree(w%ehart)
+        ! call cudafree(w%eexctX)
+        ! call cudafree(w%reduc)
+
+        ! call cudafree(w%work1)
+        ! call cudafree(w%work2)
+        ! call cudafree(w%rho)
+        ! call cudafree(w%pot_ion)
+
+        ! call f_free_ptr(w%rhocounts)
+        ! call f_free_ptr(w%rhodispls)
+
+        ! if (w%plan(1) /= 0) call cufftDestroy(w%plan(1))
+        ! if (w%plan(2) /= 0) call cufftDestroy(w%plan(2))
+        ! if (w%plan(3) /= 0) call cufftDestroy(w%plan(3))
+        ! if (w%plan(4) /= 0) call cufftDestroy(w%plan(4))
     end subroutine free_GPU_workarrays
 
     subroutine alloc_inner_GPU_workarrays(w, nsize2, nsize3, igpu, i_stat)
