@@ -21,6 +21,7 @@ module gpu_utils_interfaces
 
     public :: reset_gpu_data_interface, get_gpu_data_interface
     public :: pad_data_interface, unpad_data_interface
+    public :: gpumalloc_interface, gpufree_interface
 
 
     !> generic function for 1d and 2d arrays. Fine since we only move the pointer through
@@ -35,15 +36,17 @@ module gpu_utils_interfaces
 
 contains
 
-    subroutine reset_gpu_data_interface_1d(igpu, nelems, h_data, d_data)
+    subroutine reset_gpu_data_interface_1d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
+        logical, intent(in) :: sync
         real(f_double), dimension(:), intent(in) :: h_data
         integer(f_address), intent(in) :: d_data
 
 
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
+            if (sync) call synchronize()
         else if (igpu == 2) then 
             print *, "*Calling reset_gpu_data_interface"
         else
@@ -52,15 +55,17 @@ contains
 
     end subroutine reset_gpu_data_interface_1d
 
-    subroutine reset_gpu_data_interface_2d(igpu, nelems, h_data, d_data)
+    subroutine reset_gpu_data_interface_2d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
+        logical, intent(in) :: sync
         real(f_double), dimension(:, :), intent(in) :: h_data
         integer(f_address), intent(in) :: d_data
 
 
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
+            if (sync) call synchronize()
         else if (igpu == 2) then 
             print *, "*Calling reset_gpu_data_interface"
         else
@@ -71,14 +76,16 @@ contains
 
 
 
-    subroutine pad_data_interface(igpu, h_data, d_data, m1, m2, m3, md1, md2, md3)
+    subroutine pad_data_interface(igpu, sync, h_data, d_data, m1, m2, m3, md1, md2, md3)
         implicit none
         integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
+        logical, intent(in) :: sync
         integer(f_address), intent(in) :: h_data, d_data
 
 
         if (igpu == 1) then !cuda case
             call pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3)
+            if (sync) call synchronize()
         else if (igpu == 2) then !omp offload case
             print *, "*Calling pad_data_interface"
         else
@@ -90,18 +97,19 @@ contains
 
 
 
-    subroutine unpad_data_interface(igpu, d_data1, d_data2, m1, m2, m3, md1, md2, md3)
+    subroutine unpad_data_interface(igpu, sync, d_data1, d_data2, m1, m2, m3, md1, md2, md3)
         implicit none
         integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
+        logical, intent(in) :: sync
         integer(f_address), intent(in) :: d_data1, d_data2
 
 
         if (igpu == 1) then !cuda case
             call unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3)
+            if (sync) call synchronize()
         else if (igpu == 2) then !omp offload case
             print *, "*Calling unpad_data_interface"
         else
-            print *, "*unpad_data_interface called with invalid value of igpu"
             call f_err_throw('unpad_data_interface called with invalid value of igpu')
         end if
 
@@ -109,9 +117,10 @@ contains
 
 
 
-    subroutine get_gpu_data_interface_1d(igpu, nelems, h_data, d_data)
+    subroutine get_gpu_data_interface_1d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
+        logical, intent(in) :: sync
         real(f_double), dimension(:), intent(inout) :: h_data
         integer(f_address), intent(in) :: d_data
 
@@ -122,6 +131,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
+            if (sync) call synchronize()
         else if (igpu == 2) then !omp offload case
             print *, "*Calling get_gpu_data_interface"
         else
@@ -131,9 +141,10 @@ contains
     end subroutine get_gpu_data_interface_1d
 
 
-    subroutine get_gpu_data_interface_2d(igpu, nelems, h_data, d_data)
+    subroutine get_gpu_data_interface_2d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
+        logical, intent(in) :: sync
         real(f_double), dimension(:, :), intent(inout) :: h_data
         integer(f_address), intent(in) :: d_data
 
@@ -144,13 +155,50 @@ contains
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
+            if (sync) call synchronize()
         else if (igpu == 2) then !omp offload case
             print *, "*Calling get_gpu_data_interface"
         else
-            print *, "get_gpu_data_interface called with invalid value of igpu"
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
         end if
 
     end subroutine get_gpu_data_interface_2d
+
+
+    subroutine gpumalloc_interface(igpu, nelems, d_data)
+        implicit none
+        integer, intent(in) :: igpu, nelems
+        integer(f_address), intent(in) :: d_data
+        integer :: i_stat
+
+
+        if (igpu == 1) then !cuda case
+            call cudamalloc(nelems, d_data, i_stat)
+        else if (igpu == 2) then !then omp case
+            print *, "*Calling gpumalloc_interface"
+        else
+            call f_err_throw('gpumalloc_interface called with invalid value of igpu')
+        end if
+
+        if (i_stat /= 0) call f_err_throw('Error in gpumalloc_interface')
+
+    end subroutine gpumalloc_interface
+
+
+    subroutine gpufree_interface(igpu, d_data)
+        implicit none
+        integer, intent(in) :: igpu
+        integer(f_address), intent(in) :: d_data
+
+
+        if (igpu == 1) then !cuda case
+            call cudafree(d_data)
+        else if (igpu == 2) then !then omp case
+            print *, "*Calling gpumalloc_interface"
+        else
+            call f_err_throw('gpumalloc_interface called with invalid value of igpu')
+        end if
+
+    end subroutine gpufree_interface
 
 end module gpu_utils_interfaces
