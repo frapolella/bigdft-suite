@@ -22,6 +22,7 @@ module gpu_utils_interfaces
     public :: reset_gpu_data_interface, get_gpu_data_interface
     public :: pad_data_interface, unpad_data_interface
     public :: gpumalloc_interface, gpufree_interface
+    public :: finalize_reduction_kernel_interface
 
 
     !> generic function for 1d and 2d arrays. Fine since we only move the pointer through
@@ -34,8 +35,11 @@ module gpu_utils_interfaces
         module procedure get_gpu_data_interface_1d, get_gpu_data_interface_2d
     end interface get_gpu_data_interface
 
+
 contains
 
+
+    !> GPU interface to the reset_gpu_data function specialized for 1d host arrays
     subroutine reset_gpu_data_interface_1d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
@@ -52,9 +56,10 @@ contains
         else
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
         end if
-
     end subroutine reset_gpu_data_interface_1d
 
+
+    !> GPU interface to the reset_gpu_data function specialized for 2d host arrays
     subroutine reset_gpu_data_interface_2d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
@@ -74,8 +79,7 @@ contains
     end subroutine reset_gpu_data_interface_2d
 
 
-
-
+    !> GPU interface to the pad_data function
     subroutine pad_data_interface(igpu, sync, h_data, d_data, m1, m2, m3, md1, md2, md3)
         implicit none
         integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
@@ -91,12 +95,10 @@ contains
         else
             call f_err_throw('pad_data_interface called with invalid value of igpu')
         end if
-
     end subroutine pad_data_interface
 
 
-
-
+    !> GPU interface to the unpad_data function
     subroutine unpad_data_interface(igpu, sync, d_data1, d_data2, m1, m2, m3, md1, md2, md3)
         implicit none
         integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
@@ -112,11 +114,10 @@ contains
         else
             call f_err_throw('unpad_data_interface called with invalid value of igpu')
         end if
-
     end subroutine unpad_data_interface
 
 
-
+    !> GPU interface to the get_gpu_data function specialized for 1d host arrays
     subroutine get_gpu_data_interface_1d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
@@ -124,10 +125,6 @@ contains
         real(f_double), dimension(:), intent(inout) :: h_data
         integer(f_address), intent(in) :: d_data
 
-        if (size(h_data) /= nelems) then
-            print *, "Size mismatch in get_gpu_data_interface_2d"
-        end if
-
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
@@ -137,10 +134,10 @@ contains
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
         end if
-
     end subroutine get_gpu_data_interface_1d
 
 
+    !> GPU interface to the get_gpu_data function specialized for 2d host arrays
     subroutine get_gpu_data_interface_2d(igpu, sync, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
@@ -148,10 +145,6 @@ contains
         real(f_double), dimension(:, :), intent(inout) :: h_data
         integer(f_address), intent(in) :: d_data
 
-        if (size(h_data) /= nelems) then
-            print *, "Size mismatch in get_gpu_data_interface_2d"
-        end if
-
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
@@ -161,10 +154,10 @@ contains
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
         end if
-
     end subroutine get_gpu_data_interface_2d
 
 
+    !> GPU interface to the cudamalloc function
     subroutine gpumalloc_interface(igpu, nelems, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
@@ -181,10 +174,10 @@ contains
         end if
 
         if (i_stat /= 0) call f_err_throw('Error in gpumalloc_interface')
-
     end subroutine gpumalloc_interface
 
 
+    !> GPU interface to the cudafree function
     subroutine gpufree_interface(igpu, d_data)
         implicit none
         integer, intent(in) :: igpu
@@ -198,7 +191,26 @@ contains
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
         end if
-
     end subroutine gpufree_interface
+
+
+    !> GPU interface to the finalize_reduction_kernel function
+    subroutine finalize_reduction_kernel_interface(igpu,sumpion,n1,n23,m1,m23,&
+            zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result,result,retrieve)
+        implicit none
+        integer, intent(in) :: igpu,n1,n23,m1,m23,retrieve
+        logical, intent(in) :: sumpion
+        integer(f_address), intent(in) :: zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result
+        real(f_double), intent(inout) :: result
+
+        if (igpu == 1) then !cuda case
+            call finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
+                pot_ion_GPU,d_odata,oncard_result,result,retrieve)
+        else if (igpu == 2) then !then omp case
+            print *, "*Calling finalize_reduction_kernel_interface"
+        else
+            call f_err_throw('finalize_reduction_kernel_interface called with invalid value of igpu')
+        end if
+    end subroutine finalize_reduction_kernel_interface
 
 end module gpu_utils_interfaces

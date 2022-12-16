@@ -229,15 +229,20 @@ subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p
 
 
         if(wGPU%stay_on_gpu /= 1) then
-            call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, wGPU%work2,&
-                    wGPU%rho, wGPU%pot_ion, wGPU%reduc, wGPU%ehart,1)
+            call finalize_reduction_kernel_interface(igpu,sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
+                    wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,eh,1) !there may be a sync necessary again
+            !call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, wGPU%work2,&
+            !        wGPU%rho, wGPU%pot_ion,wGPU%reduc,wGPU%ehart,1) !there may be a sync necessary again
             call get_gpu_data_interface(igpu, .true., m1*m2*m3p,pot,wGPU%rho)
             !call get_gpu_data(m1*m2*m3p,pot,wGPU%rho)
             !call synchronize()
         else
         !delay results retrieval to after communications have been finished
-            call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, wGPU%work2, &
-                    wGPU%rho, wGPU%pot_ion, wGPU%reduc, wGPU%ehart,0)
+            call finalize_reduction_kernel_interface(igpu,sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
+                    wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,eh,0)
+            !call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
+            !        wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,0)
+            
         end if
 
     else !CPU case
