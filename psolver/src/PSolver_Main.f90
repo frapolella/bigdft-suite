@@ -70,7 +70,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   !local variables
   real(dp), parameter :: max_ratioex_PB = 1.0d2
   logical :: sum_pi,sum_ri,build_c,is_vextra,plot_cavity,wrtmsg
-  logical :: cudasolver,poisson_boltzmann,calc_nabla2pot,needmem
+  logical :: poisson_boltzmann,calc_nabla2pot,needmem
   integer :: i3start,n1,n23,i3s,i23s,i23sd2,i3sd2,i_PB,i3s_pot_pb
   real(dp) :: e_static,norm_nonvac,ehartreeLOC,res_PB
   type(PSolver_energies) :: energs
@@ -144,7 +144,10 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   calc_nabla2pot=build_c .or. kernel%opt%final_call
   is_vextra=sum_pi .or. build_c
   plot_cavity=kernel%opt%cavity_info .and. (kernel%method /= PS_VAC_ENUM)
-  cudasolver= (kernel%igpu==1 .and. .not. kernel%opt%calculate_strten)
+!   if (.not. (kernel%igpu>0 .and. .not. kernel%opt%calculate_strten)) then
+!     kernel%igpu = 0
+!   end if
+  !cudasolver= (kernel%igpu==1 .and. .not. kernel%opt%calculate_strten)
 
   !check of the input variables, if needed
 !!$  if (kernel%method /= PS_VAC_ENUM .and. .not. present(rho_ion)) then
@@ -172,7 +175,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
      end select
      call yaml_map('Box',kernel%mesh%ndims,fmt='(i5)')
      call yaml_map('MPI tasks',kernel%mpi_env%nproc,fmt='(i5)')
-     if (cudasolver) call yaml_map('GPU acceleration',.true.)
+     if (kernel%igpu > 0) call yaml_map('GPU acceleration',.true.)
   end if
 
   !in the case of SC cavity, gather the full density and determine the depsdrho
@@ -210,7 +213,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   e_static=0.0_dp
   if (sum_ri) then
      if (sum_pi) then
-        call finalize_hartree_results(.true.,cudasolver,kernel%GPU,&
+        call finalize_hartree_results(.true.,kernel%igpu,kernel%GPU,&
              kernel%method /= PS_VAC_ENUM,&
              rho_ion,&
              kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
@@ -276,7 +279,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
            call yaml_mapping_open()
         end if
         call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
-             cudasolver,kernel%opt%potential_integral,energs%strten,&
+             kernel%opt%potential_integral,energs%strten,&
              wrtmsg,rho_pb,kernel%opt%use_input_guess,w,wzf)
 
         call PB_iteration(n1,n23,i3s_pot_pb,kernel%PB_eta,kernel%cavity,rhov(1,1,i3s),kernel%arr%pot,kernel%diel%eps,&
@@ -296,7 +299,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   else
      !call the Generalized Poisson Solver
      call Parallel_GPS(kernel,kernel%diel,kernel%arr, &
-          cudasolver,kernel%opt%potential_integral,energs%strten,&
+          kernel%opt%potential_integral,energs%strten,&
           wrtmsg,rhov(1,1,i3s),kernel%opt%use_input_guess,w,wzf)
   end if
   call free_low_level_workarrays(w)
@@ -346,7 +349,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
   ehartreeLOC=0.0_gp
   select case(trim(toa(kernel%method)))
   case('VAC')
-     call finalize_hartree_results(present(pot_ion),cudasolver,kernel%GPU,&
+     call finalize_hartree_results(present(pot_ion),kernel%igpu,kernel%GPU,&
           .false.,pot_ion_eff,&
           kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
           kernel%grid%md1,kernel%grid%md3,2*(kernel%grid%md2/kernel%mpi_env%nproc),&
@@ -363,7 +366,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
 !!$     !here the harteee energy can be calculated and the ionic potential
 !!$       !added
-!!$       call finalize_hartree_results(is_vextra,cudasolver,kernel,&
+!!$       call finalize_hartree_results(is_vextra,kernel%igpu,kernel,&
 !!$          vextra_eff,&
 !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
 !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
@@ -387,7 +390,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
 !!$     !here the harteee energy can be calculated and the ionic potential
 !!$     !added
-!!$     call finalize_hartree_results(is_vextra,cudasolver,kernel,&
+!!$     call finalize_hartree_results(is_vextra,kernel%igpu,kernel,&
 !!$          vextra_eff,&
 !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
 !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
@@ -405,7 +408,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
              sum_pi,pot_ion_eff,vextra_eff)
      end if
 
-     call finalize_hartree_results(is_vextra,cudasolver,kernel%GPU,&
+     call finalize_hartree_results(is_vextra,kernel%igpu,kernel%GPU,&
           .true., vextra_eff,&
           kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
           kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
@@ -496,7 +499,7 @@ end subroutine Electrostatic_Solver
 !!should not allocate memory as the memory handling is supposed to be done
 !!outside. the only exception for the moment is represented by
 !! apply_kernel as the inner poisson solver still allocates heap memory.
-subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist,use_input_guess,w,wzf)
+subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_guess,w,wzf)
   use FDder!, only: update_rhopol
   use f_enums
   use workarrays
@@ -508,7 +511,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
   use PSbox
   use f_utils
   implicit none
-  logical, intent(in) :: cudasolver,wrtmsg
+  logical, intent(in) :: wrtmsg
   real(dp), intent(in) :: offset
   type(coulomb_operator), intent(in) :: kernel
   type(dielectric_arrays), intent(in) :: diel
@@ -541,7 +544,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
      !initalise to zero the zf array
      !call f_zero(wzf)
      !core psolver routine
-     call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+     call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
           kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
           kernel%inplane_mpi,rho_dist,offset,strten,wzf,.false.)
   case('PI')
@@ -578,7 +581,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
 
         !initalise to zero the zf array
         !call f_zero(wzf)
-        call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+        call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
              kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
              kernel%inplane_mpi,arr%pot(1,i23s+1),&
              offset,strten,wzf,.true.)
@@ -640,7 +643,7 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
       end do
       !$omp end parallel do
 
-      call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+      call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
            kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
            kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 
@@ -708,20 +711,20 @@ subroutine Parallel_GPS(kernel,diel,arr,cudasolver,offset,strten,wrtmsg,rho_dist
      end do
      !$omp end parallel do
 
-     lPCG_GPU = kernel%PCG_GPU
+     lPCG_GPU = kernel%PCG_GPU !Why copy?
      localPCG_GPU = lPCG_GPU%used .and. .not. allocated_PCG_GPU(lPCG_GPU)
      if (localPCG_GPU) then
         call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, kernel%igpu, i_stat)
         if (i_stat /= 0) print *,'error cudamalloc',i_stat
      end if
-     call init_PCG_GPU_workarrays(lPCG_GPU, diel, w%PCG%res)
+     call init_PCG_GPU_workarrays(lPCG_GPU, diel, kernel%igpu, w%PCG%res)
 
      PCG_loop: do ip=iinit,kernel%max_iter
 
         !initalise to zero the zf array
         !call f_zero(wzf)
         !  Apply the Preconditioner
-        call apply_kernel(cudasolver,kernel%mesh,kernel%grid,&
+        call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
              kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
              kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 

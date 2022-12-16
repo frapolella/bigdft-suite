@@ -760,8 +760,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
         !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
         if (kernel%opt%keepGPUmemory) then
           size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
-          call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, i_stat)
-          if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
+          call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, kernel%igpu, i_stat)
+          !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
         end if
 
         call reset_gpu_data(sizek,pkernel2,kernel%GPU%k)

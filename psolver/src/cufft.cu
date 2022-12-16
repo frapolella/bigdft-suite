@@ -165,19 +165,19 @@ if(status != cudaSuccess){fprintf(stderr, "%s\n", cudaGetErrorString(status));}
 // set device memory
 extern "C" void FC_FUNC_(pad_data, PAD_DATA)(Real** h_data, Real **d_data, int* m1, int* m2, int*m3, int* md1, int*md2, int* md3){
 
-cudaMemsetAsync(*d_data, 0, *md1**md2**md3*sizeof(Real),stream1);
-cudaMemcpy3DParms cpyParms = {0};
+    cudaMemsetAsync(*d_data, 0, *md1**md2**md3*sizeof(Real),stream1);
+    cudaMemcpy3DParms cpyParms = {0};
 
-cpyParms.srcPtr = make_cudaPitchedPtr(*h_data, ((size_t)*m1)*sizeof(Real), ((size_t)*m2), ((size_t)*m3));
+    cpyParms.srcPtr = make_cudaPitchedPtr(*h_data, ((size_t)*m1)*sizeof(Real), ((size_t)*m2), ((size_t)*m3));
 
-cpyParms.dstPtr = make_cudaPitchedPtr(*d_data, ((size_t)*md1)*sizeof(Real), ((size_t)*md2), ((size_t)*md3));
+    cpyParms.dstPtr = make_cudaPitchedPtr(*d_data, ((size_t)*md1)*sizeof(Real), ((size_t)*md2), ((size_t)*md3));
 
-cpyParms.extent = make_cudaExtent( ((size_t)*m1)*sizeof(Real),  ((size_t)*m3),  ((size_t)*m2));;
-cpyParms.kind = cudaMemcpyDeviceToDevice;
+    cpyParms.extent = make_cudaExtent( ((size_t)*m1)*sizeof(Real),  ((size_t)*m3),  ((size_t)*m2));;
+    cpyParms.kind = cudaMemcpyDeviceToDevice;
 
-cudaError_t status = cudaMemcpy3DAsync(&cpyParms,stream1);
+    cudaError_t status = cudaMemcpy3DAsync(&cpyParms,stream1);
 
-if(status != cudaSuccess){fprintf(stderr, "%s\n", cudaGetErrorString(status));}
+    if(status != cudaSuccess){fprintf(stderr, "%s\n", cudaGetErrorString(status));}
 
 }
 
@@ -185,18 +185,20 @@ if(status != cudaSuccess){fprintf(stderr, "%s\n", cudaGetErrorString(status));}
 // set device memory
 extern "C" void FC_FUNC_(unpad_data, UNPAD_DATA)(Real** h_data, Real **d_data, int* m1, int* m2, int*m3, int* md1, int*md2, int* md3){
 
-cudaMemcpy3DParms cpyParms = {0};
+    cudaMemcpy3DParms cpyParms = {0};
 
-cpyParms.dstPtr = make_cudaPitchedPtr(*h_data, ((size_t)*m1)*sizeof(Real), ((size_t)*m2), ((size_t)*m3));
+    cpyParms.dstPtr = make_cudaPitchedPtr(*h_data, ((size_t)*m1)*sizeof(Real), ((size_t)*m2), ((size_t)*m3));
 
-cpyParms.srcPtr = make_cudaPitchedPtr(*d_data, ((size_t)*md1)*sizeof(Real), ((size_t)*md2), ((size_t)*md3));
+    cpyParms.srcPtr = make_cudaPitchedPtr(*d_data, ((size_t)*md1)*sizeof(Real), ((size_t)*md2), ((size_t)*md3));
 
-cpyParms.extent = make_cudaExtent( ((size_t)*m1)*sizeof(Real),  ((size_t)*m3),  ((size_t)*m2));;
-cpyParms.kind = cudaMemcpyDeviceToDevice;
+    cpyParms.extent = make_cudaExtent( ((size_t)*m1)*sizeof(Real),  ((size_t)*m3),  ((size_t)*m2));;
+    cpyParms.kind = cudaMemcpyDeviceToDevice;
 
-cudaError_t status = cudaMemcpy3DAsync(&cpyParms,stream1);
+    cudaError_t status = cudaMemcpy3DAsync(&cpyParms,stream1);
 
-if(status != cudaSuccess){fprintf(stderr, "%s\n", cudaGetErrorString(status));}
+    if(status != cudaSuccess) {
+        fprintf(stderr, "%s\n", cudaGetErrorString(status));
+    }
 
 }
 
