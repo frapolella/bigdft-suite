@@ -37,14 +37,15 @@ libwrappers_a_SOURCES = $(DGEMMSY_SOURCES) $(CUBLAS_SOURCES) $(OCL_SOURCES) \
 	fft/fft3d.f90 \
 	linalg.f90 \
 	f_blas.f90 \
-	op2p_module.f90
+	op2p_module.f90 \
+    gpu_utils_interfaces.f90
 
 # Dependencies
 $(modules): $(libwrappers_a_OBJECTS)
 interface_cuda_fake.o: linalg.o
 interface_dgemmsy_fake.o: linalg.o
 f_blas.o: linalg.o
-op2p_module.o: linalg.o
+op2p_module.o: linalg.o gpu_utils_interfaces.o
 #fft2d.o: fft3d.o
 
 AM_FCFLAGS = -I. -I$(top_builddir)/dicts/ -I$(top_builddir)/flib/ -I$(builddir)/mpi #@MPI_INCLUDE@
@@ -58,11 +59,13 @@ if CAPITALIZE
 modules = MODULE_FFT_SG.@MODULE_EXT@ \
 	WRAPPER_LINALG.@MODULE_EXT@ \
 	F_BLAS.@MODULE_EXT@ \
-	OVERLAP_POINT_TO_POINT.@MODULE_EXT@
+	OVERLAP_POINT_TO_POINT.@MODULE_EXT@ \
+    GPU_UTILS_INTERFACES.@MODULE_EXT@
 else
 modules = module_fft_sg.@MODULE_EXT@ \
 	wrapper_linalg.@MODULE_EXT@ \
 	f_blas.@MODULE_EXT@ \
-	overlap_point_to_point.@MODULE_EXT@
+	overlap_point_to_point.@MODULE_EXT@ \
+    gpu_utils_interfaces.@MODULE_EXT@
 endif
 CLEANFILES = *.@MODULE_EXT@

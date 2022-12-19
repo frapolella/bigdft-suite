@@ -201,41 +201,41 @@ contains
     call f_zero(w%reduc)
   end subroutine nullify_PCG_GPU_workarrays
   
-  subroutine free_PCG_GPU_workarrays(igpu, w)
-    implicit none
-    integer, intent(in) :: igpu
-    type(PCG_GPU_workarrays), intent(inout) :: w    
+    subroutine free_PCG_GPU_workarrays(igpu, w)
+        implicit none
+        integer, intent(in) :: igpu
+        type(PCG_GPU_workarrays), intent(inout) :: w    
 
-    if (.not. w%used) return
+        if (.not. w%used) return
 
-    call gpufree_interface(igpu, w%z)
-    call gpufree_interface(igpu, w%r)
-    call gpufree_interface(igpu, w%p)
-    call gpufree_interface(igpu, w%q)
-    call gpufree_interface(igpu, w%x)
-    call gpufree_interface(igpu, w%oneoeps)
-    call gpufree_interface(igpu, w%corr)
-    call gpufree_interface(igpu, w%alpha)
-    call gpufree_interface(igpu, w%beta)
-    call gpufree_interface(igpu, w%beta0)
-    call gpufree_interface(igpu, w%kappa)
-    call gpufree_interface(igpu, w%reduc)
+        call gpufree_interface(igpu, w%z)
+        call gpufree_interface(igpu, w%r)
+        call gpufree_interface(igpu, w%p)
+        call gpufree_interface(igpu, w%q)
+        call gpufree_interface(igpu, w%x)
+        call gpufree_interface(igpu, w%oneoeps)
+        call gpufree_interface(igpu, w%corr)
+        call gpufree_interface(igpu, w%alpha)
+        call gpufree_interface(igpu, w%beta)
+        call gpufree_interface(igpu, w%beta0)
+        call gpufree_interface(igpu, w%kappa)
+        call gpufree_interface(igpu, w%reduc)
 
-    ! call cudafree(w%z)
-    ! call cudafree(w%r)
-    ! call cudafree(w%p)
-    ! call cudafree(w%q)
-    ! call cudafree(w%x)
-    ! call cudafree(w%oneoeps)
-    ! call cudafree(w%corr)
-    ! call cudafree(w%alpha)
-    ! call cudafree(w%beta)
-    ! call cudafree(w%beta0)
-    ! call cudafree(w%kappa)
-    ! call cudafree(w%reduc)
-    call nullify_PCG_GPU_workarrays(w)
-    w%used = .true.
-  end subroutine free_PCG_GPU_workarrays
+        ! call cudafree(w%z)
+        ! call cudafree(w%r)
+        ! call cudafree(w%p)
+        ! call cudafree(w%q)
+        ! call cudafree(w%x)
+        ! call cudafree(w%oneoeps)
+        ! call cudafree(w%corr)
+        ! call cudafree(w%alpha)
+        ! call cudafree(w%beta)
+        ! call cudafree(w%beta0)
+        ! call cudafree(w%kappa)
+        ! call cudafree(w%reduc)
+        call nullify_PCG_GPU_workarrays(w)
+        w%used = .true.
+    end subroutine free_PCG_GPU_workarrays
 
   subroutine alloc_PCG_GPU_workarrays(w, nsize, igpu, i_stat)
     use dictionaries, only: f_err_throw

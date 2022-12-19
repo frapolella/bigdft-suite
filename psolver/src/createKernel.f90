@@ -205,29 +205,29 @@ end function pkernel_null
 
 !> Free memory used by the kernel operation and all workarrays.
 subroutine pkernel_free(kernel)
-  use dictionaries, only: dict_free
-  use PStypes
-  use workarrays
-  use dynamic_memory
-  use wrapper_MPI
-  implicit none
-  type(coulomb_operator), intent(inout) :: kernel
-  call dict_free(kernel%radii_dict)
-  call f_free_ptr(kernel%kernel)
-  call free_FFT_metadata(kernel%grid)
-  call free_dielectric_arrays(kernel%diel)
-  call free_grid_observables(kernel%arr)
-  if(kernel%keepzf == 1) call free_PS_workarrays(kernel%w)
-  !free GPU data
-  call free_PCG_GPU_workarrays(kernel%igpu, kernel%PCG_GPU)
-  if (kernel%igpu > 0) then
-     if (kernel%mpi_env%iproc == 0) then
-        call free_GPU_workarrays(kernel%igpu, kernel%GPU)
-     endif
-  end if
-  call release_mpi_environment(kernel%inplane_mpi)
-  call release_mpi_environment(kernel%part_mpi)
-  call release_mpi_environment(kernel%mpi_env)
+    use dictionaries, only: dict_free
+    use PStypes
+    use workarrays
+    use dynamic_memory
+    use wrapper_MPI
+    implicit none
+    type(coulomb_operator), intent(inout) :: kernel
+    call dict_free(kernel%radii_dict)
+    call f_free_ptr(kernel%kernel)
+    call free_FFT_metadata(kernel%grid)
+    call free_dielectric_arrays(kernel%diel)
+    call free_grid_observables(kernel%arr)
+    if(kernel%keepzf == 1) call free_PS_workarrays(kernel%w)
+    !free GPU data
+    call free_PCG_GPU_workarrays(kernel%igpu, kernel%PCG_GPU)
+    if (kernel%igpu > 0) then
+        if (kernel%mpi_env%iproc == 0) then
+            call free_GPU_workarrays(kernel%igpu, kernel%GPU)
+        endif
+    end if
+    call release_mpi_environment(kernel%inplane_mpi)
+    call release_mpi_environment(kernel%part_mpi)
+    call release_mpi_environment(kernel%mpi_env)
 end subroutine pkernel_free
 
 !> Initialization of the Poisson kernel starting from the box and boundary
@@ -315,7 +315,7 @@ function pkernel_init(iproc,nproc,dict,dom,ndims,hgrids,alpha_bc,beta_ac,gamma_a
      !$ nthreads = omp_get_max_threads()
      call yaml_map('MPI tasks',kernel%mpi_env%nproc)
      if (nthreads /=0) call yaml_map('OpenMP threads per MPI task',nthreads)
-     if (kernel%igpu==1) call yaml_map('Kernel copied on GPU',.true.)
+     if (kernel%igpu>0) call yaml_map('Kernel copied on GPU',.true.)
      if (kernel%method /= 'VAC') call yaml_map('Iterative method for Generalised Equation',toa(kernel%method))
      if (kernel%method .hasattr. PS_RIGID_ENUM) call yaml_map('Cavity determination','rigid')
      if (kernel%method .hasattr. PS_SCCS_ENUM) call yaml_map('Cavity determination','sccs')
@@ -805,7 +805,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
 
   call create_rho_distribution(kernel%grid, kernel%mpi_env%iproc, kernel%mpi_env%nproc)
   ! multi-gpu poisson distribution
-  if (kernel%igpu == 1 .and. kernel%mpi_env%iproc == 0) then
+  if (kernel%igpu > 0 .and. kernel%mpi_env%iproc == 0) then
     call create_GPU_rho_distribution(kernel%GPU, kernel%mpi_env%nproc, &
           kernel%grid%m2, kernel%grid%md1, kernel%grid%md2, kernel%grid%md3)
   end if
@@ -1053,29 +1053,24 @@ end function pkernel_get_radius
 !! igpu==1 means Nvidia, igpu==2 means omp offload. All other values
 !! are not doing anything.
 subroutine set_offload_device(igpu)
-    use wrapper_MPI, ONLY : mpiworld, mpirank, mpisize, mpinoderanks
-    use omp_lib, ONLY : omp_set_default_device, omp_get_num_devices
+    use wrapper_MPI, only : mpiworld, mpirank, mpisize, mpinoderanks
+    use gpu_utils_interfaces, only : gpugetdevicecount_interface, gpusetdevice_interface
 
     implicit none 
     integer, intent(in) :: igpu
     integer :: myiproc_node, mynproc_node, ndevices
 
+
     !perform the estimation of the processors in the world
     call mpinoderanks(mpirank(mpiworld()),mpisize(mpiworld()),mpiworld(),&
-    myiproc_node,mynproc_node)
+        myiproc_node,mynproc_node)
 
-    if (igpu == 1) then
-        !assign the process to one GPU, round robin style
-        call cudagetdevicecount(ndevices)
-        if(ndevices>1) then
-            call cudasetdevice(modulo(myiproc_node,ndevices))
-        end if
-    else if (igpu == 2) then
-        ndevices = omp_get_num_devices()
-        if (ndevices>1) then 
-            call omp_set_default_device(modulo(myiproc_node,ndevices))
-        end if 
+    !assign the process to one GPU, round robin style
+    call gpugetdevicecount_interface(igpu, ndevices)
+    if(ndevices>1) then
+        call gpusetdevice_interface(igpu, modulo(myiproc_node,ndevices))
     end if
+
 end subroutine set_offload_device
 
 
@@ -1088,7 +1083,8 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, initCufftPlan, gpuPC
     use wrapper_MPI
     use yaml_output
     use dictionaries, only: f_err_throw
-    use onemklfft, only: onemkl_estimate_memory_needs
+    use gpu_utils_interfaces, only: gpu_estimate_memory_needs_interface
+
 
 implicit none
     !Arguments
@@ -1112,14 +1108,10 @@ implicit none
     totalGPUSize=0
     initCufftPlan = .false.
 
-    if (kernel_loc%igpu == 1) then
-        !estimate with CUDA the free memory size, and the size of the plans
-        call cuda_estimate_memory_needs_cu(kernel_loc%mpi_env%iproc,n,&
-            kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
-    else if (kernel_loc%igpu == 2) then !omp offload case
-        call onemkl_estimate_memory_needs(kernel_loc%mpi_env%iproc,n,&
-            kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
-    end if
+
+    call gpu_estimate_memory_needs_interface(kernel_loc%igpu, kernel_loc%mpi_env%iproc,n,&
+            kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize)
+
   
     size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
     sizek=(n(1)/2+1)*n(2)*n(3)*sizeof(alpha)

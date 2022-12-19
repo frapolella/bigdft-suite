@@ -51,7 +51,6 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	PSbox.f90 \
 	PSbase.f90 \
 	exctx_calculation.f90 \
-	gpu_utils_interfaces.f90 \
 	onemklfft.f90 \
 	$(fdder_file) \
 	$(c_level)
@@ -66,7 +65,6 @@ modules = POISSON_SOLVER.@MODULE_EXT@ \
 	PSBOX.@MODULE_EXT@ \
 	WORKARRAYS.@MODULE_EXT@ \
 	FDDER.@MODULE_EXT@ \
-	GPU_UTILS_INTERFACES.@MODULE_EXT@ \
 	ONEMKLFFT.@MODULE_EXT@
 else
 modules = poisson_solver.@MODULE_EXT@ \
@@ -77,7 +75,6 @@ modules = poisson_solver.@MODULE_EXT@ \
 	psbox.@MODULE_EXT@ \
 	workarrays.@MODULE_EXT@ \
 	fdder.@MODULE_EXT@ \
-	gpu_utils_interfaces.@MODULE_EXT@ \
 	onemklfft.@MODULE_EXT@
 endif
 
@@ -162,17 +159,16 @@ install-data-hook:
 
 #dependencies
 $(modules): $(libPSolver_1_a_OBJECTS)
-Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o workarrays.o PSolver_Base_new.o gpu_utils_interfaces.o onemklfft.o 
+Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o workarrays.o PSolver_Base_new.o onemklfft.o 
 PStypes.o: environment.o FDder.o workarrays.o
-workarrays.o: environment.o FDder.o gpu_utils_interfaces.o
+workarrays.o: environment.o FDder.o
 PSbox.o: PStypes.o PSbase.o
 PSolver_Core.o: PSbase.o
-PSolver_Base_new.o: PSbase.o workarrays.o PStypes.o PSolver_Core.o gpu_utils_interfaces.o
+PSolver_Base_new.o: PSbase.o workarrays.o PStypes.o PSolver_Core.o
 FDder.o scaling_function.o Build_Kernel.o wofz.o environment.o: PSbase.o
 conv_check_fft.o: cufft.o Poisson_Solver.o
 conv_check_fftw.o: fftw.o Poisson_Solver.o
 exctx_calculation.o: Poisson_Solver.o
-gpu_utils_interfaces.o: onemklfft.o
 
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@

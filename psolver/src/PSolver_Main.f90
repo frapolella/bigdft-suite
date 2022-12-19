@@ -128,12 +128,12 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
     wrtmsg=.true.
     select case(kernel%opt%verbosity_level)
-    case(0)
-        !call f_strcpy(quiet,'YES')
-        wrtmsg=.false.
-    case(1)
-        !call f_strcpy(quiet,'NO')
-        wrtmsg=.true.
+        case(0)
+            !call f_strcpy(quiet,'YES')
+            wrtmsg=.false.
+        case(1)
+            !call f_strcpy(quiet,'NO')
+            wrtmsg=.true.
     end select
     !in any case only master proc writes messages
     wrtmsg=wrtmsg .and. kernel%mpi_env%iproc==0 .and. kernel%mpi_env%igroup==0
@@ -237,7 +237,8 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
     !we need to reallocate the zf array with the right size when called with stress_tensor and gpu
     if(kernel%keepzf == 1) then
-        if(kernel%igpu==1 .and. kernel%opt%calculate_strten) then !LG: what means that?
+        !if(kernel%igpu==1 .and. kernel%opt%calculate_strten) then !LG: what means that?
+        if(kernel%igpu>0 .and. kernel%opt%calculate_strten) then !LG: what means that?
             call f_free_ptr(kernel%w%zf)
             kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
                 2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
