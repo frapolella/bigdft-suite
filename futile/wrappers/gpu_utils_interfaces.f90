@@ -20,24 +20,16 @@ module gpu_utils_interfaces
     private
 
     public :: reset_gpu_data_interface, get_gpu_data_interface
-    public :: pad_data_interface, unpad_data_interface
     public :: copy_gpu_data_interface
     public :: gpumalloc_interface, gpufree_interface, gpumemset_interface
-    public :: finalize_reduction_kernel_interface
-    public :: gpu_3d_psolver_plangeneral_interface, gpu_3d_psolver_general_interface
-    public :: gpucreatestream_interface, gpudestroystream_interface
-    public :: gpucreateblashandle_interface, gpudestroyblashandle_interface
     public :: synchronize_interface
-    public :: destroyfftplan_interface
     public :: gpugetdevicecount_interface, gpusetdevice_interface
-    public :: gpu_get_mem_info_interface, gpu_estimate_memory_needs_interface
-    public :: gpu_pre_computation_interface, gpu_post_computation_interface
-    public :: gpu_accumulate_eexctX_interface
-
+    public :: gpu_get_mem_info_interface
+    public :: poisson_daxpy_interface
 
     !> generic function for 1d and 2d arrays. Fine since we only move the pointer through
     interface reset_gpu_data_interface
-        module procedure reset_gpu_data_interface_1d_v1, reset_gpu_data_interface_1d_v2, reset_gpu_data_interface_2d
+        module procedure reset_gpu_data_interface_0d_v1, reset_gpu_data_interface_1d_v1, reset_gpu_data_interface_1d_v2, reset_gpu_data_interface_2d
     end interface reset_gpu_data_interface
 
     !> generic function for 1d and 2d arrays. Fine since we only move the pointer through 
@@ -63,6 +55,26 @@ module gpu_utils_interfaces
 
 
 contains
+
+    !> GPU interface to the reset_gpu_data function specialized for 1d host arrays
+    subroutine reset_gpu_data_interface_0d_v1(igpu, sync, nelems, h_data, d_data)
+        implicit none
+        integer, intent(in) :: nelems, igpu
+        logical, intent(in) :: sync
+        real(f_double), intent(in) :: h_data
+        integer(f_address), intent(in) :: d_data
+
+        if (nelems /= 1) call f_err_throw('reset_gpu_data_interface_0d_v1 called with invalid value of nelems')
+
+        if (igpu == 1) then
+            call reset_gpu_data(nelems, h_data, d_data)
+            if (sync) call synchronize()
+        else if (igpu == 2) then 
+            print *, "*Calling reset_gpu_data_interface_0d_v1"
+        else
+            call f_err_throw('reset_gpu_data_interface_0d_v1 called with invalid value of igpu')
+        end if
+    end subroutine reset_gpu_data_interface_0d_v1
 
 
     !> GPU interface to the reset_gpu_data function specialized for 1d host arrays
@@ -123,44 +135,6 @@ contains
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
         end if
     end subroutine reset_gpu_data_interface_2d
-
-
-    !> GPU interface to the pad_data function
-    subroutine pad_data_interface(igpu, sync, h_data, d_data, m1, m2, m3, md1, md2, md3)
-        implicit none
-        integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
-        logical, intent(in) :: sync
-        integer(f_address), intent(in) :: h_data, d_data
-
-
-        if (igpu == 1) then !cuda case
-            call pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3)
-            if (sync) call synchronize()
-        else if (igpu == 2) then !omp offload case
-            print *, "*Calling pad_data_interface"
-        else
-            call f_err_throw('pad_data_interface called with invalid value of igpu')
-        end if
-    end subroutine pad_data_interface
-
-
-    !> GPU interface to the unpad_data function
-    subroutine unpad_data_interface(igpu, sync, d_data1, d_data2, m1, m2, m3, md1, md2, md3)
-        implicit none
-        integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
-        logical, intent(in) :: sync
-        integer(f_address), intent(in) :: d_data1, d_data2
-
-
-        if (igpu == 1) then !cuda case
-            call unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3)
-            if (sync) call synchronize()
-        else if (igpu == 2) then !omp offload case
-            print *, "*Calling unpad_data_interface"
-        else
-            call f_err_throw('unpad_data_interface called with invalid value of igpu')
-        end if
-    end subroutine unpad_data_interface
 
 
     !> GPU interface to the get_gpu_data function specialized for 1d host arrays
@@ -389,141 +363,6 @@ contains
     end subroutine gpumemset_interface_v2
 
 
-    !> GPU interface to the finalize_reduction_kernel function
-    subroutine finalize_reduction_kernel_interface(igpu,sumpion,n1,n23,m1,m23,&
-            zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result,result,retrieve)
-        implicit none
-        integer, intent(in) :: igpu,n1,n23,m1,m23,retrieve
-        logical, intent(in) :: sumpion
-        integer(f_address), intent(in) :: zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result
-        real(f_double), intent(inout) :: result
-
-        if (igpu == 1) then !cuda case
-            call finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
-                pot_ion_GPU,d_odata,oncard_result,result,retrieve)
-        else if (igpu == 2) then !then omp case
-            print *, "*Calling finalize_reduction_kernel_interface"
-        else
-            call f_err_throw('finalize_reduction_kernel_interface called with invalid value of igpu')
-        end if
-    end subroutine finalize_reduction_kernel_interface
-
-
-    !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_plangeneral_interface(igpu, N, d_data, d_data2,&
-            d_kernel, geo, scal_p)
-        implicit none
-        integer, intent(in) :: igpu
-        integer, dimension(3), intent(in) :: N, geo
-        integer(f_address) :: d_data, d_data2, d_kernel
-        real(f_double) :: scal_p
-
-
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpu_3d_psolver_plangeneral"
-        else
-            call f_err_throw('gpu_3d_psolver_plangeneral called with invalid value of igpu')
-        end if
-    end subroutine gpu_3d_psolver_plangeneral_interface
-
-
-    !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_general_interface(igpu, N, plan, d_data, d_data2,&
-        d_kernel, switch_alg, geo, scal_p)
-        implicit none
-        integer, intent(in) :: igpu, switch_alg
-        integer, dimension(3), intent(in) :: N, geo
-        integer, dimension(3), intent(in) :: plan
-        integer(f_address) :: d_data, d_data2, d_kernel
-        real(f_double) :: scal_p
-
-
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, switch_alg, geo, scal_p)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpu_3d_psolver_general"
-        else
-            call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')
-        end if
-    end subroutine gpu_3d_psolver_general_interface
-
-
-    !> Generate cuda stream. Do nothing in OMP case and maybe a queue? in sycl
-    subroutine gpucreatestream_interface(igpu)
-        implicit none
-        integer, intent(in) :: igpu
-        integer :: i_stat
-
-
-        i_stat = 0
-
-        if (igpu == 1) then !cuda case
-            call cudacreatestream(i_stat)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpucreatestream_interface"
-        else
-            call f_err_throw('gpucreatestream_interface called with invalid value of igpu')
-        end if
-
-        if (i_stat /= 0) call f_err_throw('Error in gpucreatestream_interface')
-    end subroutine gpucreatestream_interface
-    
-    
-    !> Destroy cuda stream. Do nothing in OMP case and maybe? destroy queue in sycl
-    subroutine gpudestroystream_interface(igpu)
-        implicit none
-        integer, intent(in) :: igpu
-        integer :: i_stat
-
-
-        i_stat = 0
-
-        if (igpu == 1) then !cuda case
-            call cudadestroystream(i_stat)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpudestroystream_interface"
-        else
-            call f_err_throw('gpudestroystream_interface called with invalid value of igpu')
-        end if
-
-        if (i_stat /= 0) call f_err_throw('Error in gpudestroystream_interface')
-    end subroutine gpudestroystream_interface
-
-
-    !> create blas handle. Cublas in cuda case, mkl blas in sycl and omp case
-    subroutine gpucreateblashandle_interface(igpu)
-        implicit none
-        integer, intent(in) :: igpu
-
-
-        if (igpu == 1) then !cuda case
-            call cudacreatecublashandle()
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpucreateblashandle_interface"
-        else
-            call f_err_throw('gpucreateblashandle_interface called with invalid value of igpu')
-        end if
-    end subroutine gpucreateblashandle_interface 
-    
-    
-    !> destroy the blas handle
-    subroutine gpudestroyblashandle_interface(igpu)
-        implicit none
-        integer, intent(in) :: igpu
-
-
-        if (igpu == 1) then !cuda case
-            call cudadestroycublashandle()
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpudestroyblashandle_interface"
-        else
-            call f_err_throw('gpudestroyblashandle_interface called with invalid value of igpu')
-        end if
-    end subroutine gpudestroyblashandle_interface
-
-
     !> interface for gpu synchronization
     subroutine synchronize_interface(igpu)
         implicit none
@@ -537,23 +376,6 @@ contains
             call f_err_throw('synchronize_interface called with invalid value of igpu')
         end if
     end subroutine synchronize_interface
-
-
-    !> interface to destroy fft plans
-    subroutine destroyfftplan_interface(igpu, plan)
-        implicit none
-        integer, intent(in) :: igpu
-        integer, intent(inout) :: plan
-
-
-        if (igpu == 1) then !cuda case
-            call cufftdestroy(plan)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling destroyfftplan_interface"
-        else
-            call f_err_throw('destroyfftplan_interface called with invalid value of igpu')
-        end if
-    end subroutine destroyfftplan_interface
 
 
     !>interface function to determine the number of available devices
@@ -609,84 +431,21 @@ contains
     end subroutine gpu_get_mem_info_interface
 
 
-    !> interface function for memory needs estimation
-    subroutine gpu_estimate_memory_needs_interface(igpu, iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
-        !use onemklfft, only : onemkl_estimate_memory_needs
-        use iso_c_binding, only : C_SIZE_T
-
+    !> interface for daxpy computation
+    subroutine poisson_daxpy_interface(igpu, nelems, alpha, d_x, facx, d_y, facy, offset_y)
         implicit none
-        integer, intent(in) :: igpu, iproc
-        integer,dimension(3), intent(in) :: n, geo
-        integer(kind=C_SIZE_T), intent(inout) :: maxPlanSize, freeGPUSize, totalGPUSize
-        integer(kind=8), intent(inout) :: plansSize
+        integer, intent(in) :: igpu, nelems, facx, facy, offset_y
+        real(f_double), intent(in) :: alpha
+        type(c_ptr), intent(in) :: d_x, d_y
 
 
         if (igpu == 1) then !cuda case
-            call cuda_estimate_memory_needs_cu(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
+            call poisson_cublas_daxpy(nelems, alpha, d_x, facx, d_y, facy, offset_y)
         else if (igpu == 2) then !omp case
-            print *, "*Calling gpu_estimate_memory_needs_interface"
-            !call onemkl_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
+            print *, "*Calling poisson_daxpy_interface"
         else
-            call f_err_throw('gpu_estimate_memory_needs_interface called with invalid value of igpu')
+            call f_err_throw('poisson_daxpy_interface called with invalid value of igpu')
         end if
-    end subroutine gpu_estimate_memory_needs_interface
-
-
-    !> interface function for the gpu precomputation
-    subroutine gpu_pre_computation_interface(igpu, NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
-        implicit none
-        integer, intent(in) :: igpu, NX_p, NY_p, NZ_p, shift1, shift2
-        integer(f_address) :: rho_GPU
-        type(c_ptr) :: data1_GPU, data2_GPU
-        real(f_double) :: hfac
-
-
-        if (igpu == 1) then !cuda case
-            call gpu_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpu_pre_computation_interface"
-        else
-            call f_err_throw('gpu_pre_computation_interface called with invalid value of igpu')
-        end if
-    end subroutine gpu_pre_computation_interface
-
-
-    !> interface function for the gpu precomputation
-    subroutine gpu_post_computation_interface(igpu, NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
-        implicit none
-        integer, intent(in) :: igpu, NX_p, NY_p, NZ_p, shift1, shift2
-        integer(f_address) :: rho_GPU
-        type(c_ptr) :: data1_GPU, data2_GPU
-        real(f_double) :: hfac
-
-
-        if (igpu == 1) then !cuda case
-            call gpu_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpu_post_computation_interface"
-        else
-            call f_err_throw('gpu_post_computation_interface called with invalid value of igpu')
-        end if
-    end subroutine gpu_post_computation_interface
-
-
-    !> interface for the gpu accumulate eexctX function
-    subroutine gpu_accumulate_eexctX_interface(igpu, ehart_GPU, eexctX_GPU, hfac)
-        implicit none
-        integer, intent(in) :: igpu
-        integer(f_address) :: ehart_GPU, eexctX_GPU
-        real(f_double) :: hfac
-
-
-        if (igpu == 1) then !cuda case
-            call gpu_accumulate_eexctX(ehart_GPU, eexctX_GPU, hfac)
-        else if (igpu == 2) then !omp case
-            print *, "*Calling gpu_accumulate_eexctX_interface"
-        else
-            call f_err_throw('gpu_accumulate_eexctX_interface called with invalid value of igpu')
-        end if
-    end subroutine gpu_accumulate_eexctX_interface
-
-
+    end subroutine poisson_daxpy_interface
 
 end module gpu_utils_interfaces

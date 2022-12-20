@@ -98,7 +98,7 @@ subroutine exctx_pre_computation(iorb, jorb, rp_ij, phi1, phi2, pkernel)
     use overlap_point_to_point
     use dictionaries, only: f_err_throw
     use Poisson_Solver
-    use gpu_utils_interfaces, only: gpu_pre_computation_interface
+    use gpu_fft_interfaces, only: gpu_pre_computation_interface
 
     implicit none
     type(coulomb_operator), intent(inout) :: pkernel
@@ -142,7 +142,8 @@ subroutine exctx_post_computation(orb1, orb2, rp_ij, phi1, phi2, pkernel, norb, 
     use overlap_point_to_point
     use dictionaries, only: f_err_throw
     use Poisson_Solver
-    use gpu_utils_interfaces, only: gpu_post_computation_interface
+    use gpu_fft_interfaces, only: gpu_post_computation_interface
+
     implicit none
     type(coulomb_operator), intent(inout) :: pkernel
     real(wp), dimension(pkernel%mesh%ndim), intent(inout) :: rp_ij
@@ -192,7 +193,8 @@ subroutine exctx_accum_eexctX(orb1, orb2, phi1, phi2, pkernel, norb, occup, fact
     use Poisson_Solver
     use wrapper_MPI
     use iso_c_binding
-    use gpu_utils_interfaces, only: gpu_accumulate_eexctX_interface
+    use gpu_fft_interfaces, only: gpu_accumulate_eexctX_interface
+    
     implicit none
     type(coulomb_operator), intent(inout) :: pkernel
     type(local_data), intent(inout) :: phi1,phi2

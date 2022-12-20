@@ -239,83 +239,83 @@ module overlap_point_to_point
         end if
     end subroutine free_OP2P_pointer
 
-     function local_data_init(norb,ndim) result(ld)
-       implicit none
-       integer, intent(in) :: norb,ndim
-       type(local_data) :: ld
-       !local variables
-       call nullify_local_data(ld)
+    function local_data_init(norb,ndim) result(ld)
+        implicit none
+        integer, intent(in) :: norb,ndim
+        type(local_data) :: ld
+        !local variables
+        call nullify_local_data(ld)
 
-       ld%nobj=norb
-       ld%nvctr=ndim*norb
-       ld%nvctr_res=ld%nvctr
-     end function local_data_init
+        ld%nobj=norb
+        ld%nvctr=ndim*norb
+        ld%nvctr_res=ld%nvctr
+    end function local_data_init
 
-     subroutine set_local_data(ld,isorb,psir,dpsir,psir_gpu,dpsir_gpu)
-       use dynamic_memory
-       implicit none
-       type(local_data), intent(inout) :: ld
-       integer, intent(in) :: isorb
-       real(wp), dimension(ld%nvctr), intent(in), target, optional :: psir
-       real(wp), dimension(ld%nvctr_res), intent(in), target, optional :: dpsir
-       type(c_ptr), optional :: psir_gpu
-       type(c_ptr), optional :: dpsir_gpu
-       !local variables
-       integer :: iorb,ndim,ntot
+    subroutine set_local_data(ld,isorb,psir,dpsir,psir_gpu,dpsir_gpu)
+        use dynamic_memory
+        implicit none
+        type(local_data), intent(inout) :: ld
+        integer, intent(in) :: isorb
+        real(wp), dimension(ld%nvctr), intent(in), target, optional :: psir
+        real(wp), dimension(ld%nvctr_res), intent(in), target, optional :: dpsir
+        type(c_ptr), optional :: psir_gpu
+        type(c_ptr), optional :: dpsir_gpu
+        !local variables
+        integer :: iorb,ndim,ntot
 
-       if (ld%nobj == 0) return
+        if (ld%nobj == 0) return
 
-       ld%id_glb=f_malloc_ptr(ld%nobj,id='id_glb')
-       ld%displ=f_malloc_ptr(ld%nobj,id='displ')
-       ld%displ_res=f_malloc_ptr(ld%nobj,id='displ_res')
+        ld%id_glb=f_malloc_ptr(ld%nobj,id='id_glb')
+        ld%displ=f_malloc_ptr(ld%nobj,id='displ')
+        ld%displ_res=f_malloc_ptr(ld%nobj,id='displ_res')
 
-       ndim=ld%nvctr/ld%nobj
-       do iorb=1,ld%nobj
-          ld%id_glb(iorb)=iorb+isorb
-       end do
+        ndim=ld%nvctr/ld%nobj
+        do iorb=1,ld%nobj
+            ld%id_glb(iorb)=iorb+isorb
+        end do
 
-       ntot=0
-       do iorb=1,ld%nobj
-          ld%displ(iorb)=ntot
-          ld%displ_res(iorb)=ntot
-          ntot=ntot+ndim
-       end do
+        ntot=0
+        do iorb=1,ld%nobj
+            ld%displ(iorb)=ntot
+            ld%displ_res(iorb)=ntot
+            ntot=ntot+ndim
+        end do
 
-       !basic pointer association, no further allocation
-       if (present(psir)) then
-          ld%data=>psir
-       else
-          nullify(ld%data)
-       end if
-       if (present(dpsir)) then
-          ld%res=>dpsir
-       else
-          nullify(ld%res)
-       end if
+        !basic pointer association, no further allocation
+        if (present(psir)) then
+            ld%data=>psir
+        else
+            nullify(ld%data)
+        end if
+        if (present(dpsir)) then
+            ld%res=>dpsir
+        else
+            nullify(ld%res)
+        end if
 
-        if (present(psir_gpu)) then
-          ld%data_GPU=psir_gpu
-       else
-          ld%data_GPU=C_NULL_PTR
-       end if
-       if (present(dpsir_gpu)) then
-          ld%res_GPU=dpsir_gpu
-       else
-          ld%res_GPU=C_NULL_PTR
-       end if
-     end subroutine set_local_data
+            if (present(psir_gpu)) then
+            ld%data_GPU=psir_gpu
+        else
+            ld%data_GPU=C_NULL_PTR
+        end if
+        if (present(dpsir_gpu)) then
+            ld%res_GPU=dpsir_gpu
+        else
+            ld%res_GPU=C_NULL_PTR
+        end if
+    end subroutine set_local_data
 
-     subroutine free_local_data(ld)
-       use dynamic_memory
-       implicit none
-       type(local_data), intent(inout) :: ld
+    subroutine free_local_data(ld)
+        use dynamic_memory
+        implicit none
+        type(local_data), intent(inout) :: ld
 
-       call f_free_ptr(ld%id_glb)
-       call f_free_ptr(ld%displ)
-       call f_free_ptr(ld%displ_res)
-       call nullify_local_data(ld)
+        call f_free_ptr(ld%id_glb)
+        call f_free_ptr(ld%displ)
+        call f_free_ptr(ld%displ_res)
+        call nullify_local_data(ld)
 
-     end subroutine free_local_data
+    end subroutine free_local_data
 
     subroutine gpu_estimate_memory_needs_gpudirect(igpu, iproc, nproc, OP2P, symmetric)
         use iso_c_binding
@@ -926,7 +926,7 @@ module overlap_point_to_point
         use wrapper_MPI
         use dynamic_memory
         use wrapper_linalg
-        use gpu_utils_interfaces, only: copy_gpu_data_interface, synchronize_interface
+        use gpu_utils_interfaces, only: copy_gpu_data_interface, synchronize_interface, poisson_daxpy_interface
         implicit none
         integer, intent(in) :: igpu, iproc
         type(OP2P_data), intent(inout) :: OP2P
@@ -965,9 +965,11 @@ module overlap_point_to_point
                     else
                         !void CUBLAS_DAXPY (const int *n, const double *alpha, const devptr_t *devPtrx,
                         !                   const int *incx, const devptr_t *devPtry, const int *incy)
-                        call poisson_cublas_daxpy(OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
-                            !dpsiw(1,1,igroup,OP2P%irecv_res),1,&
-                        phi%res_GPU,1,jshift)
+                        !call poisson_cublas_daxpy(OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
+                        !   !dpsiw(1,1,igroup,OP2P%irecv_res),1,&
+                        !    phi%res_GPU,1,jshift)
+                        call poisson_daxpy_interface(igpu,OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
+                            phi%res_GPU,1,jshift)
                     end if
                 end if
             end do

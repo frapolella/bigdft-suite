@@ -735,12 +735,12 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
                 kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 
             beta0 = beta
-            beta = dielectric_PCG_reduce_beta(diel, w%PCG, lPCG_GPU)
+            beta = dielectric_PCG_reduce_beta(kernel%igpu,diel, w%PCG, lPCG_GPU)
             call PS_reduce(beta, kernel%mpi_env)
-            kappa = dielectric_PCG_reduce_kappa(diel, w%PCG, lPCG_GPU, beta, beta0)
+            kappa = dielectric_PCG_reduce_kappa(kernel%igpu,diel, w%PCG, lPCG_GPU, beta, beta0)
             call PS_reduce(kappa, kernel%mpi_env)
             alpha = beta / kappa
-            normr = dielectric_PCG_reduce_norm(diel, arr%pot, w%PCG, lPCG_GPU, alpha)
+            normr = dielectric_PCG_reduce_norm(kernel%igpu,diel, arr%pot, w%PCG, lPCG_GPU, alpha)
             call PS_reduce(normr, kernel%mpi_env)
 
             normr=sqrt(normr/rpoints)
@@ -1473,12 +1473,14 @@ end subroutine PS_set_options
 
 subroutine PS_fill_variables(k,opt,dict)
     use dictionaries
+
     implicit none
     type(coulomb_operator), intent(inout) :: k
     type(PSolver_options), intent(inout) :: opt
     type(dictionary), pointer :: dict
     !local variables
     type(dictionary), pointer :: lvl,var
+
 
     ! Transfer dict values into input_variables structure.
     lvl => dict_iter(dict)
@@ -1511,173 +1513,173 @@ end subroutine PS_get_GPU_setup
 
 !> Set the dictionary from the input variables
 subroutine PS_input_fill(k,opt, level, val)
-  use PSbase
-  use psolver_environment
-  use yaml_output, only: yaml_warning
-  use dictionaries
-  use numerics
-  use f_enums
-  use PStypes
-  implicit none
-  type(coulomb_operator), intent(inout) :: k
-  type(PSolver_options), intent(inout) :: opt
-  type(dictionary), pointer :: val
-  character(len = *), intent(in) :: level
-  !local variables
-  logical :: dummy_l
-  real(gp) :: dummy_d
-  !integer, dimension(2) :: dummy_int !<to use as filling for input variables
-  real(gp), dimension(2) :: dummy_gp !< to fill the input variables
-  !logical, dimension(2) :: dummy_log !< to fill the input variables
-  !character(len=256) :: dummy_char
-  character(len = max_field_length) :: strn
+    use PSbase
+    use psolver_environment
+    use yaml_output, only: yaml_warning
+    use dictionaries
+    use numerics
+    use f_enums
+    use PStypes
+    implicit none
+    type(coulomb_operator), intent(inout) :: k
+    type(PSolver_options), intent(inout) :: opt
+    type(dictionary), pointer :: val
+    character(len = *), intent(in) :: level
+    !local variables
+    logical :: dummy_l
+    real(gp) :: dummy_d
+    !integer, dimension(2) :: dummy_int !<to use as filling for input variables
+    real(gp), dimension(2) :: dummy_gp !< to fill the input variables
+    !logical, dimension(2) :: dummy_log !< to fill the input variables
+    !character(len=256) :: dummy_char
+    character(len = max_field_length) :: strn
 
-  if (index(dict_key(val), "_attributes") > 0) return
+    if (index(dict_key(val), "_attributes") > 0) return
 
-  select case(trim(level))
-  case(KERNEL_VARIABLES)
-     select case (trim(dict_key(val)))
-     case(SCREENING)
-        k%mu=val
-     case(ISF_ORDER)
-        k%itype_scf=val
-     case(STRESS_TENSOR)
-        opt%calculate_strten=val
-     case DEFAULT
-        if (k%mpi_env%iproc==0) &
-             call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
-     end select
-  case (ENVIRONMENT_VARIABLES)
-     select case (trim(dict_key(val)))
-     case (CAVITY_KEY)
-        strn=val
+    select case(trim(level))
+        case(KERNEL_VARIABLES)
+            select case (trim(dict_key(val)))
+                case(SCREENING)
+                    k%mu=val
+                case(ISF_ORDER)
+                    k%itype_scf=val
+                case(STRESS_TENSOR)
+                    opt%calculate_strten=val
+                case DEFAULT
+                    if (k%mpi_env%iproc==0) &
+                        call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
+            end select
+        case (ENVIRONMENT_VARIABLES)
+            select case (trim(dict_key(val)))
+                case (CAVITY_KEY)
+                    strn=val
 
-        select case(trim(strn))
-        case('vacuum')
-           call f_enum_attr(k%method,PS_NONE_ENUM)
-        case('soft-sphere')
-           call f_enum_attr(k%method,PS_RIGID_ENUM)
-        case('sccs')
-           call f_enum_attr(k%method,PS_SCCS_ENUM)
-        end select
-     case (EPSILON_KEY)
-        k%cavity%epsilon0=val
-     case (EDENSMAXMIN)
-        dummy_gp=val
-        k%cavity%edensmin=dummy_gp(1)
-        k%cavity%edensmax=dummy_gp(2)
-     case (DELTA_KEY)
-        dummy_d=val
-        ! Divided by 4 because both rigid cavities are 4*delta spread
-        k%cavity%delta=dummy_d  !0.25_gp*dummy_d
-     case (FACT_RIGID)
-        k%cavity%fact_rigid=val
-     case (CAVITATION)
-        dummy_l=val
-        opt%only_electrostatic=.not. dummy_l
-     case (GAMMAS_KEY)
-        dummy_d=val
-        k%cavity%gammaS=dummy_d*SurfAU
-     case (ALPHAS_KEY)
-        dummy_d=val
-        k%cavity%alphaS=dummy_d*SurfAU
-     case (BETAV_KEY)
-        dummy_d=val
-        k%cavity%betaV=dummy_d/AU_GPa
-     case (GPS_ALGORITHM)
-        strn=val
-        select case(trim(strn))
-        case('SC')
-           call f_enum_update(dest=k%method,src=PS_PI_ENUM)
-        case('PCG')
-           call f_enum_update(dest=k%method,src=PS_PCG_ENUM)
-        end select
-     case(RADII_SET)
-        strn=val
-        select case(trim(strn))
-        case('UFF')
-           k%radii_set=RADII_UFF_ID
-        case('Pauling')
-           k%radii_set=RADII_PAULING_ID
-        case('Bondi')
-           k%radii_set=RADII_BONDI_ID
-        end select
-     case(ATOMIC_RADII)
-        if (dict_size(val) > 0) call dict_copy(k%radii_dict,val)
-     case (PI_ETA)
-        k%PI_eta=val
-     case (INPUT_GUESS)
-        opt%use_input_guess=val
-     case (FD_ORDER)
-        k%diel%nord=val
-     case (ITERMAX)
-        k%max_iter=val
-     case (MINRES)
-        k%minres=val
-     case (PB_METHOD)
-        strn=val
-        select case(trim(strn))
-        case('none')
-           call f_enum_attr(k%method,PS_PB_NONE_ENUM)
-        case('linear')
-           call f_enum_attr(k%method,PS_PB_LINEAR_ENUM)
-        case('standard')
-           call f_enum_attr(k%method,PS_PB_STANDARD_ENUM)
-        case('modified')
-           call f_enum_attr(k%method,PS_PB_MODIFIED_ENUM)
-        end select
-     case (PB_MINRES)
-        k%minres_PB=val
-     case (PB_ITERMAX)
-        k%max_iter_PB=val
-     case (PB_INPUT_GUESS)
-        opt%use_pb_input_guess=val
-     case (PB_ETA)
-        k%PB_eta=val
-     case DEFAULT
-        if (k%mpi_env%iproc==0) &
-             call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
-     end select
-  case (SETUP_VARIABLES)
-     select case (trim(dict_key(val)))
-     case (ACCEL)
-        strn=val
-        select case(trim(strn))
-        case('ONEMKL')
-           k%igpu=2
-        case('CUDA')
-           k%igpu=1
-        case('none')
-           k%igpu=0
-        end select
-     case (KEEP_GPU_MEMORY)
-        opt%keepGPUmemory=val
-     case (USE_GPU_DIRECT)
-        k%use_gpu_direct=val
-     case (TASKGROUP_SIZE_KEY)
+                    select case(trim(strn))
+                        case('vacuum')
+                            call f_enum_attr(k%method,PS_NONE_ENUM)
+                        case('soft-sphere')
+                            call f_enum_attr(k%method,PS_RIGID_ENUM)
+                        case('sccs')
+                            call f_enum_attr(k%method,PS_SCCS_ENUM)
+                    end select
+                case (EPSILON_KEY)
+                    k%cavity%epsilon0=val
+                case (EDENSMAXMIN)
+                    dummy_gp=val
+                    k%cavity%edensmin=dummy_gp(1)
+                    k%cavity%edensmax=dummy_gp(2)
+                case (DELTA_KEY)
+                    dummy_d=val
+                    ! Divided by 4 because both rigid cavities are 4*delta spread
+                    k%cavity%delta=dummy_d  !0.25_gp*dummy_d
+                case (FACT_RIGID)
+                    k%cavity%fact_rigid=val
+                case (CAVITATION)
+                    dummy_l=val
+                    opt%only_electrostatic=.not. dummy_l
+                case (GAMMAS_KEY)
+                    dummy_d=val
+                    k%cavity%gammaS=dummy_d*SurfAU
+                case (ALPHAS_KEY)
+                    dummy_d=val
+                    k%cavity%alphaS=dummy_d*SurfAU
+                case (BETAV_KEY)
+                    dummy_d=val
+                    k%cavity%betaV=dummy_d/AU_GPa
+                case (GPS_ALGORITHM)
+                    strn=val
+                    select case(trim(strn))
+                        case('SC')
+                            call f_enum_update(dest=k%method,src=PS_PI_ENUM)
+                        case('PCG')
+                            call f_enum_update(dest=k%method,src=PS_PCG_ENUM)
+                    end select
+                case(RADII_SET)
+                    strn=val
+                    select case(trim(strn))
+                        case('UFF')
+                            k%radii_set=RADII_UFF_ID
+                        case('Pauling')
+                            k%radii_set=RADII_PAULING_ID
+                        case('Bondi')
+                            k%radii_set=RADII_BONDI_ID
+                    end select
+                case(ATOMIC_RADII)
+                    if (dict_size(val) > 0) call dict_copy(k%radii_dict,val)
+                case (PI_ETA)
+                    k%PI_eta=val
+                case (INPUT_GUESS)
+                    opt%use_input_guess=val
+                case (FD_ORDER)
+                    k%diel%nord=val
+                case (ITERMAX)
+                    k%max_iter=val
+                case (MINRES)
+                    k%minres=val
+                case (PB_METHOD)
+                    strn=val
+                    select case(trim(strn))
+                        case('none')
+                            call f_enum_attr(k%method,PS_PB_NONE_ENUM)
+                        case('linear')
+                            call f_enum_attr(k%method,PS_PB_LINEAR_ENUM)
+                        case('standard')
+                            call f_enum_attr(k%method,PS_PB_STANDARD_ENUM)
+                        case('modified')
+                            call f_enum_attr(k%method,PS_PB_MODIFIED_ENUM)
+                    end select
+                case (PB_MINRES)
+                    k%minres_PB=val
+                case (PB_ITERMAX)
+                    k%max_iter_PB=val
+                case (PB_INPUT_GUESS)
+                    opt%use_pb_input_guess=val
+                case (PB_ETA)
+                    k%PB_eta=val
+                case DEFAULT
+                    if (k%mpi_env%iproc==0) &
+                        call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
+            end select
+        case (SETUP_VARIABLES)
+            select case (trim(dict_key(val)))
+            case (ACCEL)
+                strn=val
+                select case(trim(strn))
+                case('ONEMKL')
+                k%igpu=2
+                case('CUDA')
+                k%igpu=1
+                case('none')
+                k%igpu=0
+                end select
+            case (KEEP_GPU_MEMORY)
+                opt%keepGPUmemory=val
+            case (USE_GPU_DIRECT)
+                k%use_gpu_direct=val
+            case (TASKGROUP_SIZE_KEY)
 
-     case (GLOBAL_DATA)
-        dummy_l=val
-        if (dummy_l) then
-           opt%datacode='G'
-        else
-           opt%datacode='D'
-        end if
-     case (VERBOSITY)
-        dummy_l=val
-        if (dummy_l) then
-           opt%verbosity_level=1
-        else
-           opt%verbosity_level=0
-        end if
-     case (OUTPUT)
-        !for the moment no treatment, to be added
-     case DEFAULT
-        if (k%mpi_env%iproc==0) &
-             call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
-     end select
-  case DEFAULT
-  end select
+            case (GLOBAL_DATA)
+                dummy_l=val
+                if (dummy_l) then
+                opt%datacode='G'
+                else
+                opt%datacode='D'
+                end if
+            case (VERBOSITY)
+                dummy_l=val
+                if (dummy_l) then
+                opt%verbosity_level=1
+                else
+                opt%verbosity_level=0
+                end if
+            case (OUTPUT)
+                !for the moment no treatment, to be added
+            case DEFAULT
+                if (k%mpi_env%iproc==0) &
+                    call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
+            end select
+        case DEFAULT
+    end select
 END SUBROUTINE PS_input_fill
 
 !>calculate the extra contribution to the forces and the cavitation terms

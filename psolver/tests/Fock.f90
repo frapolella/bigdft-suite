@@ -187,13 +187,14 @@ program Fock_Operator_Program
     if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
     !  call OP2P_unitary_test(mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,symmetric)
     
-    !this part should go inside the kernel initialization
-    if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
-        igpu=0
-        if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
-    else
-        igpu=.if. pkernel%use_gpu_direct .then. pkernel%igpu .else. 0
-    end if
+    !ATTENTION: CB removed this since it is not doing anything
+    ! !this part should go inside the kernel initialization 
+    ! if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
+    !     igpu=0
+    !     if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
+    ! else
+    !     igpu=.if. pkernel%use_gpu_direct .then. pkernel%igpu .else. 0
+    ! end if
     
     call initialize_OP2P_data(OP2P,mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
 
@@ -231,7 +232,7 @@ program Fock_Operator_Program
         !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
         !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
         call gpumemset_interface(pkernel%igpu,pkernel%GPU%eexctX,0,1)
-        pkernel%GPU%stay_on_gpu=0
+        pkernel%GPU%stay_on_gpu=0 !CB: why is this set to 0 now? The code is done?
     end if
     call free_OP2P_data(pkernel%igpu, OP2P)
     if (nproc > 1) call fmpi_allreduce(eexctX,1,op=FMPI_SUM)

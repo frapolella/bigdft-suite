@@ -20,6 +20,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
     use PStypes
     use PScore
     use gpu_utils_interfaces
+    use gpu_fft_interfaces
     implicit none
     !>when true, the density is updated with the value of zf
     logical, intent(in) :: updaterho
@@ -184,6 +185,7 @@ subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p
     use PSbase
     use workarrays, only: GPU_workarrays
     use gpu_utils_interfaces
+    use gpu_fft_interfaces
     implicit none
     !if .true. the array pot is zf+pot_ion
     !if .false., pot is only zf

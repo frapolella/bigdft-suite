@@ -1,6 +1,7 @@
 module workarrays
   use f_precisions, dp => f_double, gp => f_double
   use gpu_utils_interfaces
+  use gpu_fft_interfaces
   implicit none
   private
 
@@ -540,13 +541,18 @@ contains
         end if
     end subroutine set_dielectric_arrays_forPCG
 
-    function dielectric_PCG_reduce_beta(diel, PCG, GPU) result(beta)
+    function dielectric_PCG_reduce_beta(igpu, diel, PCG, GPU) result(beta)
+        use gpu_utils_interfaces, only: reset_gpu_data_interface, gpumemset_interface
+        use gpu_fft_interfaces, only: first_reduction_kernel_interface
+
         implicit none
+        integer, intent(in) :: igpu
         type(dielectric_arrays), intent(in) :: diel
         type(PCG_workarrays), intent(inout) :: PCG
         type(PCG_GPU_workarrays), intent(in) :: GPU
         real(dp) :: beta, zeta, rval
         integer :: i1, i23, i_stat
+
 
         beta = 0._dp
         if (.not. GPU%used) then
@@ -564,22 +570,27 @@ contains
             end do
             !$omp end parallel do
         else
-            call reset_gpu_data(size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
-            call cudamemset(GPU%beta, 0, sizeof(beta),i_stat)
-            call first_reduction_kernel(size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
+            call reset_gpu_data_interface(igpu, .false., size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
+            call gpumemset_interface(igpu, GPU%beta, 0, 1)
+            call first_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
                 GPU%beta, GPU%beta0, GPU%kappa, GPU%reduc, beta)
         end if
     end function dielectric_PCG_reduce_beta
 
-    function dielectric_PCG_reduce_kappa(diel, PCG, GPU, beta, beta0) result(kappa)
+    function dielectric_PCG_reduce_kappa(igpu,diel, PCG, GPU, beta, beta0) result(kappa)
+        use gpu_utils_interfaces, only: reset_gpu_data_interface, gpumemset_interface
+        use gpu_fft_interfaces, only: second_reduction_kernel_interface
+
         implicit none
+        integer, intent(in) :: igpu
         type(dielectric_arrays), intent(in) :: diel
         type(PCG_workarrays), intent(inout) :: PCG
         type(PCG_GPU_workarrays), intent(in) :: GPU
         real(dp), intent(in) :: beta, beta0
         real(dp) :: kappa, zeta, rval, epsc, pval, qval, beta_tilde
         integer :: i1, i23, i_stat
+
 
         kappa=0.d0
         if (.not. GPU%used) then
@@ -603,12 +614,12 @@ contains
             end do
             !$omp end parallel do
         else
-            call cudamemset(GPU%kappa, 0, sizeof(kappa), i_stat)
+            call gpumemset_interface(igpu,GPU%kappa, 0, 1)
 
-            call reset_gpu_data(sizeof(beta), beta, GPU%beta)
-            call reset_gpu_data(sizeof(beta0), beta0, GPU%beta0)
+            call reset_gpu_data_interface(igpu,.false., 1, beta, GPU%beta)
+            call reset_gpu_data_interface(igpu,.true., 1, beta0, GPU%beta0)
 
-            call second_reduction_kernel(size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
+            call second_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
                 GPU%beta, GPU%beta0, GPU%kappa, GPU%reduc, kappa)
 
@@ -617,8 +628,12 @@ contains
         end if
     end function dielectric_PCG_reduce_kappa
   
-    function dielectric_PCG_reduce_norm(diel, x, PCG, GPU, alpha) result(normr)
+    function dielectric_PCG_reduce_norm(igpu,diel, x, PCG, GPU, alpha) result(normr)
+        use gpu_utils_interfaces, only: reset_gpu_data_interface, get_gpu_data_interface
+        use gpu_fft_interfaces, only: third_reduction_kernel_interface
+
         implicit none
+        integer, intent(in) :: igpu
         type(dielectric_arrays), intent(in) :: diel
         real(dp), dimension(:,:), intent(inout) :: x
         type(PCG_workarrays), intent(inout) :: PCG
@@ -626,6 +641,7 @@ contains
         real(dp), intent(in) :: alpha
         real(dp) :: normr
         integer :: i1, i23
+
 
         normr=0.d0
         if (.not. GPU%used) then
@@ -641,11 +657,11 @@ contains
             end do
             !$omp end parallel do
         else
-            call reset_gpu_data(sizeof(alpha), alpha, GPU%alpha)
-            call third_reduction_kernel(size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
+            call reset_gpu_data_interface(igpu, .false., 1, alpha, GPU%alpha)
+            call third_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
                 GPU%beta, GPU%beta0, GPU%kappa, GPU%reduc, normr)
-            call get_gpu_data(size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
+            call get_gpu_data_interface(igpu, .true., size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
         end if
     end function dielectric_PCG_reduce_norm
   
@@ -899,8 +915,11 @@ contains
 
     pure subroutine nullify_GPU_workarrays(w)
         use f_utils, only: f_zero
+        
         implicit none
         type(GPU_workarrays), intent(out) :: w
+
+
         w%geo=(/0,0,0/)
         w%stay_on_gpu = 0
         call f_zero(w%work1)
@@ -1074,14 +1093,15 @@ contains
         end do
     end subroutine create_GPU_rho_distribution
 
-    subroutine create_GPU_plans(w, n)
+    subroutine create_GPU_plans(igpu, w, n)
         implicit none
+        integer, intent(in) :: igpu
         type(GPU_workarrays), intent(inout) :: w
         integer, dimension(3), intent(in) :: n
 
         integer :: switch_alg
         
-        call cuda_3d_psolver_general_plan(n, w%plan, switch_alg, w%geo)
+        call gpu_3d_psolver_create_plan_interface(igpu, n, w%plan, switch_alg, w%geo)
     end subroutine create_GPU_plans
 
     pure function GPU_has_plan(w) result(hasPlan)
