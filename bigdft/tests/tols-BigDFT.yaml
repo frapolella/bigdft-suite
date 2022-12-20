@@ -3348,11 +3348,10 @@ OCL:
 
 occupancy_uo2:
   EH: 1.001e-10
-  EKS: 2.405e-11
+  EKS: 2.8e-11
   EXC: 1.001e-10
   Ekin: 1.0001e-09
   Enl: 7.001e-10
   Epot: 1.001e-09
   FKS: 1.4329999999999997e-11
-  Spin up: 0.03001 #this has to be checked better
   Total electronic charge: 1.5e-11
