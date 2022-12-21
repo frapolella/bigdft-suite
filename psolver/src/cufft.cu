@@ -682,7 +682,7 @@ extern "C" void cuda_3d_psolver_cufft3d_(int *NX_p, int *NY_p, int *NZ_p,cufftHa
 
     // multiply with kernel
 
-    multiply_kernel <<< nBlocks, nThreads, 0, stream1 >>> (NX/2+1,NY,NZ,src,*d_kernel,scal);
+    multiply_kernel<<<nBlocks, nThreads, 0, stream1>>>(NX/2+1,NY,NZ,src,*d_kernel,scal);
 
     // Inverse FFT
 
@@ -857,7 +857,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
 
     // multiply with kernel
 
-    multiply_kernel <<< nBlocks, nThreads, 0, stream1>>> (NX/2+1,NY,NZ,src,*d_kernel,scal);
+    multiply_kernel<<<nBlocks, nThreads, 0, stream1>>>(NX/2+1,NY,NZ,src,*d_kernel,scal);
 
     // inverse transform
 
@@ -1004,7 +1004,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
 
     // multiply with kernel
 
-    multiply_kernel <<< nBlocks, nThreads, 0, stream1 >>> (NX/2+1,NY,NZ,src,*d_kernel,scal);
+    multiply_kernel<<<nBlocks, nThreads, 0, stream1>>>(NX/2+1,NY,NZ,src,*d_kernel,scal);
 
     // inverse transform
 
@@ -1528,7 +1528,7 @@ extern "C" void FC_FUNC_(gpu_pre_computation,GPU_PRE_COMPUTATION)(int* NX_p, int
     // scale kernel paramters
     int nThreads = NX;
     dim3 nBlocks(NY,NZ,1);
-    pre_computation_kernel <<< nBlocks, nThreads, 0, stream1 >>> (NX,NY,NZ,*rho_GPU, *data1_GPU,*shift1,*data2_GPU,*shift2,*hfac);
+    pre_computation_kernel<<<nBlocks, nThreads, 0, stream1>>>(NX,NY,NZ,*rho_GPU, *data1_GPU,*shift1,*data2_GPU,*shift2,*hfac);
     // cudaDeviceSynchronize();
     // gpuErrchk( cudaPeekAtLastError() );
 }
@@ -1561,7 +1561,7 @@ extern "C" void FC_FUNC_(gpu_post_computation,GPU_POST_COMPUTATION)(int* NX_p, i
     int nThreads = NX;
     dim3 nBlocks(NY,NZ,1);
 
-    post_computation_kernel <<< nBlocks, nThreads, 0, stream1 >>> (NX,NY,NZ,*rho_GPU, *data1_GPU,*shift1,*data2_GPU,*shift2,*hfac);
+    post_computation_kernel<<<nBlocks, nThreads, 0, stream1>>>(NX,NY,NZ,*rho_GPU, *data1_GPU,*shift1,*data2_GPU,*shift2,*hfac);
 
     //  cudaDeviceSynchronize();
     // gpuErrchk( cudaPeekAtLastError() );
@@ -1577,7 +1577,7 @@ __global__ void accumulate_eexctX_kernel(Real* ehart_GPU, Real* eexctX_GPU, Real
 
 extern "C" void FC_FUNC_(gpu_accumulate_eexctx,GPU_ACCUMULATE_EEXCTX)(Real** ehart_GPU, Real** eexctX_GPU, Real* hfac){
 
-    accumulate_eexctX_kernel <<< 1, 1, 0, stream1 >>> (*ehart_GPU, *eexctX_GPU,*hfac);
+    accumulate_eexctX_kernel<<<1, 1, 0, stream1>>>(*ehart_GPU, *eexctX_GPU,*hfac);
 
     //  cudaDeviceSynchronize();
     // gpuErrchk( cudaPeekAtLastError() );
