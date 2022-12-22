@@ -91,7 +91,9 @@
     <branch repo="simgrid-dev"  module="simgrid/simgrid"
             checkoutdir="simgrid-dev"/>
     <dependencies>
-      <dep package="libboost-dev"/>
+      <if condition-set="boost">
+         <dep package="boost"/>
+      </if>
     </dependencies>
   </cmake>
 
