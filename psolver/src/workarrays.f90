@@ -98,7 +98,9 @@ module workarrays
      !> Arrays needed to gather the information of the Poisson solver on multiple gpus
      integer, dimension(:), pointer :: rhocounts, rhodispls
 
-     integer, dimension(5) :: plan
+     integer, dimension(5) :: plan !Note that cufftHandle is typedef unsigned int cufftHandle
+
+     !Add mkl plans if we compile with sycl support. Maybe array of 5 pointers?
   end type GPU_workarrays
   public :: nullify_GPU_workarrays, free_GPU_workarrays
   public :: alloc_GPU_workarrays, alloc_inner_GPU_workarrays, allocated_inner_GPU_workarrays
@@ -962,6 +964,7 @@ contains
         if (w%plan(2) /= 0) call destroyfftplan_interface(igpu, w%plan(2))
         if (w%plan(3) /= 0) call destroyfftplan_interface(igpu, w%plan(3))
         if (w%plan(4) /= 0) call destroyfftplan_interface(igpu, w%plan(4))
+        if (w%plan(5) /= 0) call destroyfftplan_interface(igpu, w%plan(5))
 
         ! call cudadestroystream(i_stat)
         ! if (i_stat /= 0) call f_err_throw('error freeing stream ')

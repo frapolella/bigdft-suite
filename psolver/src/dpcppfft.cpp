@@ -30,29 +30,15 @@
 
 #define Complex sycl::double2
 #define Transform dpct::fft::fft_type::complex_double_to_complex_double
-#define TILE_DIM  8
+#define TILE_DIM 8
 
 
 
 extern sycl::queue Q;
 
 
-// Our simple asynchronous handler function taken from James Reinders, 
-// "Mastering DPC++ for Programming of Heterogeneous Systems using C++ and SYCL" 
-auto handle_async_error = [](sycl::exception_list elist) {
-    for (auto &e : elist) {
-        try{ std::rethrow_exception(e); }
-        catch ( sycl::exception& e ) {
-            std::cout << "ASYNC EXCEPTION!!\n";
-            std::cout << e.what() << "\n";
-        }
-    }
-};
-
-
-
 //put all the functions as 'extern "C" here'
-extern "C" void dpcpp_fft_destroy(cufftHandle *plan);
+extern "C" void dpcpp_fft_destroy(dpct::fft::fft_engine *plan);
 extern "C" void dpcpp_pad_data(double ** __restrict__ h_data, double ** __restrict__ d_data, 
             int const * const __restrict__ m1, int const * const __restrict__ m2, 
             int const * const __restrict__ m3, int const * const __restrict__ md1, 
@@ -65,8 +51,74 @@ extern "C" void dpcpp_estimate_memory_needs(int const * const __restrict__ iproc
             int const * const __restrict__ N, int const * const __restrict__ geo, 
             size_t* plansSize, size_t* maxPlanSize, size_t* freeSize, size_t* totalSize) ;
 extern "C" void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
-            cufftHandle *plan, int * const __restrict__ switch_alg, 
-            int const * const __restrict__ geo)  ;
+            dpct::fft::fft_engine **plan, int * const __restrict__ switch_alg, 
+            int const * const __restrict__ geo);
+extern "C" void dpcpp_3d_psolver_general(int const * const __restrict__ N, 
+            dpct::fft::fft_engine **plan, Complex ** __restrict__ d_data, 
+            Complex ** __restrict__ d_data2, double ** __restrict__ d_kernel, 
+            int * const __restrict__ switch_alg, int const * const __restrict__ geo, 
+            double const * const __restrict__ scal_p);
+extern "C" void dpcpp_3d_psolver_plangeneral(int const * const __restrict__ N,
+            Complex ** __restrict__ d_data, Complex ** __restrict__ d_data2, 
+            double ** __restrict__ d_kernel, int const * const __restrict__ geo, 
+            double const * const __restrict__ scal_p);
+extern "C" void dpcpp_first_reduction_kernel(int const * const __restrict__ n1, 
+            int const * const __restrict__ n23, double** __restrict__ p_GPU, 
+            double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
+            double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
+            double** __restrict__ corr_GPU, 
+            double** __restrict__ oneoeps_GPU, 
+            double** __restrict__ alpha_GPU, 
+            double** __restrict__ beta_GPU, 
+            double** __restrict__ beta0_GPU, 
+            double** __restrict__ kappa_GPU, 
+            double** __restrict__ d_odata, 
+            double* const __restrict__ result);
+extern "C" void dpcpp_second_reduction_kernel(int const * const __restrict__ n1, 
+            int const * const __restrict__ n23, double** __restrict__ p_GPU, 
+            double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
+            double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
+            double** __restrict__ corr_GPU, 
+            double** __restrict__ oneoeps_GPU, 
+            double** __restrict__ alpha_GPU, 
+            double** __restrict__ beta_GPU, 
+            double** __restrict__ beta0_GPU, 
+            double** __restrict__ kappa_GPU, 
+            double** __restrict__ d_odata, 
+            double* const __restrict__ result);
+extern "C" void dpcpp_third_reduction_kernel(int const * const __restrict__ n1, 
+            int const * const __restrict__ n23, double** __restrict__ p_GPU, 
+            double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
+            double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
+            double** __restrict__ corr_GPU, 
+            double** __restrict__ oneoeps_GPU, 
+            double** __restrict__ alpha_GPU, 
+            double** __restrict__ beta_GPU, 
+            double** __restrict__ beta0_GPU, 
+            double** __restrict__ kappa_GPU, 
+            double** __restrict__ d_odata, 
+            double* const __restrict__ result);
+extern "C" void dpcpp_finalize_reduction_kernel(int const * const __restrict__ sumpion, 
+            int const * const __restrict__ n1, int const * const __restrict_ n23, 
+            int const * const __restrict__ m1, int const * const __restrict__ m23, 
+            double** __restrict__ zf_GPU, double** __restrict__ rho_GPU, 
+            double** __restrict__ pot_ion_GPU, double** __restrict__ d_odata, 
+            double** __restrict__ oncard_result, double* const __restrict__ result, 
+            int const * const __restrict__ retrieve);
+extern "C" void dpcpp_gpu_pre_computation(int const * const __restrict__ NX_p, 
+            int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
+            double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
+            double** data2_GPU, int const * const __restrict__ shift2, 
+            double const * const __restrict__ hfac);
+extern "C" void dpcpp_gpu_post_computation(int const * const __restrict__ NX_p, 
+            int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
+            double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
+            double** data2_GPU, int const * const __restrict__ shift2, 
+            double const * const __restrict__ hfac);
+extern "C" void dpcpp_accumulate_eexctx(double** __restrict__ ehart_GPU, 
+            double** __restrict__ eexctX_GPU, 
+            double const * const __restrict__ hfac);
+
        
 
 
@@ -75,7 +127,8 @@ extern "C" void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
 //////////////////////////DEFINITIONS OF SYCL FUNCTIONS BELOW THIS//////////////
 
 ///Function equivalent to cufftdestroy
-void dpcpp_fft_destroy(dpct::fft::fft_engine *plan) {
+void dpcpp_fft_destroy(dpct::fft::fft_engine *plan) 
+{
     dpct::fft::fft_engine::destroy(plan); 
 }
 
@@ -88,7 +141,6 @@ void dpcpp_pad_data(double ** __restrict__ h_data, double ** __restrict__ d_data
 {
     try 
     {
-
         Q.memset(*d_data, 0, (*md1)*(*md2)*(*md3)*sizeof(double));
         dpct::pitched_data cpyParms_from_data_ct1((void*)(*h_data), ((size_t)*m1)*sizeof(double), ((size_t)*m2), ((size_t)*m3));
         dpct::pitched_data cpyParms_to_data_ct1((void*)(*d_data), ((size_t)*md1)*sizeof(double), ((size_t)*md2), ((size_t)*md3));
@@ -99,7 +151,6 @@ void dpcpp_pad_data(double ** __restrict__ h_data, double ** __restrict__ d_data
         dpct::async_dpct_memcpy(cpyParms_to_data_ct1, cpyParms_to_pos_ct1,
                         cpyParms_from_data_ct1, cpyParms_from_pos_ct1,
                         cpyParms_size_ct1, cpyParms_direction_ct1, Q);
-
     }
     catch (sycl::exception const &exc) 
     {
@@ -158,31 +209,33 @@ void dpcpp_estimate_memory_needs(int const * const __restrict__ iproc,
     const int zsize = NZ/2 + geo3 * NZ/2;
 
     //only the first MPI process of the group needs the GPU
-    if(*iproc==0){
+    if(*iproc==0)
+    {
         dpct::fft::fft_engine::estimate_size(
-                         NX, dpct::fft::fft_type::real_double_to_complex_double,
-                         ysize * zsize, &workSize);
+            NX, dpct::fft::fft_type::real_double_to_complex_double,
+            ysize * zsize, &workSize);
+        
         *plansSize+=workSize;
         *maxPlanSize=workSize;
 
         dpct::fft::fft_engine::estimate_size(
-                         NX, dpct::fft::fft_type::complex_double_to_real_double,
-                         ysize * zsize, &workSize);
-        *plansSize+=workSize;
-        *maxPlanSize=std::max(*maxPlanSize,workSize);
-        
-        dpct::fft::fft_engine::estimate_size(
-                         NY, Transform, (NX / 2 + 1) * zsize, &workSize);
+            NX, dpct::fft::fft_type::complex_double_to_real_double,
+            ysize * zsize, &workSize);
         
         *plansSize+=workSize;
         *maxPlanSize=std::max(*maxPlanSize,workSize);
         
         dpct::fft::fft_engine::estimate_size(
-                         NZ, Transform, (NX / 2 + 1) * NY, &workSize);
+            NY, Transform, (NX / 2 + 1) * zsize, &workSize);
         
         *plansSize+=workSize;
         *maxPlanSize=std::max(*maxPlanSize,workSize);
         
+        dpct::fft::fft_engine::estimate_size(
+            NZ, Transform, (NX / 2 + 1) * NY, &workSize);
+        
+        *plansSize+=workSize;
+        *maxPlanSize=std::max(*maxPlanSize,workSize);
     }
 
     dpcpp_get_mem_info(freeSize,totalSize); //CB: not sure this is going to work
@@ -407,7 +460,8 @@ void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
     *switch_alg = 0;
 }
 
-void dpcpp_3d_psolver_general(int const * const __restrict__ N, dpct::fft::fft_engine *plan, 
+void dpcpp_3d_psolver_general(int const * const __restrict__ N, 
+    dpct::fft::fft_engine **plan, 
     Complex ** __restrict__ d_data, Complex ** __restrict__ d_data2, 
     double ** __restrict__ d_kernel, int * const __restrict__ switch_alg,
     int const * const __restrict__ geo, double const * const __restrict__ scal_p) 
@@ -711,7 +765,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N, dpct::fft::fft_e
 
     // X transform
     // cufftExecZ2D(plan[1], src, (double*)dst);
-    plan[1]->compute<sycl::double2, sycl::double2>(src, (double*)dst, dpct::fft::fft_direction::backward);
+    plan[1]->compute<sycl::double2, double>(src, (double*)dst, dpct::fft::fft_direction::backward);
 
     nblocks[2] = zsize;
     nblocks[1] = ysize;
@@ -732,9 +786,10 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N, dpct::fft::fft_e
 }
 
 
-void cuda_3d_psolver_plangeneral(int const * const __restrict__ N,
-          Complex **d_data, Complex **d_data2, double **d_kernel,
-          int const * const __restrict__ geo, double const * const __restrict__ scal_p)
+void dpcpp_3d_psolver_plangeneral(int const * const __restrict__ N,
+          Complex ** __restrict__ d_data, Complex ** __restrict__ d_data2, 
+          double ** __restrict__ d_kernel, int const * const __restrict__ geo, 
+          double const * const __restrict__ scal_p)
 {
     dpct::fft::fft_engine *plan;
 
@@ -768,13 +823,13 @@ void cuda_3d_psolver_plangeneral(int const * const __restrict__ N,
 
     plan = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
         dpct::fft::fft_type::real_double_to_complex_double, ysize * zsize);
-    plan->set_queue(&Q);
+    plan->set_queue(&Q); //necessary? CB: do not think so
 
     // X transform
     if (geo1==0) 
     {
-        src = *d_data;
-        dst = *d_data2;
+        //src = *d_data; //not necessary since set above
+        //dst = *d_data2;
         /*
         DPCT1049:25: The work-group size passed to the SYCL kernel may exceed
         the limit. To get the device limit, query
@@ -1033,37 +1088,75 @@ void cuda_3d_psolver_plangeneral(int const * const __restrict__ N,
 //the dpcpp_kern1_red itself is useless as it is the same for all 3 reductions
 //keeping it, as we may want to use another someday
 
-typedef void(*dpcpp_comp_and_red_op)(int, double*, double*, double*, double*, double*, 
-    double*, double*, double*, double*, double*, double*, double*, double*);
-typedef void(*dpcpp_red_op)(int, double*, double*, double*, double*, double*, double*, 
-    double*, double*, double*, double*, double*, double*, double*);
+typedef void(*dpcpp_comp_and_red_op)(const int, double* const __restrict__, 
+        double* const __restrict__, double* const __restrict__, 
+        double* const __restrict__, double* const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double* const __restrict__);
+typedef void(*dpcpp_red_op)(const int, double* const __restrict__, 
+        double* const __restrict__, double* const __restrict__, 
+        double* const __restrict__, double* const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double const * const __restrict__, 
+        double* const __restrict__);
 
 
-void dpcpp_kern1_comp_and_red (int i , double* p_GPU, double* q_GPU, double* r_GPU, 
-        double* x_GPU, double* z_GPU, double* corr_GPU, double* oneoeps_GPU, 
-        double* alpha_GPU, double* beta_GPU, double* beta0_GPU, double* kappa_GPU, 
-        double* g_odata, double* sum)
+void dpcpp_kern1_comp_and_red(const int i, double* const __restrict__ /*p_GPU*/, 
+        double* const __restrict__ /*q_GPU*/, double* const __restrict__ r_GPU, 
+        double* const __restrict__ /*x_GPU*/, double* const __restrict__ z_GPU, 
+        double const * const __restrict__ /*corr_GPU*/, 
+        double const * const __restrict__ oneoeps_GPU, 
+        double const * const __restrict__ /*alpha_GPU*/, 
+        double const * const __restrict__ /*beta_GPU*/, 
+        double const * const __restrict__ /*beta0_GPU*/, 
+        double const * const __restrict__ /*kappa_GPU*/, 
+        double const * const __restrict__ /*g_odata*/, 
+        double* const __restrict__ sum)
 {
-    double zeta=z_GPU[i]*oneoeps_GPU[i];
+    const double zeta=z_GPU[i]*oneoeps_GPU[i];
     z_GPU[i]=zeta;
     *sum+= (r_GPU[i]*zeta);
 }
 
 
-void dpcpp_kern1_red (int i , double* p_GPU, double* q_GPU, double* r_GPU, double* x_GPU, 
-        double* z_GPU, double* corr_GPU, double* oneoeps_GPU, double* alpha_GPU, 
-        double* beta_GPU, double* beta0_GPU, double* kappa_GPU, double* g_odata, 
-        double* sum)
+void dpcpp_kern1_red (const int i, double* const __restrict__ /*p_GPU*/, 
+        double* const __restrict__ /*q_GPU*/, double* const __restrict__ /*r_GPU*/, 
+        double* const __restrict__ /*x_GPU*/, double* const __restrict__ /*z_GPU*/, 
+        double const * const __restrict__ /*corr_GPU*/, 
+        double const * const __restrict__ /*oneoeps_GPU*/, 
+        double const * const __restrict__ /*alpha_GPU*/, 
+        double const * const __restrict__ /*beta_GPU*/, 
+        double const * const __restrict__ /*beta0_GPU*/, 
+        double const * const __restrict__ /*kappa_GPU*/, 
+        double const * const __restrict__ g_odata, 
+        double* const __restrict__ sum)
 {
     *sum+= (g_odata[i]);
 }
 
 
-
-void dpcpp_kern2_comp_and_red (int i , double* p_GPU, double* q_GPU, double* r_GPU, double* x_GPU, 
-        double* z_GPU, double* corr_GPU, double* oneoeps_GPU, double* alpha_GPU,
-        double* beta_GPU, double* beta0_GPU, double* kappa_GPU, double* g_odata, 
-        double* sum)
+void dpcpp_kern2_comp_and_red (const int i, double* const __restrict__ p_GPU, 
+        double* const __restrict__ q_GPU, double* const __restrict__ r_GPU, 
+        double* const __restrict__ /*x_GPU*/, double* const __restrict__ z_GPU, 
+        double const * const __restrict__ corr_GPU, 
+        double const * const __restrict__ /*oneoeps_GPU*/, 
+        double const * const __restrict__ /*alpha_GPU*/, 
+        double const * const __restrict__ beta_GPU, 
+        double const * const __restrict__ beta0_GPU, 
+        double const * const __restrict__ /*kappa_GPU*/, 
+        double const * const __restrict__ /*g_odata*/, 
+        double* const __restrict__ sum)
 {
     double zeta=z_GPU[i];
     double pval = zeta+(*beta_GPU / *beta0_GPU)*p_GPU[i];
@@ -1074,10 +1167,17 @@ void dpcpp_kern2_comp_and_red (int i , double* p_GPU, double* q_GPU, double* r_G
 }
 
 
-void dpcpp_kern3_comp_and_red (int i , double* p_GPU, double* q_GPU, double* r_GPU, double* x_GPU, 
-        double* z_GPU, double* corr_GPU, double* oneoeps_GPU, double* alpha_GPU, 
-        double* beta_GPU, double* beta0_GPU, double* kappa_GPU, double* g_odata, 
-        double* sum)
+void dpcpp_kern3_comp_and_red (const int i, double* const __restrict__ p_GPU, 
+        double* const __restrict__ q_GPU, double* const __restrict__ r_GPU, 
+        double* const __restrict__ x_GPU, double* const __restrict__ z_GPU, 
+        double const * const __restrict__ /*corr_GPU*/, 
+        double const * const __restrict__ oneoeps_GPU, 
+        double const * const __restrict__ alpha_GPU, 
+        double const * const __restrict__ /*beta_GPU*/, 
+        double const * const __restrict__ /*beta0_GPU*/, 
+        double const * const __restrict__ /*kappa_GPU*/, 
+        double const * const __restrict__ /*g_odata*/, 
+        double* const __restrict__ sum)
 {
     x_GPU[i] = x_GPU[i] + *alpha_GPU*p_GPU[i];
     r_GPU[i] = r_GPU[i] - *alpha_GPU*q_GPU[i];
@@ -1086,21 +1186,37 @@ void dpcpp_kern3_comp_and_red (int i , double* p_GPU, double* q_GPU, double* r_G
 }
 
 
-void dpcpp_kern_finalize_and_red (int i , double* zf_GPU, double* rho_GPU, double* , 
-    double* , double* , double* , double* , double* , double* , double* , double*, 
-    double* , double* sum)
+void dpcpp_kern_finalize_and_red (const int i , double* const __restrict__ zf_GPU, 
+    double* const __restrict__ rho_GPU, double* const __restrict__, 
+    double* const __restrict__, double* const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double* const __restrict__ sum)
 {
-    double pt =zf_GPU[i];
+    const double pt =zf_GPU[i];
     *sum+= (rho_GPU[i]*pt);
     rho_GPU[i]=pt;
 }
 
 
-void dpcpp_kern_finalize_and_red_sumpion (int i , double* zf_GPU, double* rho_GPU, 
-        double* pot_ionGPU, double* , double* , double* , double* , double* , 
-        double* , double* , double*, double* , double* sum)
+void dpcpp_kern_finalize_and_red_sumpion(const int i , double* const __restrict__ zf_GPU, 
+    double* const __restrict__ rho_GPU, double* const __restrict__ pot_ionGPU, 
+    double* const __restrict__, double* const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double const * const __restrict__, 
+    double* const __restrict__ sum)
 {
-    double pt =zf_GPU[i];
+    const double pt =zf_GPU[i];
     *sum+= (rho_GPU[i]*pt);
     rho_GPU[i]=pt+pot_ionGPU[i];
 }
@@ -1112,10 +1228,18 @@ Result is written in g_odata array in GPU memory. So this must be called several
 times to actually reduce to a single element.
 */
 template <unsigned int blockSize, bool nIsPow2, dpcpp_comp_and_red_op op1, dpcpp_red_op op2>
-void dpcpp_reduce_kernel(const int n, const int reduceOnly, double* p_GPU, double* q_GPU, 
-        double* r_GPU, double* x_GPU, double* z_GPU, double* corr_GPU, double* oneoeps_GPU, 
-        double* alpha_GPU, double* beta_GPU, double* beta0_GPU, double* kappa_GPU, 
-        double* g_odata, sycl::nd_item<3> item_ct1, 
+void dpcpp_reduce_kernel(const int n, const int reduceOnly, 
+        double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
+        double* const __restrict__ r_GPU, double* const __restrict__ x_GPU, 
+        double* const __restrict__ z_GPU, 
+        double const * const __restrict__ corr_GPU, 
+        double const * const __restrict__ oneoeps_GPU, 
+        double const * const __restrict__ alpha_GPU, 
+        double const * const __restrict__ beta_GPU, 
+        double const * const __restrict__ beta0_GPU, 
+        double const * const __restrict__ kappa_GPU, 
+        double* const __restrict__ g_odata, 
+        sycl::nd_item<3> item_ct1, 
         sycl::accessor<double, 1, sycl::access_mode::read_write, sycl::access::target::local> sdata)
 {
     // perform first level of reduction,
@@ -1218,9 +1342,17 @@ void dpcpp_reduce_kernel(const int n, const int reduceOnly, double* p_GPU, doubl
 //wrapper for templated kernel
 template <dpcpp_comp_and_red_op op1, dpcpp_red_op op2>
 void dpcpp_reduce_step(const int s, const int threads, const int blocks, 
-    const int reduceOnly,  double* p_GPU, double* q_GPU, double* r_GPU, double* x_GPU, 
-    double* z_GPU, double* corr_GPU, double* oneoeps_GPU, double* alpha_GPU, 
-    double* beta_GPU, double* beta0_GPU, double* kappa_GPU, double* d_odata)
+    const int reduceOnly,  
+    double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
+    double* const __restrict__ r_GPU, double* const __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, 
+    double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, 
+    double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, 
+    double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU, 
+    double* const __restrict__ d_odata)
 {
     //TODO : 2D
     sycl::range<3> dimBlock(1, 1, threads);
@@ -1601,10 +1733,18 @@ for reduction, while limiting their number for efficiency purposes, as each kern
 reduction sample code from Nvidia)
 */
 template <dpcpp_comp_and_red_op op1, dpcpp_red_op op2>
-void dpcpp_apply_reduction(const int n, double* p_GPU, double* q_GPU, double* r_GPU, 
-    double* x_GPU, double* z_GPU, double* corr_GPU, double* oneoeps_GPU, 
-    double* alpha_GPU, double* beta_GPU, double* beta0_GPU, double* kappa_GPU,
-    double* d_odata, double* result, int retrieve) 
+void dpcpp_apply_reduction(const int n, 
+    double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
+    double* const __restrict__ r_GPU, double* const __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, 
+    double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, 
+    double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, 
+    double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU,
+    double* const __restrict__ d_odata, 
+    double* const __restrict__ result, const int retrieve) 
 {
     const int maxThreads=256;
     const int maxBlocks=64;
@@ -1613,10 +1753,6 @@ void dpcpp_apply_reduction(const int n, double* p_GPU, double* q_GPU, double* r_
 
     const int max_wg_size = Q.get_device().get_info<sycl::info::device::max_work_group_size>();
 
-    /*
-    DPCT1022:79: There is no exact match between the maxGridSize and the
-    max_nd_range size. Verify the correctness of the code.
-    */
     if (threads > max_wg_size)
     {
         throw std::logic_error("Work group size is too large")
@@ -1627,7 +1763,7 @@ void dpcpp_apply_reduction(const int n, double* p_GPU, double* q_GPU, double* r_
     blocks = std::min(maxBlocks, blocks);
 
 
-    dpcpp_reduce_step<op1, op2>(n, threads, blocks, 0,  p_GPU, q_GPU, r_GPU, x_GPU, 
+    dpcpp_reduce_step<op1, op2>(n, threads, blocks, 0, p_GPU, q_GPU, r_GPU, x_GPU, 
         z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, d_odata);
 
     int s=blocks;
@@ -1657,26 +1793,40 @@ void dpcpp_apply_reduction(const int n, double* p_GPU, double* q_GPU, double* r_
     }
 }
 
+
 //these will be called from fortran, and apply the reduction with the right subkernels
 void dpcpp_first_reduction_kernel(int const * const __restrict__ n1, 
-    int const * const __restrict__ n23, double** p_GPU, double** q_GPU, 
-    double** r_GPU, double** x_GPU, double** z_GPU, double** corr_GPU, 
-    double** oneoeps_GPU, double** alpha_GPU, double** beta_GPU, 
-    double** beta0_GPU, double** kappa_GPU, double** d_odata, double* result) 
+    int const * const __restrict__ n23, double** __restrict__ p_GPU, 
+    double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
+    double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
+    double** __restrict__ corr_GPU, 
+    double** __restrict__ oneoeps_GPU, 
+    double** __restrict__ alpha_GPU, 
+    double** __restrict__ beta_GPU, 
+    double** __restrict__ beta0_GPU, 
+    double** __restrict__ kappa_GPU, 
+    double** __restrict__ d_odata, 
+    double* const __restrict__ result) 
 {
     const int n=(*n1) * (*n23);
     dpcpp_apply_reduction<dpcpp_kern1_comp_and_red, dpcpp_kern1_red>(n, *p_GPU, 
         *q_GPU, *r_GPU, *x_GPU, *z_GPU, *corr_GPU, *oneoeps_GPU, *alpha_GPU, 
         *beta_GPU, *beta0_GPU, *kappa_GPU, *d_odata, result,1);
-
 }
 
 
 void dpcpp_second_reduction_kernel(int const * const __restrict__ n1, 
-    int const * const __restrict__ n23, double** p_GPU, double** q_GPU, 
-    double** r_GPU, double** x_GPU, double** z_GPU, double** corr_GPU, 
-    double** oneoeps_GPU, double** alpha_GPU, double** beta_GPU, 
-    double** beta0_GPU, double** kappa_GPU, double** d_odata, double* result) 
+    int const * const __restrict__ n23, double** __restrict__ p_GPU, 
+    double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
+    double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
+    double** __restrict__ corr_GPU, 
+    double** __restrict__ oneoeps_GPU, 
+    double** __restrict__ alpha_GPU, 
+    double** __restrict__ beta_GPU, 
+    double** __restrict__ beta0_GPU, 
+    double** __restrict__ kappa_GPU, 
+    double** __restrict__ d_odata, 
+    double* const __restrict__ result) 
 {
     const int n=(*n1) * (*n23);
     dpcpp_apply_reduction<dpcpp_kern2_comp_and_red, dpcpp_kern1_red>(n, *p_GPU, 
@@ -1684,11 +1834,19 @@ void dpcpp_second_reduction_kernel(int const * const __restrict__ n1,
         *beta0_GPU, *kappa_GPU, *d_odata, result,1);
 }
 
+
 void dpcpp_third_reduction_kernel(int const * const __restrict__ n1, 
-    int const * const __restrict__ n23, double** p_GPU, double** q_GPU, 
-    double** r_GPU, double** x_GPU, double** z_GPU, double** corr_GPU, 
-    double** oneoeps_GPU, double** alpha_GPU, double** beta_GPU, 
-    double** beta0_GPU, double** kappa_GPU, double** d_odata, double* result) 
+    int const * const __restrict__ n23, double** __restrict__ p_GPU, 
+    double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
+    double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
+    double** __restrict__ corr_GPU, 
+    double** __restrict__ oneoeps_GPU, 
+    double** __restrict__ alpha_GPU, 
+    double** __restrict__ beta_GPU, 
+    double** __restrict__ beta0_GPU, 
+    double** __restrict__ kappa_GPU, 
+    double** __restrict__ d_odata, 
+    double* const __restrict__ result)
 {
     const int n=(*n1) * (*n23);
     dpcpp_apply_reduction<dpcpp_kern3_comp_and_red, dpcpp_kern1_red>(n, *p_GPU, 
@@ -1696,21 +1854,27 @@ void dpcpp_third_reduction_kernel(int const * const __restrict__ n1,
         *beta0_GPU, *kappa_GPU, *d_odata, result,1);
 }
 
+
 void dpcpp_finalize_reduction_kernel(int const * const __restrict__ sumpion, 
     int const * const __restrict__ n1, int const * const __restrict_ n23, 
-    int* m1, int* m23, double** zf_GPU, double** rho_GPU, double** pot_ion_GPU, 
-    double** d_odata, double** oncard_result, double* result, 
+    int const * const __restrict__ m1, int const * const __restrict__ m23, 
+    double** __restrict__ zf_GPU, double** __restrict__ rho_GPU, 
+    double** __restrict__ pot_ion_GPU, double** __restrict__ d_odata, 
+    double** __restrict__ oncard_result, double* const __restrict__ result, 
     int const * const __restrict__ retrieve) 
 {
     const int n=(*n1) * (*n23);
-    if(!*sumpion)
+    if(!*sumpion) {
         dpcpp_apply_reduction<dpcpp_kern_finalize_and_red, dpcpp_kern1_red>(n, *zf_GPU, 
             *rho_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 
             *d_odata, *retrieve == 1 ? result : *oncard_result,*retrieve);
-    else
+    }
+    else {
         dpcpp_apply_reduction<dpcpp_kern_finalize_and_red_sumpion, dpcpp_kern1_red>(
             n, *zf_GPU, *rho_GPU, *pot_ion_GPU, NULL, NULL, NULL, NULL, NULL, 
-            NULL, NULL, NULL, *d_odata, *retrieve == 1 ? result : *oncard_result,*retrieve);
+            NULL, NULL, NULL, *d_odata, *retrieve == 1 ? result : *oncard_result,
+            *retrieve);
+    }
 }
 
 
@@ -1723,17 +1887,16 @@ void dpcpp_pre_computation_kernel(const int nx, const int ny, const int nz,
     const int td = item_ct1.get_local_range(2);
 
     const int blockData = (nx * ny * nz) /
-                    (item_ct1.get_group_range(2) * item_ct1.get_group_range(1));
+        (item_ct1.get_group_range(2) * item_ct1.get_group_range(1));
 
     const int jj = (item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-              item_ct1.get_group(2)) * blockData;
+        item_ct1.get_group(2)) * blockData;
 
     for (int k=0; k<blockData/td; k++) 
     {
         const int idx =jj + tj+ k*td;
         rho[idx] =  hfac*data1[idx+shift1]*data2[idx+shift2];
     }
-
 }
 
 
@@ -1758,6 +1921,7 @@ void dpcpp_gpu_pre_computation(int const * const __restrict__ NX_p,
                 *data2_GPU,*shift2,*hfac,item_ct1);
         });
 }
+
 
 void dpcpp_post_computation_kernel(const int nx, const int ny, const int nz, 
     double const * const __restrict__ rho, double * const __restrict__data1, 
@@ -1817,7 +1981,8 @@ void dpcpp_accumulate_eexctX_kernel(double const * const __restrict__ ehart_GPU,
 }
 
 
-void dpcpp_accumulate_eexctx(double** ehart_GPU, double** eexctX_GPU, 
+void dpcpp_accumulate_eexctx(double** __restrict__ ehart_GPU, 
+    double** __restrict__ eexctX_GPU, 
     double const * const __restrict__ hfac)
 {
     Q.parallel_for(sycl::nd_range<3>({0,0,1}, {0,0,1}),
