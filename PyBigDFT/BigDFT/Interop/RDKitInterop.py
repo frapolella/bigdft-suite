@@ -5,6 +5,7 @@ various operations with RDKit.
 https://www.rdkit.org/docs/api-docs.html
 """
 
+
 def convert_system_to_rdkit(sys):
     """
     Convert a BigDFT system to rdkit molecule.
@@ -29,7 +30,7 @@ def convert_system_to_rdkit(sys):
 
 def compute_rdkit_matching(sys, rdsys, check_matching=True):
     """
-    Similar to the cannonical `compute matching` of the system class, this 
+    Similar to the cannonical `compute matching` of the system class, this
     creates a lookup table mapping each atom in a system class to the index
     of the atom in a rdkit system.
 
@@ -104,4 +105,3 @@ def rdkit_visualize(sys, colordict=None, format="SVG"):
     d2d.FinishDrawing()
 
     return d2d.GetDrawingText()
-    

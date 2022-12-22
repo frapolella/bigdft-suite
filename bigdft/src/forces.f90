@@ -112,7 +112,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
 
 
   if (extra_timing) call cpu_time(tr0)
-  
+
   call local_forces(iproc,atoms,rxyz,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
        dpbox, &
        n3p,i3s,Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),rho,pot,fxyz,strtens(1,1),charge)
@@ -125,14 +125,14 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   !!end do
 
   !calculate forces originated by rhocore
-  
+
   call rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
 
   !for a taksgroup Poisson Solver, multiply by the ratio.
   !it is important that the forces are bitwise identical among the processors.
   if (psolver_groupsize < nproc) call vscal(3*atoms%astruct%nat,real(psolver_groupsize,gp)/real(nproc,gp),fxyz(1,1),1)
 
-  
+
   !if (iproc == 0 .and. verbose > 1) write( *,'(1x,a)',advance='no')'Calculate nonlocal forces...'
   if (extra_timing) call cpu_time(tr0)
   select case(imode)
@@ -176,7 +176,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   end if
 
 
-  
+
   !add to the forces the ionic and dispersion contribution
   if (.true.) then!.not. experimental_modulebase_var_onlyfion) then !normal case
      if (iproc==0) then
@@ -204,8 +204,8 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
      if (domain_geocode(atoms%astruct%dom) == 'P' .and. calculate_strten) &
           call fmpi_allreduce(strtens,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
      call fmpi_allreduce(charge,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-     if (associated(nlpsp%gamma_mmp)) &
-      call fmpi_allreduce(nlpsp%gamma_mmp,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+     ! if (associated(nlpsp%gamma_mmp)) & #this has already been reduced
+     !  call fmpi_allreduce(nlpsp%gamma_mmp,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
   end if
 
 !!$  do iat=1,atoms%astruct%nat
@@ -357,7 +357,7 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
      !do iat=1,atoms%astruct%nat
      atit = atoms_iter(atoms%astruct)
      do while(atoms_iter_next(atit))
-        
+
 !!$        rx=rxyz(1,atit%iat)
 !!$        ry=rxyz(2,atit%iat)
 !!$        rz=rxyz(3,atit%iat)
@@ -383,7 +383,7 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
            if (ngv==UNINITIALIZED(1)) ngv=0
            ngc=atoms%nlcc_ngc(ityp)
            if (ngc==UNINITIALIZED(1)) ngc=0
-           
+
            if (ngv /= 0 .or. ngc /= 1) call f_err_throw('Error in rhocore_forces (works only for ngv = 0 and ngc = 1)')
 
 !!$           rloc=0.0_gp
@@ -399,9 +399,9 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
               frcx=0.0_gp
               frcy=0.0_gp
               frcz=0.0_gp
-              
-              call nlcc_gaussian_set(g,atoms,ilcc+1) 
-              !here we might split the iterator on the box, but maybe it is better 
+
+              call nlcc_gaussian_set(g,atoms,ilcc+1)
+              !here we might split the iterator on the box, but maybe it is better
               !to parallelize over atoms
               call set_box_around_gaussian(dpbox%bitp,g,rxyz(1,atit%iat))
               do ispin=1,nspin
@@ -578,7 +578,7 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
      call f_release_routine()
      return
   end if
-  
+
   !Initialize the work arrays needed to integrate with isf
   !Determine the number of points depending on the min rloc
   if (at%multipole_preserving) &
@@ -595,10 +595,10 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
   enddo
   charge=charge*dpbox%mesh%volume_element
   !charge=charge*hxh*hyh*hzh
-  
-  
+
+
 !!!  if (iproc == 0 .and. get_verbose_level() > 1) call yaml_mapping_open('Calculate local forces',flow=.true.)
-  
+
 !!$  !Determine the maximal bounds for mpx, mpy, mpz (1D-integral)
 !!$  call mp_range(at%multipole_preserving,at%mp_isf,at%astruct%nat,&
 !!$       hxh,hyh,hzh,maxval(at%psppar(0,0,:)),mpnx,mpny,mpnz)
@@ -606,7 +606,7 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
 !!$  mpx = f_malloc( (/ 0 .to. mpnx /),id='mpx')
 !!$  mpy = f_malloc( (/ 0 .to. mpny /),id='mpy')
 !!$  mpz = f_malloc( (/ 0 .to. mpnz /),id='mpz')
-  
+
   !do iat=1,at%astruct%nat
   !here we might insert a splitting procedure of the atom iterator
   atit = atoms_iter(at%astruct)
@@ -943,7 +943,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
                    & hcproj_out = hcproj0(1, psi_it%iorbp), paw = paw)
               Enl = Enl + falpha * psi_it%kwgt * psi_it%occup
            end do loop_psi_kpt0
-           
+
            ! Compute the force arising from region psp_it%iat
            loop_dir: do idir = 1, ndir
               call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, nwarnings, lr)
