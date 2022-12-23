@@ -65,7 +65,7 @@ contains
         integer(f_address), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(C, name='dpcpp_HtoD')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -74,6 +74,7 @@ contains
                 integer(f_address), intent(in) :: d_data
             end subroutine dpcpp_HtoD
         end interface
+
 
         if (nelems /= 1) call f_err_throw('reset_gpu_data_interface_0d_v1 called with invalid value of nelems')
 
@@ -98,7 +99,7 @@ contains
         integer(f_address), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(C, name='dpcpp_HtoD')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -130,7 +131,7 @@ contains
         type(c_ptr), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(C, name='dpcpp_HtoD')
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -162,7 +163,7 @@ contains
         integer(f_address), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(C, name='dpcpp_HtoD')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -194,7 +195,7 @@ contains
         integer(f_address), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(C, name='dpcpp_DtoH')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -226,7 +227,7 @@ contains
         integer(f_address), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(C, name='dpcpp_DtoH')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -258,7 +259,7 @@ contains
         type(c_ptr), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(C, name='dpcpp_DtoH')
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -290,7 +291,7 @@ contains
         integer(f_address), intent(in) :: d_data
 
         interface
-            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(c)
+            subroutine dpcpp_DtoH(nelems, h_data, d_data) bind(C, name='dpcpp_DtoH')
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -320,7 +321,7 @@ contains
         integer(f_address), intent(in) :: dest_data, send_data
 
         interface
-            subroutine dpcpp_DtoD(nelems, dest_data, send_data) bind(c)
+            subroutine dpcpp_DtoD(nelems, dest_data, send_data) bind(C, name='dpcpp_DtoD')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
@@ -346,7 +347,7 @@ contains
         type(c_ptr), intent(in) :: dest_data, send_data
 
         interface
-            subroutine dpcpp_DtoD(nelems, dest_data, send_data) bind(c)
+            subroutine dpcpp_DtoD(nelems, dest_data, send_data) bind(C, name='dpcpp_DtoD')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
                 integer(kind=c_int), intent(in) :: nelems
@@ -373,7 +374,7 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_malloc(nelems, d_data) bind(c)
+            subroutine dpcpp_malloc(nelems, d_data) bind(C, name='dpcpp_malloc')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
@@ -403,7 +404,7 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_malloc(nelems, d_data) bind(c)
+            subroutine dpcpp_malloc(nelems, d_data) bind(C, name='dpcpp_malloc')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
                 integer(kind=c_int), intent(in) :: nelems
@@ -431,7 +432,7 @@ contains
         integer(f_address), intent(inout) :: d_data
 
         interface
-            subroutine dpcpp_free(d_data) bind(c)
+            subroutine dpcpp_free(d_data) bind(C, name='dpcpp_free')
                 use f_precisions, only: f_address
                 implicit none
                 integer(f_address), intent(inout) :: d_data
@@ -456,7 +457,7 @@ contains
         type(c_ptr), intent(inout) :: d_data
 
         interface
-            subroutine dpcpp_free(d_data) bind(c)
+            subroutine dpcpp_free(d_data) bind(C, name='dpcpp_free')
                 use iso_c_binding, only: c_ptr
                 implicit none
                 type(c_ptr), intent(inout) :: d_data
@@ -482,7 +483,7 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_memset(d_data, value, nelems) bind(c)
+            subroutine dpcpp_memset(d_data, value, nelems) bind(C, name='dpcpp_memset')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
@@ -512,7 +513,7 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_memset(d_data, value, nelems) bind(c)
+            subroutine dpcpp_memset(d_data, value, nelems) bind(C, name='dpcpp_memset')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
                 integer(kind=c_int), intent(in) :: value, nelems
@@ -539,7 +540,7 @@ contains
         integer, intent(in) :: igpu
 
         interface
-            subroutine dpcpp_synchronize() bind(c)
+            subroutine dpcpp_synchronize() bind(C, name='dpcpp_synchronize')
                 implicit none
             end subroutine dpcpp_synchronize
         end interface
@@ -562,7 +563,7 @@ contains
         integer, intent(inout) :: num_devices
 
         interface
-            subroutine dpcpp_getdevicecount(num_devices) bind(c)
+            subroutine dpcpp_getdevicecount(num_devices) bind(C, name='dpcpp_getdevicecount')
                 use iso_c_binding, only: c_int
                 implicit none
                 integer(kind=c_int), intent(in) :: num_devices
@@ -587,7 +588,7 @@ contains
         integer, intent(in) :: igpu, device
 
         interface
-            subroutine dpcpp_setdevice(device) bind(c)
+            subroutine dpcpp_setdevice(device) bind(C, name='dpcpp_setdevice')
                 use iso_c_binding, only: c_int
                 implicit none
                 integer(kind=c_int), intent(in) :: device
@@ -614,7 +615,7 @@ contains
         integer(kind=c_size_t), intent(inout) :: freeGPUSize, totalGPUSize
 
         interface
-            subroutine dpcpp_get_mem_info(freeGPUSize, totalGPUSize) bind(c)
+            subroutine dpcpp_get_mem_info(freeGPUSize, totalGPUSize) bind(C, name='dpcpp_get_mem_info')
                 use iso_c_binding, only: c_int, c_size_t
                 implicit none
                 integer(kind=c_size_t), intent(inout) :: freeGPUSize, totalGPUSize
@@ -641,7 +642,7 @@ contains
 
         interface
             subroutine dpcpp_poisson_daxpy(nelems, alpha, d_x, facx,&
-                    d_y, facy, offset_y) bind(c)
+                    d_y, facy, offset_y) bind(C, name='dpcpp_poisson_daxpy')
                 use iso_c_binding, only: c_int, c_double, c_ptr
                 implicit none
                 integer(kind=c_int), intent(in) :: nelems, facx, facy, offset_y

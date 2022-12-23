@@ -22,6 +22,7 @@
 
 #include <oneapi/mkl.hpp>
 #include <dpct/blas_utils.hpp>
+#include <dpct/fft_utils.hpp>
 
 #include "config.h"
 #include <cmath>
@@ -31,6 +32,10 @@
 #define Complex sycl::double2
 #define Transform dpct::fft::fft_type::complex_double_to_complex_double
 #define TILE_DIM 8
+
+
+extern "C" void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
+    size_t* const __restrict__ totalSize);
 
 
 
@@ -99,7 +104,7 @@ extern "C" void dpcpp_third_reduction_kernel(int const * const __restrict__ n1,
             double** __restrict__ d_odata, 
             double* const __restrict__ result);
 extern "C" void dpcpp_finalize_reduction_kernel(int const * const __restrict__ sumpion, 
-            int const * const __restrict__ n1, int const * const __restrict_ n23, 
+            int const * const __restrict__ n1, int const * const __restrict__ n23, 
             int const * const __restrict__ m1, int const * const __restrict__ m23, 
             double** __restrict__ zf_GPU, double** __restrict__ rho_GPU, 
             double** __restrict__ pot_ion_GPU, double** __restrict__ d_odata, 
@@ -247,7 +252,7 @@ void dpcpp_estimate_memory_needs(int const * const __restrict__ iproc,
 // transpose
 void dpcpp_transpose(Complex const * const __restrict__ idata, Complex * const __restrict__ odata,
         const int width, const int height, sycl::nd_item<3> item_ct1,
-        sycl::accessor<Complex, 2, sycl::access_mode::read_write, sycl::access::target::local> tile)
+        sycl::local_accessor<Complex, 2> tile)
 {
 
     const int xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
@@ -272,7 +277,7 @@ void dpcpp_transpose(Complex const * const __restrict__ idata, Complex * const _
 // transpose together with spread operation
 void dpcpp_transpose_spread(Complex const * const __restrict__ idata, Complex * const __restrict__ odata,
 	int width, int height, int bign_h, sycl::nd_item<3> item_ct1,
-	sycl::accessor<Complex, 2, sycl::access_mode::read_write, sycl::access::target::local> tile)
+	sycl::local_accessor<Complex, 2> tile)
 {
 
     const int xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
@@ -303,7 +308,7 @@ void dpcpp_transpose_spread(Complex const * const __restrict__ idata, Complex * 
 void dpcpp_transpose_spread_i(Complex const * const __restrict__ idata, 
         Complex * const __restrict__ odata,
         const int width, const int height, const int bign_h, sycl::nd_item<3> item_ct1,
-        sycl::accessor<Complex, 2, sycl::access_mode::read_write, sycl::access::target::local> tile)
+        sycl::local_accessor<Complex, 2> tile)
 {
 
     int xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
@@ -533,8 +538,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
     {
         Q.submit([&](sycl::handler &cgh) 
         {
-            sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+           sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
             cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
             [=](sycl::nd_item<3> item_ct1) 
@@ -550,8 +554,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
 
         Q.submit([&](sycl::handler &cgh) 
         {
-            sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
             cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
             [=](sycl::nd_item<3> item_ct1) 
@@ -576,8 +579,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
         {
             Q.submit([&](sycl::handler &cgh) 
             {
-                sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                    sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
@@ -591,8 +593,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
         {
             Q.submit([&](sycl::handler &cgh) 
             {
-                sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                    sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
@@ -668,8 +669,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
             */
             Q.submit([&](sycl::handler &cgh) 
             {
-                sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                    sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
@@ -689,8 +689,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
             */
             Q.submit([&](sycl::handler &cgh) 
             {
-                sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                    sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
@@ -748,8 +747,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
         */
         Q.submit([&](sycl::handler &cgh) 
         {
-            sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
             cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
             [=](sycl::nd_item<3> item_ct1) 
@@ -768,8 +766,7 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
         */
         Q.submit([&](sycl::handler &cgh) 
         {
-            sycl::accessor<Complex, 2, sycl::access_mode::read_write,
-                sycl::access::target::local> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
             cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
@@ -892,6 +889,7 @@ void dpcpp_3d_psolver_plangeneral(int const * const __restrict__ N,
         Q.submit([&](sycl::handler &cgh) 
         {
             sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
             cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
                 {
@@ -1257,12 +1255,12 @@ void dpcpp_reduce_kernel(const int n, const int reduceOnly,
         double const * const __restrict__ kappa_GPU, 
         double* const __restrict__ g_odata, 
         sycl::nd_item<3> item_ct1, 
-        sycl::accessor<double, 1, sycl::access_mode::read_write, sycl::access::target::local> sdata)
+        sycl::local_accessor<double, 1> sdata)
 {
     // perform first level of reduction,
     // reading from global memory, writing to shared memory
     const unsigned int tid = item_ct1.get_local_id(2);
-    const unsigned int i =
+    unsigned int i =
         item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
     const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
 
@@ -1384,8 +1382,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 512:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<double, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1402,8 +1399,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 256:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<double, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1420,8 +1416,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 128:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<double, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                 [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1437,8 +1432,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 64:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<double, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
@@ -1454,8 +1448,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 32:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1471,8 +1464,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 16:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1488,8 +1480,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  8:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1505,8 +1496,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  4:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1522,8 +1512,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  2:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1539,8 +1528,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  1:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1562,8 +1550,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 512:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1579,8 +1566,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 256:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
@@ -1596,8 +1582,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 128:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1613,8 +1598,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 64:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1630,8 +1614,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 32:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
@@ -1647,8 +1630,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case 16:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
@@ -1664,8 +1646,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  8:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                       sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
@@ -1681,8 +1662,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  4:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
@@ -1698,8 +1678,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  2:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
@@ -1715,8 +1694,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
             case  1:
                 Q.submit([&](sycl::handler &cgh) 
                 {
-                    sycl::accessor<uint8_t, 1, sycl::access_mode::read_write,
-                        sycl::access::target::local> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
+                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
@@ -1733,7 +1711,7 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
     }
 }
 
-unsigned int nextPow2(unsigned int x)
+static unsigned int nextPow2(unsigned int x)
 {
     --x;
     x |= x >> 1;
@@ -1765,14 +1743,15 @@ void dpcpp_apply_reduction(const int n,
 {
     const int maxThreads=256;
     const int maxBlocks=64;
-    int blocks=(n + (threads * 2 - 1)) / (threads * 2);
     int threads=(n < maxThreads*2) ? nextPow2((n + 1)/ 2) : maxThreads;
+    int blocks=(n + (threads * 2 - 1)) / (threads * 2);
+    
 
     const int max_wg_size = Q.get_device().get_info<sycl::info::device::max_work_group_size>();
 
     if (threads > max_wg_size)
     {
-        throw std::logic_error("Work group size is too large")
+        throw std::logic_error("Work group size is too large");
     }
 
 
@@ -1873,7 +1852,7 @@ void dpcpp_third_reduction_kernel(int const * const __restrict__ n1,
 
 
 void dpcpp_finalize_reduction_kernel(int const * const __restrict__ sumpion, 
-    int const * const __restrict__ n1, int const * const __restrict_ n23, 
+    int const * const __restrict__ n1, int const * const __restrict__ n23, 
     int const * const __restrict__ m1, int const * const __restrict__ m23, 
     double** __restrict__ zf_GPU, double** __restrict__ rho_GPU, 
     double** __restrict__ pot_ion_GPU, double** __restrict__ d_odata, 
@@ -1941,7 +1920,7 @@ void dpcpp_pre_computation(int const * const __restrict__ NX_p,
 
 
 void dpcpp_post_computation_kernel(const int nx, const int ny, const int nz, 
-    double const * const __restrict__ rho, double * const __restrict__data1, 
+    double const * const __restrict__ rho, double * const __restrict__ data1, 
     const int shift1, double const * const __restrict__ data2, const int shift2, 
     const double hfac, sycl::nd_item<3> item_ct1) 
 {
@@ -2005,6 +1984,6 @@ void dpcpp_accumulate_eexctx(double** __restrict__ ehart_GPU,
     Q.parallel_for(sycl::nd_range<3>({0,0,1}, {0,0,1}),
     [=](sycl::nd_item<3> item_ct1)
     {
-        dpcpp_post_computation_kernel(*ehart_GPU, *eexctX_GPU,*hfac,item_ct1);
+        dpcpp_accumulate_eexctX_kernel(*ehart_GPU, *eexctX_GPU,*hfac,item_ct1);
     });
 }

@@ -1039,7 +1039,7 @@ contains
         use dynamic_memory
         use dictionaries, only: f_err_throw
         implicit none
-        type(GPU_workarrays), intent(out) :: w
+        type(GPU_workarrays), intent(inout) :: w
         integer, intent(in) :: nsizek, igpu
         character(len = 1), intent(in) :: geocode
         integer, intent(out) :: i_stat

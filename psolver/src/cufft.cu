@@ -139,9 +139,9 @@ extern "C" void FC_FUNC(cudadestroycublashandle, CUDADESTROYCUBLASHANDLE) () {
     cublasErrchk(cublasDestroy(handle1));
 }
 
-extern "C" void FC_FUNC(cufftdestroy, CUFFTDESTROY) (cufftHandle *plan) {
-    cufftDestroy(*plan); 
-}
+// extern "C" void FC_FUNC(cufftdestroy, CUFFTDESTROY) (cufftHandle *plan) {
+//     cufftDestroy(*plan); 
+// }
 
 extern "C" void FC_FUNC(cufftdestroy_ptr, CUFFTDESTROY_PTR) (cufftHandle **plan) {
     cufftDestroy(**plan); 
@@ -734,27 +734,27 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general_plan, CUDA_3D_PSOLVER_GENERAL_P
     int zsize = NZ/2 + geo3 * NZ/2;
 
     n1d[0] = NX;
-    plan[0] = (unsigned*)malloc(sizeof(unsigned));
+    plan[0] = (cufftHandle*)malloc(sizeof(cufftHandle));
     cufftErrchk(cufftPlanMany(plan[0],  1, n1d,
                 NULL, 1, NX,
                 NULL, 1, NX, CUFFT_D2Z, ysize*zsize));
     cufftSetStream(*plan[0], stream1);
 
-    plan[1] = (unsigned*)malloc(sizeof(unsigned));
+    plan[1] = (cufftHandle*)malloc(sizeof(cufftHandle));
     cufftErrchk(cufftPlanMany(plan[1],  1, n1d,
                 NULL, 1, NX,
                 NULL, 1, NX, CUFFT_Z2D, ysize*zsize));
     cufftSetStream(*(plan[1]), stream1);
 
     n1d[0] = NY;
-    plan[2] = (unsigned*)malloc(sizeof(unsigned));
+    plan[2] = (cufftHandle*)malloc(sizeof(cufftHandle));
     cufftErrchk(cufftPlanMany(plan[2],  1, n1d,
                 NULL, 1, NY,
                 NULL, 1, NY, Transform, (NX/2+1)*zsize));
     cufftSetStream(*(plan[2]), stream1);
 
     n1d[0] = NZ;
-    plan[3] = (unsigned*)malloc(sizeof(unsigned));
+    plan[3] = (cufftHandle*)malloc(sizeof(cufftHandle));
     cufftErrchk(cufftPlanMany(plan[3],  1, n1d,
                 NULL, 1, NZ,
                 NULL, 1, NZ, Transform, (NX/2+1)*NY));
@@ -982,7 +982,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
         transpose <<< grid, threads, 0, stream1 >>>(src, dst,NX/2+1,ysize*zsize);
     }
 
-    cufftDestroy(&plan);
+    cufftDestroy(plan);
 
     n1d[0] = NY;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
@@ -1003,7 +1003,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
         transpose <<< grid, threads, 0, stream1 >>>(src, dst,NY,(NX/2+1)*NZ);
     }
 
-    cufftDestroy(&plan);
+    cufftDestroy(plan);
     n1d[0] = NZ;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
                 NULL, 1, NZ,
@@ -1032,7 +1032,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
 
     // Y transform
 
-    cufftDestroy(&plan);
+    cufftDestroy(plan);
     n1d[0] = NY;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
                 NULL, 1, NY,
@@ -1051,7 +1051,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
 
     // X transform
 
-    cufftDestroy(&plan);
+    cufftDestroy(plan);
     n1d[0] = NX;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
                 NULL, 1, NX,
@@ -1066,7 +1066,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
         spread_i<<<nblocks, NX/2, 0, stream1>>>((Real*)dst,NX/2, (Real*)src, NX);
     }
 
-    cufftDestroy(&plan);
+    cufftDestroy(plan);
 }
 
 
@@ -1378,7 +1378,7 @@ void reduce_step(int s, int threads, int blocks, int reduceOnly,  Real* p_GPU, R
 
 }
 
-unsigned int nextPow2(unsigned int x)
+static unsigned int nextPow2(unsigned int x)
 {
     --x;
     x |= x >> 1;

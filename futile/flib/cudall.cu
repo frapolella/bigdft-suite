@@ -4,7 +4,7 @@
 #include "cuda.h"
 #include "cublas_v2.h"
 #include "cuda_runtime_api.h"
-//#include "config.h"
+#include "config.h"
  
 #define DOUBLE
 
@@ -120,7 +120,8 @@ inline void __cublasAssert(cublasStatus_t code, const char *file, const int line
 }
 
 // synchronize blocks
-extern "C" void FC_FUNC(synchronize, SYNCHRONIZE)() {
+extern "C" void FC_FUNC(synchronize, SYNCHRONIZE)() 
+{
    cudaStreamSynchronize(stream1);
 }
 

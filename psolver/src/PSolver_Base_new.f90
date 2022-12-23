@@ -192,7 +192,7 @@ subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p
     logical, intent(in) :: sumpion
     integer, intent(in) :: igpu !< integer variable controlling the gpu acceleration, igpu == 0 is CPU, 1 is CUDA, 2 is omp
     logical, intent(in) :: resetGPU
-    type(GPU_workarrays), intent(in) :: wGPU
+    type(GPU_workarrays), intent(inout) :: wGPU
     integer, intent(in) :: m1,m2,m3p !< dimension of the grid
     integer, intent(in) :: md1,md2,md3p !< dimension of the zf array
     !> original density and final potential (can point to the same array)

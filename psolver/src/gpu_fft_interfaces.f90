@@ -16,6 +16,7 @@ module gpu_fft_interfaces
     use f_precisions, only: f_address, f_double
     use dictionaries, only: f_err_throw
     use iso_c_binding
+    use gpu_utils_interfaces
     implicit none
     private
 
@@ -42,7 +43,7 @@ contains
         integer(f_address), intent(in) :: h_data, d_data
 
         interface
-            subroutine dpcpp_pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3) bind(c)
+            subroutine dpcpp_pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3) bind(C, name='dpcpp_pad_data')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
@@ -72,7 +73,7 @@ contains
         integer(f_address), intent(in) :: d_data1, d_data2
 
         interface
-            subroutine dpcpp_unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3) bind(c)
+            subroutine dpcpp_unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3) bind(C, name='dpcpp_unpad_data')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
@@ -105,12 +106,12 @@ contains
 
         interface
             subroutine dpcpp_finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
-                    pot_ion_GPU,d_odata,oncard_result,result,retrieve) bind(c)
+                    pot_ion_GPU,d_odata,oncard_result,result,retrieve) bind(C, name='dpcpp_finalize_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double, c_bool
                 use f_precisions, only: f_address
                 implicit none
                 integer(kind=c_int), intent(in) :: n1,n23,m1,m23,retrieve
-                integer(kind=c_int), intent(in) :: sumpion
+                logical(kind=4), intent(in) :: sumpion
                 integer(f_address), intent(in) :: zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result
                 real(kind=c_double), intent(inout) :: result
             end subroutine dpcpp_finalize_reduction_kernel
@@ -139,7 +140,7 @@ contains
         real(f_double) :: scal_p
 
         interface
-            subroutine dpcpp_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p) bind(c)
+            subroutine dpcpp_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p) bind(C, name='dpcpp_3d_psolver_plangeneral')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -171,7 +172,7 @@ contains
         real(f_double) :: scal_p
 
         interface
-            subroutine dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, switch_alg, geo, scal_p) bind(c)
+            subroutine dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, switch_alg, geo, scal_p) bind(C, name='dpcpp_3d_psolver_general')
                 use iso_c_binding, only: c_int, c_double, c_intptr_t
                 use f_precisions, only: f_address
                 implicit none
@@ -282,7 +283,7 @@ contains
         integer(kind=c_intptr_t), intent(inout) :: plan
 
         interface
-            subroutine dpcpp_fft_destroy(plan) bind(c)
+            subroutine dpcpp_fft_destroy(plan) bind(C, name='dpcpp_fft_destroy')
                 use iso_c_binding, only: c_intptr_t
                 implicit none
                 integer(kind=c_intptr_t), intent(inout) :: plan
@@ -313,13 +314,12 @@ contains
 
         interface
             subroutine dpcpp_estimate_memory_needs(iproc, n, geo, plansSize,&
-                    maxPlanSize, freeGPUSize, totalGPUSize) bind(c)
+                    maxPlanSize, freeGPUSize, totalGPUSize) bind(C, name='dpcpp_estimate_memory_needs')
                 use iso_c_binding, only: c_size_t, c_int
                 implicit none
                 integer(kind=c_int), intent(in) :: iproc
                 integer(kind=c_int),dimension(3), intent(in) :: n, geo
-                integer(kind=c_size_t), intent(inout) :: maxPlanSize, freeGPUSize, totalGPUSize
-                integer(kind=c_int), intent(inout) :: plansSize
+                integer(kind=c_size_t), intent(inout) :: plansSize, maxPlanSize, freeGPUSize, totalGPUSize
             end subroutine dpcpp_estimate_memory_needs
         end interface
 
@@ -346,7 +346,7 @@ contains
 
         interface
             subroutine dpcpp_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, &
-                    data1_GPU, shift1, data2_GPU, shift2, hfac) bind(c)
+                    data1_GPU, shift1, data2_GPU, shift2, hfac) bind(C, name='dpcpp_pre_computation')
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -378,7 +378,7 @@ contains
 
         interface
             subroutine dpcpp_post_computation(NX_p, NY_p, NZ_p, rho_GPU, &
-                    data1_GPU, shift1, data2_GPU, shift2, hfac) bind(c)
+                    data1_GPU, shift1, data2_GPU, shift2, hfac) bind(C, name='dpcpp_post_computation')
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -408,7 +408,7 @@ contains
         real(f_double) :: hfac
 
         interface
-            subroutine dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, hfac) bind(c)
+            subroutine dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, hfac) bind(C, name='dpcpp_accumulate_eexctx')
                 use iso_c_binding, only: c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -436,7 +436,7 @@ contains
         integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
 
         interface
-            subroutine dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo) bind(c)
+            subroutine dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo) bind(C, name='dpcpp_3d_psolver_general_plan')
                 use iso_c_binding, only: c_int, c_intptr_t
                 implicit none
                 integer(kind=c_int), intent(in) :: switch_alg
@@ -466,7 +466,7 @@ contains
 
         interface
             subroutine dpcpp_first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
-                    beta0,kappa,d_odata,result) bind(c)
+                    beta0,kappa,d_odata,result) bind(C, name='dpcpp_first_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -499,7 +499,7 @@ contains
 
         interface
             subroutine dpcpp_second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
-                beta0,kappa,d_odata,result) bind(c)
+                beta0,kappa,d_odata,result) bind(C, name='dpcpp_second_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -532,7 +532,7 @@ contains
 
         interface
             subroutine dpcpp_third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
-                beta0,kappa,d_odata,result) bind(c)
+                beta0,kappa,d_odata,result) bind(C, name='dpcpp_third_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none

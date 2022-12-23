@@ -721,6 +721,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
         call estimate_memory_needs(kernel, n, int(mynproc_node,kind=8), initGPUfftPlan, gpuPCGRed) !LG: why longs?
 
         size3=kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
+        print *, "====pkernel_set line 724"
         if (gpuPCGRed) then
             kernel%PCG_GPU%used = .true.
             if (kernel%opt%keepGPUmemory) then
@@ -728,6 +729,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                 !if (i_stat /= 0) call f_err_throw('error cudamalloc PCG_GPU (GPU out of memory ?) ')
             end if
         end if
+        print *, "====pkernel_set line 732"
 
         if (kernel%mpi_env%iproc == 0) then
             sizek=(kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3
@@ -762,6 +764,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             if (geocode == 'P') pkernel2(1)=0.0_dp
 
             if (kernel%igpu > 0) then
+                print *, "====pkernel_set line 767", sizek, kernel%GPU%k
                 call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
                 !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
                 if (kernel%opt%keepGPUmemory) then
@@ -769,11 +772,12 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                     call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, kernel%igpu, i_stat)
                     !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
                 end if
-
+                print *, "====pkernel_set line 774", sizek, kernel%GPU%k
                 call reset_gpu_data_interface(kernel%igpu, .false., sizek,pkernel2,kernel%GPU%k)
 
                 if (dump) call yaml_map('Kernel Copied on GPU',.true.)
-
+                
+                print *, "====pkernel_set line 779"
                 if (initGPUfftPlan) call create_GPU_plans(kernel%igpu, kernel%GPU, n)
             endif
 

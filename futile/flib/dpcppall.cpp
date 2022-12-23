@@ -18,6 +18,7 @@
 
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
+#include <dpct/blas_utils.hpp> //required for the dpct::get_Value
 #include <oneapi/mkl.hpp>
 #include <iostream>
 #include <exception>
@@ -151,7 +152,7 @@ void dpcpp_getdevicecount(int * const __restrict__ num_devices)
 {
     auto P = sycl::platform(sycl::gpu_selector_v);
     *num_devices = P.get_devices(sycl::info::device_type::gpu).size();
-    if ((*num_devices) == 0) throw std::runtime_error("No GPU for DPC++ version available.")
+    if ((*num_devices) == 0) throw std::runtime_error("No GPU for DPC++ version available.");
 }
 
 
@@ -164,5 +165,5 @@ void dpcpp_setdevice(int const * const __restrict__ device)
 {
     auto P = sycl::platform(sycl::gpu_selector_v);
     auto RootDevices = P.get_devices(sycl::info::device_type::gpu);
-    Q = sycl::queue(RootDevices[*device], handle_async_error, sycl::property::queue::in_order);
+    Q = sycl::queue(RootDevices[*device], handle_async_error, sycl::property::queue::in_order());
 }

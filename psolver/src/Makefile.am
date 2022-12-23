@@ -32,6 +32,9 @@ DISTCLEANFILES = PS_input_variables_definition-inc.h
 
 fdder_file=FDder.f90
 
+#add a switch in the future to account for non ifx compiler
+DPCPP_SOURCES = dpcppfft.cpp
+
 # Code source.
 if USE_CUDA_GPU
 CUDA_SOURCES = cufft.cu
@@ -45,6 +48,7 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	workarrays.f90 \
 	wofz.f90 \
 	$(CUDA_SOURCES) \
+    $(DPCPP_SOURCES) \
 	Poisson_Solver.f90 \
 	environment.f90 \
 	PStypes.f90 \

@@ -114,6 +114,7 @@ program Fock_Operator_Program
     pkernel=pkernel_init(0,1,dict_input,dom,nxyz,hgrids)
     call dict_free(dict_input)
     call pkernel_set(pkernel,verbose=iproc==0)
+    
 
     !fill the psir functions, first find the test functions
     density = f_malloc(nxyz,id='density')
