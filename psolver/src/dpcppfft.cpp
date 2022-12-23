@@ -38,7 +38,7 @@ extern sycl::queue Q;
 
 
 //put all the functions as 'extern "C" here'
-extern "C" void dpcpp_fft_destroy(dpct::fft::fft_engine *plan);
+extern "C" void dpcpp_fft_destroy(dpct::fft::fft_engine **plan);
 extern "C" void dpcpp_pad_data(double ** __restrict__ h_data, double ** __restrict__ d_data, 
             int const * const __restrict__ m1, int const * const __restrict__ m2, 
             int const * const __restrict__ m3, int const * const __restrict__ md1, 
@@ -105,12 +105,12 @@ extern "C" void dpcpp_finalize_reduction_kernel(int const * const __restrict__ s
             double** __restrict__ pot_ion_GPU, double** __restrict__ d_odata, 
             double** __restrict__ oncard_result, double* const __restrict__ result, 
             int const * const __restrict__ retrieve);
-extern "C" void dpcpp_gpu_pre_computation(int const * const __restrict__ NX_p, 
+extern "C" void dpcpp_pre_computation(int const * const __restrict__ NX_p, 
             int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
             double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
             double** data2_GPU, int const * const __restrict__ shift2, 
             double const * const __restrict__ hfac);
-extern "C" void dpcpp_gpu_post_computation(int const * const __restrict__ NX_p, 
+extern "C" void dpcpp_post_computation(int const * const __restrict__ NX_p, 
             int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
             double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
             double** data2_GPU, int const * const __restrict__ shift2, 
@@ -127,9 +127,11 @@ extern "C" void dpcpp_accumulate_eexctx(double** __restrict__ ehart_GPU,
 //////////////////////////DEFINITIONS OF SYCL FUNCTIONS BELOW THIS//////////////
 
 ///Function equivalent to cufftdestroy
-void dpcpp_fft_destroy(dpct::fft::fft_engine *plan) 
+///Note, takes a single plan!
+void dpcpp_fft_destroy(dpct::fft::fft_engine **plan) 
 {
-    dpct::fft::fft_engine::destroy(plan); 
+    dpct::fft::fft_engine::destroy(*plan); 
+    *plan = 0; //set pointer to 0
 }
 
 
@@ -412,6 +414,11 @@ void dpcpp_multiply_kernel(const int nx, const int ny, const int nz,
 // /************ 3D Poisson Solver for general boundary *************/
 
 
+/// @brief Generate plans for fft. 
+/// @param N 
+/// @param plan Array of 5 pointers to plans.
+/// @param switch_alg 
+/// @param geo 
 void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
                 dpct::fft::fft_engine ** plan, int * const __restrict__ switch_alg, 
                 int const * const __restrict__ geo) 
@@ -430,19 +437,19 @@ void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
     const int zsize = NZ/2 + geo3 * NZ/2;
 
     n1d[0] = NX;
-    *plan = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
+    plan[0] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
         dpct::fft::fft_type::real_double_to_complex_double, ysize*zsize);
 
-    *(plan+1) = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
+    plan[1] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
         dpct::fft::fft_type::complex_double_to_real_double, ysize*zsize);
     
     
     n1d[0] = NY;
-    *(plan+2) = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NY, NULL, 1, NY,
+    plan[2] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NY, NULL, 1, NY,
         Transform, (NX/2+1)*zsize);
 
     n1d[0] = NZ;
-    *(plan+3) = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NZ, NULL, 1, NZ,
+    plan[3] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NZ, NULL, 1, NZ,
         Transform, (NX/2+1)*NY);
 
 
@@ -453,13 +460,23 @@ void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
     int onembed[1];
     inembed[0] = 1;
     onembed[0] = 1;
-    *(plan+4) = dpct::fft::fft_engine::create(&Q, 1, n1d, inembed, NY, 1, onembed, NZ, 1,
+    plan[4] = dpct::fft::fft_engine::create(&Q, 1, n1d, inembed, NY, 1, onembed, NZ, 1,
         Transform, NY); //CB: not sure this works. 
     //end of the code part which was commented
 
     *switch_alg = 0;
 }
 
+
+/// @brief 
+/// @param N 
+/// @param plan Array of 5 pointers to plans.
+/// @param d_data 
+/// @param d_data2 
+/// @param d_kernel 
+/// @param switch_alg 
+/// @param geo 
+/// @param scal_p 
 void dpcpp_3d_psolver_general(int const * const __restrict__ N, 
     dpct::fft::fft_engine **plan, 
     Complex ** __restrict__ d_data, Complex ** __restrict__ d_data2, 
@@ -1900,7 +1917,7 @@ void dpcpp_pre_computation_kernel(const int nx, const int ny, const int nz,
 }
 
 
-void dpcpp_gpu_pre_computation(int const * const __restrict__ NX_p, 
+void dpcpp_pre_computation(int const * const __restrict__ NX_p, 
     int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
     double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
     double** data2_GPU, int const * const __restrict__ shift2, 
@@ -1946,7 +1963,7 @@ void dpcpp_post_computation_kernel(const int nx, const int ny, const int nz,
 }
 
 
-void dpcpp_gpu_post_computation(int const * const __restrict__ NX_p, 
+void dpcpp_post_computation(int const * const __restrict__ NX_p, 
     int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
     double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
     double** data2_GPU, int const * const __restrict__ shift2, 

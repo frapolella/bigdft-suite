@@ -110,7 +110,7 @@ contains
                 use f_precisions, only: f_address
                 implicit none
                 integer(kind=c_int), intent(in) :: n1,n23,m1,m23,retrieve
-                logical(kind=c_bool), intent(in) :: sumpion
+                integer(kind=c_int), intent(in) :: sumpion
                 integer(f_address), intent(in) :: zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result
                 real(kind=c_double), intent(inout) :: result
             end subroutine dpcpp_finalize_reduction_kernel
@@ -166,18 +166,18 @@ contains
         implicit none
         integer, intent(in) :: igpu, switch_alg
         integer, dimension(3), intent(in) :: N, geo
-        integer, dimension(5), intent(in) :: plan
+        integer(kind=c_intptr_t), dimension(5), intent(in) :: plan 
         integer(f_address) :: d_data, d_data2, d_kernel
         real(f_double) :: scal_p
 
         interface
             subroutine dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, switch_alg, geo, scal_p) bind(c)
-                use iso_c_binding, only: c_int, c_double
+                use iso_c_binding, only: c_int, c_double, c_intptr_t
                 use f_precisions, only: f_address
                 implicit none
                 integer(kind=c_int), intent(in) :: switch_alg
                 integer(kind=c_int), dimension(3), intent(in) :: N, geo
-                integer(kind=c_int), dimension(5), intent(in) :: plan
+                integer(kind=c_intptr_t), dimension(5), intent(in) :: plan 
                 integer(f_address) :: d_data, d_data2, d_kernel
                 real(kind=c_double) :: scal_p
             end subroutine dpcpp_3d_psolver_general
@@ -206,7 +206,9 @@ contains
         if (igpu == 1) then !cuda case
             call cudacreatestream(i_stat)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpucreatestream_interface"
+            !Nothing to be done since sycl uses the queue which is the stream
+            ! and should have been initialized already when this function is called
+            !print *, "*Calling gpucreatestream_interface"
         else
             call f_err_throw('gpucreatestream_interface called with invalid value of igpu')
         end if
@@ -227,7 +229,8 @@ contains
         if (igpu == 1) then !cuda case
             call cudadestroystream(i_stat)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpudestroystream_interface"
+            !Nothing to be done since there are no streams in sycl version
+            !print *, "*Calling gpudestroystream_interface"
         else
             call f_err_throw('gpudestroystream_interface called with invalid value of igpu')
         end if
@@ -245,7 +248,9 @@ contains
         if (igpu == 1) then !cuda case
             call cudacreatecublashandle()
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpucreateblashandle_interface"
+            !Nothing to be done here since we do not have cublas handle 
+            !in sycl version
+            !print *, "*Calling gpucreateblashandle_interface"
         else
             call f_err_throw('gpucreateblashandle_interface called with invalid value of igpu')
         end if
@@ -261,7 +266,8 @@ contains
         if (igpu == 1) then !cuda case
             call cudadestroycublashandle()
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpudestroyblashandle_interface"
+            !Nothing to be done here since sycl has no cublas handles
+            !print *, "*Calling gpudestroyblashandle_interface"
         else
             call f_err_throw('gpudestroyblashandle_interface called with invalid value of igpu')
         end if
@@ -269,16 +275,25 @@ contains
 
 
     !> interface to destroy fft plans
+    !> Note that this takes a single pointer to a single plan
     subroutine destroyfftplan_interface(igpu, plan)
         implicit none
         integer, intent(in) :: igpu
-        integer, intent(inout) :: plan
+        integer(kind=c_intptr_t), intent(inout) :: plan
+
+        interface
+            subroutine dpcpp_fft_destroy(plan) bind(c)
+                use iso_c_binding, only: c_intptr_t
+                implicit none
+                integer(kind=c_intptr_t), intent(inout) :: plan
+            end subroutine dpcpp_fft_destroy
+        end interface
 
 
         if (igpu == 1) then !cuda case
-            call cufftdestroy(plan)
+            call cufftdestroy_ptr(plan)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling destroyfftplan_interface"
+            call dpcpp_fft_destroy(plan)
         else
             call f_err_throw('destroyfftplan_interface called with invalid value of igpu')
         end if
@@ -288,19 +303,31 @@ contains
     !> interface function for memory needs estimation
     subroutine gpu_estimate_memory_needs_interface(igpu, iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
         !use onemklfft, only : onemkl_estimate_memory_needs
-        use iso_c_binding, only : C_SIZE_T
+        use iso_c_binding, only : c_size_t
 
         implicit none
         integer, intent(in) :: igpu, iproc
         integer,dimension(3), intent(in) :: n, geo
-        integer(kind=C_SIZE_T), intent(inout) :: maxPlanSize, freeGPUSize, totalGPUSize
+        integer(kind=c_size_t), intent(inout) :: maxPlanSize, freeGPUSize, totalGPUSize
         integer(kind=8), intent(inout) :: plansSize
+
+        interface
+            subroutine dpcpp_estimate_memory_needs(iproc, n, geo, plansSize,&
+                    maxPlanSize, freeGPUSize, totalGPUSize) bind(c)
+                use iso_c_binding, only: c_size_t, c_int
+                implicit none
+                integer(kind=c_int), intent(in) :: iproc
+                integer(kind=c_int),dimension(3), intent(in) :: n, geo
+                integer(kind=c_size_t), intent(inout) :: maxPlanSize, freeGPUSize, totalGPUSize
+                integer(kind=c_int), intent(inout) :: plansSize
+            end subroutine dpcpp_estimate_memory_needs
+        end interface
 
 
         if (igpu == 1) then !cuda case
             call cuda_estimate_memory_needs_cu(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpu_estimate_memory_needs_interface"
+            call dpcpp_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
             !call onemkl_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
         else
             call f_err_throw('gpu_estimate_memory_needs_interface called with invalid value of igpu')
@@ -309,18 +336,32 @@ contains
 
 
     !> interface function for the gpu precomputation
-    subroutine gpu_pre_computation_interface(igpu, NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
+    subroutine gpu_pre_computation_interface(igpu, NX_p, NY_p, NZ_p, rho_GPU, &
+            data1_GPU, shift1, data2_GPU, shift2, hfac)
         implicit none
         integer, intent(in) :: igpu, NX_p, NY_p, NZ_p, shift1, shift2
         integer(f_address) :: rho_GPU
         type(c_ptr) :: data1_GPU, data2_GPU
         real(f_double) :: hfac
 
+        interface
+            subroutine dpcpp_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, &
+                    data1_GPU, shift1, data2_GPU, shift2, hfac) bind(c)
+                use iso_c_binding, only: c_ptr, c_int, c_double
+                use f_precisions, only: f_address
+                implicit none
+                integer(kind=c_int), intent(in) :: NX_p, NY_p, NZ_p, shift1, shift2
+                integer(f_address) :: rho_GPU
+                type(c_ptr) :: data1_GPU, data2_GPU
+                real(kind=c_double) :: hfac
+            end subroutine dpcpp_pre_computation
+        end interface
+
 
         if (igpu == 1) then !cuda case
             call gpu_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpu_pre_computation_interface"
+            call dpcpp_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
         else
             call f_err_throw('gpu_pre_computation_interface called with invalid value of igpu')
         end if
@@ -335,11 +376,24 @@ contains
         type(c_ptr) :: data1_GPU, data2_GPU
         real(f_double) :: hfac
 
+        interface
+            subroutine dpcpp_post_computation(NX_p, NY_p, NZ_p, rho_GPU, &
+                    data1_GPU, shift1, data2_GPU, shift2, hfac) bind(c)
+                use iso_c_binding, only: c_ptr, c_int, c_double
+                use f_precisions, only: f_address
+                implicit none
+                integer(kind=c_int), intent(in) :: NX_p, NY_p, NZ_p, shift1, shift2
+                integer(f_address) :: rho_GPU
+                type(c_ptr) :: data1_GPU, data2_GPU
+                real(kind=c_double) :: hfac
+            end subroutine dpcpp_post_computation
+        end interface
+
 
         if (igpu == 1) then !cuda case
             call gpu_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpu_post_computation_interface"
+            call dpcpp_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, data2_GPU, shift2, hfac)
         else
             call f_err_throw('gpu_post_computation_interface called with invalid value of igpu')
         end if
@@ -353,11 +407,21 @@ contains
         integer(f_address) :: ehart_GPU, eexctX_GPU
         real(f_double) :: hfac
 
+        interface
+            subroutine dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, hfac) bind(c)
+                use iso_c_binding, only: c_double
+                use f_precisions, only: f_address
+                implicit none
+                integer(f_address) :: ehart_GPU, eexctX_GPU
+                real(kind=c_double) :: hfac
+            end subroutine dpcpp_accumulate_eexctx
+        end interface
+
 
         if (igpu == 1) then !cuda case
             call gpu_accumulate_eexctX(ehart_GPU, eexctX_GPU, hfac)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpu_accumulate_eexctX_interface"
+            call dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, hfac)
         else
             call f_err_throw('gpu_accumulate_eexctX_interface called with invalid value of igpu')
         end if
@@ -369,13 +433,23 @@ contains
         implicit none
         integer, intent(in) :: igpu, switch_alg
         integer, dimension(3), intent(in) :: N, geo
-        integer, dimension(5), intent(inout) :: plan
-    
+        integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
+
+        interface
+            subroutine dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo) bind(c)
+                use iso_c_binding, only: c_int, c_intptr_t
+                implicit none
+                integer(kind=c_int), intent(in) :: switch_alg
+                integer(kind=c_int), dimension(3), intent(in) :: N, geo
+                integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
+            end subroutine dpcpp_3d_psolver_general_plan
+        end interface
+
 
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_general_plan(N, plan, switch_alg, geo)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling gpu_3d_psolver_create_plan_interface"
+            call dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface called with invalid value of igpu')
         end if
@@ -390,12 +464,25 @@ contains
         integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
         real(f_double), intent(out) :: result
 
+        interface
+            subroutine dpcpp_first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
+                    beta0,kappa,d_odata,result) bind(c)
+                use iso_c_binding, only: c_int, c_double
+                use f_precisions, only: f_address
+                implicit none
+                integer(kind=c_int), intent(in) :: n1, n23
+                integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
+                real(kind=c_double), intent(out) :: result
+            end subroutine dpcpp_first_reduction_kernel
+        end interface
+
 
         if (igpu == 1) then !cuda case
             call first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling first_reduction_kernel_interface"
+            call dpcpp_first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
+                beta0,kappa,d_odata,result)
         else
             call f_err_throw('first_reduction_kernel_interface called with invalid value of igpu')
         end if
@@ -410,12 +497,25 @@ contains
         integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
         real(f_double), intent(out) :: result
 
+        interface
+            subroutine dpcpp_second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
+                beta0,kappa,d_odata,result) bind(c)
+                use iso_c_binding, only: c_int, c_double
+                use f_precisions, only: f_address
+                implicit none
+                integer(kind=c_int), intent(in) :: n1, n23
+                integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
+                real(kind=c_double), intent(out) :: result
+            end subroutine dpcpp_second_reduction_kernel
+        end interface
+
 
         if (igpu == 1) then !cuda case
             call second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling second_reduction_kernel_interface"
+            call dpcpp_second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
+                beta0,kappa,d_odata,result)
         else
             call f_err_throw('second_reduction_kernel_interface called with invalid value of igpu')
         end if
@@ -430,12 +530,25 @@ contains
         integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
         real(f_double), intent(out) :: result
 
+        interface
+            subroutine dpcpp_third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
+                beta0,kappa,d_odata,result) bind(c)
+                use iso_c_binding, only: c_int, c_double
+                use f_precisions, only: f_address
+                implicit none
+                integer(kind=c_int), intent(in) :: n1, n23
+                integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
+                real(kind=c_double), intent(out) :: result
+            end subroutine dpcpp_third_reduction_kernel
+        end interface
+
 
         if (igpu == 1) then !cuda case
             call third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else if (igpu == 2) then !sycl case
-            print *, "*Calling third_reduction_kernel_interface"
+            call dpcpp_third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
+                beta0,kappa,d_odata,result)
         else
             call f_err_throw('third_reduction_kernel_interface called with invalid value of igpu')
         end if

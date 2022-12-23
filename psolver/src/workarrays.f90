@@ -2,6 +2,7 @@ module workarrays
   use f_precisions, dp => f_double, gp => f_double
   use gpu_utils_interfaces
   use gpu_fft_interfaces
+  use iso_c_binding, only: c_intptr_t
   implicit none
   private
 
@@ -98,9 +99,19 @@ module workarrays
      !> Arrays needed to gather the information of the Poisson solver on multiple gpus
      integer, dimension(:), pointer :: rhocounts, rhodispls
 
-     integer, dimension(5) :: plan !Note that cufftHandle is typedef unsigned int cufftHandle
+     !integer, dimension(5) :: plan 
 
-     !Add mkl plans if we compile with sycl support. Maybe array of 5 pointers?
+     !> Array of c pointers. In the cuda case, we store pointers to unsigned integers
+     !! here.
+     !! In the sycl case we store pointers to dpct::fft::fft_engine here
+     !! Note that cufftHandle is 'typedef unsigned int cufftHandle'
+     !! initialize pointers to 0
+     integer(kind=c_intptr_t), dimension(5) :: plan = 0
+
+     !> five c pointers pointing to dpct::fft::fft_engines for the sycl ffts. 
+     !! These are allocated and used in dpcppfft.cpp. Equivalent to the above
+     !! 'plan' which holds cufftHandles
+     !! type(c_ptr), dimension(5) :: fft_engine
   end type GPU_workarrays
   public :: nullify_GPU_workarrays, free_GPU_workarrays
   public :: alloc_GPU_workarrays, alloc_inner_GPU_workarrays, allocated_inner_GPU_workarrays

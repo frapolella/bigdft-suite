@@ -143,6 +143,12 @@ extern "C" void FC_FUNC(cufftdestroy, CUFFTDESTROY) (cufftHandle *plan) {
     cufftDestroy(*plan); 
 }
 
+extern "C" void FC_FUNC(cufftdestroy_ptr, CUFFTDESTROY_PTR) (cufftHandle **plan) {
+    cufftDestroy(**plan); 
+    free(*plan);
+    *plan = 0;
+}
+
 // set device memory
 extern "C" void FC_FUNC_(send_and_pad_data, SEND_AND_PAD_DATA)(Real* h_data, Real **d_data, int* m1, int* m2, int*m3, int* md1, int*md2, int* md3){
 
@@ -712,7 +718,7 @@ extern "C" void cuda_3d_psolver_cufft3d_(int *NX_p, int *NY_p, int *NZ_p,cufftHa
 /************ 3D Poisson Solver for general boundary *************/
 
 extern "C" void FC_FUNC_(cuda_3d_psolver_general_plan, CUDA_3D_PSOLVER_GENERAL_PLAN)(int *N,
-                 cufftHandle *plan, int *switch_alg, int *geo) {
+                 cufftHandle **plan, int *switch_alg, int *geo) {
 
     int NX = N[0];
     int NY = N[1];
@@ -728,27 +734,31 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general_plan, CUDA_3D_PSOLVER_GENERAL_P
     int zsize = NZ/2 + geo3 * NZ/2;
 
     n1d[0] = NX;
-    cufftErrchk(cufftPlanMany(plan,  1, n1d,
+    plan[0] = (unsigned*)malloc(sizeof(unsigned));
+    cufftErrchk(cufftPlanMany(plan[0],  1, n1d,
                 NULL, 1, NX,
                 NULL, 1, NX, CUFFT_D2Z, ysize*zsize));
-    cufftSetStream(*plan, stream1);
+    cufftSetStream(*plan[0], stream1);
 
-    cufftErrchk(cufftPlanMany(plan+1,  1, n1d,
+    plan[1] = (unsigned*)malloc(sizeof(unsigned));
+    cufftErrchk(cufftPlanMany(plan[1],  1, n1d,
                 NULL, 1, NX,
                 NULL, 1, NX, CUFFT_Z2D, ysize*zsize));
-    cufftSetStream(*(plan+1), stream1);
+    cufftSetStream(*(plan[1]), stream1);
 
     n1d[0] = NY;
-    cufftErrchk(cufftPlanMany(plan+2,  1, n1d,
+    plan[2] = (unsigned*)malloc(sizeof(unsigned));
+    cufftErrchk(cufftPlanMany(plan[2],  1, n1d,
                 NULL, 1, NY,
                 NULL, 1, NY, Transform, (NX/2+1)*zsize));
-    cufftSetStream(*(plan+2), stream1);
+    cufftSetStream(*(plan[2]), stream1);
 
     n1d[0] = NZ;
-    cufftErrchk(cufftPlanMany(plan+3,  1, n1d,
+    plan[3] = (unsigned*)malloc(sizeof(unsigned));
+    cufftErrchk(cufftPlanMany(plan[3],  1, n1d,
                 NULL, 1, NZ,
                 NULL, 1, NZ, Transform, (NX/2+1)*NY));
-    cufftSetStream(*(plan+3), stream1);
+    cufftSetStream(*(plan[3]), stream1);
 
     *switch_alg = 0;
 
@@ -775,7 +785,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general_plan, CUDA_3D_PSOLVER_GENERAL_P
 }
 
 extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *N,
-          cufftHandle *plan,
+          cufftHandle **plan,
           Complex **d_data, Complex **d_data2, Real **d_kernel, int *switch_alg,
           int *geo, Real *scal_p) {
 
@@ -814,7 +824,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
         spread<<<nblocks, NX, 0, stream1>>>((Real*)src, NX/2, (Real*)dst, NX);
     }
 
-    cufftErrchk(cufftExecD2Z(plan[0], (Real*)dst, src));
+    cufftErrchk(cufftExecD2Z(*plan[0], (Real*)dst, src));
 
     if (geo2==0) {
         transpose_spread <<< grid, threads, 0, stream1 >>>(src, dst,NX/2+1,ysize*zsize,NY/2);
@@ -823,7 +833,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
     }
 
     // Y transform
-    cufftErrchk(TransformExec(plan[2], dst, src, CUFFT_FORWARD));
+    cufftErrchk(TransformExec(*plan[2], dst, src, CUFFT_FORWARD));
 
     // Z transform, on entire cube
     if (!(*switch_alg)) {
@@ -836,7 +846,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
             transpose <<< grid, threads, 0, stream1 >>>(src, dst,NY,(NX/2+1)*NZ);
         }
 
-        cufftErrchk(TransformExec(plan[3], dst, src, CUFFT_FORWARD));
+        cufftErrchk(TransformExec(*plan[3], dst, src, CUFFT_FORWARD));
     }
     else {
         if (geo3==0) {
@@ -846,7 +856,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
         }
 
         for(int k=0; k<NX; ++k){
-            cufftErrchk(TransformExec(plan[4], dst, src, CUFFT_FORWARD));
+            cufftErrchk(TransformExec(*plan[4], dst, src, CUFFT_FORWARD));
             src += NY*NZ;
             dst += NY*NZ;
         }
@@ -863,7 +873,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
 
     // Z transform, on entire cube
     if (!(*switch_alg)) {
-        cufftErrchk(TransformExec(plan[3], src, dst, CUFFT_INVERSE));
+        cufftErrchk(TransformExec(*plan[3], src, dst, CUFFT_INVERSE));
 
         grid.x = (zsize*(NX/2+1)+TILE_DIM-1)/TILE_DIM;
         grid.y = (NY+TILE_DIM-1)/TILE_DIM;
@@ -878,7 +888,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
     else {
 
         for(int k=0; k<NX; ++k){
-            cufftErrchk(TransformExec(plan[4], src, dst, CUFFT_INVERSE));
+            cufftErrchk(TransformExec(*plan[4], src, dst, CUFFT_INVERSE));
             src += NY*NZ;
             dst += NY*NZ;
         }
@@ -892,7 +902,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
 
     // Y transform
 
-    cufftErrchk(TransformExec(plan[2], src, dst, CUFFT_INVERSE));
+    cufftErrchk(TransformExec(*plan[2], src, dst, CUFFT_INVERSE));
 
     grid.x = (ysize*zsize+TILE_DIM-1)/TILE_DIM;
     grid.y = (NX/2+1+TILE_DIM-1)/TILE_DIM;
@@ -904,7 +914,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_general, CUDA_3D_PSOLVER_GENERAL)(int *
 
     // X transform
 
-    cufftErrchk(cufftExecZ2D(plan[1], src, (Real*)dst));
+    cufftErrchk(cufftExecZ2D(*plan[1], src, (Real*)dst));
 
     nblocks.x=zsize;
     nblocks.y=ysize;
@@ -972,7 +982,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
         transpose <<< grid, threads, 0, stream1 >>>(src, dst,NX/2+1,ysize*zsize);
     }
 
-    cufftDestroy(plan);
+    cufftDestroy(&plan);
 
     n1d[0] = NY;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
@@ -993,7 +1003,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
         transpose <<< grid, threads, 0, stream1 >>>(src, dst,NY,(NX/2+1)*NZ);
     }
 
-    cufftDestroy(plan);
+    cufftDestroy(&plan);
     n1d[0] = NZ;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
                 NULL, 1, NZ,
@@ -1022,7 +1032,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
 
     // Y transform
 
-    cufftDestroy(plan);
+    cufftDestroy(&plan);
     n1d[0] = NY;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
                 NULL, 1, NY,
@@ -1041,7 +1051,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
 
     // X transform
 
-    cufftDestroy(plan);
+    cufftDestroy(&plan);
     n1d[0] = NX;
     cufftErrchk(cufftPlanMany(&plan,  1, n1d,
                 NULL, 1, NX,
@@ -1056,7 +1066,7 @@ extern "C" void FC_FUNC_(cuda_3d_psolver_plangeneral, CUDA_3D_PSOLVER_PLANGENERA
         spread_i<<<nblocks, NX/2, 0, stream1>>>((Real*)dst,NX/2, (Real*)src, NX);
     }
 
-    cufftDestroy(plan);
+    cufftDestroy(&plan);
 }
 
 
