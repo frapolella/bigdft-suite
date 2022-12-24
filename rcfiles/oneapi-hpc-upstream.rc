@@ -35,8 +35,10 @@ def get_include_dir():
     return includes.split()[0][2:].decode("utf-8")
 
 module_autogenargs.update({
-'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'libffi': "CC=gcc",
-'gobject-introspection': "PYTHON=python3", 'dnaviewer': "", 'lsim-f2py': "", 'pygobject': "", 'v_sim-dev': "PYTHON=python3 CC=icc"
+'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "",
+'dill': "", 'libffi': "CC=gcc", 'glib':"AUTOMAKE=automake ACLOCAL=aclocal",
+'gobject-introspection': "PYTHON=python3", 'dnaviewer': "", 'lsim-f2py': "",
+'pygobject': "", 'v_sim-dev': "PYTHON=python3 CC=icc"
 })
 
 module_cmakeargs.update({
