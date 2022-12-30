@@ -153,7 +153,6 @@ low_level = \
 	wfn_opt/coupling_matrix.f90 \
 	wavelib/transwaves.f90 \
 	wavelib/plotting.f90 \
-	wavelib/i-o.f90 \
 	wavelib/gauss_to_daub.f90 \
 	$(etsf_files) \
 	profiling/memoryestimator.f90 \
@@ -314,10 +313,6 @@ lanczos.o : lanczos_interface.o
 xabsorber.o init/xabsorber.o : init/xabsorber.f90
 
 initAndUtils.o linear/initAndUtils.o: linear/initAndUtils.f90 cleanup.o
-
-linearScaling.o transferintegrals.o: i-o.o
-
-restart.o: i-o.o
 
 # Introspection for Python bindings
 # ---------------------------------

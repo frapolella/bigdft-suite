@@ -801,21 +801,20 @@ contains
   !> Solves ((KE-ene)**2+gamma**2*I)*xx=yy by FFT in a cubic box 
   !! x_c is the right hand side on input and the solution on output
   !! This version uses work arrays kern_k1-kern_k3 and z allocated elsewhere
-  subroutine prec_fft_fast_spectra(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
+  subroutine prec_fft_fast_spectra(n1,n2,n3,wfd, &
        &   ene, gamma,hx,hy,hz,hpsi,&
        &   kern_k1,kern_k2,kern_k3,z1,z3,x_c,&
        &   nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
     !use module_base
+    use compression
     implicit none 
     integer, intent(in) :: n1,n2,n3
     integer,intent(in)::nd1,nd2,nd3
     integer,intent(in)::n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b
-    integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+    type(wavefunctions_descriptors), intent(in) :: wfd
     real(gp), intent(in) :: hx,hy,hz,ene, gamma
-    integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-    integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
     ! real(wp), intent(inout) ::  hpsi(*) 
-    real(wp), intent(inout) ::  hpsi(nvctr_c+7*nvctr_f) 
+    real(wp), intent(inout) ::  hpsi(wfd%nvctr_c+7*wfd%nvctr_f) 
 
     !work arrays
     real(gp):: kern_k1(0:n1),kern_k2(0:n2),kern_k3(0:n3)
@@ -827,20 +826,20 @@ contains
     z1=0.0_wp
     z3=0.0_wp
 
-    if (nvctr_f > 0) then
-       call wscal_f_spectra(nvctr_f,hpsi(nvctr_c+1),hx,hy,hz,ene, gamma)
+    if (wfd%nvctr_f > 0) then
+       call wscal_f_spectra(wfd%nvctr_f,hpsi(wfd%nvctr_c+1),hx,hy,hz,ene, gamma)
     end if
 
     call make_kernel(n1,hx,kern_k1)
     call make_kernel(n2,hy,kern_k2)
     call make_kernel(n3,hz,kern_k3)
 
-    call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+    call wfd_compress(wfd, n1+1, n2+1, n3+1, x_c, hpsi)
 
     call  hit_with_kernel_spectra(x_c,z1,z3,kern_k1,kern_k2,kern_k3,n1+1,n2+1,n3+1,nd1,nd2,nd3,&
          &   n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b,ene, gamma)
 
-    call compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+    call wfd_decompress(wfd, n1+1, n2+1, n3+1, x_c, hpsi)
 
   END SUBROUTINE prec_fft_fast_spectra
 
@@ -957,8 +956,7 @@ contains
 
     call prec_fft_fast_spectra(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
          ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-         &   ha%Lzd%Glr%wfd%nseg_c,ha%Lzd%Glr%wfd%nvctr_c,ha%Lzd%Glr%wfd%nseg_f,ha%Lzd%Glr%wfd%nvctr_f,&
-         &   ha%Lzd%Glr%wfd%keygloc,ha%Lzd%Glr%wfd%keyvloc, &
+         &   ha%Lzd%Glr%wfd, &
          &   ene, gamma,ha%hx,ha%hy,ha%hz,wrk(1:,1),&
          &   w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
          &   nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)

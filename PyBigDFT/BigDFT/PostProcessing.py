@@ -107,7 +107,8 @@ class BigDFTool(object):
         except Exception as e:
             print(e)
             raise IOError("Couldn't find or load postprocess.yaml. " +
-                          "Check your python path.")
+                          "Check your python path." +
+                          f"The exception raised was {e}")
 
         # Create the subroutines of the class from the dictionary
         if self.bigdftroot is not None:

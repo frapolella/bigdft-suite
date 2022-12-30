@@ -18,9 +18,8 @@ module io
   public :: write_partial_charges
 
   public :: io_error, io_warning, io_open
-  public :: io_read_descr, read_psi_compress
+  public :: io_read_descr
 !!$  public :: io_gcoordToLocreg
-  public :: read_psig
   public :: read_matrix_local
   public :: dist_and_shift
   public :: find_neighbours
@@ -33,29 +32,58 @@ module io
   public :: writeonewave
   public :: writemywaves
 
+  public :: readonewave
+  public :: readmywaves
+
+  public :: filename_of_iorb, open_filename_of_iorb
+
   contains
 
-    function io_files_exists(directory,radical,orbs) result(yes)
-      use module_interfaces, only: verify_file_presence
+    function io_files_exists(directory,radical,orbs,file_format) result(yes)
       use module_bigdft_output
       use module_bigdft_mpi
       use module_types, only: orbitals_data
       implicit none
       character(len=*), intent(in) :: directory,radical
       type(orbitals_data), intent(in) :: orbs
+      integer, intent(out), optional :: file_format
       logical :: yes
       !local variables
-      logical :: onefile
-      integer :: input_wf_format,ipos
+      character(len=500) :: filename
+      logical :: onefile,allfiles
+      integer :: input_wf_format,ipos,iorb,ispinor,iorb_out,ifmt
+      integer, dimension(2), parameter :: fmts = (/ WF_FORMAT_PLAIN, WF_FORMAT_BINARY /)
 
       ! Test ETSF file.
       call f_file_exists(file=directory+radical+".etsf",exists=onefile)
       if (onefile) then
          input_wf_format = WF_FORMAT_ETSF
       else
-         call verify_file_presence(directory+radical,orbs,input_wf_format,bigdft_mpi%nproc)
+         input_wf_format = WF_FORMAT_NONE
+         do ifmt = 1, size(fmts)
+            allfiles=.true.
+            loop_plain: do iorb=1,orbs%norbp
+               do ispinor=1,orbs%nspinor
+                  call filename_of_iorb(fmts(ifmt) == WF_FORMAT_BINARY, &
+                       directory+radical,orbs,iorb,ispinor,filename,iorb_out)
+                  inquire(file=filename,exist=onefile)
+                  allfiles=allfiles .and. onefile
+                  if (.not. allfiles) then
+                     exit loop_plain
+                  end if
+               end do
+            end do loop_plain
+            !reduce the result among the other processors
+            if (bigdft_mpi%nproc > 1) call fmpi_allreduce(allfiles,1,FMPI_LAND,comm=bigdft_mpi%mpi_comm)
+
+            if (allfiles) then
+               input_wf_format=fmts(ifmt)
+               exit
+            end if
+         end do
       end if
       yes=input_wf_format /= WF_FORMAT_NONE
+      if (present(file_format)) file_format = input_wf_format
     end function io_files_exists
 
     !> Write all my wavefunctions in files by calling writeonewave
@@ -65,7 +93,6 @@ module io
       use module_bigdft_output
       use module_bigdft_errors
       use locregs
-      use module_interfaces, only: open_filename_of_iorb
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,nelec,nfvctr
       !integer, intent(in) :: norb   !< number of orbitals, not basis functions
@@ -115,22 +142,9 @@ module io
                      call open_filename_of_iorb(unitwf,binary,filename, &
                         & orbs,iorb,ispinor,iorb_out)
                      call writeonewave_linear(unitwf,.not. binary,iorb_out,&
-                          & Lzd%Llr(ilr)%mesh_coarse%ndims(1)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(2)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(3)-1,&
-                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
-                        & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
-                        & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
+                          Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & at%astruct%nat,rxyz,&
-                        & Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,&
-                        & Lzd%Llr(ilr)%wfd%keygloc,Lzd%Llr(ilr)%wfd%keyglob,&
-                        & Lzd%Llr(ilr)%wfd%keyvloc,Lzd%Llr(ilr)%wfd%keyvglob,&
-                        & Lzd%Llr(ilr)%wfd%nseg_f,Lzd%Llr(ilr)%wfd%nvctr_f,&
-                        & Lzd%Llr(ilr)%wfd%keygloc(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyglob(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvloc(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvglob(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & psi(shift),psi(Lzd%Llr(ilr)%wfd%nvctr_c+shift),orbs%eval(iorb+orbs%isorb),&
+                        & psi(shift),orbs%eval(iorb+orbs%isorb),&
                         & orbs%onwhichatom(iorb+orbs%isorb))
                      call f_close(unitwf)
                   end do
@@ -181,7 +195,6 @@ module io
       use module_atoms, only: astruct_dump_to_file, deallocate_atomic_structure, nullify_atomic_structure
       use module_precisions
       use module_fragments
-      use module_interfaces, only: open_filename_of_iorb
       use sparsematrix_base, only: sparsematrix_malloc_ptr, assignment(=), DENSE_FULL, &
            matrices_null, allocate_matrices, deallocate_matrices
       use sparsematrix, only: uncompress_matrix2
@@ -338,22 +351,9 @@ module io
 
                      !also what to do with eval? - at the moment completely arbitrary
                      call writeonewave_linear(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
-                          & Lzd%Llr(ilr)%mesh_coarse%ndims(1)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(2)-1,&
-                          Lzd%Llr(ilr)%mesh_coarse%ndims(3)-1,&
-                        & Lzd%Llr(ilr)%nboxc(1,1),Lzd%Llr(ilr)%nboxc(1,2),Lzd%Llr(ilr)%nboxc(1,3),&
-                        & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3), &
-                        & Lzd%Llr(ilr)%locregCenter,Lzd%Llr(ilr)%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
+                          Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & ref_frags(ifrag_ref)%astruct_frg%nat,rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),&
-                        & Lzd%Llr(ilr)%wfd%nseg_c,Lzd%Llr(ilr)%wfd%nvctr_c,&
-                        & Lzd%Llr(ilr)%wfd%keygloc,Lzd%Llr(ilr)%wfd%keyglob,&
-                        & Lzd%Llr(ilr)%wfd%keyvloc,Lzd%Llr(ilr)%wfd%keyvglob,&
-                        & Lzd%Llr(ilr)%wfd%nseg_f,Lzd%Llr(ilr)%wfd%nvctr_f,&
-                        & Lzd%Llr(ilr)%wfd%keygloc(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyglob(1:,Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvloc(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & Lzd%Llr(ilr)%wfd%keyvglob(Lzd%Llr(ilr)%wfd%nseg_c+1:), &
-                        & psi(shift),psi(Lzd%Llr(ilr)%wfd%nvctr_c+shift),-0.5d0, & !orbs%eval(iiorb),&
+                        & psi(shift),-0.5d0, & !orbs%eval(iiorb),&
                         & onwhichatom_frag)
                         !& orbs%onwhichatom(iiorb)-isfat) ! only works if reading the rewriting fragment tmbs
 
@@ -1092,122 +1092,49 @@ module io
    end subroutine find_neighbours
 
 
-    subroutine writeonewave_linear(unitwf,useFormattedOutput,iorb,n1,n2,n3,ns1,ns2,ns3,hx,hy,hz,locregCenter,&
-         locrad,confPotOrder,confPotprefac,nat,rxyz, nseg_c,nvctr_c,keygloc_c,keyglob_c,keyvloc_c,keyvglob_c,  &
-         nseg_f,nvctr_f,keygloc_f,keyglob_f,keyvloc_f,keyvglob_f, &
-         psi_c,psi_f,eval,onwhichatom)
+    subroutine writeonewave_linear(unitwf,useFormattedOutput,iorb,lr,&
+         confPotOrder,confPotprefac,nat,rxyz, psi,eval,onwhichatom)
       use module_precisions
       use module_bigdft_mpi
       use module_bigdft_output
+      use locregs
       implicit none
       logical, intent(in) :: useFormattedOutput
-      integer, intent(in) :: unitwf,iorb,n1,n2,n3,ns1,ns2,ns3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f,confPotOrder
-      real(gp), intent(in) :: hx,hy,hz,locrad,confPotprefac
+      integer, intent(in) :: unitwf,iorb,nat,confPotOrder
+      real(gp), intent(in) :: confPotprefac
       real(wp), intent(in) :: eval
-      integer, dimension(nseg_c), intent(in) :: keyvloc_c,keyvglob_c
-      integer, dimension(nseg_f), intent(in) :: keyvloc_f,keyvglob_f
-      integer, dimension(2,nseg_c), intent(in) :: keygloc_c,keyglob_c
-      integer, dimension(2,nseg_f), intent(in) :: keygloc_f,keyglob_f
-      real(wp), dimension(nvctr_c), intent(in) :: psi_c
-      real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
+      type(locreg_descriptors), intent(in) :: lr
+      real(wp), dimension(array_dim(lr)), intent(in) :: psi
       real(gp), dimension(3,nat), intent(in) :: rxyz
-      real(gp), dimension(3), intent(in) :: locregCenter
       integer, intent(in) :: onwhichatom
       !local variables
-      integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j,np,n1p1
-      real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
+      integer :: iat,j
 
       if (useFormattedOutput) then
          write(unitwf,*) iorb,eval
-         write(unitwf,*) hx,hy,hz
-         write(unitwf,*) n1,n2,n3
-         write(unitwf,*) ns1,ns2,ns3
-         write(unitwf,*) locregCenter(1),locregCenter(2),locregCenter(3),onwhichatom,locrad,&
+         write(unitwf,*) lr%mesh_coarse%hgrids
+         write(unitwf,*) lr%mesh_coarse%ndims - 1
+         write(unitwf,*) lr%nboxc(1, :)
+         write(unitwf,*) lr%locregCenter,onwhichatom,lr%locrad,&
               confPotOrder,confPotprefac
          write(unitwf,*) nat
          do iat=1,nat
             write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
          enddo
-         ! SM: I would prefer first first nseg and then nvctr... do this later dur to legacy problems
-         write(unitwf,*) nvctr_c, nvctr_f
-         write(unitwf,*) nseg_c, nseg_f
-         do iseg=1,nseg_c
-             write(unitwf,*) keygloc_c(:,iseg), keyglob_c(:,iseg), keyvloc_c(iseg), keyvglob_c(iseg)
-         end do
-         do iseg=1,nseg_f
-             write(unitwf,*) keygloc_f(:,iseg), keyglob_f(:,iseg), keyvloc_f(iseg), keyvglob_f(iseg)
-         end do
+         call dump_array_txt(lr, unitwf, psi, withKeys = .true.)
       else
          write(unitwf) iorb,eval
-         write(unitwf) hx,hy,hz
-         write(unitwf) n1,n2,n3
-         write(unitwf) ns1,ns2,ns3
-         write(unitwf) locregCenter(1),locregCenter(2),locregCenter(3),onwhichatom,locrad,&
+         write(unitwf) lr%mesh_coarse%hgrids
+         write(unitwf) lr%mesh_coarse%ndims - 1
+         write(unitwf) lr%nboxc(1, :)
+         write(unitwf) lr%locregCenter,onwhichatom,lr%locrad,&
               confPotOrder,confPotprefac
          write(unitwf) nat
          do iat=1,nat
             write(unitwf) (rxyz(j,iat),j=1,3)
          enddo
-         write(unitwf) nvctr_c, nvctr_f
-         write(unitwf) nseg_c, nseg_f
-         do iseg=1,nseg_c
-             write(unitwf) keygloc_c(1:2,iseg), keyglob_c(1:2,iseg), keyvloc_c(iseg), keyvglob_c(iseg)
-         end do
-         do iseg=1,nseg_f
-             write(unitwf) keygloc_f(1:2,iseg), keyglob_f(1:2,iseg), keyvloc_f(iseg), keyvglob_f(iseg)
-         end do
-      end if
-
-      n1p1=n1+1
-      np=n1p1*(n2+1)
-
-      ! coarse part
-      do iseg=1,nseg_c
-         jj=keyvloc_c(iseg)
-         j0=keygloc_c(1,iseg)
-         j1=keygloc_c(2,iseg)
-         ii=j0-1
-         i3=ii/np
-         ii=ii-i3*np
-         i2=ii/n1p1
-         i0=ii-i2*n1p1
-         i1=i0+j1-j0
-         do i=i0,i1
-            tt=psi_c(i-i0+jj)
-            if (useFormattedOutput) then
-               write(unitwf,'(3(i4),1x,e19.12)') i,i2,i3,tt
-            else
-               write(unitwf) i,i2,i3,tt
-            end if
-         enddo
-      enddo
-
-      ! fine part
-      do iseg=1,nseg_f
-         jj=keyvloc_f(iseg)
-         j0=keygloc_f(1,iseg)
-         j1=keygloc_f(2,iseg)
-         ii=j0-1
-         i3=ii/np
-         ii=ii-i3*np
-         i2=ii/n1p1
-         i0=ii-i2*n1p1
-         i1=i0+j1-j0
-         do i=i0,i1
-            t1=psi_f(1,i-i0+jj)
-            t2=psi_f(2,i-i0+jj)
-            t3=psi_f(3,i-i0+jj)
-            t4=psi_f(4,i-i0+jj)
-            t5=psi_f(5,i-i0+jj)
-            t6=psi_f(6,i-i0+jj)
-            t7=psi_f(7,i-i0+jj)
-            if (useFormattedOutput) then
-               write(unitwf,'(3(i4),7(1x,e17.10))') i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            else
-               write(unitwf) i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            end if
-         enddo
-      enddo
+         call dump_array_bin(lr, unitwf, psi, withKeys = .true.)
+      end if      
 
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
       !if (verbose >= 2) write(*,'(1x,i0,a)') iorb,'th wavefunction written'
@@ -1506,71 +1433,66 @@ module io
     !1END SUBROUTINE read_kernel
 
 
-    subroutine io_read_descr_linear(unitwf, formatted, iorb_old, eval, nb_old, &
-           & hgrids_old, lstat, error, onwhichatom, locrad, locregCenter, &
-           & confPotOrder, confPotprefac, wfd,&
-!!$           & nvctr_c, nvctr_f, nseg_c, nseg_f, &
-!!$           & keygloc, keyglob, keyvloc, keyvglob, &
-           & nat, rxyz_old)
+    subroutine io_read_descr_linear(unitwf, formatted, lstat, error, &
+         iorb, eval, lr, onwhichatom, confPotOrder, confPotprefac, locrad, &
+         nat, rxyz, gdom, nboxf)
         use module_precisions
-        use compression
+        use locregs
+        use at_domain
         implicit none
 
         integer, intent(in) :: unitwf
         logical, intent(in) :: formatted
-        integer, intent(out) :: iorb_old
-        integer, dimension(2, 3), intent(out) :: nb_old
-        real(gp), dimension(3), intent(out) :: hgrids_old
         logical, intent(out) :: lstat
-        real(wp), intent(out) :: eval
-        real(gp), intent(out) :: locrad
-        real(gp), dimension(3), intent(out) :: locregCenter
         character(len =256), intent(out) :: error
-        integer, intent(out) :: onwhichatom
-        integer, intent(out) :: confPotOrder
-        real(gp), intent(out) :: confPotprefac
         ! Optional arguments
-        type(wavefunctions_descriptors), intent(out), optional :: wfd
-!!$        integer,intent(out),optional :: nseg_c, nvctr_c, nseg_f, nvctr_f
-!!$        integer,dimension(:,:),pointer,intent(out),optional :: keygloc, keyglob
-!!$        integer,dimension(:),pointer,intent(out),optional :: keyvloc, keyvglob
+        type(locreg_descriptors), intent(inout), optional :: lr
+        integer, intent(out), optional :: iorb
+        real(wp), intent(out), optional :: eval
+        real(gp), intent(out), optional :: locrad
+        integer, intent(out), optional :: onwhichatom
+        integer, intent(out), optional :: confPotOrder
+        real(gp), intent(out), optional :: confPotprefac
         integer,intent(in),optional :: nat
-        real(gp),dimension(:,:),intent(out),optional :: rxyz_old
-        integer,dimension(6) :: idummy
-        type(wavefunctions_descriptors) :: wfd_trash
-        integer :: i, iat, i_stat, nat_, n1, n2, n3
-        real(gp) :: rxyz(3)
+        real(gp),dimension(:,:),intent(out),optional :: rxyz
+        type(domain), intent(in), optional :: gdom
+        integer, dimension(2,3), intent(in), optional :: nboxf
+
+        type(domain) :: dom
+        integer :: i, iat, i_stat, nat_, n1, n2, n3, ival, ns1, ns2, ns3
+        integer, dimension(2,3) :: nbox
+        real(wp) :: wval
+        real(gp) :: rxyz_(3), hgrids(3), centre(3), rad, fac
 
         lstat = .false.
         write(error, "(A)") "cannot read psi description."
         !if (bigdft_mpi%iproc==0) print*,'formatted: ',formatted
         if (formatted) then
-           read(unitwf,*,iostat=i_stat) iorb_old,eval
+           read(unitwf,*,iostat=i_stat) ival, wval
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) hgrids_old(1),hgrids_old(2),hgrids_old(3)
+           if (present(iorb)) iorb = ival
+           if (present(eval)) eval = wval
+           read(unitwf,*,iostat=i_stat) hgrids(1),hgrids(2),hgrids(3)
            if (i_stat /= 0) return
            read(unitwf,*,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) nb_old(1,1),nb_old(1,2),nb_old(1,3)
+           read(unitwf,*,iostat=i_stat) ns1,ns2,ns3
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) (locregCenter(i),i=1,3),onwhichatom,&
-                locrad,confPotOrder, confPotprefac
+           read(unitwf,*,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
            if (i_stat /= 0) return
-           nb_old(2,1) = nb_old(1,1) + n1
-           nb_old(2,2) = nb_old(1,2) + n2
-           nb_old(2,3) = nb_old(1,3) + n3
-           !call yaml_map('Reading atomic positions',nat)
-           !write(*,*) 'reading ',nat,' atomic positions' !*
-           if (present(nat) .And. present(rxyz_old)) then
+           if (present(onwhichatom)) onwhichatom = iat
+           if (present(locrad)) locrad = rad
+           if (present(confPotOrder)) confPotOrder = ival
+           if (present(confPotprefac)) confPotprefac = fac
+           if (present(nat) .And. present(rxyz )) then
               read(unitwf,*,iostat=i_stat) nat_
               if (i_stat /= 0) return
               ! Sanity check
-              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size."
+              if (size(rxyz, 2) /= nat) stop "Mismatch in coordinate array size."
               if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
-                 read(unitwf,*,iostat=i_stat) (rxyz_old(i,iat),i=1,3)
+                 read(unitwf,*,iostat=i_stat) (rxyz(i,iat),i=1,3)
                  if (i_stat /= 0) return
-
               enddo
            else
               read(unitwf,*,iostat=i_stat) nat_
@@ -1580,52 +1502,67 @@ module io
                  if (i_stat /= 0) return
               enddo
            end if
-           if (present(wfd)) then
-              call init_wfd_from_disk_with_format(wfd, unitwf)
-           else
-              call init_wfd_from_disk_with_format(wfd_trash, unitwf)
-              call deallocate_wfd(wfd_trash)
-           end if
         else
-           read(unitwf,iostat=i_stat) iorb_old,eval
+           read(unitwf,iostat=i_stat) ival, wval
            if (i_stat /= 0) return
-
-           read(unitwf,iostat=i_stat) hgrids_old(1),hgrids_old(2),hgrids_old(3)
+           if (present(iorb)) iorb = ival
+           if (present(eval)) eval = wval
+           read(unitwf,iostat=i_stat) hgrids(1),hgrids(2),hgrids(3)
            if (i_stat /= 0) return
            read(unitwf,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
-           read(unitwf,iostat=i_stat) nb_old(1,1),nb_old(1,2),nb_old(1,3)
+           read(unitwf,iostat=i_stat) ns1,ns2,ns3
            if (i_stat /= 0) return
-           read(unitwf,iostat=i_stat) (locregCenter(i),i=1,3),onwhichatom,&
-                locrad,confPotOrder, confPotprefac
+           read(unitwf,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
            if (i_stat /= 0) return
-           nb_old(2,1) = nb_old(1,1) + n1
-           nb_old(2,2) = nb_old(1,2) + n2
-           nb_old(2,3) = nb_old(1,3) + n3
-           if (present(nat) .And. present(rxyz_old)) then
+           if (present(onwhichatom)) onwhichatom = iat
+           if (present(locrad)) locrad = rad
+           if (present(confPotOrder)) confPotOrder = ival
+           if (present(confPotprefac)) confPotprefac = fac
+           if (present(nat) .And. present(rxyz )) then
               read(unitwf,iostat=i_stat) nat_
               if (i_stat /= 0) return
               ! Sanity check
-              if (size(rxyz_old, 2) /= nat) stop "Mismatch in coordinate array size."
+              if (size(rxyz, 2) /= nat) stop "Mismatch in coordinate array size."
               if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
-                 read(unitwf,iostat=i_stat)(rxyz_old(i,iat),i=1,3)
+                 read(unitwf,iostat=i_stat) (rxyz(i,iat),i=1,3)
                  if (i_stat /= 0) return
               enddo
            else
               read(unitwf,iostat=i_stat) nat_
               if (i_stat /= 0) return
               do iat=1,nat_
-                 read(unitwf,iostat=i_stat) rxyz
+                 read(unitwf,iostat=i_stat) rxyz_
                  if (i_stat /= 0) return
               enddo
            end if
-           if (present(wfd)) then
-              call init_wfd_from_disk(wfd, unitwf)
+        end if
+        if (present(lr)) then
+           if (present(gdom)) then
+              dom = change_domain_BC(gdom, geocode = 'F')
            else
-              call init_wfd_from_disk(wfd_trash, unitwf)
-              call deallocate_wfd(wfd_trash)
+              dom = domain_new(ATOMIC_UNITS, (/ FREE_BC, FREE_BC, FREE_BC /), &
+                   acell = hgrids * (/ n1+1, n2+1, n3+1 /))
            end if
+           nbox(1,1) = ns1
+           nbox(1,2) = ns2
+           nbox(1,3) = ns3
+           nbox(2,1) = ns1 + n1
+           nbox(2,2) = ns2 + n2
+           nbox(2,3) = ns3 + n3
+           if (present(nboxf)) then
+              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nboxf, .false., gdom)
+           else
+              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nbox, .false., gdom)
+           end if
+           lr%locregCenter = centre
+           lr%locrad = rad
+        end if
+        if (formatted) then
+           call read_lr_txt(unitwf, lr)
+        else
+           call read_lr_bin(unitwf, lr)
         end if
         lstat = .true.
 
@@ -1747,132 +1684,6 @@ module io
       end if
       lstat = .true.
     END SUBROUTINE io_read_descr
-
-    subroutine read_psi_compress(unitwf, formatted, nvctr_c, nvctr_f, psi, lstat, error, gcoord_c, gcoord_f)
-      use module_precisions
-      use module_types
-
-      implicit none
-
-      integer, intent(in) :: unitwf, nvctr_c, nvctr_f
-      logical, intent(in) :: formatted
-      real(wp), dimension(nvctr_c+7*nvctr_f), intent(out) :: psi
-      logical, intent(out) :: lstat
-      character(len =256), intent(out) :: error
-      integer, dimension(3, nvctr_c), optional, intent(out) :: gcoord_c
-      integer, dimension(3, nvctr_f), optional, intent(out) :: gcoord_f
-
-      integer :: j, i1, i2, i3, i_stat
-      real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
-
-      lstat = .false.
-      write(error, "(A)") "cannot read psi values."
-      if (present(gcoord_c)) then
-         do j=1,nvctr_c
-            if (formatted) then
-               read(unitwf,*,iostat=i_stat) i1,i2,i3,tt
-            else
-               read(unitwf,iostat=i_stat) i1,i2,i3,tt
-            end if
-            if (i_stat /= 0) return
-            psi(j)=tt
-            gcoord_c(:, j) = (/ i1, i2, i3 /)
-         enddo
-      else
-         do j=1,nvctr_c
-            if (formatted) then
-               read(unitwf,*,iostat=i_stat) i1,i2,i3,tt
-            else
-               read(unitwf,iostat=i_stat) i1,i2,i3,tt
-            end if
-            if (i_stat /= 0) return
-            psi(j)=tt
-         enddo
-      end if
-      if (present(gcoord_f)) then
-         do j=1,7*nvctr_f-6,7
-            if (formatted) then
-               read(unitwf,*,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            else
-               read(unitwf,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            end if
-            if (i_stat /= 0) return
-            psi(nvctr_c+j+0)=t1
-            psi(nvctr_c+j+1)=t2
-            psi(nvctr_c+j+2)=t3
-            psi(nvctr_c+j+3)=t4
-            psi(nvctr_c+j+4)=t5
-            psi(nvctr_c+j+5)=t6
-            psi(nvctr_c+j+6)=t7
-            gcoord_f(:, (j - 1) / 7 + 1) = (/ i1, i2, i3 /)
-         enddo
-      else
-         do j=1,7*nvctr_f-6,7
-            if (formatted) then
-               read(unitwf,*,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            else
-               read(unitwf,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-            end if
-            if (i_stat /= 0) return
-            psi(nvctr_c+j+0)=t1
-            psi(nvctr_c+j+1)=t2
-            psi(nvctr_c+j+2)=t3
-            psi(nvctr_c+j+3)=t4
-            psi(nvctr_c+j+4)=t5
-            psi(nvctr_c+j+5)=t6
-            psi(nvctr_c+j+6)=t7
-         enddo
-      end if
-      lstat = .true.
-    END SUBROUTINE read_psi_compress
-
-
-    subroutine read_psig(unitwf, formatted, nvctr_c, nvctr_f, n1, n2, n3, psig, lstat, error)
-      use module_precisions
-      use module_types
-      use module_bigdft_arrays
-
-      implicit none
-
-      integer, intent(in) :: unitwf, nvctr_c, nvctr_f, n1, n2, n3
-      logical, intent(in) :: formatted
-      real(wp), dimension(0:n1,2,0:n2,2,0:n3,2), intent(out) :: psig
-      logical, intent(out) :: lstat
-      character(len =256), intent(out) :: error
-
-      integer :: i1, i2, i3, i_stat, iel
-      real(wp) :: tt, t1, t2, t3, t4, t5, t6, t7
-
-      lstat = .false.
-      write(error, "(A)") "cannot read psig values."
-
-      call f_zero(psig)
-      do iel=1,nvctr_c
-         if (formatted) then
-            read(unitwf,*,iostat=i_stat) i1,i2,i3,tt
-         else
-            read(unitwf,iostat=i_stat) i1,i2,i3,tt
-         end if
-         if (i_stat /= 0) return
-         psig(i1,1,i2,1,i3,1)=tt
-      enddo
-      do iel=1,nvctr_f
-         if (formatted) then
-            read(unitwf,*,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-         else
-            read(unitwf,iostat=i_stat) i1,i2,i3,t1,t2,t3,t4,t5,t6,t7
-         end if
-         if (i_stat /= 0) return
-         psig(i1,2,i2,1,i3,1)=t1
-         psig(i1,1,i2,2,i3,1)=t2
-         psig(i1,2,i2,2,i3,1)=t3
-         psig(i1,1,i2,1,i3,2)=t4
-         psig(i1,2,i2,1,i3,2)=t5
-         psig(i1,1,i2,2,i3,2)=t6
-         psig(i1,2,i2,2,i3,2)=t7
-      enddo
-      lstat = .true.
-    END SUBROUTINE read_psig
 
     subroutine io_open(unitwf, filename, formatted)
       use f_utils, only: f_open_file
@@ -2755,24 +2566,18 @@ module io
    end subroutine get_sparse_matrix_format
 
 
-   subroutine writeonewave(unitwf,useFormattedOutput,iorb,n1,n2,n3,hx,hy,hz,nat,rxyz,  &
-        nseg_c,nvctr_c,keyg_c,keyv_c,  &
-        nseg_f,nvctr_f,keyg_f,keyv_f, &
-        psi_c,psi_f,eval)
+   subroutine writeonewave(unitwf,useFormattedOutput,iorb,glr,nat,rxyz,  &
+        psi,eval)
      use module_precisions
      use module_bigdft_output
      use module_bigdft_mpi
+     use locregs
      implicit none
      logical, intent(in) :: useFormattedOutput
-     integer, intent(in) :: unitwf,iorb,n1,n2,n3,nat,nseg_c,nvctr_c,nseg_f,nvctr_f
-     real(gp), intent(in) :: hx,hy,hz
+     integer, intent(in) :: unitwf,iorb,nat
+     type(locreg_descriptors), intent(in) :: glr
      real(wp), intent(in) :: eval
-     integer, dimension(nseg_c), intent(in) :: keyv_c
-     integer, dimension(nseg_f), intent(in) :: keyv_f
-     integer, dimension(2,nseg_c), intent(in) :: keyg_c
-     integer, dimension(2,nseg_f), intent(in) :: keyg_f
-     real(wp), dimension(nvctr_c), intent(in) :: psi_c
-     real(wp), dimension(7,nvctr_f), intent(in) :: psi_f
+     real(wp), dimension(array_dim(glr)), intent(in) :: psi
      real(gp), dimension(3,nat), intent(in) :: rxyz
      !local variables
      integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j
@@ -2780,76 +2585,107 @@ module io
 
      if (useFormattedOutput) then
         write(unitwf,*) iorb,eval
-        write(unitwf,*) hx,hy,hz
-        write(unitwf,*) n1,n2,n3
+        write(unitwf,*) glr%mesh_coarse%hgrids
+        write(unitwf,*) glr%mesh_coarse%ndims - 1
         write(unitwf,*) nat
         do iat=1,nat
         write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
         enddo
-        write(unitwf,*) nvctr_c, nvctr_f
+        call dump_array_txt(glr, unitwf, psi)
      else
         write(unitwf) iorb,eval
-        write(unitwf) hx,hy,hz
-        write(unitwf) n1,n2,n3
+        write(unitwf) glr%mesh_coarse%hgrids
+        write(unitwf) glr%mesh_coarse%ndims - 1
         write(unitwf) nat
         do iat=1,nat
         write(unitwf) (rxyz(j,iat),j=1,3)
         enddo
-        write(unitwf) nvctr_c, nvctr_f
+        call dump_array_bin(glr, unitwf, psi)
      end if
-     ! coarse part
-     do iseg=1,nseg_c
-        jj=keyv_c(iseg)
-        j0=keyg_c(1,iseg)
-        j1=keyg_c(2,iseg)
-        ii=j0-1
-        i3=ii/((n1+1)*(n2+1))
-        ii=ii-i3*(n1+1)*(n2+1)
-        i2=ii/(n1+1)
-        i0=ii-i2*(n1+1)
-        i1=i0+j1-j0
-        do i=i0,i1
-           tt=psi_c(i-i0+jj)
-           if (useFormattedOutput) then
-              write(unitwf,'(3(i4),1x,e19.12)') i,i2,i3,tt
-           else
-              write(unitwf) i,i2,i3,tt
-           end if
-        enddo
-     enddo
-
-     ! fine part
-     do iseg=1,nseg_f
-        jj=keyv_f(iseg)
-        j0=keyg_f(1,iseg)
-        j1=keyg_f(2,iseg)
-        ii=j0-1
-        i3=ii/((n1+1)*(n2+1))
-        ii=ii-i3*(n1+1)*(n2+1)
-        i2=ii/(n1+1)
-        i0=ii-i2*(n1+1)
-        i1=i0+j1-j0
-        do i=i0,i1
-           t1=psi_f(1,i-i0+jj)
-           t2=psi_f(2,i-i0+jj)
-           t3=psi_f(3,i-i0+jj)
-           t4=psi_f(4,i-i0+jj)
-           t5=psi_f(5,i-i0+jj)
-           t6=psi_f(6,i-i0+jj)
-           t7=psi_f(7,i-i0+jj)
-           if (useFormattedOutput) then
-              write(unitwf,'(3(i4),7(1x,e17.10))') i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-           else
-              write(unitwf) i,i2,i3,t1,t2,t3,t4,t5,t6,t7
-           end if
-        enddo
-     enddo
 
      if (bigdft_mpi%iproc == 0 .and. get_verbose_level() >= 2) &
         & call yaml_comment(trim(yaml_toa(iorb)) //'th wavefunction written')
      !if (verbose >= 2) write(*,'(1x,i0,a)') iorb,'th wavefunction written'
 
    END SUBROUTINE writeonewave
+
+   subroutine readonewave(unitwf,useFormattedInput,iorb,iproc,lr,&
+        at,rxyz_old,rxyz,psi,eval,psifscf)
+     use module_precisions
+     use module_types
+     use module_bigdft_output
+     use module_bigdft_arrays
+     use module_bigdft_profiling
+     use at_domain
+     use locregs
+     implicit none
+     logical, intent(in) :: useFormattedInput
+     integer, intent(in) :: unitwf,iorb,iproc
+     type(locreg_descriptors), intent(in) :: lr
+     type(atoms_data), intent(in) :: at
+     real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
+     real(wp), intent(out) :: eval
+     real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
+     real(wp), dimension(array_dim(lr)), intent(out) :: psi
+     real(wp), dimension(lr%mesh_fine%ndim), intent(out) :: psifscf !this supports different BC
+     !local variables
+     character(len=*), parameter :: subname='readonewave'
+     character(len = 256) :: error
+     logical :: lstat
+     integer :: iorb_old,n1_old,n2_old,n3_old,iat,nvctr_c_old,nvctr_f_old
+     real(gp) :: displ,hx_old,hy_old,hz_old!,mindist
+     real(gp), dimension(3) :: dxyz
+     real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
+     type(locreg_descriptors) :: lr_old
+
+     call f_routine(id=subname)
+
+     call io_read_descr(unitwf, useFormattedInput, iorb_old, eval, n1_old, n2_old, n3_old, &
+          & hx_old, hy_old, hz_old, lstat, error, nvctr_c_old, nvctr_f_old, rxyz_old, at%astruct%nat)
+     if (.not. lstat) call io_error(trim(error))
+     if (iorb_old /= iorb) stop 'readonewave'
+
+     lr_old%mesh_coarse%ndims = (/ n1_old, n2_old, n3_old /) + 1
+     lr_old%mesh_coarse%hgrids = (/ hx_old, hy_old, hz_old /)
+     call init_sized(lr_old, nvctr_c_old, nvctr_f_old)
+
+     displ=0.0_gp
+     dxyz = 0._gp
+     do iat=1,at%astruct%nat
+        displ=displ+distance(at%astruct%dom,rxyz(:,iat),rxyz_old(:,iat))**2
+        dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
+     enddo
+     displ=sqrt(displ)
+     dxyz=dxyz/real(at%astruct%nat,gp)
+
+     if (.not. lr_do_reformat(lr_old, lr, displ, iproc == 0 .and. iorb == 1)) then
+
+        if (useFormattedInput) then
+           call read_array_txt(lr, unitwf, psi)
+        else
+           call read_array_bin(lr, unitwf, psi)
+        end if
+
+     else
+
+        psigold = f_malloc(grid_dim(lr_old),id='psigold')
+
+        if (useFormattedInput) then
+           call read_array_txt(lr_old, unitwf, psigold)
+        else
+           call read_array_bin(lr_old, unitwf, psigold)
+        end if
+
+        call lr_reformat(lr, lr_old, psigold, psi, shift = dxyz, &
+             force = displ > 1.d-2, w_psifscf = psifscf)
+
+        call f_free(psigold)
+
+     endif
+
+     call f_release_routine()
+
+   END SUBROUTINE readonewave
 
    subroutine writerhoij(unitf, lbin, nat, pawrhoij)
      use m_pawrhoij
@@ -2874,21 +2710,19 @@ module io
    END SUBROUTINE writerhoij
 
    !> Write all my wavefunctions in files by calling writeonewave
-   subroutine writemywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi,iorb_shift,paw)
+   subroutine writemywaves(iproc,filename,iformat,orbs,glr,at,rxyz,psi,iorb_shift,paw)
      use module_types
      use module_precisions
      use module_bigdft_output
-     use module_interfaces, only: open_filename_of_iorb
      use public_enums
-     use compression
+     use locregs
      implicit none
-     integer, intent(in) :: iproc,n1,n2,n3,iformat
-     real(gp), intent(in) :: hx,hy,hz
+     integer, intent(in) :: iproc,iformat
+     type(locreg_descriptors), intent(in) :: glr
      type(atoms_data), intent(in) :: at
      type(orbitals_data), intent(in) :: orbs
-     type(wavefunctions_descriptors), intent(in) :: wfd
      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-     real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(in) :: psi
+     real(wp), dimension(array_dim(glr),orbs%nspinor,orbs%norbp), intent(in) :: psi
      character(len=*), intent(in) :: filename
      integer,intent(in),optional :: iorb_shift
      type(paw_objects), intent(in), optional :: paw
@@ -2896,8 +2730,6 @@ module io
      integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,unitwf,iorb_shift_
      real(kind=4) :: tr0,tr1
      real(kind=8) :: tel
-     integer, dimension(:), pointer :: keyv_fine
-     integer, dimension(:,:), pointer :: keyg_fine
 
      unitwf=99
 
@@ -2907,7 +2739,7 @@ module io
      if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename) // '.*')
      !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
      if (iformat == WF_FORMAT_ETSF) then
-        call write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
+        call write_waves_etsf(iproc,filename,orbs,at,rxyz,glr,psi)
      else
         call cpu_time(tr0)
         call system_clock(ncount1,ncount_rate,ncount_max)
@@ -2915,14 +2747,10 @@ module io
         ! Plain BigDFT files.
         do iorb=1,orbs%norbp
            do ispinor=1,orbs%nspinor
-              keyg_fine=>wfd%keygloc(:,wfd%nseg_c+1:)
-              keyv_fine=>wfd%keyvloc(wfd%nseg_c+1:)
               call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),filename, &
                    & orbs,iorb,ispinor,iorb_out,iorb_shift=iorb_shift_)
-              call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,n1,n2,n3,hx,hy,hz, &
-                   at%astruct%nat,rxyz,wfd%nseg_c,wfd%nvctr_c,wfd%keygloc,wfd%keyvloc,  &
-                   wfd%nseg_f,wfd%nvctr_f,keyg_fine,keyv_fine, &
-                   psi(1,ispinor,iorb),psi(wfd%nvctr_c+1,ispinor,iorb), &
+              call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,glr, &
+                   at%astruct%nat,rxyz,psi(1:,ispinor,iorb), &
                    orbs%eval(iorb+orbs%isorb))
               call f_close(unitwf)
            end do
@@ -2957,6 +2785,274 @@ module io
      end if
 
    END SUBROUTINE writemywaves
+   
+   subroutine readrhoij(unitf, lbin, nat, pawrhoij)
+     use m_pawrhoij
+     use dictionaries
+     implicit none
+     integer, intent(in) :: unitf, nat
+     logical, intent(in) :: lbin
+     type(pawrhoij_type), dimension(nat), intent(inout) :: pawrhoij
+
+     integer :: i, iat, s1, s2
+
+     if (lbin) then
+        do i = 1, nat
+           read(unitf) iat, s1, s2
+           if (f_err_raise(s1 /= size(pawrhoij(i)%rhoijp, 1), &
+                & 'wrong read size for rhoij', &
+                & err_name='BIGDFT_RUNTIME_ERROR')) return
+           if (f_err_raise(s2 /= size(pawrhoij(i)%rhoijp, 2), &
+                & 'wrong read size for rhoij', &
+                & err_name='BIGDFT_RUNTIME_ERROR')) return
+           if (f_err_raise(i < 1 .or. i > nat, &
+                & 'wrong atomic id', &
+                & err_name='BIGDFT_RUNTIME_ERROR')) return
+           read(unitf) pawrhoij(iat)%rhoijp
+        end do
+     else
+        do i = 1, nat
+           read(unitf, *) iat, s1, s2
+           if (f_err_raise(s1 /= size(pawrhoij(i)%rhoijp, 1), &
+                & 'wrong read size for rhoij', &
+                & err_name='BIGDFT_RUNTIME_ERROR')) return
+           if (f_err_raise(s2 /= size(pawrhoij(i)%rhoijp, 2), &
+                & 'wrong read size for rhoij', &
+                & err_name='BIGDFT_RUNTIME_ERROR')) return
+           if (f_err_raise(i < 1 .or. i > nat, &
+                & 'wrong atomic id', &
+                & err_name='BIGDFT_RUNTIME_ERROR')) return
+           read(unitf, "(4(1x,e17.10))") pawrhoij(iat)%rhoijp
+        end do
+     end if
+   END SUBROUTINE readrhoij
 
 
+   !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
+   !!  have changed
+   subroutine readmywaves(iproc,filename,iformat,orbs,lr,at,rxyz_old,rxyz,  &
+        psi,orblist,pawrhoij)
+     use module_precisions
+     use module_types
+     use yaml_output
+     use public_enums
+     use locregs
+     use m_pawrhoij
+     use at_domain, only: domain_periodic_dims
+     use f_utils
+     use module_bigdft_arrays
+     implicit none
+     integer, intent(in) :: iproc, iformat
+     type(locreg_descriptors), intent(in) :: lr
+     type(orbitals_data), intent(inout) :: orbs
+     type(atoms_data), intent(in) :: at
+     real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
+     real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
+     real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(out) :: psi
+     character(len=*), intent(in) :: filename
+     integer, dimension(orbs%norb), optional :: orblist
+     type(pawrhoij_type), dimension(at%astruct%nat), intent(inout), optional :: pawrhoij
+     !Local variables
+     character(len=*), parameter :: subname='readmywaves'
+     logical :: perx,pery,perz
+     integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,nb1,nb2,nb3,iorb_out,ispinor,unitwf
+     real(kind=4) :: tr0,tr1
+     real(kind=8) :: tel
+     real(wp), dimension(:,:,:), allocatable :: psifscf
+     logical, dimension(3) :: peri
+     !integer, dimension(orbs%norb) :: orblist2
+
+     call cpu_time(tr0)
+     call system_clock(ncount1,ncount_rate,ncount_max)
+
+     unitwf=99
+
+     if (iformat == WF_FORMAT_ETSF) then
+        !construct the orblist or use the one in argument
+        !do nb1 = 1, orbs%norb
+        !orblist2(nb1) = nb1
+        !if(present(orblist)) orblist2(nb1) = orblist(nb1)
+        !end do
+
+        call read_waves_etsf(iproc,filename // ".etsf",orbs, &
+             at,rxyz_old,rxyz,lr,psi)
+     else if (iformat == WF_FORMAT_BINARY .or. iformat == WF_FORMAT_PLAIN) then
+
+        psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
+
+        do iorb=1,orbs%norbp!*orbs%nspinor
+
+           do ispinor=1,orbs%nspinor
+              if(present(orblist)) then
+                 call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),filename, &
+                      & orbs,iorb,ispinor,iorb_out, iiorb=orblist(iorb+orbs%isorb))
+              else
+                 call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),filename, &
+                      & orbs,iorb,ispinor,iorb_out)
+              end if
+              call readonewave(unitwf, (iformat == WF_FORMAT_PLAIN),iorb_out,iproc, &
+                   lr,at,rxyz_old,rxyz,psi(1,ispinor,iorb),orbs%eval(orbs%isorb+iorb),psifscf)
+              call f_close(unitwf)
+           end do
+!!$        do i_all=1,wfd%nvctr_c+7*wfd%nvctr_f
+!!$            write(700+iorb,*) i_all, psi(i_all,1,iorb)
+!!$        end do
+
+        end do
+
+        call f_free(psifscf)
+
+        if (present(pawrhoij)) then
+           if (iformat == WF_FORMAT_BINARY) then
+              call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
+           else
+              call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
+           end if
+           call readrhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, pawrhoij)
+           call f_close(unitwf)
+        end if
+     else
+        call yaml_warning('Unknown wavefunction file format from filename.')
+        stop
+     end if
+
+     call cpu_time(tr1)
+     call system_clock(ncount2,ncount_rate,ncount_max)
+     tel=dble(ncount2-ncount1)/dble(ncount_rate)
+
+
+     if (iproc == 0) then
+        call yaml_sequence_open('Reading Waves Time')
+        call yaml_sequence(advance='no')
+        call yaml_mapping_open(flow=.true.)
+        call yaml_map('Process',iproc)
+        call yaml_map('Timing',(/ real(tr1-tr0,kind=8),tel /),fmt='(1pe10.3)')
+        call yaml_mapping_close()
+        call yaml_sequence_close()
+     end if
+     !write(*,'(a,i4,2(1x,1pe10.3))') '- READING WAVES TIME',iproc,tr1-tr0,tel
+   END SUBROUTINE readmywaves
+
+   !> Associate to the absolute value of orbital a filename which depends of the k-point and
+   !! of the spin sign
+   subroutine filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
+     use module_precisions
+     use module_types
+     implicit none
+     !Arguments
+     character(len=*), intent(in) :: filename
+     logical, intent(in) :: lbin
+     integer, intent(in) :: iorb,ispinor
+     type(orbitals_data), intent(in) :: orbs
+     character(len=*), intent(out) :: filename_out
+     integer, intent(out) :: iorb_out
+     integer, intent(in), optional :: iorb_shift,iiorb
+     !local variables
+     character(len=1) :: spintype,realimag
+     character(len=4) :: f3
+     character(len=7) :: f6
+     character(len=8) :: completename
+     integer :: ikpt
+     real(gp) :: spins
+
+     !calculate k-point
+     ikpt=orbs%iokpt(iorb)
+     write(f3,'(a1,i3.3)') "k", ikpt !not more than 999 kpts
+
+!!$  !ternary example, interesting syntax
+!!$  realimag = .if. modulo(ispinor,2)==0 .then. 'I' .else. 'R'
+
+     !see if the wavefunction is real or imaginary
+     realimag=merge('I','R',modulo(ispinor,2)==0)
+
+!!$  if(modulo(ispinor,2)==0) then
+!!$     realimag='I'
+!!$  else
+!!$     realimag='R'
+!!$  end if
+     !calculate the spin sector
+     spins=orbs%spinsgn(orbs%isorb+iorb)
+!!$  spintype=.if. (orbs%nspinor == 4) .then. merge('A','B',ispinor <=2) &
+!!$       .else. merge('U','D',spins==1.0_gp)
+     if(orbs%nspinor == 4) then
+        spintype=merge('A','B',ispinor <=2)
+!!$     if (ispinor <=2) then
+!!$        spintype='A'
+!!$     else
+!!$        spintype='B'
+!!$     end if
+     else
+        spintype=merge('U','D',spins==1.0_gp)
+!!$     if (spins==1.0_gp) then
+!!$        spintype='U'
+!!$     else
+!!$        spintype='D'
+!!$     end if
+     end if
+     !no spin polarization if nspin=1
+     if (orbs%nspin==1) spintype='N'
+
+     !calculate the actual orbital value
+     iorb_out=iorb+orbs%isorb-(ikpt-1)*orbs%norb
+     !print *,"iorb_out (filename_of_iorb) = ", iorb_out
+     !print *,"ikpt (filename_of_iorb) = ", ikpt
+     !print *,"orbs%isorb (filename_of_iorb) = ", orbs%isorb
+
+     if (present(iorb_shift)) iorb_out = iorb_out + iorb_shift
+
+     if(present(iiorb)) iorb_out = iiorb
+     !purge the value from the spin sign
+     if (spins==-1.0_gp) iorb_out=iorb_out-orbs%norbu
+
+     !value of the orbital
+     write(f6,'(a1,i6.6)') "b", iorb_out
+
+     !complete the information in the name of the orbital
+     completename='-'//f3//'-'//spintype//realimag
+     if (lbin) then
+        filename_out = trim(filename)//completename//".bin."//f6
+        !print *,'complete name <',trim(filename_out),'> end'
+     else
+        filename_out = trim(filename)//completename//"."//f6
+        !print *,'complete name <',trim(filename_out),'> end'
+     end if
+
+     !print *,'filename: ',filename_out
+   end subroutine filename_of_iorb
+   
+   !> Associate to the absolute value of orbital a filename which depends of the k-point and
+   !! of the spin sign
+   subroutine open_filename_of_iorb(unitfile,lbin,filename,orbs,iorb,ispinor,iorb_out,iorb_shift,iiorb)
+     use module_types
+     use f_utils
+     implicit none
+     character(len=*), intent(in) :: filename
+     logical, intent(in) :: lbin
+     integer, intent(in) :: iorb,ispinor
+     type(orbitals_data), intent(in) :: orbs
+     !>on entry, it suggests the opening unit. On exit, returns the first valid value to which the unit can be associated
+     integer, intent(inout) :: unitfile
+     integer, intent(out) :: iorb_out
+     integer, intent(in), optional :: iorb_shift,iiorb
+     !local variables
+     character(len=500) :: filename_out
+
+     if(present(iiorb)) then
+        if (present(iorb_shift)) then
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift=iorb_shift,iiorb=iiorb)
+        else
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iiorb=iiorb)
+        end if
+        !restore previous behaviour even though the wannier construction can be compromised
+        !call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out)
+     else
+        if (present(iorb_shift)) then
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift=iorb_shift)
+        else
+           call filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out)
+        end if
+     end if
+     call f_open_file(unitfile,file=filename_out,binary=lbin)
+
+   end subroutine open_filename_of_iorb
 end module io

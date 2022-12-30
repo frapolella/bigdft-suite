@@ -1375,21 +1375,9 @@ end if
 
             psi_KS_fake = f_malloc0(array_dim(tmb%lzd%glr))
             call writeonewave_linear(iunit, .true., 0, &
-                 tmb%lzd%glr%mesh_coarse%ndims(1)-1, &
-                 tmb%lzd%glr%mesh_coarse%ndims(2)-1, &
-                 tmb%lzd%glr%mesh_coarse%ndims(3)-1, &
-                 tmb%lzd%glr%nboxc(1,1), tmb%lzd%glr%nboxc(1,2), tmb%lzd%glr%nboxc(1,3), &
-                 tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), &
-                 tmb%lzd%glr%locregCenter, tmb%lzd%glr%locrad, 4, 0.0d0, &  !put here the real potentialPrefac and Order
-                 at%astruct%nat, rxyz, tmb%lzd%glr%wfd%nseg_c, tmb%lzd%glr%wfd%nvctr_c, &
-                 tmb%lzd%glr%wfd%keygloc, tmb%lzd%glr%wfd%keyglob, &
-                 tmb%lzd%glr%wfd%keyvloc, tmb%lzd%glr%wfd%keyvglob, &
-                 tmb%lzd%glr%wfd%nseg_f, tmb%lzd%glr%wfd%nvctr_f, &
-                 tmb%lzd%glr%wfd%keygloc(1:,tmb%lzd%glr%wfd%nseg_c+1:), &
-                 tmb%lzd%glr%wfd%keyglob(1:,tmb%lzd%glr%wfd%nseg_c+1:), &
-                 tmb%lzd%glr%wfd%keyvloc(tmb%lzd%glr%wfd%nseg_c+1:), &
-                 tmb%lzd%glr%wfd%keyvglob(tmb%lzd%glr%wfd%nseg_c+1:), &
-                 psi_KS_fake, psi_KS_fake(tmb%lzd%glr%wfd%nvctr_c), 0.d0, 0)
+                 tmb%lzd%glr, 4, 0.0d0, &  !put here the real potentialPrefac and Order
+                 at%astruct%nat, rxyz, &
+                 psi_KS_fake, 0.d0, 0)
             call f_free(psi_KS_fake)
             call f_close(iunit)
         end if
@@ -2512,7 +2500,7 @@ end if
            denspot%dpbox,&
            denspot%dpbox%i3s+denspot%dpbox%i3xcsh,denspot%dpbox%n3p,denspot%dpbox%nrhodim,&
            .false.,denspot%dpbox%ngatherarr,denspot%rho_work,&
-           denspot%pot_work,denspot%V_XC,size(KSwfn%psi),KSwfn%psi,fion,fdisp,fxyz,&
+           denspot%pot_work,denspot%V_XC,fion,fdisp,fxyz,&
            input%calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,denspot%psoffset,1,tmb,fpulay)
       call orbital_basis_release(ob)
       call clean_forces(iproc,at%astruct,rxyz,fxyz,fnoise)

@@ -16,14 +16,14 @@ module module_interfaces
 
       interface
         subroutine copy_old_wavefunctions(nproc,orbs,psi,&
-            &   wfd_old,psi_old)
+            &   lr_old,psi_old)
         use module_precisions, only: wp
         use module_types
-        use compression
+        use locregs
          implicit none
          integer, intent(in) :: nproc
          type(orbitals_data), intent(in) :: orbs
-         type(wavefunctions_descriptors), intent(in) :: wfd_old
+         type(locreg_descriptors), intent(in) :: lr_old
          real(wp), dimension(:), pointer :: psi,psi_old
         END SUBROUTINE copy_old_wavefunctions
       end interface
@@ -692,70 +692,6 @@ module module_interfaces
          real(dp), dimension(lr%mesh%ndim,2*orbs%nspin), intent(in), optional :: potandrho
          real(dp), dimension(lr%mesh%ndim,orbs%nspin), intent(out), optional :: wxdsave
         END SUBROUTINE NK_SIC_potential
-      end interface
-
-      interface
-        subroutine readmywaves(iproc,filename,iformat,orbs,n1,n2,n3,hx,hy,hz,at,rxyz_old,rxyz,  &
-         wfd,psi,orblist,pawrhoij)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         use compression
-         use m_pawrhoij
-         implicit none
-         integer, intent(in) :: iproc,n1,n2,n3, iformat
-         real(gp), intent(in) :: hx,hy,hz
-         type(wavefunctions_descriptors), intent(in) :: wfd
-         type(orbitals_data), intent(inout) :: orbs
-         type(atoms_data), intent(in) :: at
-         real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-         integer, dimension(orbs%norb), optional :: orblist
-         real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-         real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f,orbs%nspinor,orbs%norbp), intent(out) :: psi
-         character(len=*), intent(in) :: filename
-         type(pawrhoij_type), dimension(at%astruct%nat), intent(inout), optional :: pawrhoij
-        END SUBROUTINE readmywaves
-      end interface
-
-      interface
-        subroutine open_filename_of_iorb(unitfile,lbin,filename,orbs,iorb,ispinor,iorb_out,iorb_shift,iiorb)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         implicit none
-         character(len=*), intent(in) :: filename
-         logical, intent(in) :: lbin
-         integer, intent(in) :: iorb,ispinor
-         integer, intent(inout) :: unitfile
-         type(orbitals_data), intent(in) :: orbs
-         integer, intent(out) :: iorb_out
-         integer,intent(in),optional :: iorb_shift,iiorb
-        END SUBROUTINE open_filename_of_iorb
-      end interface
-
-      interface
-        subroutine filename_of_iorb(lbin,filename,orbs,iorb,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         implicit none
-         character(len=*), intent(in) :: filename
-         logical, intent(in) :: lbin
-         integer, intent(in) :: iorb,ispinor
-         type(orbitals_data), intent(in) :: orbs
-         character(len=*), intent(out) :: filename_out
-         integer, intent(out) :: iorb_out
-         integer,intent(in),optional :: iorb_shift,iiorb
-        END SUBROUTINE filename_of_iorb
-      end interface
-
-      interface
-        subroutine verify_file_presence(filerad,orbs,iformat,nproc)
-        use module_precisions, only: gp,dp,wp
-        use module_types
-        implicit none
-        integer, intent(in) :: nproc
-        character(len=*), intent(in) :: filerad
-        type(orbitals_data), intent(in) :: orbs
-        integer, intent(out) :: iformat
-        END SUBROUTINE verify_file_presence
       end interface
 
       interface
