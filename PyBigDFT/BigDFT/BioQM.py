@@ -2916,7 +2916,8 @@ class BioSystemPopulation(BioSystem):
             mean = pop.mean
             # always reorder in term of fragment names
             if set(pop.feature_labels) == set(self.fragment_names):
-                lup = [pop.feature_labels.index(f) for f in self.fragment_names]
+                lup = [pop.feature_labels.index(f)
+                       for f in self.fragment_names]
                 field_vals = mean[lup]
                 errors = pop.std[lup]
             else:  # assume that the order is from fragment_names
