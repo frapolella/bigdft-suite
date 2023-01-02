@@ -144,6 +144,9 @@ SUFFIXES = .cu
 NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
 
+DPCPP = @CXX@
+DPCPP_FLAGS = @CXX_FLAGS@
+
 # Dynamic library building
 $(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
 	$(FC) $(FCFLAGS) -shared $(LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS)
@@ -173,6 +176,8 @@ FDder.o scaling_function.o Build_Kernel.o wofz.o environment.o: PSbase.o
 conv_check_fft.o: cufft.o Poisson_Solver.o
 conv_check_fftw.o: fftw.o Poisson_Solver.o
 exctx_calculation.o: Poisson_Solver.o
+gpu_fft_interfaces.o: dpcppfft.o cufft.o
 
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
+

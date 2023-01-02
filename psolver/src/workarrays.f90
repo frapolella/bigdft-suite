@@ -1003,7 +1003,7 @@ contains
     subroutine alloc_inner_GPU_workarrays(w, nsize2, nsize3, igpu, i_stat)
         use dictionaries, only: f_err_throw
         implicit none
-        type(GPU_workarrays), intent(out) :: w
+        type(GPU_workarrays), intent(inout) :: w
         integer, intent(in) :: nsize2, nsize3, igpu
         integer, intent(out) :: i_stat
 
@@ -1032,7 +1032,7 @@ contains
         type(GPU_workarrays), intent(in) :: w
         logical :: alloc
 
-        alloc = (w%work1 /=0 .and. w%work2 /= 0)
+        alloc = (w%work1 /= 0 .and. w%work2 /= 0)
     end function allocated_inner_GPU_workarrays
 
     subroutine alloc_GPU_workarrays(w, nsizek, igpu, geocode, i_stat)
@@ -1069,10 +1069,13 @@ contains
         ! if (igpu == 1) then !cuda case
         !     call cudacreatestream(i_stat)
         !     if (i_stat == 0) call cudacreatecublashandle()
+        !     print *, "w%k = ", w%k
         !     if (i_stat == 0) call cudamalloc(nsizek, w%k, i_stat)
+        !     print *, "w%k = ", w%k
         !     if (i_stat == 0) call cudamalloc(1, w%ehart, i_stat)
         !     if (i_stat == 0) call cudamalloc(1, w%eexctX, i_stat)
         !     if (i_stat == 0) call cudamemset(w%eexctX, 0, 1, i_stat)
+        !     call synchronize()
         !     if (i_stat == 0) call cudamalloc(64, w%reduc, i_stat)
         ! else if (igpu == 2) then !omp case
         !     print *, "*Calling alloc_GPU_workarrays"
@@ -1080,7 +1083,10 @@ contains
         !     call f_err_throw('Invalid igpu value in alloc_inner_GPU_workarrays')
         ! end if
 
-        ! if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
+        ! if (i_stat /= 0) then 
+        !     print *, "ERROR in alloc_GPU_workarrays"
+        !     call f_err_throw('error allocating GPU workarrays')
+        ! end if
 
     end subroutine alloc_GPU_workarrays
 

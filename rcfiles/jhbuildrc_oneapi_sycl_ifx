@@ -1,0 +1,57 @@
+conditions.add("testing")
+#conditions.add("python")
+
+#build_policy = "all"
+
+# List of modules to be built by default
+moduleset = 'bigdft'
+modules = ['bigdft',]
+
+def env_configuration():
+    return """ FC='mpiifort -fc=ifx'  CC=icx CXX=icpx CFLAGS='-Wall -g -O2' CXXFLAGS='-Wall -g -O2 -fsycl' FCFLAGS='-O2 -g -traceback -Wall -fbounds-check' """
+    #return """ "--enable-opencl" --with-ocl-path="/usr/local/cuda/targets/x86_64-linux" "--enable-cuda-gpu" NVCC_FLAGS="-arch sm_80 -O3" """
+    #return  """ "FCFLAGS=-O2 -fPIC -fopenmp -fbounds-check" "--enable-opencl" "CFLAGS=-fPIC -O2 -fopenmp" "FC=mpif90" "F77=mpif77" "--enable-dynamic-libraries"  """ 
+
+def mkl_configuration():
+    return """ --with-ext-linalg="-lmkl_sycl -lmkl_intel_lp64 -lsycl -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl" --with-ext-linalg-path="-L${MKLROOT}/lib/intel64" """
+
+import os
+os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()+mkl_configuration()
+autogenargs = env_configuration()+mkl_configuration()
+
+# Specific configure arguments for each module
+#module_autogenargs['futile'] = mkl_configuration()+"FC='mpiifort -fc=ifx'  CC=icx CXX=icpx CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check' "
+
+#module_autogenargs['atlab'] = "FC='mpiifort -fc=ifx'  CC=icx CXX=icpx CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check'"
+
+#module_autogenargs['libxc'] = "FC='mpiifort -fc=ifx' CC=icx --disable-shared"
+
+#module_autogenargs['chess'] = "FC='mpiifort -fc=ifx' CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check'"
+
+#module_autogenargs['psolver'] = env_configuration()+"FC='mpiifort -fc=ifx' CC=icx CXX=icpx CFLAGS='-Wall -g -O2' CXXFLAGS='-g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check' --with-pyyaml-path=%(prefix)s/lib/python3.8/site-packages" % globals()
+
+#module_autogenargs['bigdft'] = mkl_configuration()+env_configuration()+"FC='mpiifort -fc=ifx' CC=icx CXX=icpx CFLAGS='-Wall -g -O2' CXXFLAGS='-g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check' --with-pyyaml-path=%(prefix)s/lib/python3.8/site-packages" % globals()
+
+#module_autogenargs['spred'] = mkl_configuration()+env_configuration()+"FC='mpiifort -fc=ifx' CC=icx CXX=icpx CFLAGS='-Wall -g -O2' CXXFLAGS='-g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check' --with-pyyaml-path=%(prefix)s/lib/python3.8/site-packages" % globals()
+
+#module_autogenargs['pseudo'] = "FC='mpiifort -fc=ifx' CC=icx CXX=icpx FCFLAGS='-O2 -g -Wall -fbounds-check'"
+
+#module_autogenargs['libABINIT'] = "FC='mpiifort -fc=ifx' CC=icx CXX=icpx FCFLAGS='-g -O2'"
+
+#module_autogenargs['liborbs'] = "FC='mpiifort -fc=ifx' CC=icx CXX=icpx FCFLAGS='-g -O2'"
+
+#module_makeargs['wannier90'] = "FC='mpiifort -fc=ifx' CC=icx CXX=icpx LIBS='-llapack -lblas' COMMS='mpi'"
+
+#module_makeargs['parmetis'] = "config all install prefix=%(prefix)s" % globals()
+
+#module_autogenargs['etsf_io'] += "FCFLAGS='-fPIC'"
+
+#module_autogenargs['GaIn'] = "FC='mpiifort -fc=ifx' CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check'"
+
+# For NTPoly
+module_cmakeargs['ntpoly'] = "-DCMAKE_Fortran_FLAGS_RELEASE='-fc=ifx -O2 -g -Wall " + \
+                             "-fbounds-check' " + \
+                             "-DCMAKE_Fortran_COMPILER=mpiifort " + \
+                             "-DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=TRUE " + \
+                             "-DCMAKE_CXX_COMPILER=icpx " + \
+                             "-DCMAKE_C_COMPILER=icx "

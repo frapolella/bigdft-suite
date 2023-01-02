@@ -19,6 +19,7 @@
 #include <iostream>
 #include <stdio.h>
 #include <oneapi/mkl.hpp>
+#include <exception>
 
 #include <oneapi/mkl.hpp>
 #include <dpct/blas_utils.hpp>
