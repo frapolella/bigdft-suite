@@ -374,20 +374,23 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_malloc(nelems, d_data) bind(C, name='dpcpp_malloc')
+            subroutine dpcpp_malloc(nelems, d_data, i_stat) bind(C, name='dpcpp_malloc')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
                 integer(kind=c_int), intent(in) :: nelems
                 integer(f_address), intent(inout) :: d_data
+                integer, intent(out) :: i_stat
             end subroutine dpcpp_malloc
         end interface
 
 
+        i_stat = 0
+
         if (igpu == 1) then !cuda case
             call cudamalloc(nelems, d_data, i_stat)
         else if (igpu == 2) then !sycl case
-            call dpcpp_malloc(nelems, d_data)
+            call dpcpp_malloc(nelems, d_data, i_stat)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
         end if
@@ -404,19 +407,22 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_malloc(nelems, d_data) bind(C, name='dpcpp_malloc')
+            subroutine dpcpp_malloc(nelems, d_data, i_stat) bind(C, name='dpcpp_malloc')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
                 integer(kind=c_int), intent(in) :: nelems
                 type(c_ptr), intent(inout) :: d_data
+                integer, intent(out) :: i_stat
             end subroutine dpcpp_malloc
         end interface
 
 
+        i_stat = 0
+
         if (igpu == 1) then !cuda case
             call cudamalloc(nelems, d_data, i_stat)
         else if (igpu == 2) then !sycl case
-            call dpcpp_malloc(nelems, d_data)
+            call dpcpp_malloc(nelems, d_data, i_stat)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
         end if
@@ -483,20 +489,23 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_memset(d_data, value, nelems) bind(C, name='dpcpp_memset')
+            subroutine dpcpp_memset(d_data, value, nelems, i_stat) bind(C, name='dpcpp_memset')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
                 integer(kind=c_int), intent(in) :: value, nelems
                 integer(f_address), intent(in) :: d_data
+                integer, intent(out) :: i_stat
             end subroutine dpcpp_memset
         end interface
 
 
+        i_stat = 0
+
         if (igpu == 1) then !cuda case
             call cudamemset(d_data, value, nelems, i_stat)
         else if (igpu == 2) then !sycl case
-            call dpcpp_memset(d_data, value, nelems)
+            call dpcpp_memset(d_data, value, nelems, i_stat)
         else
             call f_err_throw('gpumemset_interface called with invalid value of igpu')
         end if
@@ -513,19 +522,22 @@ contains
         integer :: i_stat
 
         interface
-            subroutine dpcpp_memset(d_data, value, nelems) bind(C, name='dpcpp_memset')
+            subroutine dpcpp_memset(d_data, value, nelems, i_stat) bind(C, name='dpcpp_memset')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
                 integer(kind=c_int), intent(in) :: value, nelems
                 type(c_ptr), intent(in) :: d_data
+                integer, intent(out) :: i_stat
             end subroutine dpcpp_memset
         end interface
 
 
+        i_stat = 0
+
         if (igpu == 1) then !cuda case
             call cudamemset(d_data, value, nelems, i_stat)
         else if (igpu == 2) then !sycl case
-            call dpcpp_memset(d_data, value, nelems)
+            call dpcpp_memset(d_data, value, nelems, i_stat)
         else
             call f_err_throw('gpumemset_interface called with invalid value of igpu')
         end if

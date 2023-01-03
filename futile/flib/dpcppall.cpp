@@ -43,9 +43,10 @@ auto handle_async_error = [](sycl::exception_list elist) {
 //put all the functions as 'extern "C" here'
 extern "C" void dpcpp_synchronize(); 
 extern "C" void dpcpp_malloc(int const * const __restrict__ nelems, 
-    double ** __restrict__ d_data);
+    double ** __restrict__ d_data, int * const __restrict__ ierr);
 extern "C" void dpcpp_memset(double ** __restrict__ d_data, 
-    int const * const __restrict__ value, int const * const __restrict__ nelems);
+    int const * const __restrict__ value, int const * const __restrict__ nelems,
+    int * const __restrict__ ierr);
 extern "C" void dpcpp_free(double ** __restrict__ d_data);
 extern "C" void dpcpp_HtoD(int const * const __restrict__ nelems, 
     double const * const __restrict__ h_data, double ** __restrict__ d_data);
@@ -77,17 +78,32 @@ void dpcpp_synchronize()
 
 ///Function equivalent to cudamalloc function for device allocations
 void dpcpp_malloc(int const * const __restrict__ nelems, 
-    double ** __restrict__ d_data)
+    double ** __restrict__ d_data, int * const __restrict__ ierr)
 {
-    (*d_data) = sycl::malloc_device<double>((*nelems), Q);
+    try
+    {
+        (*d_data) = sycl::malloc_device<double>((*nelems), Q);
+    }
+    catch (...)
+    {
+        *ierr = 1;
+    }
 }
 
 
 ///Function equivalent to cudamemset
 void dpcpp_memset(double ** __restrict__ d_data, 
-    int const * const __restrict__ value, int const * const __restrict__ nelems)
+    int const * const __restrict__ value, int const * const __restrict__ nelems, 
+    int * const __restrict__ ierr)
 {
-    Q.memset((void*)(*d_data), *value, sizeof(double) * (*nelems));
+    try
+    {
+        Q.memset((void*)(*d_data), *value, sizeof(double) * (*nelems));
+    }
+    catch (...)
+    {
+        *ierr = 1;
+    }
 }
 
 

@@ -114,6 +114,8 @@ program Fock_Operator_Program
     pkernel=pkernel_init(0,1,dict_input,dom,nxyz,hgrids)
     call dict_free(dict_input)
     call pkernel_set(pkernel,verbose=iproc==0)
+
+    print *, "===DEBUG=== after pkernel_set"
     
 
     !fill the psir functions, first find the test functions
@@ -130,6 +132,9 @@ program Fock_Operator_Program
         density,potential,rhopot,pot_ion,offset)
     !calculate the expected hartree energy
     ehartree_exp=0.5_dp*f_dot(potential,density)*mesh%volume_element
+
+
+    print *, "===DEBUG=== after test_functions_new"
 
 
     !then fill for all the functions the proposed density
@@ -198,6 +203,8 @@ program Fock_Operator_Program
     ! end if
     
     call initialize_OP2P_data(OP2P,mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
+
+    print *, "===DEBUG=== after initialize_OP2P_data"
 
     !this part is also inaesthetic
     if(pkernel%igpu>0 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
