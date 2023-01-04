@@ -2358,13 +2358,12 @@ module io
 
       ldim=array_dim(llr)
       gdim=array_dim(glr)
-      lphi = f_malloc(ldim,id='lphi')
       phi = f_malloc0(gdim,id='phi')
+
+      lphi = f_malloc(ldim,id='lphi')
       lphi=1.d0
-      !!phi=0.d0
-      !call to_zero(gdim,phi(1))
-      !call Lpsi_to_global2(iproc, ldim, gdim, norb, nspinor, nspin, glr, llr, lphi, phi)
       call Lpsi_to_global2(ldim, gdim, 1, nspin, glr, llr, lphi, phi)
+      call f_free(lphi)
 
       write(num,'(i6.6)') orbitalNumber
       filename='grid_'//trim(num)
@@ -2374,7 +2373,8 @@ module io
       call f_open_file(iunit, file=trim(filename)//'.xyz', binary=.false.)
 
       !write(2000+iproc,*) llr%wfd%nvctr_c+llr%wfd%nvctr_f+atoms%astruct%nat,' atomic'
-      write(2000+iproc,*) glr%wfd%nvctr_c+glr%wfd%nvctr_f+llr%wfd%nvctr_c+llr%wfd%nvctr_f+atoms%astruct%nat,' atomic'
+      write(2000+iproc,*) lr_n_c_points(glr)+lr_n_f_points(glr)+ &
+           lr_n_c_points(llr)+lr_n_f_points(llr)+atoms%astruct%nat,' atomic'
       call write_xyz_bc(2000+iproc,domain_geocode(atoms%astruct%dom),1.0_gp,atoms%astruct%cell_dim)
 
 !!$      if (atoms%astruct%geocode=='F') then
@@ -2424,7 +2424,6 @@ module io
          enddo
       enddo
 
-      call f_free(lphi)
       call f_free(phi)
 
       !close(unit=2000+iproc)
