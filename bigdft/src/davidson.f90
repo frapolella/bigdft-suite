@@ -1471,7 +1471,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
    use communications_base, only: comms_cubic
    use communications, only: transpose_v
-   use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
+   use locreg_operations
    use orbitalbasis
    use io
    use box
@@ -1707,6 +1707,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    if (randinp) then ! .and. G%ncoeff >= orbs%norb) then
       it=orbital_basis_iterator(ob)
       do while(ket_next_kpt(it))
+         call allocate_work_arrays(it%lr, it%nspinor, lin_prec_work)
          evalmax=ob%orbs%eval((it%ikpt-1)*orbs%norb+1)
          do jorb=2,ob%orbs%norb
             evalmax=max(ob%orbs%eval((it%ikpt-1)*orbs%norb+jorb),evalmax)
@@ -1719,14 +1720,15 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
             do inds=1,it%nspinor,ncplx
                psi_ptr=>ob_subket_ptr(it,inds,ncplx=ncplx)
                call randomize(ncplx,it%iorb,it%ob%orbs%norb*it%ob%orbs%nkpts,it%lr,psi_ptr)
-               call precondition_ket(10,it%confdata,ncplx,Lzd%hgrids,it%kpoint,it%lr,&
+               call precondition_ket(10,it%confdata,ncplx,it%kpoint,it%lr,&
                     it%ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake, &
-                    lin_prec_conv_work, lin_prec_work)
+                    lin_prec_work,lin_prec_conv_work)
             end do
             psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
             totnorm = wnrm(it%lr, it%nspinor, psi_ptr)
             call vscal(array_dim(it%lr) * it%nspinor, 1.0_wp / totnorm, psi_ptr(1), 1)
          end do
+         call deallocate_work_arrays(it%lr%mesh,it%lr%hybrid_on,it%nspinor,lin_prec_work)
       end do
 !!$      do iorb=1,orbs%norbp
 !!$         if (.not. mask(iorb)) cycle

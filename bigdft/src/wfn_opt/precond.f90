@@ -13,7 +13,7 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
   use module_precisions
   use module_types
   use locregs
-  use locreg_operations, only: confpot_data, workarrays_quartic_convolutions,workarr_precond
+  use locreg_operations
   use at_domain, only: domain_geocode
   use wrapper_linalg
   use module_bigdft_mpi
@@ -50,7 +50,7 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
 !   call MPI_ALLREDUCE(evalmax,eval_zero,1,mpidtypd,&
 !        MPI_MAX,bigdft_mpi%mpi_comm,ierr)
 
-
+  call allocate_work_arrays(lr, orbs%nspinor, lin_prec_work)
   if (orbs%norbp >0) ikpt=orbs%iokpt(1)
   do iorb=1,orbs%norbp
      !if it is the first orbital or the k-point has changed calculate the max
@@ -84,9 +84,9 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
      do inds=1,orbs%nspinor,ncplx
 
         call precondition_ket(ncong, &
-             confdata, ncplx, (/ hx, hy, hz /), (/ kx,ky,kz /), lr, &
+             confdata, ncplx, (/ kx,ky,kz /), lr, &
              orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1,inds,iorb), scpr, &
-             lin_prec_conv_work, lin_prec_work)
+             lin_prec_work, lin_prec_conv_work)
 
         if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
            gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
@@ -100,6 +100,7 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
 !     print *,iorb,inds+1,dot(array_dim(lr), hpsi(1,inds+1,iorb),1,hpsi(1,inds+1,iorb),1)
      end do
   enddo
+  call deallocate_work_arrays(lr%mesh,lr%hybrid_on,orbs%nspinor,lin_prec_work)
 
 END SUBROUTINE preconditionall
 
@@ -133,7 +134,7 @@ END SUBROUTINE preconditionall
 !!$        gnrm_orb=0.0_wp
 !!$        do inds=1,it%nspinor,ncplx
 !!$           hpsi_ptr=>ob_subket_ptr(it,inds)
-!!$           call precondition_ket(ncong,it%confdata,ncplx,hgrids,it%kpoint,it%lr,&
+!!$           call precondition_ket(ncong,it%confdata,ncplx,it%kpoint,it%lr,&
 !!$                it%ob%orbs%eval(it%iorb),eval_zero,hpsi_ptr,scpr,&
 !!$                lin_prec_conv_work(it%iorbp),lin_prec_work(it%iorbp))
 !!$           if (it%occup == 0.0_gp) then
@@ -323,11 +324,16 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
            end if
            w_convol = linear_precond_convol_workarrays(iorb)
            w_precond = linear_precond_workarrays(iorb)
+        else
+           call allocate_work_arrays(Lzd%Llr(ilr), ncplx, w_precond)
         end if
         call precondition_ket(ncong, confdatarr(iorb), ncplx, &
-             (/ hx, hy, hz /), (/ kx,ky,kz /), Lzd%Llr(ilr), &
+             (/ kx,ky,kz /), Lzd%Llr(ilr), &
              orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1+ist), scpr, &
-             w_convol, w_precond)
+             w_precond, w_convol)
+        if(confdatarr(iorb)%prefac <= 0.0_gp .and. confdatarr(iorb)%potorder <= 0)then
+           call deallocate_work_arrays(Lzd%Llr(ilr)%mesh,Lzd%Llr(ilr)%hybrid_on,ncplx,w_precond)
+        end if
 
         if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
            gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2

@@ -84,8 +84,7 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	precond.f90 \
 	filterModule.f90 \
 	convolutions.f90 \
-	convolutions_aux.f90 \
-	precondLinear.f90
+	convolutions_aux.f90
 
 if HAVE_LIBCONFIG
 SUBDIRS=convolutions-c
@@ -143,7 +142,7 @@ reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
 locreg_operations.o: locregs.o precisions.o
 locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precisions.o
-daubisf.o: locregs.o locreg_operations.o precisions.o
+daubisf.o: compression.o locregs.o locreg_operations.o precisions.o
 test.o: locregs.o
 rototranslations.o: precisions.o
 initlocregs.o: locregs.o precisions.o errors.o
@@ -180,14 +179,13 @@ convolut_ib_optim.o: precisions.o
 
 kernel_per_optim.o: precisions.o
 kernel_slab_simple.o: precisions.o
-precond_hyb.o: precisions.o
-precond_slab.o: precisions.o
-precond_per_optim.o: precisions.o
+precond_hyb.o: precisions.o locregs.o
+precond_slab.o: precisions.o locregs.o
+precond_per_optim.o: precisions.o locregs.o
 precond.o: precisions.o locregs.o locreg_operations.o
 scalprod.o: precisions.o
 convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
 convolutions.o: precisions.o
-precondLinear.o: precisions.o locregs.o locreg_operations.o
 
 $(modules): $(liborbs_a_OBJECTS)
 
