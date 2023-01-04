@@ -1760,6 +1760,11 @@ class BioSystem(System):
         else:
             G.nw.remove_edges_from(nx.selfloop_edges(G.nw))
 
+        # remove unused nodes (useful for big graphs)
+        useless_nodes = [n for n in list(G.nw.nodes())
+                         if n not in set(G.target_nodes + G.restrict_nodes)]
+        G.nw.remove_nodes_from(useless_nodes)
+
         if fragment_shapes is not None:
             shapes = []
             for n in range(len(fragments)):  # G.target_nodes:
@@ -1947,6 +1952,32 @@ class BioSystem(System):
             colord = colordict
         return colord
 
+    def fragment_label(self, frag, fmt, shift={}):
+        """String that can be used for labelling a fragment.
+
+        Args:
+            shift (dict): dictionary of the shifts to be applied to each chain
+                from the first residue ID, with keys corresponding to the ID of
+                the chain to be shifted. Useful for sequence alignment.
+            frag (str): the fragment name.
+            fmt (list): list indicating the characters that concatenate the
+                residue attributes. The list should indicate "ch", "res", and
+                "num" as the chain, residue name and number, respectively.
+                "letter" can also be provided in case this is available.
+
+        Returns:
+            str: the label string.
+        """
+        ch, res, num = construct_frag_tuple(frag)
+        if frag in self:
+            lett = self.fragment_letters[self.fragment_names.index(frag)]
+        else:
+            lett = None
+        num += shift.get(ch, 0)
+        d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
+        fmtstr = [str(d.get(item, item)) for item in fmt]
+        return ''.join(fmtstr)
+
     def labeldict(self, labels={}, shift={}, mappable=None, fmt=['num'],
                   view=None, joinchar='+'):
         """Label the fragments with a recognizable string.
@@ -1965,7 +1996,7 @@ class BioSystem(System):
                 indicated fragments.
             view (dict): a System fragments' view. If present, fragment names
                 are concatenated unless specified otherwise in `mappable` and
-                `label`.
+                `labels`.
             joinchar (str): character to be used to join labels in case of
                 a view.
             fmt (list): list indicating the characters that concatenate the
@@ -1993,12 +2024,13 @@ class BioSystem(System):
             lb = override_label(frag)
             if lb is not None:
                 return lb
-            ch, res, num = construct_frag_tuple(frag)
-            lett = self.fragment_letters[self.fragment_names.index(frag)]
-            num += shift.get(ch, 0)
-            d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
-            fmtstr = [str(d.get(item, item)) for item in fmt]
-            return ''.join(fmtstr)
+            return self.fragment_label(frag, fmt=fmt, shift=shift)
+            # ch, res, num = construct_frag_tuple(frag)
+            # lett = self.fragment_letters[self.fragment_names.index(frag)]
+            # num += shift.get(ch, 0)
+            # d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
+            # fmtstr = [str(d.get(item, item)) for item in fmt]
+            # return ''.join(fmtstr)
         if view is None:
             lbls = {frag: local_label(frag) for frag in self.fragment_names}
         else:
@@ -2880,8 +2912,17 @@ class BioSystemPopulation(BioSystem):
         if criteria is None:
             return None
         if criteria in self.populations:
-            field_vals = self.populations[criteria].mean
-            errors = self.populations[criteria].std
+            pop = self.populations[criteria]
+            mean = pop.mean
+            # always reorder in term of fragment names
+            if set(pop.feature_labels) == set(self.fragment_names):
+                lup = [pop.feature_labels.index(f)
+                       for f in self.fragment_names]
+                field_vals = mean[lup]
+                errors = pop.std[lup]
+            else:  # assume that the order is from fragment_names
+                field_vals = mean
+                errors = pop.std
         else:
             field_vals = super(BioSystemPopulation, self).fragment_values(
                 criteria=criteria, view=view)
