@@ -130,7 +130,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   !for a taksgroup Poisson Solver, multiply by the ratio.
   !it is important that the forces are bitwise identical among the processors.
   if (psolver_groupsize < nproc) call vscal(3*atoms%astruct%nat,real(psolver_groupsize,gp)/real(nproc,gp),fxyz(1,1),1)
-
+  if (associated(nlpsp%gamma_mmp)) call f_zero(nlpsp%gamma_mmp)
 
   !if (iproc == 0 .and. verbose > 1) write( *,'(1x,a)',advance='no')'Calculate nonlocal forces...'
   if (extra_timing) call cpu_time(tr0)
@@ -203,8 +203,8 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
      if (domain_geocode(atoms%astruct%dom) == 'P' .and. calculate_strten) &
           call fmpi_allreduce(strtens,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
      call fmpi_allreduce(charge,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-     ! if (associated(nlpsp%gamma_mmp)) & #this has already been reduced
-     !  call fmpi_allreduce(nlpsp%gamma_mmp,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+     if (associated(nlpsp%gamma_mmp)) &
+          call fmpi_allreduce(nlpsp%gamma_mmp,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
   end if
 
 !!$  do iat=1,atoms%astruct%nat
