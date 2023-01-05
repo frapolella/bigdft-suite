@@ -2640,14 +2640,16 @@ module io
 
         ! Additional PAW data.
         if (iproc == 0 .and. present(paw)) then
-           if (iformat == WF_FORMAT_BINARY) then
-              call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
-           else
-              call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
+           if (paw%usepaw) then
+              if (iformat == WF_FORMAT_BINARY) then
+                 call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
+              else
+                 call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
+              end if
+              if (associated(paw%pawrhoij)) &
+                   call writerhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, paw%pawrhoij)
+              call f_close(unitwf)
            end if
-           if (associated(paw%pawrhoij)) &
-                call writerhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, paw%pawrhoij)
-           call f_close(unitwf)
         end if
 
         call cpu_time(tr1)
