@@ -87,6 +87,8 @@ SIC-test.post-in:
 	if [ ! -d data-PZ ] ; then mkdir data-PZ; fi
 	mv wavefunctions.gau data-PZ/
 
+IO-test.post-in:
+	if [ ! -d data-old ] ; then cp -rp $(srcdir)/IO/data-old .; fi
 IO_read.out.out: IO_write.out.out
 IO_write.out.post-out:
 	rm -rf data-read
