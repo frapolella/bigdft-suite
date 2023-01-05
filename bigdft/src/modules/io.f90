@@ -2636,6 +2636,7 @@ module io
      real(gp), dimension(3) :: dxyz
      real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
      type(locreg_descriptors) :: lr_old
+     integer, dimension(2,3) :: nboxc_old
 
      call f_routine(id=subname)
 
@@ -2644,8 +2645,12 @@ module io
      if (.not. lstat) call io_error(trim(error))
      if (iorb_old /= iorb) stop 'readonewave'
 
-     lr_old%mesh_coarse%ndims = (/ n1_old, n2_old, n3_old /) + 1
-     lr_old%mesh_coarse%hgrids = (/ hx_old, hy_old, hz_old /)
+     nboxc_old(1,:) = 0
+     nboxc_old(2,1) = n1_old
+     nboxc_old(2,2) = n2_old
+     nboxc_old(2,3) = n3_old
+     call init_lr(lr_old, lr%mesh_coarse%dom, 0.5 * (/ hx_old, hy_old, hz_old /), &
+          nboxc_old, nboxc_old, .false.)
      call init_sized(lr_old, nvctr_c_old, nvctr_f_old)
 
      displ=0.0_gp
