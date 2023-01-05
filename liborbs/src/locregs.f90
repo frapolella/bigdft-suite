@@ -2923,8 +2923,8 @@ contains
       type(locreg_descriptors), intent(in) :: lr, lr_old
       real(gp), dimension(3), intent(in), optional :: displ
       real(wp), dimension(lr%mesh_fine%ndim), intent(out) :: psifscf
-      real(wp), dimension(lr%mesh_fine%ndims(1), lr%mesh_fine%ndims(2), &
-           lr%mesh_fine%ndims(3)), intent(in) :: psifscfold
+      real(wp), dimension(lr_old%mesh_fine%ndims(1), lr_old%mesh_fine%ndims(2), &
+           lr_old%mesh_fine%ndims(3)), intent(in) :: psifscfold
 
       logical :: cif1,cif2,cif3,perx,pery,perz
       integer :: i1,i2,i3,j1,j2,j3,l1,l2,nb1,nb2,nb3,ind,jj1,jj2,jj3a,jj3b,jj3c

@@ -3358,3 +3358,6 @@ occupancy_uo2:
   Epot: 1.001e-09
   FKS: 1.4329999999999997e-11
   Total electronic charge: 1.5e-11
+
+IO_write:
+  Epot: 1.1e-10
