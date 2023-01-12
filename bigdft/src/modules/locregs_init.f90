@@ -83,6 +83,7 @@ module locregs_init
       character(len=*), parameter :: subname='initLocregs'
       logical,dimension(:), allocatable :: calculateBounds
       integer, dimension(:,:), allocatable :: lr_par
+      integer, dimension(:), allocatable :: lr_ovr
       real(gp), dimension(3) :: hgrids
 
       call f_routine(id=subname)
@@ -126,22 +127,31 @@ module locregs_init
             end do
          end if
          nlr_max = maxval(orbs%norb_par(:,0))
+         ! lr computed by proc is given by lr_par, and lr
+         ! will be communicated with respect to overlap
+         ! of this distribution in init_llr_from_spheres.
+         ! This is the KS distribution of orbitals.
          lr_par = f_malloc0((/nlr_max, nproc/), id = 'lr_par')
          do i = 1, nproc
             do jorb = 1, orbs%norb_par(i - 1, 0)
-               jlr = 1
-               do while (lr_par(jlr, i) > 0)
-                  jlr = jlr + 1
-               end do
-               lr_par(jlr, i) = orbs%inWhichLocreg(orbs%isorb_par(i - 1) + jorb)
+               lr_par(jorb, i) = orbs%inWhichLocreg(orbs%isorb_par(i - 1) + jorb)
             end do
+         end do
+         ! This is very arbitrary, we also create an lr_ovr array
+         ! representing the lr ids the current proc could be and
+         ! thus from wich we also need communication from the
+         ! calculated lr. This is the SF distribution of orbitals.
+         lr_ovr = f_malloc(orbs%norbup, id = 'lr_ovr')
+         do i = 1, orbs%norbup
+            lr_ovr(i) = orbs%inWhichLocreg(orbs%isorbu + i)
          end do
 
          call init_llr_from_spheres(iproc, nproc, Glr, hx, hy, hz, lzd%nlr, &
-              lzd%Llr, Lzd%llr_on_all_mpi, calculateBounds, nlr_max, lr_par, &
+              lzd%Llr, Lzd%llr_on_all_mpi, calculateBounds, nlr_max, lr_par, lr_ovr, &
               bigdft_mpi%mpi_comm)
 
          call f_free(lr_par)
+         call f_free(lr_ovr)
       end if
       call f_free(calculateBounds)
 
