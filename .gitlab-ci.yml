@@ -197,7 +197,7 @@ bigdft-linear-minimal:
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
-    - CHECK_MODE=custom make check checkonly_that="base periodic surface"
+    - CHECK_MODE=custom make check checkonly_that="base periodic surface spin"
   retry: 1
 
 bigdft-extended-functionalities:

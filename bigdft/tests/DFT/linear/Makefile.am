@@ -1,5 +1,6 @@
 # Give here the list of existing tests
 SHORT_TESTDIRS= base \
+	spin \
 	directmin \
 	cdft \
 	rotatesmall \
