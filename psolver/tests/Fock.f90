@@ -21,6 +21,9 @@ program Fock_Operator_Program
     use workarrays
     use numerics, only: onehalf,pi
     use gpu_utils_interfaces
+    use time_profiling, only: f_timing
+    use dynamic_memory, only: f_routine, f_release_routine
+    use PSbase, only: TCAT_PSOLV_COMMUN, TCAT_PSOLV_COMPUT
     implicit none
     !Order of interpolating scaling function
     real(kind=8), parameter :: a_gauss = 1.0, a2 = a_gauss**2
@@ -114,8 +117,6 @@ program Fock_Operator_Program
     pkernel=pkernel_init(0,1,dict_input,dom,nxyz,hgrids)
     call dict_free(dict_input)
     call pkernel_set(pkernel,verbose=iproc==0)
-
-    print *, "===DEBUG=== after pkernel_set"
     
 
     !fill the psir functions, first find the test functions
@@ -127,14 +128,10 @@ program Fock_Operator_Program
     pot_ion = f_malloc(nxyz,id='pot_ion')
 
 
-
     call test_functions_new(mesh,1,a_gauss,& !_box
         density,potential,rhopot,pot_ion,offset)
     !calculate the expected hartree energy
     ehartree_exp=0.5_dp*f_dot(potential,density)*mesh%volume_element
-
-
-    print *, "===DEBUG=== after test_functions_new"
 
 
     !then fill for all the functions the proposed density
@@ -204,7 +201,6 @@ program Fock_Operator_Program
     
     call initialize_OP2P_data(OP2P,mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
 
-    print *, "===DEBUG=== after initialize_OP2P_data"
 
     !this part is also inaesthetic
     if(pkernel%igpu>0 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
@@ -216,13 +212,22 @@ program Fock_Operator_Program
     !main loop
     if (iproc == 0) call yaml_newline()
     OP2P_exctx_loop: do
+
+        call f_routine(id='OP2P_communication_step')
+        call f_timing(TCAT_PSOLV_COMMUN,'ON')
         call OP2P_communication_step(pkernel%igpu,iproc,OP2P,iter)
+
         if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !this can be moved inside the communication step
+        call f_timing(TCAT_PSOLV_COMMUN,'OF')
+        call f_release_routine()
+
         if (iter%event == OP2P_EXIT) exit OP2P_exctx_loop
+
         call internal_calculation_exctx(iter%istep,sfac,pkernel,norb,&
             occup,spinsgn,&
             iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
             iter%phi_i,iter%phi_j,eexctX,rp_ij)
+
         if (iproc == 0) then
             !this part can be replaced by a progress bar
             call OP2P_info(iter,OP2P,prc,tel,trm)
@@ -230,12 +235,14 @@ program Fock_Operator_Program
                 '%; Time (s): Elapsed='+tel**'(1pg12.2)'&
                 +', Remaining='+trm**'(1pg12.2)')
         end if
+        
     end do OP2P_exctx_loop
 
     !we need to get the result back from the card (and synchronize with it, finally)
     if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
         !here wrappers should be used
-        call get_gpu_data_interface(pkernel%igpu, .true., 1, eexctX, pkernel%GPU%eexctX )
+        call get_gpu_data_interface(pkernel%igpu, 1, eexctX, pkernel%GPU%eexctX )
+        call synchronize_interface(pkernel%igpu)
         !f_zero should go here
         !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
         !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')

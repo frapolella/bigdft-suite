@@ -18,14 +18,14 @@
 
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
-#include <dpct/blas_utils.hpp> //required for the dpct::get_Value
+#include <dpct/blas_utils.hpp>
 #include <oneapi/mkl.hpp>
 #include <iostream>
 #include <exception>
 
 
 
-sycl::queue Q;
+
 
 // Our simple asynchronous handler function taken from James Reinders, 
 // "Mastering DPC++ for Programming of Heterogeneous Systems using C++ and SYCL" 
@@ -40,49 +40,79 @@ auto handle_async_error = [](sycl::exception_list elist) {
 };
 
 
+
+
+sycl::queue* Q = nullptr;
+
+
 //put all the functions as 'extern "C" here'
+extern "C" void create_queue();
+extern "C" void destroy_queue();
 extern "C" void dpcpp_synchronize(); 
-extern "C" void dpcpp_malloc(int const * const __restrict__ nelems, 
-    double ** __restrict__ d_data, int * const __restrict__ ierr);
-extern "C" void dpcpp_memset(double ** __restrict__ d_data, 
-    int const * const __restrict__ value, int const * const __restrict__ nelems,
+extern "C" void dpcpp_malloc(const int nelems, double ** __restrict__ d_data, 
     int * const __restrict__ ierr);
+extern "C" void dpcpp_memset(double * const __restrict__ d_data, 
+    const int value, const int nelems, int * const __restrict__ ierr);
 extern "C" void dpcpp_free(double ** __restrict__ d_data);
-extern "C" void dpcpp_HtoD(int const * const __restrict__ nelems, 
-    double const * const __restrict__ h_data, double ** __restrict__ d_data);
-extern "C" void dpcpp_DtoD(int const * const __restrict__ nelems, 
-    double** __restrict__ dest_data, double ** __restrict__ send_data);
-extern "C" void dpcpp_DtoH(int const * const __restrict__ nelems, 
-    double * const __restrict__ h_data, double ** __restrict__ d_data);
+extern "C" void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data, 
+    double * const __restrict__ d_data);
+extern "C" void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data, 
+    double const * const __restrict__ send_data);
+extern "C" void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data, 
+    double const * const __restrict__ d_data);
 extern "C" void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
     size_t* const __restrict__ totalSize);
-extern "C" void dpcpp_poisson_daxpy(int const * const __restrict__ size, 
-    double const * const __restrict__ alpha, 
-    double** __restrict__ d_x, int const * const __restrict__ facx, 
-    double ** __restrict__ d_y, int const * const __restrict__ facy,
-    int const * const __restrict__ offset_y);
-extern "C" void dpcpp_getdevicecount(int * const __restrict__ num_devices);
-extern "C" void dpcpp_setdevice(int const * const __restrict__ device);
+extern "C" void dpcpp_poisson_daxpy(const int size, const double alpha, 
+    double const* const __restrict__ d_x, const int facx, 
+    double * const __restrict__ d_y, const int facy, const int offset_y);
+extern "C" void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices);
+extern "C" void dpcpp_setdevice(const int where, const int device);
 
 
 
 
 //////////////////////////DEFINITIONS OF SYCL FUNCTIONS BELOW THIS//////////////
+// void create_queue()
+// {
+//     if (Q != nullptr)
+//         delete Q;
+
+//     try
+//     {
+//         Q = new sycl::queue(sycl::gpu_selector_v, handle_async_error, sycl::property::queue::in_order());
+//     }
+//     catch (...)
+//     {
+//         std::cout << "ERROR: No such SYCL device available in create_queue\n";
+//         exit(1);
+//     }
+// }
+
+
+void destroy_queue()
+{
+    if (Q != nullptr)
+    {
+        delete Q;
+        Q = nullptr;
+    }
+}
+
 
 ///Function equivalent to cuda 'synchronize' function
 void dpcpp_synchronize() 
 {
-    Q.wait();
+    Q->wait();
 }
 
 
 ///Function equivalent to cudamalloc function for device allocations
-void dpcpp_malloc(int const * const __restrict__ nelems, 
+void dpcpp_malloc(const int nelems, 
     double ** __restrict__ d_data, int * const __restrict__ ierr)
 {
     try
     {
-        (*d_data) = sycl::malloc_device<double>((*nelems), Q);
+        (*d_data) = sycl::malloc_device<double>(nelems, *Q);
     }
     catch (...)
     {
@@ -92,13 +122,12 @@ void dpcpp_malloc(int const * const __restrict__ nelems,
 
 
 ///Function equivalent to cudamemset
-void dpcpp_memset(double ** __restrict__ d_data, 
-    int const * const __restrict__ value, int const * const __restrict__ nelems, 
-    int * const __restrict__ ierr)
+void dpcpp_memset(double * const __restrict__ d_data, 
+    const int value, const int nelems, int * const __restrict__ ierr)
 {
     try
     {
-        Q.memset((void*)(*d_data), *value, sizeof(double) * (*nelems));
+        Q->memset(d_data, value, sizeof(double) * nelems);
     }
     catch (...)
     {
@@ -110,31 +139,56 @@ void dpcpp_memset(double ** __restrict__ d_data,
 ///Function equivalent to cudafree
 void dpcpp_free(double ** __restrict__ d_data)
 {
-    sycl::free(*d_data, Q);
+    sycl::free(*d_data, *Q);
+    d_data = nullptr;
 }
 
 
 ///Function equivalent to reset_gpu_data
-void dpcpp_HtoD(int const * const __restrict__ nelems, 
-    double const * const __restrict__ h_data, double ** __restrict__ d_data)
+void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data, 
+    double * const __restrict__ d_data)
 {
-    Q.memcpy(*d_data, h_data, (*nelems)*sizeof(double));
+    try
+    {
+        Q->memcpy(d_data, h_data, nelems*sizeof(double));
+    }
+    catch (...)
+    {
+        std::cout << "dpcpp_HtoD throws exception.\n";
+        exit(1);
+    }
 }
 
 
 ///Function equivalent to copy_gpu_data
-void dpcpp_DtoD(int const * const __restrict__ nelems, 
-    double** __restrict__ dest_data, double ** __restrict__ send_data)
+void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data, 
+    double const * const __restrict__ send_data)
 {
-    Q.memcpy(*dest_data, *send_data, (*nelems)*sizeof(double));
+    try
+    {
+        Q->memcpy(dest_data, send_data, nelems*sizeof(double));
+    }
+    catch (...)
+    {
+        std::cout << "dpcpp_DtoD throws exception.\n";
+        exit(1);
+    }
 }
 
 
 ///Function equivalent to get_gpu_data
-void dpcpp_DtoH(int const * const __restrict__ nelems, 
-    double * const __restrict__ h_data, double ** __restrict__ d_data)
+void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data, 
+    double const * const __restrict__ d_data)
 {
-    Q.memcpy(h_data, *d_data, (*nelems)*sizeof(double));
+    try
+    {
+        Q->memcpy(h_data, d_data, nelems*sizeof(double));
+    }
+    catch (...)
+    {
+        std::cout << "dpcpp_DtoH throws exception.\n";
+        exit(1);
+    }
 }
 
 
@@ -145,30 +199,61 @@ void dpcpp_DtoH(int const * const __restrict__ nelems,
 void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
     size_t* const __restrict__ totalSize)
 {
-    *totalSize = Q.get_device().get_info<sycl::info::device::global_mem_size>();
-    *freeSize = Q.get_device().get_info<sycl::ext::intel::info::device::free_memory>();
+    try
+    {
+        *totalSize = Q->get_device().get_info<sycl::info::device::global_mem_size>();
+        //*freeSize = Q->get_device().get_info<sycl::ext::intel::info::device::free_memory>();
+        *freeSize = *totalSize; //for now
+    }
+    catch (sycl::exception& e)
+    {
+        std::cout << "SYCL exception (dpcpp_get_mem_info): " << e.what() << std::endl;
+        exit(1);
+    }
+    catch (std::exception& e)
+    {
+        std::cout << "SYCL exception (dpcpp_get_mem_info): " << e.what() << std::endl;
+        exit(1);
+    }
 }
 
 
 ///Function equivalent of poisson_cublas_daxpy. Should call onemkl equivalent.
-void dpcpp_poisson_daxpy(int const * const __restrict__ size, 
-    double const * const __restrict__ alpha, 
-    double** __restrict__ d_x, int const * const __restrict__ facx, 
-    double ** __restrict__ d_y, int const * const __restrict__ facy,
-    int const * const __restrict__ offset_y)
+void dpcpp_poisson_daxpy(const int size, const double alpha, 
+    double const* const __restrict__ d_x, const int facx, 
+    double * const __restrict__ d_y, const int facy, const int offset_y)
 {
-    oneapi::mkl::blas::column_major::axpy(
-        Q, *size, dpct::get_value(alpha, Q), *d_x,
-                    *facx, *d_y + *offset_y, *facy);
+    oneapi::mkl::blas::column_major::axpy(*Q, size, alpha, 
+        d_x, facx, d_y + offset_y, facy);
 }
 
 
 ///Function equivalent to cudagetdevicecount
-void dpcpp_getdevicecount(int * const __restrict__ num_devices)
+/// @param[in] : where tell the function if GPU (where = 0) or CPU (where = 1)
+void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices)
 {
-    auto P = sycl::platform(sycl::gpu_selector_v);
-    *num_devices = P.get_devices(sycl::info::device_type::gpu).size();
-    if ((*num_devices) == 0) throw std::runtime_error("No GPU for DPC++ version available.");
+    try
+    {
+        if (where == 0)
+        {
+            auto P = sycl::platform(sycl::gpu_selector_v);
+            *num_devices = P.get_devices(sycl::info::device_type::gpu).size();
+            if ((*num_devices) == 0) throw std::runtime_error("No GPU for DPC++ version available.");
+        }
+        else if (where == 1)
+        {
+            auto P = sycl::platform(sycl::cpu_selector_v);
+            *num_devices = P.get_devices(sycl::info::device_type::cpu).size();
+            if ((*num_devices) == 0) throw std::runtime_error("No GPU for DPC++ version available.");
+        }
+    }
+    catch(const std::exception& e)
+    {
+        std::cerr << e.what() << '\n';
+    }
+    
+    
+
 }
 
 
@@ -176,10 +261,39 @@ void dpcpp_getdevicecount(int * const __restrict__ num_devices)
 ///This function generates the sycl queue used for all the other operations.
 ///Note that in cuda, the stream and device needs to fit together but are chosen/created
 ///independently. In DPC++ we only need one queue.
+/// @param[in] : where tell the function if GPU (where = 0) or CPU (where = 1)
+/// @param[in] : device says the device number (GPU 0, 1, 2, or 3 if there are 4 GPUs available.)
 ///ATTENTION: right now I am using an in-order queue as equivalent to the stream in cuda
-void dpcpp_setdevice(int const * const __restrict__ device)
-{
-    auto P = sycl::platform(sycl::gpu_selector_v);
-    auto RootDevices = P.get_devices(sycl::info::device_type::gpu);
-    Q = sycl::queue(RootDevices[*device], handle_async_error, sycl::property::queue::in_order());
+void dpcpp_setdevice(const int where, const int device)
+{    
+    if (Q != nullptr)
+        delete Q;
+
+    try
+    {
+        if (where == 0)
+        {
+            auto P = sycl::platform(sycl::gpu_selector_v);
+            auto RootDevices = P.get_devices(sycl::info::device_type::gpu);
+            Q = new sycl::queue(RootDevices[device], handle_async_error, sycl::property::queue::in_order());
+        }
+        else if (where == 1)
+        {
+            auto P = sycl::platform(sycl::cpu_selector_v);
+            auto RootDevices = P.get_devices(sycl::info::device_type::cpu);
+            Q = new sycl::queue(RootDevices[device], handle_async_error, sycl::property::queue::in_order());
+        }
+        else
+            throw std::invalid_argument("dpcpp_setdevice with invalid where called.");
+
+        std::cout << "Running on Device: " << Q->get_device().get_info<sycl::info::device::name>() << std::endl;
+    }
+    catch(...)
+    {
+        std::cout << "ERROR: No such device found\n";
+        exit(1);
+    }
+
+    //std::cout << "Setting SYCL devive to ";
+    //std::cout << Q->get_device().get_info<sycl::info::device::name>() << std::endl;
 }

@@ -99,8 +99,7 @@ libflib_a_SOURCES = utils.c utils.h utilsadd.c f_plugin.c malloc_repad.c \
 	yaml_parser.c yaml_parse.f90 f_jmp.f90 \
 	f_input_file.f90 randomData.f90 \
 	f_ternary.f90 f_objects.f90 fpython.f90 f_python_external.f90 f_environment.f90 f_arrays.f90 \
-	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES) \
-    $(DPCPP_SOURCES)
+	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES) $(DPCPP_SOURCES)
 
 DYN_INCLUDES =  deallocate-inc.f90 allocate-inc.f90 \
 	deallocate-c-inc.f90 allocate-c-inc.f90 \
@@ -196,6 +195,10 @@ NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
+
+
+#dpcppall.o: dpcppall.cpp
+#	icpx -fsycl -O3 -c $< -o $@
 
 
 # Dependencies

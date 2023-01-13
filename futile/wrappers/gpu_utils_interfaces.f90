@@ -16,6 +16,9 @@ module gpu_utils_interfaces
     use f_precisions, only: f_address, f_double
     use dictionaries, only: f_err_throw
     use iso_c_binding
+    use time_profiling, only: f_timing, TIMING_UNINITIALIZED
+    use dynamic_memory, only: f_routine, f_release_routine
+    !use PSbase, only: TCAT_PSOLV_COMPUT
     implicit none
     private
 
@@ -57,10 +60,9 @@ module gpu_utils_interfaces
 contains
 
     !> GPU interface to the reset_gpu_data function specialized for 1d host arrays
-    subroutine reset_gpu_data_interface_0d_v1(igpu, sync, nelems, h_data, d_data)
+    subroutine reset_gpu_data_interface_0d_v1(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
-        logical, intent(in) :: sync
         real(f_double), intent(in) :: h_data
         integer(f_address), intent(in) :: d_data
 
@@ -69,64 +71,73 @@ contains
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer, intent(in) :: nelems
+                integer, intent(in), value :: nelems
                 real(kind=c_double), intent(in) :: h_data
-                integer(f_address), intent(in) :: d_data
+                integer(f_address), intent(in), value :: d_data
             end subroutine dpcpp_HtoD
         end interface
 
 
         if (nelems /= 1) call f_err_throw('reset_gpu_data_interface_0d_v1 called with invalid value of nelems')
 
+        call f_routine(id='reset_gpu_data_interface')
+        call f_timing(TIMING_UNINITIALIZED,'ON')
+
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then 
+        else if (igpu == 2 .or. igpu == 3) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface_0d_v1 called with invalid value of igpu')
         end if
 
-        if (sync) call synchronize_interface(igpu)
+        call f_timing(TIMING_UNINITIALIZED,'OF')
+        call f_release_routine()
+
     end subroutine reset_gpu_data_interface_0d_v1
 
 
     !> GPU interface to the reset_gpu_data function specialized for 1d host arrays
-    subroutine reset_gpu_data_interface_1d_v1(igpu, sync, nelems, h_data, d_data)
+    subroutine reset_gpu_data_interface_1d_v1(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
-        logical, intent(in) :: sync
         real(f_double), dimension(:), intent(in) :: h_data
         integer(f_address), intent(in) :: d_data
 
         interface
             subroutine dpcpp_HtoD(nelems, h_data, d_data) bind(C, name='dpcpp_HtoD')
-                use iso_c_binding, only: c_int, c_double
+                use iso_c_binding, only: c_int, c_double, c_ptr
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                real(kind=c_double), dimension(:), intent(in) :: h_data
-                integer(f_address), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: nelems
+                real(kind=c_double), intent(in) :: h_data(*)
+                !type(c_ptr), intent(in) :: h_data
+                integer(f_address), intent(in), value :: d_data
             end subroutine dpcpp_HtoD
         end interface
 
 
+        call f_routine(id='reset_gpu_data_interface')
+        call f_timing(TIMING_UNINITIALIZED,'ON')
+
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then 
+        else if (igpu == 2 .or. igpu == 3) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
         end if
 
-        if (sync) call synchronize_interface(igpu)
+        call f_timing(TIMING_UNINITIALIZED,'OF')
+        call f_release_routine()
+
     end subroutine reset_gpu_data_interface_1d_v1
 
 
     !> GPU interface to the reset_gpu_data function specialized for 1d host arrays
-    subroutine reset_gpu_data_interface_1d_v2(igpu, sync, nelems, h_data, d_data)
+    subroutine reset_gpu_data_interface_1d_v2(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
-        logical, intent(in) :: sync
         real(f_double), dimension(:), intent(in) :: h_data
         type(c_ptr), intent(in) :: d_data
 
@@ -135,30 +146,34 @@ contains
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                real(kind=c_double), dimension(:), intent(in) :: h_data
-                type(c_ptr), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: nelems
+                real(kind=c_double), intent(in) :: h_data(*)
+                type(c_ptr), intent(in), value :: d_data
             end subroutine dpcpp_HtoD
         end interface
 
 
+        call f_routine(id='reset_gpu_data_interface')
+        call f_timing(TIMING_UNINITIALIZED,'ON')
+
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then 
+        else if (igpu == 2 .or. igpu == 3) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
         end if
 
-        if (sync) call synchronize_interface(igpu)
+        call f_timing(TIMING_UNINITIALIZED,'OF')
+        call f_release_routine()
+
     end subroutine reset_gpu_data_interface_1d_v2
 
 
     !> GPU interface to the reset_gpu_data function specialized for 2d host arrays
-    subroutine reset_gpu_data_interface_2d(igpu, sync, nelems, h_data, d_data)
+    subroutine reset_gpu_data_interface_2d(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: nelems, igpu
-        logical, intent(in) :: sync
         real(f_double), dimension(:, :), intent(in) :: h_data
         integer(f_address), intent(in) :: d_data
 
@@ -167,30 +182,34 @@ contains
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                real(kind=c_double), dimension(:, :), intent(in) :: h_data
-                integer(f_address), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: nelems
+                real(kind=c_double), intent(in) :: h_data(*)
+                integer(f_address), intent(in), value :: d_data
             end subroutine dpcpp_HtoD
         end interface
 
 
+        call f_routine(id='reset_gpu_data_interface')
+        call f_timing(TIMING_UNINITIALIZED,'ON')
+
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then 
+        else if (igpu == 2 .or. igpu == 3) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
         end if
 
-        if (sync) call synchronize_interface(igpu)
+        call f_timing(TIMING_UNINITIALIZED,'OF')
+        call f_release_routine()
+
     end subroutine reset_gpu_data_interface_2d
 
 
     !> GPU interface to the get_gpu_data function specialized for 1d host arrays
-    subroutine get_gpu_data_interface_0d_v1(igpu, sync, nelems, h_data, d_data)
+    subroutine get_gpu_data_interface_0d_v1(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
-        logical, intent(in) :: sync
         real(f_double), intent(inout) :: h_data
         integer(f_address), intent(in) :: d_data
 
@@ -199,30 +218,29 @@ contains
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
+                integer(kind=c_int), intent(in), value :: nelems
                 real(kind=c_double), intent(inout) :: h_data
-                integer(f_address), intent(in) :: d_data
+                integer(f_address), intent(in), value :: d_data
             end subroutine dpcpp_DtoH
         end interface
 
 
+        if (nelems /= 1) call f_err_throw('reset_gpu_data_interface_0d_v1 called with invalid value of nelems')
+
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
         end if
-
-        if (sync) call synchronize_interface(igpu)
     end subroutine get_gpu_data_interface_0d_v1
 
 
     !> GPU interface to the get_gpu_data function specialized for 1d host arrays
-    subroutine get_gpu_data_interface_1d_v1(igpu, sync, nelems, h_data, d_data)
+    subroutine get_gpu_data_interface_1d_v1(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
-        logical, intent(in) :: sync
         real(f_double), dimension(:), intent(inout) :: h_data
         integer(f_address), intent(in) :: d_data
 
@@ -231,30 +249,27 @@ contains
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                real(kind=c_double), dimension(:), intent(inout) :: h_data
-                integer(f_address), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: nelems
+                real(kind=c_double), dimension(*), intent(inout) :: h_data
+                integer(f_address), intent(in), value :: d_data
             end subroutine dpcpp_DtoH
         end interface
 
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
         end if
-
-        if (sync) call synchronize_interface(igpu)
     end subroutine get_gpu_data_interface_1d_v1
 
 
     !> GPU interface to the get_gpu_data function specialized for 1d host arrays
-    subroutine get_gpu_data_interface_1d_v2(igpu, sync, nelems, h_data, d_data)
+    subroutine get_gpu_data_interface_1d_v2(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
-        logical, intent(in) :: sync
         real(f_double), dimension(:), intent(inout) :: h_data
         type(c_ptr), intent(in) :: d_data
 
@@ -263,30 +278,27 @@ contains
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                real(kind=c_double), dimension(:), intent(inout) :: h_data
-                type(c_ptr), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: nelems
+                real(kind=c_double), dimension(*), intent(inout) :: h_data
+                type(c_ptr), intent(in), value :: d_data
             end subroutine dpcpp_DtoH
         end interface
 
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
         end if
-
-        if (sync) call synchronize_interface(igpu)
     end subroutine get_gpu_data_interface_1d_v2
 
 
     !> GPU interface to the get_gpu_data function specialized for 2d host arrays
-    subroutine get_gpu_data_interface_2d(igpu, sync, nelems, h_data, d_data)
+    subroutine get_gpu_data_interface_2d(igpu, nelems, h_data, d_data)
         implicit none
         integer, intent(in) :: igpu, nelems
-        logical, intent(in) :: sync
         real(f_double), dimension(:, :), intent(inout) :: h_data
         integer(f_address), intent(in) :: d_data
 
@@ -295,22 +307,20 @@ contains
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                real(kind=c_double), dimension(:, :), intent(inout) :: h_data
-                integer(f_address), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: nelems
+                real(kind=c_double), dimension(*), intent(inout) :: h_data
+                integer(f_address), intent(in), value :: d_data
             end subroutine dpcpp_DtoH
         end interface
 
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
         end if
-
-        if (sync) call synchronize_interface(igpu)
     end subroutine get_gpu_data_interface_2d
 
 
@@ -325,14 +335,14 @@ contains
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                integer(f_address), intent(in) :: dest_data, send_data
+                integer(kind=c_int), intent(in), value :: nelems
+                integer(f_address), intent(in), value :: dest_data, send_data
             end subroutine dpcpp_DtoD
         end interface
 
         if (igpu == 1) then !cuda case
             call copy_gpu_data(nelems, dest_data, send_data)
-        else if (igpu == 2) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
             call dpcpp_DtoD(nelems, dest_data, send_data)
         else
             call f_err_throw('copy_gpu_data_interface called with invalid value of igpu')
@@ -350,15 +360,15 @@ contains
             subroutine dpcpp_DtoD(nelems, dest_data, send_data) bind(C, name='dpcpp_DtoD')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
-                type(c_ptr), intent(in) :: dest_data, send_data
+                integer(kind=c_int), intent(in), value :: nelems
+                type(c_ptr), intent(in), value :: dest_data, send_data
             end subroutine dpcpp_DtoD
         end interface
 
 
         if (igpu == 1) then !cuda case
             call copy_gpu_data(nelems, dest_data, send_data)
-        else if (igpu == 2) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
             call dpcpp_DtoD(nelems, dest_data, send_data)
         else
             call f_err_throw('copy_gpu_data_interface called with invalid value of igpu')
@@ -378,7 +388,7 @@ contains
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
+                integer(kind=c_int), intent(in), value :: nelems
                 integer(f_address), intent(inout) :: d_data
                 integer, intent(out) :: i_stat
             end subroutine dpcpp_malloc
@@ -389,7 +399,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamalloc(nelems, d_data, i_stat)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_malloc(nelems, d_data, i_stat)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -410,7 +420,7 @@ contains
             subroutine dpcpp_malloc(nelems, d_data, i_stat) bind(C, name='dpcpp_malloc')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems
+                integer(kind=c_int), intent(in), value :: nelems
                 type(c_ptr), intent(inout) :: d_data
                 integer, intent(out) :: i_stat
             end subroutine dpcpp_malloc
@@ -421,7 +431,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamalloc(nelems, d_data, i_stat)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_malloc(nelems, d_data, i_stat)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -448,7 +458,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudafree(d_data)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_free(d_data)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -473,7 +483,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudafree(d_data)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_free(d_data)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -493,8 +503,8 @@ contains
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), intent(in) :: value, nelems
-                integer(f_address), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: value, nelems
+                integer(f_address), intent(in), value :: d_data
                 integer, intent(out) :: i_stat
             end subroutine dpcpp_memset
         end interface
@@ -504,7 +514,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamemset(d_data, value, nelems, i_stat)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_memset(d_data, value, nelems, i_stat)
         else
             call f_err_throw('gpumemset_interface called with invalid value of igpu')
@@ -525,8 +535,8 @@ contains
             subroutine dpcpp_memset(d_data, value, nelems, i_stat) bind(C, name='dpcpp_memset')
                 use iso_c_binding, only: c_int, c_ptr
                 implicit none
-                integer(kind=c_int), intent(in) :: value, nelems
-                type(c_ptr), intent(in) :: d_data
+                integer(kind=c_int), intent(in), value :: value, nelems
+                type(c_ptr), intent(in), value :: d_data
                 integer, intent(out) :: i_stat
             end subroutine dpcpp_memset
         end interface
@@ -536,7 +546,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamemset(d_data, value, nelems, i_stat)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_memset(d_data, value, nelems, i_stat)
         else
             call f_err_throw('gpumemset_interface called with invalid value of igpu')
@@ -558,13 +568,19 @@ contains
         end interface
 
 
+        call f_routine(id='synchronize_interface')
+        call f_timing(TIMING_UNINITIALIZED,'ON')
+
         if (igpu == 1) then !cuda case
             call synchronize()
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_synchronize()
         else
             call f_err_throw('synchronize_interface called with invalid value of igpu')
         end if
+
+        call f_timing(TIMING_UNINITIALIZED,'OF')
+        call f_release_routine()
     end subroutine synchronize_interface
 
 
@@ -575,9 +591,10 @@ contains
         integer, intent(inout) :: num_devices
 
         interface
-            subroutine dpcpp_getdevicecount(num_devices) bind(C, name='dpcpp_getdevicecount')
+            subroutine dpcpp_getdevicecount(where, num_devices) bind(C, name='dpcpp_getdevicecount')
                 use iso_c_binding, only: c_int
                 implicit none
+                integer(kind=c_int), intent(in), value :: where
                 integer(kind=c_int), intent(in) :: num_devices
             end subroutine dpcpp_getdevicecount
         end interface
@@ -585,8 +602,10 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudagetdevicecount(num_devices)
-        else if (igpu == 2) then !sycl case
-            call dpcpp_getdevicecount(num_devices)
+        else if (igpu == 2) then !sycl gpu case
+            call dpcpp_getdevicecount(0, num_devices)
+        else if (igpu == 3) then !sycl cpu case
+            call dpcpp_getdevicecount(1, num_devices)
         else
             call f_err_throw('gpugetdevicecount_interface called with invalid value of igpu')
         end if
@@ -600,18 +619,20 @@ contains
         integer, intent(in) :: igpu, device
 
         interface
-            subroutine dpcpp_setdevice(device) bind(C, name='dpcpp_setdevice')
+            subroutine dpcpp_setdevice(where, device) bind(C, name='dpcpp_setdevice')
                 use iso_c_binding, only: c_int
                 implicit none
-                integer(kind=c_int), intent(in) :: device
+                integer(kind=c_int), intent(in), value :: where, device
             end subroutine dpcpp_setdevice
         end interface
 
 
         if (igpu == 1) then !cuda case
             call cudasetdevice(device)
-        else if (igpu == 2) then !sycl case
-            call dpcpp_setdevice(device)
+        else if (igpu == 2) then !sycl gpu case
+            call dpcpp_setdevice(0, device)
+        else if (igpu == 3) then !sycl cpu case
+            call dpcpp_setdevice(1, device)
         else
             call f_err_throw('gpusetdevice_interface called with invalid value of igpu')
         end if
@@ -637,7 +658,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cuda_get_mem_info(freeGPUSize, totalGPUSize)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_get_mem_info(freeGPUSize, totalGPUSize)
         else
             call f_err_throw('gpu_get_mem_info_interface called with invalid value of igpu')
@@ -657,16 +678,16 @@ contains
                     d_y, facy, offset_y) bind(C, name='dpcpp_poisson_daxpy')
                 use iso_c_binding, only: c_int, c_double, c_ptr
                 implicit none
-                integer(kind=c_int), intent(in) :: nelems, facx, facy, offset_y
-                real(kind=c_double), intent(in) :: alpha
-                type(c_ptr), intent(in) :: d_x, d_y
+                integer(kind=c_int), intent(in), value :: nelems, facx, facy, offset_y
+                real(kind=c_double), intent(in), value :: alpha
+                type(c_ptr), intent(in), value :: d_x, d_y
             end subroutine dpcpp_poisson_daxpy
         end interface
 
 
         if (igpu == 1) then !cuda case
             call poisson_cublas_daxpy(nelems, alpha, d_x, facx, d_y, facy, offset_y)
-        else if (igpu == 2) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl case
             call dpcpp_poisson_daxpy(nelems, alpha, d_x, facx, d_y, facy, offset_y)
         else
             call f_err_throw('poisson_daxpy_interface called with invalid value of igpu')

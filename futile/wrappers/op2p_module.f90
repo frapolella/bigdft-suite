@@ -51,7 +51,7 @@ module overlap_point_to_point
 
    type, public :: OP2P_pointer
       real(wp), dimension(:,:), pointer :: ptr
-      type(c_ptr):: ptr_gpu
+      type(c_ptr):: ptr_gpu = c_null_ptr
    end type OP2P_pointer
 
    type, public :: local_data
@@ -63,8 +63,8 @@ module overlap_point_to_point
       integer, dimension(:), pointer :: displ_res !<displacements of each of the local results
       real(wp), dimension(:), pointer :: data !< array of local data
       real(wp), dimension(:), pointer :: res !< array of local results
-      type(c_ptr) :: data_GPU !< array of local data on GPU
-      type(c_ptr) :: res_GPU !< array of local results on GPU
+      type(c_ptr) :: data_GPU = c_null_ptr !< array of local data on GPU
+      type(c_ptr) :: res_GPU = c_null_ptr !< array of local results on GPU
    end type local_data
 
    !>structure exposing the local variable to be passed to the calculation routine
@@ -668,7 +668,7 @@ module overlap_point_to_point
     !> Create an iterator iter from OP2P object.
     subroutine set_OP2P_iterator(igpu,iproc,OP2P,iter,norbp,data,res)
         use f_utils
-        use gpu_utils_interfaces, only: gpumalloc_interface, reset_gpu_data_interface
+        use gpu_utils_interfaces, only: gpumalloc_interface, reset_gpu_data_interface, synchronize_interface
         implicit none
         integer, intent(in) :: igpu,norbp,iproc
         type(OP2P_data), intent(in) :: OP2P
@@ -693,15 +693,17 @@ module overlap_point_to_point
             !call cudamalloc(OP2P%ndim*norbp,iter%phi_i%data_GPU, i_stat)
             call gpumalloc_interface(igpu,OP2P%ndim*norbp,iter%phi_i%data_GPU)
             !if (i_stat /= 0) print *,'error cudamalloc data_GPU',i_stat
-            call reset_gpu_data_interface(igpu, .true., OP2P%ndim*norbp,data,iter%phi_i%data_GPU)
+            call reset_gpu_data_interface(igpu, OP2P%ndim*norbp,data,iter%phi_i%data_GPU)
 
             !call cudamalloc(OP2P%ndim*norbp,iter%phi_i%res_GPU,i_stat)
             call gpumalloc_interface(igpu, OP2P%ndim*norbp,iter%phi_i%res_GPU)
             !if (i_stat /= 0) print *,'error cudamalloc res_GPU',i_stat
             !is this necessary?
             !call cudamemset(iter%phi_i%res_GPU, 0, OP2P%ndim*norbp,i_stat)
-            call reset_gpu_data_interface(igpu, .true., OP2P%ndim*norbp,res,iter%phi_i%res_GPU)
+            call reset_gpu_data_interface(igpu, OP2P%ndim*norbp,res,iter%phi_i%res_GPU)
             !if (i_stat /= 0) print *,'error cudamemset phi_i%res_GPU',i_stat
+
+            call synchronize_interface(igpu)
 
         end if
 
@@ -1186,12 +1188,13 @@ module overlap_point_to_point
 
         !retrieve result from GPU
         if(OP2P%gpudirect == 1) then
-            call get_gpu_data_interface(igpu, .true., OP2P%ndim*sum(OP2P%nobj_par(iproc,:)),iter%phi_i%res,iter%phi_i%res_GPU)
+            call get_gpu_data_interface(igpu, OP2P%ndim*sum(OP2P%nobj_par(iproc,:)),iter%phi_i%res,iter%phi_i%res_GPU)
             !call get_gpu_data(OP2P%ndim*sum(OP2P%nobj_par(iproc,:)),iter%phi_i%data,iter%phi_i%data_GPU)
             if(C_ASSOCIATED(iter%phi_i%data_GPU)) then
                 call gpufree_interface(igpu, iter%phi_i%data_GPU)
                 iter%phi_i%data_GPU=C_NULL_PTR
             end if
+            call synchronize_interface(igpu)
             if(C_ASSOCIATED(iter%phi_i%res_GPU )) then
                 call gpufree_interface(igpu,iter%phi_i%res_GPU)
                 iter%phi_i%res_GPU=C_NULL_PTR

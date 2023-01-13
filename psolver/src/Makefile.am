@@ -48,7 +48,6 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	workarrays.f90 \
 	wofz.f90 \
 	$(CUDA_SOURCES) \
-    $(DPCPP_SOURCES) \
 	Poisson_Solver.f90 \
 	environment.f90 \
 	PStypes.f90 \
@@ -57,7 +56,8 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	exctx_calculation.f90 \
     gpu_fft_interfaces.f90 \
 	$(fdder_file) \
-	$(c_level)
+	$(c_level) \
+    $(DPCPP_SOURCES)
 
 # Modules.
 if CAPITALIZE
@@ -176,8 +176,11 @@ FDder.o scaling_function.o Build_Kernel.o wofz.o environment.o: PSbase.o
 conv_check_fft.o: cufft.o Poisson_Solver.o
 conv_check_fftw.o: fftw.o Poisson_Solver.o
 exctx_calculation.o: Poisson_Solver.o
-gpu_fft_interfaces.o: dpcppfft.o cufft.o
+gpu_fft_interfaces.o: cufft.o dpcppfft.o
 
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
+
+#dpcppfft.o: dpcppfft.cpp
+#	icpx -fsycl -O3 -c $< -o $@
 

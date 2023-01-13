@@ -15,6 +15,7 @@
 
 
 #include <CL/sycl.hpp>
+//#include <sycl/ext/intel/esimd.hpp>
 #include <dpct/dpct.hpp>
 #include <iostream>
 #include <stdio.h>
@@ -25,7 +26,6 @@
 #include <dpct/blas_utils.hpp>
 #include <dpct/fft_utils.hpp>
 
-#include "config.h"
 #include <cmath>
 
 #include <algorithm>
@@ -35,95 +35,77 @@
 #define TILE_DIM 8
 
 
-extern "C" void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
-    size_t* const __restrict__ totalSize);
+enum reduction_op
+{
+    kernel1,
+    kernel2,
+    kernel3,
+    finalize,
+    finalize_sumpion
+};
 
 
-
-extern sycl::queue Q;
+extern sycl::queue* Q;
 
 
 //put all the functions as 'extern "C" here'
+extern "C" void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
+    size_t* const __restrict__ totalSize);
 extern "C" void dpcpp_fft_destroy(dpct::fft::fft_engine **plan);
-extern "C" void dpcpp_pad_data(double ** __restrict__ h_data, double ** __restrict__ d_data, 
-            int const * const __restrict__ m1, int const * const __restrict__ m2, 
-            int const * const __restrict__ m3, int const * const __restrict__ md1, 
-            int const * const __restrict__ md2, int const * const __restrict__ md3);
-extern "C" void dpcpp_unpad_data(double ** __restrict__ h_data, double ** __restrict__ d_data, 
-            int const * const __restrict__ m1, int const * const __restrict__ m2, 
-            int const * const __restrict__ m3, int const * const __restrict__ md1, 
-            int const * const __restrict__ md2, int const * const __restrict__ md3);
-extern "C" void dpcpp_estimate_memory_needs(int const * const __restrict__ iproc, 
-            int const * const __restrict__ N, int const * const __restrict__ geo, 
-            size_t* plansSize, size_t* maxPlanSize, size_t* freeSize, size_t* totalSize) ;
-extern "C" void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
-            dpct::fft::fft_engine **plan, int * const __restrict__ switch_alg, 
-            int const * const __restrict__ geo);
-extern "C" void dpcpp_3d_psolver_general(int const * const __restrict__ N, 
-            dpct::fft::fft_engine **plan, Complex ** __restrict__ d_data, 
-            Complex ** __restrict__ d_data2, double ** __restrict__ d_kernel, 
-            int * const __restrict__ switch_alg, int const * const __restrict__ geo, 
-            double const * const __restrict__ scal_p);
-extern "C" void dpcpp_3d_psolver_plangeneral(int const * const __restrict__ N,
-            Complex ** __restrict__ d_data, Complex ** __restrict__ d_data2, 
-            double ** __restrict__ d_kernel, int const * const __restrict__ geo, 
-            double const * const __restrict__ scal_p);
-extern "C" void dpcpp_first_reduction_kernel(int const * const __restrict__ n1, 
-            int const * const __restrict__ n23, double** __restrict__ p_GPU, 
-            double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
-            double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
-            double** __restrict__ corr_GPU, 
-            double** __restrict__ oneoeps_GPU, 
-            double** __restrict__ alpha_GPU, 
-            double** __restrict__ beta_GPU, 
-            double** __restrict__ beta0_GPU, 
-            double** __restrict__ kappa_GPU, 
-            double** __restrict__ d_odata, 
-            double* const __restrict__ result);
-extern "C" void dpcpp_second_reduction_kernel(int const * const __restrict__ n1, 
-            int const * const __restrict__ n23, double** __restrict__ p_GPU, 
-            double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
-            double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
-            double** __restrict__ corr_GPU, 
-            double** __restrict__ oneoeps_GPU, 
-            double** __restrict__ alpha_GPU, 
-            double** __restrict__ beta_GPU, 
-            double** __restrict__ beta0_GPU, 
-            double** __restrict__ kappa_GPU, 
-            double** __restrict__ d_odata, 
-            double* const __restrict__ result);
-extern "C" void dpcpp_third_reduction_kernel(int const * const __restrict__ n1, 
-            int const * const __restrict__ n23, double** __restrict__ p_GPU, 
-            double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
-            double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
-            double** __restrict__ corr_GPU, 
-            double** __restrict__ oneoeps_GPU, 
-            double** __restrict__ alpha_GPU, 
-            double** __restrict__ beta_GPU, 
-            double** __restrict__ beta0_GPU, 
-            double** __restrict__ kappa_GPU, 
-            double** __restrict__ d_odata, 
-            double* const __restrict__ result);
-extern "C" void dpcpp_finalize_reduction_kernel(int const * const __restrict__ sumpion, 
-            int const * const __restrict__ n1, int const * const __restrict__ n23, 
-            int const * const __restrict__ m1, int const * const __restrict__ m23, 
-            double** __restrict__ zf_GPU, double** __restrict__ rho_GPU, 
-            double** __restrict__ pot_ion_GPU, double** __restrict__ d_odata, 
-            double** __restrict__ oncard_result, double* const __restrict__ result, 
-            int const * const __restrict__ retrieve);
-extern "C" void dpcpp_pre_computation(int const * const __restrict__ NX_p, 
-            int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
-            double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
-            double** data2_GPU, int const * const __restrict__ shift2, 
-            double const * const __restrict__ hfac);
-extern "C" void dpcpp_post_computation(int const * const __restrict__ NX_p, 
-            int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
-            double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
-            double** data2_GPU, int const * const __restrict__ shift2, 
-            double const * const __restrict__ hfac);
-extern "C" void dpcpp_accumulate_eexctx(double** __restrict__ ehart_GPU, 
-            double** __restrict__ eexctX_GPU, 
-            double const * const __restrict__ hfac);
+extern "C" void dpcpp_pad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
+    const int m1, const int m2, const int m3, const int md1, const int md2, const int md3);
+extern "C" void dpcpp_unpad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
+    const int m1, const int m2, const int m3, const int md1, const int md2, const int md3);
+extern "C" void dpcpp_estimate_memory_needs(const int iproc, 
+    const int N[3], const int geo[3], size_t* const plansSize, size_t* const maxPlanSize, 
+    size_t* const freeSize, size_t* const totalSize) ;
+extern "C" void dpcpp_3d_psolver_general_plan(const int N[3],
+    dpct::fft::fft_engine ** plan, int * const __restrict__ switch_alg, 
+    const int geo[3]);
+extern "C" void dpcpp_3d_psolver_general(const int N[3], dpct::fft::fft_engine **plan, 
+    Complex * const d_data, Complex * const d_data2, 
+    double const * const __restrict__ d_kernel, const int switch_alg,
+    const int geo[3], const double scal);
+extern "C" void dpcpp_3d_psolver_plangeneral(const int N[3], Complex * const d_data, 
+    Complex * const d_data2, double * const __restrict__ d_kernel, 
+    const int geo[3], const double scal);
+extern "C" void dpcpp_first_reduction_kernel(const int n1, const int n23, 
+    double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+    double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
+    double* const __restrict__ result);
+extern "C" void dpcpp_second_reduction_kernel(const int n1, const int n23, 
+    double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+    double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
+    double* const __restrict__ result);
+extern "C" void dpcpp_third_reduction_kernel(const int n1, const int n23, 
+    double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+    double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
+    double* const __restrict__ result);
+extern "C" void dpcpp_finalize_reduction_kernel(const int sumpion, const int n1, const int n23, 
+    const int m1, const int m23, double* const __restrict__ zf_GPU, double* const __restrict__ rho_GPU, 
+    double* const __restrict__ pot_ion_GPU, double* const __restrict__ d_odata, 
+    double* const __restrict__ oncard_result, double* const __restrict__ result, 
+    const int retrieve);
+extern "C" void dpcpp_pre_computation(const int NX, const int NY, const int NZ, 
+    double* const rho_GPU, double const * const data1_GPU, const int shift1, 
+    double const * const data2_GPU, const int shift2, const double hfac);
+extern "C" void dpcpp_post_computation(const int NX, const int NY, const int NZ, 
+    double const * const rho_GPU, double* const data1_GPU, const int shift1, 
+    double const * const data2_GPU, const int shift2, const double hfac);
+extern "C" void dpcpp_accumulate_eexctx(double const* const __restrict__ ehart_GPU, 
+    double* const __restrict__ eexctX_GPU, const double hfac);
 
        
 
@@ -137,28 +119,26 @@ extern "C" void dpcpp_accumulate_eexctx(double** __restrict__ ehart_GPU,
 void dpcpp_fft_destroy(dpct::fft::fft_engine **plan) 
 {
     dpct::fft::fft_engine::destroy(*plan); 
-    *plan = 0; //set pointer to 0
+    *plan = nullptr; //set pointer to 0
 }
 
 
 ///Function equivalent to cuda pad_data
-void dpcpp_pad_data(double ** __restrict__ h_data, double ** __restrict__ d_data, 
-                    int const * const __restrict__ m1, int const * const __restrict__ m2, 
-                    int const * const __restrict__ m3, int const * const __restrict__ md1, 
-                    int const * const __restrict__ md2, int const * const __restrict__ md3) 
+void dpcpp_pad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
+    const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) 
 {
     try 
     {
-        Q.memset(*d_data, 0, (*md1)*(*md2)*(*md3)*sizeof(double));
-        dpct::pitched_data cpyParms_from_data_ct1((void*)(*h_data), ((size_t)*m1)*sizeof(double), ((size_t)*m2), ((size_t)*m3));
-        dpct::pitched_data cpyParms_to_data_ct1((void*)(*d_data), ((size_t)*md1)*sizeof(double), ((size_t)*md2), ((size_t)*md3));
+        Q->memset(d_data, 0, md1*md2*md3*sizeof(double));
+        dpct::pitched_data cpyParms_from_data_ct1((void*)(h_data), ((size_t)m1)*sizeof(double), ((size_t)m2), ((size_t)m3));
+        dpct::pitched_data cpyParms_to_data_ct1((void*)(d_data), ((size_t)md1)*sizeof(double), ((size_t)md2), ((size_t)md3));
         sycl::id<3> cpyParms_from_pos_ct1(0, 0, 0), cpyParms_to_pos_ct1(0, 0, 0);
-        sycl::range<3> cpyParms_size_ct1(((size_t)*m1)*sizeof(double),  ((size_t)*m3),  ((size_t)*m2));
-        dpct::memcpy_direction cpyParms_direction_ct1= dpct::device_to_device;
+        sycl::range<3> cpyParms_size_ct1(((size_t)m1)*sizeof(double),  ((size_t)m3),  ((size_t)m2));
+        dpct::memcpy_direction cpyParms_direction_ct1 = dpct::device_to_device;
 
         dpct::async_dpct_memcpy(cpyParms_to_data_ct1, cpyParms_to_pos_ct1,
                         cpyParms_from_data_ct1, cpyParms_from_pos_ct1,
-                        cpyParms_size_ct1, cpyParms_direction_ct1, Q);
+                        cpyParms_size_ct1, cpyParms_direction_ct1, *Q);
     }
     catch (sycl::exception const &exc) 
     {
@@ -170,22 +150,20 @@ void dpcpp_pad_data(double ** __restrict__ h_data, double ** __restrict__ d_data
 
 
 ///Function equivalent to cuda unpad_data
-void dpcpp_unpad_data(double ** __restrict__ h_data, double ** __restrict__ d_data, 
-                    int const * const __restrict__ m1, int const * const __restrict__ m2, 
-                    int const * const __restrict__ m3, int const * const __restrict__ md1, 
-                    int const * const __restrict__ md2, int const * const __restrict__ md3) 
+void dpcpp_unpad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
+    const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) 
 {                                                 
     try 
     {
-        dpct::pitched_data cpyParms_to_data_ct1((void*)(*h_data), ((size_t)*m1)*sizeof(double), ((size_t)*m2), ((size_t)*m3));
-        dpct::pitched_data cpyParms_from_data_ct1((void*)(*d_data), ((size_t)*md1)*sizeof(double), ((size_t)*md2), ((size_t)*md3));
+        dpct::pitched_data cpyParms_to_data_ct1((void*)(h_data), ((size_t)m1)*sizeof(double), ((size_t)m2), ((size_t)m3));
+        dpct::pitched_data cpyParms_from_data_ct1((void*)(d_data), ((size_t)md1)*sizeof(double), ((size_t)md2), ((size_t)md3));
         sycl::id<3> cpyParms_from_pos_ct1(0, 0, 0), cpyParms_to_pos_ct1(0, 0, 0);
-        sycl::range<3> cpyParms_size_ct1(((size_t)*m1)*sizeof(double),  ((size_t)*m3),  ((size_t)*m2));
+        sycl::range<3> cpyParms_size_ct1(((size_t)m1)*sizeof(double),  ((size_t)m3),  ((size_t)m2));
         dpct::memcpy_direction cpyParms_direction_ct1 = dpct::device_to_device;
 
         dpct::async_dpct_memcpy(cpyParms_to_data_ct1, cpyParms_to_pos_ct1,
                         cpyParms_from_data_ct1, cpyParms_from_pos_ct1,
-                        cpyParms_size_ct1, cpyParms_direction_ct1, Q);
+                        cpyParms_size_ct1, cpyParms_direction_ct1, *Q);
     }
     catch (sycl::exception const &exc) 
     {
@@ -199,54 +177,68 @@ void dpcpp_unpad_data(double ** __restrict__ h_data, double ** __restrict__ d_da
 /// Function equivalent to cuda_estimate_memory_needs_cu
 /// determine which method can be used for allocating data on the GPU
 /// for now, only valid for 1 MPI process/GPU
-void dpcpp_estimate_memory_needs(int const * const __restrict__ iproc, 
-    int const * const __restrict__ N, int const * const __restrict__ geo, 
-    size_t* plansSize, size_t* maxPlanSize, size_t* freeSize, size_t* totalSize) 
+void dpcpp_estimate_memory_needs(const int iproc, 
+    const int N[3], const int geo[3], 
+    size_t* const plansSize, size_t* const maxPlanSize, 
+    size_t* const freeSize, size_t* const totalSize) //make sure the fixed size stuff works
 {
 
-    size_t workSize=0;
-
-    const int NX = N[0];
-    const int NY = N[1];
-    const int NZ = N[2];
-    //const int geo1 = geo[0];
-    const int geo2 = geo[1];
-    const int geo3 = geo[2];
-
-    const int ysize = NY/2 + geo2 * NY/2;
-    const int zsize = NZ/2 + geo3 * NZ/2;
-
-    //only the first MPI process of the group needs the GPU
-    if(*iproc==0)
+    try
     {
-        dpct::fft::fft_engine::estimate_size(
-            NX, dpct::fft::fft_type::real_double_to_complex_double,
-            ysize * zsize, &workSize);
-        
-        *plansSize+=workSize;
-        *maxPlanSize=workSize;
+        size_t workSize=0;
 
-        dpct::fft::fft_engine::estimate_size(
-            NX, dpct::fft::fft_type::complex_double_to_real_double,
-            ysize * zsize, &workSize);
-        
-        *plansSize+=workSize;
-        *maxPlanSize=std::max(*maxPlanSize,workSize);
-        
-        dpct::fft::fft_engine::estimate_size(
-            NY, Transform, (NX / 2 + 1) * zsize, &workSize);
-        
-        *plansSize+=workSize;
-        *maxPlanSize=std::max(*maxPlanSize,workSize);
-        
-        dpct::fft::fft_engine::estimate_size(
-            NZ, Transform, (NX / 2 + 1) * NY, &workSize);
-        
-        *plansSize+=workSize;
-        *maxPlanSize=std::max(*maxPlanSize,workSize);
+        const int NX = N[0];
+        const int NY = N[1];
+        const int NZ = N[2];
+        //const int geo1 = geo[0];
+        const int geo2 = geo[1];
+        const int geo3 = geo[2];
+
+        const int ysize = NY/2 + geo2 * NY/2;
+        const int zsize = NZ/2 + geo3 * NZ/2;
+
+        //only the first MPI process of the group needs the GPU
+        if(iproc==0)
+        {
+            dpct::fft::fft_engine::estimate_size(NX, dpct::fft::fft_type::real_double_to_complex_double,
+                ysize * zsize, &workSize);
+            
+            *plansSize+=workSize;
+            *maxPlanSize=workSize;
+
+            dpct::fft::fft_engine::estimate_size(
+                NX, dpct::fft::fft_type::complex_double_to_real_double,
+                ysize * zsize, &workSize);
+            
+            *plansSize+=workSize;
+            *maxPlanSize=std::max(*maxPlanSize,workSize);
+            
+            dpct::fft::fft_engine::estimate_size(
+                NY, Transform, (NX / 2 + 1) * zsize, &workSize);
+            
+            *plansSize+=workSize;
+            *maxPlanSize=std::max(*maxPlanSize,workSize);
+            
+            dpct::fft::fft_engine::estimate_size(
+                NZ, Transform, (NX / 2 + 1) * NY, &workSize);
+            
+            *plansSize+=workSize;
+            *maxPlanSize=std::max(*maxPlanSize,workSize);
+        }
+
+        dpcpp_get_mem_info(freeSize,totalSize); //CB: not sure this is going to work
+
     }
-
-    dpcpp_get_mem_info(freeSize,totalSize); //CB: not sure this is going to work
+    catch (sycl::exception& e)
+    {
+        std::cout << "SYCL exception (dpcpp_get_mem_info): " << e.what() << std::endl;
+        exit(1);
+    }
+    catch (std::exception& e)
+    {
+        std::cout << "SYCL exception (dpcpp_get_mem_info): " << e.what() << std::endl;
+        exit(1);
+    }
 }
 
 
@@ -275,24 +267,53 @@ void dpcpp_transpose(Complex const * const __restrict__ idata, Complex * const _
 }
 
 
-// transpose together with spread operation
+// // transpose together with spread operation
+// void dpcpp_transpose_spread(Complex const * const __restrict__ idata, Complex * const __restrict__ odata,
+// 	const int width, const int height, const int bign_h, const sycl::nd_item<3>& item_ct1,
+// 	const sycl::local_accessor<Complex, 2>& tile)
+// {
+
+//     const int xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2); //is this global id?
+//     const int yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
+//     const int index_in = xIndex + (yIndex)*(width);
+//     const int xIndex1 = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(2);
+//     const int yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1);
+//     int index_out = xIndex1 + (yIndex1)*height;
+//     const int div = index_out / bign_h;
+//     const int mod = index_out % bign_h;
+//     index_out = div * (bign_h << 1) + mod + bign_h;
+
+//     if (xIndex < width && yIndex < height) 
+//     {
+//         tile[item_ct1.get_local_id(1)][item_ct1.get_local_id(2)] = idata[index_in];
+//     }
+
+//     item_ct1.barrier(sycl::access::fence_space::local_space);
+
+//     if (xIndex1 < height && yIndex1 < width) 
+//     {
+//         odata[index_out] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
+//         odata[index_out-bign_h] = sycl::double2(0., 0.);
+//     }
+// }
+//transpose spread operation without using TILE_DIM
 void dpcpp_transpose_spread(Complex const * const __restrict__ idata, Complex * const __restrict__ odata,
-	int width, int height, int bign_h, sycl::nd_item<3> item_ct1,
-	sycl::local_accessor<Complex, 2> tile)
+	const int width, const int height, const int bign_h, const sycl::nd_item<3>& item_ct1,
+	const sycl::local_accessor<Complex, 2>& tile)
 {
 
-    const int xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
-    const int yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
+    const int xIndex = item_ct1.get_global_id(2);
+    const int yIndex = item_ct1.get_global_id(1);
     const int index_in = xIndex + (yIndex)*(width);
-    const int xIndex1 = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(2);
-    const int yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1);
+    const int xIndex1 = item_ct1.get_group(1) * item_ct1.get_local_range(2) + item_ct1.get_local_id(2);
+    const int yIndex1 = item_ct1.get_group(2) * item_ct1.get_local_range(1) + item_ct1.get_local_id(1);
     int index_out = xIndex1 + (yIndex1)*height;
-    const int div = index_out / bign_h;
-    const int mod = index_out % bign_h;
-    index_out = div * (bign_h << 1) + mod+bign_h;
-    const int plus = -bign_h;
+    const int div = index_out / bign_h; //rescaling to new height bign_h, giving position in width direction?
+    const int mod = index_out % bign_h; //position in height direction?
+    index_out = div * (bign_h << 1) + mod; //= div * 2 * bign_h + mod
 
-    if (xIndex < width && yIndex < height) {
+    if (xIndex < width && yIndex < height) 
+    {
         tile[item_ct1.get_local_id(1)][item_ct1.get_local_id(2)] = idata[index_in];
     }
 
@@ -300,26 +321,57 @@ void dpcpp_transpose_spread(Complex const * const __restrict__ idata, Complex * 
 
     if (xIndex1 < height && yIndex1 < width) 
     {
-        odata[index_out] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
-        odata[index_out + plus] = sycl::double2(0., 0.);
+        odata[index_out + bign_h] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
+        odata[index_out] = sycl::double2(0., 0.);
+    }
+}
+//subgroup collective version of the original dpcpp_transpose_spread function
+//ATTENTION: this function assumes a tile size of 4x4 and a subgroup size of 16!
+void dpcpp_transpose_spread_sg(Complex const * const __restrict__ idata, Complex * const __restrict__ odata,
+	const int width, const int height, const int bign_h, sycl::nd_item<3>& item_ct1)
+{
+
+    const int xIndex = item_ct1.get_global_id(2);
+    const int yIndex = item_ct1.get_global_id(1);
+    const int index_in = xIndex + (yIndex)*(width);
+
+    Complex tmp_in;
+    if (xIndex < width && yIndex < height)
+    {
+        tmp_in = idata[index_in];
+    }
+
+    const int xIndex1 = item_ct1.get_group(1) * item_ct1.get_local_range(2) + item_ct1.get_local_id(2);
+    const int yIndex1 = item_ct1.get_group(2) * item_ct1.get_local_range(1) + item_ct1.get_local_id(1);
+    int index_out = xIndex1 + (yIndex1)*height;
+    const int div = index_out / bign_h;
+    const int mod = index_out % bign_h;
+    index_out = div * (bign_h << 1) + mod;
+    const int loc_index_out = item_ct1.get_local_id(1) + item_ct1.get_local_id(2)*item_ct1.get_local_range(1);
+
+    if (xIndex1 < height && yIndex1 < width) 
+    {
+        odata[index_out + bign_h] = sycl::select_from_group(item_ct1.get_sub_group(),tmp_in, loc_index_out);//tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
+        odata[index_out] = sycl::double2(0., 0.);
     }
 }
 
 // transpose together with inverse spread operation
 void dpcpp_transpose_spread_i(Complex const * const __restrict__ idata, 
         Complex * const __restrict__ odata,
-        const int width, const int height, const int bign_h, sycl::nd_item<3> item_ct1,
-        sycl::local_accessor<Complex, 2> tile)
+        const int width, const int height, const int bign_h, 
+        const sycl::nd_item<3>& item_ct1,
+        const sycl::local_accessor<Complex, 2>& tile)
 {
 
-    int xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
-    int yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
+    const int xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
+    const int yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
     int index_in = xIndex + (yIndex)*(width);
-    int xIndex1 = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(2);
-    int yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1);
-    int index_out = xIndex1 + (yIndex1)*height;
-    int div = index_in / bign_h;
-    int mod = index_in % bign_h;
+    const int xIndex1 = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(2);
+    const int yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1);
+    const int index_out = xIndex1 + (yIndex1)*height;
+    const int div = index_in / bign_h;
+    const int mod = index_in % bign_h;
     index_in = div * (bign_h << 1) + mod;
 
     if (xIndex < width && yIndex < height) {
@@ -334,17 +386,30 @@ void dpcpp_transpose_spread_i(Complex const * const __restrict__ idata,
 }
 
 // spread operation
+// void dpcpp_spread(double const * const __restrict__ src, const unsigned int spitch, 
+//             double* const __restrict__ dst, const unsigned int dpitch,
+//             sycl::nd_item<3> item_ct1)
+// {
+//     const unsigned int bid = item_ct1.get_group(1) * item_ct1.get_group_range(2) +
+//                        item_ct1.get_group(2);
+//     const unsigned int tid = item_ct1.get_local_id(2);
+
+//     const double res = (tid >= spitch) ? src[bid * spitch + tid-spitch] : 0.0;
+//     if( tid < dpitch) {
+//         dst[bid * dpitch + tid] = res;
+//     }
+// }
 void dpcpp_spread(double const * const __restrict__ src, const unsigned int spitch, 
             double* const __restrict__ dst, const unsigned int dpitch,
             sycl::nd_item<3> item_ct1)
 {
-    const unsigned int bid = item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-                       item_ct1.get_group(2);
     const unsigned int tid = item_ct1.get_local_id(2);
 
-    const double res = (tid >= spitch) ? src[bid * spitch + tid-spitch] : 0.0;
-    if( tid < dpitch) {
-        dst[bid * dpitch + tid] = res;
+    if( tid < dpitch) 
+    {
+        const unsigned int bid = item_ct1.get_group(1) * item_ct1.get_group_range(2) +
+                       item_ct1.get_group(2);
+        dst[bid * dpitch + tid] = (tid >= spitch) ? src[bid * spitch + tid-spitch] : 0.0;
     }
 }
 
@@ -353,12 +418,17 @@ void dpcpp_spread_i(double const * const __restrict__ src, const unsigned int sp
                 double* const __restrict__ dst, const unsigned int dpitch,
                 sycl::nd_item<3> item_ct1)
 {
-    const unsigned int bid = item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-                       item_ct1.get_group(2);
     const unsigned int tid = item_ct1.get_local_id(2);
 
-    const double res = src[bid * dpitch + tid];
-    if( tid < dpitch) dst[bid * spitch + tid] = res;
+    if( tid < dpitch) 
+    {
+
+        const unsigned int bid = item_ct1.get_group(1) * item_ct1.get_group_range(2) +
+                        item_ct1.get_group(2);
+        
+        dst[bid * spitch + tid] = src[bid * dpitch + tid];
+    
+    }
 }
 
 // spread operation for 2nd dim
@@ -373,8 +443,7 @@ void dpcpp_spread_y(Complex const * const __restrict__ src, Complex* const __res
         (item_ct1.get_group(1) * item_ct1.get_group_range(2) * 2 + item_ct1.get_group(2)) *
             item_ct1.get_local_range(2) + item_ct1.get_local_id(2);
 
-    const Complex res =  src[tid];
-    dst[tid1 + item_ct1.get_local_range(2) * item_ct1.get_group_range(2)] = res;
+    dst[tid1 + item_ct1.get_local_range(2) * item_ct1.get_group_range(2)] = src[tid];
     dst[tid1] = sycl::double2(0., 0.);
 }
 
@@ -388,12 +457,11 @@ void dpcpp_spread_y_i(Complex const * const __restrict__ src, Complex* const __r
     const unsigned int tid1 = (item_ct1.get_group(1) * item_ct1.get_group_range(2) * 2 +
         item_ct1.get_group(2)) * item_ct1.get_local_range(2) + item_ct1.get_local_id(2);
 
-    const Complex res =  src[tid1];
-    dst[tid] = res;
+    dst[tid] = src[tid1];
 }
 
 
-// multiply with potential
+// ORIGINAL kernel. multiply with potential
 void dpcpp_multiply_kernel(const int nx, const int ny, const int nz, 
     Complex * const __restrict__ d_data, double const * const __restrict__ d_kernel, 
     const double scal, sycl::nd_item<3> item_ct1) 
@@ -412,9 +480,40 @@ void dpcpp_multiply_kernel(const int nx, const int ny, const int nz,
     {
         d_data[jj + tj + k * td].x() *= d_kernel[jj + tj + k * td] * scal;
         d_data[jj + tj + k * td].y() *= d_kernel[jj + tj + k * td] * scal;
+        //d_data[jj + tj + k * td] *= d_kernel[jj + tj + k * td] * scal;
     }
-
 }
+
+
+// CB's DPCPP version of the same kernel multiply with potential
+void dpcpp_multiply_kernel_linear(const int n, 
+    Complex * const __restrict__ d_data, double const * const __restrict__ d_kernel, 
+    const double scal, sycl::nd_item<1> item_ct1) 
+{
+    const int tj = item_ct1.get_global_id(0);
+
+    if (tj >= n) return;
+
+    d_data[tj] *= d_kernel[tj] * scal;
+}
+
+// //CB's esimd version of the multiply kernel
+// void dpcpp_multiply_kernel_esimd(const int n, Complex * const __restrict__ d_data, double const * const __restrict__ d_kernel, 
+//     const double scal, const sycl::nd_item<1>& item_ct1)
+// {
+//     using namespace sycl::ext::intel::esimd;
+//     using namespace sycl::ext::intel::experimental::esimd;
+
+//     const int tj = item_ct1.get_global_id(0);
+
+//     simd<double, 16> tmp_data = lsc_block_load<double, 16, lsc_data_size::default_size, cache_hint::uncached, cache_hint::uncached>((double*)(d_data + tj*8));
+//     simd<double, 8> tmp_kernel = lsc_block_load<double, 8, lsc_data_size::default_size, cache_hint::uncached, cache_hint::uncached>(d_kernel+tj*8)*scal;
+
+//     tmp_data.select<8, 2>(0) *= tmp_kernel;
+//     tmp_data.select<8, 2>(1) *= tmp_kernel;
+
+//     lsc_block_store<double, 16, lsc_data_size::default_size, cache_hint::streaming, cache_hint::write_back>((double*)(d_data + tj*8), tmp_data);
+// }
 
 
 // /************ 3D Poisson Solver for general boundary *************/
@@ -425,9 +524,9 @@ void dpcpp_multiply_kernel(const int nx, const int ny, const int nz,
 /// @param plan Array of 5 pointers to plans.
 /// @param switch_alg 
 /// @param geo 
-void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
-                dpct::fft::fft_engine ** plan, int * const __restrict__ switch_alg, 
-                int const * const __restrict__ geo) 
+void dpcpp_3d_psolver_general_plan(const int N[3],
+    dpct::fft::fft_engine ** plan, int * const __restrict__ switch_alg, 
+    const int geo[3]) 
 {
     const int NX = N[0];
     const int NY = N[1];
@@ -443,19 +542,19 @@ void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
     const int zsize = NZ/2 + geo3 * NZ/2;
 
     n1d[0] = NX;
-    plan[0] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
+    plan[0] = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
         dpct::fft::fft_type::real_double_to_complex_double, ysize*zsize);
 
-    plan[1] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
+    plan[1] = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
         dpct::fft::fft_type::complex_double_to_real_double, ysize*zsize);
     
     
     n1d[0] = NY;
-    plan[2] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NY, NULL, 1, NY,
+    plan[2] = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NY, NULL, 1, NY,
         Transform, (NX/2+1)*zsize);
 
     n1d[0] = NZ;
-    plan[3] = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NZ, NULL, 1, NZ,
+    plan[3] = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NZ, NULL, 1, NZ,
         Transform, (NX/2+1)*NY);
 
 
@@ -466,7 +565,7 @@ void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
     int onembed[1];
     inembed[0] = 1;
     onembed[0] = 1;
-    plan[4] = dpct::fft::fft_engine::create(&Q, 1, n1d, inembed, NY, 1, onembed, NZ, 1,
+    plan[4] = dpct::fft::fft_engine::create(Q, 1, n1d, inembed, NY, 1, onembed, NZ, 1,
         Transform, NY); //CB: not sure this works. 
     //end of the code part which was commented
 
@@ -482,18 +581,20 @@ void dpcpp_3d_psolver_general_plan(int const * const __restrict__ N,
 /// @param d_kernel 
 /// @param switch_alg 
 /// @param geo 
-/// @param scal_p 
-void dpcpp_3d_psolver_general(int const * const __restrict__ N, 
-    dpct::fft::fft_engine **plan, 
-    Complex ** __restrict__ d_data, Complex ** __restrict__ d_data2, 
-    double ** __restrict__ d_kernel, int * const __restrict__ switch_alg,
-    int const * const __restrict__ geo, double const * const __restrict__ scal_p) 
+/// @param scal
+void dpcpp_3d_psolver_general(const int N[3], dpct::fft::fft_engine **plan, 
+    Complex * const d_data, Complex * const d_data2, 
+    double const * const __restrict__ d_kernel, const int switch_alg,
+    const int geo[3], const double scal) 
 {
+    constexpr int loc_TILE_SIZE = 4;
     const int NX = N[0];
     const int NY = N[1];
     const int NZ = N[2];
 
-    const double scal = *scal_p;
+    if (NX > 1024) throw std::invalid_argument("NX > 1024 exceeds max wg size in dpcpp_3d_psolver_general. Report Bug to developers.");
+
+    //const double scal = *scal_p;
 
     const int geo1 = geo[0];
     const int geo2 = geo[1];
@@ -510,301 +611,343 @@ void dpcpp_3d_psolver_general(int const * const __restrict__ N,
     // spread kernel parameters
     sycl::range<3> nblocks(1, ysize, zsize);
 
-    Complex* dst = *d_data;
-    Complex* src = *d_data2;
+    Complex* dst = d_data;
+    Complex* src = d_data2;
 
-    // X transform
-
-    if (geo1==0) 
+    try
     {
-        //src = *d_data; //unnecessary since set a couple of lines above
-        //dst = *d_data2;
-        /*
-        DPCT1049:26: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX),
-            sycl::range<3>(1, 1, NX)), 
-            [=](sycl::nd_item<3> item_ct1) 
-            {
-                dpcpp_spread((double *)src, NX / 2, (double *)dst, NX, item_ct1);
-            });
-    }
 
-    plan[0]->compute<double, sycl::double2>((double *)dst, src, dpct::fft::fft_direction::forward);
-    //cufftExecD2Z(plan[0], (double*)dst, src);
+        // X transform
 
-    if (geo2==0) 
-    {
-        Q.submit([&](sycl::handler &cgh) 
+        if (geo1==0) 
         {
-           sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-            [=](sycl::nd_item<3> item_ct1) 
-            {
-                dpcpp_transpose_spread(src, dst, NX / 2 + 1,
-                    ysize * zsize, NY / 2,
-                    item_ct1, tile_acc_ct1);
-            });
-        });
-    } 
-    else 
-    {
-
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-            [=](sycl::nd_item<3> item_ct1) 
-            {
-                dpcpp_transpose(src, dst, NX / 2 + 1, ysize * zsize,
-                    item_ct1, tile_acc_ct1);
-            });
-        });
-    }
-
-    // Y transform
-    //TransformExec(plan[2], dst, src, dpct::fft::fft_direction::forward);
-    plan[2]->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
-
-    // Z transform, on entire cube
-    if (!(*switch_alg)) 
-    {
-        grid[2] = (NY + TILE_DIM - 1) / TILE_DIM;
-        grid[1] = ((NX / 2 + 1) * zsize + TILE_DIM - 1) / TILE_DIM;
-
-        if (geo3==0) 
-        {
-            Q.submit([&](sycl::handler &cgh) 
-            {
-                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+            src = d_data;
+            dst = d_data2;
+            /*
+            DPCT1049:26: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX),
+                sycl::range<3>(1, 1, NX)), 
                 [=](sycl::nd_item<3> item_ct1) 
                 {
-                    dpcpp_transpose_spread(src, dst, NY, (NX / 2 + 1) * NZ / 2,
-                        NZ / 2, item_ct1, tile_acc_ct1);
+                    dpcpp_spread((double *)src, NX / 2, (double *)dst, NX, item_ct1);
                 });
+        }
+
+        plan[0]->compute<double, sycl::double2>((double *)dst, src, dpct::fft::fft_direction::forward);
+        //cufftExecD2Z(plan[0], (double*)dst, src);
+
+        if (geo2==0) 
+        {
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(loc_TILE_SIZE, loc_TILE_SIZE), cgh);
+                cgh.parallel_for(sycl::nd_range<3>(
+                    sycl::range<3>(1, 
+                    ((ysize * zsize + loc_TILE_SIZE - 1) / loc_TILE_SIZE)*loc_TILE_SIZE, 
+                    ((NX / 2 + 1 + loc_TILE_SIZE - 1) / loc_TILE_SIZE)*loc_TILE_SIZE), 
+                    sycl::range<3>(1, loc_TILE_SIZE, loc_TILE_SIZE)),
+                [=](sycl::nd_item<3> item_ct1) 
+                {
+                    dpcpp_transpose_spread(src, dst, NX / 2 + 1, ysize * zsize, NY / 2,
+                        item_ct1, tile_acc_ct1);
+                });
+                // cgh.parallel_for(sycl::nd_range<3>(
+                //     sycl::range<3>(1, 
+                //     ((ysize * zsize + loc_TILE_SIZE - 1) / loc_TILE_SIZE)*loc_TILE_SIZE, 
+                //     ((NX / 2 + 1 + loc_TILE_SIZE - 1) / loc_TILE_SIZE)*loc_TILE_SIZE), 
+                //     sycl::range<3>(1, loc_TILE_SIZE, loc_TILE_SIZE)),
+                // [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(16)]]
+                // {
+                //     dpcpp_transpose_spread_sg(src, dst, NX / 2 + 1, ysize * zsize, NY / 2,
+                //         item_ct1);
+                // });
             });
         } 
         else 
         {
-            Q.submit([&](sycl::handler &cgh) 
+
+            Q->submit([&](sycl::handler &cgh) 
             {
                 sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
                 {
-                    dpcpp_transpose(src, dst, NY, (NX / 2 + 1) * NZ,
+                    dpcpp_transpose(src, dst, NX / 2 + 1, ysize * zsize,
                         item_ct1, tile_acc_ct1);
                 });
             });
         }
 
-        //TransformExec(plan[3], dst, src, dpct::fft::fft_direction::forward);
-        plan[3]->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
-    }
-    else 
-    {
-        if (geo3==0) 
+        // Y transform
+        //TransformExec(plan[2], dst, src, dpct::fft::fft_direction::forward);
+        plan[2]->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
+
+        // Z transform, on entire cube
+        if (!switch_alg) 
         {
-            nblocks[2] = zsize;
-            nblocks[1] = NX;
-            /*
-            DPCT1049:31: The work-group size passed to the SYCL kernel may
-            exceed the limit. To get the device limit, query
-            info::device::max_work_group_size. Adjust the work-group size if
-            needed.
-            */
-            Q.parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NY),
+            grid[2] = (NY + TILE_DIM - 1) / TILE_DIM;
+            grid[1] = ((NX / 2 + 1) * zsize + TILE_DIM - 1) / TILE_DIM;
+
+            if (geo3==0) 
+            {
+                Q->submit([&](sycl::handler &cgh) 
+                {
+                    sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(TILE_DIM, TILE_DIM), cgh);
+
+                    cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose_spread(src, dst, NY, (NX / 2 + 1) * NZ / 2,
+                            NZ / 2, item_ct1, tile_acc_ct1);
+                    });
+                });
+            } 
+            else 
+            {
+                Q->submit([&](sycl::handler &cgh) 
+                {
+                    sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                    cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose(src, dst, NY, (NX / 2 + 1) * NZ,
+                            item_ct1, tile_acc_ct1);
+                    });
+                });
+            }
+
+            //TransformExec(plan[3], dst, src, dpct::fft::fft_direction::forward);
+            plan[3]->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
+        }
+        else 
+        {
+            if (geo3==0) 
+            {
+                nblocks[2] = zsize;
+                nblocks[1] = NX;
+                /*
+                DPCT1049:31: The work-group size passed to the SYCL kernel may
+                exceed the limit. To get the device limit, query
+                info::device::max_work_group_size. Adjust the work-group size if
+                needed.
+                */
+                Q->parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NY),
+                    sycl::range<3>(1, 1, NY)),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_spread_y(src, dst, item_ct1);
+                    });
+            }
+
+            for(int k=0; k<NX; ++k)
+            {
+                //TransformExec(plan[4], dst, src, dpct::fft::fft_direction::forward);
+                plan[4]->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
+                src += NY*NZ;
+                dst += NY*NZ;
+            }
+
+            src -= NX*NY*NZ;
+            dst -= NX*NY*NZ;
+        }
+
+        // multiply with kernel
+        // Q->parallel_for(sycl::nd_range<3>(
+        //     sycl::range<3>(1, NY, NZ)*sycl::range<3>(1, 1, NX/2+1),
+        //     sycl::range<3>(1, 1, NX/2+1)),
+        //     [=](sycl::nd_item<3> item_ct1) 
+        //     {
+        //         dpcpp_multiply_kernel(NX/2+1,NY,NZ,src,d_kernel,scal, item_ct1);
+        //     });
+        Q->parallel_for(sycl::nd_range<1>(
+            sycl::range<1>( ((NY*NZ*(NX/2 + 1) + 1023)/1024)*1024), sycl::range<1>(1024)),
+            [=](sycl::nd_item<1> item_ct1)[[intel::reqd_sub_group_size(16)]]
+            {
+                dpcpp_multiply_kernel_linear((NX/2+1)*NY*NZ,src,d_kernel,scal,item_ct1);
+            });
+        // Q->parallel_for(sycl::nd_range<1>(
+        //     sycl::range<1>( (NY*NZ*(NX/2 + 1) + 8 - 1)/8), sycl::range<1>(1)),
+        //     [=](sycl::nd_item<1> item_ct1)[[intel::sycl_explicit_simd]]
+        //     {
+        //         dpcpp_multiply_kernel_esimd((NX/2+1)*NY*NZ,src,d_kernel,scal,item_ct1);
+        //     });
+        //MKL version of the above multiply
+        // {
+        // const size_t tmp_size = (NX/2+1)*NY*NZ;
+        // oneapi::mkl::vm::mul(*Q, d_kernel, {0, tmp_size, 1}, (double*)src, {0, tmp_size, 2}, (double*)src, {0, tmp_size, 2});
+        // oneapi::mkl::vm::mul(*Q, d_kernel, {0, tmp_size, 1}, (double*)src, {1, tmp_size, 2}, (double*)src, {1, tmp_size, 2});
+        // oneapi::mkl::blas::row_major::scal(*Q, 2*tmp_size, scal, (double*)src, 1);
+        // }
+
+
+
+        // inverse transform
+
+        // Z transform, on entire cube
+        if (!switch_alg) 
+        {
+            // TransformExec(plan[3], src, dst, dpct::fft::fft_direction::backward);
+            plan[3]->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
+
+            grid[2] = (zsize * (NX / 2 + 1) + TILE_DIM - 1) / TILE_DIM;
+            grid[1] = (NY + TILE_DIM - 1) / TILE_DIM;
+
+            if (geo3==0) 
+            {
+                /*
+                DPCT1049:32: The work-group size passed to the SYCL kernel may
+                exceed the limit. To get the device limit, query
+                info::device::max_work_group_size. Adjust the work-group size if
+                needed.
+                */
+                Q->submit([&](sycl::handler &cgh) 
+                {
+                    sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                    cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose_spread_i(dst, src, NZ / 2 * (NX / 2 + 1), NY,
+                            NZ / 2, item_ct1, tile_acc_ct1);
+                    });
+                });
+            } 
+            else 
+            {
+                /*
+                DPCT1049:33: The work-group size passed to the SYCL kernel may
+                exceed the limit. To get the device limit, query
+                info::device::max_work_group_size. Adjust the work-group size if
+                needed.
+                */
+                Q->submit([&](sycl::handler &cgh) 
+                {
+                    sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                    cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose(dst, src, NZ * (NX / 2 + 1), NY,
+                            item_ct1, tile_acc_ct1);
+                    });
+                });
+            }
+
+        }
+        else 
+        {
+            for(int k=0; k<NX; ++k)
+            {
+                // TransformExec(plan[4], src, dst, dpct::fft::fft_direction::backward);
+                plan[4]->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
+                src += NY*NZ;
+                dst += NY*NZ;
+            }
+
+            src -= NX*NY*NZ;
+            dst -= NX*NY*NZ;
+
+            if (geo3==0)
+            {
+                /*
+                DPCT1049:34: The work-group size passed to the SYCL kernel may
+                exceed the limit. To get the device limit, query
+                info::device::max_work_group_size. Adjust the work-group size if
+                needed.
+                */
+                Q->parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NY),
                 sycl::range<3>(1, 1, NY)),
                 [=](sycl::nd_item<3> item_ct1) 
                 {
-                    dpcpp_spread_y(src, dst, item_ct1);
+                    dpcpp_spread_y_i(dst, src, item_ct1);
                 });
+            }
         }
 
-        for(int k=0; k<NX; ++k)
-        {
-            //TransformExec(plan[4], dst, src, dpct::fft::fft_direction::forward);
-            plan[4]->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
-            src += NY*NZ;
-            dst += NY*NZ;
-        }
+        // Y transform
+        // TransformExec(plan[2], src, dst, dpct::fft::fft_direction::backward);
+        plan[2]->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
 
-        src -= NX*NY*NZ;
-        dst -= NX*NY*NZ;
-    }
+        grid[2] = (ysize * zsize + TILE_DIM - 1) / TILE_DIM;
+        grid[1] = (NX / 2 + 1 + TILE_DIM - 1) / TILE_DIM;
 
-    // multiply with kernel
-    Q.parallel_for(sycl::nd_range<3>(
-        sycl::range<3>(1, NY, NZ)*sycl::range<3>(1, 1, NX/2+1),
-        sycl::range<3>(1, 1, NX/2+1)),
-        [=](sycl::nd_item<3> item_ct1) 
-        {
-            dpcpp_multiply_kernel(NX/2+1,NY,NZ,src,*d_kernel,scal, item_ct1);
-        });
-
-    // inverse transform
-
-    // Z transform, on entire cube
-    if (!(*switch_alg)) 
-    {
-        // TransformExec(plan[3], src, dst, dpct::fft::fft_direction::backward);
-        plan[3]->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
-
-        grid[2] = (zsize * (NX / 2 + 1) + TILE_DIM - 1) / TILE_DIM;
-        grid[1] = (NY + TILE_DIM - 1) / TILE_DIM;
-
-        if (geo3==0) 
+        if (geo2==0) 
         {
             /*
-            DPCT1049:32: The work-group size passed to the SYCL kernel may
-            exceed the limit. To get the device limit, query
-            info::device::max_work_group_size. Adjust the work-group size if
-            needed.
+            DPCT1049:36: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
             */
-            Q.submit([&](sycl::handler &cgh) 
+            Q->submit([&](sycl::handler &cgh) 
             {
                 sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                 [=](sycl::nd_item<3> item_ct1) 
                 {
-                    dpcpp_transpose_spread_i(dst, src, NZ / 2 * (NX / 2 + 1), NY,
-                        NZ / 2, item_ct1, tile_acc_ct1);
+                    dpcpp_transpose_spread_i(dst, src, ysize * zsize,
+                        NX / 2 + 1, NY / 2, item_ct1, tile_acc_ct1);
                 });
             });
         } 
-        else 
+        else
         {
             /*
-            DPCT1049:33: The work-group size passed to the SYCL kernel may
-            exceed the limit. To get the device limit, query
-            info::device::max_work_group_size. Adjust the work-group size if
-            needed.
+            DPCT1049:35: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
             */
-            Q.submit([&](sycl::handler &cgh) 
+            Q->submit([&](sycl::handler &cgh) 
             {
                 sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose(dst, src, NZ * (NX / 2 + 1), NY,
-                        item_ct1, tile_acc_ct1);
-                });
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose(dst, src, ysize * zsize, NX / 2 + 1,
+                            item_ct1, tile_acc_ct1);
+                    });
             });
         }
 
-    }
-    else 
-    {
-        for(int k=0; k<NX; ++k)
-        {
-            // TransformExec(plan[4], src, dst, dpct::fft::fft_direction::backward);
-            plan[4]->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
-            src += NY*NZ;
-            dst += NY*NZ;
-        }
+        // X transform
+        // cufftExecZ2D(plan[1], src, (double*)dst);
+        plan[1]->compute<sycl::double2, double>(src, (double*)dst, dpct::fft::fft_direction::backward);
 
-        src -= NX*NY*NZ;
-        dst -= NX*NY*NZ;
-
-        if (geo3==0)
+        nblocks[2] = zsize;
+        nblocks[1] = ysize;
+        if (geo1==0) 
         {
             /*
-            DPCT1049:34: The work-group size passed to the SYCL kernel may
-            exceed the limit. To get the device limit, query
-            info::device::max_work_group_size. Adjust the work-group size if
-            needed.
+            DPCT1049:37: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
             */
-            Q.parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NY),
-            sycl::range<3>(1, 1, NY)),
+            Q->parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX / 2),
+            sycl::range<3>(1, 1, NX / 2)),
             [=](sycl::nd_item<3> item_ct1) 
             {
-                dpcpp_spread_y_i(dst, src, item_ct1);
+                dpcpp_spread_i((double *)dst, NX / 2, (double *)src, NX, item_ct1);
             });
         }
     }
-
-    // Y transform
-    // TransformExec(plan[2], src, dst, dpct::fft::fft_direction::backward);
-    plan[2]->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
-
-    grid[2] = (ysize * zsize + TILE_DIM - 1) / TILE_DIM;
-    grid[1] = (NX / 2 + 1 + TILE_DIM - 1) / TILE_DIM;
-
-    if (geo2==0) 
+    catch (std::exception& e)
     {
-        /*
-        DPCT1049:36: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-            [=](sycl::nd_item<3> item_ct1) 
-            {
-                dpcpp_transpose_spread_i(dst, src, ysize * zsize,
-                    NX / 2 + 1, NY / 2, item_ct1, tile_acc_ct1);
-            });
-        });
-    } 
-    else
-    {
-        /*
-        DPCT1049:35: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose(dst, src, ysize * zsize, NX / 2 + 1,
-                        item_ct1, tile_acc_ct1);
-                });
-        });
-    }
-
-    // X transform
-    // cufftExecZ2D(plan[1], src, (double*)dst);
-    plan[1]->compute<sycl::double2, double>(src, (double*)dst, dpct::fft::fft_direction::backward);
-
-    nblocks[2] = zsize;
-    nblocks[1] = ysize;
-    if (geo1==0) 
-    {
-        /*
-        DPCT1049:37: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX / 2),
-        sycl::range<3>(1, 1, NX / 2)),
-        [=](sycl::nd_item<3> item_ct1) 
-        {
-            dpcpp_spread_i((double *)dst, NX / 2, (double *)src, NX, item_ct1);
-        });
+        std::cout << "ERROR: in dpcpp_3d_psolver_general\n";
+        std::cout << e.what() << std::endl;
+        exit(1);
     }
 }
 
 
-void dpcpp_3d_psolver_plangeneral(int const * const __restrict__ N,
-          Complex ** __restrict__ d_data, Complex ** __restrict__ d_data2, 
-          double ** __restrict__ d_kernel, int const * const __restrict__ geo, 
-          double const * const __restrict__ scal_p)
+void dpcpp_3d_psolver_plangeneral(const int N[3], Complex * const d_data, 
+    Complex * const d_data2, double * const __restrict__ d_kernel, 
+    const int geo[3], const double scal)
 {
     dpct::fft::fft_engine *plan;
 
@@ -812,7 +955,7 @@ void dpcpp_3d_psolver_plangeneral(int const * const __restrict__ N,
     const int NY = N[1];
     const int NZ = N[2];
 
-    const double scal = *scal_p;
+    //const double scal = *scal_p;
 
     const int geo1 = geo[0];
     const int geo2 = geo[1];
@@ -829,275 +972,291 @@ void dpcpp_3d_psolver_plangeneral(int const * const __restrict__ N,
     // spread kernel parameters
     sycl::range<3> nblocks(1, ysize, zsize);
 
-    Complex* dst = *d_data;
-    Complex* src = *d_data2;
+    Complex* dst = d_data;
+    Complex* src = d_data2;
 
     int n1d[3]= {1, 1, 1};
 
     n1d[0] = NX;
 
-    plan = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
-        dpct::fft::fft_type::real_double_to_complex_double, ysize * zsize);
-    plan->set_queue(&Q); //necessary? CB: do not think so
-
-    // X transform
-    if (geo1==0) 
+    try
     {
-        //src = *d_data; //not necessary since set above
-        //dst = *d_data2;
-        /*
-        DPCT1049:25: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX),
-            sycl::range<3>(1, 1, NX)),
-            [=](sycl::nd_item<3> item_ct1) 
-            {
-                dpcpp_spread((double *)src, NX / 2, (double *)dst, NX, item_ct1);
-            });
-    }
 
-    plan->compute<double, sycl::double2>((double *)dst, src, 
-        dpct::fft::fft_direction::forward);
+        plan = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
+            dpct::fft::fft_type::real_double_to_complex_double, ysize * zsize);
+        plan->set_queue(Q); //necessary? CB: do not think so
 
-    if (geo2==0) 
-    {
-        /*
-        DPCT1049:26: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
+        // X transform
+        if (geo1==0) 
         {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+            src = d_data; 
+            dst = d_data2;
+            /*
+            DPCT1049:25: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX),
+                sycl::range<3>(1, 1, NX)),
                 [=](sycl::nd_item<3> item_ct1) 
                 {
-                    dpcpp_transpose_spread(src, dst, NX / 2 + 1, ysize * zsize, NY / 2, 
-                        item_ct1, tile_acc_ct1);
+                    dpcpp_spread((double *)src, NX / 2, (double *)dst, NX, item_ct1);
                 });
-        });
-    } 
-    else 
-    {
-        /*
-        DPCT1049:27: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+        }
 
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose(src, dst, NX / 2 + 1, ysize * zsize,
+        plan->compute<double, sycl::double2>((double *)dst, src, 
+            dpct::fft::fft_direction::forward);
+
+        if (geo2==0) 
+        {
+            /*
+            DPCT1049:26: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(TILE_DIM, TILE_DIM), cgh);
+
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose_spread(src, dst, NX / 2 + 1, ysize * zsize, NY / 2, 
                             item_ct1, tile_acc_ct1);
-                });
-        });
-    }
-
-    dpct::fft::fft_engine::destroy(plan);
-
-    n1d[0] = NY;
-
-    plan = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NY, NULL, 1, 
-        NY, Transform, (NX / 2 + 1) * zsize);
-    plan->set_queue(&Q);
-
-    // Y transform
-    plan->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
-
-    // Z transform, on entire cube
-    grid[2] = (NY + TILE_DIM - 1) / TILE_DIM;
-    grid[1] = ((NX / 2 + 1) * zsize + TILE_DIM - 1) / TILE_DIM;
-
-    if (geo3==0) 
-    {
-        /*
-        DPCT1049:28: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose_spread(src, dst, NY, (NX / 2 + 1) * NZ / 2, NZ / 2,
-                        item_ct1, tile_acc_ct1);
-                });
-        });
-    } 
-    else 
-    {
-        /*
-        DPCT1049:29: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose(src, dst, NY, (NX / 2 + 1) * NZ,
-                        item_ct1, tile_acc_ct1);
-                });
-        });
-    }
-
-    dpct::fft::fft_engine::destroy(plan);
-    n1d[0] = NZ;
-
-    plan = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NZ, NULL, 1, NZ, Transform,
-        (NX / 2 + 1) * NY);
-    plan->set_queue(&Q);
-
-    plan->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
-
-    // multiply with kernel
-    Q.parallel_for(sycl::nd_range<3>(
-        sycl::range<3>(1, NY, NZ)*sycl::range<3>(1, 1, NX/2+1),
-        sycl::range<3>(1, 1, NX/2+1)),
-        [=](sycl::nd_item<3> item_ct1) 
-        {
-            dpcpp_multiply_kernel(NX/2+1,NY,NZ,src,*d_kernel,scal, item_ct1);
-        });
-    // inverse transform
-
-    // Z transform, on entire cube
-    plan->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
-
-    grid[2] = (zsize * (NX / 2 + 1) + TILE_DIM - 1) / TILE_DIM;
-    grid[1] = (NY + TILE_DIM - 1) / TILE_DIM;
-
-    if (geo3==0) 
-    {
-        /*
-        DPCT1049:30: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose_spread_i(dst, src, NZ / 2 * (NX / 2 + 1), NY,
-                        NZ / 2, item_ct1, tile_acc_ct1);
-                });
-        });
-    } 
-    else 
-    {
-        /*
-        DPCT1049:31: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose(dst, src, NZ * (NX / 2 + 1), NY,
-                        item_ct1, tile_acc_ct1);
-                });
-        });
-    }
-
-    // Y transform
-    dpct::fft::fft_engine::destroy(plan);
-    n1d[0] = NY;
-
-    plan = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NY, NULL, 1, NY, Transform,
-        (NX / 2 + 1) * zsize);
-    plan->set_queue(&Q);
-
-    plan->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
-
-    grid[2] = (ysize * zsize + TILE_DIM - 1) / TILE_DIM;
-    grid[1] = (NX / 2 + 1 + TILE_DIM - 1) / TILE_DIM;
-
-    if (geo2==0) 
-    {
-        /*
-        DPCT1049:33: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                dpcpp_transpose_spread_i(dst, src, ysize * zsize,
-                                    NX / 2 + 1, NY / 2,
-                                    item_ct1, tile_acc_ct1);
-                });
-        });
-    } 
-    else
-    {
-        /*
-        DPCT1049:32: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.submit([&](sycl::handler &cgh) 
-        {
-            sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
-
-            cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                [=](sycl::nd_item<3> item_ct1) 
-                {
-                    dpcpp_transpose(dst, src, ysize * zsize, NX / 2 + 1,
-                        item_ct1, tile_acc_ct1);
-                });
-        });
-    }
-
-    // X transform
-    dpct::fft::fft_engine::destroy(plan);
-    n1d[0] = NX;
-    
-    plan = dpct::fft::fft_engine::create(&Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
-             dpct::fft::fft_type::complex_double_to_real_double, ysize * zsize);
-    plan->set_queue(&Q);
-
-    plan->compute<sycl::double2, double>(src, (double *)dst, dpct::fft::fft_direction::backward);
-
-    nblocks[2] = zsize;
-    nblocks[1] = ysize;
-    if (geo1==0) 
-    {
-        /*
-        DPCT1049:34: The work-group size passed to the SYCL kernel may exceed
-        the limit. To get the device limit, query
-        info::device::max_work_group_size. Adjust the work-group size if needed.
-        */
-        Q.parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX / 2), sycl::range<3>(1, 1, NX / 2)),
-            [=](sycl::nd_item<3> item_ct1) 
-            {
-                dpcpp_spread_i((double *)dst, NX / 2, (double *)src, NX, item_ct1);
+                    });
             });
-    }
+        } 
+        else 
+        {
+            /*
+            DPCT1049:27: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
 
-    dpct::fft::fft_engine::destroy(plan);
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose(src, dst, NX / 2 + 1, ysize * zsize,
+                                item_ct1, tile_acc_ct1);
+                    });
+            });
+        }
+
+        dpct::fft::fft_engine::destroy(plan);
+
+        n1d[0] = NY;
+
+        plan = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NY, NULL, 1, 
+            NY, Transform, (NX / 2 + 1) * zsize);
+        plan->set_queue(Q);
+
+        // Y transform
+        plan->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
+
+        // Z transform, on entire cube
+        grid[2] = (NY + TILE_DIM - 1) / TILE_DIM;
+        grid[1] = ((NX / 2 + 1) * zsize + TILE_DIM - 1) / TILE_DIM;
+
+        if (geo3==0) 
+        {
+            /*
+            DPCT1049:28: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(TILE_DIM, TILE_DIM), cgh);
+
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose_spread(src, dst, NY, (NX / 2 + 1) * NZ / 2, NZ / 2,
+                            item_ct1, tile_acc_ct1);
+                    });
+            });
+        } 
+        else 
+        {
+            /*
+            DPCT1049:29: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose(src, dst, NY, (NX / 2 + 1) * NZ,
+                            item_ct1, tile_acc_ct1);
+                    });
+            });
+        }
+
+        dpct::fft::fft_engine::destroy(plan);
+        n1d[0] = NZ;
+
+        plan = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NZ, NULL, 1, NZ, Transform,
+            (NX / 2 + 1) * NY);
+        plan->set_queue(Q);
+
+        plan->compute<sycl::double2, sycl::double2>(dst, src, dpct::fft::fft_direction::forward);
+
+        // multiply with kernel
+        // Q->parallel_for(sycl::nd_range<3>(
+        //     sycl::range<3>(1, NY, NZ)*sycl::range<3>(1, 1, NX/2+1),
+        //     sycl::range<3>(1, 1, NX/2+1)),
+        //     [=](sycl::nd_item<3> item_ct1) 
+        //     {
+        //         dpcpp_multiply_kernel(NX/2+1,NY,NZ,src,d_kernel,scal, item_ct1);
+        //     });
+        Q->parallel_for(sycl::nd_range<1>(
+            sycl::range<1>( ((NY*NZ*(NX/2 + 1) + 1023)/1024)*1024), sycl::range<1>(1024)),
+            [=](sycl::nd_item<1> item_ct1)[[intel::reqd_sub_group_size(32)]]
+            {
+                dpcpp_multiply_kernel_linear((NX/2+1)*NY*NZ,src,d_kernel,scal, item_ct1);
+            });
+        // inverse transform
+
+        // Z transform, on entire cube
+        plan->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
+
+        grid[2] = (zsize * (NX / 2 + 1) + TILE_DIM - 1) / TILE_DIM;
+        grid[1] = (NY + TILE_DIM - 1) / TILE_DIM;
+
+        if (geo3==0) 
+        {
+            /*
+            DPCT1049:30: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose_spread_i(dst, src, NZ / 2 * (NX / 2 + 1), NY,
+                            NZ / 2, item_ct1, tile_acc_ct1);
+                    });
+            });
+        } 
+        else 
+        {
+            /*
+            DPCT1049:31: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose(dst, src, NZ * (NX / 2 + 1), NY,
+                            item_ct1, tile_acc_ct1);
+                    });
+            });
+        }
+
+        // Y transform
+        dpct::fft::fft_engine::destroy(plan);
+        n1d[0] = NY;
+
+        plan = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NY, NULL, 1, NY, Transform,
+            (NX / 2 + 1) * zsize);
+        plan->set_queue(Q);
+
+        plan->compute<sycl::double2, sycl::double2>(src, dst, dpct::fft::fft_direction::backward);
+
+        grid[2] = (ysize * zsize + TILE_DIM - 1) / TILE_DIM;
+        grid[1] = (NX / 2 + 1 + TILE_DIM - 1) / TILE_DIM;
+
+        if (geo2==0) 
+        {
+            /*
+            DPCT1049:33: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                    dpcpp_transpose_spread_i(dst, src, ysize * zsize,
+                                        NX / 2 + 1, NY / 2,
+                                        item_ct1, tile_acc_ct1);
+                    });
+            });
+        } 
+        else
+        {
+            /*
+            DPCT1049:32: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->submit([&](sycl::handler &cgh) 
+            {
+                sycl::local_accessor<Complex, 2> tile_acc_ct1(sycl::range<2>(8, 9), cgh);
+
+                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
+                    [=](sycl::nd_item<3> item_ct1) 
+                    {
+                        dpcpp_transpose(dst, src, ysize * zsize, NX / 2 + 1,
+                            item_ct1, tile_acc_ct1);
+                    });
+            });
+        }
+
+        // X transform
+        dpct::fft::fft_engine::destroy(plan);
+        n1d[0] = NX;
+        
+        plan = dpct::fft::fft_engine::create(Q, 1, n1d, NULL, 1, NX, NULL, 1, NX,
+                dpct::fft::fft_type::complex_double_to_real_double, ysize * zsize);
+        plan->set_queue(Q);
+
+        plan->compute<sycl::double2, double>(src, (double *)dst, dpct::fft::fft_direction::backward);
+
+        nblocks[2] = zsize;
+        nblocks[1] = ysize;
+        if (geo1==0) 
+        {
+            /*
+            DPCT1049:34: The work-group size passed to the SYCL kernel may exceed
+            the limit. To get the device limit, query
+            info::device::max_work_group_size. Adjust the work-group size if needed.
+            */
+            Q->parallel_for(sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX / 2), sycl::range<3>(1, 1, NX / 2)),
+                [=](sycl::nd_item<3> item_ct1) 
+                {
+                    dpcpp_spread_i((double *)dst, NX / 2, (double *)src, NX, item_ct1);
+                });
+        }
+
+        dpct::fft::fft_engine::destroy(plan);
+    }
+    catch (std::exception& e)
+    {
+        std::cout << "ERROR: in dpcpp_3d_psolver_plangeneral\n";
+        std::cout << e.what() << std::endl;
+        exit(1);
+    }
 }
 
 //Specialization of the computation part for each reduction kernel.
@@ -1115,29 +1274,44 @@ typedef void(*dpcpp_comp_and_red_op)(const int, double* const __restrict__,
         double const * const __restrict__, 
         double const * const __restrict__, 
         double* const __restrict__);
-typedef void(*dpcpp_red_op)(const int, double* const __restrict__, 
-        double* const __restrict__, double* const __restrict__, 
-        double* const __restrict__, double* const __restrict__, 
-        double const * const __restrict__, 
-        double const * const __restrict__, 
-        double const * const __restrict__, 
-        double const * const __restrict__, 
-        double const * const __restrict__, 
-        double const * const __restrict__, 
-        double const * const __restrict__, 
-        double* const __restrict__);
+// typedef void(*dpcpp_red_op)(const int, double* const __restrict__, 
+//         double* const __restrict__, double* const __restrict__, 
+//         double* const __restrict__, double* const __restrict__, 
+//         double const * const __restrict__, 
+//         double const * const __restrict__, 
+//         double const * const __restrict__, 
+//         double const * const __restrict__, 
+//         double const * const __restrict__, 
+//         double const * const __restrict__, 
+//         double const * const __restrict__, 
+//         double* const __restrict__);
+
+// void dpcpp_kern1_red (const int i, double* const __restrict__ /*p_GPU*/, 
+//         double* const __restrict__ /*q_GPU*/, double* const __restrict__ /*r_GPU*/, 
+//         double* const __restrict__ /*x_GPU*/, double* const __restrict__ /*z_GPU*/, 
+//         double const * const __restrict__ /*corr_GPU*/, 
+//         double const * const __restrict__ /*oneoeps_GPU*/, 
+//         double const * const __restrict__ /*alpha_GPU*/, 
+//         double const * const __restrict__ /*beta_GPU*/, 
+//         double const * const __restrict__ /*beta0_GPU*/, 
+//         double const * const __restrict__ /*kappa_GPU*/, 
+//         double const * const __restrict__ g_odata, 
+//         double* const __restrict__ sum)
+// {
+//     *sum+= (g_odata[i]);
+// }
+void dpcpp_kern1_red (const int i, 
+        double const * const __restrict__ g_odata, 
+        double* const __restrict__ sum)
+{
+    *sum+= (g_odata[i]);
+}
 
 
-void dpcpp_kern1_comp_and_red(const int i, double* const __restrict__ /*p_GPU*/, 
-        double* const __restrict__ /*q_GPU*/, double* const __restrict__ r_GPU, 
-        double* const __restrict__ /*x_GPU*/, double* const __restrict__ z_GPU, 
-        double const * const __restrict__ /*corr_GPU*/, 
+void dpcpp_kern1_comp_and_red(const int i, 
+        double* const __restrict__ r_GPU, 
+        double* const __restrict__ z_GPU, 
         double const * const __restrict__ oneoeps_GPU, 
-        double const * const __restrict__ /*alpha_GPU*/, 
-        double const * const __restrict__ /*beta_GPU*/, 
-        double const * const __restrict__ /*beta0_GPU*/, 
-        double const * const __restrict__ /*kappa_GPU*/, 
-        double const * const __restrict__ /*g_odata*/, 
         double* const __restrict__ sum)
 {
     const double zeta=z_GPU[i]*oneoeps_GPU[i];
@@ -1146,32 +1320,14 @@ void dpcpp_kern1_comp_and_red(const int i, double* const __restrict__ /*p_GPU*/,
 }
 
 
-void dpcpp_kern1_red (const int i, double* const __restrict__ /*p_GPU*/, 
-        double* const __restrict__ /*q_GPU*/, double* const __restrict__ /*r_GPU*/, 
-        double* const __restrict__ /*x_GPU*/, double* const __restrict__ /*z_GPU*/, 
-        double const * const __restrict__ /*corr_GPU*/, 
-        double const * const __restrict__ /*oneoeps_GPU*/, 
-        double const * const __restrict__ /*alpha_GPU*/, 
-        double const * const __restrict__ /*beta_GPU*/, 
-        double const * const __restrict__ /*beta0_GPU*/, 
-        double const * const __restrict__ /*kappa_GPU*/, 
-        double const * const __restrict__ g_odata, 
-        double* const __restrict__ sum)
-{
-    *sum+= (g_odata[i]);
-}
-
-
-void dpcpp_kern2_comp_and_red (const int i, double* const __restrict__ p_GPU, 
-        double* const __restrict__ q_GPU, double* const __restrict__ r_GPU, 
-        double* const __restrict__ /*x_GPU*/, double* const __restrict__ z_GPU, 
+void dpcpp_kern2_comp_and_red (const int i, 
+        double* const __restrict__ p_GPU, 
+        double* const __restrict__ q_GPU, 
+        double* const __restrict__ r_GPU, 
+        double* const __restrict__ z_GPU, 
         double const * const __restrict__ corr_GPU, 
-        double const * const __restrict__ /*oneoeps_GPU*/, 
-        double const * const __restrict__ /*alpha_GPU*/, 
         double const * const __restrict__ beta_GPU, 
         double const * const __restrict__ beta0_GPU, 
-        double const * const __restrict__ /*kappa_GPU*/, 
-        double const * const __restrict__ /*g_odata*/, 
         double* const __restrict__ sum)
 {
     double zeta=z_GPU[i];
@@ -1186,13 +1342,8 @@ void dpcpp_kern2_comp_and_red (const int i, double* const __restrict__ p_GPU,
 void dpcpp_kern3_comp_and_red (const int i, double* const __restrict__ p_GPU, 
         double* const __restrict__ q_GPU, double* const __restrict__ r_GPU, 
         double* const __restrict__ x_GPU, double* const __restrict__ z_GPU, 
-        double const * const __restrict__ /*corr_GPU*/, 
         double const * const __restrict__ oneoeps_GPU, 
         double const * const __restrict__ alpha_GPU, 
-        double const * const __restrict__ /*beta_GPU*/, 
-        double const * const __restrict__ /*beta0_GPU*/, 
-        double const * const __restrict__ /*kappa_GPU*/, 
-        double const * const __restrict__ /*g_odata*/, 
         double* const __restrict__ sum)
 {
     x_GPU[i] = x_GPU[i] + *alpha_GPU*p_GPU[i];
@@ -1202,39 +1353,26 @@ void dpcpp_kern3_comp_and_red (const int i, double* const __restrict__ p_GPU,
 }
 
 
-void dpcpp_kern_finalize_and_red (const int i , double* const __restrict__ zf_GPU, 
-    double* const __restrict__ rho_GPU, double* const __restrict__, 
-    double* const __restrict__, double* const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
+void dpcpp_kern_finalize_and_red (const int i, 
+    double const * const __restrict__ p_GPU, 
+    double* const __restrict__ q_GPU,
     double* const __restrict__ sum)
 {
-    const double pt =zf_GPU[i];
-    *sum+= (rho_GPU[i]*pt);
-    rho_GPU[i]=pt;
+    const double pt =p_GPU[i];
+    *sum+= (q_GPU[i]*pt);
+    q_GPU[i]=pt;
 }
 
 
-void dpcpp_kern_finalize_and_red_sumpion(const int i , double* const __restrict__ zf_GPU, 
-    double* const __restrict__ rho_GPU, double* const __restrict__ pot_ionGPU, 
-    double* const __restrict__, double* const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
-    double const * const __restrict__, 
+void dpcpp_kern_finalize_and_red_sumpion(const int i, 
+    double const* const __restrict__ p_GPU, 
+    double* const __restrict__ q_GPU, 
+    double const * const __restrict__ r_GPU, 
     double* const __restrict__ sum)
 {
-    const double pt =zf_GPU[i];
-    *sum+= (rho_GPU[i]*pt);
-    rho_GPU[i]=pt+pot_ionGPU[i];
+    const double pt =p_GPU[i];
+    *sum+= (q_GPU[i]*pt);
+    q_GPU[i]=pt+r_GPU[i];
 }
 
 
@@ -1243,92 +1381,152 @@ subkernels, one for computation, the other for specific reduction part.
 Result is written in g_odata array in GPU memory. So this must be called several
 times to actually reduce to a single element.
 */
-template <unsigned int blockSize, bool nIsPow2, dpcpp_comp_and_red_op op1, dpcpp_red_op op2>
-void dpcpp_reduce_kernel(const int n, const int reduceOnly, 
-        double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
-        double* const __restrict__ r_GPU, double* const __restrict__ x_GPU, 
-        double* const __restrict__ z_GPU, 
-        double const * const __restrict__ corr_GPU, 
-        double const * const __restrict__ oneoeps_GPU, 
-        double const * const __restrict__ alpha_GPU, 
-        double const * const __restrict__ beta_GPU, 
-        double const * const __restrict__ beta0_GPU, 
-        double const * const __restrict__ kappa_GPU, 
-        double* const __restrict__ g_odata, 
-        sycl::nd_item<3> item_ct1, 
-        sycl::local_accessor<double, 1> sdata)
+// template<dpcpp_comp_and_red_op op1>
+// void dpcpp_reduce_kernel(const int n, const int reduceOnly, unsigned int blockSize, bool nIsPow2,
+//         double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
+//         double* const __restrict__ r_GPU, double* const __restrict__ x_GPU, 
+//         double* const __restrict__ z_GPU, 
+//         double const * const __restrict__ corr_GPU, 
+//         double const * const __restrict__ oneoeps_GPU, 
+//         double const * const __restrict__ alpha_GPU, 
+//         double const * const __restrict__ beta_GPU, 
+//         double const * const __restrict__ beta0_GPU, 
+//         double const * const __restrict__ kappa_GPU, 
+//         double* const __restrict__ g_odata, 
+//         sycl::nd_item<3>& item_ct1, 
+//         const sycl::local_accessor<double, 1>& sdata)
+// {
+//     // perform first level of reduction,
+//     // reading from global memory, writing to shared memory
+//     const unsigned int tid = item_ct1.get_local_id(2);
+//     unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
+//     const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
+//     double mySum = 0;
+
+//     // we reduce multiple elements per thread.  The number is determined by the
+//     // number of active thread blocks (via gridDim).  More blocks will result
+//     // in a larger gridSize and therefore fewer elements per thread
+
+//     while (i < n)
+//     {
+//         if(!reduceOnly)
+//         {
+//             op1(i , p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, 
+//                 alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
+//             // ensure we don't read out of bounds -- this is optimized away for powerOf2 sized arrays
+//             if (nIsPow2 || i + blockSize < n)
+//             {
+//                 op1(i + blockSize, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, 
+//                     oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
+//             }
+//         }
+//         else
+//         {
+
+//             //subsequent calls to the kernel after the first one don't have to perform
+//             // the computations
+//             // op2(i, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, 
+//             //     alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
+//             dpcpp_kern1_red(i, g_odata, &mySum);
+
+//             // ensure we don't read out of bounds -- this is optimized away for powerOf2 sized arrays
+//             if (nIsPow2 || i + blockSize < n)
+//             {
+//                 // op2(i + blockSize, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, 
+//                 //     oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
+//                 dpcpp_kern1_red(i+blockSize, g_odata, &mySum);
+//             }
+//         }
+
+//         i += gridSize;
+//     }
+    
+
+//     // each thread puts its local sum into shared memory
+//     sdata[tid] = mySum;
+
+//     item_ct1.barrier(sycl::access::fence_space::local_space);
+
+//     // do reduction in shared mem
+//     if ((blockSize >= 512) && (tid < 256))
+//     {
+//         sdata[tid] = mySum = mySum + sdata[tid + 256];
+//     }
+
+//     item_ct1.barrier(sycl::access::fence_space::local_space);
+
+//     if ((blockSize >= 256) &&(tid < 128))
+//     {
+//         sdata[tid] = mySum = mySum + sdata[tid + 128];
+//     }
+
+//     item_ct1.barrier(sycl::access::fence_space::local_space);
+
+//     if ((blockSize >= 128) && (tid <  64))
+//     {
+//         sdata[tid] = mySum = mySum + sdata[tid +  64];
+//     }
+
+//     item_ct1.barrier(sycl::access::fence_space::local_space);
+
+//     if ( tid < 32 )
+//     {
+//         // Fetch final intermediate sum from 2nd warp
+//         if (blockSize >=  64) mySum += sdata[tid + 32];
+//         // Reduce final warp using shuffle
+//         for (int offset = item_ct1.get_sub_group().get_local_range().get(0) / 2;
+//              offset > 0; offset /= 2)
+//         {
+//             //mySum += __shfl_down(mySum, offset);
+            
+//             // DPCT1096:88: The right-most dimension of the work-group used in the
+//             // SYCL kernel that calls this function may be less than "32". The
+//             // function "dpct::shift_sub_group_left" may return an unexpected
+//             // result on the CPU device. Modify the size of the work-group to
+//             // ensure that the value of the right-most dimension is a multiple of
+//             // "32".
+            
+//             mySum += dpct::shift_sub_group_left(item_ct1.get_sub_group(), mySum,
+//                 offset);
+//         }
+//     }
+
+//     // write result for this block to global mem
+//     if (tid == 0) g_odata[item_ct1.get_group(2)] = mySum;
+// }
+
+void smem_reduce_helper(const int tid, 
+    const int blockSize, 
+    double& mySum,
+    double* const __restrict__ g_odata, 
+    sycl::nd_item<3>& item_ct1, 
+    const sycl::local_accessor<double, 1>& sdata)
 {
-    // perform first level of reduction,
-    // reading from global memory, writing to shared memory
-    const unsigned int tid = item_ct1.get_local_id(2);
-    unsigned int i =
-        item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
-    const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
-
-    double mySum = 0;
-    // we reduce multiple elements per thread.  The number is determined by the
-    // number of active thread blocks (via gridDim).  More blocks will result
-    // in a larger gridSize and therefore fewer elements per thread
-    while (i < n)
-    {
-        if(!reduceOnly)
-        {
-            op1 (i , p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, 
-                alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
-            // ensure we don't read out of bounds -- this is optimized away for powerOf2 sized arrays
-            if (nIsPow2 || i + blockSize < n)
-            {
-                op1 (i + blockSize, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, 
-                    oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
-            }
-        }
-        else
-        {
-
-            //subsequent calls to the kernel after the first one don't have to perform
-            // the computations
-            op2 (i, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, 
-                alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
-
-            // ensure we don't read out of bounds -- this is optimized away for powerOf2 sized arrays
-            if (nIsPow2 || i + blockSize < n)
-            {
-                op2 (i + blockSize, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, 
-                    oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, g_odata, &mySum);
-            }
-        }
-
-        i += gridSize;
-    }
-
     // each thread puts its local sum into shared memory
     sdata[tid] = mySum;
 
     item_ct1.barrier(sycl::access::fence_space::local_space);
 
     // do reduction in shared mem
-    if ((blockSize >= 512) && (tid < 256))
-    {
+    if ((blockSize >= 512) && (tid < 256)) {
         sdata[tid] = mySum = mySum + sdata[tid + 256];
     }
 
     item_ct1.barrier(sycl::access::fence_space::local_space);
 
-    if ((blockSize >= 256) &&(tid < 128))
-    {
+    if ((blockSize >= 256) &&(tid < 128)) {
         sdata[tid] = mySum = mySum + sdata[tid + 128];
     }
 
     item_ct1.barrier(sycl::access::fence_space::local_space);
 
-    if ((blockSize >= 128) && (tid <  64))
-    {
+    if ((blockSize >= 128) && (tid <  64)) {
         sdata[tid] = mySum = mySum + sdata[tid +  64];
     }
 
     item_ct1.barrier(sycl::access::fence_space::local_space);
 
-    if ( tid < 32 )
+    if ( tid < 32 ) 
     {
         // Fetch final intermediate sum from 2nd warp
         if (blockSize >=  64) mySum += sdata[tid + 32];
@@ -1336,15 +1534,6 @@ void dpcpp_reduce_kernel(const int n, const int reduceOnly,
         for (int offset = item_ct1.get_sub_group().get_local_range().get(0) / 2;
              offset > 0; offset /= 2)
         {
-            //mySum += __shfl_down(mySum, offset);
-            /*
-            DPCT1096:88: The right-most dimension of the work-group used in the
-            SYCL kernel that calls this function may be less than "32". The
-            function "dpct::shift_sub_group_left" may return an unexpected
-            result on the CPU device. Modify the size of the work-group to
-            ensure that the value of the right-most dimension is a multiple of
-            "32".
-            */
             mySum += dpct::shift_sub_group_left(item_ct1.get_sub_group(), mySum,
                 offset);
         }
@@ -1355,8 +1544,223 @@ void dpcpp_reduce_kernel(const int n, const int reduceOnly,
 }
 
 
+void dpcpp_reduce_kernel1(const int n, const int reduceOnly, 
+    unsigned int blockSize, bool nIsPow2, 
+    double* const __restrict__ r_GPU,
+    double* const __restrict__ z_GPU, 
+    double const * const __restrict__ oneoeps_GPU, 
+    double* const __restrict__ g_odata, 
+    sycl::nd_item<3>& item_ct1, 
+    const sycl::local_accessor<double, 1>& sdata)
+{
+    // perform first level of reduction,
+    // reading from global memory, writing to shared memory
+    const unsigned int tid = item_ct1.get_local_id(2);
+    unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
+    const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
+    double mySum = 0;
+
+    while (i < n)
+    {
+        if(!reduceOnly)
+        {
+            dpcpp_kern1_comp_and_red(i, r_GPU, z_GPU, oneoeps_GPU, &mySum);
+
+            if (nIsPow2 || i + blockSize < n) {
+                dpcpp_kern1_comp_and_red(i + blockSize, r_GPU, z_GPU, oneoeps_GPU, &mySum);
+            }
+        }
+        else
+        {
+            dpcpp_kern1_red(i, g_odata, &mySum);
+
+            if (nIsPow2 || i + blockSize < n){
+                dpcpp_kern1_red(i+blockSize, g_odata, &mySum);
+            }
+        }
+
+        i += gridSize;
+    }
+
+    smem_reduce_helper(tid, blockSize, mySum, g_odata, item_ct1, sdata);
+}
+
+
+void dpcpp_reduce_kernel2(const int n, const int reduceOnly, unsigned int blockSize, bool nIsPow2,
+        double* const __restrict__ p_GPU, 
+        double* const __restrict__ q_GPU, 
+        double* const __restrict__ r_GPU,
+        double* const __restrict__ z_GPU, 
+        double const * const __restrict__ corr_GPU, 
+        double const * const __restrict__ beta_GPU, 
+        double const * const __restrict__ beta0_GPU, 
+        double* const __restrict__ g_odata, 
+        sycl::nd_item<3>& item_ct1, 
+        const sycl::local_accessor<double, 1>& sdata)
+{
+    // perform first level of reduction,
+    // reading from global memory, writing to shared memory
+    const unsigned int tid = item_ct1.get_local_id(2);
+    unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
+    const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
+    double mySum = 0;
+
+    while (i < n)
+    {
+        if(!reduceOnly)
+        {
+            dpcpp_kern2_comp_and_red(i, p_GPU, q_GPU, r_GPU, z_GPU, corr_GPU, beta_GPU, beta0_GPU, &mySum);
+
+            if (nIsPow2 || i + blockSize < n) {
+                dpcpp_kern2_comp_and_red(i + blockSize, p_GPU, q_GPU, r_GPU, z_GPU, corr_GPU, beta_GPU, beta0_GPU, &mySum);
+            }
+        }
+        else
+        {
+            dpcpp_kern1_red(i, g_odata, &mySum);
+
+            if (nIsPow2 || i + blockSize < n){
+                dpcpp_kern1_red(i+blockSize, g_odata, &mySum);
+            }
+        }
+
+        i += gridSize;
+    }
+
+    smem_reduce_helper(tid, blockSize, mySum, g_odata, item_ct1, sdata);
+}
+
+
+void dpcpp_reduce_kernel3(const int n, const int reduceOnly, unsigned int blockSize, bool nIsPow2,
+        double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
+        double* const __restrict__ r_GPU, double* const __restrict__ x_GPU, 
+        double* const __restrict__ z_GPU, 
+        double const * const __restrict__ corr_GPU, 
+        double const * const __restrict__ oneoeps_GPU, 
+        double const * const __restrict__ alpha_GPU, 
+        double const * const __restrict__ beta_GPU, 
+        double const * const __restrict__ beta0_GPU, 
+        double const * const __restrict__ kappa_GPU, 
+        double* const __restrict__ g_odata, 
+        sycl::nd_item<3>& item_ct1, 
+        const sycl::local_accessor<double, 1>& sdata)
+{
+    // perform first level of reduction,
+    // reading from global memory, writing to shared memory
+    const unsigned int tid = item_ct1.get_local_id(2);
+    unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
+    const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
+    double mySum = 0;
+
+    while (i < n)
+    {
+        if(!reduceOnly)
+        {
+            dpcpp_kern3_comp_and_red(i, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, 
+                oneoeps_GPU, alpha_GPU, &mySum);
+
+            if (nIsPow2 || i + blockSize < n) {
+                dpcpp_kern3_comp_and_red(i + blockSize, p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, 
+                    oneoeps_GPU, alpha_GPU, &mySum);
+            }
+        }
+        else
+        {
+            dpcpp_kern1_red(i, g_odata, &mySum);
+
+            if (nIsPow2 || i + blockSize < n){
+                dpcpp_kern1_red(i+blockSize, g_odata, &mySum);
+            }
+        }
+
+        i += gridSize;
+    }
+
+    smem_reduce_helper(tid, blockSize, mySum, g_odata, item_ct1, sdata);
+}
+
+
+void dpcpp_reduce_kernel_finalize(const int n, const int reduceOnly, unsigned int blockSize, bool nIsPow2,
+        double* const __restrict__ p_GPU, double* const __restrict__ q_GPU,
+        double* const __restrict__ g_odata, 
+        sycl::nd_item<3>& item_ct1, 
+        const sycl::local_accessor<double, 1>& sdata)
+{
+    // perform first level of reduction,
+    // reading from global memory, writing to shared memory
+    const unsigned int tid = item_ct1.get_local_id(2);
+    unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
+    const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
+    double mySum = 0;
+
+    while (i < n)
+    {
+        if(!reduceOnly)
+        {
+            dpcpp_kern_finalize_and_red(i, p_GPU, q_GPU, &mySum);
+
+            if (nIsPow2 || i + blockSize < n) {
+                dpcpp_kern_finalize_and_red(i + blockSize, p_GPU, q_GPU, &mySum);
+            }
+        }
+        else
+        {
+            dpcpp_kern1_red(i, g_odata, &mySum);
+
+            if (nIsPow2 || i + blockSize < n){
+                dpcpp_kern1_red(i+blockSize, g_odata, &mySum);
+            }
+        }
+
+        i += gridSize;
+    }
+
+    smem_reduce_helper(tid, blockSize, mySum, g_odata, item_ct1, sdata);
+}
+
+
+void dpcpp_reduce_kernel_finalize_sumpion(const int n, const int reduceOnly, unsigned int blockSize, bool nIsPow2,
+        double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
+        double* const __restrict__ r_GPU,
+        double* const __restrict__ g_odata, 
+        sycl::nd_item<3>& item_ct1, 
+        const sycl::local_accessor<double, 1>& sdata)
+{
+    // perform first level of reduction,
+    // reading from global memory, writing to shared memory
+    const unsigned int tid = item_ct1.get_local_id(2);
+    unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
+    const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
+    double mySum = 0;
+
+    while (i < n)
+    {
+        if(!reduceOnly)
+        {
+            dpcpp_kern_finalize_and_red_sumpion(i, p_GPU, q_GPU, r_GPU, &mySum);
+
+            if (nIsPow2 || i + blockSize < n) {
+                dpcpp_kern_finalize_and_red_sumpion(i + blockSize, p_GPU, q_GPU, r_GPU, &mySum);
+            }
+        }
+        else
+        {
+            dpcpp_kern1_red(i, g_odata, &mySum);
+
+            if (nIsPow2 || i + blockSize < n){
+                dpcpp_kern1_red(i+blockSize, g_odata, &mySum);
+            }
+        }
+
+        i += gridSize;
+    }
+
+    smem_reduce_helper(tid, blockSize, mySum, g_odata, item_ct1, sdata);
+}
+
+
 //wrapper for templated kernel
-template <dpcpp_comp_and_red_op op1, dpcpp_red_op op2>
+template <reduction_op op>
 void dpcpp_reduce_step(const int s, const int threads, const int blocks, 
     const int reduceOnly,  
     double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
@@ -1376,339 +1780,93 @@ void dpcpp_reduce_step(const int s, const int threads, const int blocks,
 
     int smemSize = (threads <= 32) ? 2 * threads : threads;
 
-    if (((s&(s-1))==0))//pow2
+    bool nispow2 = (s&(s-1))==0;
+
+    try
     {
-        switch (threads)
+        switch (op)
         {
-            case 512:
-                Q.submit([&](sycl::handler &cgh) 
+            case reduction_op::kernel1:
+                Q->submit([&](sycl::handler &cgh) 
                 {
                     sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
                     {
-                        dpcpp_reduce_kernel<512, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
+                        dpcpp_reduce_kernel1(s, reduceOnly, threads, nispow2, 
+                            r_GPU, z_GPU, oneoeps_GPU, d_odata,
                             item_ct1, dpct_local_acc_ct1);
                     });
                 });
-
                 break;
-            case 256:
-                Q.submit([&](sycl::handler &cgh) 
+            case reduction_op::kernel2:
+                Q->submit([&](sycl::handler &cgh) 
                 {
                     sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
                     {
-                        dpcpp_reduce_kernel<256, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
+                        dpcpp_reduce_kernel2(s, reduceOnly, threads, nispow2, 
+                            p_GPU, q_GPU, r_GPU, z_GPU, corr_GPU, beta_GPU, beta0_GPU, 
+                            d_odata,
                             item_ct1, dpct_local_acc_ct1);
                     });
                 });
                 break;
-
-            case 128:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                {
-                    dpcpp_reduce_kernel<128, true, op1, op2>(
-                        s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                        z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                        beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                        item_ct1, dpct_local_acc_ct1);
-                });
-                });
-                break;
-            case 64:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<64, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case 32:
-                Q.submit([&](sycl::handler &cgh) 
+            case reduction_op::kernel3:
+                Q->submit([&](sycl::handler &cgh) 
                 {
                     sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
                     {
-                        dpcpp_reduce_kernel<32, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
+                        dpcpp_reduce_kernel3(s, reduceOnly, threads, nispow2, 
+                            p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, 
+                            alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU,
+                            d_odata, item_ct1, dpct_local_acc_ct1);
                     });
                 });
                 break;
-            case 16:
-                Q.submit([&](sycl::handler &cgh) 
+            case reduction_op::finalize:
+                Q->submit([&](sycl::handler &cgh) 
                 {
                     sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
                     {
-                        dpcpp_reduce_kernel<16, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
+                        dpcpp_reduce_kernel_finalize(s, reduceOnly, threads, nispow2, 
+                            p_GPU, q_GPU,d_odata,
                             item_ct1, dpct_local_acc_ct1);
                     });
                 });
                 break;
-            case  8:
-                Q.submit([&](sycl::handler &cgh) 
+            case reduction_op::finalize_sumpion:
+                Q->submit([&](sycl::handler &cgh) 
                 {
                     sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                     cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
                     [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
                     {
-                        dpcpp_reduce_kernel<8, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
+                        dpcpp_reduce_kernel_finalize_sumpion(s, reduceOnly, threads, nispow2, 
+                            p_GPU, q_GPU, r_GPU, d_odata, item_ct1, dpct_local_acc_ct1);
                     });
                 });
                 break;
-            case  4:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<4, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case  2:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<2, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case  1:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<1, true, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
+            default:
+                throw std::logic_error("Invalid case for reduction");
                 break;
         }
     }
-    else
+    catch (std::exception& e)
     {
-        switch (threads)
-        {
-            case 512:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<512, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case 256:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<256, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case 128:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<128, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case 64:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<64, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case 32:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<32, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case 16:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<16, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case  8:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<8, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case  4:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<4, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case  2:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1) [[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<2, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-            case  1:
-                Q.submit([&](sycl::handler &cgh) 
-                {
-                    sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
-
-                    cgh.parallel_for(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                    [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-                    {
-                        dpcpp_reduce_kernel<1, false, op1, op2>(
-                            s, reduceOnly, p_GPU, q_GPU, r_GPU, x_GPU,
-                            z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU,
-                            beta_GPU, beta0_GPU, kappa_GPU, d_odata,
-                            item_ct1, dpct_local_acc_ct1);
-                    });
-                });
-                break;
-        }
+        std::cout << "ERROR: in dpcpp_reduce_step\n";
+        std::cout << e.what() << std::endl;
+        exit(1);
     }
 }
 
@@ -1728,7 +1886,7 @@ for reduction, while limiting their number for efficiency purposes, as each kern
  will handle several elements in this version (see last version of reduction in
 reduction sample code from Nvidia)
 */
-template <dpcpp_comp_and_red_op op1, dpcpp_red_op op2>
+template <reduction_op op>
 void dpcpp_apply_reduction(const int n, 
     double* const __restrict__ p_GPU, double* const __restrict__ q_GPU, 
     double* const __restrict__ r_GPU, double* const __restrict__ x_GPU, 
@@ -1748,8 +1906,9 @@ void dpcpp_apply_reduction(const int n,
     int blocks=(n + (threads * 2 - 1)) / (threads * 2);
     
 
-    const int max_wg_size = Q.get_device().get_info<sycl::info::device::max_work_group_size>();
+    const int max_wg_size = Q->get_device().get_info<sycl::info::device::max_work_group_size>();
 
+    
     if (threads > max_wg_size)
     {
         throw std::logic_error("Work group size is too large");
@@ -1760,7 +1919,7 @@ void dpcpp_apply_reduction(const int n,
     blocks = std::min(maxBlocks, blocks);
 
 
-    dpcpp_reduce_step<op1, op2>(n, threads, blocks, 0, p_GPU, q_GPU, r_GPU, x_GPU, 
+    dpcpp_reduce_step<op>(n, threads, blocks, 0, p_GPU, q_GPU, r_GPU, x_GPU, 
         z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, kappa_GPU, d_odata);
 
     int s=blocks;
@@ -1772,122 +1931,104 @@ void dpcpp_apply_reduction(const int n,
 
         blocks = std::min(maxBlocks, blocks);
 
-        dpcpp_reduce_step<op1, op2>(s, threads, blocks, 1, p_GPU, q_GPU, r_GPU, 
+        dpcpp_reduce_step<op>(s, threads, blocks, 1, p_GPU, q_GPU, r_GPU, 
             x_GPU, z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, beta_GPU, beta0_GPU, 
             kappa_GPU, d_odata);
 
         s = (s + (threads*2-1)) / (threads*2);
     }
+    
 
-    if(retrieve != 0)
-    {
-        Q.memcpy(result, d_odata, sizeof(double));
-    }
-    else
-    {
-        //for this one the value will be kept on the card, accumulation will be performed later
-        Q.memcpy(result, d_odata, sizeof(double));
-    }
+    Q->memcpy(result, d_odata, sizeof(double)); //depending on the value of retrieve, result is either on host or device
 }
 
 
 //these will be called from fortran, and apply the reduction with the right subkernels
-void dpcpp_first_reduction_kernel(int const * const __restrict__ n1, 
-    int const * const __restrict__ n23, double** __restrict__ p_GPU, 
-    double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
-    double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
-    double** __restrict__ corr_GPU, 
-    double** __restrict__ oneoeps_GPU, 
-    double** __restrict__ alpha_GPU, 
-    double** __restrict__ beta_GPU, 
-    double** __restrict__ beta0_GPU, 
-    double** __restrict__ kappa_GPU, 
-    double** __restrict__ d_odata, 
+void dpcpp_first_reduction_kernel(const int n1, const int n23, 
+    double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+    double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
     double* const __restrict__ result) 
 {
-    const int n=(*n1) * (*n23);
-    dpcpp_apply_reduction<dpcpp_kern1_comp_and_red, dpcpp_kern1_red>(n, *p_GPU, 
-        *q_GPU, *r_GPU, *x_GPU, *z_GPU, *corr_GPU, *oneoeps_GPU, *alpha_GPU, 
-        *beta_GPU, *beta0_GPU, *kappa_GPU, *d_odata, result,1);
+    const int n=n1 * n23;
+    dpcpp_apply_reduction<reduction_op::kernel1>(n, p_GPU, 
+        q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, 
+        beta_GPU, beta0_GPU, kappa_GPU, d_odata, result,1);
 }
 
 
-void dpcpp_second_reduction_kernel(int const * const __restrict__ n1, 
-    int const * const __restrict__ n23, double** __restrict__ p_GPU, 
-    double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
-    double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
-    double** __restrict__ corr_GPU, 
-    double** __restrict__ oneoeps_GPU, 
-    double** __restrict__ alpha_GPU, 
-    double** __restrict__ beta_GPU, 
-    double** __restrict__ beta0_GPU, 
-    double** __restrict__ kappa_GPU, 
-    double** __restrict__ d_odata, 
+void dpcpp_second_reduction_kernel(const int n1, const int n23, 
+    double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+    double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
     double* const __restrict__ result) 
 {
-    const int n=(*n1) * (*n23);
-    dpcpp_apply_reduction<dpcpp_kern2_comp_and_red, dpcpp_kern1_red>(n, *p_GPU, 
-        *q_GPU, *r_GPU, *x_GPU, *z_GPU, *corr_GPU, *oneoeps_GPU, *alpha_GPU, *beta_GPU, 
-        *beta0_GPU, *kappa_GPU, *d_odata, result,1);
+    const int n=n1 * n23;
+    dpcpp_apply_reduction<reduction_op::kernel2>(n, p_GPU, 
+        q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, beta_GPU, 
+        beta0_GPU, kappa_GPU, d_odata, result,1);
 }
 
 
-void dpcpp_third_reduction_kernel(int const * const __restrict__ n1, 
-    int const * const __restrict__ n23, double** __restrict__ p_GPU, 
-    double** __restrict__ q_GPU, double** __restrict__ r_GPU, 
-    double** __restrict__ x_GPU, double** __restrict__ z_GPU, 
-    double** __restrict__ corr_GPU, 
-    double** __restrict__ oneoeps_GPU, 
-    double** __restrict__ alpha_GPU, 
-    double** __restrict__ beta_GPU, 
-    double** __restrict__ beta0_GPU, 
-    double** __restrict__ kappa_GPU, 
-    double** __restrict__ d_odata, 
+void dpcpp_third_reduction_kernel(const int n1, const int n23, 
+    double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+    double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+    double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+    double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+    double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+    double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
     double* const __restrict__ result)
 {
-    const int n=(*n1) * (*n23);
-    dpcpp_apply_reduction<dpcpp_kern3_comp_and_red, dpcpp_kern1_red>(n, *p_GPU, 
-        *q_GPU, *r_GPU, *x_GPU, *z_GPU, *corr_GPU, *oneoeps_GPU, *alpha_GPU, *beta_GPU, 
-        *beta0_GPU, *kappa_GPU, *d_odata, result,1);
+    const int n=n1 * n23;
+    dpcpp_apply_reduction<reduction_op::kernel3>(n, p_GPU, 
+        q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, alpha_GPU, beta_GPU, 
+        beta0_GPU, kappa_GPU, d_odata, result,1);
 }
 
 
-void dpcpp_finalize_reduction_kernel(int const * const __restrict__ sumpion, 
-    int const * const __restrict__ n1, int const * const __restrict__ n23, 
-    int const * const __restrict__ m1, int const * const __restrict__ m23, 
-    double** __restrict__ zf_GPU, double** __restrict__ rho_GPU, 
-    double** __restrict__ pot_ion_GPU, double** __restrict__ d_odata, 
-    double** __restrict__ oncard_result, double* const __restrict__ result, 
-    int const * const __restrict__ retrieve) 
+void dpcpp_finalize_reduction_kernel(const int sumpion, const int n1, const int n23, 
+    const int m1, const int m23, 
+    double* const __restrict__ zf_GPU, double* const __restrict__ rho_GPU, 
+    double* const __restrict__ pot_ion_GPU, double* const __restrict__ d_odata, 
+    double* const __restrict__ oncard_result, double* const __restrict__ result, 
+    const int retrieve) 
 {
-    const int n=(*n1) * (*n23);
-    if(!*sumpion) {
-        dpcpp_apply_reduction<dpcpp_kern_finalize_and_red, dpcpp_kern1_red>(n, *zf_GPU, 
-            *rho_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 
-            *d_odata, *retrieve == 1 ? result : *oncard_result,*retrieve);
+    const int n=n1 * n23;
+    if(!sumpion) 
+    {
+        dpcpp_apply_reduction<reduction_op::finalize>(n, zf_GPU, 
+            rho_GPU, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 
+            d_odata, retrieve == 1 ? result : oncard_result,retrieve);
     }
-    else {
-        dpcpp_apply_reduction<dpcpp_kern_finalize_and_red_sumpion, dpcpp_kern1_red>(
-            n, *zf_GPU, *rho_GPU, *pot_ion_GPU, NULL, NULL, NULL, NULL, NULL, 
-            NULL, NULL, NULL, *d_odata, *retrieve == 1 ? result : *oncard_result,
-            *retrieve);
+    else 
+    {
+        dpcpp_apply_reduction<reduction_op::finalize_sumpion>(
+            n, zf_GPU, rho_GPU, pot_ion_GPU, NULL, NULL, NULL, NULL, NULL, 
+            NULL, NULL, NULL, d_odata, retrieve == 1 ? result : oncard_result,
+            retrieve);
     }
 }
 
 
-void dpcpp_pre_computation_kernel(const int nx, const int ny, const int nz, 
-    double * const __restrict__ rho, double const * const __restrict__ data1, 
-    const int shift1, double const * const __restrict__ data2, const int shift2, 
-    const double hfac, sycl::nd_item<3> item_ct1) 
+void dpcpp_pre_computation_kernel(const int N, 
+    double * const __restrict__ rho, double const * const data1, 
+    const int shift1, double const * const data2, const int shift2, 
+    const double hfac, const sycl::nd_item<3>& item_ct1) 
 {
     const int tj = item_ct1.get_local_id(2);
     const int td = item_ct1.get_local_range(2);
 
-    const int blockData = (nx * ny * nz) /
-        (item_ct1.get_group_range(2) * item_ct1.get_group_range(1));
+    const int blockData = N /
+        (item_ct1.get_group_range(2) * item_ct1.get_group_range(1)); //number of elements per group
 
     const int jj = (item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-        item_ct1.get_group(2)) * blockData;
+        item_ct1.get_group(2)) * blockData; 
 
     for (int k=0; k<blockData/td; k++) 
     {
@@ -1897,32 +2038,37 @@ void dpcpp_pre_computation_kernel(const int nx, const int ny, const int nz,
 }
 
 
-void dpcpp_pre_computation(int const * const __restrict__ NX_p, 
-    int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
-    double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
-    double** data2_GPU, int const * const __restrict__ shift2, 
-    double const * const __restrict__ hfac)
+void dpcpp_pre_computation(const int NX, const int NY, const int NZ, 
+    double* const __restrict__ rho_GPU, double const * const data1_GPU, const int shift1, 
+    double const * const data2_GPU, const int shift2, const double hfac)
 {
-    const int NX = *NX_p;
-    const int NY = *NY_p;
-    const int NZ = *NZ_p;
-
-    // scale kernel paramters
-    sycl::range<3> nThreads(1, 1, NX);
-    sycl::range<3> nBlocks(1, NZ, NY);
-
-    Q.parallel_for(sycl::nd_range<3>(nThreads * nBlocks, nThreads),
-        [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
-        {
-            dpcpp_pre_computation_kernel(NX,NY,NZ,*rho_GPU, *data1_GPU,*shift1,
-                *data2_GPU,*shift2,*hfac,item_ct1);
-        });
+    try
+    {
+        const size_t N = NX*NY*NZ;
+        // // scale kernel paramters
+        // sycl::range<3> nThreads(1, 1, NX);
+        // sycl::range<3> nBlocks(1, NZ, NY);
+        // Q->parallel_for(sycl::nd_range<3>(nThreads * nBlocks, nThreads),
+        // [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+        // {
+        //     dpcpp_pre_computation_kernel(N,rho_GPU,data1_GPU,shift1,
+        //         data2_GPU,shift2,hfac,item_ct1);
+        // });
+        oneapi::mkl::vm::mul(*Q, data1_GPU, {static_cast<size_t>(shift1), N, 1}, data2_GPU, {static_cast<size_t>(shift2), N, 1}, rho_GPU, {0, N, 1});
+        oneapi::mkl::blas::row_major::scal(*Q, N, hfac, rho_GPU, 1);
+    }
+    catch (std::exception& e)
+    {
+        std::cout << "ERROR: something went wrong in dpcpp_pre_computation." << std::endl;
+        std::cout << e.what() << std::endl;
+        exit(1);
+    }
 }
 
 
 void dpcpp_post_computation_kernel(const int nx, const int ny, const int nz, 
-    double const * const __restrict__ rho, double * const __restrict__ data1, 
-    const int shift1, double const * const __restrict__ data2, const int shift2, 
+    double const * const rho, double * const data1, 
+    const int shift1, double const * const data2, const int shift2, 
     const double hfac, sycl::nd_item<3> item_ct1) 
 {
     const int tj = item_ct1.get_local_id(2);
@@ -1943,48 +2089,66 @@ void dpcpp_post_computation_kernel(const int nx, const int ny, const int nz,
 }
 
 
-void dpcpp_post_computation(int const * const __restrict__ NX_p, 
-    int const * const __restrict__ NY_p, int const * const __restrict__ NZ_p, 
-    double** rho_GPU, double** data1_GPU, int const * const __restrict__ shift1, 
-    double** data2_GPU, int const * const __restrict__ shift2, 
-    double const * const __restrict__ hfac)
+void dpcpp_post_computation(const int NX, const int NY, const int NZ, 
+    double const * const rho_GPU, double* const data1_GPU, const int shift1, 
+    double const * const data2_GPU, const int shift2, const double hfac)
 {
-    const int NX = *NX_p;
-    const int NY = *NY_p;
-    const int NZ = *NZ_p;
+    // const int NX = *NX_p;
+    // const int NY = *NY_p;
+    // const int NZ = *NZ_p;
 
     // scale kernel paramters
     sycl::range<3> nThreads(1, 1, NX);
     sycl::range<3> nBlocks(1, NZ, NY);
 
-    Q.parallel_for(sycl::nd_range<3>(nThreads * nBlocks, nThreads),
+    try
+    {
+        Q->parallel_for(sycl::nd_range<3>(nThreads * nBlocks, nThreads),
         [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
         {
-            dpcpp_post_computation_kernel(NX,NY,NZ,*rho_GPU, *data1_GPU,*shift1,
-                *data2_GPU,*shift2,*hfac,item_ct1);
+            dpcpp_post_computation_kernel(NX,NY,NZ,rho_GPU, data1_GPU,shift1,
+                data2_GPU,shift2,hfac,item_ct1);
         });
+    }
+    catch (std::exception& e)
+    {
+        std::cout << "ERROR: something went wrong in dpcpp_post_computation." << std::endl;
+        std::cout << e.what() << std::endl;
+        exit(1);
+    }
 }
 
 
 void dpcpp_accumulate_eexctX_kernel(double const * const __restrict__ ehart_GPU, 
     double * const __restrict__ eexctX_GPU, const double hfac,
-    sycl::nd_item<3> item_ct1) 
+    const sycl::nd_item<1>& item_ct1) 
 {
-
-    if (item_ct1.get_local_id(2) == 0) 
+    if (item_ct1.get_global_linear_id() == 0) 
     {
-        *eexctX_GPU=*eexctX_GPU+*ehart_GPU*hfac;
+        *eexctX_GPU += (*ehart_GPU)*hfac;
     }
 }
 
 
-void dpcpp_accumulate_eexctx(double** __restrict__ ehart_GPU, 
-    double** __restrict__ eexctX_GPU, 
-    double const * const __restrict__ hfac)
+void dpcpp_accumulate_eexctx(double const* const __restrict__ ehart_GPU, 
+    double* const __restrict__ eexctX_GPU, const double hfac)
 {
-    Q.parallel_for(sycl::nd_range<3>({0,0,1}, {0,0,1}),
-    [=](sycl::nd_item<3> item_ct1)
+    try
     {
-        dpcpp_accumulate_eexctX_kernel(*ehart_GPU, *eexctX_GPU,*hfac,item_ct1);
-    });
+        // Q->submit([&](sycl::handler &cgh) 
+        // {
+        //     cgh.parallel_for(sycl::nd_range<1>(1, 1),
+        //     [=](sycl::nd_item<1> item_ct1)
+        //     {
+        //         dpcpp_accumulate_eexctX_kernel(ehart_GPU, eexctX_GPU, hfac, item_ct1, out);
+        //     });
+        // });
+        oneapi::mkl::blas::row_major::axpy(*Q, 1, hfac, ehart_GPU, 1, eexctX_GPU, 1);
+    }
+    catch (std::exception& e)
+    {
+        std::cout << "ERROR: something went wrong in dpcpp_accumulate_eexctx." << std::endl;
+        std::cout << e.what() << std::endl;
+        exit(1);
+    }
 }

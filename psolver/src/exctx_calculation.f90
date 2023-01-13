@@ -13,6 +13,8 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
     use overlap_point_to_point
     use Poisson_Solver
     use gpu_utils_interfaces, only: synchronize_interface, reset_gpu_data_interface, get_gpu_data_interface
+    use time_profiling, only: f_timing
+    use dynamic_memory, only: f_routine, f_release_routine
     implicit none
     logical, intent(in) :: remote_result
     integer, intent(in) :: istep !<step of the calculation
@@ -34,6 +36,10 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
     !do iorb=iorbs,iorbs+norbi-1
     !!$  do ind=1,nloc_i
     !!$     iorb=
+
+
+    call f_routine(id='internal_calculation_exctx')
+    call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
     ndim=product(pkernel%mesh%ndims)
     if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu /= 1) then
@@ -58,7 +64,7 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
             !do it only for upper triangular results 
             if (istep /= 0 .or. jorb_glb >= iorb_glb) then
                 if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu /= 1 .and. istep ==0) then
-                    call reset_gpu_data_interface(pkernel%igpu, .false., ndim,rp_ij,pkernel%GPU%rho)
+                    call reset_gpu_data_interface(pkernel%igpu, ndim,rp_ij,pkernel%GPU%rho)
                 end if 
 
                 call exctx_pre_computation(iorb, jorb,rp_ij,phi_i,phi_j,pkernel)
@@ -87,8 +93,11 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
     end do
 
     if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu /= 1) then
-        call get_gpu_data_interface(pkernel%igpu, .false., ndim,rp_ij,pkernel%GPU%rho)
+        call get_gpu_data_interface(pkernel%igpu, ndim,rp_ij,pkernel%GPU%rho)
     end if
+
+    call f_timing(TCAT_PSOLV_COMPUT,'OF')
+    call f_release_routine()
 
 end subroutine internal_calculation_exctx
 
@@ -99,13 +108,18 @@ subroutine exctx_pre_computation(iorb, jorb, rp_ij, phi1, phi2, pkernel)
     use dictionaries, only: f_err_throw
     use Poisson_Solver
     use gpu_fft_interfaces, only: gpu_pre_computation_interface
-
+    use time_profiling, only: f_timing
+    use dynamic_memory, only: f_routine, f_release_routine
     implicit none
     type(coulomb_operator), intent(inout) :: pkernel
     real(wp), dimension(pkernel%mesh%ndim), intent(inout) :: rp_ij
     type(local_data), intent(inout) :: phi1,phi2
     real(gp) :: hfac
     integer :: iorb,jorb,ndim,shift1,shift2,i
+
+
+    call f_routine(id='exctx_pre_computation')
+    call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
 
     hfac=1.0_gp/product(pkernel%mesh%hgrids)
@@ -133,6 +147,9 @@ subroutine exctx_pre_computation(iorb, jorb, rp_ij, phi1, phi2, pkernel)
         end do
         !$omp end parallel do
     end if
+
+    call f_timing(TCAT_PSOLV_COMPUT,'OF')
+    call f_release_routine()
 end subroutine exctx_pre_computation
 
 
@@ -143,7 +160,8 @@ subroutine exctx_post_computation(orb1, orb2, rp_ij, phi1, phi2, pkernel, norb, 
     use dictionaries, only: f_err_throw
     use Poisson_Solver
     use gpu_fft_interfaces, only: gpu_post_computation_interface
-
+    use time_profiling, only: f_timing
+    use dynamic_memory, only: f_routine, f_release_routine
     implicit none
     type(coulomb_operator), intent(inout) :: pkernel
     real(wp), dimension(pkernel%mesh%ndim), intent(inout) :: rp_ij
@@ -152,9 +170,11 @@ subroutine exctx_post_computation(orb1, orb2, rp_ij, phi1, phi2, pkernel, norb, 
     real(gp), dimension(norb), intent(in) :: occup
     real(gp), intent(in) :: factor !<overall factor to treat the data
     real(gp) :: hfac1
-    integer(f_address) :: myrho_GPU
     integer :: orb1,orb2,ndim,orb2_glb,shift2,shift1_res,i
 
+
+    call f_routine(id='exctx_post_computation')
+    call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
     orb2_glb=phi2%id_glb(orb2)
 
@@ -165,17 +185,9 @@ subroutine exctx_post_computation(orb1, orb2, rp_ij, phi1, phi2, pkernel, norb, 
     ndim=product(pkernel%mesh%ndims)
 
     if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
-      !call cudamalloc(ndim,myrho_GPU,i_stat)
-    !  if (i_stat /= 0) call f_err_throw('error cudamalloc myrho_GPU (GPU out of memory ?) ')
-
-    !first attempt : send data each time, to remove later.
-   ! call reset_gpu_data(ndim,rp_ij,myrho_GPU)
-
-        call gpu_post_computation_interface(pkernel%igpu, pkernel%mesh%ndims(1),pkernel%mesh%ndims(2),pkernel%mesh%ndims(3),&
-            pkernel%GPU%rho, phi1%res_GPU,shift1_res,phi2%data_GPU,shift2,hfac1)
-
-    ! call cudafree(myrho_GPU)
-        myrho_GPU=0
+        call gpu_post_computation_interface(pkernel%igpu, pkernel%mesh%ndims(1),&
+            pkernel%mesh%ndims(2),pkernel%mesh%ndims(3),&
+            pkernel%GPU%rho, phi1%res_GPU, shift1_res, phi2%data_GPU, shift2, hfac1)
     else
         !$omp parallel do default(shared) private(i)
         do i=1,ndim
@@ -183,6 +195,9 @@ subroutine exctx_post_computation(orb1, orb2, rp_ij, phi1, phi2, pkernel, norb, 
         end do
         !$omp end parallel do
     end if
+
+    call f_timing(TCAT_PSOLV_COMPUT,'OF')
+    call f_release_routine()
 end subroutine exctx_post_computation
 
 subroutine exctx_accum_eexctX(orb1, orb2, phi1, phi2, pkernel, norb, occup, factor, remote_result, istep, ehart, eexctX)
@@ -194,17 +209,22 @@ subroutine exctx_accum_eexctX(orb1, orb2, phi1, phi2, pkernel, norb, occup, fact
     use wrapper_MPI
     use iso_c_binding
     use gpu_fft_interfaces, only: gpu_accumulate_eexctX_interface
-    
+    use time_profiling, only: f_timing
+    use dynamic_memory, only: f_routine, f_release_routine
     implicit none
     type(coulomb_operator), intent(inout) :: pkernel
     type(local_data), intent(inout) :: phi1,phi2
-    integer, intent(in) :: norb
+    integer, intent(in) :: norb, istep, orb1,orb2
     real(gp), dimension(norb), intent(in) :: occup
     real(gp), intent(in) :: factor,ehart
     real(gp) :: hfac2
-    integer :: orb1,orb2,orb2_glb,orb1_glb, istep
+    integer :: orb2_glb,orb1_glb
     real(gp), intent(inout) :: eexctX
     logical, intent(in) :: remote_result
+
+
+    call f_routine(id='exctx_accum_eexctX')
+    call f_timing(TCAT_PSOLV_COMPUT,'ON')
     
     orb1_glb=phi1%id_glb(orb1)
     orb2_glb=phi2%id_glb(orb2)
@@ -241,4 +261,7 @@ subroutine exctx_accum_eexctX(orb1, orb2, phi1, phi2, pkernel, norb, occup, fact
             end if
         end if
     end if
+
+    call f_timing(TCAT_PSOLV_COMPUT,'OF')
+    call f_release_routine()
 end subroutine exctx_accum_eexctX

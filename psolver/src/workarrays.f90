@@ -26,10 +26,10 @@ module workarrays
   type, public :: PCG_GPU_workarrays
      logical :: used
      
-     integer(f_address) :: r,z,p,q,x
-     integer(f_address) :: oneoeps,corr
+     integer(f_address) :: r=0,z=0,p=0,q=0,x=0
+     integer(f_address) :: oneoeps=0,corr=0
      !> GPU scalars. Event if they are scalars of course their address is needed
-     integer(f_address) :: alpha, beta, kappa, beta0, reduc
+     integer(f_address) :: alpha=0, beta=0, kappa=0, beta0=0, reduc=0
   end type PCG_GPU_workarrays
   public :: nullify_PCG_GPU_workarrays
   public :: alloc_PCG_GPU_workarrays, free_PCG_GPU_workarrays
@@ -92,9 +92,9 @@ module workarrays
      integer, dimension(3) :: geo
      integer :: stay_on_gpu
 
-     integer(f_address) :: work1, work2, rho, pot_ion, k !<addresses for the GPU memory
+     integer(f_address) :: work1=0, work2=0, rho=0, pot_ion=0, k=0 !<addresses for the GPU memory
      !> GPU scalars. Event if they are scalars of course their address is needed
-     integer(f_address) :: eexctX, reduc, ehart
+     integer(f_address) :: eexctX=0, reduc=0, ehart=0
 
      !> Arrays needed to gather the information of the Poisson solver on multiple gpus
      integer, dimension(:), pointer :: rhocounts, rhodispls
@@ -107,11 +107,6 @@ module workarrays
      !! Note that cufftHandle is 'typedef unsigned int cufftHandle'
      !! initialize pointers to 0
      integer(kind=c_intptr_t), dimension(5) :: plan = 0
-
-     !> five c pointers pointing to dpct::fft::fft_engines for the sycl ffts. 
-     !! These are allocated and used in dpcppfft.cpp. Equivalent to the above
-     !! 'plan' which holds cufftHandles
-     !! type(c_ptr), dimension(5) :: fft_engine
   end type GPU_workarrays
   public :: nullify_GPU_workarrays, free_GPU_workarrays
   public :: alloc_GPU_workarrays, alloc_inner_GPU_workarrays, allocated_inner_GPU_workarrays
@@ -331,9 +326,9 @@ contains
         call gpumemset_interface(igpu, w%q, 0, nsize)
         call gpumemset_interface(igpu, w%x, 0, nsize)
 
-        call reset_gpu_data_interface(igpu, .false., nsize, res, w%r)
-        call reset_gpu_data_interface(igpu, .false., nsize, diel%oneoeps, w%oneoeps)
-        call reset_gpu_data_interface(igpu, .false., nsize, diel%corr, w%corr)
+        call reset_gpu_data_interface(igpu, nsize, res, w%r)
+        call reset_gpu_data_interface(igpu, nsize, diel%oneoeps, w%oneoeps)
+        call reset_gpu_data_interface(igpu, nsize, diel%corr, w%corr)
 
 
         ! if (igpu == 1) then !cuda case
@@ -583,7 +578,7 @@ contains
             end do
             !$omp end parallel do
         else
-            call reset_gpu_data_interface(igpu, .false., size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
+            call reset_gpu_data_interface(igpu, size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
             call gpumemset_interface(igpu, GPU%beta, 0, 1)
             call first_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
@@ -629,8 +624,9 @@ contains
         else
             call gpumemset_interface(igpu,GPU%kappa, 0, 1)
 
-            call reset_gpu_data_interface(igpu,.false., 1, beta, GPU%beta)
-            call reset_gpu_data_interface(igpu,.true., 1, beta0, GPU%beta0)
+            call reset_gpu_data_interface(igpu, 1, beta, GPU%beta)
+            call reset_gpu_data_interface(igpu, 1, beta0, GPU%beta0)
+            call synchronize_interface(igpu)
 
             call second_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
@@ -670,11 +666,12 @@ contains
             end do
             !$omp end parallel do
         else
-            call reset_gpu_data_interface(igpu, .false., 1, alpha, GPU%alpha)
+            call reset_gpu_data_interface(igpu, 1, alpha, GPU%alpha)
             call third_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
                 GPU%beta, GPU%beta0, GPU%kappa, GPU%reduc, normr)
-            call get_gpu_data_interface(igpu, .true., size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
+            call get_gpu_data_interface(igpu, size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
+            call synchronize_interface(igpu)
         end if
     end function dielectric_PCG_reduce_norm
   
@@ -955,8 +952,8 @@ contains
         integer, intent(in) :: igpu
         type(GPU_workarrays), intent(inout) :: w
 
-        call gpudestroystream_interface(igpu)
-        call gpudestroyblashandle_interface(igpu)
+        
+        
         
         call gpufree_interface(igpu, w%k)
         call gpufree_interface(igpu, w%ehart)
@@ -976,6 +973,9 @@ contains
         if (w%plan(3) /= 0) call destroyfftplan_interface(igpu, w%plan(3))
         if (w%plan(4) /= 0) call destroyfftplan_interface(igpu, w%plan(4))
         if (w%plan(5) /= 0) call destroyfftplan_interface(igpu, w%plan(5))
+
+        call gpudestroyblashandle_interface(igpu)
+        call gpudestroystream_interface(igpu)
 
         ! call cudadestroystream(i_stat)
         ! if (i_stat /= 0) call f_err_throw('error freeing stream ')

@@ -42,7 +42,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     use dictionaries, only: f_err_throw
     use f_utils
     use wrapper_linalg
-    use gpu_utils_interfaces, only: get_gpu_data_interface
+    use gpu_utils_interfaces, only: get_gpu_data_interface, synchronize_interface
     implicit none
     !> kernel of the coulomb operator, it also contains metadata about the parallelisation scheme
     !! and the data distributions in the grid.
@@ -200,8 +200,8 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
             call f_memcpy(n=product(kernel%mesh%ndims),src=rhov(1,1,1),dest=rhopot_full(1,1,1))
         end if
         !call pkernel_build_epsilon(kernel,work_full,eps0,depsdrho,dsurfdrho)
-        call rebuild_cavity_from_rho(rhopot_full,nabla_rho,nabla2_rhopot,delta_rho,cc_rho,depsdrho,dsurfdrho,&
-            kernel)
+        call rebuild_cavity_from_rho(rhopot_full,nabla_rho,nabla2_rhopot,delta_rho,&
+            cc_rho,depsdrho,dsurfdrho,kernel)
         call f_free(nabla_rho)
         call f_free(delta_rho)
         call f_free(cc_rho)
@@ -379,8 +379,9 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
         case('PCG')
             !only useful for gpu, bring back the x array
             if (kernel%PCG_GPU%used .and. allocated_PCG_GPU(kernel%PCG_GPU)) then !GPU case
-                call get_gpu_data_interface(kernel%igpu, .true., kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1,&
+                call get_gpu_data_interface(kernel%igpu, kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1,&
                     kernel%arr%pot,kernel%PCG_GPU%x)
+                call synchronize_interface(kernel%igpu)
             end if
 
             if (calc_nabla2pot) then
@@ -770,6 +771,8 @@ subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
     use f_enums
     use yaml_strings
     use psolver_environment
+    use time_profiling, only: f_timing
+    use dynamic_memory, only: f_routine, f_release_routine
     implicit none
 
     !> kernel of the Poisson equation. It is provided in distributed case, with
@@ -821,6 +824,10 @@ subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
     logical :: global,verb
     type(PSolver_energies) :: energies
 
+
+    call f_routine(id='H_potential')
+    call f_timing(TCAT_PSOLV_COMPUT,'ON')
+
     !kernel%opt=PSolver_options_null()
     global=.false.
     global=datacode=='G'
@@ -851,6 +858,9 @@ subroutine H_potential(datacode,kernel,rhopot,pot_ion,eh,offset,sumpion,&
     !eh=energies%hartree+energies%eVextra
     eh=energies%hartree+energies%eVextra+energies%cavitation
     if (present(stress_tensor)) stress_tensor=energies%strten
+
+    call f_timing(TCAT_PSOLV_COMPUT,'OF')
+    call f_release_routine()
 
 END SUBROUTINE H_potential
 

@@ -772,14 +772,11 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                     !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
                 end if
 
-                print *, "===DEBUG=== before reset_gpu_data_interface "
-                call reset_gpu_data_interface(kernel%igpu, .false., sizek, pkernel2, kernel%GPU%k)
+                call reset_gpu_data_interface(kernel%igpu, sizek, pkernel2, kernel%GPU%k)
 
                 if (dump) call yaml_map('Kernel Copied on GPU',.true.)
                 
-                print *, "===DEBUG=== before create_GPU_plans ", initGPUfftPlan
                 if (initGPUfftPlan) call create_GPU_plans(kernel%igpu, kernel%GPU, n)
-                print *, "===DEBUG=== after create_GPU_plans"
             endif
 
             call f_free(pkernel2)
@@ -1066,6 +1063,7 @@ end function pkernel_get_radius
 subroutine set_offload_device(igpu)
     use wrapper_MPI, only : mpiworld, mpirank, mpisize, mpinoderanks
     use gpu_utils_interfaces, only : gpugetdevicecount_interface, gpusetdevice_interface
+    use dictionaries, only: f_err_throw
 
     implicit none 
     integer, intent(in) :: igpu
@@ -1078,9 +1076,10 @@ subroutine set_offload_device(igpu)
 
     !assign the process to one GPU, round robin style
     call gpugetdevicecount_interface(igpu, ndevices)
-    if(ndevices>1) then
+    if (ndevices == 0) call f_err_throw('No GPUs available in set_offload_device')
+    !if(ndevices>1) then !CB: removed this, since it has no effect
         call gpusetdevice_interface(igpu, modulo(myiproc_node,ndevices))
-    end if
+    !end if
 
 end subroutine set_offload_device
 
@@ -1096,8 +1095,7 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, initGPUfftPlan, gpuP
     use dictionaries, only: f_err_throw
     use gpu_fft_interfaces, only: gpu_estimate_memory_needs_interface
 
-
-implicit none
+    implicit none
     !Arguments
     type(coulomb_operator), intent(in) :: kernel_loc
     integer,dimension(3), intent(in) :: n
