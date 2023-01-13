@@ -647,6 +647,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   use module_bigdft_profiling
   use f_enums
   use locregs
+  use gpu_utils_interfaces
   implicit none
   !logical, intent(in) :: onlypot !< if true, only the potential operator is applied
   integer, intent(in) :: PotOrKin
@@ -828,12 +829,12 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            rp_ij = f_malloc(ndim,id='rp_ij')
            energs%eexctX=0.0_gp
            !initialize the OP2P descriptor for the communication
-           call set_OP2P_iterator(iproc,OP2P,iter,orbs%norbp,psir,pot(ispot:ispot+OP2P%ndim*orbs%norbp-1))!vpsi_tmp)
+           call set_OP2P_iterator(pkernel%igpu, iproc,OP2P,iter,orbs%norbp,psir,pot(ispot:ispot+OP2P%ndim*orbs%norbp-1))!vpsi_tmp)
            !main loop
            if (iproc == 0) call yaml_newline()
            OP2P_exctx_loop: do
-              call OP2P_communication_step(iproc,OP2P,iter)
-              if(igpu==1) call synchronize()
+              call OP2P_communication_step(pkernel%igpu, iproc,OP2P,iter)
+              if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu)
               if (iter%event == OP2P_EXIT) exit OP2P_exctx_loop
               call internal_calculation_exctx(iter%istep,sfac,pkernel,orbs%norb,orbs%occup,orbs%spinsgn,&
                    iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
@@ -848,13 +849,16 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
 
            !we need to get the result back from the card (and synchronize with it, finally)
            if(pkernel%igpu==1 .and. pkernel%GPU%stay_on_gpu==1) then
-              call get_gpu_data(1, energs%eexctX, pkernel%GPU%eexctX )
-              call synchronize()
-              call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
-              if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
+              !call get_gpu_data(1, energs%eexctX, pkernel%GPU%eexctX )
+              !call synchronize()
+              !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
+              !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
               !              pkernel%stay_on_gpu=0
+              call get_gpu_data_interface(pkernel%igpu, 1, energs%eexctX, pkernel%GPU%eexctX)
+              call synchronize_interface(pkernel%igpu)
+              call gpumemset_interface(pkernel%igpu, pkernel%GPU%eexctX,0,1)
            end if
-           call free_OP2P_data(OP2P)
+           call free_OP2P_data(pkernel%igpu, OP2P)
            if (nproc>1) call fmpi_allreduce(energs%eexctX,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
            !the exact exchange energy is half the Hartree energy (which already has another half)
            energs%eexctX=-xc_exctXfac(xc)*energs%eexctX

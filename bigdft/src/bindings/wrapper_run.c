@@ -153,11 +153,11 @@ BigDFT_Goutput* bigdft_goutput_new(guint nat)
  *
  * Returns: (transfer none):
  **/
-BigDFT_Goutput* bigdft_goutput_new_from_fortran(long fadd)
+BigDFT_Goutput* bigdft_goutput_new_from_fortran(long long fadd)
 {
   gpointer fobj;
 
-  fobj = fadd;
+  fobj = (gpointer*)(fadd);
   return bigdft_goutput_from_fortran((f90_state_properties*)fobj);
 }
 void FC_FUNC_(state_properties_to_python, STATE_PROPERTIES_TO_PYTHON)(long outs, const char *lbl, int *len)
@@ -175,9 +175,9 @@ void FC_FUNC_(state_properties_wrapper_detach, STATE_PROPERTIES_WRAPPER_DETACH)(
   BigDFT_Goutput *outs = BIGDFT_GOUTPUT(*obj);
   long self = 0;
 
-  claim = bigdft_get_count(G_OBJECT(outs)) - 1;
+  *claim = bigdft_get_count(G_OBJECT(outs)) - 1;
   /* Detach the wrapper from the Fortran object. */
-  if (!claim)
+  if (!(*claim))
     {
       FC_FUNC_(state_properties_set_c_obj, STATE_PROPERTIES_SET_C_OBJ)
         (F_TYPE(outs->data), &self);
@@ -415,13 +415,13 @@ BigDFT_Run* bigdft_run_new_from_dict(BigDFT_Dict *dict)
  *
  * Returns: (transfer none):
  **/
-BigDFT_Run* bigdft_run_new_from_fortran(long fadd)
+BigDFT_Run* bigdft_run_new_from_fortran(long long fadd)
 {
   gpointer fobj;
   gpointer cobj;
   BigDFT_Run *run;
 
-  fobj = fadd;
+  fobj = (gpointer*)(fadd);
   FC_FUNC_(run_objects_c_obj, RUN_OBJECTS_C_OBJ)(fobj, (long*)&cobj);
   if (cobj)
     {
@@ -459,9 +459,9 @@ void FC_FUNC_(run_objects_wrapper_detach, RUN_OBJECTS_WRAPPER_DETACH)(gpointer *
   BigDFT_Run *outs = BIGDFT_RUN(*obj);
   long self = 0;
 
-  claim = bigdft_get_count(G_OBJECT(outs)) - 1;
+  *claim = bigdft_get_count(G_OBJECT(outs)) - 1;
   /* Detach the wrapper from the Fortran object. */
-  if (!claim)
+  if (!(*claim))
     {
       FC_FUNC_(run_objects_set_c_obj, RUN_OBJECTS_SET_C_OBJ)
         (F_TYPE(outs->data), &self);
