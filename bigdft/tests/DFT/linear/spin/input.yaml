@@ -1,0 +1,8 @@
+dft:
+  hgrids: 0.5
+  ixc: PBE
+  nspin: 2
+  rmult: [5.0, 7.0]
+import: linear
+
+

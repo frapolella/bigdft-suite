@@ -488,7 +488,7 @@ contains
   end subroutine communicate_locreg_descriptors_basics
   
   subroutine communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
-       rootarr, llr_on_all_mpi, nlr_max, lr_par, comm)
+       rootarr, llr_on_all_mpi, nlr_max, lr_par, lr_ovr, comm)
     use dynamic_memory
     use wrapper_mpi
     use liborbs_errors
@@ -500,6 +500,7 @@ contains
     type(locreg_descriptors),dimension(nlr),intent(inout) :: llr
     integer,dimension(nlr),intent(in) :: rootarr
     integer,dimension(nlr_max, 0:nproc-1), intent(in) :: lr_par
+    integer,dimension(:), intent(in) :: lr_ovr
     integer, intent(in) :: llr_on_all_mpi
 
     ! Local variables
@@ -537,7 +538,7 @@ contains
     ! Determine which locregs process iproc should get.
     ncover = 0
     !$omp parallel default(none) &
-    !$omp shared(ncover, nlr, rootarr, covered, lr_par, glr, llr, iproc, llr_on_all_mpi, nlr_max) &
+    !$omp shared(ncover, nlr, rootarr, covered, lr_par, lr_ovr, glr, llr, iproc, llr_on_all_mpi, nlr_max) &
     !$omp private(ilr, jlr, isoverlap)
     !$omp do reduction(+: ncover)
     do ilr=1,nlr
@@ -546,6 +547,13 @@ contains
        do jlr = 1, nlr_max
           if (lr_par(jlr, iproc) < 1) exit
           call check_overlap_cubic_periodic(glr,llr(ilr),llr(lr_par(jlr, iproc)),isoverlap)
+          if (isoverlap) then
+             covered(ilr)=.true.
+             exit
+          end if
+       end do
+       do jlr = 1, size(lr_ovr)
+          call check_overlap_cubic_periodic(glr,llr(ilr),llr(lr_ovr(jlr)),isoverlap)
           if (isoverlap) then
              covered(ilr)=.true.
              exit
@@ -621,7 +629,6 @@ contains
     !do ilr=1,nlr
     do ii=1,ncover
        ilr = cover_id(ii)
-       root=rootarr(ilr)
        !if (covered(ilr,iproc)) then
        ncount=6*(llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f)
        maxrecvdim=maxrecvdim+ncount
@@ -657,7 +664,7 @@ contains
           ncount_par(root) = ncount_par(root) + ncount
           mask(:,ithread) = lr_par(:, root) > 0
           ist_source = 0
-          do while(any(mask))
+          do while(any(mask(:,ithread)))
              iiorb = minloc(lr_par(:, root), 1, mask(:, ithread))
              jlr=lr_par(iiorb, root)
              mask(iiorb, ithread) = .false.
@@ -1384,7 +1391,7 @@ contains
     end subroutine init_sized
 
     subroutine init_llr_from_spheres(iproc, nproc, glr, hx, hy, hz, nlr, llr, &
-         llr_on_all_mpi, calculateBounds, nlr_max, lr_par, comm)
+         llr_on_all_mpi, calculateBounds, nlr_max, lr_par, lr_ovr, comm)
       use at_domain, only: domain_geocode,domain_periodic_dims
       use liborbs_precisions
       use liborbs_profiling
@@ -1398,6 +1405,7 @@ contains
       integer, intent(in) :: llr_on_all_mpi
       logical, dimension(nlr), intent(in) :: calculateBounds
       integer, dimension(nlr_max, nproc), intent(in) :: lr_par
+      integer, dimension(:), intent(in) :: lr_ovr
       integer, intent(in) :: comm
 
       logical, dimension(3) :: peri
@@ -1457,7 +1465,7 @@ contains
          ! Communicate those parts of the locregs that all processes need.
          call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr, comm)
          call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
-              rootarr, llr_on_all_mpi, nlr_max, lr_par, comm)
+              rootarr, llr_on_all_mpi, nlr_max, lr_par, lr_ovr, comm)
          call f_timing(WFD_COMM_CAT(), 'OF')
       end if
 

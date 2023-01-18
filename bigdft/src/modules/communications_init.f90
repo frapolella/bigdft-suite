@@ -293,7 +293,6 @@ module communications_init
       integer, dimension(:,:), allocatable :: i3startend
       !real(kind=8) :: tt
       integer, dimension(2) :: ks, ke, nlen
-      logical :: communicate
       integer,dimension(:,:),pointer :: ise
       !$ integer :: omp_get_thread_num
 
@@ -312,12 +311,9 @@ module communications_init
       !@NEW ##################################
       isize_c = 0
       isize_f = 0
-      communicate = .false.
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals
-          ! If one is at least once beyind this cycle, the communication later on can be performed
-          communicate = .true.
           ilr = orbs%inwhichlocreg(iiorb)
           call lr_loc_weights(lzd%llr(ilr), lzd%glr, i3start, j3start, j3end, &
                weightloc_c, weightloc_f, isize_c, isize_f)
@@ -349,28 +345,26 @@ module communications_init
          call fmpi_win_fence(window_f,FMPI_WIN_OPEN)
       end if
 
-      if (communicate) then
-         i3startend = f_malloc0((/1.to.4,0.to.nproc-1/),id='i3startend')
-         i3startend(1,iproc) = i3start+1
-         i3startend(2,iproc) = i3end+1
-         i3startend(3,iproc) = i3s
-         i3startend(4,iproc) = i3s+n3p-1
-         if (nproc>1) then
-            call fmpi_allreduce(i3startend, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-         end if
-
-         call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
-              lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
-              lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
-              i3startend, weightloc_c, weightppp_c, window_c)
-
-         call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
-              lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
-              lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
-              i3startend, weightloc_f, weightppp_f, window_f)
-
-         call f_free(i3startend)
+      i3startend = f_malloc0((/1.to.4,0.to.nproc-1/),id='i3startend')
+      i3startend(1,iproc) = i3start+1
+      i3startend(2,iproc) = i3end+1
+      i3startend(3,iproc) = i3s
+      i3startend(4,iproc) = i3s+n3p-1
+      if (nproc > 1) then
+         call fmpi_allreduce(i3startend, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       end if
+
+      call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
+           lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
+           lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
+           i3startend, weightloc_c, weightppp_c, window_c)
+
+      call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
+           lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
+           lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
+           i3startend, weightloc_f, weightppp_f, window_f)
+
+      call f_free(i3startend)
 
       call f_release_routine()
 
