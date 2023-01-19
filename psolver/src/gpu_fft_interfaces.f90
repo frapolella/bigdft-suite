@@ -187,7 +187,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, switch_alg, geo, scal_p)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3) then !sycl gpu and cpu case
             call dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, switch_alg, geo, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')

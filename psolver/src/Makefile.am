@@ -130,8 +130,8 @@ conv_check_fft_LDADD = $(psolver_library) @LIB_ATLAB_LIBS@
 conv_check_fftw_SOURCES = conv_check_fftw.f90 fftw.cpp
 conv_check_fftw_LDADD = $(psolver_library) -lfftw3 -lfftw3_threads
 
-AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
-AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/
+AM_FCFLAGS = -I./ -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
+AM_CPPFLAGS = -I./ -I$(top_builddir) -I@CUDA_PATH@/include/
 AM_LDFLAGS = -L$(top_builddir)/src
 
 if BUILD_DYNAMIC_LIBS

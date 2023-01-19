@@ -203,7 +203,7 @@ void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     {
         *totalSize = Q->get_device().get_info<sycl::info::device::global_mem_size>();
         //*freeSize = Q->get_device().get_info<sycl::ext::intel::info::device::free_memory>();
-        *freeSize = *totalSize; //for now
+        *freeSize = *totalSize; //for now, note that this is not very safe
     }
     catch (sycl::exception& e)
     {
@@ -244,7 +244,7 @@ void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices)
         {
             auto P = sycl::platform(sycl::cpu_selector_v);
             *num_devices = P.get_devices(sycl::info::device_type::cpu).size();
-            if ((*num_devices) == 0) throw std::runtime_error("No GPU for DPC++ version available.");
+            if ((*num_devices) == 0) throw std::runtime_error("No CPU for DPC++ version available.");
         }
     }
     catch(const std::exception& e)
@@ -286,7 +286,7 @@ void dpcpp_setdevice(const int where, const int device)
         else
             throw std::invalid_argument("dpcpp_setdevice with invalid where called.");
 
-        std::cout << "Running on Device: " << Q->get_device().get_info<sycl::info::device::name>() << std::endl;
+        std::cout << "Running on Device: " << Q->get_device().get_info<sycl::info::device::name>() << ", device " << device << std::endl;
     }
     catch(...)
     {

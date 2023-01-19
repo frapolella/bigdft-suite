@@ -59,7 +59,7 @@ etsf_files = IOetsf_fake.f90
 etsf_dep   = IOetsf_fake.o
 endif
 
-AM_FCFLAGS = -I. -I$(srcdir) @LIB_FUTILE_CFLAGS@ @LIBETSFIO_INCLUDE@
+AM_FCFLAGS = -I./ -I$(srcdir) @LIB_FUTILE_CFLAGS@ @LIBETSFIO_INCLUDE@
 
 if HAVE_OPENBABEL
 openbabel_dynamic_sources = openbabel.cpp
@@ -71,7 +71,7 @@ else
 openbabel_static_sources = openbabel_fake.c
 endif
 
-AM_CFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIB_FUTILE_CFLAGS@
+AM_CFLAGS = -I./ -I$(srcdir) -I$(top_builddir)/includes @LIB_FUTILE_CFLAGS@
 AM_CXXFLAGS = @LIB_FUTILE_CFLAGS@ @LIB_OPENBABEL_CFLAGS@
 
 # Module files.

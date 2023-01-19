@@ -22,15 +22,15 @@ import os
 autogenargs = env_configuration()+mkl_configuration()
 
 # Specific configure arguments for each module
-#module_autogenargs['futile'] = mkl_configuration()+"FC='mpiifort -fc=ifx'  CC=icx CXX=icpx CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check' "
+#module_autogenargs['futile'] = env_configuration()+mkl_configuration()+"--enable-dynamic-libraries"
 
-#module_autogenargs['atlab'] = "FC='mpiifort -fc=ifx'  CC=icx CXX=icpx CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check'"
+#module_autogenargs['atlab'] = env_configuration()+mkl_configuration()+"--enable-dynamic-libraries"
 
 #module_autogenargs['libxc'] = "FC='mpiifort -fc=ifx' CC=icx --disable-shared"
 
 #module_autogenargs['chess'] = "FC='mpiifort -fc=ifx' CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check'"
 
-#module_autogenargs['psolver'] = env_configuration()+mkl_configuration()+"FCFLAGS='-O3 -fsycl -qmkl=parallel -qopenmp -nodefaultlibs' CXXFLAGS='-Wall -O3 -fsycl -qmkl=parallel -qopenmp -gline-tables-only -fdebug-info-for-profiling -nodefaultlibs' LIBS='-lstdc++ -lsycl -lgcc -lgcc_s'"
+module_autogenargs['psolver'] = env_configuration()+mkl_configuration()+"--enable-dynamic-libraries"
 
 #module_autogenargs['bigdft'] = mkl_configuration()+env_configuration()+"FC='mpiifort -fc=ifx' CC=icx CXX=icpx CFLAGS='-Wall -g -O2' CXXFLAGS='-g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check' --with-pyyaml-path=%(prefix)s/lib/python3.8/site-packages" % globals()
 

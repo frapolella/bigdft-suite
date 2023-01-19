@@ -48,7 +48,7 @@ bind_SOURCES = bind.cpp
 bind_LDADD = @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
 
 AM_CXXFLAGS = -I$(top_srcdir)/src @LIB_FUTILE_CFLAGS@
-AM_FCFLAGS = -I. -I$(top_builddir)/src @LIB_FUTILE_CFLAGS@ @LIBETSFIO_INCLUDE@
+AM_FCFLAGS = -I./ -I$(top_builddir)/src @LIB_FUTILE_CFLAGS@ @LIBETSFIO_INCLUDE@
 
 numerics_check.o: $(top_builddir)/src/libatlab-1.a
 

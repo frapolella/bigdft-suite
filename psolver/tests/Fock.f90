@@ -83,6 +83,11 @@ program Fock_Operator_Program
             call dict_set(dict_input//'setup'//'accel','CUDA')
         end if
         call dict_set(dict_input//'setup'//'use_gpu_direct',.true.)
+    else
+        if (useonemkl) then
+            call dict_set(dict_input//'setup'//'accel','ONEMKLCPU')
+            call dict_set(dict_input//'setup'//'use_gpu_direct',.true.)
+        end if
     end if
     !lower the verbosity for the kernel initialization
     call dict_set(dict_input //'setup'//'verbose', .false.)
@@ -227,6 +232,8 @@ program Fock_Operator_Program
             occup,spinsgn,&
             iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
             iter%phi_i,iter%phi_j,eexctX,rp_ij)
+
+            if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !syncrhonize added to have valid time in output and not just CPU time.
 
         if (iproc == 0) then
             !this part can be replaced by a progress bar

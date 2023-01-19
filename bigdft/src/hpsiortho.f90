@@ -820,7 +820,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            if (pkernel%igpu == 1 .and. igpu == 0 .and. iproc==0) then
              call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
            end if
-           call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,gpudirect,symmetric)
+           call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
 
            !initialization deactivates gpudirect if not enough memory (these parts should go via accessors in the PS_set_options somehow)
            if(gpudirect==1 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
