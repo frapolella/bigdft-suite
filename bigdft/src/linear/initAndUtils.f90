@@ -542,7 +542,7 @@ subroutine lzd_init_llr(iproc, nproc, input, astruct, rxyz, orbs, lzd)
 
   nullify(lzd%llr)
 
-  lzd%nlr=orbs%norb
+  lzd%nlr=orbs%norbu
 
   locregCenter = f_malloc((/ 3, orbs%norbu /),id='locregCenter')
 
