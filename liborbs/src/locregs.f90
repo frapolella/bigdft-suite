@@ -418,28 +418,8 @@ contains
 
   end subroutine locreg_full_decode
 
-  subroutine locregs_decode(src_arr,lr_size,nlr,llr,ipiv)
-    implicit none
-    integer, intent(in) :: lr_size,nlr
-    type(locreg_descriptors), dimension(nlr), intent(inout) :: llr
-    integer, dimension(lr_size,nlr), intent(in) :: src_arr
-    integer, dimension(nlr), optional  :: ipiv !<array expressing the order of the lrs in the src_arr.
-                                               !!When its values are put to zero the update is not performed
-    !local variables
-    integer :: ilr,iilr
-
-    do ilr=1,nlr
-       iilr=ilr
-       if (present(ipiv)) iilr=ipiv(ilr)
-       !only decode locregs which were not present already
-       if (iilr /= 0) call locreg_decode(src_arr(1,ilr),lr_size,llr(iilr))
-    end do
-
-  end subroutine locregs_decode
-
-
   !> Locreg communication
-  subroutine communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr, mpi_comm)
+  subroutine communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, calculateBounds, llr, mpi_comm)
     use wrapper_MPI
     implicit none
 
@@ -447,6 +427,7 @@ contains
     integer,intent(in) :: iproc, nproc, nlr
     integer,dimension(nlr),intent(in) :: rootarr
     type(locreg_descriptors), dimension(nlr), intent(inout) :: llr
+    logical, dimension(nlr), intent(in) :: calculateBounds
     integer, intent(in) :: mpi_comm
 
     ! Local variables
@@ -503,7 +484,7 @@ contains
     call f_free(encoded_send)
 
     !then decode
-    ipiv=f_malloc(nlr,id='ipiv')
+    ipiv=f_malloc0(nlr,id='ipiv')
     iilr=0
     do jproc=0,nproc-1
        do ilr=1,nlr
@@ -515,7 +496,13 @@ contains
           end if
        end do
     end do
-    call locregs_decode(encoded_recv,lr_size,nlr,llr,ipiv)
+    do ilr=1,nlr
+       !only decode locregs which were not present already
+       if (ipiv(ilr) /= 0) then
+          if (.not. calculateBounds(ipiv(ilr))) &
+               call locreg_decode(encoded_recv(1,ilr),lr_size,llr(ipiv(ilr)))
+       end if
+    end do
     call f_free(ipiv)
     call f_free(encoded_recv)
 
@@ -629,7 +616,7 @@ contains
     mask(:, 0) = lr_par(:, iproc) > 0
     ioffset=0
     !do iilr=1,nlr
-    do while (any(mask(:,0)))
+    do while (any(mask(:, 0)))
        !iiorb=orbs%isorb+iorb
        !ilr=orbs%inwhichlocreg(iiorb)
        iiorb = minloc(lr_par(:, iproc), 1, mask(:, 0))
@@ -1499,7 +1486,7 @@ contains
          call f_timing(WFD_COMM_CAT(), 'ON')
          call fmpi_allreduce(rootarr(1), nlr, FMPI_MIN, comm=comm)
          ! Communicate those parts of the locregs that all processes need.
-         call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr, comm)
+         call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, calculateBounds, llr, comm)
          call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
               rootarr, llr_on_all_mpi, nlr_max, lr_par, lr_ovr, comm)
          call f_timing(WFD_COMM_CAT(), 'OF')
