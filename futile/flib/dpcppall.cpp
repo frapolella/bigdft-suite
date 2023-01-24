@@ -14,7 +14,8 @@
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 ///    Last changed by Christoph Bauinger
 
-
+//only compile sycl code if the correct compiler is used, otherwise dummy functions are compiled below
+#if defined(SYCL_LANGUAGE_VERSION) && defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
@@ -251,9 +252,6 @@ void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices)
     {
         std::cerr << e.what() << '\n';
     }
-    
-    
-
 }
 
 
@@ -297,3 +295,36 @@ void dpcpp_setdevice(const int where, const int device)
     //std::cout << "Setting SYCL devive to ";
     //std::cout << Q->get_device().get_info<sycl::info::device::name>() << std::endl;
 }
+
+
+#else
+
+#include <stdexcept>
+
+//put all the functions as 'extern "C" here'
+extern "C"
+{
+void create_queue() {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void destroy_queue() {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_synchronize() {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_malloc(const int nelems, double ** __restrict__ d_data, 
+    int * const __restrict__ ierr) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_memset(double * const __restrict__ d_data, 
+    const int value, const int nelems, int * const __restrict__ ierr) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_free(double ** __restrict__ d_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data, 
+    double * const __restrict__ d_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data, 
+    double const * const __restrict__ send_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data, 
+    double const * const __restrict__ d_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
+    size_t* const __restrict__ totalSize) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_poisson_daxpy(const int size, const double alpha, 
+    double const* const __restrict__ d_x, const int facx, 
+    double * const __restrict__ d_y, const int facy, const int offset_y) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+void dpcpp_setdevice(const int where, const int device) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+}
+
+#endif 

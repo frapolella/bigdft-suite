@@ -32,12 +32,14 @@ module gpu_utils_interfaces
 
     !> generic function for 1d and 2d arrays. Fine since we only move the pointer through
     interface reset_gpu_data_interface
-        module procedure reset_gpu_data_interface_0d_v1, reset_gpu_data_interface_1d_v1, reset_gpu_data_interface_1d_v2, reset_gpu_data_interface_2d
+        module procedure reset_gpu_data_interface_0d_v1, reset_gpu_data_interface_1d_v1,&
+            reset_gpu_data_interface_1d_v2, reset_gpu_data_interface_2d
     end interface reset_gpu_data_interface
 
     !> generic function for 1d and 2d arrays. Fine since we only move the pointer through 
     interface get_gpu_data_interface
-        module procedure get_gpu_data_interface_0d_v1,get_gpu_data_interface_1d_v1, get_gpu_data_interface_1d_v2, get_gpu_data_interface_2d
+        module procedure get_gpu_data_interface_0d_v1,get_gpu_data_interface_1d_v1,&
+            get_gpu_data_interface_1d_v2, get_gpu_data_interface_2d
     end interface get_gpu_data_interface
 
     interface gpufree_interface

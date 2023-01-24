@@ -962,7 +962,8 @@ module overlap_point_to_point
                     OP2P%ndatac(igroup)=OP2P%ndatac(igroup)+&
                         OP2P%ndim*OP2P%nobj_par(source,igr)
                     if(OP2P%gpudirect/=1) then
-                        call axpy(OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr(1,1),1,&
+                        call axpy(OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,&
+                            OP2P%resw(igroup,OP2P%irecv_res)%ptr(1,1),1,&
                             phi%res(1+jshift),1)
                     else
                         !void CUBLAS_DAXPY (const int *n, const double *alpha, const devptr_t *devPtrx,
@@ -970,7 +971,8 @@ module overlap_point_to_point
                         !call poisson_cublas_daxpy(OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
                         !   !dpsiw(1,1,igroup,OP2P%irecv_res),1,&
                         !    phi%res_GPU,1,jshift)
-                        call poisson_daxpy_interface(igpu,OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
+                        call poisson_daxpy_interface(igpu,OP2P%ndim*OP2P%nobj_par(iproc,igr),&
+                            1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
                             phi%res_GPU,1,jshift)
                     end if
                 end if

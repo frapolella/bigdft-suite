@@ -13,6 +13,8 @@
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 ///    Last changed by Christoph Bauinger
 
+//only compile sycl code if the correct compiler is used
+#if defined(SYCL_LANGUAGE_VERSION) && defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
 #include <sycl/ext/intel/esimd.hpp>
@@ -59,7 +61,7 @@ extern "C"
 {
     void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
         size_t* const __restrict__ totalSize);
-    void dpcpp_fft_destroy(dpct::fft::fft_engine **plan);
+    void dpcpp_fft_destroy(void **plan);
     void dpcpp_pad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
         const int m1, const int m2, const int m3, const int md1, const int md2, const int md3);
     void dpcpp_unpad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
@@ -70,10 +72,6 @@ extern "C"
     void dpcpp_3d_psolver_general_plan(const int N[3],
         void ** plan, int * const __restrict__ switch_alg, 
         const int geo[3]);
-    void dpcpp_3d_psolver_general_cpu(const int N[3], dpct::fft::fft_engine **plan, 
-        Complex * const d_data, Complex * const d_data2, 
-        double const * const __restrict__ d_kernel, const int switch_alg,
-        const int geo[3], const double scal);
     void dpcpp_3d_psolver_general(const int N[3], void **plan, 
         Complex * const d_data, Complex * const d_data2, 
         double const * const __restrict__ d_kernel, const int switch_alg,
@@ -127,10 +125,11 @@ extern "C"
 
 ///Function equivalent to cufftdestroy
 ///Note, takes a single plan!
-void dpcpp_fft_destroy(dpct::fft::fft_engine **plan) 
+void dpcpp_fft_destroy(void **plan) 
 {
     //delete *plan;
     //*plan = nullptr; //set pointer to 0
+    std::cout << "WARNING: dpcpp_fft_destroy is not destroying plans correctly." << std::endl;
 }
 
 
@@ -306,51 +305,6 @@ void dpcpp_transpose_spread(Complex const * const __restrict__ idata, Complex * 
         odata[index_out] = sycl::double2(0., 0.);
     }
 }
-//Version where each item takes care of 4 elements. Assumes SLM size of 8x8 (which corresponds to tile_dim) and sg size of 32 for now
-//i.e. 4x8 elements are covered in one go. 
-// void dpcpp_transpose_spread(Complex const * const __restrict__ idata, Complex * const __restrict__ odata,
-//     const int width, const int height, const int bign_h, const sycl::nd_item<3>& item_ct1,
-//     const sycl::local_accessor<Complex, 2>& tile)
-// {
-
-//     const int xIndex = item_ct1.get_global_id(2);
-//     const int yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
-//     const int index_in = xIndex + (yIndex)*(width);
-//     if (xIndex < width && yIndex < height) 
-//     {
-//         tile[item_ct1.get_local_id(1)][item_ct1.get_local_id(2)] = idata[index_in];
-//         if (yIndex+item_ct1.get_local_range(1) < height) {
-//             tile[item_ct1.get_local_id(1)+item_ct1.get_local_range(1)][item_ct1.get_local_id(2)] = idata[index_in+item_ct1.get_local_range(1)*width];
-//         }
-//     }
-    
-
-//     const int xIndex1 = item_ct1.get_group(1) * item_ct1.get_local_range(2) + item_ct1.get_local_id(2);
-//     int yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1); 
-
-//     //item_ct1.barrier(sycl::access::fence_space::local_space); //no sync since same sg write in slm. They are synced.
-
-//     if (xIndex1 < height && yIndex1 < width) 
-//     {
-//         int index_out = xIndex1 + (yIndex1)*height;
-//         int div = index_out / bign_h; //rescaling to new height bign_h, giving position in width direction?
-//         int mod = index_out % bign_h; //position in height direction?
-//         index_out = div * (bign_h << 1) + mod; //= div * 2 * bign_h + mod   
-//         odata[index_out + bign_h] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
-//         odata[index_out] = sycl::double2(0., 0.);
-
-//         int yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1) + item_ct1.get_local_range(1); 
-//         if (yIndex1 < width)
-//         {
-//             index_out = xIndex1 + (yIndex1)*height;
-//             div = index_out / bign_h; //rescaling to new height bign_h, giving position in width direction?
-//             mod = index_out % bign_h; //position in height direction?
-//             index_out = div * (bign_h << 1) + mod; //= div * 2 * bign_h + mod   
-//             odata[index_out + bign_h] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1) + item_ct1.get_local_range(1)];
-//             odata[index_out] = sycl::double2(0., 0.);
-//         }
-//     }
-// }
 
 // transpose together with inverse spread operation
 void dpcpp_transpose_spread_i(Complex const * const __restrict__ idata, 
@@ -1297,7 +1251,6 @@ void dpcpp_reduce_kernel1(const int n, const int reduceOnly,
 {
     // perform first level of reduction,
     // reading from global memory, writing to shared memory
-    const unsigned int tid = item_ct1.get_local_id(2);
     unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
     const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
     double mySum = 0;
@@ -1342,7 +1295,6 @@ void dpcpp_reduce_kernel2(const int n, const int reduceOnly, unsigned int blockS
 {
     // perform first level of reduction,
     // reading from global memory, writing to shared memory
-    const unsigned int tid = item_ct1.get_local_id(2);
     unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
     const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
     double mySum = 0;
@@ -1389,7 +1341,6 @@ void dpcpp_reduce_kernel3(const int n, const int reduceOnly, unsigned int blockS
 {
     // perform first level of reduction,
     // reading from global memory, writing to shared memory
-    const unsigned int tid = item_ct1.get_local_id(2);
     unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
     const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
     double mySum = 0;
@@ -1430,7 +1381,6 @@ void dpcpp_reduce_kernel_finalize(const int n, const int reduceOnly, unsigned in
 {
     // perform first level of reduction,
     // reading from global memory, writing to shared memory
-    const unsigned int tid = item_ct1.get_local_id(2);
     unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
     const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
     double mySum = 0;
@@ -1470,7 +1420,6 @@ void dpcpp_reduce_kernel_finalize_sumpion(const int n, const int reduceOnly, uns
 {
     // perform first level of reduction,
     // reading from global memory, writing to shared memory
-    const unsigned int tid = item_ct1.get_local_id(2);
     unsigned int i = item_ct1.get_group(2) * blockSize * 2 + item_ct1.get_local_id(2);
     const unsigned int gridSize = blockSize * 2 * item_ct1.get_group_range(2);
     double mySum = 0;
@@ -1930,3 +1879,74 @@ void dpcpp_accumulate_eexctx(double const* const __restrict__ ehart_GPU,
         exit(1);
     }
 }
+
+
+#else
+
+#include <stdexcept>
+#include <complex>
+
+
+using Complex=std::complex<double>;
+
+// //put all the functions as 'extern "C" here'
+extern "C"
+{
+    void dpcpp_fft_destroy(void **plan) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_pad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
+        const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_unpad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
+        const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_estimate_memory_needs(const int iproc, 
+        const int N[3], const int geo[3], size_t* const plansSize, size_t* const maxPlanSize, 
+        size_t* const freeSize, size_t* const totalSize) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_3d_psolver_general_plan(const int N[3],
+        void ** plan, int * const __restrict__ switch_alg, 
+        const int geo[3]) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_3d_psolver_general(const int N[3], void **plan, 
+        Complex * const d_data, Complex * const d_data2, 
+        double const * const __restrict__ d_kernel, const int switch_alg,
+        const int geo[3], const double scal) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_3d_psolver_plangeneral(const int N[3], Complex * const d_data, 
+        Complex * const d_data2, double * const __restrict__ d_kernel, 
+        const int geo[3], const double scal) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_first_reduction_kernel(const int n1, const int n23, 
+        double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+        double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+        double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+        double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+        double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+        double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
+        double* const __restrict__ result) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_second_reduction_kernel(const int n1, const int n23, 
+        double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+        double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+        double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+        double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+        double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+        double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
+        double* const __restrict__ result) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_third_reduction_kernel(const int n1, const int n23, 
+        double* const __restrict__ p_GPU, double* const __restrict q_GPU, 
+        double* const __restrict__ r_GPU, double*const  __restrict__ x_GPU, 
+        double* const __restrict__ z_GPU, double const * const __restrict__ corr_GPU, 
+        double const * const __restrict__ oneoeps_GPU, double const * const __restrict__ alpha_GPU, 
+        double const * const __restrict__ beta_GPU, double const * const __restrict__ beta0_GPU, 
+        double const * const __restrict__ kappa_GPU, double* const __restrict__ d_odata, 
+        double* const __restrict__ result) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_finalize_reduction_kernel(const int sumpion, const int n1, const int n23, 
+        const int m1, const int m23, double* const __restrict__ zf_GPU, double* const __restrict__ rho_GPU, 
+        double* const __restrict__ pot_ion_GPU, double* const __restrict__ d_odata, 
+        double* const __restrict__ oncard_result, double* const __restrict__ result, 
+        const int retrieve) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_pre_computation(const int NX, const int NY, const int NZ, 
+        double* const rho_GPU, double const * const data1_GPU, const int shift1, 
+        double const * const data2_GPU, const int shift2, const double hfac) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_post_computation(const int NX, const int NY, const int NZ, 
+        double const * const rho_GPU, double* const data1_GPU, const int shift1, 
+        double const * const data2_GPU, const int shift2, const double hfac) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_accumulate_eexctx(double const* const __restrict__ ehart_GPU, 
+        double* const __restrict__ eexctX_GPU, const double hfac) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+}
+
+#endif

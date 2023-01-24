@@ -61,7 +61,7 @@ PSolver_examples_SOURCES = PSolver_examples.f90 functions.f90
 PSolver_examples_LDADD = $(psolver_library) @LIB_FUTILE_LIBS@ @LIB_ATLAB_LIBS@ @LINALG_LIBS@
 
 Fock_SOURCES = Fock.f90 functions.f90
-Fock_LDADD = $(psolver_library) @LIB_FUTILE_LIBS@ @LIB_ATLAB_LIBS@ @LINALG_LIBS@ -lmkl_sycl
+Fock_LDADD = $(psolver_library) @LIB_FUTILE_LIBS@ @LIB_ATLAB_LIBS@ @LINALG_LIBS@
 
 if BUILD_DYNAMIC_LIBS
 PS_Check_LDADD += @LIB_FUTILE_LIBS@

@@ -751,7 +751,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                         indt=i2+(j1-1)*kernel%grid%n2+(i3-1)*kernel%grid%nd1*kernel%grid%n2
                         if (geocode == 'P') then
                             p1=real(j1-1,dp)/real(kernel%grid%n1,dp)
-                            ker = pi*((p1/kernel%mesh%hgrids(1))**2+(p2/kernel%mesh%hgrids(3))**2+mu3)+kernel%mu**2/16.0_dp/datan(1.0_dp)
+                            ker = pi*((p1/kernel%mesh%hgrids(1))**2+(p2/kernel%mesh%hgrids(3))**2+mu3)+ &
+                                kernel%mu**2/16.0_dp/datan(1.0_dp)
                             pkernel2(indt)=kernel%kernel(ind)/ker
                         else
                             pkernel2(indt)=kernel%kernel(ind)
@@ -1150,11 +1151,15 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, initGPUfftPlan, gpuP
             ", minimum needed memory :"// trim(yaml_toa(nproc_node*(kernelSize+maxPlanSize))) )
         end if
     else if(freeGPUSize <nproc_node*(kernelSize+plansSize)) then
-        if(kernel_loc%mpi_env%iproc==0) call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
+        if(kernel_loc%mpi_env%iproc==0) then
+            call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
+        end if
         initGPUfftPlan=.false.
         gpuPCGRed = .false.
     else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(kernelSize+plansSize+PCGRedSize))) then
-        if(kernel_loc%mpi_env%iproc==0) call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
+        if(kernel_loc%mpi_env%iproc==0) then
+            call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
+        end if
         gpuPCGRed = .false.
     else
     !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
