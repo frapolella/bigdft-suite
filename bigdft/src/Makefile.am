@@ -140,6 +140,7 @@ low_level = \
 	init/denspotd.f90 \
 	init/inputguess.f90 \
 	init/gautowav.f90 \
+	init/deprecated.f90 \
 	pspconf.f90 \
 	init/sysprop.f90 \
 	init/wavefunctions.f90 \

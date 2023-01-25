@@ -4149,3 +4149,147 @@ subroutine fill_logrid_with_spheres(bit,rxyz0,rad,logrid)
   end do
 
 end subroutine fill_logrid_with_spheres
+
+subroutine paw_init(iproc, paw, at, rxyz, mesh_coarse, mesh, dpbox, nspinor, npsidim, norb, nkpts)
+  !use module_base
+  use module_precisions
+  use module_types, only: atoms_data, paw_objects, nullify_paw_objects
+  use module_dpbox, only: denspot_distribution
+  use module_bigdft_arrays
+  use m_paw_an, only: paw_an_init
+  use m_paw_ij, only: paw_ij_init
+  use m_pawcprj, only: pawcprj_alloc, pawcprj_getdim
+  use m_pawfgrtab, only: pawfgrtab_init
+  use abi_interfaces_add_libpaw, only: abi_initrhoij, abi_wvl_nhatgrid
+  use abi_interfaces_geometry, only: abi_metric
+  use at_domain, only: domain_geocode
+  use box, only: cell
+  implicit none
+  type(paw_objects), intent(out) :: paw
+  type(atoms_data), intent(in) :: at
+  real(gp), dimension(3, at%astruct%nat), intent(in) :: rxyz
+  type(cell), intent(in) :: mesh, mesh_coarse
+  type(denspot_distribution), intent(in) :: dpbox
+  integer, intent(in) :: iproc, nspinor, npsidim, norb, nkpts
+
+  integer, parameter :: pawxcdev = 1, pawspnorb = 0, nspinor_ = 1, cplex = 1
+  integer :: i
+  integer, dimension(:), allocatable :: nlmn, nattyp, l_size_atm, lexexch, lpawu, atindx1
+  real(gp), dimension(:,:), allocatable :: spinat
+  integer, parameter :: optcut = 0, optgr0 = 1, optgr1 = 0, optgr2 = 0, optrad = 0
+
+  call nullify_paw_objects(paw)
+  if (.not. associated(at%pawtab)) return
+
+  paw%usepaw = .true.
+  paw%ntypes = at%astruct%ntypes
+  paw%natom  = at%astruct%nat
+  paw%lmnmax = maxval(at%pawtab(:)%lmn_size)
+
+  allocate(paw%paw_an(at%astruct%nat))
+  call paw_an_init(paw%paw_an, at%astruct%nat, at%astruct%ntypes, 0, dpbox%nrhodim, 1, pawxcdev, &
+       & at%astruct%iatype, at%pawang, at%pawtab, &
+       & has_vxc=1, has_vxc_ex=1, has_vhartree=1) !, &
+  !&   mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab)
+
+  allocate(paw%paw_ij(at%astruct%nat))
+  call paw_ij_init(paw%paw_ij,cplex,nspinor_,dpbox%nrhodim,dpbox%nrhodim,&
+       &   0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,at%pawtab,&
+       &   has_dij=1,has_dijhartree=1,has_dijso=0,has_dijhat=0,&
+       &   has_pawu_occ=1,has_exexch_pot=1) !,&
+  !&   mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab)
+
+  allocate(paw%cprj(at%astruct%nat, norb * nkpts * nspinor_))
+  nlmn = f_malloc(at%astruct%nat, id = "nlmn")
+  nattyp = f_malloc0(at%astruct%ntypes, id = "nattyp")
+  do i = 1, at%astruct%nat
+     nattyp(at%astruct%iatype(i)) = nattyp(at%astruct%iatype(i)) + 1
+  end do
+  call pawcprj_getdim(nlmn, at%astruct%nat, nattyp, at%astruct%ntypes, &
+       & at%astruct%iatype, at%pawtab, 'O')
+  call pawcprj_alloc(paw%cprj, 0, nlmn)
+  call f_free(nlmn)
+
+  allocate(paw%fgrtab(at%astruct%nat))
+  l_size_atm = f_malloc(at%astruct%nat, id = "l_size_atm")
+  do i = 1, at%astruct%nat
+     l_size_atm(i) = at%pawtab(at%astruct%iatype(i))%lcut_size
+  end do
+  call pawfgrtab_init(paw%fgrtab, cplex, l_size_atm, dpbox%nrhodim, at%astruct%iatype) !,&
+  !&     mpi_atmtab=mpi_enreg%my_atmtab,mpi_comm_atom=mpi_enreg%comm_atom)
+  call f_free(l_size_atm)
+  atindx1 = f_malloc(at%astruct%nat, id = "atindx1")
+  do i = 1, at%astruct%nat
+     atindx1(i) = i
+  end do
+  !ucvol = product(denspot%dpbox%mesh%ndims) * product(denspot%dpbox%mesh%hgrids)
+  call abi_wvl_nhatgrid(atindx1, domain_geocode(at%astruct%dom), dpbox%mesh%hgrids, dpbox%i3s + dpbox%i3xcsh, &
+       & size(at%pawtab), at%astruct%nat, nattyp, at%astruct%ntypes, &
+       & mesh_coarse%ndims(1)-1, mesh%ndims(1), mesh_coarse%ndims(2)-1, &
+       & mesh%ndims(2), mesh_coarse%ndims(3)-1, dpbox%n3pi, &
+       & optcut, optgr0, optgr1, optgr2, optrad, &
+       & paw%fgrtab, at%pawtab, 0, rxyz) !,&
+  !&         mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab,&
+  !&         mpi_comm_fft=spaceComm_fft,distribfft=mpi_enreg%distribfft)
+  call f_free(atindx1)
+  call f_free(nattyp)
+
+  allocate(paw%pawrhoij(at%astruct%nat))
+  spinat = f_malloc0((/3, at%astruct%nat/), id = "spinat")
+
+  lexexch = f_malloc(at%astruct%ntypes, id = "lexexch")
+  lexexch = -1
+  lpawu = f_malloc(at%astruct%ntypes, id = "lpawu")
+  lpawu = -1
+  call abi_initrhoij(cplex, lexexch, lpawu, &
+       & at%astruct%nat, at%astruct%nat, dpbox%nrhodim, nspinor_, dpbox%nrhodim, &
+       & at%astruct%ntypes, paw%pawrhoij, pawspnorb, at%pawtab, spinat, at%astruct%iatype) !,&
+  !&   mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab)
+  call f_free(lpawu)
+  call f_free(lexexch)
+  call f_free(spinat)
+
+  paw%spsi = f_malloc_ptr(npsidim,id='paw%spsi')
+end subroutine paw_init
+
+subroutine system_signaling(iproc, signaling, gmainloop, KSwfn, tmb, energs, denspot, optloop, &
+     & ntypes, radii_cf, crmult, frmult)
+  use module_precisions
+  use f_precisions, only: UNINITIALIZED
+  use module_types
+  implicit none
+  integer, intent(in) :: iproc, ntypes
+  logical, intent(in) :: signaling
+  double precision, intent(in) :: gmainloop
+  type(DFT_wavefunction), intent(inout) :: KSwfn, tmb
+  type(DFT_local_fields), intent(inout) :: denspot
+  type(DFT_optimization_loop), intent(inout) :: optloop
+  type(energy_terms), intent(inout) :: energs
+  real(gp), dimension(ntypes,3), intent(in) :: radii_cf
+  real(gp), intent(in) :: crmult, frmult
+
+  if (signaling) then
+     ! Only iproc 0 has the C wrappers.
+     if (iproc == 0) then
+        call wf_new_wrapper(KSwfn%c_obj, KSwfn, 0)
+        call wf_copy_from_fortran(KSwfn%c_obj, radii_cf, crmult, frmult)
+        call wf_new_wrapper(tmb%c_obj, tmb, 1)
+        call wf_copy_from_fortran(tmb%c_obj, radii_cf, crmult, frmult)
+        call bigdft_signals_add_wf(gmainloop, KSwfn%c_obj, tmb%c_obj)
+        !call energs_new_wrapper(energs%c_obj, energs)
+        call bigdft_signals_add_energs(gmainloop, energs%c_obj)
+        call localfields_new_wrapper(denspot%c_obj, denspot)
+        call bigdft_signals_add_denspot(gmainloop, denspot%c_obj)
+        call optloop_new_wrapper(optLoop%c_obj, optLoop)
+        call bigdft_signals_add_optloop(gmainloop, optLoop%c_obj)
+     else
+        KSwfn%c_obj   = UNINITIALIZED(KSwfn%c_obj)
+        tmb%c_obj     = UNINITIALIZED(tmb%c_obj)
+        denspot%c_obj = UNINITIALIZED(denspot%c_obj)
+        optloop%c_obj = UNINITIALIZED(optloop%c_obj)
+     end if
+  else
+     KSwfn%c_obj  = 0
+     tmb%c_obj    = 0
+  end if
+END SUBROUTINE system_signaling
