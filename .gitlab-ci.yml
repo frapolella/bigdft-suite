@@ -244,7 +244,7 @@ bigdft-linear-extended:
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
-    - CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse O2spin"
+    - CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse O2spin Locreg"
   retry: 1
 
 pybigdft-examples:
