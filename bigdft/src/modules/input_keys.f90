@@ -3645,5 +3645,140 @@ contains
        end if
     end if
   end subroutine user_dict_from_files
+  
+  !> Calculate the number of electrons and check the polarisation (mpol)
+  subroutine read_n_orbitals(iproc, qelec_up, qelec_down, norbe, &
+       & atoms, qcharge, nspin, mpol, norbsempty)
+    use module_atoms, only: atoms_data
+    use ao_inguess, only: charge_and_spol
+    use module_precisions
+    use module_bigdft_errors
+    use module_bigdft_output
+    use module_bigdft_profiling
+    !use ao_inguess, only : count_atomic_shells
+    implicit none
+    !Arguments
+    type(atoms_data), intent(in) :: atoms
+    integer, intent(out) :: norbe
+    real(gp), intent(out) :: qelec_up, qelec_down
+    real(gp), intent(in) :: qcharge
+    integer, intent(in) :: nspin, mpol, norbsempty, iproc
+    !Local variables
+    logical :: int_charge
+    integer :: nel, nel_up,nel_dwn,nchg,iat, ityp, ispinsum, ichgsum, ichg, ispol,iabspol!, nspinor
+    real(gp) :: qelec
+
+    call f_routine(id='read_n_orbitals')
+
+    !calculate number of electrons and orbitals
+    ! Number of electrons and number of semicore atoms
+    qelec=0
+    do iat=1,atoms%astruct%nat
+       ityp=atoms%astruct%iatype(iat)
+       qelec=qelec+real(atoms%nelpsp(ityp),gp)
+    enddo
+    qelec=qelec-qcharge
+    !roundoff of the charge
+    nel=nint(qelec)
+    if (qelec - real(nel,gp) > 1.e-12_gp) nel=nel+1
+    nchg=nint(-qcharge)
+    if (-qcharge - real(nchg,gp) > 1.e-12_gp) nchg=nchg+1
+    nchg=-nchg
+
+    int_charge = real(nint(qelec),gp) == qelec
+
+    if(qelec < 0.0_gp ) then
+       call f_err_throw('Number of electrons is negative:' // trim(yaml_toa(qelec)) // &
+            & '. FIX: decrease value of qcharge.', err_id=BIGDFT_INPUT_VARIABLES_ERROR)
+    end if
+
+    ! Determine the number of orbitals versus nspin
+    if (nspin==1) then
+       qelec_up=qelec
+       qelec_down=0.0_gp
+
+    else if(nspin==4) then
+       qelec_up=qelec
+       qelec_down=0.0_gp
+
+    else if(nspin==2) then
+       !TD!    if (mod(nel+mpol,2) /=0 .and. int_charge) &
+       !TD!       r&  call f_err_throw('Spin-Polarized calculation (nspin=' // trim(yaml_toa(nspin)) // &
+       !TD!           & '). The mpol polarization should have the same parity of the (rounded) number of electrons. ' // &
+       !TD!           & '(mpol='+trim(yaml_toa(mpol)) // 'and qelec='+qelec+')', &
+       !TD!           & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
+
+       if (abs(mpol) > nel) call f_err_throw('Spin-Polarized calculation (nspin=' // trim(yaml_toa(nspin)) // &
+            & '). The mpol polarization should be less than the number of electrons' // &
+            & '(mpol='+trim(yaml_toa(mpol)) // 'and nel='//trim(yaml_toa(nel))//')', &
+            & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
+
+       !Put the charge according to the polarization.
+       !TD!    !non-integer part always goes to the upper spin shell
+       !TD!    nelec_up=min((nelec+mpol)/2,nelec) !this is the integer part (rounded)
+       !TD!    nel_up=min((nel+mpol)/2,nel)
+       !TD!    nel_dwn=nel-nel_up
+       !TD!    qelec_down=real(nel_dwn,gp)
+       !TD!    !then the elec_up part is redefined with the actual charge
+       !TD!    qelec_up=qelec-qelec_down
+
+       qelec_up=(qelec+real(mpol,gp))/2.0
+       qelec_down=qelec-qelec_up
+
+       !test if the spin is compatible with the input guess polarizations
+       ispinsum=0
+       ichgsum=0
+       iabspol=0
+       do iat=1,atoms%astruct%nat
+          call charge_and_spol(atoms%astruct%input_polarization(iat),ichg,ispol)
+          ispinsum=ispinsum+ispol
+          ichgsum=ichgsum+ichg
+          iabspol=iabspol+abs(ispol)
+       end do
+
+       !TD!    if (ispinsum /= nel_up-nel_dwn .and. int_charge) then
+       !TD!       call f_err_throw('Total polarization for the input guess (found' // &
+       !TD!            trim(yaml_toa(ispinsum)) // &
+       !TD!            ') must be equal to rounded nel_up-nel_dwn ' // &
+       !TD!            '(nelec=' // trim(yaml_toa(qelec)) // ', mpol=' // trim(yaml_toa(mpol)) // &
+       !TD!            ', nel_up-nel_dwn=' // trim((yaml_toa(nel_up-nel_dwn))) // &
+       !TD!            ', nel_up=' // trim((yaml_toa(nel_up))) // &
+       !TD!            ', nel_dwn=' // trim((yaml_toa(nel_dwn))) // &
+       !TD!            '). By default, each atom has an input guess polarization (IGSpin) equal to 0. ' // &
+       !TD!            'Use the keyword "IGSpin" or add a spin component for the input guess per atom.', &
+       !TD!            err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+       !TD!    end if
+       !TD!
+       !TD!    if (ichgsum /= nchg .and. ichgsum /= 0) then
+       !TD!       call f_err_throw('Total input charge (found ' // trim(yaml_toa(ichgsum)) // &
+       !TD!            & ') cannot be different than rounded charge. With charge =' // trim(yaml_toa(qcharge)) // &
+       !TD!            & ' and input charge=' // trim(yaml_toa(ichgsum)), &
+       !TD!            & err_name='BIGDFT_INPUT_VARIABLES_ERROR')
+       !TD!    end if
+
+       !now warn if there is no input guess spin polarisation
+!!$     ispinsum=0
+!!$     do iat=1,atoms%astruct%nat
+!!$        call charge_and_spol(atoms%astruct%input_polarization(iat),ichg,ispol)
+!!$        ispinsum=ispinsum+abs(ispol)
+!!$     end do
+!!$     if (ispinsum == 0) then
+       !TD!    if (iabspol == 0 .and. iproc==0 .and. norbsempty == 0) &
+       !TD!         call yaml_warning('Found no input polarisation, add it for a correct input guess')
+
+    else
+       call f_err_throw('The value of nspin ('//trim(yaml_toa(nspin))//' is not correct', &
+            err_id=BIGDFT_RUNTIME_ERROR)
+    end if
+
+    norbe = 0
+    do iat=1,atoms%astruct%nat
+       norbe=norbe+atoms%aoig(iat)%nao
+    end do
+    if (norbe == 0) norbe = nel !elec_up + nelec_down ! electron gas case
+
+    call f_release_routine()
+
+  end subroutine read_n_orbitals
 
 end module module_input_keys

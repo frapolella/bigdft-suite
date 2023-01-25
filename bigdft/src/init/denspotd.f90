@@ -582,3 +582,338 @@ subroutine start_end_comps(nproc,jproc,ndist,is,ie)
   ie=is+ndist(jproc)-1
 
 END SUBROUTINE start_end_comps
+
+!> Check for the need of a core density and fill the rhocore array which
+!! should be passed at the rhocore pointer
+subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
+  use module_precisions
+  use module_types
+  use module_dpbox, only: denspot_distribution
+  use public_enums, only: PSPCODE_PAW
+  use m_pawrad,  only : pawrad_type, pawrad_init, pawrad_free
+  use yaml_output
+  use module_bigdft_mpi
+  use module_bigdft_arrays
+  use f_precisions, only: UNINITIALIZED
+  use numerics, only: pi_param => pi
+  implicit none
+  type(atoms_data), intent(in) :: at
+  type(denspot_distribution), intent(in) :: dpbox
+  real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
+  real(wp), dimension(:,:,:,:), pointer :: rhocore
+  !local variables
+  character(len=*), parameter :: subname='calculate_rhocore'
+  integer :: ityp,iat,j3,i1,i2,ncmax,i !,ierr,ind
+  real(wp) :: tt
+  real(gp) :: rx,ry,rz,rloc,cutoff,chgat
+  real(gp), dimension(:), allocatable :: chg_at
+  logical :: donlcc
+  type(pawrad_type)::core_mesh
+  !allocatable arrays
+  integer,allocatable :: ifftsph(:)
+  real(gp),allocatable:: rr(:), raux(:), rcart(:,:)
+
+  !check for the need of a nonlinear core correction
+  donlcc=.false.
+  chk_nlcc: do ityp=1,at%astruct%ntypes
+     if (at%nlcc_ngv(ityp) /= UNINITIALIZED(1) .or. &
+          & at%nlcc_ngc(ityp) /= UNINITIALIZED(1) .or. &
+          & at%npspcode(ityp) == PSPCODE_PAW) then
+        donlcc = .true.
+        exit
+     end if
+  end do chk_nlcc
+
+  if (.not. donlcc) then
+     !No NLCC needed, nullify the pointer
+     nullify(rhocore)
+     return
+  end if
+
+  !allocate pointer rhocore
+     chg_at=f_malloc0(at%astruct%ntypes,id='chg_at')
+  rhocore = f_malloc0_ptr((/ dpbox%mesh%ndims(1) , dpbox%mesh%ndims(2) ,max(dpbox%n3d,1) , 10 /), id = 'rhocore')
+  !perform the loop on any of the atoms which have this feature
+  do ityp = 1, at%astruct%ntypes
+     if (at%npspcode(ityp) == PSPCODE_PAW) then
+        !  Create mesh_core object
+        !  since core_mesh_size can be bigger than pawrad%mesh_size,
+        call pawrad_init(core_mesh, mesh_size = at%pawtab(ityp)%core_mesh_size, &
+             & mesh_type = at%pawrad(ityp)%mesh_type, &
+             & rstep = at%pawrad(ityp)%rstep, &
+             & lstep = at%pawrad(ityp)%lstep)
+
+        !  Set radius size:
+        do i = 1, size(at%pawtab(ityp)%tcoredens, 1) - 1
+           if (core_mesh%rad(i) > at%pawtab(ityp)%rpaw .and. &
+                & at%pawtab(ityp)%tcoredens(i, 1) < 1e-10) exit
+        end do
+        rloc = core_mesh%rad(i)
+        cutoff = rloc * 1.1d0
+
+        !  allocate arrays
+        if (dpbox%n3p > 0) then
+           ! ncmax=1+int(1.1_dp*nfft*four_pi/(three*ucvol)*rshp**3)
+           ! ncmax=1+int(1.1d0*((rshp/dpbox%hgrids(1))*(rshp/dpbox%hgrids(2))*pi_param))
+           ! Calculation is done per z plane.
+           ncmax = 1 + int(4._gp * pi_param * rloc ** 2 / dpbox%mesh%hgrids(1) / dpbox%mesh%hgrids(2))
+        else
+           ncmax = 1
+        end if
+        ifftsph = f_malloc(ncmax, id = "ifftsph_tmp")
+        rr = f_malloc(ncmax, id = "rr")
+        raux = f_malloc(ncmax, id = "raux")
+        rcart = f_malloc((/ 3, ncmax /), id = "rcart")
+     else
+        rloc = at%psppar(0,0,ityp)
+        cutoff = 10.d0 * rloc
+     end if
+
+     do iat = 1, at%astruct%nat
+        if (at%astruct%iatype(iat) /= ityp) cycle
+
+        rx=rxyz(1,iat)
+        ry=rxyz(2,iat)
+        rz=rxyz(3,iat)
+
+        if (at%npspcode(ityp) == PSPCODE_PAW) then
+           call mkcore_paw_iat(bigdft_mpi%iproc,at,ityp,rx,ry,rz,cutoff,&
+                & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
+                & dpbox%mesh%ndims(1), dpbox%mesh%ndims(2),dpbox%mesh%ndims(3), &
+                & dpbox%i3s,dpbox%n3d,core_mesh, rhocore, ncmax, ifftsph, &
+                & rr, rcart, raux)
+        else
+           call calc_rhocore_iat(dpbox,bigdft_mpi%iproc,at,ityp,rx,ry,rz,cutoff,&
+                & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
+                & dpbox%mesh%ndims(1), dpbox%mesh%ndims(2),dpbox%mesh%ndims(3), &
+                & dpbox%i3s,dpbox%n3d,chgat,rhocore)
+           chg_at(ityp)=chg_at(ityp)+chgat
+        end if
+     end do
+     !  Deallocate
+     if (at%npspcode(ityp) == PSPCODE_PAW) then
+        call pawrad_free(core_mesh)
+        call f_free(ifftsph)
+        call f_free(rr)
+        call f_free(raux)
+        call f_free(rcart)
+     end if
+  end do
+
+  !calculate total core charge in the grid
+  !In general this should be really bad
+
+!!$     do j3=1,n3d
+!!$        tt=0.0_wp
+!!$        do i2=1,d%n2i
+!!$           do i1=1,d%n1i
+!!$              !ind=i1+(i2-1)*d%n1i+(j3+i3xcsh-1)*d%n1i*d%n2i
+!!$              tt=tt+rhocore(i1,i2,j3,1)
+!!$           enddo
+!!$        enddo
+!!$        write(17+iproc,*)j3+i3s-1,tt
+!!$     enddo
+!!$call MPI_BARRIER(bigdft_mpi%mpi_comm,ierr)
+!!$stop
+  tt=0.0_wp
+  do j3=1,dpbox%n3p
+     do i2=1,dpbox%mesh%ndims(2)
+        do i1=1,dpbox%mesh%ndims(1)
+           !ind=i1+(i2-1)*d%n1i+(j3+i3xcsh-1)*d%n1i*d%n2i
+           tt=tt+rhocore(i1,i2,j3+dpbox%i3xcsh,1)
+        enddo
+     enddo
+  enddo
+
+  if (bigdft_mpi%nproc > 1) call fmpi_allreduce(tt,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+  tt=tt*dpbox%mesh%volume_element
+  if (bigdft_mpi%iproc == 0) then
+     call yaml_mapping_open('Analytic core charges for atom species')
+     do ityp=1,at%astruct%ntypes
+        if (chg_at(ityp) /= 0.0_gp) &
+             call yaml_map(trim(at%astruct%atomnames(ityp)),chg_at(ityp),fmt='(f15.7)')
+     end do
+     call yaml_mapping_close()
+     call yaml_map('Total core charge',sum(chg_at),fmt='(f15.7)')
+     call yaml_map('Total core charge on the grid', tt,fmt='(f15.7)', advance = "no")
+     call yaml_comment('To be compared with analytic one')
+  end if
+  call f_free(chg_at)
+
+END SUBROUTINE calculate_rhocore
+
+subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
+  use module_types
+  use module_xc
+  use Poisson_Solver, except_dp => dp, except_gp => gp
+  use dictionaries
+  implicit none
+  logical, intent(in) :: verb
+  integer, intent(in) :: iproc, nproc
+  character, intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
+  type(input_variables), intent(in) :: in
+  type(DFT_local_fields), intent(inout) :: denspot
+
+  integer, parameter :: ndegree_ip = 16
+
+! deactivate GPU in all cases for this kernel
+  if (pkernel_seq_is_needed(in,denspot)) &
+       call set(in%PS_dict//'setup'//'accel','No')
+  denspot%pkernel=pkernel_init(iproc,nproc,in%PS_dict,&
+       !geocode,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids,&
+       denspot%dpbox%mesh%dom,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids,&
+       mpi_env=denspot%dpbox%mpi_env)
+
+  !create the sequential kernel if the exctX parallelisation scheme requires it
+!  if ((xc_exctXfac(denspot%xc) /= 0.0_gp .or. in%SIC%alpha /= 0.0_gp))then
+  if (pkernel_seq_is_needed(in,denspot)) then
+!       .and. denspot%dpbox%mpi_env%nproc > 1) then
+     !the communicator of this kernel is bigdft_mpi%mpi_comm
+     !this might pose problems when using SIC or exact exchange with taskgroups
+     denspot%pkernelseq=pkernel_init(0,1,in%PS_dict_seq,&
+          !geocode,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
+          denspot%dpbox%mesh%dom,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
+  else
+     denspot%pkernelseq = denspot%pkernel
+  end if
+
+END SUBROUTINE system_initKernels
+
+subroutine system_createKernels(in,denspot, verb)
+  use module_types
+  use Poisson_Solver, except_dp => dp, except_gp => gp
+  implicit none
+  logical, intent(in) :: verb
+  type(input_variables), intent(in) :: in
+  type(DFT_local_fields), intent(inout) :: denspot
+  call pkernel_set(denspot%pkernel,verbose=verb)
+      !create the sequential kernel if pkernelseq is not pkernel
+  if (pkernel_seq_is_needed(in,denspot)) then !.not. associated(denspot%pkernelseq%kernel,target=denspot%pkernel%kernel)) then
+     call pkernel_set(denspot%pkernelseq,verbose=.false.)
+  else !reassociate it after initialization
+     denspot%pkernelseq = denspot%pkernel
+  end if
+
+
+END SUBROUTINE system_createKernels
+
+!> calculate the dielectric function for the cavitBy
+subroutine epsilon_cavity(atoms,rxyz,pkernel)
+  use module_bigdft_arrays
+  use Poisson_Solver
+  use module_atoms
+  use ao_inguess, only: atomic_info
+  use yaml_output
+  use numerics, only : Bohr_Ang
+  use module_bigdft_mpi
+  use f_precisions, only: UNINITIALIZED
+  use f_enums, f_str => toa
+  use yaml_output
+  use module_bigdft_errors
+  use box
+  use bounds, only: locreg_mesh_origin
+  use module_bigdft_arrays
+  implicit none
+  type(atoms_data), intent(in) :: atoms
+  real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
+  type(coulomb_operator), intent(inout) :: pkernel
+  !local variables
+  real(gp), parameter :: fact_Pau=1.36d0 ! Multiplying factor to enlarge the rigid cavity, Pauling radii.
+  real(gp), parameter :: fact_Bondi=1.32d0 ! Multiplying factor to enlarge the rigid cavity, Bondi radii.
+  real(gp), parameter :: fact_UFF=1.12d0 ! Multiplying factor to enlarge the rigid cavity, UFF radii.
+  integer :: i,iat
+  integer :: i1,i2,i3,unt,i3s,i23
+  real(gp) :: IntSur,IntVol,noeleene,Cavene,Repene,Disene,IntSurt,IntVolt,diffSur,diffVol
+  real(gp) :: radii_Pau,radii_Bondi,radii_UFF,fact,rcav
+  type(atoms_iterator) :: it
+  real(gp), dimension(:), allocatable :: radii
+  real(gp), dimension(:,:), allocatable :: rxyz_shifted
+  !type(cell) :: mesh
+  real(dp), dimension(3) :: origin
+  integer, parameter :: radii_cav = 3 ! 1 for Pauling, 2 for Bondi, 3 for UFF.
+  character(2) :: atname
+
+  !set the vdW radii for the cavity definition
+  !iterate above atoms
+
+  radii=f_malloc(atoms%astruct%nat,id='radii')
+  !radii_nofact=f_malloc(atoms%astruct%nat,id='radii_nofact')
+
+  it=atoms_iter(atoms%astruct)
+  !python metod
+  if (bigdft_mpi%iproc==0) call yaml_mapping_open('Covalent radii',flow=.true.)
+  do while(atoms_iter_next(it))
+     !only amu is extracted here
+     call atomic_info(atoms%nzatom(it%ityp),atoms%nelpsp(it%ityp),&
+          rcov=radii(it%iat))
+     call astruct_at_from_dict(it%attrs,cavity_radius=rcav)
+     if (rcav==UNINITIALIZED(rcav)) then
+        radii(it%iat)=pkernel_get_radius(pkernel,it%name)
+     else
+        radii(it%iat)=rcav
+     end if
+     if (bigdft_mpi%iproc==0) call yaml_map(it%name,radii(it%iat))
+  end do
+  if (bigdft_mpi%iproc==0) call yaml_mapping_close()
+
+!  if (bigdft_mpi%iproc==0) call yaml_map('Covalent radii',radii)
+
+  fact=pkernel%cavity%fact_rigid
+  it=atoms_iter(atoms%astruct)
+  do while(atoms_iter_next(it))
+     radii(it%iat)=fact*radii(it%iat)/Bohr_Ang
+  end do
+
+  !here the pkernel_set_epsilon routine should been modified to accept
+  !already the radii and the atoms
+
+  !mesh=cell_new(atoms%astruct%geocode,pkernel%mesh%ndims,pkernel%mesh%hgrids)
+  origin=locreg_mesh_origin(pkernel%mesh)
+  rxyz_shifted=f_malloc([3,atoms%astruct%nat],id='rxyz_shifted')
+  do iat=1,atoms%astruct%nat
+     rxyz_shifted(:,iat)=rxyz(:,iat)+origin
+  end do
+  call pkernel_set_epsilon(pkernel,nat=atoms%astruct%nat,rxyz=rxyz_shifted,radii=radii)
+  call f_free(rxyz_shifted)
+  call f_free(radii)
+end subroutine epsilon_cavity
+
+!> Calculate the inner cavity for a sccs run to avoit discontinuity in epsilon
+!! due to near-zero edens near atoms
+subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
+  use module_bigdft_arrays
+  use Poisson_Solver
+  use module_atoms
+  use ao_inguess, only: atomic_info
+  !use yaml_output
+  use numerics, only : Bohr_Ang
+  use module_bigdft_mpi
+  use f_enums, f_str => toa
+  use yaml_output
+  use module_bigdft_errors
+  use PStypes, only: epsilon_inner_cavity
+  use box
+  use bounds, only: locreg_mesh_origin
+  implicit none
+  type(atoms_data), intent(in) :: atoms
+  real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
+  type(coulomb_operator), intent(inout) :: pkernel
+
+  !local variables
+  integer :: i,n1,n23,i3s
+  real(gp) :: delta
+  !type(atoms_iterator) :: it
+  real(gp), dimension(:), allocatable :: radii
+  real(gp), dimension(:,:,:), allocatable :: eps
+
+  radii=f_malloc(atoms%astruct%nat,id='radii')
+
+  delta=2.0*maxval(pkernel%mesh%hgrids)
+  do i=1,atoms%astruct%nat
+   radii(i) = 0.5d0/Bohr_Ang
+  end do
+  call epsilon_inner_cavity(atoms%astruct%nat,rxyz,radii,delta,&
+      locreg_mesh_origin(pkernel%mesh),pkernel%mesh,pkernel%grid,pkernel%diel)
+
+  call f_free(radii)
+end subroutine epsinnersccs_cavity
