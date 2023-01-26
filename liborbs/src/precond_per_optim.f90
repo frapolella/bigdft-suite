@@ -144,87 +144,42 @@ contains
 END SUBROUTINE prec_fft
 
 
-!>  Applies the operator (KE+cprecr*I)*x=y
-!!  array x is input, array y is output
-subroutine apply_hp(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,x,y,psifscf,ww)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) :: x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) :: y(nvctr_c+7*nvctr_f)
-
-  real(gp) :: hgridh(3)
-  real(wp), dimension((2*n1+2)*(2*n2+2)*(2*n3+2)) :: ww,psifscf
-
-  call uncompress_per(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),   &
-       x(1),x(nvctr_c+1),psifscf,ww)
-
-  hgridh(1)=hx*.5_gp
-  hgridh(2)=hy*.5_gp
-  hgridh(3)=hz*.5_gp
-  call convolut_kinetic_per_c(2*n1+1,2*n2+1,2*n3+1,hgridh,psifscf,ww,cprecr)
-
-  call compress_per(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   & 
-       nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),   & 
-       ww,y(1),y(nvctr_c+1),psifscf)
-END SUBROUTINE apply_hp
-
-
 !> Applies the operator (KE+cprecr*I)*x=y
 !! array x is input, array y is output
-subroutine apply_hp_slab_k(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,kx,ky,kz,x,y,psifscf,ww,scal)
+subroutine apply_hp_slab_k(lr, cprecr, kx, ky, kz, x, y, psifscf, ww, scal)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr,kx,ky,kz
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr,kx,ky,kz
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f,2)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f,2)
-  real(wp), dimension((2*n1+2)*(2*n2+16)*(2*n3+2),2) :: ww,psifscf
+  real(wp), dimension(array_dim(lr),2), intent(in) :: x
+  real(wp), dimension(array_dim(lr),2), intent(out) :: y
+  real(wp), dimension(lr%mesh_fine%ndim,2) :: ww,psifscf
   !local variables
   integer :: idx
-  real(gp) :: hgridh(3)
 
   ! x: input, ww:work
   ! psifscf: output
   do idx=1,2
-     call uncompress_slab_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-          nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),   &
-          x(1,idx),x(nvctr_c+1,idx),psifscf(1,idx),ww(1,idx),scal)
+     call uncompress_slab_scal(lr%wfd, lr%nboxc, lr%mesh_fine, psifscf(1,idx), x(1,idx), scal, ww(1,idx))
   end do
 
-  hgridh(1)=hx*.5_gp
-  hgridh(2)=hy*.5_gp
-  hgridh(3)=hz*.5_gp
   !transpose (to be included in the uncompression)
-  call transpose_for_kpoints(2,2*n1+2,2*n2+16,2*n3+2,&
+  call transpose_for_kpoints(2,lr%mesh_fine%ndims(1),lr%mesh_fine%ndims(2),lr%mesh_fine%ndims(3), &
        psifscf,ww,.true.)
 
   ! psifscf: input, ww: output
-  call convolut_kinetic_slab_c_k(2*n1+1,2*n2+15,2*n3+1,hgridh,psifscf,ww,cprecr,&
-       kx,ky,kz)
+  call convolut_kinetic_slab_c_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1, &
+       lr%mesh_fine%hgrids,psifscf,ww,cprecr,kx,ky,kz)
 
-  call transpose_for_kpoints(2,2*n1+2,2*n2+16,2*n3+2,&
+  call transpose_for_kpoints(2,lr%mesh_fine%ndims(1),lr%mesh_fine%ndims(2),lr%mesh_fine%ndims(3),&
        ww,psifscf,.false.)
 
   ! ww:intput, psifscf: work
   ! y:output
   do idx=1,2
-     call compress_slab_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-          nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),& 
-          ww(1,idx),y(1,idx),y(nvctr_c+1,idx),psifscf(1,idx),scal)
+     call compress_slab_scal(lr%wfd, lr%nboxc, lr%mesh_fine, ww(1,idx), y(1,idx), scal, psifscf)
   end do
 
 END SUBROUTINE apply_hp_slab_k
@@ -232,180 +187,144 @@ END SUBROUTINE apply_hp_slab_k
 
 !> Applies the operator (KE+cprecr*I)*x=y
 !! array x is input, array y is output
-subroutine apply_hp_wire_k(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,kx,ky,kz,x,y,psifscf,ww,scal)
+subroutine apply_hp_wire_k(lr, cprecr, kx, ky, kz, x, y, psifscf, ww, scal)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr,kx,ky,kz
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr,kx,ky,kz
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f,2)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f,2)
-  real(wp), dimension((2*n1+16)*(2*n2+16)*(2*n3+2),2) :: ww,psifscf
+  real(wp), dimension(array_dim(lr),2), intent(in) :: x
+  real(wp), dimension(array_dim(lr),2), intent(out) :: y
+  real(wp), dimension(lr%mesh_fine%ndim,2) :: ww,psifscf
   !local variables
   integer :: idx
-  real(gp) :: hgridh(3)
 
   ! x: input, ww:work
   ! psifscf: output
   do idx=1,2
-     call uncompress_wire_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-          nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),   &
-          x(1,idx),x(nvctr_c+1,idx),psifscf(1,idx),ww(1,idx),scal)
+     call uncompress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, psifscf(1,idx), x(1,idx), scal, ww(1,idx))
   end do
 
-  hgridh(1)=hx*.5_gp
-  hgridh(2)=hy*.5_gp
-  hgridh(3)=hz*.5_gp
   !transpose (to be included in the uncompression)
-  call transpose_for_kpoints(2,2*n1+16,2*n2+16,2*n3+2,&
+  call transpose_for_kpoints(2,lr%mesh_fine%ndims(1),lr%mesh_fine%ndims(2),lr%mesh_fine%ndims(3), &
        psifscf,ww,.true.)
 
   ! psifscf: input, ww: output
-  call convolut_kinetic_wire_c_k(2*n1+15,2*n2+15,2*n3+1,hgridh,psifscf,ww,cprecr,&
-       kx,ky,kz)
+  call convolut_kinetic_wire_c_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1, &
+       lr%mesh_fine%hgrids,psifscf,ww,cprecr,kx,ky,kz)
 
-  call transpose_for_kpoints(2,2*n1+16,2*n2+16,2*n3+2,&
+  call transpose_for_kpoints(2,lr%mesh_fine%ndims(1),lr%mesh_fine%ndims(2),lr%mesh_fine%ndims(3),&
        ww,psifscf,.false.)
 
   ! ww:intput, psifscf: work
   ! y:output
   do idx=1,2
-     call compress_wire_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-          nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),& 
-          ww(1,idx),y(1,idx),y(nvctr_c+1,idx),psifscf(1,idx),scal)
+     call compress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, ww(1,idx), y(1,idx), scal, psifscf)
   end do
 
 END SUBROUTINE apply_hp_wire_k
 
 !>   Applies the operator (KE+cprecr*I)*x=y
 !!   array x is input, array y is output
-subroutine apply_hp_wire_sd(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,x,y,psifscf,ww,modul3,a,b,c,e)
+subroutine apply_hp_wire_sd(lr,cprecr,x,y,psifscf,ww,modul3,a,b,c,e)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+  type(locreg_descriptors), intent(in) :: lr
   real(gp), intent(in) :: cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f)
+  real(wp), dimension(array_dim(lr)), intent(in) :: x
+  real(wp), dimension(array_dim(lr)), intent(out) :: y
   integer, parameter :: lowfil=-14,lupfil=14
-  real(wp),dimension((2*n1+16)*(2*n2+16)*(2*n3+2))::ww,psifscf
-  integer,intent(in)::modul3(lowfil:n3+lupfil)
+  real(wp),dimension(lr%mesh_fine%ndim)::ww,psifscf
+  integer,intent(in)::modul3(lowfil:lr%mesh_coarse%ndims(3)+lupfil-1)
   real(gp),intent(in)::a(lowfil:lupfil,3)
   real(gp),intent(in)::b(lowfil:lupfil,3)
   real(gp),intent(in)::c(lowfil:lupfil,3)
   real(gp),intent(in)::e(lowfil:lupfil,3)
 
-  call uncompress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),   &
-       x(1),x(nvctr_c+min(1,nvctr_f)),psifscf)
+  real(wp), dimension(0:7), parameter :: scal = (/ 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp /)
 
-  ! psifscf: input, ww: output
-  call convolut_kinetic_wire_sdc(n1,n2,n3,psifscf,ww,cprecr,modul3,a,b,c,e)
-
-  ! ww:intput
-  ! y:output
-  call compress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),& 
-       ww,y(1),y(nvctr_c+min(1,nvctr_f)))
+  call apply_hp_wire_sd_scal(lr,cprecr,x,y,psifscf,ww,modul3,a,b,c,e,scal)
 END SUBROUTINE apply_hp_wire_sd
 
 
 !>   Applies the operator (KE+cprecr*I)*x=y
 !!   array x is input, array y is output
-subroutine apply_hp_wire_sd_scal(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,x,y,psifscf,ww,modul3,a,b,c,e,scal)
+subroutine apply_hp_wire_sd_scal(lr,cprecr,x,y,psifscf,ww,modul3,a,b,c,e,scal)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+  type(locreg_descriptors), intent(in) :: lr
   real(gp),intent(in) :: scal(0:7)
   real(gp), intent(in) :: cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f)
+  real(wp), dimension(array_dim(lr)), intent(in) :: x
+  real(wp), dimension(array_dim(lr)), intent(out) :: y
   integer, parameter :: lowfil=-14,lupfil=14
-  real(wp),dimension((2*n1+16)*(2*n2+16)*(2*n3+2))::ww,psifscf
-  integer,intent(in)::modul3(lowfil:n3+lupfil)
+  real(wp),dimension(lr%mesh_fine%ndim)::ww,psifscf
+  integer,intent(in)::modul3(lowfil:lr%mesh_coarse%ndims(3)+lupfil-1)
   real(gp),intent(in)::a(lowfil:lupfil,3)
   real(gp),intent(in)::b(lowfil:lupfil,3)
   real(gp),intent(in)::c(lowfil:lupfil,3)
   real(gp),intent(in)::e(lowfil:lupfil,3)
   ! x: input
   ! psifscf: output
-  call uncompress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),&
-       x(1),x(nvctr_c+min(1,nvctr_f)),psifscf,scal)
+  call decompress_sd_scal(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), &
+       x, psifscf, scal)
 
   ! psifscf: input, ww: output
-  call convolut_kinetic_wire_sdc(n1,n2,n3,psifscf,ww,cprecr,modul3,a,b,c,e)
+  call convolut_kinetic_wire_sdc(lr%mesh_coarse%ndims(1)-1, lr%mesh_coarse%ndims(2)-1, &
+       lr%mesh_coarse%ndims(3)-1,psifscf,ww,cprecr,modul3,a,b,c,e)
   ! ww:intput
   ! y:output
-  call compress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),& 
-       ww,y(1),y(nvctr_c+min(1,nvctr_f)),scal)
+  call compress_sd_scal(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), &
+       ww, y, scal)
 
 END SUBROUTINE apply_hp_wire_sd_scal
 
 !> Applies the operator (KE+cprecr*I)*x=y
 !! array x is input, array y is output
-subroutine apply_hp_per_k(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,k1,k2,k3,x,y,psifscf,ww,scal)
+subroutine apply_hp_per_k(lr, cprecr, kx, ky, kz, x, y, psifscf, ww, scal)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr,k1,k2,k3
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr,kx,ky,kz
   real(wp), dimension(0:7), intent(in) :: scal
-  real(wp), dimension(nvctr_c+7*nvctr_f,2), intent(in) :: x
-  real(wp), dimension(nvctr_c+7*nvctr_f,2), intent(in) :: y
-  real(wp), dimension((2*n1+2)*(2*n2+2)*(2*n3+2),2) :: ww,psifscf
+  real(wp), dimension(array_dim(lr),2), intent(in) :: x
+  real(wp), dimension(array_dim(lr),2), intent(out) :: y
+  real(wp), dimension(lr%mesh_fine%ndim,2) :: ww,psifscf
   !local variables
-  logical, parameter :: transpose=.false.
   integer :: idx
-  real(gp) :: hgridh(3)
-  
-  do idx=1,2
-     call uncompress_per_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-          nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),   &
-          x(1,idx),x(nvctr_c+1,idx),psifscf(1,idx),ww(1,idx),scal)
-  end do
+  logical, parameter :: transpose = .false.
 
-  hgridh(1)=hx*.5_gp
-  hgridh(2)=hy*.5_gp
-  hgridh(3)=hz*.5_gp
+  ! x: input, ww:work
+  ! psifscf: output
+  do idx=1,2
+     call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, psifscf, x(1,idx), scal, ww(1,idx))
+  end do
 
   if (transpose) then
      !transpose (to be included in the uncompression)
-     call transpose_for_kpoints(2,2*n1+2,2*n2+2,2*n3+2,&
+     call transpose_for_kpoints(2,lr%mesh_fine%ndims(1),lr%mesh_fine%ndims(2),lr%mesh_fine%ndims(3), &
           psifscf,ww,.true.)
-     call convolut_kinetic_per_c_k(2*n1+1,2*n2+1,2*n3+1,hgridh,psifscf,ww,cprecr,k1,k2,k3)
+     call convolut_kinetic_per_c_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1, &
+          lr%mesh_fine%hgrids,psifscf,ww,cprecr,kx,ky,kz)
      !call convolut_kinetic_per_c(2*n1+1,2*n2+1,2*n3+1,hgridh,psifscf,ww,cprecr)
      !this can be included in the compression
-     call transpose_for_kpoints(2,2*n1+2,2*n2+2,2*n3+2,&
+     call transpose_for_kpoints(2,lr%mesh_fine%ndims(1),lr%mesh_fine%ndims(2),lr%mesh_fine%ndims(3),&
           ww,psifscf,.false.)
   else
-     call convolut_kinetic_per_c_k_notranspose(2*n1+1,2*n2+1,2*n3+1,hgridh,psifscf,ww,cprecr,k1,k2,k3)
+     call convolut_kinetic_per_c_k_notranspose(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1, &
+          lr%mesh_fine%hgrids,psifscf,ww,cprecr,kx,ky,kz)
   end if
 
+  ! ww:intput, psifscf: work
+  ! y:output
   do idx=1,2
-     call compress_per_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   & 
-          nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),   & 
-          ww(1,idx),y(1,idx),y(nvctr_c+1,idx),psifscf(1,idx),scal)
+     call compress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, ww(1,idx), y(1,idx), scal, psifscf)
   end do
+
 END SUBROUTINE apply_hp_per_k
 
 !> Applies the operator (KE+cprecr*I)*x=y

@@ -9,93 +9,67 @@
 
 !>   Applies the operator (KE+cprecr*I)*x=y
 !!   array x is input, array y is output
-subroutine apply_hp_slab_sd(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e)
+subroutine apply_hp_slab_sd(lr,cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+  type(locreg_descriptors), intent(in) :: lr
   real(gp), intent(in) :: cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f)
+  real(wp), dimension(array_dim(lr)), intent(in) :: x
+  real(wp), dimension(array_dim(lr)), intent(out) :: y
   integer, parameter :: lowfil=-14,lupfil=14
 
   !n(c) real(gp) hgrid(3)   
-  real(wp),dimension((2*n1+2)*(2*n2+16)*(2*n3+2))::ww,psifscf
+  real(wp),dimension(lr%mesh_fine%ndim)::ww,psifscf
 
-  integer,intent(in)::modul1(lowfil:n1+lupfil)
-  integer,intent(in)::modul3(lowfil:n3+lupfil)
+  integer,intent(in)::modul1(lowfil:lr%mesh_coarse%ndims(1)+lupfil-1)
+  integer,intent(in)::modul3(lowfil:lr%mesh_coarse%ndims(3)+lupfil-1)
   real(gp),intent(in)::a(lowfil:lupfil,3)
   real(gp),intent(in)::b(lowfil:lupfil,3)
   real(gp),intent(in)::c(lowfil:lupfil,3)
   real(gp),intent(in)::e(lowfil:lupfil,3)
-  ! x: input
-  ! psifscf: output
-  call uncompress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),   &
-       x(1),x(nvctr_c+min(1,nvctr_f)),psifscf)
 
-  !n(c) hgrid(1)=hx
-  !n(c) hgrid(2)=hy
-  !n(c) hgrid(3)=hz
-  ! psifscf: input, ww: output
-  !     call convolut_kinetic_slab_c(2*n1+1,2*n2+15,2*n3+1,hgridh,psifscf,ww,cprecr)
-  call convolut_kinetic_slab_sdc(n1,n2,n3,psifscf,ww,cprecr,modul1,modul3,a,b,c,e)
+  real(wp), dimension(0:7), parameter :: scal = (/ 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp /)
 
-  ! ww:intput
-  ! y:output
-  call compress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),& 
-       ww,y(1),y(nvctr_c+min(1,nvctr_f)))
+  call apply_hp_slab_sd_scal(lr,cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e,scal)
 END SUBROUTINE apply_hp_slab_sd
 
 
 !>   Applies the operator (KE+cprecr*I)*x=y
 !!   array x is input, array y is output
-subroutine apply_hp_slab_sd_scal(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e,scal)
+subroutine apply_hp_slab_sd_scal(lr,cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e,scal)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+  type(locreg_descriptors), intent(in) :: lr
   real(gp),intent(in) :: scal(0:7)
   real(gp), intent(in) :: cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f)
+  real(wp), dimension(array_dim(lr)), intent(in) :: x
+  real(wp), dimension(array_dim(lr)), intent(out) :: y
   integer, parameter :: lowfil=-14,lupfil=14
 
   !n(c) real(gp) hgrid(3)   
-  real(wp),dimension((2*n1+2)*(2*n2+16)*(2*n3+2))::ww,psifscf
+  real(wp),dimension(lr%mesh_fine%ndim)::ww,psifscf
 
-  integer,intent(in)::modul1(lowfil:n1+lupfil)
-  integer,intent(in)::modul3(lowfil:n3+lupfil)
+  integer,intent(in)::modul1(lowfil:lr%mesh_coarse%ndims(1)+lupfil-1)
+  integer,intent(in)::modul3(lowfil:lr%mesh_coarse%ndims(3)+lupfil-1)
   real(gp),intent(in)::a(lowfil:lupfil,3)
   real(gp),intent(in)::b(lowfil:lupfil,3)
   real(gp),intent(in)::c(lowfil:lupfil,3)
   real(gp),intent(in)::e(lowfil:lupfil,3)
   ! x: input
   ! psifscf: output
-  call uncompress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),&
-       x(1),x(nvctr_c+min(1,nvctr_f)),psifscf,scal)
+  call decompress_sd_scal(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), &
+       x, psifscf, scal)
 
-  !n(c) hgrid(1)=hx
-  !n(c) hgrid(2)=hy
-  !n(c) hgrid(3)=hz
   ! psifscf: input, ww: output
   !     call convolut_kinetic_slab_c(2*n1+1,2*n2+15,2*n3+1,hgridh,psifscf,ww,cprecr)
-  call convolut_kinetic_slab_sdc(n1,n2,n3,psifscf,ww,cprecr,modul1,modul3,a,b,c,e)
+  call convolut_kinetic_slab_sdc(lr%mesh_coarse%ndims(1)-1, lr%mesh_coarse%ndims(2)-1, &
+       lr%mesh_coarse%ndims(3)-1, psifscf,ww,cprecr,modul1,modul3,a,b,c,e)
   ! ww:intput
   ! y:output
-  call compress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),& 
-       ww,y(1),y(nvctr_c+min(1,nvctr_f)),scal)
+  call compress_sd_scal(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), &
+       ww, y, scal)
 
 END SUBROUTINE apply_hp_slab_sd_scal
 

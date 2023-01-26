@@ -18,15 +18,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
   real(wp), dimension(array_dim(lr),ncplx), intent(out) ::  y
   type(confpot_data), intent(in) :: confdata
   !local variables
-  integer :: idx,isegf,ipsif
-  real(gp) :: hx, hy, hz
-
-  hx = lr%mesh_coarse%hgrids(1)
-  hy = lr%mesh_coarse%hgrids(2)
-  hz = lr%mesh_coarse%hgrids(3)
-  
-  isegf=lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)
-  ipsif=lr%wfd%nvctr_c+min(1,lr%wfd%nvctr_f)
+  integer :: idx
 
   if (domain_geocode(lr%mesh%dom) == 'F' .and. confdata%prefac <= 0._gp .and. confdata%potorder <= 0) then
      do idx=1,ncplx
@@ -106,47 +98,25 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
         end do
      else
         if (ncplx == 1) then
-           call apply_hp_scal(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-                lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-                cprecr,x,y,w%psifscf,w%ww,w%modul1,w%modul2,w%modul3,&
+           call apply_hp_scal(lr,cprecr,x,y,w%psifscf,w%ww,w%modul1,w%modul2,w%modul3,&
                 w%af,w%bf,w%cf,w%ef,scal) 
         else
-           call apply_hp_per_k(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-                lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-                !cprecr,hx,hy,hz,0.0_gp,0.0_gp,0.0_gp,x,y,w%psifscf,w%ww,scal) 
-                cprecr,hx,hy,hz,kx,ky,kz,x,y,w%psifscf,w%ww,scal) 
+           call apply_hp_per_k(lr, cprecr, kx, ky, kz, x, y, w%psifscf, w%ww, scal)
         end if
      end if
-!!$  else if (lr%geocode == 'S') then
   else if (domain_geocode(lr%mesh%dom) == 'S') then
      if (ncplx == 1) then
-        call apply_hp_slab_sd_scal(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-             lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-             cprecr,x,y,w%psifscf,w%ww,w%modul1,w%modul3,&
+        call apply_hp_slab_sd_scal(lr,cprecr,x,y,w%psifscf,w%ww,w%modul1,w%modul3,&
              w%af,w%bf,w%cf,w%ef,scal)
      else
-        call apply_hp_slab_k(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-             lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-             cprecr,hx,hy,hz,kx,ky,kz,x,y,w%psifscf,w%ww,scal) 
-
+        call apply_hp_slab_k(lr, cprecr, kx, ky, kz, x, y, w%psifscf, w%ww, scal)
      end if
   else if (domain_geocode(lr%mesh%dom) == 'W') then
      if (ncplx == 1) then
-        call apply_hp_wire_sd_scal(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-             lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-             cprecr,x,y,w%psifscf,w%ww,w%modul3,&
+        call apply_hp_wire_sd_scal(lr,cprecr,x,y,w%psifscf,w%ww,w%modul3,&
              w%af,w%bf,w%cf,w%ef,scal)
      else
-        call apply_hp_wire_k(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-             lr%wfd%nseg_c,lr%wfd%nvctr_c,lr%wfd%nseg_f,&
-             lr%wfd%nvctr_f,lr%wfd%keygloc,lr%wfd%keyvloc, &
-             cprecr,hx,hy,hz,kx,ky,kz,x,y,w%psifscf,w%ww,scal) 
-
+        call apply_hp_wire_k(lr, cprecr, kx, ky, kz, x, y, w%psifscf, w%ww, scal)
      end if
    end if
 END SUBROUTINE precond_locham

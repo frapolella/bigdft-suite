@@ -63,6 +63,14 @@ module locregs
      module procedure allocate_locregs_ptr
   end interface assignment(=)
 
+  type, public :: interacting_locreg
+     type(locreg_descriptors) :: plr !< localization region descriptor
+     integer :: nlr !< total no. localization regions potentially interacting with the plr
+     type(wfd_to_wfd), dimension(:), pointer :: tolr !<maskings for the locregs, dimension noverlap
+     integer,dimension(:),pointer :: lut_tolr !< lookup table for tolr, dimension noverlap
+     integer :: noverlap !< number of locregs which overlap with the projectors of the given atom
+  end type interacting_locreg
+
   ! Used outside liborbs:
   public :: locreg_null,nullify_locreg_descriptors
   public :: init_lr, init_llr_from_spheres, init_llr_from_centers
@@ -80,6 +88,8 @@ module locregs
   public :: read_array_txt, read_array_bin
   public :: dump_array_txt, dump_array_bin
   public :: lr_reformat, lr_do_reformat, lr_rewrap
+  public :: nullify_interacting_locreg, deallocate_interacting_locreg
+  public :: lr_resize
 
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
@@ -169,6 +179,32 @@ contains
 
   end subroutine deallocate_locreg_descriptors
 
+  pure subroutine nullify_interacting_locreg(tolr)
+    implicit none
+    type(interacting_locreg), intent(out) :: tolr
+    tolr%nlr=0
+    call nullify_locreg_descriptors(tolr%plr)
+    nullify(tolr%tolr)
+    nullify(tolr%lut_tolr)
+    tolr%noverlap=0
+  end subroutine nullify_interacting_locreg
+
+  subroutine deallocate_interacting_locreg(tolr)
+    use dynamic_memory
+    implicit none
+    type(interacting_locreg), intent(inout) :: tolr
+    !local variables
+    integer :: ilr
+    if (associated(tolr%tolr)) then
+       do ilr=lbound(tolr%tolr,1),ubound(tolr%tolr,1)
+          call deallocate_wfd_to_wfd(tolr%tolr(ilr))
+       end do
+       deallocate(tolr%tolr)
+       nullify(tolr%tolr)
+    end if
+    call f_free_ptr(tolr%lut_tolr)
+    call deallocate_locreg_descriptors(tolr%plr)
+  end subroutine deallocate_interacting_locreg
 
   subroutine nullify_lr_pointers(lr)
     use bounds
@@ -3250,22 +3286,20 @@ contains
 
     subroutine lr_rewrap_array(lr, lr_old, psiold, psi, w_psig)
       use liborbs_precisions
-      use liborbs_errors
       use compression
       use dynamic_memory
       implicit none
       type(locreg_descriptors), intent(in) :: lr, lr_old
       real(wp), dimension(array_dim(lr_old)), intent(in) :: psiold
       real(wp), dimension(array_dim(lr)), intent(out) :: psi
-      real(wp), dimension(lr%mesh_coarse%ndims(1),2, &
-           lr%mesh_coarse%ndims(2),2, &
-           lr%mesh_coarse%ndims(3),2), intent(inout), optional :: w_psig
+      real(wp), dimension( &
+           max(lr%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(1)), 2, &
+           max(lr%mesh_coarse%ndims(2), lr_old%mesh_coarse%ndims(2)), 2, &
+           max(lr%mesh_coarse%ndims(3), lr_old%mesh_coarse%ndims(3)), 2 &
+           ), intent(inout), optional :: w_psig
 
       real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
 
-      if (f_err_raise(any(lr_old%mesh%ndims /= lr%mesh%ndims), &
-           "Cannot rewrap, different dimensions", &
-           err_id = LIBORBS_LOCREG_ERROR())) return
       if (present(w_psig)) then
          call wfd_decompress(lr_old%wfd, &
               lr_old%mesh_coarse%ndims(1), &
@@ -3276,7 +3310,11 @@ contains
               lr%mesh_coarse%ndims(2), &
               lr%mesh_coarse%ndims(3), w_psig, psi)
       else
-         psigold = f_malloc(grid_dim(lr_old),id='psigold')
+         psigold = f_malloc((/ &
+              max(lr%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(1)), 2, &
+              max(lr%mesh_coarse%ndims(2), lr_old%mesh_coarse%ndims(2)), 2, &
+              max(lr%mesh_coarse%ndims(3), lr_old%mesh_coarse%ndims(3)), 2 &
+              /), id='psigold')
          call wfd_decompress(lr_old%wfd, &
               lr_old%mesh_coarse%ndims(1), &
               lr_old%mesh_coarse%ndims(2), &
@@ -3309,6 +3347,48 @@ contains
            lr%mesh_coarse%ndims(2), &
            lr%mesh_coarse%ndims(3), psigold, psi)
     end subroutine lr_rewrap_grid
+
+    subroutine lr_resize(lr, ndims0, ndims)
+      implicit none
+      type(locreg_descriptors), intent(inout) :: lr
+      integer, dimension(3), intent(in) :: ndims0, ndims
+
+      integer :: i0, i1, i2, i3, n1, n2, nb1, nb2, iseg, j0, j1
+      integer, dimension(3) :: nbuf
+
+      nbuf = (ndims - ndims0) / 2
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call segment_to_grid(lr%wfd, iseg, ndims0(1), ndims0(1) * ndims0(2), &
+              i0, i1, i2, i3)
+         i3=i3+nbuf(3)
+         i2=i2+nbuf(2)
+         i1=i1+nbuf(1)
+         i0=i0+nbuf(1)
+         j0=i3*ndims(1)*ndims(2) + i2*ndims(1) + i0+1
+         j1=i3*ndims(1)*ndims(2) + i2*ndims(1) + i1+1
+         lr%wfd%keyglob(1,iseg)=j0
+         lr%wfd%keyglob(2,iseg)=j1
+      end do
+      n1 = lr%mesh_coarse%ndims(1)
+      n2 = lr%mesh_coarse%ndims(1)
+      lr%mesh_coarse%ndims = lr%mesh_coarse%ndims + 2 * nbuf
+      nb1 = lr%mesh_coarse%ndims(1)
+      nb2 = lr%mesh_coarse%ndims(1)
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call local_segment_to_grid(lr%wfd, iseg, n1, n1*n2, &
+              i0, i1, i2, i3)
+         i3=i3+nbuf(3)
+         i2=i2+nbuf(2)
+         i1=i1+nbuf(1)
+         i0=i0+nbuf(1)
+         j0=i3*(nb1*nb2) + i2*nb1 + i0+1
+         j1=i3*(nb1*nb2) + i2*nb1 + i1+1
+         lr%wfd%keygloc(1,iseg)=j0
+         lr%wfd%keygloc(2,iseg)=j1
+      end do
+      lr%nboxc(2,:) = lr%nboxc(2,:) + 2*nbuf
+      lr%mesh%ndims = ndims
+    end subroutine lr_resize
 
     function lr_n_c_points(lr, i3start, i3end) result(np)
       use compression
@@ -3395,7 +3475,6 @@ contains
             end if
          end if
       end do
-
     end subroutine lr_invert
 
     subroutine lr_count_bucketing(lr, glr, i3offset, toIndex_c, toIndex_f, &
