@@ -1636,6 +1636,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use f_enums
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
+  use locregs
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -1656,7 +1657,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !local variables
   character(len=*), parameter :: subname='input_wf_diag'
   !logical :: switchOCLconv
-  integer :: ii,jj
+  integer :: ii,jj,linear
   integer :: nspin_ig,ncplx,irhotot_add,irho_add,ispin,ikpt
   real(gp) :: hxh,hyh,hzh,etol,accurex,eks
   type(orbitals_data) :: orbse
@@ -1670,6 +1671,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   type(confpot_data), dimension(:), allocatable :: confdatarr
   type(local_zone_descriptors) :: Lzde
   type(GPU_pointers) :: GPUe
+  logical,dimension(:), allocatable :: lr_mask
 
   type(paw_objects) :: paw
 
@@ -1727,8 +1729,23 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !!experimental part for building the localisation regions
   ! ###################################################################
   call nullify_local_zone_descriptors(Lzde)
-  call create_LzdLIG(iproc,nproc,orbs%nspin,input%linear,&
-       Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),Lzd%Glr,at,orbse,rxyz,nlpsp,Lzde)
+  Lzde%hgrids(1)=Lzd%hgrids(1)
+  Lzde%hgrids(2)=Lzd%hgrids(2)
+  Lzde%hgrids(3)=Lzd%hgrids(3)
+  call nullify_locreg_descriptors(Lzde%Glr)
+  call copy_locreg_descriptors(Lzd%Glr,Lzde%Glr)
+  linear = input%linear
+  if (input%linear == INPUT_IG_LIG) linear = INPUT_IG_FULL
+  call check_linear_and_create_Lzd(iproc,nproc,linear,Lzde,at,orbse,orbs%nspin,rxyz)
+  if (lzde%lintyp == 1) then
+     !in this case update the projector descriptor to be compatible with the locregs
+     lr_mask=f_malloc0(Lzde%nlr,id='lr_mask')
+     call update_lrmask_array(Lzde%nlr,orbse,lr_mask)
+     !when the new tmbs are created the projector descriptors can be updated
+     call update_nlpsp(nlpsp,Lzde%nlr,Lzde%llr,Lzde%Glr,lr_mask)
+     if (iproc == 0) call print_nlpsp(nlpsp)
+     call f_free(lr_mask)
+  end if
 
   if(iproc==0 .and. Lzde%linear) call yaml_comment('Entering the Linear IG')
   !write(*,'(1x,A)') 'Entering the Linear IG'
