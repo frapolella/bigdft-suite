@@ -22,7 +22,6 @@
    taylor_order: 1010
    max_inversion_error: 1.0e-6
    rpnrm_cv: 1.0e-11
-   output_mat: 11
    kernel_restart_mode: kernel
  lin_basis:
    nit: 1
