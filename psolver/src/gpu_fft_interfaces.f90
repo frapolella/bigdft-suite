@@ -28,7 +28,7 @@ module gpu_fft_interfaces
     public :: gpu_3d_psolver_plangeneral_interface, gpu_3d_psolver_general_interface
     public :: gpucreatestream_interface, gpudestroystream_interface
     public :: gpucreateblashandle_interface, gpudestroyblashandle_interface
-    public :: destroyfftplan_interface
+    public :: destroyfftplans_interface
     public :: gpu_estimate_memory_needs_interface
     public :: gpu_pre_computation_interface, gpu_post_computation_interface
     public :: gpu_accumulate_eexctX_interface
@@ -294,28 +294,47 @@ contains
 
     !> interface to destroy fft plans
     !> Note that this takes a single pointer to a single plan
-    subroutine destroyfftplan_interface(igpu, plan)
+    subroutine destroyfftplans_interface(igpu, plans)
         implicit none
         integer, intent(in) :: igpu
-        integer(kind=c_intptr_t), intent(inout) :: plan
+        integer(kind=c_intptr_t), dimension(5), intent(inout) :: plans
 
         interface
-            subroutine dpcpp_fft_destroy(plan) bind(C, name='dpcpp_fft_destroy')
+            subroutine dpcpp_fft_destroy_c2c(plan) bind(C, name='dpcpp_fft_destroy_c2c')
                 use iso_c_binding, only: c_intptr_t
                 implicit none
                 integer(kind=c_intptr_t), intent(inout) :: plan
-            end subroutine dpcpp_fft_destroy
+            end subroutine dpcpp_fft_destroy_c2c
+        end interface
+
+        interface
+            subroutine dpcpp_fft_destroy_r2c(plan) bind(C, name='dpcpp_fft_destroy_r2c')
+                use iso_c_binding, only: c_intptr_t
+                implicit none
+                integer(kind=c_intptr_t), intent(inout) :: plan
+            end subroutine dpcpp_fft_destroy_r2c
         end interface
 
 
         if (igpu == 1) then !cuda case
-            call cufftdestroy_ptr(plan)
+            if (plans(1) /= 0) call cufftdestroy_ptr(plans(1))
+            if (plans(2) /= 0) call cufftdestroy_ptr(plans(2))
+            if (plans(3) /= 0) call cufftdestroy_ptr(plans(3))
+            if (plans(4) /= 0) call cufftdestroy_ptr(plans(4))
+            if (plans(5) /= 0) call cufftdestroy_ptr(plans(5))
         else if (igpu == 2 .or. igpu == 3) then !sycl case
-            call dpcpp_fft_destroy(plan)
+            !Note that the type of plan is implicitly defined in 
+            !dpcppfft.cpp dpcpp_3d_psolver_general_plan function
+            !Note that the two different destroy functions
+            !are simply for the sake of ease of readability and to have the simplest
+            !possible interface between C++ and Fortran
+            call dpcpp_fft_destroy_r2c(plans(1))
+            call dpcpp_fft_destroy_c2c(plans(3))
+            call dpcpp_fft_destroy_c2c(plans(4))
         else
-            call f_err_throw('destroyfftplan_interface called with invalid value of igpu')
+            call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
         end if
-    end subroutine destroyfftplan_interface
+    end subroutine destroyfftplans_interface
 
 
     !> interface function for memory needs estimation

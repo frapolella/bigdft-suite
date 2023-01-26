@@ -968,11 +968,12 @@ contains
         call f_free_ptr(w%rhocounts)
         call f_free_ptr(w%rhodispls)
 
-        if (w%plan(1) /= 0) call destroyfftplan_interface(igpu, w%plan(1))
-        if (w%plan(2) /= 0) call destroyfftplan_interface(igpu, w%plan(2))
-        if (w%plan(3) /= 0) call destroyfftplan_interface(igpu, w%plan(3))
-        if (w%plan(4) /= 0) call destroyfftplan_interface(igpu, w%plan(4))
-        if (w%plan(5) /= 0) call destroyfftplan_interface(igpu, w%plan(5))
+        ! if (w%plan(1) /= 0) call destroyfftplan_interface(igpu, w%plan(1))
+        ! if (w%plan(2) /= 0) call destroyfftplan_interface(igpu, w%plan(2))
+        ! if (w%plan(3) /= 0) call destroyfftplan_interface(igpu, w%plan(3))
+        ! if (w%plan(4) /= 0) call destroyfftplan_interface(igpu, w%plan(4))
+        ! if (w%plan(5) /= 0) call destroyfftplan_interface(igpu, w%plan(5))
+        call destroyfftplans_interface(igpu, w%plan)
 
         call gpudestroyblashandle_interface(igpu)
         call gpudestroystream_interface(igpu)

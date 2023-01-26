@@ -305,6 +305,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
             wrtmsg,rhov(1,1,i3s),kernel%opt%use_input_guess,w,wzf)
     end if
 
+
     call free_low_level_workarrays(w)
 
     !this part is not important now, to be fixed later
@@ -403,6 +404,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
     end select
 
+
     if (kernel%method /= PS_VAC_ENUM) then
         !here the harteee energy can be calculated and the ionic potential
         !added
@@ -449,12 +451,15 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     kernel%diel%IntSur=0.0_gp
     kernel%diel%IntVol=0.0_gp
     end if
+
+
     !evaluating the total ehartree + e_static if needed
     !also cavitation energy can be given
     energs%hartree=ehartreeLOC*0.5_dp*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
     energs%eVextra=e_static*kernel%mesh%volume_element!product(kernel%mesh%hgrids)
     energs%cavitation=(kernel%cavity%gammaS+kernel%cavity%alphaS)*kernel%diel%IntSur+&
         kernel%cavity%betaV*kernel%diel%IntVol
+
 
     call PS_reduce(energs,kernel%mpi_env)
 
@@ -722,7 +727,7 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
         localPCG_GPU = lPCG_GPU%used .and. .not. allocated_PCG_GPU(lPCG_GPU)
         if (localPCG_GPU) then
             call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, kernel%igpu, i_stat)
-            if (i_stat /= 0) print *,'error cudamalloc',i_stat
+            !if (i_stat /= 0) print *,'error cudamalloc',i_stat
         end if
         call init_PCG_GPU_workarrays(lPCG_GPU, diel, kernel%igpu, w%PCG%res)
 

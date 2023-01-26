@@ -24,7 +24,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
     implicit none
     !>when true, the density is updated with the value of zf
     logical, intent(in) :: updaterho
-    integer, intent(in) :: igpu !< integer variable controlling the gpu acceleration, igpu == 0 is CPU, 1 is CUDA, 2 is omp
+    integer, intent(in) :: igpu !< integer variable controlling the gpu acceleration, igpu == 0 is CPU, 1 is CUDA, 2 is sycl gpu, 3 is sycl cpu
     type(cell), intent(in) :: mesh
     type(FFT_metadata), intent(inout) :: grid
     type(mpi_environment), intent(in) :: mpi_env, part_mpi, inplane_mpi
@@ -249,8 +249,7 @@ subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p
             call finalize_reduction_kernel_interface(igpu,sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
                     wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,eh,0)
             !call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
-            !        wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,0)
-            
+            !        wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,0)            
         end if
 
     else !CPU case
