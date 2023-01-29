@@ -2920,7 +2920,12 @@ class BioSystemPopulation(BioSystem):
                        for f in self.fragment_names]
                 field_vals = mean[lup]
                 errors = pop.std[lup]
-            else:  # assume that the order is from fragment_names
+            elif 'charge' in self.populations:  # from the charge population
+                lup = [self.populations['charge'].feature_labels.index(f)
+                       for f in self.fragment_names]
+                field_vals = mean[lup]
+                errors = pop.std[lup]
+            else:
                 field_vals = mean
                 errors = pop.std
         else:

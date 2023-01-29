@@ -20,6 +20,14 @@ class Population():
             pop.append(d, weight=w, label=l)
         return pop
 
+    @classmethod
+    def from_dataframe(cls, df):
+        from BigDFT.Stats import Population
+        pop = cls(labels=list(df.columns))
+        for l in df.T:
+            pop.append(df.T[l], weight=1.0, label=l)
+        return pop        
+
     def __init__(self, labels=None):
         self.cumsums = None
         self.datas = []
@@ -225,6 +233,9 @@ def stacked_dataframe(pop):
 
 
 def convert_into_percent(weights):
+    from numpy import allclose
+    if allclose(weights,1.0):
+        return weights
     ntot = sum(weights)
     pcs = [(float(w)/ntot)*100.0 for w in weights]
     assert abs(sum(pcs) - 100.0) < 1.e-3

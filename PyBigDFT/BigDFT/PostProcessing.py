@@ -1271,32 +1271,38 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
     return im
 
 
-def system_violinplot(system_dict, ax=None, **kwargs):
+def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
     """Represent a violinplot from a dictionary of values.
 
     Args:
         system_dict (dict): dictionary mapping the labels
              to plot with their values.
         ax (matplotlib.pyplot.axis): the axis to plot on.
+        reuse_ticks (bool): Employ the existing xticks of the axes to plot the data
         **kwargs: any other argument to be passed to the violinplot
     Returns:
         tuple: the axis of the plot and the object returned from
             the violinplot.
     """
     from matplotlib import pyplot as plt
+    from numpy import nan
 
-    def get_keys_and_values(ax, dd):
+    def get_keys_and_values(ax, dd, from_scratch):
         keys = [lb.get_text() for lb in ax.get_xticklabels()]
-        if sum(len(k) for k in keys) == 0:
+        if sum(len(k) for k in keys) == 0 or from_scratch:
             keys = dd.keys()
         else:
             keys += [k for k in sorted(dd.keys()) if k not in keys]
-        values = [dd.get(k, 0.0) for k in keys]
+        values = [dd.get(k, len(dd[list(dd.keys())[0]])*[nan]) for k in keys]
         return keys, values
 
+    from_scratch = False
     if ax is None:
         fig, ax = plt.subplots()
-    keys, values = get_keys_and_values(ax, system_dict)
+        from_scratch = True
+    else:
+        from_scratch = not reuse_ticks
+    keys, values = get_keys_and_values(ax, system_dict, from_scratch)
     ret = ax.violinplot(values, **kwargs)
     ax.set_xticks(range(1, len(keys)+1))
     ax.set_xticklabels(keys, rotation=90)
