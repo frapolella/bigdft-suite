@@ -54,7 +54,7 @@ end subroutine soft_PCM_forces
 subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxyz,hx,hy,hz, &
      dpbox, &
      i3s,n3p,nspin,&
-     refill_proj,ngatherarr,rho,pot,potxc,nsize_psi,psi,fion,fdisp,fxyz,&
+     refill_proj,ngatherarr,rho,pot,potxc,fion,fdisp,fxyz,&
      calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,psoffset,imode,tmb,paw,fpulay)
   use module_precisions
   use module_bigdft_mpi
@@ -74,7 +74,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   implicit none
   logical, intent(in) :: calculate_strten
   logical, intent(in) :: refill_proj
-  integer, intent(in) :: iproc,nproc,i3s,n3p,nspin,psolver_groupsize,imode,nsize_psi
+  integer, intent(in) :: iproc,nproc,i3s,n3p,nspin,psolver_groupsize,imode
   real(gp), intent(in) :: hx,hy,hz,psoffset
   type(denspot_distribution), intent(inout) :: dpbox
   type(locreg_descriptors), intent(in) :: Glr
@@ -83,7 +83,6 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
   integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
   real(wp), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),n3p), intent(in) :: rho,pot,potxc
-  real(wp), dimension(nsize_psi), intent(in) :: psi
   real(gp), dimension(6), intent(in) :: ewaldstr,hstrten,xcstr
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz,fion,fdisp,fpulay
   real(gp), intent(out) :: pressure
@@ -112,7 +111,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
 
 
   if (extra_timing) call cpu_time(tr0)
-  
+
   call local_forces(iproc,atoms,rxyz,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
        dpbox, &
        n3p,i3s,Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),rho,pot,fxyz,strtens(1,1),charge)
@@ -125,14 +124,14 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   !!end do
 
   !calculate forces originated by rhocore
-  
+
   call rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
 
   !for a taksgroup Poisson Solver, multiply by the ratio.
   !it is important that the forces are bitwise identical among the processors.
   if (psolver_groupsize < nproc) call vscal(3*atoms%astruct%nat,real(psolver_groupsize,gp)/real(nproc,gp),fxyz(1,1),1)
 
-  
+
   !if (iproc == 0 .and. verbose > 1) write( *,'(1x,a)',advance='no')'Calculate nonlocal forces...'
   if (extra_timing) call cpu_time(tr0)
   select case(imode)
@@ -143,8 +142,8 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   case(1)
      !linear version of nonlocal forces
      !fxyz_tmp = fxyz
-     call nonlocal_forces_linear(iproc,nproc,tmb%npsidim_orbs,tmb%lzd%glr,hx,hy,hz,atoms,rxyz,&
-          tmb%orbs,nlpsp,tmb%lzd,tmb%psi,tmb%linmat%smat(3),tmb%linmat%kernel_,fxyz,refill_proj,&
+     call nonlocal_forces_linear(iproc,nproc,tmb%lzd%glr,atoms,&
+          ob,nlpsp,tmb%lzd,tmb%linmat%smat(3),tmb%linmat%kernel_,fxyz,&
           calculate_strten .and. (domain_geocode(atoms%astruct%dom) == 'P'),strtens(1,2))
      !fxyz_tmp = fxyz - fxyz_tmp
      !do iat=1,atoms%astruct%nat
@@ -162,7 +161,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   if (domain_geocode(atoms%astruct%dom) == 'P' .and. psolver_groupsize == nproc .and. calculate_strten) then
      if (imode==0) then
         ! Otherwise psi is not available
-        call local_hamiltonian_stress(ob%orbs,Glr,hx,hy,hz,psi,strtens(1,3))
+        call local_hamiltonian_stress(ob%orbs,Glr,hx,hy,hz,ob%phis_wvl,strtens(1,3))
      else
         call local_hamiltonian_stress_linear(iproc, nproc, tmb%orbs, tmb%ham_descr%lzd, &
              tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), tmb%ham_descr%npsidim_orbs, &
@@ -176,7 +175,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   end if
 
 
-  
+
   !add to the forces the ionic and dispersion contribution
   if (.true.) then!.not. experimental_modulebase_var_onlyfion) then !normal case
      if (iproc==0) then
@@ -204,8 +203,8 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
      if (domain_geocode(atoms%astruct%dom) == 'P' .and. calculate_strten) &
           call fmpi_allreduce(strtens,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
      call fmpi_allreduce(charge,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-     if (associated(nlpsp%gamma_mmp)) &
-      call fmpi_allreduce(nlpsp%gamma_mmp,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+     ! if (associated(nlpsp%gamma_mmp)) & #this has already been reduced
+     !  call fmpi_allreduce(nlpsp%gamma_mmp,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
   end if
 
 !!$  do iat=1,atoms%astruct%nat
@@ -357,7 +356,7 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
      !do iat=1,atoms%astruct%nat
      atit = atoms_iter(atoms%astruct)
      do while(atoms_iter_next(atit))
-        
+
 !!$        rx=rxyz(1,atit%iat)
 !!$        ry=rxyz(2,atit%iat)
 !!$        rz=rxyz(3,atit%iat)
@@ -383,7 +382,7 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
            if (ngv==UNINITIALIZED(1)) ngv=0
            ngc=atoms%nlcc_ngc(ityp)
            if (ngc==UNINITIALIZED(1)) ngc=0
-           
+
            if (ngv /= 0 .or. ngc /= 1) call f_err_throw('Error in rhocore_forces (works only for ngv = 0 and ngc = 1)')
 
 !!$           rloc=0.0_gp
@@ -399,9 +398,9 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
               frcx=0.0_gp
               frcy=0.0_gp
               frcz=0.0_gp
-              
-              call nlcc_gaussian_set(g,atoms,ilcc+1) 
-              !here we might split the iterator on the box, but maybe it is better 
+
+              call nlcc_gaussian_set(g,atoms,ilcc+1)
+              !here we might split the iterator on the box, but maybe it is better
               !to parallelize over atoms
               call set_box_around_gaussian(dpbox%bitp,g,rxyz(1,atit%iat))
               do ispin=1,nspin
@@ -578,7 +577,7 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
      call f_release_routine()
      return
   end if
-  
+
   !Initialize the work arrays needed to integrate with isf
   !Determine the number of points depending on the min rloc
   if (at%multipole_preserving) &
@@ -595,10 +594,10 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
   enddo
   charge=charge*dpbox%mesh%volume_element
   !charge=charge*hxh*hyh*hzh
-  
-  
+
+
 !!!  if (iproc == 0 .and. get_verbose_level() > 1) call yaml_mapping_open('Calculate local forces',flow=.true.)
-  
+
 !!$  !Determine the maximal bounds for mpx, mpy, mpz (1D-integral)
 !!$  call mp_range(at%multipole_preserving,at%mp_isf,at%astruct%nat,&
 !!$       hxh,hyh,hzh,maxval(at%psppar(0,0,:)),mpnx,mpny,mpnz)
@@ -606,7 +605,7 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
 !!$  mpx = f_malloc( (/ 0 .to. mpnx /),id='mpx')
 !!$  mpy = f_malloc( (/ 0 .to. mpny /),id='mpy')
 !!$  mpz = f_malloc( (/ 0 .to. mpnz /),id='mpz')
-  
+
   !do iat=1,at%astruct%nat
   !here we might insert a splitting procedure of the atom iterator
   atit = atoms_iter(at%astruct)
@@ -939,24 +938,32 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
            ! Specific treatment of proj, before derivatives.
            call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, nwarnings, lr)
            loop_psi_kpt0: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
-              call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, falpha, &
-                   & hcproj_out = hcproj0(1, psi_it%iorbp), paw = paw)
-              Enl = Enl + falpha * psi_it%kwgt * psi_it%occup
+              call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, nlpsp%scpr, &
+                   & hcproj0(1, psi_it%iorbp), paw = paw)
+              Enl = Enl + psi_it%kwgt * psi_it%occup * &
+                   DFT_PSP_projectors_iter_dot(psp_it, psi_it, nlpsp%scpr, hcproj0(1, psi_it%iorbp))
            end do loop_psi_kpt0
-           
+
            ! Compute the force arising from region psp_it%iat
            loop_dir: do idir = 1, ndir
               call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, nwarnings, lr)
               loop_psi_kpt: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
-                 call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, falpha, &
-                      & hcproj_in = hcproj0(1, psi_it%iorbp), paw = paw)
+                 call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, nlpsp%scpr, paw = paw)
 
                  !write(*,*) idir, psp_it%iat, falpha
+                 falpha = DFT_PSP_projectors_iter_dot(psp_it, psi_it, nlpsp%scpr, hcproj0(1, psi_it%iorbp))
                  if (idir < 4) then
+                    ! forces
                     fsep(idir, psp_it%iregion) = fsep(idir, psp_it%iregion) + &
                          & falpha * psi_it%kwgt * psi_it%occup * 2.0_gp
-                 else
+                 else if (idir < 7) then
+                    ! diagonal comp. of stress
                     strten(idir - 3) = strten(idir - 3) + &
+                         & falpha * psi_it%kwgt * psi_it%occup * 2.0_gp / vol
+                 else
+                    ! non-diagonal comp. of stress
+                    ! requires a resuffle
+                    strten(mod(idir - 5, 3) + 4) = strten(mod(idir - 5, 3) + 4) + &
                          & falpha * psi_it%kwgt * psi_it%occup * 2.0_gp / vol
                  end if
               end do loop_psi_kpt

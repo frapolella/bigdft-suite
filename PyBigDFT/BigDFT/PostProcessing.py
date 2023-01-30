@@ -107,7 +107,8 @@ class BigDFTool(object):
         except Exception as e:
             print(e)
             raise IOError("Couldn't find or load postprocess.yaml. " +
-                          "Check your python path.")
+                          "Check your python path." +
+                          f"The exception raised was {e}")
 
         # Create the subroutines of the class from the dictionary
         if self.bigdftroot is not None:
@@ -233,7 +234,7 @@ class BigDFTool(object):
 
         Args:
           system (BigDFT.Systems.System): the system to fragment.
-          view (BigDFT.Systems.System): a view of the system.
+          view (BigDFT.Systems.FragmentView): a view of the system.
           cutoff (float): the termination criteria. When the worst fragment is
             more pure than this cutoff, the calculation stops.
           verbose (bool): whether to print out as it proceeds.

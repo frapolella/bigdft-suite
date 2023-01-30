@@ -1467,12 +1467,13 @@ END SUBROUTINE update_psivirt
 subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nspin,psivirt,npsidim)
    use module_precisions
    use module_types
-   use module_interfaces, only: gaussian_pswf_basis,filename_of_iorb,open_filename_of_iorb
+   use module_interfaces, only: gaussian_pswf_basis
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
    use communications_base, only: comms_cubic
    use communications, only: transpose_v
    use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
    use orbitalbasis
+   use io
    use box
    use bounds
    use locregs
@@ -1481,6 +1482,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use module_bigdft_arrays
    use wrapper_linalg
    use f_utils
+   use io
    implicit none
    character(len=*), intent(in) :: filerad
    integer, intent(in) :: iproc,nproc,nspin,npsidim
@@ -1548,10 +1550,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
          call open_filename_of_iorb(unitwf,binary,trim(filerad), &
               it%ob%orbs,it%iorbp,ispinor,iorb_out)
          call readonewave(unitwf,.not. binary,iorb_out,-1,&!bigdft_mpi%iproc,&
-              it%lr%mesh_coarse%ndims(1)-1,it%lr%mesh_coarse%ndims(2)-1,it%lr%mesh_coarse%ndims(3)-1, &
-              Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-              at,it%lr%wfd,rxyz_old,rxyz,&
-              psi_ptr,ob%orbs%eval(it%iorb),psifscf)
+              it%lr,at,rxyz_old,rxyz,psi_ptr,ob%orbs%eval(it%iorb),psifscf)
          call f_close(unitwf)
       end do
    end do read_loop
@@ -1734,36 +1733,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
 !!$         jorb=iorb+orbs%isorb
 !!$         do ispinor=1,orbs%nspinor
 !!$            !pseudo-random frequency (from 0 to 10*2pi)
-!!$            rfreq=real(jorb,wp)/real(orbs%norb*orbs%nkpts,wp)*62.8318530717958648_wp
-!!$            do iseg=1,Lzd%Glr%wfd%nseg_c
-!!$               call segments_to_grid(Lzd%Glr%wfd%keyvloc(iseg),Lzd%Glr%wfd%keygloc(1,iseg),Lzd%Glr%d,i0,i1,i2,i3,jj)
-!!$               do i=i0,i1
-!!$                  ind_c=i-i0+jj+((iorb-1)*orbs%nspinor+ispinor-1)*(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)
-!!$                  psivirt(ind_c)=psivirt(ind_c)+0.5_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$               end do
-!!$            end do
-!!$            do iseg=Lzd%Glr%wfd%nseg_c+1,Lzd%Glr%wfd%nseg_c+Lzd%Glr%wfd%nseg_f
-!!$               call segments_to_grid(Lzd%Glr%wfd%keyvloc(iseg),Lzd%Glr%wfd%keygloc(1,iseg),Lzd%Glr%d,i0,i1,i2,i3,jj)
-!!$               do i=i0,i1
-!!$                  ind_f=Lzd%Glr%wfd%nvctr_c+7*(i-i0+jj-1)+&
-!!$                     &   ((iorb-1)*orbs%nspinor+ispinor-1)*(Lzd%Glr%wfd%nvctr_c+7*Lzd%Glr%wfd%nvctr_f)
-!!$                  psivirt(ind_f+1)=psivirt(ind_f+1)+0.4_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$                  psivirt(ind_f+2)=psivirt(ind_f+2)+0.35_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$                  psivirt(ind_f+3)=psivirt(ind_f+3)+0.3_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$                  psivirt(ind_f+4)=psivirt(ind_f+4)+0.25_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$                  psivirt(ind_f+5)=psivirt(ind_f+5)+0.2_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$                  psivirt(ind_f+6)=psivirt(ind_f+6)+0.15_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$                  psivirt(ind_f+7)=psivirt(ind_f+7)+0.1_wp*&
-!!$                     &   sin(rfreq*(i1+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-!!$               end do
-!!$            end do
+!!$            call randomize()
 !!$         end do
 !!$      end do
 !!$      !after having added random background, precondition the wavefunctions with an ncong of 10
@@ -1798,40 +1768,29 @@ subroutine randomize(ncplx,jorb,ntot,lr,psi)
   use module_precisions
   use numerics, only: twopi
   use locregs
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: jorb,ntot,ncplx
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension(array_dim(lr),ncplx), intent(inout) :: psi
   !local variables
+  real(wp), dimension(:,:,:,:), allocatable :: ww
   integer :: iseg,i0,i1,i2,i3,jj,i,ind_c,ind_f,icplx,j
-  real(wp) :: rfreq,noise,scal
+  real(wp) :: rfreq,noise,scal,scal2
 
   !pseudo-random frequency (from 0 to 10*2pi)
   rfreq=real(jorb,wp)/real(ntot,wp)*10.0_wp*twopi
-  do icplx=1,ncplx
-     do iseg=1,lr%wfd%nseg_c
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(1,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
-        do i=i0,i1
-           ind_c=i-i0+jj
-           noise= sin(rfreq*(i+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-           psi(ind_c,icplx)=psi(ind_c,icplx)+0.5_wp*noise
-        end do
-     end do
-     do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-        call segments_to_grid(lr%wfd%keyvloc(iseg),lr%wfd%keygloc(1,iseg),&
-             lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),i0,i1,i2,i3,jj)
-        do i=i0,i1
-           ind_f=lr%wfd%nvctr_c+7*(i-i0+jj-1)
-           noise=sin(rfreq*(i+real(jorb,wp)))*sin(rfreq*(i2+real(jorb,wp)))*sin(rfreq*(i3+real(jorb,wp)))
-           do j=1,7
-              scal=0.45_wp-j*0.05_wp
-              psi(ind_f+j,icplx)=psi(ind_f+j,icplx)+scal*noise
-           end do
-        end do
-     end do
+  scal = 0.5_wp ** (1._wp / 3._wp)
+  scal2 = 0.15_wp ** (1._wp / 3._wp)
+  ww = f_malloc((/1, maxval(lr%mesh_coarse%ndims), 2, 1/), id = 'ww')
+  do i = 1, size(ww, 1), 1
+     ww(1,i,1,1) = scal * sin(rfreq*(i+real(jorb,wp)))
+     ww(1,i,2,1) = scal2 * sin(rfreq*(i+real(jorb,wp)))
   end do
-
+  do icplx=1,ncplx
+     call lr_accumulate(lr, 1, 1, ww, ww, ww, 1, psi(:, icplx))
+  end do
+  call f_free(ww)
 end subroutine randomize
 
 !> Write eigenvalues and related quantities

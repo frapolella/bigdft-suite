@@ -262,15 +262,13 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !this routine should be simplified like gaussians_to_wavelets
 !!$   call wavelets_to_gaussians(lr%geocode,orbs%norbp,orbs%nspinor,&
    call wavelets_to_gaussians(lr,orbs%norbp,orbs%nspinor,&
-        lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-        G,thetaphi,hx,hy,hz,lr%wfd,psi,allpsigau)
+        G,thetaphi,psi,allpsigau)
 !print *,'here'
    !the same can be done for virtual orbitals if orbsv%norb > 0
    if (orbsv%norb > 0) then
 !!$      call wavelets_to_gaussians(lr%geocode,norbpv,orbsv%nspinor,&
       call wavelets_to_gaussians(lr,norbpv,orbsv%nspinor,&
-           lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-           G,thetaphi,hx,hy,hz,lr%wfd,psivirt,&
+           G,thetaphi,psivirt,&
            allpsigau(1,orbs%norbp+min(1,norbpv)))
    end if
    !calculate dual coefficients

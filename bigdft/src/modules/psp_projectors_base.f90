@@ -138,6 +138,7 @@ module psp_projectors_base
      real(wp), dimension(:), pointer :: coeff => null()
   end type DFT_PSP_projector_iter
 
+  public :: allocate_DFT_PSP_projectors
   public :: free_DFT_PSP_projectors
   public :: DFT_PSP_projectors_null
   public :: allocate_daubechies_projectors_ptr
@@ -345,6 +346,32 @@ contains
     nullify(projs)
   end subroutine free_daubechies_projectors_ptr
 
+  subroutine allocate_DFT_PSP_projectors(nl)
+    use module_bigdft_arrays
+    implicit none
+    type(DFT_PSP_projectors), intent(inout) :: nl
+
+    integer :: npack_dim, mproj_max, ireg
+    
+    npack_dim=0
+    mproj_max=0
+    do ireg = 1, nl%nregions
+       mproj_max = max(mproj_max, nl%projs(ireg)%mproj)
+       if (nl%projs(ireg)%mproj > 0) &
+            npack_dim = max(npack_dim, array_dim(nl%projs(ireg)%region%plr))
+    end do
+
+    !for the work arrays assume always the maximum components
+    nl%wpack=f_malloc_ptr(4*npack_dim,id='wpack')
+    nl%scpr=f_malloc_ptr(4*2*mproj_max,id='scpr')
+    nl%cproj=f_malloc_ptr(4*mproj_max,id='cproj')
+    nl%hcproj=f_malloc_ptr(4*mproj_max,id='hcproj')
+
+    if (nl%on_the_fly) then
+       nl%shared_proj=f_malloc_ptr(nl%nprojel,id='proj')
+    end if
+  end subroutine allocate_DFT_PSP_projectors
+
   subroutine deallocate_DFT_PSP_projectors(nl)
     use module_bigdft_arrays
     implicit none
@@ -441,7 +468,7 @@ contains
             & call f_err_throw("Missing global region for 1D seprable method.", &
             & err_name = 'BIGDFT_RUNTIME_ERROR')
        ! Workarrays for the projector creation
-       call allocate_workarrays_projectors(glr%mesh_coarse%ndims, iter%wpr)
+       call allocate_workarrays_projectors(iter%glr%mesh_coarse%ndims, iter%wpr)
     else if (iter%method == PROJECTION_RS_COLLOCATION .or. &
          & iter%method == PROJECTION_MP_COLLOCATION) then
        iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim, kind=f_long), &
@@ -575,9 +602,8 @@ contains
           gau_cut = UNINITIALIZED(gau_cut)
           if (associated(iter%parent%pawtab)) gau_cut = iter%parent%pawtab%rpaw
           call gaussian_iter_to_wavelets_separable(iter%parent%gbasis, iter%giter, &
-               & ider, iter%glr%mesh_coarse, iter%lr, gau_cut, &
-               & iter%parent%rxyz, iter%kpoint, iter%cplx, iter%wpr, &
-               & iter%proj, iter%proj_tmp)
+               ider, iter%lr, gau_cut, iter%parent%rxyz, iter%kpoint, iter%cplx, &
+               iter%wpr, iter%proj, iter%proj_tmp)
        else if (iter%method == PROJECTION_RS_COLLOCATION) then
           call gaussian_iter_to_wavelets_collocation(iter%parent%gbasis, iter%giter, &
                & ider, iter%lr, iter%parent%rxyz, iter%cplx, iter%proj, &
@@ -677,14 +703,8 @@ contains
        call atomic_projectors_set_position(nlpsp%pbasis(ireg), rxyz(:, ireg))
        nseg = nlpsp%projs(ireg)%region%plr%wfd%nseg_c+nlpsp%projs(ireg)%region%plr%wfd%nseg_f
        do iseg = 1, nseg
-          j0=nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)
-          j1=nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)
-          ii=j0-1
-          i3=ii/(n1*n2)
-          ii=ii-i3*n1*n2
-          i2=ii/n1
-          i0=ii-i2*n1
-          i1=i0+j1-j0
+          call segment_to_grid(nlpsp%projs(ireg)%region%plr%wfd, iseg, n1, n1*n2, &
+               i0, i1, i2, i3)
           i3=i3+nbuf
           i2=i2+nbuf
           i1=i1+nbuf
@@ -694,6 +714,24 @@ contains
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(1,iseg)=j0
           nlpsp%projs(ireg)%region%plr%wfd%keyglob(2,iseg)=j1
        end do
+       n1 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       n2 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims + 2 * nbuf
+       nb1 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       nb2 = nlpsp%projs(ireg)%region%plr%mesh_coarse%ndims(1)
+       do iseg = 1, nseg
+          call local_segment_to_grid(nlpsp%projs(ireg)%region%plr%wfd, iseg, n1, n1*n2, &
+               i0, i1, i2, i3)
+          i3=i3+nbuf
+          i2=i2+nbuf
+          i1=i1+nbuf
+          i0=i0+nbuf
+          j0=i3*(nb1*nb2) + i2*nb1 + i0+1
+          j1=i3*(nb1*nb2) + i2*nb1 + i1+1
+          nlpsp%projs(ireg)%region%plr%wfd%keygloc(1,iseg)=j0
+          nlpsp%projs(ireg)%region%plr%wfd%keygloc(2,iseg)=j1
+       end do
+       nlpsp%projs(ireg)%region%plr%nboxc(2,:) = nlpsp%projs(ireg)%region%plr%nboxc(2,:) + 2*nbuf
        nlpsp%projs(ireg)%region%plr%mesh%ndims = lr%mesh%ndims
        call f_free_ptr(nlpsp%projs(ireg)%region%lut_tolr)
        call free_tolr_ptr(nlpsp%projs(ireg)%region%tolr)
@@ -921,14 +959,16 @@ contains
     call f_free(d2)
   end subroutine paw_to_wavelets_collocation
 
-  subroutine DFT_PSP_projectors_iter_new(iter, nlpsp)
+  subroutine DFT_PSP_projectors_iter_new(iter, nlpsp, istart)
     implicit none
     type(DFT_PSP_projector_iter), intent(out) :: iter
     type(DFT_PSP_projectors), intent(in), target :: nlpsp
+    integer, intent(in), optional :: istart
 
     iter%parent => nlpsp
     nullify(iter%current)
     iter%iregion = 0
+    if (present(istart)) iter%iregion = istart - 1
     nullify(iter%pspd)
     nullify(iter%tolr)
     iter%mproj = 0

@@ -152,8 +152,9 @@ end subroutine write_orbital_density
 
 subroutine plot_one_orbdens(lr, at, orbs, rxyz, hgrids, filename, iorb, iorb_shift, ispinor, binary, psi_g, dens)
   use module_types
-  use module_interfaces, only: filename_of_iorb, plot_wf
+  use module_interfaces, only: plot_wf
   use locregs
+  use io
   implicit none
 
   ! Calling arguments
@@ -343,15 +344,7 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
         !!!allocate(psig_c(0:tmb%lzd%glr%d%n1,0:tmb%lzd%glr%d%n2,0:tmb%lzd%glr%d%n3))
         !!!psig_c=0.d0
         !!!do iseg=1,tmb%lzd%glr%wfd%nseg_c
-        !!!   jj=tmb%lzd%glr%wfd%keyvloc(iseg)
-        !!!   j0=tmb%lzd%glr%wfd%keygloc(1,iseg)
-        !!!   j1=tmb%lzd%glr%wfd%keygloc(2,iseg)
-        !!!   ii=j0-1
-        !!!   i3=ii/((tmb%lzd%glr%d%n1+1)*(tmb%lzd%glr%d%n2+1))
-        !!!   ii=ii-i3*(tmb%lzd%glr%d%n1+1)*(tmb%lzd%glr%d%n2+1)
-        !!!   i2=ii/(tmb%lzd%glr%d%n1+1)
-        !!!   i0=ii-i2*(tmb%lzd%glr%d%n1+1)
-        !!!   i1=i0+j1-j0
+        !!!   call local_segment_to_grid()
         !!!   do i=i0,i1
         !!!      psig_c(i,i2,i3)=phi(istart+i-i0+jj)
         !!!   enddo
@@ -974,6 +967,7 @@ end subroutine print_orbital_distribution
 
 subroutine cut_at_boundaries(cut, tmb)
   use module_types
+  use compression
   implicit none
 
   ! Calling arguments
@@ -994,15 +988,10 @@ subroutine cut_at_boundaries(cut, tmb)
 
       icount=0
       do iseg=1,tmb%lzd%llr(ilr)%wfd%nseg_c
-         jj=tmb%lzd%llr(ilr)%wfd%keyvloc(iseg)
-         j0=tmb%lzd%llr(ilr)%wfd%keygloc(1,iseg)
-         j1=tmb%lzd%llr(ilr)%wfd%keygloc(2,iseg)
-         ii=j0-1
-         i3=ii/(tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)*tmb%lzd%llr(ilr)%mesh_coarse%ndims(2))
-         ii=ii-i3*tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)*tmb%lzd%llr(ilr)%mesh_coarse%ndims(2)
-         i2=ii/tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)
-         i0=ii-i2*tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)
-         i1=i0+j1-j0
+         call local_segment_to_grid(tmb%lzd%llr(ilr)%wfd, iseg, &
+              tmb%lzd%llr(ilr)%mesh_coarse%ndims(1), &
+              tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)*tmb%lzd%llr(ilr)%mesh_coarse%ndims(2), &
+              i0, i1, i2, i3, jj)
          do i=i0,i1
             dist = ((tmb%lzd%llr(ilr)%nboxc(1,1)+i )*tmb%lzd%hgrids(1)-tmb%lzd%llr(ilr)%locregcenter(1))**2 &
                  + ((tmb%lzd%llr(ilr)%nboxc(1,2)+i2)*tmb%lzd%hgrids(2)-tmb%lzd%llr(ilr)%locregcenter(2))**2 &
@@ -1026,15 +1015,10 @@ subroutine cut_at_boundaries(cut, tmb)
       iend=tmb%lzd%llr(ilr)%wfd%nseg_c+tmb%lzd%llr(ilr)%wfd%nseg_f
       icount=0
       do iseg=istart,iend
-         jj=tmb%lzd%llr(ilr)%wfd%keyvloc(iseg)
-         j0=tmb%lzd%llr(ilr)%wfd%keygloc(1,iseg)
-         j1=tmb%lzd%llr(ilr)%wfd%keygloc(2,iseg)
-         ii=j0-1
-         i3=ii/(tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)*tmb%lzd%llr(ilr)%mesh_coarse%ndims(2))
-         ii=ii-i3*tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)*tmb%lzd%llr(ilr)%mesh_coarse%ndims(2)
-         i2=ii/tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)
-         i0=ii-i2*tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)
-         i1=i0+j1-j0
+         call local_segment_to_grid(tmb%lzd%llr(ilr)%wfd, iseg, &
+              tmb%lzd%llr(ilr)%mesh_coarse%ndims(1), &
+              tmb%lzd%llr(ilr)%mesh_coarse%ndims(1)*tmb%lzd%llr(ilr)%mesh_coarse%ndims(2), &
+              i0, i1, i2, i3, jj)
          do i=i0,i1
             dist = ((tmb%lzd%llr(ilr)%nboxc(1,1)+i )*tmb%lzd%hgrids(1)-tmb%lzd%llr(ilr)%locregcenter(1))**2 &
                  + ((tmb%lzd%llr(ilr)%nboxc(1,2)+i2)*tmb%lzd%hgrids(2)-tmb%lzd%llr(ilr)%locregcenter(2))**2 &

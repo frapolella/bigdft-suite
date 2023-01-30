@@ -1339,7 +1339,11 @@ contains
        call dict_init(dict_tmp)
        call postreatment_of_calling_sequence(-1.d0,&
             mems(ictrl)%dict_calling_sequence,dict_tmp)
-       call set(dict_summary//'Routines timing and number of calls',dict_tmp)
+       if (dict_size(dict_tmp) > 0) then
+         call set(dict_summary//'Routines timing and number of calls',dict_tmp)
+       else
+         call dict_free(dict_tmp)
+       end if
 !!$       call dict_init(dict_summary)
 !!$       call postreatment_of_calling_sequence(-1.d0,&
 !!$            mems(ictrl)%dict_calling_sequence,dict_summary)

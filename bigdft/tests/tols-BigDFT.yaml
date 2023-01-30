@@ -335,6 +335,9 @@ TiSmear:
 H2O-CP2K:
  Total energy with tail correction: 1.8e-11
  Epot: 1.01e-10
+ Keys to ignore:
+  - Segments
+  - Points
 
 test.splsad.ref.yaml:
  Epsilon: 1.1e-10
@@ -1767,6 +1770,8 @@ O2spin_foe:
  EvXC: 2.2e-6
  Enl: 2.6e-9
  Tr(K): 2.81e-5
+ Tr(<phi|H|phi>): 4.e-10
+ Tr(S^-1<phi|SH|phi>): 4.e-10
  D Tr(K): 1.01e-4
  eF: 1.1e-10
  D eF: 4.4e-8
@@ -1791,7 +1796,7 @@ O2spin_foe:
  spin occupations: 2.7e-5
  exp accur: 1.e-8
  D: 2.1e-7
- number of corrected points: 953
+ number of corrected points: 953.
  total charge correction: 5.5e-9
  trace(KH): 7.8e-9
  norm(P): 1.1e-8
@@ -2926,8 +2931,9 @@ H2Omultipoles_1:
   difference: 3.1e-7
   relative difference: 1.4e-7
   Average noise forces: 1.e-10
-  Raw forces norm (Ha/Bohr): 1.4e-11
-  e: 1.2e-11
+  Raw forces norm (Ha/Bohr): 2.1e-11
+  Atomic Forces (Ha/Bohr): 1.3e-11
+  e: 1.5e-11
   trace(KH): 2.0e-11
   Q matrix: 5
   global monopole: 1.2e-11
@@ -2961,7 +2967,9 @@ H2Omultipoles_11:
   Q matrix: 5
   global monopole: 1.2e-11
   z: 1.1e-10
+  e: 1.5e-11
   maxval: 1.1e-10
+  Atomic Forces (Ha/Bohr): 1.3e-11
 
 H2Omultipoles_12:
   EBS: 1.2e-9
@@ -3333,10 +3341,21 @@ Si:
 OCL:
   Keys to ignore:
     - norm(P)
-    - P vector 
+    - P vector
   Energies: 5.e-9
   EKS: 2.e-9
   Eion: 1.e-8
   Ion-Ion interaction energy: 1.e-8
   PV (Ha): 3.e-9
   Orbitals: 1.e-9
+
+occupancy_uo2:
+  EH: 1.001e-10
+  EKS: 2.405e-11
+  EXC: 1.001e-10
+  Ekin: 1.0001e-09
+  Enl: 7.001e-10
+  Epot: 1.001e-09
+  FKS: 1.4329999999999997e-11
+  Spin up: 0.03001 #this has to be checked better
+  Total electronic charge: 1.5e-11

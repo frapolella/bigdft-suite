@@ -1760,6 +1760,11 @@ class BioSystem(System):
         else:
             G.nw.remove_edges_from(nx.selfloop_edges(G.nw))
 
+        # remove unused nodes (useful for big graphs)
+        useless_nodes = [n for n in list(G.nw.nodes())
+                         if n not in set(G.target_nodes + G.restrict_nodes)]
+        G.nw.remove_nodes_from(useless_nodes)
+
         if fragment_shapes is not None:
             shapes = []
             for n in range(len(fragments)):  # G.target_nodes:
@@ -1947,6 +1952,32 @@ class BioSystem(System):
             colord = colordict
         return colord
 
+    def fragment_label(self, frag, fmt, shift={}):
+        """String that can be used for labelling a fragment.
+
+        Args:
+            shift (dict): dictionary of the shifts to be applied to each chain
+                from the first residue ID, with keys corresponding to the ID of
+                the chain to be shifted. Useful for sequence alignment.
+            frag (str): the fragment name.
+            fmt (list): list indicating the characters that concatenate the
+                residue attributes. The list should indicate "ch", "res", and
+                "num" as the chain, residue name and number, respectively.
+                "letter" can also be provided in case this is available.
+
+        Returns:
+            str: the label string.
+        """
+        ch, res, num = construct_frag_tuple(frag)
+        if frag in self:
+            lett = self.fragment_letters[self.fragment_names.index(frag)]
+        else:
+            lett = None
+        num += shift.get(ch, 0)
+        d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
+        fmtstr = [str(d.get(item, item)) for item in fmt]
+        return ''.join(fmtstr)
+
     def labeldict(self, labels={}, shift={}, mappable=None, fmt=['num'],
                   view=None, joinchar='+'):
         """Label the fragments with a recognizable string.
@@ -1965,7 +1996,7 @@ class BioSystem(System):
                 indicated fragments.
             view (dict): a System fragments' view. If present, fragment names
                 are concatenated unless specified otherwise in `mappable` and
-                `label`.
+                `labels`.
             joinchar (str): character to be used to join labels in case of
                 a view.
             fmt (list): list indicating the characters that concatenate the
@@ -1993,12 +2024,13 @@ class BioSystem(System):
             lb = override_label(frag)
             if lb is not None:
                 return lb
-            ch, res, num = construct_frag_tuple(frag)
-            lett = self.fragment_letters[self.fragment_names.index(frag)]
-            num += shift.get(ch, 0)
-            d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
-            fmtstr = [str(d.get(item, item)) for item in fmt]
-            return ''.join(fmtstr)
+            return self.fragment_label(frag, fmt=fmt, shift=shift)
+            # ch, res, num = construct_frag_tuple(frag)
+            # lett = self.fragment_letters[self.fragment_names.index(frag)]
+            # num += shift.get(ch, 0)
+            # d = {'ch': ch, 'res': res, 'num': num, 'letter': lett}
+            # fmtstr = [str(d.get(item, item)) for item in fmt]
+            # return ''.join(fmtstr)
         if view is None:
             lbls = {frag: local_label(frag) for frag in self.fragment_names}
         else:
@@ -2212,11 +2244,17 @@ class BioSystem(System):
         return round(charge) if closed_shell else charge
 
     def charge_by_protonation(self):
-        """Identify the system's charge by looking at the protonation state.
+        """
+        Identify the system's charge by looking at the protonation state.
 
         The protonation state of each amminoacid is only identified by the
-        total number of atoms of the residue. It is user's responsibility
-        to check that the atoms are placed correctly.
+        total number of atoms of the residue, except for histidine. It is
+        the user's responsibility to check that the atoms are placed correctly.
+
+        Warning:
+            Histidines have to be titrated wit the correct atom names.
+            Hydrogens which are badly named in the delta1 and epsilon2 position
+            may provide incorrect charge.
 
         Returns:
             tuple: charge of the system, list of residues for which the
@@ -2226,28 +2264,64 @@ class BioSystem(System):
         aa = {'ALA': 0, 'ASN': 0, 'GLN': 0, 'GLY': 0, 'ILE': 0, 'LEU': 0,
               'MET': 0, 'PHE': 0, 'PRO': 0, 'SER': 0, 'THR': 0, 'TRP': 0,
               'VAL': 0, 'CYS': 0}
-        # titrable aa
-        at = {'HIS': {18: 1, 17: 0}, 'GLU': {15: -1, 16: 0},
-              'ASP': {12: -1, 13: 0},
-              'TYR': {21: 0, 22: 1}, 'LYS': {22: 1, 21: 0},
-              'ARG': {24: 1, 23: 0}}
+        # titrable aa, except histidine
+        aat = {'GLU': {15: -1, 16: 0}, 'ASP': {12: -1, 13: 0},
+               'TYR': {21: 0, 22: 1}, 'LYS': {22: 1, 21: 0},
+               'ARG': {24: 1, 23: 0}}
 
         chg = 0
         unknown = []
         stats = {}
-        # scan all the residues
+        # atom number difference at edges
+        ndiff = [-2, -1]  # [NH > NH3+, CO > COO-]
+        # update the number of atoms for the extremal residues
+        extremes = {}
+        for ch in self.sequences_to_fragments:
+            for i in [0, -1]:
+                extremes[ch[i]] = ndiff[i]
         for frag in self:
             ch, res, i = construct_frag_tuple(frag)
-            nat = len(self[frag])
-            if res in aa:
-                tchg = aa[res]  # zero essentially
-            elif res in at and nat in at[res]:
-                tchg = at[res][nat]
-            else:
+            fragment = self[frag]
+            nat = len(fragment)
+            nat_possible = nat + extremes.get(frag, 0)
+            # neutral by hypothesis
+            tchg = aa.get(res, 0)
+            if res in aat and (nat in aat[res] or nat_possible in aat[res]):
+                tchg = aat[res][nat_possible if frag in extremes else nat]
+            elif res == 'HIS':
+                labels = [at.store['name'] for at in fragment]
+                if all(x in labels for x in ['HD1', 'HE2']):
+                    tchg = 1
+            elif res not in aa:
                 unknown.append(frag)
-                tchg = 0
             chg += tchg
             stats.setdefault(res, []).append(tchg)
+        #
+        # # scan all the residues
+        # residues = self.residues
+        # for ch in self.chains_to_residues:
+        #     for i in ch:
+        #         res = residues[i]
+        #         nat = len(res)
+        #         if i in [ch[0], ch[-1]]:
+        #             nat += ndiff[[ch[0], ch[-1]].index(i)]
+        #         name = res.resname
+        #         if name in aa:
+        #             tchg = aa[name]  # zero essentially
+        #         elif name in aat and nat in aat[name]:
+        #             tchg = aat[name][nat]
+        #         elif name == 'HIS':
+        #             labels = [x.name for x in res.get_atoms()]
+        #             if all(x in labels for x in ['HD1', 'HE2']):
+        #                 tchg = 1
+        #             else:
+        #                 tchg = 0
+        #         else:
+        #             frag = '%s-%s:%s' % (res.segid.strip(), name, i)
+        #             unknown.append(frag)
+        #             tchg = 0
+        #         chg += tchg
+        #         stats.setdefault(name, []).append(tchg)
         return chg, unknown, stats
 
     def override_fragment_association(self, fragment_names, new_names=None):
@@ -2838,8 +2912,17 @@ class BioSystemPopulation(BioSystem):
         if criteria is None:
             return None
         if criteria in self.populations:
-            field_vals = self.populations[criteria].mean
-            errors = self.populations[criteria].std
+            pop = self.populations[criteria]
+            mean = pop.mean
+            # always reorder in term of fragment names
+            if set(pop.feature_labels) == set(self.fragment_names):
+                lup = [pop.feature_labels.index(f)
+                       for f in self.fragment_names]
+                field_vals = mean[lup]
+                errors = pop.std[lup]
+            else:  # assume that the order is from fragment_names
+                field_vals = mean
+                errors = pop.std
         else:
             field_vals = super(BioSystemPopulation, self).fragment_values(
                 criteria=criteria, view=view)

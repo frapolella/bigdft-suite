@@ -1,0 +1,2368 @@
+---
+ Code logo:
+   "__________________________________ A fast and precise DFT wavelet code
+   |     |     |     |     |     |
+   |     |     |     |     |     |      BBBB         i       gggggg
+   |_____|_____|_____|_____|_____|     B    B               g
+   |     |  :  |  :  |     |     |    B     B        i     g
+   |     |-0+--|-0+--|     |     |    B    B         i     g        g
+   |_____|__:__|__:__|_____|_____|___ BBBBB          i     g         g
+   |  :  |     |     |  :  |     |    B    B         i     g         g
+   |--+0-|     |     |-0+--|     |    B     B     iiii     g         g
+   |__:__|_____|_____|__:__|_____|    B     B        i      g        g
+   |     |  :  |  :  |     |     |    B BBBB        i        g      g
+   |     |-0+--|-0+--|     |     |    B        iiiii          gggggg
+   |_____|__:__|__:__|_____|_____|__BBBBB
+   |     |     |     |  :  |     |                           TTTTTTTTT
+   |     |     |     |--+0-|     |  DDDDDD          FFFFF        T
+   |_____|_____|_____|__:__|_____| D      D        F        TTTT T
+   |     |     |     |  :  |     |D        D      F        T     T
+   |     |     |     |--+0-|     |D         D     FFFF     T     T
+   |_____|_____|_____|__:__|_____|D___      D     F         T    T
+   |     |     |  :  |     |     |D         D     F          TTTTT
+   |     |     |--+0-|     |     | D        D     F         T    T
+   |_____|_____|__:__|_____|_____|          D     F        T     T
+   |     |     |     |     |     |         D               T    T
+   |     |     |     |     |     |   DDDDDD       F         TTTT
+   |_____|_____|_____|_____|_____|______                    www.bigdft.org   "
+ 
+ Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
+ Version Number                        : 1.9.3
+ Timestamp of this run                 : 2022-12-08 16:23:15.141
+ Root process Hostname                 : bigdft/sdk:oneapi
+ Number of MPI tasks                   :  4
+ OpenMP parallelization                :  Yes
+ Maximal OpenMP threads per MPI task   :  1
+ MPI tasks of root process node        :  4
+  #------------------------------------------------------------------ Code compiling options
+ Compilation options:
+   Configure arguments                 : "(...)"
+   Compilers (CC, FC, CXX)             :  [ icc, mpif90 -fc=ifort, icpc ]
+   Compiler flags:
+     CFLAGS                            : -fPIC
+     FCFLAGS:
+       -I/opt/intel/oneapi/mkl/2022.0.1/include -O2 -fPIC -qopenmp -g   
+       -I/opt/bigdft/install/include -I/opt/upstream/include
+     CXXFLAGS                          : -g -O2 -fPIC
+  #------------------------------------------------------------------------ Input parameters
+ radical                               : uo2
+ outdir                                : ./
+ logfile                               : Yes
+ run_from_files                        : Yes
+ skip                                  : No
+ dft:
+   hgrids                              : 0.45 #   Grid spacing in the three directions (bohr)
+   rmult: [8.0, 14.0] #                           c(f)rmult*radii_cf(:,1(2))=coarse(fine) atom-based radius
+   ixc                                 : -406 #   Exchange-correlation parameter (LDA=1,PBE=11)
+   nspin                               : 2 #      Spin polarization treatment
+   itermax                             : 12 #     Max. iterations of wfn. opt. steps
+   idsx                                : 8 #      Wfn. diis history
+   disablesym                          : Yes #    Disable the symmetry detection
+   nrepmax                             : 1 #      Max. number of re-diag. runs
+   occupancy_control:
+     Uu:
+       f:
+         up:
+         -  [-1, 0, 0, 0.5, 0, 0, 0]
+         -  [0, -1, 0, 0, 0, 0.5, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0.5, 0, 0, -1, 0, 0, 0]
+         -  [0, 0.5, 0, 0, -1, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         down:
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+     Ud:
+       f:
+         up:
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         down:
+         -  [-1, 0, 0, 0.5, 0, 0, 0]
+         -  [0, -1, 0, 0, 0, 0.5, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0.5, 0, 0, -1, 0, 0, 0]
+         -  [0, 0.5, 0, 0, -1, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+         -  [0, 0, 0, 0, 0, 0, 0]
+   itermax_occ_ctrl                    : 12 #     Number of iterations of occupancy control scheme. Should be between itermin and 
+    #                                              itermax
+   ngrids: [0, 0, 0] #                            Number of grid spacing division in each direction
+   qcharge                             : 0 #      Charge of the system. Can be integer or real.
+   elecfield: [0., 0., 0.] #                      Electric field (Ex,Ey,Ez)
+   mpol                                : 0 #      Total magnetic moment
+   gnrm_cv                             : 1.e-4 #  Convergence criterion gradient
+   itermin                             : 0 #      Minimal iterations of wfn. optimized steps
+   ncong                               : 6 #      No. of CG it. for preconditioning eq.
+   dispersion                          : 0 #      Dispersion correction potential (values 1,2,3,4,5), 0=none
+   inputpsiid                          : 0 #      Input guess wavefunctions
+   projection                          : gaussian # Projector construction method
+   output_denspot                      : 0 #      Output of the density or the potential
+   rbuf                                : 0. #     Length of the tail (AU)
+   ncongt                              : 30 #     No. of tail CG iterations
+   norbv                               : 0 #      Davidson subspace dimension (No. virtual orbitals)
+   nvirt                               : 0 #      No. of converged virtual orbs (< norbv)
+   nplot                               : 0 #      No. of plotted orbs
+   gnrm_cv_virt                        : 1.e-4 #  Convergence criterion gradient for virtual orbitals
+   itermax_virt                        : 50 #     Max. iterations of wfn. opt. steps for virtual orbitals
+   external_potential                  : 0.0 #    Multipole moments of an external potential
+   calculate_strten                    : Yes #    Boolean to activate the calculation of the stress tensor. Might be set to No for 
+    #                                              performance reasons
+   plot_mppot_axes: [-1, -1, -1] #                Plot the potential generated by the multipoles along axes through this 
+    #                                              point. Negative values mean no plot.
+   plot_pot_axes: [-1, -1, -1] #                  Plot the potential along axes through this point. Negative values mean 
+    #                                              no plot.
+   nrepmax_occ_ctrl                    : 1 #      Number of re-diagonalizations of occupancy control scheme.
+   alpha_hf                            : -1.0 #   Part of the exact exchange contribution for hybrid functionals
+ output:
+   atomic_density_matrix:
+     Uu: [f]
+     Ud: [f]
+   verbosity                           : 2 #      Verbosity of the output
+   sdos                                : No #     Spatially-resolved density of states
+   orbitals                            : None #   Write KS orbitals in the full simulation domain (might take lot of disk space!)
+   apply_coeffs                        : yes #    apply the coefficients to the SFs when writing orbitals in LS-BigDFT
+   outputpsiid                         : wavefunction # basename of the output wavefunctions files written in the data directory
+   coupling_matrix                     : complete # kind of the coupling matrix which have to be plotted
+ mix:
+   norbsempty                          : 28 #     No. of additional bands
+   tel                                 : 0.005 #  Electronic temperature
+   iscf                                : 0 #      Mixing scheme (default=0 i.e. direct minimization)
+   itrpmax                             : 1 #      Maximum number of diagonalisation iterations
+   rpnrm_cv                            : 1.e-4 #  Stop criterion on the residue of potential or density
+   occopt                              : 1 #      Smearing method
+   alphamix                            : 0. #     Multiplying factors for the mixing
+   alphadiis                           : 2. #     Multiplying factors for the electronic DIIS
+   diis_sd_switch_tolerance            : 0 #      Tolerance to switch between the Steppest Descent and the DIIS
+ ig_occupation:
+   Uu:
+     6s                                : 2
+     6p                                : 6
+     6d                                : 1
+     7s                                : 2
+     (5f):
+       up                              : 3
+       down                            : 0
+   Ud:
+     6s                                : 2
+     6p                                : 6
+     6d                                : 1
+     7s                                : 2
+     (5f):
+       up                              : 0
+       down                            : 3
+   O:
+     2s                                : 2
+     2p: [4/3, 4/3, 4/3]
+ psppar.Uu:
+   Pseudopotential type                : HGH-K
+   Atomic number                       : 92
+   No. of Electrons                    : 14
+   Pseudopotential XC                  : 11
+   Local Pseudo Potential (HGH convention):
+     Rloc                              : 0.48
+     Coefficients (c1 .. c4): [48.86182633, -4.59713581, 0.0, 0.0]
+   NonLocal PSP Parameters:
+   - Channel (l)                       : 0
+     Rloc                              : 0.51405537
+     h_ij terms: [-0.65017014, 4.49272884, 3.78652606, -1.15225083, 1.84763553, 
+               -4.77057442]
+   - Channel (l)                       : 1
+     Rloc                              : 0.40934387
+     h_ij terms: [3.58555843, 14.85308504, 6.77944264, -6.88134873, 4.03097788, -9.5390347]
+   - Channel (l)                       : 2
+     Rloc                              : 0.67885536
+     h_ij terms: [0.53789816, -0.54631852, 0.0, 0.48180765, 0.0, 0.0]
+   - Channel (l)                       : 3
+     Rloc                              : 0.32134043
+     h_ij terms: [-16.6511561, 0.0, 0.0, 0.0, 0.0, 0.0]
+   PAW patch                           : No
+   Source                              : psppar.U
+   Radii of active regions (AU):
+     Coarse                            : 1.954049528029544
+     Fine                              : 0.32134043
+     Coarse PSP                        : 0.7273450285714286
+     Source                            : PSP File
+   Non Linear Core Correction term     : __not_a_value__
+ psppar.Ud:
+   Pseudopotential type                : HGH-K
+   Atomic number                       : 92
+   No. of Electrons                    : 14
+   Pseudopotential XC                  : 11
+   Local Pseudo Potential (HGH convention):
+     Rloc                              : 0.48
+     Coefficients (c1 .. c4): [48.86182633, -4.59713581, 0.0, 0.0]
+   NonLocal PSP Parameters:
+   - Channel (l)                       : 0
+     Rloc                              : 0.51405537
+     h_ij terms: [-0.65017014, 4.49272884, 3.78652606, -1.15225083, 1.84763553, 
+               -4.77057442]
+   - Channel (l)                       : 1
+     Rloc                              : 0.40934387
+     h_ij terms: [3.58555843, 14.85308504, 6.77944264, -6.88134873, 4.03097788, -9.5390347]
+   - Channel (l)                       : 2
+     Rloc                              : 0.67885536
+     h_ij terms: [0.53789816, -0.54631852, 0.0, 0.48180765, 0.0, 0.0]
+   - Channel (l)                       : 3
+     Rloc                              : 0.32134043
+     h_ij terms: [-16.6511561, 0.0, 0.0, 0.0, 0.0, 0.0]
+   PAW patch                           : No
+   Source                              : psppar.U
+   Radii of active regions (AU):
+     Coarse                            : 1.954049528029544
+     Fine                              : 0.32134043
+     Coarse PSP                        : 0.7273450285714286
+     Source                            : PSP File
+   Non Linear Core Correction term     : __not_a_value__
+ psppar.O:
+   Local Pseudo Potential (HGH convention):
+     Rloc                              : 0.2445543
+     Coefficients (c1 .. c4): [-16.6672148, 2.48731132, 0.0, 0.0]
+   No. of Electrons                    : 6
+   Non Linear Core Correction term:
+     Core charge                       : 9.020856821247431
+     Rcore                             : 0.3451737259
+   NonLocal PSP Parameters:
+   - Channel (l)                       : 0
+     Rloc                              : 0.368040785471
+     h_ij terms: [10.85890680355, -0.429767298715, 0.0, -2.1290113946, 0.0, 0.0]
+   - Channel (l)                       : 0
+     Rloc                              : 0.22095592
+     h_ij terms: [18.33745811, 0.0, 0.0, 0.0, 0.0, 0.0]
+   - Channel (l)                       : 1
+     Rloc                              : 0.21133247
+     h_ij terms: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+   PAW patch                           : false
+   Pseudopotential XC                  : 11
+   Pseudopotential type                : HGH-K
+   Radii of active regions (AU):
+     Coarse                            : 1.215575721499752
+     Coarse PSP                        : 0.3943294130046429
+     Fine                              : 0.3454999999
+     Source                            : PSP File
+   Atomic number                       : 8
+   Source                              : Hard-Coded
+ psolver:
+   kernel:
+     screening                         : 0 #      Mu screening parameter
+     isf_order                         : 16 #     Order of the Interpolating Scaling Function family
+     stress_tensor                     : Yes #    Triggers the calculation of the stress tensor
+   environment:
+     cavity                            : none #   Type of the cavity
+     fd_order                          : 16 #     Order of the Finite-difference derivatives for the GPS solver
+     itermax                           : 200 #    Maximum number of iterations of the GPS outer loop
+     minres                            : 1.e-8 #  Convergence threshold of the loop
+     pb_method                         : none #   Defines the method for the Poisson Boltzmann Equation
+   setup:
+     accel                             : none #   Material Acceleration
+     taskgroup_size                    : 0 #      Size of the taskgroups of the Poisson Solver
+     global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
+     verbose                           : Yes #    Verbosity switch
+     output                            : none #   Quantities to be plotted after the main solver routine
+ chess:
+   foe:
+     ef_interpol_det                   : 1.e-12 # FOE max determinant of cubic interpolation matrix
+     ef_interpol_chargediff            : 1.0 #    FOE max charge difference for interpolation
+     evbounds_nsatur                   : 3 #      Number of FOE cycles before the eigenvalue bounds are shrinked (linear)
+     evboundsshrink_nsatur             : 4 #      Maximal number of unsuccessful eigenvalue bounds shrinkings
+     fscale                            : 5.e-2 #  Initial guess for the error function decay length
+     fscale_lowerbound                 : 5.e-3 #  Lower bound for the error function decay length
+     fscale_upperbound                 : 5.e-2 #  Upper bound for the error function decay length
+     eval_range_foe: [-0.5, 0.5] #                Lower and upper bound of the eigenvalue spectrum, will be adjusted 
+      #                                            automatically if chosen unproperly
+     accuracy_foe                      : 1.e-5 #  Required accuracy for the Chebyshev fit for FOE
+     accuracy_ice                      : 1.e-8 #  Required accuracy for the Chebyshev fit for ICE (calculation of matrix powers)
+     accuracy_penalty                  : 1.e-5 #  Required accuracy for the Chebyshev fit for the penalty function
+     accuracy_entropy                  : 1.e-4 #  Required accuracy for the Chebyshev fit for the function to calculate the entropy term
+     betax_foe                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
+      #                                            eigenvalue bounds for FOE
+     betax_ice                         : -1000.0 # the exponent in the exponential penalty function which is used to determine the 
+      #                                            eigenvalue bounds for ICE
+     occupation_function               : 102 #    the function to assign the occupation numbers
+     adjust_fscale                     : yes #    dynamically adjust the value of fscale or not
+     matmul_optimize_load_balancing    : no #     optimize the load balancing of the sparse matrix matrix multiplications (at the cost 
+      #                                            of memory unbalancing)
+     fscale_ediff_low                  : 5.e-5 #  lower bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
+     fscale_ediff_up                   : 1.e-4 #  upper bound for the optimal relative energy difference between the kernel and the 
+      #                                            control kernel
+   lapack:
+     blocksize_pdsyev                  : -8 #     SCALAPACK linear scaling blocksize for diagonalization
+     blocksize_pdgemm                  : -8 #     SCALAPACK linear scaling blocksize for matrix matrix multiplication
+     maxproc_pdsyev                    : 4 #      SCALAPACK linear scaling max num procs
+     maxproc_pdgemm                    : 4 #      SCALAPACK linear scaling max num procs
+   ntpoly:
+     threshold_density                 : 0. #     threshold for flushing small matrix values of the density matrix.
+     convergence_density               : 1.e-10 # threshold for convergence of ntpoly purification calculation.
+     threshold_overlap                 : 0. #     threshold for flushing small matrix values of the overlap matrix.
+     convergence_overlap               : 1.e-10 # threshold for convergence of ntpoly overlap inverse calculation.
+ kpt:
+   method                              : manual # K-point sampling method
+   kpt: #                                         Kpt coordinates
+   -  [0., 0., 0.]
+   wkpt: [1.] #                                   Kpt weights
+   bands                               : No #     For doing band structure calculation
+ geopt:
+   method                              : none #   Geometry optimisation method
+   ncount_cluster_x                    : 1 #      Maximum number of force evaluations
+   frac_fluct                          : 1. #     Fraction of force fluctuations. Stop if fmax < forces_fluct*frac_fluct
+   forcemax                            : 0. #     Max forces criterion when stop
+   randdis                             : 0. #     Random displacement amplitude
+   betax                               : 4. #     Stepsize for the geometry optimization
+   beta_stretchx                       : 5e-1 #   Stepsize for steepest descent in stretching mode direction (only if in biomode)
+ md:
+   mdsteps                             : 0 #      Number of MD steps
+   print_frequency                     : 1 #      Printing frequency for energy.dat and Trajectory.xyz files
+   temperature                         : 300.d0 # Initial temperature in Kelvin
+   timestep                            : 20.d0 #  Time step for integration (in a.u.)
+   no_translation                      : No #     Logical input to set translational correction
+   thermostat                          : none #   Activates a thermostat for MD
+   wavefunction_extrapolation          : 0 #      Activates the wavefunction extrapolation for MD
+   always_from_scratch                 : No #     When true, always restart wavefunctions from scratch to eliminate dissipation effects
+   restart_nose                        : No #     Restart Nose Hoover Chain information from md.restart
+   restart_pos                         : No #     Restart nuclear position information from md.restart
+   restart_vel                         : No #     Restart nuclear velocities information from md.restart
+ sic:
+   sic_approach                        : none #   SIC (self-interaction correction) method
+   sic_alpha                           : 0. #     SIC downscaling parameter
+ tddft:
+   tddft_approach                      : none #   Time-Dependent DFT method
+   decompose_perturbation              : none #   Indicate the directory of the perturbation to be decomposed in the basis of empty 
+    #                                              states
+ mode:
+   method                              : dft #    Run method of BigDFT call
+   add_coulomb_force                   : No #     Boolean to add coulomb force on top of any of above selected force
+ perf:
+   debug                               : No #     Debug option
+   fftcache                            : 8192 #   Cache size for the FFT
+   accel                               : NO #     Acceleration (hardware)
+   ocl_platform                        : ~ #      Chosen OCL platform
+   ocl_devices                         : ~ #      Chosen OCL devices
+   blas                                : No #     CUBLAS acceleration
+   projrad                             : 15. #    Radius of the projector as a function of the maxrad
+   exctxpar                            : OP2P #   Exact exchange parallelisation scheme
+   ig_diag                             : Yes #    Input guess (T=Direct, F=Iterative) diag. of Ham.
+   ig_norbp                            : 5 #      Input guess Orbitals per process for iterative diag.
+   ig_blocks: [300, 800] #                        Input guess Block sizes for orthonormalisation
+   ig_tol                              : 1.0e-4 # Input guess Tolerance criterion
+   methortho                           : 0 #      Orthogonalisation
+   rho_commun                          : DEF #    Density communication scheme (DBL, RSC, MIX)
+   unblock_comms                       : OFF #    Overlap Communications of fields (OFF,DEN,POT)
+   linear                              : OFF #    Linear Input Guess approach
+   tolsym                              : 1.0e-8 # Tolerance for symmetry detection
+   signaling                           : No #     Expose calculation results on Network
+   signaltimeout                       : 0 #      Time out on startup for signal connection (in seconds)
+   domain                              : ~ #      Domain to add to the hostname to find the IP
+   inguess_geopt                       : 0 #      Input guess to be used during the optimization
+   store_index                         : Yes #    Store indices or recalculate them for linear scaling
+   store_overlap_matrices              : Yes #    Store all matrices relating to overlap powers, or recalculate them for linear scaling
+   psp_onfly                           : Yes #    Calculate pseudopotential projectors on the fly
+   multipole_preserving                : No #     (EXPERIMENTAL) Preserve the multipole moments of the ionic density
+   mp_isf                              : 16 #     (EXPERIMENTAL) Interpolating scaling function or lifted dual order for the multipole 
+    #                                              preserving
+   mixing_after_inputguess             : 1 #      Mixing step after linear input guess
+   iterative_orthogonalization         : No #     Iterative_orthogonalization for input guess orbitals
+   check_sumrho                        : 1 #      Enables linear sumrho check
+   check_overlap                       : 1 #      Enables linear overlap check
+   experimental_mode                   : No #     Activate the experimental mode in linear scaling
+   explicit_locregcenters              : No #     Linear scaling explicitly specify localization centers
+   calculate_KS_residue                : Yes #    Linear scaling calculate Kohn-Sham residue
+   intermediate_forces                 : No #     Linear scaling calculate intermediate forces
+   kappa_conv                          : 0.1 #    Exit kappa for extended input guess (experimental mode)
+   calculate_gap                       : No #     Linear scaling calculate the HOMO LUMO gap
+   loewdin_charge_analysis             : No #     Linear scaling perform a Loewdin charge analysis at the end of the calculation
+   coeff_weight_analysis               : No #     Linear scaling perform a Loewdin charge analysis of the coefficients for fragment 
+    #                                              calculations
+   check_matrix_compression            : Yes #    Linear scaling perform a check of the matrix compression routines
+   correction_co_contra                : Yes #    Linear scaling correction covariant / contravariant gradient
+   FOE_restart                         : 0 #      Restart method to be used for the FOE method
+   imethod_overlap                     : 1 #      Method to calculate the overlap matrices (1=old, 2=new)
+   enable_matrix_taskgroups            : True #   Enable the matrix taskgroups
+   hamapp_radius_incr                  : 8 #      Radius enlargement for the Hamiltonian application (in grid points)
+   adjust_kernel_iterations            : True #   Enable the adaptive ajustment of the number of kernel iterations
+   adjust_kernel_threshold             : True #   Enable the adaptive ajustment of the kernel convergence threshold according to the 
+    #                                              support function convergence
+   wf_extent_analysis                  : False #  Perform an analysis of the extent of the support functions (and possibly KS orbitals)
+   foe_gap                             : False #  Use the FOE method to calculate the HOMO-LUMO gap at the end of a calculation
+   calculate_forces                    : True #   Whether or not to calculate the forces at the end of a run (cubic and linear)
+ lin_general:
+   hybrid                              : No #     Activate the hybrid mode; if activated, only the low accuracy values will be relevant
+   nit: [100, 100] #                              Number of iteration with low/high accuracy
+   rpnrm_cv: [1.e-12, 1.e-12] #                   Convergence criterion for low/high accuracy
+   conf_damping                        : -0.5 #   How the confinement should be decreased, only relevant for hybrid mode; negative -> 
+    #                                              automatic
+   taylor_order                        : 0 #      Order of the Taylor approximation; 0 -> exact
+   max_inversion_error                 : 1.d0 #   Linear scaling maximal error of the Taylor approximations to calculate the inverse of 
+    #                                              the overlap matrix
+   output_wf                           : 0 #      Output basis functions; 0 no output, 1 formatted output, 2 Fortran bin, 3 ETSF
+   output_mat                          : 0
+   output_coeff                        : 0 #      Output KS coefficients; 0 no output, 1 formatted output
+   output_multipole_matrices           : True #   If outputting support function matrices, also output the multipole matrices in the 
+    #                                              same format as the other matrices
+   output_matmul                       : False #  If outputting support function matrices, also include the matmul file
+   output_fragments                    : 0 #      Output support functions, kernel and coeffs; 0 fragments and full system, 1 
+    #                                              fragments only, 2 full system only
+   kernel_restart_mode                 : 0 #      Method for restarting kernel; 0 kernel, 1 coefficients, 2 random, 3 diagonal, 4 
+    #                                              full kernel, 5 full coeffs
+   kernel_restart_noise                : 0.0d0 #  Add random noise to kernel or coefficients when restarting
+   frag_num_neighbours                 : 0 #      Number of neighbours to output for each fragment
+   frag_neighbour_cutoff               : 12.0d0 # Number of neighbours to output for each fragment
+   cdft_add_w_guess                    : 0.0 #    Add cdft_add_w_guess * W to kernel for CDFT initial guess
+   calc_dipole                         : No #     Calculate dipole
+   calc_quadrupole                     : No #     Calculate quadrupole
+   subspace_diag                       : No #     Diagonalization at the end
+   extra_states                        : 0 #      Number of extra states to include in support function and kernel optimization (dmin 
+    #                                              only), must be equal to norbsempty
+   calculate_onsite_overlap            : No #     Calculate the onsite overlap matrix (has only an effect if the matrices are all 
+    #                                              written to disk)
+   charge_multipoles                   : 0 #      Calculate the atom-centered multipole coefficients; 0 no, 1 old approach Loewdin, 2 
+    #                                              new approach Projector
+   check_multipoles                    : True #   Check the multipoles computed by computing the total dipole.
+   support_function_multipoles         : False #  Calculate the multipole moments of the support functions
+   plot_locreg_grids                   : False #  Plot the scaling function and wavelets grid of each localization region
+   calculate_FOE_eigenvalues: [0, -1] #           First and last eigenvalue to be calculated using the FOE procedure
+   precision_FOE_eigenvalues           : 5.e-3 #  Decay length of the error function used to extract the eigenvalues (i.e. something like 
+    #                                              the resolution)
+   multipole_centers                   : 0.0 #    Determines whether the multipole centers shall be determined automatically (i.e. 
+    #                                              taking the atoms) or whether they are 
+    #                                              provided manually
+   consider_entropy                    : False #  Indicate whether the entropy contribution to the total energy shall be considered
+ lin_basis:
+   nit: [4, 5] #                                  Maximal number of iterations in the optimization of the 
+    #                                              support functions
+   nit_ig                              : 50 #     maximal number of iterations to optimize the support functions in the extended input 
+    #                                              guess (experimental mode only)
+   extended_ig                         : No #     whether or not to do an extended input guess (will be activated by default in 
+    #                                              experimental mode)
+   orthogonalize_sfs                   : Yes #    whether or not to explicitly orthogonalize SFs (will be activated by default except 
+    #                                              in experimental mode, and may eventually be 
+    #                                              automatically turned off)
+   idsx: [6, 6] #                                 DIIS history for optimization of the support functions 
+    #                                              (low/high accuracy); 0 -> SD
+   gnrm_cv: [1.e-2, 1.e-4] #                      Convergence criterion for the optimization of the support functions 
+    #                                              (low/high accuracy)
+   gnrm_ig                             : 1.e-3 #  Convergence criterion for the optimization of the support functions in the extended 
+    #                                              input guess (experimental mode only)
+   deltae_cv                           : 1.e-4 #  Total relative energy difference to stop the optimization ('experimental_mode' only)
+   gnrm_dyn                            : 1.e-4 #  Dynamic convergence criterion ('experimental_mode' only)
+   min_gnrm_for_dynamic                : 1.e-3 #  Minimal gnrm to active the dynamic gnrm criterion
+   alpha_diis                          : 1.0 #    Multiplicator for DIIS
+   alpha_sd                            : 1.0 #    Initial step size for SD
+   nstep_prec                          : 5 #      Number of iterations in the preconditioner
+   fix_basis                           : 1.e-10 # Fix the support functions if the density change is below this threshold
+   correction_orthoconstraint          : 1 #      Correction for the slight non-orthonormality in the orthoconstraint
+   orthogonalize_ao                    : Yes #    Orthogonalize the atomic orbitals used as input guess
+   reset_DIIS_history                  : No #     Reset the DIIS history when starting the loop which optimizes the support functions
+ lin_kernel:
+   nstep: [1, 1] #                                Number of steps taken when updating the coefficients via 
+    #                                              direct minimization for each iteration of 
+    #                                              the density kernel loop
+   nit: [5, 5] #                                  Number of iterations in the (self-consistent) 
+    #                                              optimization of the density kernel
+   idsx_coeff: [0, 0] #                           DIIS history for direct mininimization - warning, there is 
+    #                                              currently a problem for idsx_coeff/=0
+   idsx: [0, 0] #                                 Mixing method; 0 -> linear mixing, >=1 -> Pulay mixing
+   alphamix: [0.5, 0.5] #                         Mixing parameter (low/high accuracy)
+   gnrm_cv_coeff: [1.e-5, 1.e-5] #                Convergence criterion on the gradient for direct minimization
+   rpnrm_cv: [1.e-10, 1.e-10] #                   Convergence criterion (change in density/potential) for the kernel 
+    #                                              optimization
+   linear_method                       : DIAG #   Method to optimize the density kernel
+   mixing_method                       : DEN #    Quantity to be mixed
+   alpha_sd_coeff                      : 0.2 #    Initial step size for SD for direct minimization
+   alpha_fit_coeff                     : No #     Update the SD step size by fitting a quadratic polynomial
+   coeff_scaling_factor                : 1.0 #    Factor to scale the gradient in direct minimization
+   delta_pnrm                          : -1.0 #   Stop the kernel optimization if the density/potential difference has decreased by this 
+    #                                              factor (deactivated if -1.0)
+   diag_start                          : No #     whether or not to diagonalize the SF Hamiltonian at the beginning of a restart 
+    #                                              calculation (useful for (pseudo-)fragment 
+    #                                              calculations)
+ lin_basis_params:
+   nbasis                              : 4 #      Number of support functions per atom
+   ao_confinement                      : 8.3e-3 # Prefactor for the input guess confining potential
+   confinement: [8.3e-3, 0.0] #                   Prefactor for the confining potential (low/high accuracy)
+   rloc: [7.0, 7.0] #                             Localization radius for the support functions
+   rloc_kernel                         : 9.0 #    Localization radius for the density kernel
+   rloc_kernel_foe                     : 14.0 #   Cutoff radius for the FOE matrix vector multiplications
+ posinp:
+    #----------------------------------------- Atomic positions (by default angstroem units)
+   cell: [10.506877, 10.506877, 10.506877]
+   positions:
+   - Uu: [0.0, 5.253438, 0.0]
+     IGSpin                            : 2
+   - O: [2.626719, 2.626719, 2.626719]
+   - O: [2.626719, 7.880157, 2.626719]
+   - Ud: [0.0, 0.0, 5.253438]
+     IGSpin                            : -2
+   - O: [2.626719, 7.880158, 7.880157]
+   - O: [2.626719, 2.626719, 7.880157]
+   - Uu: [5.253438, 0.0, 0.0]
+     IGSpin                            : 2
+   - O: [7.880157, 7.880158, 2.626719]
+   - O: [7.880157, 2.626719, 2.626719]
+   - Ud: [5.253438, 5.253438, 5.253438]
+     IGSpin                            : -2
+   - O: [7.880157, 2.626719, 7.880157]
+   - O: [7.880157, 7.880157, 7.880157]
+   properties:
+     format                            : xyz
+     source                            : uo2_1_afm_0.xyz
+  #--------------------------------------------------------------------------------------- |
+ Data Writing directory                : ./
+  #--------------------------------------------- Input Atomic System (file: uo2_1_afm_0.xyz)
+ Atomic System Properties:
+   Number of atomic types              :  3
+   Number of atoms                     :  12
+   Types of atoms                      :  [ Uu, O, Ud ]
+   Boundary Conditions                 : Periodic #Code: P
+   Box Sizes (AU)                      :  [  1.05069E+01,  1.05069E+01,  1.05069E+01 ]
+   Number of Symmetries                :  0
+   Space group                         : disabled
+  #-------------------------------------------------- Geometry optimization Input Parameters
+ Geometry Optimization Parameters:
+   Maximum steps                       :  1
+   Algorithm                           : none
+   Random atomic displacement          :  0.0E+00
+   Fluctuation in forces               :  1.0E+00
+   Maximum in forces                   :  0.0E+00
+   Steepest descent step               :  4.0E+00
+  #------------------- K points description (Reduced and Brillouin zone coordinates, Weight)
+ K points:
+ -  {Rc:  [  0.0000,  0.0000,  0.0000 ], Bz:  [  0.0000,  0.0000,  0.0000 ], Wgt:  1.0000} # 0001
+ Material acceleration                 :  No #iproc=0
+  #------------------------------------------------------------------------ Input parameters
+ DFT parameters:
+   eXchange Correlation:
+     XC ID                             :  &ixc -406
+     Exchange-Correlation reference    : "XC: PBEH (PBE0)"
+     XC functional implementation      : libXC
+     Reference Papers:
+     - "Comput. Phys. Commun. 183, 2272 (2012)"
+     - "C. Adamo and V. Barone, J. Chem. Phys. 110, 6158 (1999)"
+     - "M. Ernzerhof and G. E. Scuseria, J. Chem. Phys. 110, 5029 (1999)"
+     Polarisation                      :  0
+     Spin polarization                 : collinear
+ Basis set definition:
+   Suggested Grid Spacings (a0)        :  [  0.45,  0.45,  0.45 ]
+   Coarse and Fine Radii Multipliers   :  [  8.0,  14.0 ]
+ Self-Consistent Cycle Parameters:
+   Wavefunction:
+     Gradient Norm Threshold           :  &gnrm_cv  1.0E-04
+     CG Steps for Preconditioner       :  6
+     DIIS History length               :  8
+     Max. Wfn Iterations               :  &itermax  12
+     Max. Subspace Diagonalizations    :  1
+     Input wavefunction policy         : INPUT_PSI_LCAO # 0
+     Output wavefunction policy        : NONE # 0
+     Output grid policy                : NONE # 0
+     Virtual orbitals                  :  0
+     Number of plotted density orbitals:  0
+   Density/Potential:
+     Max. Iterations                   :  1
+  #----------------------------------------------------------------------- System Properties
+ Properties of atoms in the system:
+ - Symbol                              : Uu #Type No.  01
+   No. of Electrons                    :  14
+   No. of Atoms                        :  2
+   Radii of active regions (AU):
+     Coarse                            :  1.95405
+     Fine                              :  0.32134
+     Coarse PSP                        :  0.72735
+     Source                            : PSP File
+   Grid Spacing threshold (AU)         :  0.80
+   Pseudopotential type                : HGH-K
+   Local Pseudo Potential (HGH convention):
+     Rloc                              :  0.48000
+     Coefficients (c1 .. c4)           :  [  48.86183, -4.59714,  0.00000,  0.00000 ]
+   NonLocal PSP Parameters:
+   - Channel (l)                       :  0
+     Rloc                              :  0.51406
+     h_ij matrix:
+     -  [ -0.65017, -1.15225,  1.84764 ]
+     -  [ -1.15225,  4.49273, -4.77057 ]
+     -  [  1.84764, -4.77057,  3.78653 ]
+   - Channel (l)                       :  1
+     Rloc                              :  0.40934
+     h_ij matrix:
+     -  [  3.58556, -6.88135,  4.03098 ]
+     -  [ -6.88135,  14.85309, -9.53903 ]
+     -  [  4.03098, -9.53903,  6.77944 ]
+   - Channel (l)                       :  2
+     Rloc                              :  0.67886
+     h_ij matrix:
+     -  [  0.53790,  0.48181,  0.00000 ]
+     -  [  0.48181, -0.54632,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+   - Channel (l)                       :  3
+     Rloc                              :  0.32134
+     h_ij matrix:
+     -  [ -16.65116,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+   No. of projectors                   :  29
+   PSP XC                              : "XC: Perdew, Burke & Ernzerhof"
+    #WARNING: PSP generated with a different XC. Input XC is "XC: PBEH (PBE0)"
+ - Symbol                              : O #Type No.  02
+   No. of Electrons                    :  6
+   No. of Atoms                        :  8
+   Radii of active regions (AU):
+     Coarse                            :  1.21558
+     Fine                              :  0.34550
+     Coarse PSP                        :  0.39433
+     Source                            : PSP File
+   Grid Spacing threshold (AU)         :  0.53
+   Pseudopotential type                : HGH-K
+   Local Pseudo Potential (HGH convention):
+     Rloc                              :  0.24455
+     Coefficients (c1 .. c4)           :  [ -16.66721,  2.48731,  0.00000,  0.00000 ]
+   NonLocal PSP Parameters:
+   - Channel (l)                       :  0
+     Rloc                              :  0.22096
+     h_ij matrix:
+     -  [  18.33746,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+   - Channel (l)                       :  1
+     Rloc                              :  0.21133
+     h_ij matrix:
+     -  [  0.00000,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+   No. of projectors                   :  1
+   PSP XC                              : "XC: Perdew, Burke & Ernzerhof"
+    #WARNING: PSP generated with a different XC. Input XC is "XC: PBEH (PBE0)"
+ - Symbol                              : Ud #Type No.  03
+   No. of Electrons                    :  14
+   No. of Atoms                        :  2
+   Radii of active regions (AU):
+     Coarse                            :  1.95405
+     Fine                              :  0.32134
+     Coarse PSP                        :  0.72735
+     Source                            : PSP File
+   Grid Spacing threshold (AU)         :  0.80
+   Pseudopotential type                : HGH-K
+   Local Pseudo Potential (HGH convention):
+     Rloc                              :  0.48000
+     Coefficients (c1 .. c4)           :  [  48.86183, -4.59714,  0.00000,  0.00000 ]
+   NonLocal PSP Parameters:
+   - Channel (l)                       :  0
+     Rloc                              :  0.51406
+     h_ij matrix:
+     -  [ -0.65017, -1.15225,  1.84764 ]
+     -  [ -1.15225,  4.49273, -4.77057 ]
+     -  [  1.84764, -4.77057,  3.78653 ]
+   - Channel (l)                       :  1
+     Rloc                              :  0.40934
+     h_ij matrix:
+     -  [  3.58556, -6.88135,  4.03098 ]
+     -  [ -6.88135,  14.85309, -9.53903 ]
+     -  [  4.03098, -9.53903,  6.77944 ]
+   - Channel (l)                       :  2
+     Rloc                              :  0.67886
+     h_ij matrix:
+     -  [  0.53790,  0.48181,  0.00000 ]
+     -  [  0.48181, -0.54632,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+   - Channel (l)                       :  3
+     Rloc                              :  0.32134
+     h_ij matrix:
+     -  [ -16.65116,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+     -  [  0.00000,  0.00000,  0.00000 ]
+   No. of projectors                   :  29
+   PSP XC                              : "XC: Perdew, Burke & Ernzerhof"
+    #WARNING: PSP generated with a different XC. Input XC is "XC: PBEH (PBE0)"
+  #----------------------------------------------- Atom Positions (specified and grid units)
+ Atomic structure:
+   units                               : bohr
+   cell                                :  [  10.506877,  10.506877,  10.506877 ]
+   positions:
+   -  {Uu: [ 0.000000000,  5.253438000,  0.000000000],  # [  0.00,  12.00,  0.00 ] 0001
+ IGSpin:  2}
+   - O: [ 2.626719000,  2.626719000,  2.626719000] # [  6.00,  6.00,  6.00 ] 0002
+   - O: [ 2.626719000,  7.880157000,  2.626719000] # [  6.00,  18.00,  6.00 ] 0003
+   -  {Ud: [ 0.000000000,  0.000000000,  5.253438000],  # [  0.00,  0.00,  12.00 ] 0004
+ IGSpin: -2}
+   - O: [ 2.626719000,  7.880158000,  7.880157000] # [  6.00,  18.00,  18.00 ] 0005
+   - O: [ 2.626719000,  2.626719000,  7.880157000] # [  6.00,  6.00,  18.00 ] 0006
+   -  {Uu: [ 5.253438000,  0.000000000,  0.000000000],  # [  12.00,  0.00,  0.00 ] 0007
+ IGSpin:  2}
+   - O: [ 7.880157000,  7.880158000,  2.626719000] # [  18.00,  18.00,  6.00 ] 0008
+   - O: [ 7.880157000,  2.626719000,  2.626719000] # [  18.00,  6.00,  6.00 ] 0009
+   -  {Ud: [ 5.253438000,  5.253438000,  5.253438000],  # [  12.00,  12.00,  12.00 ] 0010
+ IGSpin: -2}
+   - O: [ 7.880157000,  2.626719000,  7.880157000] # [  18.00,  6.00,  18.00 ] 0011
+   - O: [ 7.880157000,  7.880157000,  7.880157000] # [  18.00,  18.00,  18.00 ] 0012
+   Rigid Shift Applied (AU)            :  [  0.0000,  0.0000,  0.0000 ]
+  #------------------------------------------------------------------------- Grid properties
+ Box Grid spacings                     :  [  0.4378,  0.4378,  0.4378 ]
+ Sizes of the simulation domain:
+   AU                                  :  [  10.507,  10.507,  10.507 ]
+   Angstroem                           :  [  5.5600,  5.5600,  5.5600 ]
+   Grid Spacing Units                  :  [  23,  23,  23 ]
+   High resolution region boundaries (GU):
+     From                              :  [  0,  0,  0 ]
+     To                                :  [  23,  23,  23 ]
+ High Res. box is treated separately   :  No
+ Wavefunctions Descriptors, full simulation domain:
+   Coarse resolution grid:
+     No. of segments                   :  576
+     No. of points                     :  13824
+   Fine resolution grid:
+     No. of segments                   :  576
+     No. of points                     :  13824
+  #------------------------------------------------------------------- Kernel Initialization
+ Poisson Kernel Initialization:
+    #---------------------------------------------------------------------- Input parameters
+   kernel:
+     screening                         : 0 #      Mu screening parameter
+     isf_order                         : 16 #     Order of the Interpolating Scaling Function family
+     stress_tensor                     : Yes #    Triggers the calculation of the stress tensor
+   environment:
+     cavity                            : none #   Type of the cavity
+     fd_order                          : 16 #     Order of the Finite-difference derivatives for the GPS solver
+     itermax                           : 200 #    Maximum number of iterations of the GPS outer loop
+     minres                            : 1.e-8 #  Convergence threshold of the loop
+     pb_method                         : none #   Defines the method for the Poisson Boltzmann Equation
+   setup:
+     accel                             : No #     Material Acceleration
+     taskgroup_size                    : 0 #      Size of the taskgroups of the Poisson Solver
+     global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
+     verbose                           : Yes #    Verbosity switch
+     output                            : none #   Quantities to be plotted after the main solver routine
+   MPI tasks                           :  4
+   OpenMP threads per MPI task         :  1
+ Poisson Kernel Creation:
+   Boundary Conditions                 : Periodic
+   Memory Requirements per MPI task:
+     Density (MB)                      :  0.21
+     Kernel (MB)                       :  0.03
+     Full Grid Arrays (MB)             :  0.84
+     Load Balancing of calculations:
+       Density:
+         MPI tasks 0- 3                : 100%
+       Kernel:
+         MPI tasks 0- 2                : 100%
+         MPI task 3                    :  57%
+       Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
+  #------------------------------------------------------- Electronic Orbital Initialization
+ Total Number of Electrons             :  104
+ Spin treatment                        : Collinear
+ Orbitals Repartition:
+   MPI tasks  0- 3                     :  40
+ Total Number of Orbitals              :  160
+ Input Occupation Numbers:
+    #Kpt #0001  BZ coord. =  [  0.000000,  0.000000,  0.000000 ]
+ - Occupation Numbers: {Orbitals No. 1-52:  1.0000, Orbitals No. 53-80:  0.0000, 
+                      Orbitals No. 81-132:  1.0000, Orbitals No. 133-160:  0.0000}
+ Wavefunctions memory occupation for root MPI process:  33 MB 768 KB 0 B
+ NonLocal PSP Projectors Descriptors:
+   Creation strategy                   : On-the-fly
+   Total number of projectors          :  124
+   Total number of components          :  1325155
+   Percent of zero components          :  55
+   Size of workspaces                  :  192924
+   Maximum size of masking arrays for a projector:  4455
+   Cumulative size of masking arrays   :  47586
+ NLCC, Calculate core density for atom : Uu
+ NLCC, Calculate core density for atom : Uu
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : O
+ NLCC, Calculate core density for atom : Ud
+ NLCC, Calculate core density for atom : Ud
+ Analytic core charges for atom species:
+   O                                   :  3.7197256
+ Total core charge                     :  3.7197256
+ Total core charge on the grid         :  3.7197256 #To be compared with analytic one
+ Communication checks:
+   Transpositions                      :  Yes
+   Reverse transpositions              :  Yes
+  #-------------------------------------------------------- Estimation of Memory Consumption
+ Memory requirements for principal quantities (MiB.KiB):
+   Subspace Matrix                     : 0.25 #   (Number of Orbitals: 160)
+   Single orbital                      : 0.864 #  (Number of Components: 110592)
+   All (distributed) orbitals          : 101.256 # (Number of Orbitals per MPI task: 40)
+   Wavefunction storage size           : 641.256 # (DIIS/SD workspaces included)
+   Nonlocal Pseudopotential Arrays     : 10.113
+   Full Uncompressed (ISF) grid        : 1.704
+   Workspaces storage size             : 0.216
+ Accumulated memory requirements during principal run stages (MiB.KiB):
+   Kernel calculation                  : 0.650
+   Density Construction                : 656.899
+   Poisson Solver                      : 656.467
+   Hamiltonian application             : 657.739
+   Orbitals Orthonormalization         : 657.764
+ Estimated Memory Peak (MB)            :  657
+ Value for Exc[rhoc]                   : -1.525645369609975
+ Ion-Ion interaction energy            : -2.70845275592583E+02
+  #---------------------------------------------------------------- Ionic Potential Creation
+ Total ionic charge                    : -104.000000005741
+ Poisson Solver:
+   BC                                  : Periodic
+   Box                                 :  [  48,  48,  48 ]
+   MPI tasks                           :  4
+ Interaction energy ions multipoles    :  0.0
+ Interaction energy multipoles multipoles:  0.0
+  #----------------------------------- Wavefunctions from PSP Atomic Orbitals Initialization
+ Input Hamiltonian:
+   Policy                              : Wavefunctions from PSP Atomic Orbitals
+   Total No. of Atomic Input Orbitals  :  200
+   No. of Semicore Orbitals            :  56
+   Inputguess Orbitals Repartition:
+     Minimum                           :  50
+     Maximum                           :  50
+     Average                           :  50.0
+   Atomic Input Orbital Generation:
+   -  {Atom Type: Uu, Electronic configuration: {
+ s: [ 1.00,  1.00], 
+ p: [ 1.00,  1.00,  1.00,  1.00,  1.00,  1.00], 
+ d: [ 0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10], 
+ (f): [  3/ 7,   3/ 7,   3/ 7,   3/ 7,   3/ 7,   3/ 7,   3/ 7,  0.00,  0.00,  0.00,  0.00, 
+     0.00,   0.00,   0.00], 
+ s: [ 1.00,  1.00]}}
+   -  {Atom Type: O, Electronic configuration: {
+ s: [ 1.00,  1.00], 
+ p: [ 2/3,  2/3,  2/3,  2/3,  2/3,  2/3]}}
+   -  {Atom Type: Ud, Electronic configuration: {
+ s: [ 1.00,  1.00], 
+ p: [ 1.00,  1.00,  1.00,  1.00,  1.00,  1.00], 
+ d: [ 0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10,  0.10], 
+ (f): [ 0.00,  0.00,  0.00,  0.00,  0.00,  0.00,  0.00,   3/ 7,   3/ 7,   3/ 7,   3/ 7, 
+            3/ 7,         3/ 7,         3/ 7], 
+ s: [ 1.00,  1.00]}}
+   Wavelet conversion succeeded        :  Yes
+   Deviation from normalization        :  6.92E-01
+   GPU acceleration                    :  No
+   Rho Commun                          : ALLRED
+   Total electronic charge             :  103.999976069490
+   Poisson Solver:
+     BC                                : Periodic
+     Box                               :  [  48,  48,  48 ]
+     MPI tasks                         :  4
+    #Exact exchange calculation:34%; Time (s): Elapsed=7.5, Remaining=14.
+    #Exact exchange calculation:100%; Time (s): Elapsed=23., Remaining=0.0
+   Exact Exchange Energy               : -8.04137541705E+00
+   Energies: {Ekin:  1.91983816547E+02, Epot: -1.83910197807E+02, Enl: -3.72672579188E+01, 
+                EH:  5.41975991939E+01,  EXC: -4.37963492201E+01, EvXC: -5.38892507078E+01, 
+            EexctX: -8.04137541705E+00}
+   EKS                                 : -3.36102237060057519E+02
+   Input Guess Overlap Matrices: {Calculated:  Yes, Diagonalized:  Yes}
+   Noise added to input eigenvalues to determine occupation numbers:  5.00000E-03
+   Determine Fermi level and occupation numbers:
+     Smearing method                   :  1
+     Electronic temperature            :  5.0000000000000001E-003
+   Total magnetization                 :  0.000000
+    #Eigenvalues and New Occupation Numbers
+   Orbitals: [
+ {e: -1.089015579308E-02, f:  1.0000, s:  1},  {e:  4.853922827153E-01, f:  0.0000, s: -1},  # 00001
+ {e: -1.086796878060E-02, f:  1.0000, s:  1},  {e:  5.088908009996E-01, f:  0.0000, s: -1},  # 00002
+ {e:  2.339425181675E-01, f:  0.0000, s:  1},  {e:  5.069351951109E-01, f:  0.0000, s: -1},  # 00003
+ {e:  2.336829349533E-01, f:  0.0000, s:  1},  {e:  5.089297572614E-01, f:  0.0000, s: -1},  # 00004
+ {e:  3.346255765419E-01, f:  0.0000, s:  1},  {e:  5.084153680914E-01, f:  0.0000, s: -1},  # 00005
+ {e:  3.567019205981E-01, f:  0.0000, s:  1},  {e:  5.074901522022E-01, f:  0.0000, s: -1},  # 00006
+ {e:  3.583220740421E-01, f:  0.0000, s:  1},  {e:  5.086123515554E-01, f:  0.0000, s: -1},  # 00007
+ {e:  4.847589148279E-01, f:  0.0000, s:  1},  {e: -1.090299211398E-02, f:  1.0000, s: -1},  # 00008
+ {e:  5.085793593748E-01, f:  0.0000, s:  1},  {e: -1.091726854536E-02, f:  1.0000, s: -1},  # 00009
+ {e:  5.084488468960E-01, f:  0.0000, s:  1},  {e:  2.334701024090E-01, f:  0.0000, s: -1},  # 00010
+ {e:  5.077576369858E-01, f:  0.0000, s:  1},  {e:  2.340774467409E-01, f:  0.0000, s: -1},  # 00011
+ {e:  5.086067270148E-01, f:  0.0000, s:  1},  {e:  3.347136039379E-01, f:  0.0000, s: -1},  # 00012
+ {e:  5.093593066561E-01, f:  0.0000, s:  1},  {e:  3.568888425720E-01, f:  0.0000, s: -1},  # 00013
+ {e:  5.084330958665E-01, f:  0.0000, s:  1},  {e:  3.586570633126E-01, f:  0.0000, s: -1},  # 00014
+ {e: -1.090296004463E-02, f:  1.0000, s:  1},  {e:  4.856007833710E-01, f:  0.0000, s: -1},  # 00015
+ {e: -1.087589536825E-02, f:  1.0000, s:  1},  {e:  5.077307172132E-01, f:  0.0000, s: -1},  # 00016
+ {e:  2.333668965982E-01, f:  0.0000, s:  1},  {e:  5.091325238164E-01, f:  0.0000, s: -1},  # 00017
+ {e:  2.339538622891E-01, f:  0.0000, s:  1},  {e:  5.087157152128E-01, f:  0.0000, s: -1},  # 00018
+ {e:  3.343306510490E-01, f:  0.0000, s:  1},  {e:  5.073951983782E-01, f:  0.0000, s: -1},  # 00019
+ {e:  3.576377202350E-01, f:  0.0000, s:  1},  {e:  5.074756591235E-01, f:  0.0000, s: -1},  # 00020
+ {e:  3.572841163016E-01, f:  0.0000, s:  1},  {e:  5.091523330652E-01, f:  0.0000, s: -1},  # 00021
+ {e:  4.852577101354E-01, f:  0.0000, s:  1},  {e: -1.090613738519E-02, f:  1.0000, s: -1},  # 00022
+ {e:  5.090227441848E-01, f:  0.0000, s:  1},  {e: -1.087281538580E-02, f:  1.0000, s: -1},  # 00023
+ {e:  5.074448604116E-01, f:  0.0000, s:  1},  {e:  2.341743391662E-01, f:  0.0000, s: -1},  # 00024
+ {e:  5.080943285892E-01, f:  0.0000, s:  1},  {e:  2.338245692660E-01, f:  0.0000, s: -1},  # 00025
+ {e:  5.079162539320E-01, f:  0.0000, s:  1},  {e:  3.334958945884E-01, f:  0.0000, s: -1},  # 00026
+ {e:  5.077424408143E-01, f:  0.0000, s:  1},  {e:  3.563036335482E-01, f:  0.0000, s: -1},  # 00027
+ {e:  5.083496710178E-01, f:  0.0000, s:  1},  {e:  3.575172679963E-01, f:  0.0000, s: -1},  # 00028
+ {e: -1.317096335904E+00, f:  1.0000, s:  1},  {e: -1.313348080991E+00, f:  1.0000, s: -1},  # 00029
+ {e: -1.315058995420E+00, f:  1.0000, s:  1},  {e: -1.312410510138E+00, f:  1.0000, s: -1},  # 00030
+ {e: -1.221006351852E+00, f:  1.0000, s:  1},  {e: -1.224636359622E+00, f:  1.0000, s: -1},  # 00031
+ {e: -1.224504765712E+00, f:  1.0000, s:  1},  {e: -1.223960323892E+00, f:  1.0000, s: -1},  # 00032
+ {e: -6.800362452470E-01, f:  1.0000, s:  1},  {e: -6.781763128825E-01, f:  1.0000, s: -1},  # 00033
+ {e: -6.803317168006E-01, f:  1.0000, s:  1},  {e: -6.785741779286E-01, f:  1.0000, s: -1},  # 00034
+ {e: -6.779004110713E-01, f:  1.0000, s:  1},  {e: -6.807007399216E-01, f:  1.0000, s: -1},  # 00035
+ {e: -6.201592099933E-01, f:  1.0000, s:  1},  {e: -6.192556126428E-01, f:  1.0000, s: -1},  # 00036
+ {e: -6.163025294132E-01, f:  1.0000, s:  1},  {e: -6.152893447768E-01, f:  1.0000, s: -1},  # 00037
+ {e: -6.177474890220E-01, f:  1.0000, s:  1},  {e: -6.153325276172E-01, f:  1.0000, s: -1},  # 00038
+ {e: -6.177067495543E-01, f:  1.0000, s:  1},  {e: -6.152699450934E-01, f:  1.0000, s: -1},  # 00039
+ {e: -5.937477534982E-01, f:  1.0000, s:  1},  {e: -5.914734669237E-01, f:  1.0000, s: -1},  # 00040
+ {e: -4.579299334855E-01, f:  1.0000, s:  1},  {e: -4.582414740249E-01, f:  1.0000, s: -1},  # 00041
+ {e: -4.490868154587E-01, f:  1.0000, s:  1},  {e: -4.483811550970E-01, f:  1.0000, s: -1},  # 00042
+ {e: -4.475350636597E-01, f:  1.0000, s:  1},  {e: -4.478013896982E-01, f:  1.0000, s: -1},  # 00043
+ {e: -4.360031875057E-01, f:  1.0000, s:  1},  {e: -4.359687583614E-01, f:  1.0000, s: -1},  # 00044
+ {e: -4.357873334815E-01, f:  1.0000, s:  1},  {e: -4.362179258893E-01, f:  1.0000, s: -1},  # 00045
+ {e: -4.118754343942E-01, f:  1.0000, s:  1},  {e: -4.107804132579E-01, f:  1.0000, s: -1},  # 00046
+ {e: -4.011422674969E-01, f:  1.0000, s:  1},  {e: -4.010183997645E-01, f:  1.0000, s: -1},  # 00047
+ {e: -3.826246343967E-01, f:  1.0000, s:  1},  {e: -3.832309658240E-01, f:  1.0000, s: -1},  # 00048
+ {e: -3.817415672163E-01, f:  1.0000, s:  1},  {e: -3.814781085013E-01, f:  1.0000, s: -1},  # 00049
+ {e: -3.245449612231E-01, f:  1.0000, s:  1},  {e: -3.243042427023E-01, f:  1.0000, s: -1},  # 00050
+ {e: -3.240604570022E-01, f:  1.0000, s:  1},  {e: -3.242682019670E-01, f:  1.0000, s: -1},  # 00051
+ {e: -3.213501685685E-01, f:  1.0000, s:  1},  {e: -3.205326819962E-01, f:  1.0000, s: -1},  # 00052
+ {e: -7.491755263918E-02, f:  1.0000, s:  1},  {e: -7.471731984478E-02, f:  1.0000, s: -1},  # 00053
+ {e: -7.321806655638E-02, f:  1.0000, s:  1},  {e: -7.346515624129E-02, f:  1.0000, s: -1},  # 00054
+ {e: -7.169545075732E-02, f:  1.0000, s:  1},  {e: -7.184157175827E-02, f:  1.0000, s: -1},  # 00055
+ {e: -6.784932387604E-02, f:  1.0000, s:  1},  {e: -6.788176817448E-02, f:  1.0000, s: -1},  # 00056
+ {e: -6.784575417632E-02, f:  1.0000, s:  1},  {e: -6.772947055335E-02, f:  1.0000, s: -1},  # 00057
+ {e: -6.763676514771E-02, f:  1.0000, s:  1},  {e: -6.793483049872E-02, f:  1.0000, s: -1},  # 00058
+ {e:  2.134223328039E-02, f:  1.0000, s:  1},  {e:  2.137322687625E-02, f:  1.0000, s: -1},  # 00059
+ {e:  2.287246428489E-02, f:  1.0000, s:  1},  {e:  2.288326695669E-02, f:  1.0000, s: -1},  # 00060
+ {e:  2.285936451763E-02, f:  1.0000, s:  1},  {e:  2.292087695579E-02, f:  1.0000, s: -1},  # 00061
+ {e:  2.288904257687E-02, f:  1.0000, s:  1},  {e:  2.288262127178E-02, f:  1.0000, s: -1},  # 00062
+ {e:  2.295806340046E-02, f:  1.0000, s:  1},  {e:  2.290092766016E-02, f:  1.0000, s: -1},  # 00063
+ {e:  2.439953754066E-02, f:  1.0000, s:  1},  {e:  2.432190499120E-02, f:  1.0000, s: -1},  # 00064
+ {e:  2.699319543333E-02, f:  1.0000, s:  1},  {e:  2.700708201868E-02, f:  1.0000, s: -1},  # 00065
+ {e:  3.157878585351E-02, f:  1.0000, s:  1},  {e:  3.163364357525E-02, f:  1.0000, s: -1},  # 00066
+ {e:  3.158694531014E-02, f:  1.0000, s:  1},  {e:  3.155173191374E-02, f:  1.0000, s: -1},  # 00067
+ {e:  3.201314056673E-02, f:  1.0000, s:  1},  {e:  3.200753524237E-02, f:  1.0000, s: -1},  # 00068
+ {e:  3.204939133538E-02, f:  1.0000, s:  1},  {e:  3.194977123015E-02, f:  1.0000, s: -1},  # 00069
+ {e:  3.671033108720E-02, f:  1.0000, s:  1},  {e:  3.673027243882E-02, f:  1.0000, s: -1},  # 00070
+ {e:  4.589033667316E-02, f:  1.0000, s:  1},  {e:  4.578191828700E-02, f:  1.0000, s: -1},  # 00071
+ {e:  4.625222220150E-02, f:  1.0000, s:  1},  {e:  4.628137845018E-02, f:  1.0000, s: -1},  # 00072
+ {e:  4.654844153855E-02, f:  1.0000, s:  1},  {e:  4.659523616527E-02, f:  1.0000, s: -1},  # 00073
+ {e:  5.045104614326E-02, f:  1.0000, s:  1},  {e:  5.040518140121E-02, f:  1.0000, s: -1},  # 00074
+ {e:  5.064620215399E-02, f:  1.0000, s:  1},  {e:  5.084264266429E-02, f:  1.0000, s: -1},  # 00075
+ {e:  5.070611660746E-02, f:  1.0000, s:  1},  {e:  5.075854781211E-02, f:  1.0000, s: -1},  # 00076
+ {e:  3.625909593800E-01, f:  0.0000, s:  1},  {e:  3.621156453262E-01, f:  0.0000, s: -1},  # 00077
+ {e:  3.649239556460E-01, f:  0.0000, s:  1},  {e:  3.652266640127E-01, f:  0.0000, s: -1},  # 00078
+ {e:  3.707806815823E-01, f:  0.0000, s:  1},  {e:  3.700589515276E-01, f:  0.0000, s: -1},  # 00079
+ {e:  4.251170220020E-01, f:  0.0000, s:  1},  {e:  4.252280496352E-01, f:  0.0000, s: -1},  # 00080
+ {e:  4.300814164324E-01, f:  0.0000, s:  1},  {e:  4.311616803683E-01, f:  0.0000, s: -1},  # 00081
+ {e:  4.350375067253E-01, f:  0.0000, s:  1},  {e:  4.365212296578E-01, f:  0.0000, s: -1},  # 00082
+ {e:  5.149321712492E-01, f:  0.0000, s:  1},  {e:  5.130065793448E-01, f:  0.0000, s: -1},  # 00083
+ {e:  5.223504180495E-01, f:  0.0000, s:  1},  {e:  5.215650878503E-01, f:  0.0000, s: -1},  # 00084
+ {e:  5.229958775314E-01, f:  0.0000, s:  1},  {e:  5.234770423694E-01, f:  0.0000, s: -1},  # 00085
+ {e:  5.220181576542E-01, f:  0.0000, s:  1},  {e:  5.222075542629E-01, f:  0.0000, s: -1},  # 00086
+ {e:  5.248080826916E-01, f:  0.0000, s:  1},  {e:  5.270339513183E-01, f:  0.0000, s: -1},  # 00087
+ {e:  5.332709159476E-01, f:  0.0000, s:  1},  {e:  5.339953809524E-01, f:  0.0000, s: -1},  # 00088
+ {e:  5.895959289342E-01, f:  0.0000, s:  1},  {e:  5.908463258895E-01, f:  0.0000, s: -1},  # 00089
+ {e:  5.981942147201E-01, f:  0.0000, s:  1},  {e:  5.995882716881E-01, f:  0.0000, s: -1},  # 00090
+ {e:  5.992433950639E-01, f:  0.0000, s:  1},  {e:  5.990459188218E-01, f:  0.0000, s: -1},  # 00091
+ {e:  6.129617480654E-01, f:  0.0000, s:  1},  {e:  6.132362907387E-01, f:  0.0000, s: -1},  # 00092
+ {e:  6.123281984675E-01, f:  0.0000, s:  1},  {e:  6.136981631415E-01, f:  0.0000, s: -1},  # 00093
+ {e:  6.233716601566E-01, f:  0.0000, s:  1},  {e:  6.240374838962E-01, f:  0.0000, s: -1},  # 00094
+ {e:  6.286003087041E-01, f:  0.0000, s:  1},  {e:  6.296237640503E-01, f:  0.0000, s: -1},  # 00095
+ {e:  6.333214731003E-01, f:  0.0000, s:  1},  {e:  6.326333547603E-01, f:  0.0000, s: -1},  # 00096
+ {e:  6.328578913618E-01, f:  0.0000, s:  1},  {e:  6.340639417466E-01, f:  0.0000, s: -1},  # 00097
+ {e:  8.314639077872E-01, f:  0.0000, s:  1},  {e:  8.331785001428E-01, f:  0.0000, s: -1},  # 00098
+ {e:  8.484816515819E-01, f:  0.0000, s:  1},  {e:  8.480495790957E-01, f:  0.0000, s: -1},  # 00099
+ {e:  8.631327668056E-01, f:  0.0000, s:  1},  {e:  8.661180634975E-01, f:  0.0000, s: -1}] # 00100
+   Fermi Energy                        :  1.44627822692902E-01
+   IG wavefunctions defined            :  Yes
+  #------------------------------------------------------------------- Self-Consistent Cycle
+ Ground State Optimization:
+ - Hamiltonian Optimization: &itrp001
+   - Subspace Optimization: &itrep001-01
+       Wavefunctions Iterations:
+       -  { #---------------------------------------------------------------------- iter: 1
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999969186703, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=6.5, Remaining=13.
+  #Exact exchange calculation:100%; Time (s): Elapsed=19., Remaining=0.0
+ Exact Exchange Energy: -9.35924742867E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.13,  1.24E-09,  3.94E-10, -0.12, -1.79E-12,  6.58E-10,  1.95E-10], 
+ [ 1.24E-09,  0.13,  7.68E-10, -2.89E-12, -0.12, -2.28E-09, -4.22E-10], 
+ [ 3.94E-10,  7.68E-10,  5.60E-03, -4.20E-10, -7.66E-10,  6.66E-10, -3.89E-13], 
+ [-0.12, -2.89E-12, -4.20E-10,  0.13, -1.25E-09, -9.15E-10, -1.95E-10], 
+ [-1.79E-12, -0.12, -7.66E-10, -1.25E-09,  0.13,  2.28E-09, -1.92E-09], 
+ [ 6.58E-10, -2.28E-09,  6.66E-10, -9.15E-10,  2.28E-09,  5.21E-03,  2.18E-14], 
+ [ 1.95E-10, -4.22E-10, -3.89E-13, -1.95E-10, -1.92E-09,  2.18E-14,  1.31E-02]], 
+ Spin down: [
+ [ 5.51E-03, -3.27E-12, -8.39E-11,  6.85E-05, -8.72E-13, -5.47E-10, -1.80E-13], 
+ [-3.27E-12,  5.51E-03,  1.90E-12, -8.48E-13,  6.97E-05, -3.20E-12, -1.02E-09], 
+ [-8.39E-11,  1.90E-12,  5.60E-03,  6.02E-11,  2.97E-12,  6.66E-10, -3.06E-13], 
+ [ 6.85E-05, -8.48E-13,  6.02E-11,  5.57E-03, -1.47E-12,  2.93E-10,  5.52E-13], 
+ [-8.72E-13,  6.97E-05,  2.97E-12, -1.47E-12,  5.56E-03,  2.91E-12, -1.32E-09], 
+ [-5.47E-10, -3.20E-12,  6.66E-10,  2.93E-10,  2.91E-12,  5.21E-03,  1.84E-14], 
+ [-1.80E-13, -1.02E-09, -3.06E-13,  5.52E-13, -1.32E-09,  1.84E-14,  1.31E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.39E-03, -2.87E-12, -8.40E-11,  1.45E-04, -1.06E-12, -5.48E-10,  7.01E-14], 
+ [-2.87E-12,  5.48E-03,  2.18E-12, -6.72E-13,  1.14E-04, -2.62E-12, -1.02E-09], 
+ [-8.40E-11,  2.18E-12,  5.60E-03,  6.04E-11,  2.56E-12,  6.66E-10, -3.14E-13], 
+ [ 1.45E-04, -6.72E-13,  6.04E-11,  5.52E-03, -1.92E-12,  2.94E-10,  4.57E-13], 
+ [-1.06E-12,  1.14E-04,  2.56E-12, -1.92E-12,  5.50E-03,  2.08E-12, -1.32E-09], 
+ [-5.48E-10, -2.62E-12,  6.66E-10,  2.94E-10,  2.08E-12,  5.21E-03,  3.15E-15], 
+ [ 7.01E-14, -1.02E-09, -3.14E-13,  4.57E-13, -1.32E-09,  3.15E-15,  1.31E-02]], 
+ Spin down: [
+ [ 0.13,  1.24E-09,  3.95E-10, -0.12, -2.12E-12,  6.58E-10,  1.95E-10], 
+ [ 1.24E-09,  0.13,  7.69E-10, -2.48E-12, -0.12, -2.28E-09, -4.22E-10], 
+ [ 3.95E-10,  7.69E-10,  5.60E-03, -4.20E-10, -7.67E-10,  6.66E-10, -4.00E-13], 
+ [-0.12, -2.48E-12, -4.20E-10,  0.13, -1.25E-09, -9.15E-10, -1.95E-10], 
+ [-2.12E-12, -0.12, -7.67E-10, -1.25E-09,  0.13,  2.28E-09, -1.92E-09], 
+ [ 6.58E-10, -2.28E-09,  6.66E-10, -9.15E-10,  2.28E-09,  5.21E-03,  3.20E-15], 
+ [ 1.95E-10, -4.22E-10, -4.00E-13, -1.95E-10, -1.92E-09,  3.20E-15,  1.31E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.13,  1.24E-09,  3.95E-10, -0.12, -3.05E-12,  6.57E-10,  1.95E-10], 
+ [ 1.24E-09,  0.13,  7.70E-10, -1.47E-12, -0.12, -2.28E-09, -4.21E-10], 
+ [ 3.95E-10,  7.70E-10,  5.60E-03, -4.20E-10, -7.68E-10, -6.66E-10, -4.35E-13], 
+ [-0.12, -1.47E-12, -4.20E-10,  0.13, -1.25E-09, -9.15E-10, -1.95E-10], 
+ [-3.05E-12, -0.12, -7.68E-10, -1.25E-09,  0.13,  2.28E-09, -1.92E-09], 
+ [ 6.57E-10, -2.28E-09, -6.66E-10, -9.15E-10,  2.28E-09,  5.21E-03, -1.90E-15], 
+ [ 1.95E-10, -4.21E-10, -4.35E-13, -1.95E-10, -1.92E-09, -1.90E-15,  1.31E-02]], 
+ Spin down: [
+ [ 5.49E-03, -2.90E-12, -8.37E-11,  1.12E-04, -6.69E-13, -5.47E-10, -5.67E-14], 
+ [-2.90E-12,  5.39E-03,  1.48E-12, -1.10E-12,  1.42E-04, -1.74E-12, -1.02E-09], 
+ [-8.37E-11,  1.48E-12,  5.60E-03,  6.00E-11,  3.19E-12, -6.66E-10, -3.48E-13], 
+ [ 1.12E-04, -1.10E-12,  6.00E-11,  5.50E-03, -1.94E-12,  2.94E-10,  4.06E-13], 
+ [-6.69E-13,  1.42E-04,  3.19E-12, -1.94E-12,  5.52E-03,  2.05E-12, -1.32E-09], 
+ [-5.47E-10, -1.74E-12, -6.66E-10,  2.94E-10,  2.05E-12,  5.21E-03, -1.25E-15], 
+ [-5.67E-14, -1.02E-09, -3.48E-13,  4.06E-13, -1.32E-09, -1.25E-15,  1.31E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.36E-03, -2.57E-12, -8.39E-11,  1.89E-04, -9.15E-13, -5.48E-10,  1.47E-13], 
+ [-2.57E-12,  5.36E-03,  1.81E-12, -9.12E-13,  1.89E-04, -1.12E-12, -1.02E-09], 
+ [-8.39E-11,  1.81E-12,  5.60E-03,  6.02E-11,  2.81E-12, -6.66E-10, -3.38E-13], 
+ [ 1.89E-04, -9.12E-13,  6.02E-11,  5.45E-03, -2.42E-12,  2.94E-10,  3.15E-13], 
+ [-9.15E-13,  1.89E-04,  2.81E-12, -2.42E-12,  5.45E-03,  1.20E-12, -1.32E-09], 
+ [-5.48E-10, -1.12E-12, -6.66E-10,  2.94E-10,  1.20E-12,  5.21E-03,  1.40E-14], 
+ [ 1.47E-13, -1.02E-09, -3.38E-13,  3.15E-13, -1.32E-09,  1.40E-14,  1.31E-02]], 
+ Spin down: [
+ [ 0.13,  1.24E-09,  3.95E-10, -0.12, -2.27E-12,  6.58E-10,  1.95E-10], 
+ [ 1.24E-09,  0.13,  7.70E-10, -2.22E-12, -0.12, -2.28E-09, -4.21E-10], 
+ [ 3.95E-10,  7.70E-10,  5.60E-03, -4.20E-10, -7.68E-10, -6.66E-10, -4.23E-13], 
+ [-0.12, -2.22E-12, -4.20E-10,  0.13, -1.25E-09, -9.16E-10, -1.95E-10], 
+ [-2.27E-12, -0.12, -7.68E-10, -1.25E-09,  0.13,  2.28E-09, -1.92E-09], 
+ [ 6.58E-10, -2.28E-09, -6.66E-10, -9.16E-10,  2.28E-09,  5.21E-03,  1.28E-14], 
+ [ 1.95E-10, -4.21E-10, -4.23E-13, -1.95E-10, -1.92E-09,  1.28E-14,  1.31E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.1,  1.31E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.31E-02,  1.1 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.1,  1.31E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.31E-02,  1.1 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  3.0233527997492446E-002, 
+               Max. violation of rotational invariance:  7.3793571011928433E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.14121038057E+02, Epot: -1.94503852033E+02, Enl: -2.87626900069E+01, 
+              EH:  7.22834805112E+01,  EXC: -4.72456650072E+01, EvXC: -5.81006204315E+01, 
+          EexctX: -9.35924742867E+00}, 
+ iter:  1, FKS: -3.32060057234221006E+02, gnrm:  3.19E-01, gnrm0:  3.0E-01, D:  4.04E+00, 
+ DIIS weights: [ 1.00E+00,  1.00E+00], Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 2
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999975630431, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=6.0, Remaining=12.
+  #Exact exchange calculation:100%; Time (s): Elapsed=18., Remaining=0.0
+ Exact Exchange Energy: -8.78271017972E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.17,  4.58E-09,  1.59E-10, -0.16, -1.36E-09, -1.16E-09,  3.79E-10], 
+ [ 4.58E-09,  0.16,  3.89E-08, -2.22E-09, -0.16, -2.12E-03, -1.65E-10], 
+ [ 1.59E-10,  3.89E-08,  5.08E-03, -2.49E-11, -8.46E-09,  1.22E-07,  4.21E-11], 
+ [-0.16, -2.22E-09, -2.49E-11,  0.17, -7.72E-10,  1.18E-09, -4.51E-10], 
+ [-1.36E-09, -0.16, -8.46E-09, -7.72E-10,  0.16,  2.27E-03, -2.12E-09], 
+ [-1.16E-09, -2.12E-03,  1.22E-07,  1.18E-09,  2.27E-03,  5.26E-03,  1.66E-11], 
+ [ 3.79E-10, -1.65E-10,  4.21E-11, -4.51E-10, -2.12E-09,  1.66E-11,  1.31E-02]], 
+ Spin down: [
+ [ 5.35E-03,  1.39E-10,  2.19E-10, -4.13E-04,  1.47E-11, -4.47E-10,  1.45E-11], 
+ [ 1.39E-10,  5.36E-03,  2.85E-07,  1.18E-11, -4.13E-04,  5.80E-06, -8.74E-10], 
+ [ 2.19E-10,  2.85E-07,  4.92E-03,  7.57E-12, -3.24E-06, -5.35E-08, -3.27E-12], 
+ [-4.13E-04,  1.18E-11,  7.57E-12,  5.33E-03, -2.42E-11,  5.47E-10,  3.08E-12], 
+ [ 1.47E-11, -4.13E-04, -3.24E-06, -2.42E-11,  5.34E-03, -8.58E-07, -1.14E-09], 
+ [-4.47E-10,  5.80E-06, -5.35E-08,  5.47E-10, -8.58E-07,  5.46E-03,  5.52E-13], 
+ [ 1.45E-11, -8.74E-10, -3.27E-12,  3.08E-12, -1.14E-09,  5.52E-13,  1.29E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.34E-03,  1.75E-12,  2.22E-10, -3.97E-04, -6.03E-11, -4.47E-10,  1.46E-11], 
+ [ 1.75E-12,  5.33E-03, -1.19E-06, -6.07E-11, -3.86E-04,  2.62E-06, -8.76E-10], 
+ [ 2.22E-10, -1.19E-06,  4.92E-03,  5.80E-12, -1.31E-06, -1.01E-08, -3.63E-12], 
+ [-3.97E-04, -6.07E-11,  5.80E-12,  5.34E-03,  2.00E-10,  5.47E-10,  2.97E-12], 
+ [-6.03E-11, -3.86E-04, -1.31E-06,  2.00E-10,  5.30E-03,  3.05E-06, -1.14E-09], 
+ [-4.47E-10,  2.62E-06, -1.01E-08,  5.47E-10,  3.05E-06,  5.46E-03,  4.33E-13], 
+ [ 1.46E-11, -8.76E-10, -3.63E-12,  2.97E-12, -1.14E-09,  4.33E-13,  1.29E-02]], 
+ Spin down: [
+ [ 0.17,  3.26E-09,  1.54E-10, -0.16, -1.64E-09, -1.14E-09,  3.78E-10], 
+ [ 3.26E-09,  0.16,  1.78E-08, -1.69E-09, -0.16, -2.12E-03, -1.64E-10], 
+ [ 1.54E-10,  1.78E-08,  5.08E-03, -2.10E-11, -7.56E-09, -2.97E-07,  4.21E-11], 
+ [-0.16, -1.69E-09, -2.10E-11,  0.17,  6.03E-10,  1.19E-09, -4.49E-10], 
+ [-1.64E-09, -0.16, -7.56E-09,  6.03E-10,  0.16,  2.27E-03, -2.12E-09], 
+ [-1.14E-09, -2.12E-03, -2.97E-07,  1.19E-09,  2.27E-03,  5.26E-03,  1.65E-11], 
+ [ 3.78E-10, -1.64E-10,  4.21E-11, -4.49E-10, -2.12E-09,  1.65E-11,  1.31E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.17,  4.53E-09,  1.48E-10, -0.16, -1.33E-09, -1.15E-09,  3.78E-10], 
+ [ 4.53E-09,  0.16, -1.67E-08, -2.21E-09, -0.16, -2.12E-03, -1.65E-10], 
+ [ 1.48E-10, -1.67E-08,  5.08E-03, -1.51E-11,  7.03E-09,  3.04E-07,  4.21E-11], 
+ [-0.16, -2.21E-09, -1.51E-11,  0.17, -7.68E-10,  1.17E-09, -4.50E-10], 
+ [-1.33E-09, -0.16,  7.03E-09, -7.68E-10,  0.16,  2.27E-03, -2.11E-09], 
+ [-1.15E-09, -2.12E-03,  3.04E-07,  1.17E-09,  2.27E-03,  5.26E-03,  1.65E-11], 
+ [ 3.78E-10, -1.65E-10,  4.21E-11, -4.50E-10, -2.11E-09,  1.65E-11,  1.31E-02]], 
+ Spin down: [
+ [ 5.33E-03,  1.64E-10,  2.19E-10, -3.91E-04,  8.09E-12, -4.48E-10,  1.43E-11], 
+ [ 1.64E-10,  5.34E-03,  3.07E-06,  7.85E-12, -3.97E-04,  6.88E-07, -8.75E-10], 
+ [ 2.19E-10,  3.07E-06,  4.92E-03,  7.90E-12, -4.73E-06,  1.45E-08, -3.44E-12], 
+ [-3.91E-04,  7.85E-12,  7.90E-12,  5.30E-03,  2.72E-12,  5.49E-10,  3.51E-12], 
+ [ 8.09E-12, -3.97E-04, -4.73E-06,  2.72E-12,  5.34E-03,  2.03E-06, -1.14E-09], 
+ [-4.48E-10,  6.88E-07,  1.45E-08,  5.49E-10,  2.03E-06,  5.46E-03,  5.55E-13], 
+ [ 1.43E-11, -8.75E-10, -3.44E-12,  3.51E-12, -1.14E-09,  5.55E-13,  1.29E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.32E-03,  2.36E-11,  2.22E-10, -3.77E-04, -6.78E-11, -4.50E-10,  1.45E-11], 
+ [ 2.36E-11,  5.32E-03,  1.43E-06, -6.61E-11, -3.69E-04, -2.55E-06, -8.76E-10], 
+ [ 2.22E-10,  1.43E-06,  4.92E-03,  6.68E-12, -2.72E-06,  4.63E-08, -3.81E-12], 
+ [-3.77E-04, -6.61E-11,  6.68E-12,  5.31E-03,  2.29E-10,  5.50E-10,  3.41E-12], 
+ [-6.78E-11, -3.69E-04, -2.72E-06,  2.29E-10,  5.31E-03,  6.11E-06, -1.14E-09], 
+ [-4.50E-10, -2.55E-06,  4.63E-08,  5.50E-10,  6.11E-06,  5.46E-03,  3.99E-13], 
+ [ 1.45E-11, -8.76E-10, -3.81E-12,  3.41E-12, -1.14E-09,  3.99E-13,  1.29E-02]], 
+ Spin down: [
+ [ 0.17,  3.21E-09,  1.44E-10, -0.16, -1.61E-09, -1.12E-09,  3.77E-10], 
+ [ 3.21E-09,  0.16, -9.36E-10, -1.68E-09, -0.16, -2.12E-03, -1.64E-10], 
+ [ 1.44E-10, -9.36E-10,  5.08E-03, -1.09E-11, -5.17E-10, -1.31E-07,  4.21E-11], 
+ [-0.16, -1.68E-09, -1.09E-11,  0.17,  6.10E-10,  1.18E-09, -4.48E-10], 
+ [-1.61E-09, -0.16, -5.17E-10,  6.10E-10,  0.16,  2.27E-03, -2.12E-09], 
+ [-1.12E-09, -2.12E-03, -1.31E-07,  1.18E-09,  2.27E-03,  5.26E-03,  1.64E-11], 
+ [ 3.77E-10, -1.64E-10,  4.21E-11, -4.48E-10, -2.12E-09,  1.64E-11,  1.31E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.29E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.29E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.29E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.29E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  4.4230613127164364E-002, 
+               Max. violation of rotational invariance:  4.4545407155268231E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.03741896152E+02, Epot: -1.83725631685E+02, Enl: -4.05637604737E+01, 
+              EH:  6.25479160353E+01,  EXC: -4.54049352379E+01, EvXC: -5.58731500384E+01, 
+          EexctX: -8.78271017972E+00}, 
+ iter:  2, FKS: -3.34689762654306548E+02, gnrm:  2.76E-01, gnrm0:  8.1E-01, D: -2.63E+00, 
+ DIIS weights: [ 7.58E-01,  2.42E-01, -1.37E+00], Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 3
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999975972152, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=6.1, Remaining=12.
+  #Exact exchange calculation:100%; Time (s): Elapsed=18., Remaining=0.0
+ Exact Exchange Energy: -8.77785204607E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.17,  4.12E-09,  5.84E-10, -0.17, -3.24E-09,  2.85E-09,  3.52E-08], 
+ [ 4.12E-09,  0.17, -2.01E-07, -1.93E-09, -0.16, -2.44E-03, -1.62E-10], 
+ [ 5.84E-10, -2.01E-07,  5.04E-03, -4.30E-10, -1.62E-07,  5.62E-08,  1.95E-11], 
+ [-0.17, -1.93E-09, -4.30E-10,  0.17,  1.07E-09, -2.75E-09, -1.53E-07], 
+ [-3.24E-09, -0.16, -1.62E-07,  1.07E-09,  0.16,  2.59E-03, -2.08E-09], 
+ [ 2.85E-09, -2.44E-03,  5.62E-08, -2.75E-09,  2.59E-03,  5.29E-03,  2.09E-11], 
+ [ 3.52E-08, -1.62E-10,  1.95E-11, -1.53E-07, -2.08E-09,  2.09E-11,  1.32E-02]], 
+ Spin down: [
+ [ 5.35E-03,  1.98E-10,  2.37E-10, -4.57E-04,  1.31E-10, -4.32E-10, -3.24E-08], 
+ [ 1.98E-10,  5.36E-03,  1.33E-07, -5.33E-11, -4.59E-04,  6.91E-06, -8.64E-10], 
+ [ 2.37E-10,  1.33E-07,  4.88E-03,  6.73E-12, -4.88E-06,  4.10E-08, -6.17E-12], 
+ [-4.57E-04, -5.33E-11,  6.73E-12,  5.33E-03, -3.23E-11,  5.67E-10, -8.04E-08], 
+ [ 1.31E-10, -4.59E-04, -4.88E-06, -3.23E-11,  5.33E-03, -4.05E-09, -1.12E-09], 
+ [-4.32E-10,  6.91E-06,  4.10E-08,  5.67E-10, -4.05E-09,  5.52E-03,  8.37E-13], 
+ [-3.24E-08, -8.64E-10, -6.17E-12, -8.04E-08, -1.12E-09,  8.37E-13,  1.29E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.35E-03, -3.24E-10,  2.49E-10, -4.46E-04, -4.52E-11, -4.30E-10, -3.36E-08], 
+ [-3.24E-10,  5.34E-03, -1.58E-06,  3.57E-10, -4.31E-04,  3.19E-06, -8.66E-10], 
+ [ 2.49E-10, -1.58E-06,  4.88E-03, -6.68E-12, -2.51E-06,  2.35E-07, -6.14E-12], 
+ [-4.46E-04,  3.57E-10, -6.68E-12,  5.34E-03, -5.39E-12,  5.68E-10, -8.20E-08], 
+ [-4.52E-11, -4.31E-04, -2.51E-06, -5.39E-12,  5.29E-03,  4.76E-06, -1.12E-09], 
+ [-4.30E-10,  3.19E-06,  2.35E-07,  5.68E-10,  4.76E-06,  5.52E-03,  6.70E-13], 
+ [-3.36E-08, -8.66E-10, -6.14E-12, -8.20E-08, -1.12E-09,  6.70E-13,  1.29E-02]], 
+ Spin down: [
+ [ 0.17,  2.90E-09,  5.82E-10, -0.17, -3.48E-09,  2.88E-09,  3.50E-08], 
+ [ 2.90E-09,  0.17, -1.94E-07, -1.43E-09, -0.16, -2.44E-03, -1.61E-10], 
+ [ 5.82E-10, -1.94E-07,  5.04E-03, -4.29E-10, -1.59E-07, -2.50E-07,  1.87E-11], 
+ [-0.17, -1.43E-09, -4.29E-10,  0.17,  2.35E-09, -2.74E-09, -1.53E-07], 
+ [-3.48E-09, -0.16, -1.59E-07,  2.35E-09,  0.16,  2.59E-03, -2.08E-09], 
+ [ 2.88E-09, -2.44E-03, -2.50E-07, -2.74E-09,  2.59E-03,  5.29E-03,  2.11E-11], 
+ [ 3.50E-08, -1.61E-10,  1.87E-11, -1.53E-07, -2.08E-09,  2.11E-11,  1.32E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.17,  4.29E-09,  5.79E-10, -0.17, -3.38E-09,  2.87E-09,  3.69E-08], 
+ [ 4.29E-09,  0.17, -3.02E-07, -2.02E-09, -0.16, -2.44E-03, -1.61E-10], 
+ [ 5.79E-10, -3.02E-07,  5.04E-03, -4.25E-10, -1.41E-07,  1.83E-07,  1.94E-11], 
+ [-0.17, -2.02E-09, -4.25E-10,  0.17,  1.25E-09, -2.78E-09, -1.51E-07], 
+ [-3.38E-09, -0.16, -1.41E-07,  1.25E-09,  0.16,  2.59E-03, -2.07E-09], 
+ [ 2.87E-09, -2.44E-03,  1.83E-07, -2.78E-09,  2.59E-03,  5.29E-03,  2.08E-11], 
+ [ 3.69E-08, -1.61E-10,  1.94E-11, -1.51E-07, -2.07E-09,  2.08E-11,  1.32E-02]], 
+ Spin down: [
+ [ 5.34E-03,  6.70E-11,  2.34E-10, -4.36E-04,  6.42E-10, -4.41E-10, -3.07E-08], 
+ [ 6.70E-11,  5.35E-03,  3.16E-06, -1.59E-10, -4.47E-04,  1.32E-06, -8.63E-10], 
+ [ 2.34E-10,  3.16E-06,  4.87E-03,  2.11E-11, -6.48E-06, -1.86E-08, -6.16E-12], 
+ [-4.36E-04, -1.59E-10,  2.11E-11,  5.29E-03, -1.27E-10,  5.80E-10, -7.71E-08], 
+ [ 6.42E-10, -4.47E-04, -6.48E-06, -1.27E-10,  5.34E-03,  3.05E-06, -1.12E-09], 
+ [-4.41E-10,  1.32E-06, -1.86E-08,  5.80E-10,  3.05E-06,  5.52E-03,  7.46E-13], 
+ [-3.07E-08, -8.63E-10, -6.16E-12, -7.71E-08, -1.12E-09,  7.46E-13,  1.29E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.33E-03,  5.62E-11,  2.42E-10, -4.25E-04,  2.10E-11, -4.24E-10, -3.18E-08], 
+ [ 5.62E-11,  5.33E-03,  1.25E-06, -1.18E-10, -4.18E-04, -2.46E-06, -8.66E-10], 
+ [ 2.42E-10,  1.25E-06,  4.87E-03,  6.92E-12, -4.04E-06,  1.56E-07, -6.14E-12], 
+ [-4.25E-04, -1.18E-10,  6.92E-12,  5.30E-03,  3.84E-10,  5.56E-10, -7.89E-08], 
+ [ 2.10E-11, -4.18E-04, -4.04E-06,  3.84E-10,  5.30E-03,  7.99E-06, -1.12E-09], 
+ [-4.24E-10, -2.46E-06,  1.56E-07,  5.56E-10,  7.99E-06,  5.52E-03,  5.31E-13], 
+ [-3.18E-08, -8.66E-10, -6.14E-12, -7.89E-08, -1.12E-09,  5.31E-13,  1.30E-02]], 
+ Spin down: [
+ [ 0.17,  3.03E-09,  5.77E-10, -0.17, -3.52E-09,  2.89E-09,  3.70E-08], 
+ [ 3.03E-09,  0.17, -2.49E-07, -1.54E-09, -0.16, -2.44E-03, -1.59E-10], 
+ [ 5.77E-10, -2.49E-07,  5.04E-03, -4.24E-10, -1.46E-07, -1.40E-07,  1.85E-11], 
+ [-0.17, -1.54E-09, -4.24E-10,  0.17,  2.50E-09, -2.76E-09, -1.50E-07], 
+ [-3.52E-09, -0.16, -1.46E-07,  2.50E-09,  0.16,  2.59E-03, -2.08E-09], 
+ [ 2.89E-09, -2.44E-03, -1.40E-07, -2.76E-09,  2.59E-03,  5.29E-03,  2.10E-11], 
+ [ 3.70E-08, -1.59E-10,  1.85E-11, -1.50E-07, -2.08E-09,  2.10E-11,  1.32E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.29E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.29E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.29E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.3E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  4.5840683539553437E-002, 
+              Max. violation of rotational invariance:  4.4748660189777523E-002, 
+                                      Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.04512014951E+02, Epot: -1.83926569545E+02, Enl: -4.15968816599E+01, 
+              EH:  6.24355080932E+01,  EXC: -4.54002058771E+01, EvXC: -5.58671337551E+01, 
+          EexctX: -8.77785204607E+00}, 
+ iter:  3, FKS: -3.35047440015337088E+02, gnrm:  1.10E-01, gnrm0:  1.7E-01, D: -3.58E-01, 
+ DIIS weights: [-7.32E-02,  8.10E-02,  9.92E-01, -1.54E-01], Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 4
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999977227750, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=6.0, Remaining=12.
+  #Exact exchange calculation:100%; Time (s): Elapsed=17., Remaining=0.0
+ Exact Exchange Energy: -8.78209985392E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.19, -3.22E-09,  2.02E-09, -0.18,  6.65E-09,  5.59E-09,  3.52E-07], 
+ [-3.22E-09,  0.18, -1.44E-06,  5.40E-09, -0.17, -3.77E-03, -1.26E-10], 
+ [ 2.02E-09, -1.44E-06,  4.94E-03, -1.77E-09, -6.74E-07, -4.27E-08, -5.09E-11], 
+ [-0.18,  5.40E-09, -1.77E-09,  0.19, -8.71E-09, -5.54E-09, -6.61E-07], 
+ [ 6.65E-09, -0.17, -6.74E-07, -8.71E-09,  0.18,  3.91E-03, -1.98E-09], 
+ [ 5.59E-09, -3.77E-03, -4.27E-08, -5.54E-09,  3.91E-03,  5.47E-03,  4.04E-11], 
+ [ 3.52E-07, -1.26E-10, -5.09E-11, -6.61E-07, -1.98E-09,  4.04E-11,  1.36E-02]], 
+ Spin down: [
+ [ 5.41E-03,  1.59E-10,  3.40E-10, -6.03E-04,  4.93E-11, -3.81E-10, -7.83E-08], 
+ [ 1.59E-10,  5.42E-03,  5.29E-08,  5.54E-11, -6.09E-04,  1.15E-05, -8.29E-10], 
+ [ 3.40E-10,  5.29E-08,  4.77E-03,  3.95E-11, -1.20E-05,  2.69E-07, -1.30E-11], 
+ [-6.03E-04,  5.54E-11,  3.95E-11,  5.32E-03,  1.29E-10,  6.14E-10, -2.77E-07], 
+ [ 4.93E-11, -6.09E-04, -1.20E-05,  1.29E-10,  5.32E-03,  6.80E-06, -1.05E-09], 
+ [-3.81E-10,  1.15E-05,  2.69E-07,  6.14E-10,  6.80E-06,  5.76E-03,  2.11E-12], 
+ [-7.83E-08, -8.29E-10, -1.30E-11, -2.77E-07, -1.05E-09,  2.11E-12,  1.33E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.43E-03, -1.56E-11,  3.48E-10, -6.06E-04, -1.54E-10, -3.85E-10, -8.33E-08], 
+ [-1.56E-11,  5.40E-03, -2.82E-06, -3.21E-11, -5.81E-04,  5.00E-06, -8.31E-10], 
+ [ 3.48E-10, -2.82E-06,  4.77E-03,  3.37E-11, -7.65E-06,  1.14E-07, -1.20E-11], 
+ [-6.06E-04, -3.21E-11,  3.37E-11,  5.34E-03,  1.51E-10,  6.23E-10, -2.82E-07], 
+ [-1.54E-10, -5.81E-04, -7.65E-06,  1.51E-10,  5.28E-03,  1.54E-05, -1.04E-09], 
+ [-3.85E-10,  5.00E-06,  1.14E-07,  6.23E-10,  1.54E-05,  5.75E-03,  3.50E-13], 
+ [-8.33E-08, -8.31E-10, -1.20E-11, -2.82E-07, -1.04E-09,  3.50E-13,  1.33E-02]], 
+ Spin down: [
+ [ 0.19, -3.65E-09,  2.03E-09, -0.18,  6.55E-09,  5.60E-09,  3.55E-07], 
+ [-3.65E-09,  0.18, -1.62E-06,  5.74E-09, -0.17, -3.77E-03, -1.23E-10], 
+ [ 2.03E-09, -1.62E-06,  4.94E-03, -1.78E-09, -7.17E-07, -8.87E-07, -5.47E-11], 
+ [-0.18,  5.74E-09, -1.78E-09,  0.19, -8.23E-09, -5.56E-09, -6.55E-07], 
+ [ 6.55E-09, -0.17, -7.17E-07, -8.23E-09,  0.18,  3.91E-03, -1.98E-09], 
+ [ 5.60E-09, -3.77E-03, -8.87E-07, -5.56E-09,  3.91E-03,  5.47E-03,  4.18E-11], 
+ [ 3.55E-07, -1.23E-10, -5.47E-11, -6.55E-07, -1.98E-09,  4.18E-11,  1.36E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.19, -3.07E-09,  2.03E-09, -0.18,  6.59E-09,  5.58E-09,  3.55E-07], 
+ [-3.07E-09,  0.18, -1.42E-06,  5.34E-09, -0.17, -3.77E-03, -1.22E-10], 
+ [ 2.03E-09, -1.42E-06,  4.94E-03, -1.78E-09, -5.96E-07,  8.26E-07, -5.16E-11], 
+ [-0.18,  5.34E-09, -1.78E-09,  0.19, -8.63E-09, -5.54E-09, -6.62E-07], 
+ [ 6.59E-09, -0.17, -5.96E-07, -8.63E-09,  0.18,  3.91E-03, -1.98E-09], 
+ [ 5.58E-09, -3.77E-03,  8.26E-07, -5.54E-09,  3.91E-03,  5.47E-03,  4.16E-11], 
+ [ 3.55E-07, -1.22E-10, -5.16E-11, -6.62E-07, -1.98E-09,  4.16E-11,  1.36E-02]], 
+ Spin down: [
+ [ 5.40E-03,  3.92E-10,  3.37E-10, -5.83E-04,  3.85E-10, -3.89E-10, -7.65E-08], 
+ [ 3.92E-10,  5.44E-03,  3.85E-06,  2.15E-10, -6.13E-04,  4.54E-06, -8.30E-10], 
+ [ 3.37E-10,  3.85E-06,  4.77E-03,  4.33E-11, -1.41E-05,  6.16E-07, -1.33E-11], 
+ [-5.83E-04,  2.15E-10,  4.33E-11,  5.29E-03,  4.41E-10,  6.23E-10, -2.70E-07], 
+ [ 3.85E-10, -6.13E-04, -1.41E-05,  4.41E-10,  5.34E-03,  1.07E-05, -1.05E-09], 
+ [-3.89E-10,  4.54E-06,  6.16E-07,  6.23E-10,  1.07E-05,  5.75E-03,  1.93E-12], 
+ [-7.65E-08, -8.30E-10, -1.33E-11, -2.70E-07, -1.05E-09,  1.93E-12,  1.33E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.41E-03,  2.95E-10,  3.47E-10, -5.88E-04,  1.99E-11, -3.85E-10, -8.14E-08], 
+ [ 2.95E-10,  5.42E-03,  6.47E-07,  9.07E-12, -5.84E-04, -1.92E-06, -8.32E-10], 
+ [ 3.47E-10,  6.47E-07,  4.77E-03,  3.65E-11, -9.74E-06,  4.27E-07, -1.22E-11], 
+ [-5.88E-04,  9.07E-12,  3.65E-11,  5.31E-03,  5.32E-10,  6.20E-10, -2.76E-07], 
+ [ 1.99E-11, -5.84E-04, -9.74E-06,  5.32E-10,  5.30E-03,  1.95E-05, -1.04E-09], 
+ [-3.85E-10, -1.92E-06,  4.27E-07,  6.20E-10,  1.95E-05,  5.75E-03,  4.04E-13], 
+ [-8.14E-08, -8.32E-10, -1.22E-11, -2.76E-07, -1.04E-09,  4.04E-13,  1.33E-02]], 
+ Spin down: [
+ [ 0.19, -3.50E-09,  2.03E-09, -0.18,  6.50E-09,  5.60E-09,  3.59E-07], 
+ [-3.50E-09,  0.18, -1.52E-06,  5.67E-09, -0.17, -3.77E-03, -1.18E-10], 
+ [ 2.03E-09, -1.52E-06,  4.94E-03, -1.78E-09, -6.42E-07, -3.48E-08, -5.54E-11], 
+ [-0.18,  5.67E-09, -1.78E-09,  0.19, -8.14E-09, -5.56E-09, -6.55E-07], 
+ [ 6.50E-09, -0.17, -6.42E-07, -8.14E-09,  0.18,  3.91E-03, -1.98E-09], 
+ [ 5.60E-09, -3.77E-03, -3.48E-08, -5.56E-09,  3.91E-03,  5.47E-03,  4.24E-11], 
+ [ 3.59E-07, -1.18E-10, -5.54E-11, -6.55E-07, -1.98E-09,  4.24E-11,  1.36E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.33E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.33E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.33E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.33E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.2254605450577862E-002, 
+               Max. violation of rotational invariance:  4.6166900928927834E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.07603532945E+02, Epot: -1.82928645642E+02, Enl: -4.57001596586E+01, 
+              EH:  6.27049492760E+01,  EXC: -4.54641431668E+01, EvXC: -5.59465950799E+01, 
+          EexctX: -8.78209985392E+00}, 
+ iter:  4, FKS: -3.35310945456622449E+02, gnrm:  9.95E-02, gnrm0:  2.4E-01, D: -2.64E-01, 
+ DIIS weights: [-4.99E-02,  1.26E-02,  6.42E-01,  3.96E-01, -8.89E-02], 
+     Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 5
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999977402423, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=5.8, Remaining=11.
+  #Exact exchange calculation:100%; Time (s): Elapsed=17., Remaining=0.0
+ Exact Exchange Energy: -8.78011979867E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.19, -1.02E-10,  1.62E-09, -0.19,  2.70E-09,  4.46E-09,  5.11E-07], 
+ [-1.02E-10,  0.19, -2.08E-06,  2.35E-09, -0.18, -4.07E-03, -8.92E-11], 
+ [ 1.62E-09, -2.08E-06,  4.90E-03, -1.30E-09, -7.01E-07,  8.18E-09, -3.66E-11], 
+ [-0.19,  2.35E-09, -1.30E-09,  0.19, -4.87E-09, -4.34E-09, -8.91E-07], 
+ [ 2.70E-09, -0.18, -7.01E-07, -4.87E-09,  0.18,  4.20E-03, -2.04E-09], 
+ [ 4.46E-09, -4.07E-03,  8.18E-09, -4.34E-09,  4.20E-03,  5.50E-03,  4.49E-11], 
+ [ 5.11E-07, -8.92E-11, -3.66E-11, -8.91E-07, -2.04E-09,  4.49E-11,  1.36E-02]], 
+ Spin down: [
+ [ 5.40E-03,  1.70E-10,  3.67E-10, -6.33E-04,  3.26E-11, -2.90E-10, -1.06E-07], 
+ [ 1.70E-10,  5.42E-03,  7.89E-08,  1.56E-10, -6.42E-04,  1.33E-05, -8.24E-10], 
+ [ 3.67E-10,  7.89E-08,  4.73E-03, -1.98E-11, -1.40E-05,  2.98E-07, -3.60E-12], 
+ [-6.33E-04,  1.56E-10, -1.98E-11,  5.30E-03,  1.32E-10,  6.02E-10, -3.82E-07], 
+ [ 3.26E-11, -6.42E-04, -1.40E-05,  1.32E-10,  5.30E-03,  9.85E-06, -1.04E-09], 
+ [-2.90E-10,  1.33E-05,  2.98E-07,  6.02E-10,  9.85E-06,  5.81E-03,  1.59E-12], 
+ [-1.06E-07, -8.24E-10, -3.60E-12, -3.82E-07, -1.04E-09,  1.59E-12,  1.33E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.42E-03, -1.00E-10,  3.67E-10, -6.39E-04,  3.75E-11, -3.25E-10, -1.14E-07], 
+ [-1.00E-10,  5.39E-03, -3.12E-06,  2.26E-10, -6.12E-04,  5.92E-06, -8.26E-10], 
+ [ 3.67E-10, -3.12E-06,  4.73E-03, -1.50E-11, -8.96E-06,  2.65E-07, -2.77E-12], 
+ [-6.39E-04,  2.26E-10, -1.50E-11,  5.31E-03, -9.37E-11,  6.40E-10, -3.91E-07], 
+ [ 3.75E-11, -6.12E-04, -8.96E-06, -9.37E-11,  5.26E-03,  1.98E-05, -1.03E-09], 
+ [-3.25E-10,  5.92E-06,  2.65E-07,  6.40E-10,  1.98E-05,  5.80E-03, -8.20E-13], 
+ [-1.14E-07, -8.26E-10, -2.77E-12, -3.91E-07, -1.03E-09, -8.20E-13,  1.33E-02]], 
+ Spin down: [
+ [ 0.19, -5.19E-10,  1.62E-09, -0.19,  2.72E-09,  4.47E-09,  5.16E-07], 
+ [-5.19E-10,  0.19, -2.25E-06,  2.69E-09, -0.18, -4.07E-03, -8.58E-11], 
+ [ 1.62E-09, -2.25E-06,  4.90E-03, -1.31E-09, -7.76E-07, -6.62E-07, -3.97E-11], 
+ [-0.19,  2.69E-09, -1.31E-09,  0.19, -4.54E-09, -4.36E-09, -8.83E-07], 
+ [ 2.72E-09, -0.18, -7.76E-07, -4.54E-09,  0.18,  4.20E-03, -2.04E-09], 
+ [ 4.47E-09, -4.07E-03, -6.62E-07, -4.36E-09,  4.20E-03,  5.50E-03,  4.57E-11], 
+ [ 5.16E-07, -8.58E-11, -3.97E-11, -8.83E-07, -2.04E-09,  4.57E-11,  1.36E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.19,  9.87E-11,  1.62E-09, -0.19,  2.61E-09,  4.46E-09,  5.13E-07], 
+ [ 9.87E-11,  0.19, -2.09E-06,  2.24E-09, -0.18, -4.07E-03, -8.49E-11], 
+ [ 1.62E-09, -2.09E-06,  4.90E-03, -1.31E-09, -5.96E-07,  7.42E-07, -3.77E-11], 
+ [-0.19,  2.24E-09, -1.31E-09,  0.19, -4.71E-09, -4.35E-09, -8.94E-07], 
+ [ 2.61E-09, -0.18, -5.96E-07, -4.71E-09,  0.18,  4.20E-03, -2.04E-09], 
+ [ 4.46E-09, -4.07E-03,  7.42E-07, -4.35E-09,  4.20E-03,  5.50E-03,  4.54E-11], 
+ [ 5.13E-07, -8.49E-11, -3.77E-11, -8.94E-07, -2.04E-09,  4.54E-11,  1.36E-02]], 
+ Spin down: [
+ [ 5.39E-03,  4.86E-10,  3.54E-10, -6.13E-04,  3.68E-10, -2.88E-10, -1.06E-07], 
+ [ 4.86E-10,  5.44E-03,  3.92E-06,  4.60E-11, -6.48E-04,  6.30E-06, -8.25E-10], 
+ [ 3.54E-10,  3.92E-06,  4.73E-03, -1.08E-12, -1.62E-05,  4.86E-07, -3.84E-12], 
+ [-6.13E-04,  4.60E-11, -1.08E-12,  5.26E-03,  5.22E-10,  5.96E-10, -3.73E-07], 
+ [ 3.68E-10, -6.48E-04, -1.62E-05,  5.22E-10,  5.31E-03,  1.38E-05, -1.04E-09], 
+ [-2.88E-10,  6.30E-06,  4.86E-07,  5.96E-10,  1.38E-05,  5.80E-03,  2.06E-12], 
+ [-1.06E-07, -8.25E-10, -3.84E-12, -3.73E-07, -1.04E-09,  2.06E-12,  1.33E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.41E-03,  3.32E-10,  3.53E-10, -6.20E-04,  1.75E-10, -3.06E-10, -1.13E-07], 
+ [ 3.32E-10,  5.42E-03,  3.45E-07, -4.17E-11, -6.17E-04, -1.03E-06, -8.28E-10], 
+ [ 3.53E-10,  3.45E-07,  4.73E-03, -4.00E-13, -1.11E-05,  4.22E-07, -2.85E-12], 
+ [-6.20E-04, -4.17E-11, -4.00E-13,  5.28E-03,  4.30E-10,  6.09E-10, -3.83E-07], 
+ [ 1.75E-10, -6.17E-04, -1.11E-05,  4.30E-10,  5.27E-03,  2.40E-05, -1.03E-09], 
+ [-3.06E-10, -1.03E-06,  4.22E-07,  6.09E-10,  2.40E-05,  5.80E-03, -4.25E-13], 
+ [-1.13E-07, -8.28E-10, -2.85E-12, -3.83E-07, -1.03E-09, -4.25E-13,  1.33E-02]], 
+ Spin down: [
+ [ 0.19, -3.31E-10,  1.62E-09, -0.19,  2.65E-09,  4.47E-09,  5.19E-07], 
+ [-3.31E-10,  0.19, -2.17E-06,  2.55E-09, -0.18, -4.07E-03, -8.13E-11], 
+ [ 1.62E-09, -2.17E-06,  4.90E-03, -1.31E-09, -6.66E-07,  4.93E-08, -4.09E-11], 
+ [-0.19,  2.55E-09, -1.31E-09,  0.19, -4.39E-09, -4.37E-09, -8.85E-07], 
+ [ 2.65E-09, -0.18, -6.66E-07, -4.39E-09,  0.18,  4.20E-03, -2.04E-09], 
+ [ 4.47E-09, -4.07E-03,  4.93E-08, -4.37E-09,  4.20E-03,  5.50E-03,  4.59E-11], 
+ [ 5.19E-07, -8.13E-11, -4.09E-11, -8.85E-07, -2.04E-09,  4.59E-11,  1.36E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.33E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.33E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.33E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.33E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.3475205738981541E-002, 
+               Max. violation of rotational invariance:  4.6681970694880177E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.07945997148E+02, Epot: -1.82279309853E+02, Enl: -4.66817478947E+01, 
+              EH:  6.27498439950E+01,  EXC: -4.54649129516E+01, EvXC: -5.59489558404E+01, 
+          EexctX: -8.78011979867E+00}, 
+ iter:  5, FKS: -3.35346017499749280E+02, gnrm:  9.19E-02, gnrm0:  1.3E-01, D: -3.51E-02, 
+ DIIS weights: [ 2.38E-04, -5.84E-02, -1.57E-01,  4.92E-01,  7.23E-01, -4.63E-02], 
+     Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 6
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999977794308, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=6.1, Remaining=12.
+  #Exact exchange calculation:100%; Time (s): Elapsed=17., Remaining=0.0
+ Exact Exchange Energy: -8.77283310408E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.20,  4.95E-09,  7.41E-10, -0.20, -9.41E-10, -5.61E-10,  1.01E-06], 
+ [ 4.95E-09,  0.19, -3.84E-06, -2.95E-09, -0.18, -4.80E-03,  8.77E-12], 
+ [ 7.41E-10, -3.84E-06,  4.82E-03, -3.63E-10, -5.85E-07,  3.80E-07, -2.93E-11], 
+ [-0.20, -2.95E-09, -3.63E-10,  0.20, -8.74E-10,  7.04E-10, -1.45E-06], 
+ [-9.41E-10, -0.18, -5.85E-07, -8.74E-10,  0.18,  4.91E-03, -2.16E-09], 
+ [-5.61E-10, -4.80E-03,  3.80E-07,  7.04E-10,  4.91E-03,  5.59E-03,  5.58E-11], 
+ [ 1.01E-06,  8.77E-12, -2.93E-11, -1.45E-06, -2.16E-09,  5.58E-11,  1.38E-02]], 
+ Spin down: [
+ [ 5.42E-03,  5.13E-11,  3.44E-10, -6.78E-04,  4.34E-10, -2.42E-10, -1.51E-07], 
+ [ 5.13E-11,  5.44E-03,  6.72E-07, -3.28E-12, -6.91E-04,  1.83E-05, -8.10E-10], 
+ [ 3.44E-10,  6.72E-07,  4.69E-03,  1.88E-11, -1.87E-05,  1.44E-07,  2.56E-12], 
+ [-6.78E-04, -3.28E-12,  1.88E-11,  5.26E-03,  7.73E-11,  5.59E-10, -6.25E-07], 
+ [ 4.34E-10, -6.91E-04, -1.87E-05,  7.73E-11,  5.25E-03,  1.98E-05, -1.01E-09], 
+ [-2.42E-10,  1.83E-05,  1.44E-07,  5.59E-10,  1.98E-05,  5.95E-03, -8.43E-14], 
+ [-1.51E-07, -8.10E-10,  2.56E-12, -6.25E-07, -1.01E-09, -8.43E-14,  1.35E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.44E-03,  2.91E-10,  3.63E-10, -6.89E-04,  2.98E-10, -1.92E-10, -1.63E-07], 
+ [ 2.91E-10,  5.41E-03, -3.43E-06, -6.51E-10, -6.59E-04,  8.25E-06, -8.12E-10], 
+ [ 3.63E-10, -3.43E-06,  4.69E-03, -4.15E-12, -1.17E-05, -9.14E-07,  2.57E-12], 
+ [-6.89E-04, -6.51E-10, -4.15E-12,  5.28E-03,  2.48E-10,  5.19E-10, -6.44E-07], 
+ [ 2.98E-10, -6.59E-04, -1.17E-05,  2.48E-10,  5.21E-03,  3.41E-05, -1.00E-09], 
+ [-1.92E-10,  8.25E-06, -9.14E-07,  5.19E-10,  3.41E-05,  5.94E-03, -5.09E-12], 
+ [-1.63E-07, -8.12E-10,  2.57E-12, -6.44E-07, -1.00E-09, -5.09E-12,  1.35E-02]], 
+ Spin down: [
+ [ 0.20,  4.82E-09,  7.40E-10, -0.20, -1.09E-09, -5.33E-10,  1.02E-06], 
+ [ 4.82E-09,  0.19, -4.21E-06, -2.70E-09, -0.18, -4.80E-03,  1.32E-11], 
+ [ 7.40E-10, -4.21E-06,  4.82E-03, -3.63E-10, -8.41E-07, -1.44E-06, -2.94E-11], 
+ [-0.20, -2.70E-09, -3.63E-10,  0.20, -6.05E-10,  6.69E-10, -1.43E-06], 
+ [-1.09E-09, -0.18, -8.41E-07, -6.05E-10,  0.18,  4.91E-03, -2.16E-09], 
+ [-5.33E-10, -4.80E-03, -1.44E-06,  6.69E-10,  4.91E-03,  5.60E-03,  5.57E-11], 
+ [ 1.02E-06,  1.32E-11, -2.94E-11, -1.43E-06, -2.16E-09,  5.57E-11,  1.38E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.20,  4.96E-09,  7.35E-10, -0.20, -9.43E-10, -5.73E-10,  1.01E-06], 
+ [ 4.96E-09,  0.19, -3.69E-06, -2.94E-09, -0.18, -4.80E-03,  1.17E-11], 
+ [ 7.35E-10, -3.69E-06,  4.82E-03, -3.59E-10, -3.37E-07,  2.34E-06, -3.16E-11], 
+ [-0.20, -2.94E-09, -3.59E-10,  0.20, -8.92E-10,  7.15E-10, -1.46E-06], 
+ [-9.43E-10, -0.18, -3.37E-07, -8.92E-10,  0.18,  4.91E-03, -2.16E-09], 
+ [-5.73E-10, -4.80E-03,  2.34E-06,  7.15E-10,  4.91E-03,  5.60E-03,  5.44E-11], 
+ [ 1.01E-06,  1.17E-11, -3.16E-11, -1.46E-06, -2.16E-09,  5.44E-11,  1.38E-02]], 
+ Spin down: [
+ [ 5.40E-03,  1.84E-10,  3.60E-10, -6.58E-04,  3.63E-10, -2.61E-10, -1.53E-07], 
+ [ 1.84E-10,  5.47E-03,  4.48E-06,  6.33E-10, -7.03E-04,  1.16E-05, -8.12E-10], 
+ [ 3.60E-10,  4.48E-06,  4.69E-03,  1.86E-12, -2.11E-05,  1.25E-06,  2.88E-12], 
+ [-6.58E-04,  6.33E-10,  1.86E-12,  5.22E-03,  2.47E-10,  5.94E-10, -6.13E-07], 
+ [ 3.63E-10, -7.03E-04, -2.11E-05,  2.47E-10,  5.27E-03,  2.40E-05, -1.01E-09], 
+ [-2.61E-10,  1.16E-05,  1.25E-06,  5.94E-10,  2.40E-05,  5.94E-03,  2.77E-12], 
+ [-1.53E-07, -8.12E-10,  2.88E-12, -6.13E-07, -1.01E-09,  2.77E-12,  1.35E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.43E-03,  3.10E-10,  3.83E-10, -6.70E-04,  2.68E-10, -2.32E-10, -1.65E-07], 
+ [ 3.10E-10,  5.44E-03, -1.83E-07,  3.62E-11, -6.70E-04,  1.76E-06, -8.14E-10], 
+ [ 3.83E-10, -1.83E-07,  4.68E-03, -1.90E-11, -1.41E-05,  1.81E-07,  2.94E-12], 
+ [-6.70E-04,  3.62E-11, -1.90E-11,  5.24E-03,  2.47E-10,  5.77E-10, -6.33E-07], 
+ [ 2.68E-10, -6.70E-04, -1.41E-05,  2.47E-10,  5.23E-03,  3.85E-05, -1.00E-09], 
+ [-2.32E-10,  1.76E-06,  1.81E-07,  5.77E-10,  3.85E-05,  5.94E-03, -3.13E-12], 
+ [-1.65E-07, -8.14E-10,  2.94E-12, -6.33E-07, -1.00E-09, -3.13E-12,  1.35E-02]], 
+ Spin down: [
+ [ 0.20,  4.82E-09,  7.35E-10, -0.20, -1.10E-09, -5.44E-10,  1.02E-06], 
+ [ 4.82E-09,  0.19, -3.94E-06, -2.70E-09, -0.18, -4.80E-03,  1.63E-11], 
+ [ 7.35E-10, -3.94E-06,  4.82E-03, -3.59E-10, -5.59E-07,  4.85E-07, -3.21E-11], 
+ [-0.20, -2.70E-09, -3.59E-10,  0.20, -6.16E-10,  6.80E-10, -1.45E-06], 
+ [-1.10E-09, -0.18, -5.59E-07, -6.16E-10,  0.18,  4.91E-03, -2.16E-09], 
+ [-5.44E-10, -4.80E-03,  4.85E-07,  6.80E-10,  4.91E-03,  5.60E-03,  5.48E-11], 
+ [ 1.02E-06,  1.63E-11, -3.21E-11, -1.45E-06, -2.16E-09,  5.48E-11,  1.38E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.35E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.35E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.35E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.35E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.6264814338401345E-002, 
+               Max. violation of rotational invariance:  4.7386536743021658E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.09141264017E+02, Epot: -1.81362568934E+02, Enl: -4.88890534597E+01, 
+              EH:  6.27106761718E+01,  EXC: -4.54585551350E+01, EvXC: -5.59433481210E+01, 
+          EexctX: -8.77283310408E+00}, 
+ iter:  6, FKS: -3.35408684051610919E+02, gnrm:  6.04E-02, gnrm0:  1.7E-01, D: -6.27E-02, 
+ DIIS weights: [ 1.98E-02, -2.44E-02, -6.48E-01,  3.11E-01,  7.42E-01,  5.99E-01, 
+                -1.73E-02],           Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 7
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999978108903, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=6.0, Remaining=12.
+  #Exact exchange calculation:100%; Time (s): Elapsed=18., Remaining=0.0
+ Exact Exchange Energy: -8.76153052234E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.21,  5.03E-09,  4.43E-10, -0.20,  3.96E-09, -6.49E-09,  1.61E-06], 
+ [ 5.03E-09,  0.20, -5.77E-06, -3.42E-09, -0.19, -5.48E-03,  6.72E-11], 
+ [ 4.43E-10, -5.77E-06,  4.78E-03, -6.91E-11, -2.40E-07,  1.11E-06, -5.58E-11], 
+ [-0.20, -3.42E-09, -6.91E-11,  0.21, -5.19E-09,  6.49E-09, -1.94E-06], 
+ [ 3.96E-09, -0.19, -2.40E-07, -5.19E-09,  0.19,  5.56E-03, -2.20E-09], 
+ [-6.49E-09, -5.48E-03,  1.11E-06,  6.49E-09,  5.56E-03,  5.70E-03,  6.38E-11], 
+ [ 1.61E-06,  6.72E-11, -5.58E-11, -1.94E-06, -2.20E-09,  6.38E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.46E-03, -3.02E-10,  1.15E-10, -6.74E-04,  2.42E-09, -4.67E-10, -1.81E-07], 
+ [-3.02E-10,  5.50E-03,  2.24E-06, -1.42E-09, -6.91E-04,  2.43E-05, -7.95E-10], 
+ [ 1.15E-10,  2.24E-06,  4.72E-03,  3.39E-10, -2.26E-05, -4.29E-07, -1.52E-11], 
+ [-6.74E-04, -1.42E-09,  3.39E-10,  5.26E-03,  6.14E-11,  5.04E-10, -8.88E-07], 
+ [ 2.42E-09, -6.91E-04, -2.26E-05,  6.14E-11,  5.25E-03,  3.41E-05, -9.73E-10], 
+ [-4.67E-10,  2.43E-05, -4.29E-07,  5.04E-10,  3.41E-05,  6.11E-03,  1.02E-12], 
+ [-1.81E-07, -7.95E-10, -1.52E-11, -8.88E-07, -9.73E-10,  1.02E-12,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.49E-03,  1.24E-09,  2.46E-10, -6.87E-04,  1.08E-09,  1.17E-10, -1.97E-07], 
+ [ 1.24E-09,  5.47E-03, -2.87E-06, -4.10E-09, -6.56E-04,  1.08E-05, -7.97E-10], 
+ [ 2.46E-10, -2.87E-06,  4.72E-03,  1.31E-10, -1.31E-05, -4.30E-06, -1.73E-11], 
+ [-6.87E-04, -4.10E-09,  1.31E-10,  5.28E-03,  2.07E-09, -5.03E-11, -9.16E-07], 
+ [ 1.08E-09, -6.56E-04, -1.31E-05,  2.07E-09,  5.20E-03,  5.37E-05, -9.61E-10], 
+ [ 1.17E-10,  1.08E-05, -4.30E-06, -5.03E-11,  5.37E-05,  6.11E-03, -6.30E-12], 
+ [-1.97E-07, -7.97E-10, -1.73E-11, -9.16E-07, -9.61E-10, -6.30E-12,  1.36E-02]], 
+ Spin down: [
+ [ 0.21,  5.22E-09,  4.43E-10, -0.20,  3.38E-09, -6.39E-09,  1.63E-06], 
+ [ 5.22E-09,  0.20, -6.64E-06, -2.94E-09, -0.19, -5.48E-03,  7.36E-11], 
+ [ 4.43E-10, -6.64E-06,  4.78E-03, -7.13E-11, -8.66E-07, -3.93E-06, -5.24E-11], 
+ [-0.20, -2.94E-09, -7.13E-11,  0.21, -4.94E-09,  6.42E-09, -1.93E-06], 
+ [ 3.38E-09, -0.19, -8.66E-07, -4.94E-09,  0.19,  5.56E-03, -2.20E-09], 
+ [-6.39E-09, -5.48E-03, -3.93E-06,  6.42E-09,  5.56E-03,  5.71E-03,  6.33E-11], 
+ [ 1.63E-06,  7.36E-11, -5.24E-11, -1.93E-06, -2.20E-09,  6.33E-11,  1.40E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.21,  4.82E-09,  4.32E-10, -0.20,  3.83E-09, -6.56E-09,  1.60E-06], 
+ [ 4.82E-09,  0.20, -5.13E-06, -3.33E-09, -0.19, -5.47E-03,  6.86E-11], 
+ [ 4.32E-10, -5.13E-06,  4.79E-03, -6.30E-11,  2.86E-07,  6.36E-06, -5.95E-11], 
+ [-0.20, -3.33E-09, -6.30E-11,  0.21, -5.29E-09,  6.60E-09, -1.97E-06], 
+ [ 3.83E-09, -0.19,  2.86E-07, -5.29E-09,  0.19,  5.56E-03, -2.19E-09], 
+ [-6.56E-09, -5.47E-03,  6.36E-06,  6.60E-09,  5.56E-03,  5.71E-03,  6.00E-11], 
+ [ 1.60E-06,  6.86E-11, -5.95E-11, -1.97E-06, -2.19E-09,  6.00E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.45E-03, -6.68E-10,  2.99E-10, -6.55E-04,  1.89E-09, -5.87E-10, -1.83E-07], 
+ [-6.68E-10,  5.53E-03,  5.72E-06,  1.44E-09, -7.08E-04,  1.86E-05, -8.05E-10], 
+ [ 2.99E-10,  5.72E-06,  4.73E-03,  1.74E-10, -2.53E-05,  3.38E-06, -1.38E-11], 
+ [-6.55E-04,  1.44E-09,  1.74E-10,  5.22E-03, -6.18E-10,  8.02E-10, -8.76E-07], 
+ [ 1.89E-09, -7.08E-04, -2.53E-05, -6.18E-10,  5.28E-03,  3.86E-05, -9.80E-10], 
+ [-5.87E-10,  1.86E-05,  3.38E-06,  8.02E-10,  3.86E-05,  6.11E-03,  4.83E-12], 
+ [-1.83E-07, -8.05E-10, -1.38E-11, -8.76E-07, -9.80E-10,  4.83E-12,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.48E-03,  2.52E-10,  4.51E-10, -6.70E-04,  1.05E-09, -2.17E-10, -1.98E-07], 
+ [ 2.52E-10,  5.50E-03, -2.36E-07, -5.20E-10, -6.71E-04,  5.70E-06, -8.04E-10], 
+ [ 4.51E-10, -2.36E-07,  4.72E-03,  1.33E-12, -1.58E-05, -4.75E-07, -1.56E-11], 
+ [-6.70E-04, -5.20E-10,  1.33E-12,  5.24E-03,  2.23E-10,  5.01E-10, -9.07E-07], 
+ [ 1.05E-09, -6.71E-04, -1.58E-05,  2.23E-10,  5.23E-03,  5.85E-05, -9.67E-10], 
+ [-2.17E-10,  5.70E-06, -4.75E-07,  5.01E-10,  5.85E-05,  6.10E-03, -3.87E-12], 
+ [-1.98E-07, -8.04E-10, -1.56E-11, -9.07E-07, -9.67E-10, -3.87E-12,  1.36E-02]], 
+ Spin down: [
+ [ 0.21,  4.98E-09,  4.33E-10, -0.20,  3.22E-09, -6.46E-09,  1.62E-06], 
+ [ 4.98E-09,  0.20, -5.88E-06, -2.83E-09, -0.19, -5.47E-03,  7.50E-11], 
+ [ 4.33E-10, -5.88E-06,  4.79E-03, -6.45E-11, -2.52E-07,  1.25E-06, -5.67E-11], 
+ [-0.20, -2.83E-09, -6.45E-11,  0.21, -5.04E-09,  6.52E-09, -1.95E-06], 
+ [ 3.22E-09, -0.19, -2.52E-07, -5.04E-09,  0.19,  5.56E-03, -2.20E-09], 
+ [-6.46E-09, -5.47E-03,  1.25E-06,  6.52E-09,  5.56E-03,  5.72E-03,  6.07E-11], 
+ [ 1.62E-06,  7.50E-11, -5.67E-11, -1.95E-06, -2.20E-09,  6.07E-11,  1.40E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.36E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.36E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.8587678390415468E-002, 
+               Max. violation of rotational invariance:  4.8002635851350339E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.10184350680E+02, Epot: -1.80690178002E+02, Enl: -5.06986976126E+01, 
+              EH:  6.26152818861E+01,  EXC: -4.54446745285E+01, EvXC: -5.59274231579E+01, 
+          EexctX: -8.76153052234E+00}, 
+ iter:  7, FKS: -3.35420803261548201E+02, gnrm:  5.39E-02, gnrm0:  6.9E-02, D: -1.21E-02, 
+ DIIS weights: [ 1.90E-02, -1.70E-02, -5.09E-01,  2.15E-01,  4.75E-01,  4.77E-01, 
+                 3.41E-01, -1.20E-02], Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 8
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999978101625, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=5.9, Remaining=11.
+  #Exact exchange calculation:100%; Time (s): Elapsed=17., Remaining=0.0
+ Exact Exchange Energy: -8.76037085312E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.21,  3.34E-09,  6.71E-10, -0.20,  5.64E-09, -5.75E-09,  1.74E-06], 
+ [ 3.34E-09,  0.20, -6.32E-06, -1.49E-09, -0.19, -5.57E-03,  6.58E-11], 
+ [ 6.71E-10, -6.32E-06,  4.76E-03, -2.85E-10, -1.19E-07,  1.32E-06, -6.61E-11], 
+ [-0.20, -1.49E-09, -2.85E-10,  0.21, -6.97E-09,  5.72E-09, -2.11E-06], 
+ [ 5.64E-09, -0.19, -1.19E-07, -6.97E-09,  0.19,  5.65E-03, -2.18E-09], 
+ [-5.75E-09, -5.57E-03,  1.32E-06,  5.72E-09,  5.65E-03,  5.71E-03,  6.14E-11], 
+ [ 1.74E-06,  6.58E-11, -6.61E-11, -2.11E-06, -2.18E-09,  6.14E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.46E-03, -3.57E-10,  8.93E-11, -6.66E-04,  2.68E-09, -4.99E-10, -2.21E-07], 
+ [-3.57E-10,  5.50E-03,  2.80E-06, -1.63E-09, -6.82E-04,  2.63E-05, -7.90E-10], 
+ [ 8.93E-11,  2.80E-06,  4.73E-03,  4.24E-10, -2.33E-05, -6.34E-07, -2.47E-11], 
+ [-6.66E-04, -1.63E-09,  4.24E-10,  5.25E-03,  5.29E-11,  4.92E-10, -1.03E-06], 
+ [ 2.68E-09, -6.82E-04, -2.33E-05,  5.29E-11,  5.24E-03,  3.87E-05, -9.62E-10], 
+ [-4.99E-10,  2.63E-05, -6.34E-07,  4.92E-10,  3.87E-05,  6.14E-03,  3.22E-12], 
+ [-2.21E-07, -7.90E-10, -2.47E-11, -1.03E-06, -9.62E-10,  3.22E-12,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.49E-03,  1.40E-09,  2.54E-10, -6.78E-04,  9.48E-10,  2.24E-10, -2.38E-07], 
+ [ 1.40E-09,  5.48E-03, -2.58E-06, -4.58E-09, -6.46E-04,  1.17E-05, -7.92E-10], 
+ [ 2.54E-10, -2.58E-06,  4.73E-03,  1.63E-10, -1.30E-05, -5.08E-06, -2.77E-11], 
+ [-6.78E-04, -4.58E-09,  1.63E-10,  5.26E-03,  2.48E-09, -2.14E-10, -1.07E-06], 
+ [ 9.48E-10, -6.46E-04, -1.30E-05,  2.48E-09,  5.18E-03,  6.03E-05, -9.50E-10], 
+ [ 2.24E-10,  1.17E-05, -5.08E-06, -2.14E-10,  6.03E-05,  6.14E-03,  6.72E-13], 
+ [-2.38E-07, -7.92E-10, -2.77E-11, -1.07E-06, -9.50E-10,  6.72E-13,  1.36E-02]], 
+ Spin down: [
+ [ 0.21,  3.27E-09,  6.71E-10, -0.20,  5.40E-09, -5.63E-09,  1.76E-06], 
+ [ 3.27E-09,  0.20, -7.27E-06, -7.78E-10, -0.19, -5.57E-03,  7.26E-11], 
+ [ 6.71E-10, -7.27E-06,  4.76E-03, -2.88E-10, -8.74E-07, -4.22E-06, -6.26E-11], 
+ [-0.20, -7.78E-10, -2.88E-10,  0.21, -7.03E-09,  5.65E-09, -2.09E-06], 
+ [ 5.40E-09, -0.19, -8.74E-07, -7.03E-09,  0.19,  5.65E-03, -2.18E-09], 
+ [-5.63E-09, -5.57E-03, -4.22E-06,  5.65E-09,  5.65E-03,  5.72E-03,  5.85E-11], 
+ [ 1.76E-06,  7.26E-11, -6.26E-11, -2.09E-06, -2.18E-09,  5.85E-11,  1.40E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.21,  3.31E-09,  6.62E-10, -0.20,  5.18E-09, -5.82E-09,  1.73E-06], 
+ [ 3.31E-09,  0.20, -5.63E-06, -1.67E-09, -0.19, -5.56E-03,  6.67E-11], 
+ [ 6.62E-10, -5.63E-06,  4.77E-03, -2.80E-10,  5.02E-07,  7.06E-06, -7.00E-11], 
+ [-0.20, -1.67E-09, -2.80E-10,  0.21, -6.78E-09,  5.84E-09, -2.14E-06], 
+ [ 5.18E-09, -0.19,  5.02E-07, -6.78E-09,  0.19,  5.65E-03, -2.17E-09], 
+ [-5.82E-09, -5.56E-03,  7.06E-06,  5.84E-09,  5.65E-03,  5.72E-03,  5.78E-11], 
+ [ 1.73E-06,  6.67E-11, -7.00E-11, -2.14E-06, -2.17E-09,  5.78E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.45E-03, -8.27E-10,  3.02E-10, -6.45E-04,  2.29E-09, -6.33E-10, -2.23E-07], 
+ [-8.27E-10,  5.53E-03,  6.12E-06,  1.51E-09, -7.00E-04,  2.10E-05, -8.01E-10], 
+ [ 3.02E-10,  6.12E-06,  4.73E-03,  2.36E-10, -2.61E-05,  3.68E-06, -2.25E-11], 
+ [-6.45E-04,  1.51E-09,  2.36E-10,  5.21E-03, -8.42E-10,  8.55E-10, -1.02E-06], 
+ [ 2.29E-09, -7.00E-04, -2.61E-05, -8.42E-10,  5.27E-03,  4.32E-05, -9.71E-10], 
+ [-6.33E-10,  2.10E-05,  3.68E-06,  8.55E-10,  4.32E-05,  6.14E-03, -9.42E-14], 
+ [-2.23E-07, -8.01E-10, -2.25E-11, -1.02E-06, -9.71E-10, -9.42E-14,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.48E-03,  2.56E-10,  4.87E-10, -6.60E-04,  1.09E-09, -1.71E-10, -2.40E-07], 
+ [ 2.56E-10,  5.51E-03, -2.11E-07, -5.81E-10, -6.62E-04,  7.19E-06, -8.00E-10], 
+ [ 4.87E-10, -2.11E-07,  4.73E-03,  2.15E-11, -1.57E-05, -7.51E-07, -2.53E-11], 
+ [-6.60E-04, -5.81E-10,  2.15E-11,  5.23E-03,  2.20E-10,  4.57E-10, -1.06E-06], 
+ [ 1.09E-09, -6.62E-04, -1.57E-05,  2.20E-10,  5.21E-03,  6.50E-05, -9.57E-10], 
+ [-1.71E-10,  7.19E-06, -7.51E-07,  4.57E-10,  6.50E-05,  6.13E-03, -2.94E-12], 
+ [-2.40E-07, -8.00E-10, -2.53E-11, -1.06E-06, -9.57E-10, -2.94E-12,  1.36E-02]], 
+ Spin down: [
+ [ 0.21,  3.18E-09,  6.63E-10, -0.20,  4.91E-09, -5.69E-09,  1.75E-06], 
+ [ 3.18E-09,  0.20, -6.44E-06, -9.67E-10, -0.19, -5.56E-03,  7.37E-11], 
+ [ 6.63E-10, -6.44E-06,  4.77E-03, -2.82E-10, -1.45E-07,  1.41E-06, -6.71E-11], 
+ [-0.20, -9.67E-10, -2.82E-10,  0.21, -6.86E-09,  5.76E-09, -2.12E-06], 
+ [ 4.91E-09, -0.19, -1.45E-07, -6.86E-09,  0.19,  5.65E-03, -2.18E-09], 
+ [-5.69E-09, -5.56E-03,  1.41E-06,  5.76E-09,  5.65E-03,  5.73E-03,  5.63E-11], 
+ [ 1.75E-06,  7.37E-11, -6.71E-11, -2.12E-06, -2.18E-09,  5.63E-11,  1.40E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.36E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.36E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.8753043012700561E-002, 
+               Max. violation of rotational invariance:  4.8187847612420925E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.10219068834E+02, Epot: -1.80584138522E+02, Enl: -5.08265082108E+01, 
+              EH:  6.26284449067E+01,  EXC: -4.54452931919E+01, EvXC: -5.59282229410E+01, 
+          EexctX: -8.76037085312E+00}, 
+ iter:  8, FKS: -3.35421997795568132E+02, gnrm:  3.92E-02, gnrm0:  1.8E-02, D: -1.19E-03, 
+ DIIS weights: [ 1.95E-02,  2.99E-03,  2.31E-01, -8.87E-02, -4.39E-01, -1.65E-01, 
+                 3.68E-01,  1.07E+00, -2.73E-03], Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 9
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999977860340, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=5.7, Remaining=11.
+  #Exact exchange calculation:100%; Time (s): Elapsed=17., Remaining=0.0
+ Exact Exchange Energy: -8.76456868938E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.21, -1.90E-09,  1.54E-09, -0.20,  6.25E-09,  2.00E-09,  1.85E-06], 
+ [-1.90E-09,  0.20, -7.58E-06,  5.08E-09, -0.19, -5.52E-03,  2.49E-11], 
+ [ 1.54E-09, -7.58E-06,  4.68E-03, -1.07E-09,  1.39E-07,  1.66E-06, -8.14E-11], 
+ [-0.20,  5.08E-09, -1.07E-09,  0.21, -8.39E-09, -1.99E-09, -2.59E-06], 
+ [ 6.25E-09, -0.19,  1.39E-07, -8.39E-09,  0.19,  5.62E-03, -2.10E-09], 
+ [ 2.00E-09, -5.52E-03,  1.66E-06, -1.99E-09,  5.62E-03,  5.68E-03,  4.84E-11], 
+ [ 1.85E-06,  2.49E-11, -8.14E-11, -2.59E-06, -2.10E-09,  4.84E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.41E-03, -4.18E-10,  7.69E-11, -6.47E-04,  3.06E-09, -4.31E-10, -4.00E-07], 
+ [-4.18E-10,  5.46E-03,  4.06E-06, -1.96E-09, -6.64E-04,  3.14E-05, -7.82E-10], 
+ [ 7.69E-11,  4.06E-06,  4.70E-03,  5.05E-10, -2.42E-05, -1.08E-06, -4.46E-11], 
+ [-6.47E-04, -1.96E-09,  5.05E-10,  5.18E-03,  7.23E-11,  4.25E-10, -1.59E-06], 
+ [ 3.06E-09, -6.64E-04, -2.42E-05,  7.23E-11,  5.17E-03,  4.90E-05, -9.41E-10], 
+ [-4.31E-10,  3.14E-05, -1.08E-06,  4.25E-10,  4.90E-05,  6.19E-03,  1.10E-11], 
+ [-4.00E-07, -7.82E-10, -4.46E-11, -1.59E-06, -9.41E-10,  1.10E-11,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.44E-03,  1.49E-09,  3.98E-10, -6.59E-04,  1.98E-10,  6.15E-10, -4.22E-07], 
+ [ 1.49E-09,  5.43E-03, -1.87E-06, -4.54E-09, -6.20E-04,  1.41E-05, -7.84E-10], 
+ [ 3.98E-10, -1.87E-06,  4.69E-03,  1.25E-10, -1.17E-05, -5.74E-06, -4.99E-11], 
+ [-6.59E-04, -4.54E-09,  1.25E-10,  5.20E-03,  3.22E-09, -6.08E-10, -1.65E-06], 
+ [ 1.98E-10, -6.20E-04, -1.17E-05,  3.22E-09,  5.10E-03,  7.59E-05, -9.30E-10], 
+ [ 6.15E-10,  1.41E-05, -5.74E-06, -6.08E-10,  7.59E-05,  6.18E-03,  3.57E-11], 
+ [-4.22E-07, -7.84E-10, -4.99E-11, -1.65E-06, -9.30E-10,  3.57E-11,  1.36E-02]], 
+ Spin down: [
+ [ 0.21, -3.32E-09,  1.54E-09, -0.20,  7.79E-09,  2.14E-09,  1.87E-06], 
+ [-3.32E-09,  0.20, -8.39E-06,  6.43E-09, -0.19, -5.52E-03,  3.20E-11], 
+ [ 1.54E-09, -8.39E-06,  4.69E-03, -1.07E-09, -9.01E-07, -3.37E-06, -8.00E-11], 
+ [-0.20,  6.43E-09, -1.07E-09,  0.21, -9.65E-09, -2.00E-09, -2.57E-06], 
+ [ 7.79E-09, -0.19, -9.01E-07, -9.65E-09,  0.19,  5.62E-03, -2.11E-09], 
+ [ 2.14E-09, -5.52E-03, -3.37E-06, -2.00E-09,  5.62E-03,  5.69E-03,  3.40E-11], 
+ [ 1.87E-06,  3.20E-11, -8.00E-11, -2.57E-06, -2.11E-09,  3.40E-11,  1.40E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.21, -1.15E-09,  1.54E-09, -0.20,  4.55E-09,  2.03E-09,  1.83E-06], 
+ [-1.15E-09,  0.20, -7.06E-06,  3.76E-09, -0.19, -5.51E-03,  2.55E-11], 
+ [ 1.54E-09, -7.06E-06,  4.69E-03, -1.07E-09,  9.76E-07,  6.76E-06, -8.36E-11], 
+ [-0.20,  3.76E-09, -1.07E-09,  0.21, -7.16E-09, -1.93E-09, -2.63E-06], 
+ [ 4.55E-09, -0.19,  9.76E-07, -7.16E-09,  0.19,  5.61E-03, -2.08E-09], 
+ [ 2.03E-09, -5.51E-03,  6.76E-06, -1.93E-09,  5.61E-03,  5.69E-03,  5.14E-11], 
+ [ 1.83E-06,  2.55E-11, -8.36E-11, -2.63E-06, -2.08E-09,  5.14E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.40E-03, -1.10E-09,  2.92E-10, -6.20E-04,  2.41E-09, -6.13E-10, -4.06E-07], 
+ [-1.10E-09,  5.49E-03,  6.93E-06,  2.10E-09, -6.79E-04,  2.70E-05, -7.93E-10], 
+ [ 2.92E-10,  6.93E-06,  4.69E-03,  2.87E-10, -2.65E-05,  3.12E-06, -4.04E-11], 
+ [-6.20E-04,  2.10E-09,  2.87E-10,  5.13E-03, -1.41E-09,  9.03E-10, -1.55E-06], 
+ [ 2.41E-09, -6.79E-04, -2.65E-05, -1.41E-09,  5.19E-03,  5.29E-05, -9.48E-10], 
+ [-6.13E-10,  2.70E-05,  3.12E-06,  9.03E-10,  5.29E-05,  6.17E-03, -3.00E-11], 
+ [-4.06E-07, -7.93E-10, -4.04E-11, -1.55E-06, -9.48E-10, -3.00E-11,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.42E-03,  3.66E-10,  6.18E-10, -6.33E-04, -2.57E-11,  1.58E-10, -4.27E-07], 
+ [ 3.66E-10,  5.46E-03, -1.68E-07,  4.31E-10, -6.34E-04,  1.11E-05, -7.95E-10], 
+ [ 6.18E-10, -1.68E-07,  4.69E-03, -2.28E-11, -1.40E-05, -1.48E-06, -4.51E-11], 
+ [-6.33E-04,  4.31E-10, -2.28E-11,  5.14E-03,  3.55E-10,  2.11E-10, -1.61E-06], 
+ [-2.57E-11, -6.34E-04, -1.40E-05,  3.55E-10,  5.12E-03,  7.98E-05, -9.34E-10], 
+ [ 1.58E-10,  1.11E-05, -1.48E-06,  2.11E-10,  7.98E-05,  6.17E-03,  3.51E-13], 
+ [-4.27E-07, -7.95E-10, -4.51E-11, -1.61E-06, -9.34E-10,  3.51E-13,  1.36E-02]], 
+ Spin down: [
+ [ 0.21, -2.70E-09,  1.54E-09, -0.20,  6.04E-09,  2.17E-09,  1.86E-06], 
+ [-2.70E-09,  0.20, -7.75E-06,  5.09E-09, -0.19, -5.52E-03,  3.35E-11], 
+ [ 1.54E-09, -7.75E-06,  4.69E-03, -1.07E-09,  9.11E-08,  1.55E-06, -8.23E-11], 
+ [-0.20,  5.09E-09, -1.07E-09,  0.21, -8.45E-09, -1.93E-09, -2.60E-06], 
+ [ 6.04E-09, -0.19,  9.11E-08, -8.45E-09,  0.19,  5.61E-03, -2.10E-09], 
+ [ 2.17E-09, -5.52E-03,  1.55E-06, -1.93E-09,  5.61E-03,  5.69E-03,  3.77E-11], 
+ [ 1.86E-06,  3.35E-11, -8.23E-11, -2.60E-06, -2.10E-09,  3.77E-11,  1.40E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.36E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.36E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.795761927288641E-002, 
+               Max. violation of rotational invariance:  4.8261632194239332E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.10006078518E+02, Epot: -1.80930861756E+02, Enl: -5.02094625941E+01, 
+              EH:  6.26865877337E+01,  EXC: -4.54575722243E+01, EvXC: -5.59424639114E+01, 
+          EexctX: -8.76456868938E+00}, 
+ iter:  9, FKS: -3.35416648781830474E+02, gnrm:  3.03E-02, gnrm0:  1.7E-02, D:  5.35E-03, 
+ DIIS weights: [ 5.42E-03,  2.29E-01, -9.29E-02, -3.30E-01, -1.62E-01,  1.78E-01, 
+                 5.55E-01,  6.18E-01, -1.46E-03], Orthogonalization Method:  0}
+       -  { #--------------------------------------------------------------------- iter: 10
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999977831646, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=5.7, Remaining=11.
+  #Exact exchange calculation:100%; Time (s): Elapsed=17., Remaining=0.0
+ Exact Exchange Energy: -8.76499687938E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.21, -2.54E-10,  1.42E-09, -0.20,  3.65E-09,  2.50E-09,  1.78E-06], 
+ [-2.54E-10,  0.20, -7.95E-06,  4.01E-09, -0.19, -5.51E-03,  1.67E-11], 
+ [ 1.42E-09, -7.95E-06,  4.65E-03, -9.40E-10,  6.71E-08,  1.74E-06, -6.93E-11], 
+ [-0.20,  4.01E-09, -9.40E-10,  0.21, -6.15E-09, -2.56E-09, -2.73E-06], 
+ [ 3.65E-09, -0.19,  6.71E-08, -6.15E-09,  0.19,  5.60E-03, -2.09E-09], 
+ [ 2.50E-09, -5.51E-03,  1.74E-06, -2.56E-09,  5.60E-03,  5.67E-03,  5.34E-11], 
+ [ 1.78E-06,  1.67E-11, -6.93E-11, -2.73E-06, -2.09E-09,  5.34E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.39E-03, -4.19E-10,  4.53E-11, -6.47E-04,  3.62E-09, -3.35E-10, -4.58E-07], 
+ [-4.19E-10,  5.44E-03,  4.43E-06, -2.42E-09, -6.63E-04,  3.31E-05, -7.79E-10], 
+ [ 4.53E-11,  4.43E-06,  4.67E-03,  4.72E-10, -2.41E-05, -1.23E-06, -3.27E-11], 
+ [-6.47E-04, -2.42E-09,  4.72E-10,  5.16E-03,  7.94E-11,  3.16E-10, -1.84E-06], 
+ [ 3.62E-09, -6.63E-04, -2.41E-05,  7.94E-11,  5.14E-03,  5.37E-05, -9.49E-10], 
+ [-3.35E-10,  3.31E-05, -1.23E-06,  3.16E-10,  5.37E-05,  6.21E-03,  2.27E-11], 
+ [-4.58E-07, -7.79E-10, -3.27E-11, -1.84E-06, -9.49E-10,  2.27E-11,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.41E-03,  1.48E-09,  3.98E-10, -6.58E-04,  7.60E-10,  7.64E-10, -4.82E-07], 
+ [ 1.48E-09,  5.41E-03, -1.66E-06, -5.09E-09, -6.16E-04,  1.50E-05, -7.82E-10], 
+ [ 3.98E-10, -1.66E-06,  4.67E-03,  6.77E-11, -1.08E-05, -5.91E-06, -3.73E-11], 
+ [-6.58E-04, -5.09E-09,  6.77E-11,  5.17E-03,  3.36E-09, -7.79E-10, -1.90E-06], 
+ [ 7.60E-10, -6.16E-04, -1.08E-05,  3.36E-09,  5.06E-03,  8.25E-05, -9.38E-10], 
+ [ 7.64E-10,  1.50E-05, -5.91E-06, -7.79E-10,  8.25E-05,  6.20E-03,  6.10E-11], 
+ [-4.82E-07, -7.82E-10, -3.73E-11, -1.90E-06, -9.38E-10,  6.10E-11,  1.36E-02]], 
+ Spin down: [
+ [ 0.21, -2.27E-09,  1.42E-09, -0.20,  5.89E-09,  2.65E-09,  1.81E-06], 
+ [-2.27E-09,  0.20, -8.65E-06,  5.70E-09, -0.19, -5.51E-03,  2.37E-11], 
+ [ 1.42E-09, -8.65E-06,  4.65E-03, -9.41E-10, -1.07E-06, -2.89E-06, -6.99E-11], 
+ [-0.20,  5.70E-09, -9.41E-10,  0.21, -7.88E-09, -2.56E-09, -2.70E-06], 
+ [ 5.89E-09, -0.19, -1.07E-06, -7.88E-09,  0.19,  5.60E-03, -2.11E-09], 
+ [ 2.65E-09, -5.51E-03, -2.89E-06, -2.56E-09,  5.60E-03,  5.68E-03,  3.46E-11], 
+ [ 1.81E-06,  2.37E-11, -6.99E-11, -2.70E-06, -2.11E-09,  3.46E-11,  1.40E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.21,  8.00E-10,  1.42E-09, -0.20,  1.58E-09,  2.55E-09,  1.76E-06], 
+ [ 8.00E-10,  0.20, -7.58E-06,  2.28E-09, -0.19, -5.50E-03,  1.80E-11], 
+ [ 1.42E-09, -7.58E-06,  4.65E-03, -9.37E-10,  9.75E-07,  6.37E-06, -6.51E-11], 
+ [-0.20,  2.28E-09, -9.37E-10,  0.21, -4.57E-09, -2.50E-09, -2.76E-06], 
+ [ 1.58E-09, -0.19,  9.75E-07, -4.57E-09,  0.19,  5.60E-03, -2.08E-09], 
+ [ 2.55E-09, -5.50E-03,  6.37E-06, -2.50E-09,  5.60E-03,  5.68E-03,  6.76E-11], 
+ [ 1.76E-06,  1.80E-11, -6.51E-11, -2.76E-06, -2.08E-09,  6.76E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.37E-03, -1.10E-09,  2.57E-10, -6.16E-04,  2.59E-09, -5.16E-10, -4.64E-07], 
+ [-1.10E-09,  5.47E-03,  7.16E-06,  2.08E-09, -6.77E-04,  2.90E-05, -7.91E-10], 
+ [ 2.57E-10,  7.16E-06,  4.67E-03,  2.64E-10, -2.61E-05,  2.83E-06, -2.96E-11], 
+ [-6.16E-04,  2.08E-09,  2.64E-10,  5.09E-03, -1.49E-09,  8.07E-10, -1.79E-06], 
+ [ 2.59E-09, -6.77E-04, -2.61E-05, -1.49E-09,  5.17E-03,  5.72E-05, -9.53E-10], 
+ [-5.16E-10,  2.90E-05,  2.83E-06,  8.07E-10,  5.72E-05,  6.19E-03, -3.80E-11], 
+ [-4.64E-07, -7.91E-10, -2.96E-11, -1.79E-06, -9.53E-10, -3.80E-11,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.40E-03,  3.94E-10,  6.08E-10, -6.29E-04,  1.40E-10,  3.08E-10, -4.87E-07], 
+ [ 3.94E-10,  5.44E-03, -1.86E-07,  3.42E-10, -6.28E-04,  1.24E-05, -7.94E-10], 
+ [ 6.08E-10, -1.86E-07,  4.67E-03, -6.90E-11, -1.29E-05, -1.75E-06, -3.39E-11], 
+ [-6.29E-04,  3.42E-10, -6.90E-11,  5.11E-03,  4.11E-10,  5.86E-11, -1.86E-06], 
+ [ 1.40E-10, -6.28E-04, -1.29E-05,  4.11E-10,  5.09E-03,  8.61E-05, -9.41E-10], 
+ [ 3.08E-10,  1.24E-05, -1.75E-06,  5.86E-11,  8.61E-05,  6.19E-03,  8.48E-12], 
+ [-4.87E-07, -7.94E-10, -3.39E-11, -1.86E-06, -9.41E-10,  8.48E-12,  1.36E-02]], 
+ Spin down: [
+ [ 0.21, -1.35E-09,  1.42E-09, -0.20,  3.75E-09,  2.71E-09,  1.79E-06], 
+ [-1.35E-09,  0.20, -8.15E-06,  3.95E-09, -0.19, -5.50E-03,  2.58E-11], 
+ [ 1.42E-09, -8.15E-06,  4.65E-03, -9.38E-10,  1.20E-08,  1.54E-06, -6.50E-11], 
+ [-0.20,  3.95E-09, -9.38E-10,  0.21, -6.32E-09, -2.50E-09, -2.73E-06], 
+ [ 3.75E-09, -0.19,  1.20E-08, -6.32E-09,  0.19,  5.60E-03, -2.09E-09], 
+ [ 2.71E-09, -5.50E-03,  1.54E-06, -2.50E-09,  5.60E-03,  5.68E-03,  4.75E-11], 
+ [ 1.79E-06,  2.58E-11, -6.50E-11, -2.73E-06, -2.09E-09,  4.75E-11,  1.40E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.36E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.36E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.7781380283900223E-002, 
+               Max. violation of rotational invariance:  4.8364908362104275E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.09936732181E+02, Epot: -1.81001674554E+02, Enl: -5.00569726946E+01, 
+              EH:  6.26975540732E+01,  EXC: -4.54591692649E+01, EvXC: -5.59444449324E+01, 
+          EexctX: -8.76499687938E+00}, 
+ iter:  10, FKS: -3.35414472186453281E+02, gnrm:  2.73E-02, gnrm0:  1.2E-02, D:  2.18E-03, 
+ DIIS weights: [ 4.18E-02, -3.34E-02, -4.48E-02, -5.67E-02, -6.00E-03, -5.23E-02, 
+                 6.31E-01,  5.20E-01, -5.58E-04], Orthogonalization Method:  0}
+       -  { #--------------------------------------------------------------------- iter: 11
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999977842552, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=6.1, Remaining=12.
+  #Exact exchange calculation:100%; Time (s): Elapsed=18., Remaining=0.0
+ Exact Exchange Energy: -8.76430845588E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.21,  2.79E-09,  1.09E-09, -0.20,  3.32E-11,  1.87E-09,  1.68E-06], 
+ [ 2.79E-09,  0.20, -8.24E-06,  1.37E-09, -0.19, -5.51E-03,  2.50E-11], 
+ [ 1.09E-09, -8.24E-06,  4.61E-03, -6.20E-10, -6.20E-08,  1.81E-06, -5.49E-11], 
+ [-0.20,  1.37E-09, -6.20E-10,  0.21, -2.77E-09, -1.99E-09, -2.83E-06], 
+ [ 3.32E-11, -0.19, -6.20E-08, -2.77E-09,  0.19,  5.61E-03, -2.12E-09], 
+ [ 1.87E-09, -5.51E-03,  1.81E-06, -1.99E-09,  5.61E-03,  5.67E-03,  6.48E-11], 
+ [ 1.68E-06,  2.50E-11, -5.49E-11, -2.83E-06, -2.12E-09,  6.48E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.38E-03, -4.36E-10,  4.17E-11, -6.47E-04,  4.12E-09, -2.49E-10, -5.07E-07], 
+ [-4.36E-10,  5.43E-03,  4.72E-06, -2.83E-09, -6.62E-04,  3.48E-05, -7.74E-10], 
+ [ 4.17E-11,  4.72E-06,  4.66E-03,  4.49E-10, -2.37E-05, -1.42E-06, -1.82E-11], 
+ [-6.47E-04, -2.83E-09,  4.49E-10,  5.14E-03,  5.65E-11,  2.03E-10, -2.09E-06], 
+ [ 4.12E-09, -6.62E-04, -2.37E-05,  5.65E-11,  5.13E-03,  5.85E-05, -9.60E-10], 
+ [-2.49E-10,  3.48E-05, -1.42E-06,  2.03E-10,  5.85E-05,  6.23E-03,  4.20E-11], 
+ [-5.07E-07, -7.74E-10, -1.82E-11, -2.09E-06, -9.60E-10,  4.20E-11,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.40E-03,  1.42E-09,  4.26E-10, -6.57E-04,  1.32E-09,  9.17E-10, -5.34E-07], 
+ [ 1.42E-09,  5.40E-03, -1.52E-06, -5.62E-09, -6.12E-04,  1.58E-05, -7.78E-10], 
+ [ 4.26E-10, -1.52E-06,  4.66E-03,  1.42E-11, -9.60E-06, -6.24E-06, -2.20E-11], 
+ [-6.57E-04, -5.62E-09,  1.42E-11,  5.15E-03,  3.47E-09, -9.58E-10, -2.17E-06], 
+ [ 1.32E-09, -6.12E-04, -9.60E-06,  3.47E-09,  5.04E-03,  8.92E-05, -9.51E-10], 
+ [ 9.17E-10,  1.58E-05, -6.24E-06, -9.58E-10,  8.92E-05,  6.23E-03,  9.21E-11], 
+ [-5.34E-07, -7.78E-10, -2.20E-11, -2.17E-06, -9.51E-10,  9.21E-11,  1.36E-02]], 
+ Spin down: [
+ [ 0.21,  3.52E-10,  1.09E-09, -0.20,  2.71E-09,  2.02E-09,  1.71E-06], 
+ [ 3.52E-10,  0.20, -8.82E-06,  3.36E-09, -0.19, -5.51E-03,  3.11E-11], 
+ [ 1.09E-09, -8.82E-06,  4.62E-03, -6.21E-10, -1.28E-06, -2.65E-06, -5.72E-11], 
+ [-0.20,  3.36E-09, -6.21E-10,  0.21, -4.84E-09, -1.99E-09, -2.81E-06], 
+ [ 2.71E-09, -0.19, -1.28E-06, -4.84E-09,  0.19,  5.61E-03, -2.13E-09], 
+ [ 2.02E-09, -5.51E-03, -2.65E-06, -1.99E-09,  5.61E-03,  5.67E-03,  4.30E-11], 
+ [ 1.71E-06,  3.11E-11, -5.72E-11, -2.81E-06, -2.13E-09,  4.30E-11,  1.40E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.21,  4.00E-09,  1.09E-09, -0.20, -2.25E-09,  1.93E-09,  1.66E-06], 
+ [ 4.00E-09,  0.20, -8.00E-06, -5.97E-10, -0.19, -5.50E-03,  2.74E-11], 
+ [ 1.09E-09, -8.00E-06,  4.62E-03, -6.14E-10,  9.12E-07,  6.23E-06, -4.21E-11], 
+ [-0.20, -5.97E-10, -6.14E-10,  0.21, -9.73E-10, -1.92E-09, -2.87E-06], 
+ [-2.25E-09, -0.19,  9.12E-07, -9.73E-10,  0.19,  5.60E-03, -2.10E-09], 
+ [ 1.93E-09, -5.50E-03,  6.23E-06, -1.92E-09,  5.60E-03,  5.67E-03,  9.26E-11], 
+ [ 1.66E-06,  2.74E-11, -4.21E-11, -2.87E-06, -2.10E-09,  9.26E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.36E-03, -1.12E-09,  2.56E-10, -6.14E-04,  2.75E-09, -4.31E-10, -5.14E-07], 
+ [-1.12E-09,  5.45E-03,  7.33E-06,  2.05E-09, -6.75E-04,  3.09E-05, -7.86E-10], 
+ [ 2.56E-10,  7.33E-06,  4.65E-03,  2.57E-10, -2.56E-05,  2.70E-06, -1.76E-11], 
+ [-6.14E-04,  2.05E-09,  2.57E-10,  5.07E-03, -1.57E-09,  7.12E-10, -2.03E-06], 
+ [ 2.75E-09, -6.75E-04, -2.56E-05, -1.57E-09,  5.15E-03,  6.18E-05, -9.62E-10], 
+ [-4.31E-10,  3.09E-05,  2.70E-06,  7.12E-10,  6.18E-05,  6.22E-03, -3.76E-11], 
+ [-5.14E-07, -7.86E-10, -1.76E-11, -2.03E-06, -9.62E-10, -3.76E-11,  1.36E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.38E-03,  3.92E-10,  6.35E-10, -6.26E-04,  3.17E-10,  4.41E-10, -5.39E-07], 
+ [ 3.92E-10,  5.42E-03, -2.59E-07,  2.47E-10, -6.23E-04,  1.37E-05, -7.90E-10], 
+ [ 6.35E-10, -2.59E-07,  4.65E-03, -1.06E-10, -1.15E-05, -2.01E-06, -2.15E-11], 
+ [-6.26E-04,  2.47E-10, -1.06E-10,  5.08E-03,  4.20E-10, -7.75E-11, -2.11E-06], 
+ [ 3.17E-10, -6.23E-04, -1.15E-05,  4.20E-10,  5.06E-03,  9.24E-05, -9.51E-10], 
+ [ 4.41E-10,  1.37E-05, -2.01E-06, -7.75E-11,  9.24E-05,  6.21E-03,  2.28E-11], 
+ [-5.39E-07, -7.90E-10, -2.15E-11, -2.11E-06, -9.51E-10,  2.28E-11,  1.36E-02]], 
+ Spin down: [
+ [ 0.21,  1.46E-09,  1.09E-09, -0.20,  3.47E-10,  2.10E-09,  1.69E-06], 
+ [ 1.46E-09,  0.20, -8.46E-06,  1.36E-09, -0.19, -5.50E-03,  3.41E-11], 
+ [ 1.09E-09, -8.46E-06,  4.62E-03, -6.14E-10, -1.23E-07,  1.56E-06, -4.25E-11], 
+ [-0.20,  1.36E-09, -6.14E-10,  0.21, -3.03E-09, -1.93E-09, -2.83E-06], 
+ [ 3.47E-10, -0.19, -1.23E-07, -3.03E-09,  0.19,  5.60E-03, -2.11E-09], 
+ [ 2.10E-09, -5.50E-03,  1.56E-06, -1.93E-09,  5.60E-03,  5.68E-03,  6.70E-11], 
+ [ 1.69E-06,  3.41E-11, -4.25E-11, -2.83E-06, -2.11E-09,  6.70E-11,  1.40E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.36E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.36E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.36E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ Max. asymmetry of Lagrange Multiplier:  5.7767360003674814E-002, 
+               Max. violation of rotational invariance:  4.84920981656497E-002, 
+                                       Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  2.09880754679E+02, Epot: -1.80933914831E+02, Enl: -5.00610476807E+01, 
+              EH:  6.27046886416E+01,  EXC: -4.54581273046E+01, EvXC: -5.59434460910E+01, 
+          EexctX: -8.76430845588E+00}, 
+ iter:  11, FKS: -3.35414544825196572E+02, gnrm:  1.50E-02, gnrm0:  1.2E-02, D: -7.26E-05, 
+ DIIS weights: [-9.92E-03,  2.49E-02, -3.06E-02, -5.77E-02, -1.68E-01,  3.16E-01, 
+                 3.83E-01,  5.42E-01, -2.58E-04], Orthogonalization Method:  0}
+       -  &FINAL001  { #---------------------------------------------------------- iter: 12
+ GPU acceleration:  No, Rho Commun: ALLRED, Total electronic charge:  103.999977838643, 
+ Poisson Solver: {BC: Periodic, Box:  [  48,  48,  48 ], MPI tasks:  4}, 
+  #Exact exchange calculation:34%; Time (s): Elapsed=5.8, Remaining=11.
+  #Exact exchange calculation:100%; Time (s): Elapsed=17., Remaining=0.0
+ Exact Exchange Energy: -8.76456598442E+00, 
+ Atomic density matrix in the PSP projectors: [
+ {Symbol: Uu,  #Atom  1
+ Channel f: {
+ Spin up: [
+ [ 0.20,  3.40E-09,  1.08E-09, -0.20, -1.09E-09,  2.30E-09,  1.55E-06], 
+ [ 3.40E-09,  0.20, -8.39E-06,  1.05E-09, -0.19, -5.50E-03,  3.06E-11], 
+ [ 1.08E-09, -8.39E-06,  4.59E-03, -6.74E-10, -1.77E-07,  1.80E-06, -5.54E-11], 
+ [-0.20,  1.05E-09, -6.74E-10,  0.20, -1.74E-09, -2.47E-09, -2.92E-06], 
+ [-1.09E-09, -0.19, -1.77E-07, -1.74E-09,  0.19,  5.59E-03, -2.12E-09], 
+ [ 2.30E-09, -5.50E-03,  1.80E-06, -2.47E-09,  5.59E-03,  5.67E-03,  7.55E-11], 
+ [ 1.55E-06,  3.06E-11, -5.54E-11, -2.92E-06, -2.12E-09,  7.55E-11,  1.40E-02]], 
+ Spin down: [
+ [ 5.37E-03, -3.78E-10,  9.96E-11, -6.50E-04,  3.39E-09, -1.76E-10, -5.54E-07], 
+ [-3.78E-10,  5.42E-03,  4.79E-06, -2.13E-09, -6.65E-04,  3.60E-05, -7.66E-10], 
+ [ 9.96E-11,  4.79E-06,  4.64E-03,  4.09E-10, -2.32E-05, -1.54E-06, -1.52E-11], 
+ [-6.50E-04, -2.13E-09,  4.09E-10,  5.13E-03,  2.00E-11,  1.45E-10, -2.32E-06], 
+ [ 3.39E-09, -6.65E-04, -2.32E-05,  2.00E-11,  5.11E-03,  6.18E-05, -9.62E-10], 
+ [-1.76E-10,  3.60E-05, -1.54E-06,  1.45E-10,  6.18E-05,  6.25E-03,  6.30E-11], 
+ [-5.54E-07, -7.66E-10, -1.52E-11, -2.32E-06, -9.62E-10,  6.30E-11,  1.35E-02]]}}, 
+ {Symbol: Ud,  #Atom  4
+ Channel f: {
+ Spin up: [
+ [ 5.39E-03,  1.29E-09,  4.88E-10, -6.60E-04,  5.78E-10,  9.48E-10, -5.85E-07], 
+ [ 1.29E-09,  5.39E-03, -1.56E-06, -4.57E-09, -6.12E-04,  1.64E-05, -7.71E-10], 
+ [ 4.88E-10, -1.56E-06,  4.64E-03, -2.15E-11, -8.56E-06, -6.24E-06, -1.86E-11], 
+ [-6.60E-04, -4.57E-09, -2.15E-11,  5.14E-03,  3.31E-09, -9.81E-10, -2.41E-06], 
+ [ 5.78E-10, -6.12E-04, -8.56E-06,  3.31E-09,  5.02E-03,  9.37E-05, -9.55E-10], 
+ [ 9.48E-10,  1.64E-05, -6.24E-06, -9.81E-10,  9.37E-05,  6.25E-03,  1.22E-10], 
+ [-5.85E-07, -7.71E-10, -1.86E-11, -2.41E-06, -9.55E-10,  1.22E-10,  1.35E-02]], 
+ Spin down: [
+ [ 0.20,  7.06E-10,  1.09E-09, -0.20,  1.86E-09,  2.46E-09,  1.59E-06], 
+ [ 7.06E-10,  0.20, -8.81E-06,  3.19E-09, -0.19, -5.50E-03,  3.56E-11], 
+ [ 1.09E-09, -8.81E-06,  4.59E-03, -6.75E-10, -1.43E-06, -2.22E-06, -5.92E-11], 
+ [-0.20,  3.19E-09, -6.75E-10,  0.20, -4.00E-09, -2.47E-09, -2.89E-06], 
+ [ 1.86E-09, -0.19, -1.43E-06, -4.00E-09,  0.19,  5.59E-03, -2.14E-09], 
+ [ 2.46E-09, -5.50E-03, -2.22E-06, -2.47E-09,  5.59E-03,  5.67E-03,  5.16E-11], 
+ [ 1.59E-06,  3.56E-11, -5.92E-11, -2.89E-06, -2.14E-09,  5.16E-11,  1.40E-02]]}}, 
+ {Symbol: Uu,  #Atom  7
+ Channel f: {
+ Spin up: [
+ [ 0.21,  4.70E-09,  1.08E-09, -0.20, -3.47E-09,  2.37E-09,  1.52E-06], 
+ [ 4.70E-09,  0.20, -8.32E-06, -1.03E-09, -0.19, -5.49E-03,  3.48E-11], 
+ [ 1.08E-09, -8.32E-06,  4.59E-03, -6.65E-10,  8.22E-07,  5.78E-06, -3.51E-11], 
+ [-0.20, -1.03E-09, -6.65E-10,  0.20,  2.05E-10, -2.40E-09, -2.95E-06], 
+ [-3.47E-09, -0.19,  8.22E-07,  2.05E-10,  0.19,  5.58E-03, -2.10E-09], 
+ [ 2.37E-09, -5.49E-03,  5.78E-06, -2.40E-09,  5.58E-03,  5.67E-03,  1.14E-10], 
+ [ 1.52E-06,  3.48E-11, -3.51E-11, -2.95E-06, -2.10E-09,  1.14E-10,  1.40E-02]], 
+ Spin down: [
+ [ 5.35E-03, -9.84E-10,  2.88E-10, -6.15E-04,  1.95E-09, -3.41E-10, -5.62E-07], 
+ [-9.84E-10,  5.44E-03,  7.33E-06,  2.57E-09, -6.76E-04,  3.21E-05, -7.76E-10], 
+ [ 2.88E-10,  7.33E-06,  4.64E-03,  2.47E-10, -2.49E-05,  2.40E-06, -1.72E-11], 
+ [-6.15E-04,  2.57E-09,  2.47E-10,  5.05E-03, -1.50E-09,  6.24E-10, -2.25E-06], 
+ [ 1.95E-09, -6.76E-04, -2.49E-05, -1.50E-09,  5.13E-03,  6.48E-05, -9.62E-10], 
+ [-3.41E-10,  3.21E-05,  2.40E-06,  6.24E-10,  6.48E-05,  6.24E-03, -3.28E-11], 
+ [-5.62E-07, -7.76E-10, -1.72E-11, -2.25E-06, -9.62E-10, -3.28E-11,  1.35E-02]]}}, 
+ {Symbol: Ud,  #Atom  10
+ Channel f: {
+ Spin up: [
+ [ 5.37E-03,  4.26E-10,  6.66E-10, -6.26E-04, -5.50E-10,  5.03E-10, -5.90E-07], 
+ [ 4.26E-10,  5.41E-03, -4.16E-07,  1.10E-09, -6.22E-04,  1.45E-05, -7.82E-10], 
+ [ 6.66E-10, -4.16E-07,  4.64E-03, -1.13E-10, -1.03E-05, -2.17E-06, -2.11E-11], 
+ [-6.26E-04,  1.10E-09, -1.13E-10,  5.06E-03,  4.14E-10, -1.40E-10, -2.35E-06], 
+ [-5.50E-10, -6.22E-04, -1.03E-05,  4.14E-10,  5.04E-03,  9.67E-05, -9.52E-10], 
+ [ 5.03E-10,  1.45E-05, -2.17E-06, -1.40E-10,  9.67E-05,  6.23E-03,  3.81E-11], 
+ [-5.90E-07, -7.82E-10, -2.11E-11, -2.35E-06, -9.52E-10,  3.81E-11,  1.35E-02]], 
+ Spin down: [
+ [ 0.21,  1.92E-09,  1.08E-09, -0.20, -5.88E-10,  2.54E-09,  1.56E-06], 
+ [ 1.92E-09,  0.20, -8.63E-06,  1.05E-09, -0.19, -5.49E-03,  4.00E-11], 
+ [ 1.08E-09, -8.63E-06,  4.60E-03, -6.65E-10, -2.37E-07,  1.54E-06, -3.60E-11], 
+ [-0.20,  1.05E-09, -6.65E-10,  0.20, -2.03E-09, -2.41E-09, -2.91E-06], 
+ [-5.88E-10, -0.19, -2.37E-07, -2.03E-09,  0.19,  5.58E-03, -2.12E-09], 
+ [ 2.54E-09, -5.49E-03,  1.54E-06, -2.41E-09,  5.58E-03,  5.67E-03,  8.47E-11], 
+ [ 1.56E-06,  4.00E-11, -3.60E-11, -2.91E-06, -2.12E-09,  8.47E-11,  1.40E-02]]}}], Atomic density matrix delta from imposed occupancy: [
+Symbol: Uu,  #Atom  1
+ Channel f:  [  1.2,  1.35E-02 ], 
+Symbol: Ud,  #Atom  4
+ Channel f:  [  1.35E-02,  1.2 ], 
+Symbol: Uu,  #Atom  7
+ Channel f:  [  1.2,  1.35E-02 ], 
+Symbol: Ud,  #Atom  10
+ Channel f:  [  1.35E-02,  1.2 ]], Hamiltonian Applied:  Yes, 
+ iter:  12, FKS: -3.35412974896430796E+02, gnrm:  1.50E-02, gnrm0:  1.2E-02, D:  1.57E-03,  #FINAL
+ Energies: {Ekin:  2.09858776631E+02, Epot: -1.80974147974E+02, Enl: -4.99894699887E+01, 
+              EH:  6.27130325545E+01,  EXC: -4.54595636275E+01, EvXC: -5.59451722260E+01, 
+          EexctX: -8.76456598442E+00, Eion: -2.70845275593E+02, 
+       Exc(rhoc): -1.52564536961E+00,   TS:  3.7566153075219281E-140}, 
+ }
+        #WARNING: No convergence within the allowed number of minimization steps
+       Non-Hermiticity of Hamiltonian in the Subspace:  2.89E-02
+        #WARNING: KS Hamiltonian is not Hermitian in the subspace, diff: 2.89E-02
+        #WARNING: Wavefunctions not converged after cycle  1
+       Determine Fermi level and occupation numbers:
+         Smearing method               :  1
+         Electronic temperature        :  5.0000000000000001E-003
+       Total magnetization             :  0.000000
+        #Eigenvalues and New Occupation Numbers
+       Orbitals: [
+ {e: -1.332587934014E+00, f:  1.0000, s:  1},  {e: -1.332566391369E+00, f:  1.0000, s: -1},  # 00001
+ {e: -1.330683902780E+00, f:  1.0000, s:  1},  {e: -1.330662062590E+00, f:  1.0000, s: -1},  # 00002
+ {e: -1.273088357086E+00, f:  1.0000, s:  1},  {e: -1.273137334532E+00, f:  1.0000, s: -1},  # 00003
+ {e: -1.271051157985E+00, f:  1.0000, s:  1},  {e: -1.271100776488E+00, f:  1.0000, s: -1},  # 00004
+ {e: -5.618337743074E-01, f:  1.0000, s:  1},  {e: -5.618191700578E-01, f:  1.0000, s: -1},  # 00005
+ {e: -5.560814224772E-01, f:  1.0000, s:  1},  {e: -5.560463616077E-01, f:  1.0000, s: -1},  # 00006
+ {e: -5.556741412404E-01, f:  1.0000, s:  1},  {e: -5.556847491265E-01, f:  1.0000, s: -1},  # 00007
+ {e: -4.757977121421E-01, f:  1.0000, s:  1},  {e: -4.757649240536E-01, f:  1.0000, s: -1},  # 00008
+ {e: -4.596398941637E-01, f:  1.0000, s:  1},  {e: -4.596175105129E-01, f:  1.0000, s: -1},  # 00009
+ {e: -4.595427836483E-01, f:  1.0000, s:  1},  {e: -4.595715443660E-01, f:  1.0000, s: -1},  # 00010
+ {e: -4.552316397570E-01, f:  1.0000, s:  1},  {e: -4.552297046273E-01, f:  1.0000, s: -1},  # 00011
+ {e: -4.513543285064E-01, f:  1.0000, s:  1},  {e: -4.513523694287E-01, f:  1.0000, s: -1},  # 00012
+ {e: -4.480948966875E-01, f:  1.0000, s:  1},  {e: -4.480804454198E-01, f:  1.0000, s: -1},  # 00013
+ {e: -4.478935998433E-01, f:  1.0000, s:  1},  {e: -4.479135632469E-01, f:  1.0000, s: -1},  # 00014
+ {e: -4.451841557262E-01, f:  1.0000, s:  1},  {e: -4.451737979851E-01, f:  1.0000, s: -1},  # 00015
+ {e: -4.307248437931E-01, f:  1.0000, s:  1},  {e: -4.307253380099E-01, f:  1.0000, s: -1},  # 00016
+ {e: -4.307225710101E-01, f:  1.0000, s:  1},  {e: -4.307158935563E-01, f:  1.0000, s: -1},  # 00017
+ {e: -4.302999961430E-01, f:  1.0000, s:  1},  {e: -4.303001937814E-01, f:  1.0000, s: -1},  # 00018
+ {e: -4.183639993357E-01, f:  1.0000, s:  1},  {e: -4.183538313824E-01, f:  1.0000, s: -1},  # 00019
+ {e: -4.182576281451E-01, f:  1.0000, s:  1},  {e: -4.182704337873E-01, f:  1.0000, s: -1},  # 00020
+ {e: -4.034214272605E-01, f:  1.0000, s:  1},  {e: -4.034208544561E-01, f:  1.0000, s: -1},  # 00021
+ {e: -2.975060091999E-01, f:  1.0000, s:  1},  {e: -2.975052111959E-01, f:  1.0000, s: -1},  # 00022
+ {e: -2.873601887824E-01, f:  1.0000, s:  1},  {e: -2.873087440572E-01, f:  1.0000, s: -1},  # 00023
+ {e: -2.870113435297E-01, f:  1.0000, s:  1},  {e: -2.870247821162E-01, f:  1.0000, s: -1},  # 00024
+ {e: -2.493980406753E-01, f:  1.0000, s:  1},  {e: -2.493365766854E-01, f:  1.0000, s: -1},  # 00025
+ {e: -2.485507077602E-01, f:  1.0000, s:  1},  {e: -2.484933344914E-01, f:  1.0000, s: -1},  # 00026
+ {e: -1.489690849780E-01, f:  1.0000, s:  1},  {e: -1.490424964746E-01, f:  1.0000, s: -1},  # 00027
+ {e: -1.475760645544E-01, f:  1.0000, s:  1},  {e: -1.476458201270E-01, f:  1.0000, s: -1},  # 00028
+ {e:  3.076279646521E-02, f:  1.0000, s:  1},  {e:  3.079210130693E-02, f:  1.0000, s: -1},  # 00029
+ {e:  3.212479357233E-02, f:  1.0000, s:  1},  {e:  3.213250174098E-02, f:  1.0000, s: -1},  # 00030
+ {e:  3.297751147586E-02, f:  1.0000, s:  1},  {e:  3.297445654506E-02, f:  1.0000, s: -1},  # 00031
+ {e:  4.858371658738E-02, f:  1.0000, s:  1},  {e:  4.862363771117E-02, f:  1.0000, s: -1},  # 00032
+ {e:  4.862345465129E-02, f:  1.0000, s:  1},  {e:  4.862567757918E-02, f:  1.0000, s: -1},  # 00033
+ {e:  5.201868237117E-02, f:  1.0000, s:  1},  {e:  5.200704280132E-02, f:  1.0000, s: -1},  # 00034
+ {e:  1.432313734474E-01, f:  1.0000, s:  1},  {e:  1.429518952577E-01, f:  1.0000, s: -1},  # 00035
+ {e:  1.453486954153E-01, f:  1.0000, s:  1},  {e:  1.453497745598E-01, f:  1.0000, s: -1},  # 00036
+ {e:  1.557738626964E-01, f:  1.0000, s:  1},  {e:  1.557730334028E-01, f:  1.0000, s: -1},  # 00037
+ {e:  1.567363665674E-01, f:  1.0000, s:  1},  {e:  1.563274162706E-01, f:  1.0000, s: -1},  # 00038
+ {e:  1.569996220871E-01, f:  1.0000, s:  1},  {e:  1.564565805876E-01, f:  1.0000, s: -1},  # 00039
+ {e:  1.571692517378E-01, f:  1.0000, s:  1},  {e:  1.569966626506E-01, f:  1.0000, s: -1},  # 00040
+ {e:  1.617760666389E-01, f:  1.0000, s:  1},  {e:  1.618844283750E-01, f:  1.0000, s: -1},  # 00041
+ {e:  1.715393271643E-01, f:  1.0000, s:  1},  {e:  1.715322260168E-01, f:  1.0000, s: -1},  # 00042
+ {e:  1.715935000107E-01, f:  1.0000, s:  1},  {e:  1.715960401037E-01, f:  1.0000, s: -1},  # 00043
+ {e:  1.716119319998E-01, f:  1.0000, s:  1},  {e:  1.716181445163E-01, f:  1.0000, s: -1},  # 00044
+ {e:  1.733370290975E-01, f:  1.0000, s:  1},  {e:  1.733395621893E-01, f:  1.0000, s: -1},  # 00045
+ {e:  1.733443529589E-01, f:  1.0000, s:  1},  {e:  1.733419872126E-01, f:  1.0000, s: -1},  # 00046
+ {e:  1.739459517467E-01, f:  1.0000, s:  1},  {e:  1.739506400707E-01, f:  1.0000, s: -1},  # 00047
+ {e:  1.759377767229E-01, f:  1.0000, s:  1},  {e:  1.759426550487E-01, f:  1.0000, s: -1},  # 00048
+ {e:  1.835493600265E-01, f:  1.0000, s:  1},  {e:  1.835492895408E-01, f:  1.0000, s: -1},  # 00049
+ {e:  1.875608739624E-01, f:  1.0000, s:  1},  {e:  1.875614657739E-01, f:  1.0000, s: -1},  # 00050
+ {e:  1.895622334345E-01, f:  1.0000, s:  1},  {e:  1.895642013777E-01, f:  1.0000, s: -1},  # 00051
+ {e:  1.899592353475E-01, f:  1.0000, s:  1},  {e:  1.899559608316E-01, f:  1.0000, s: -1},  # 00052
+ {e:  2.291363618593E-01, f:  0.0000, s:  1},  {e:  2.297682984247E-01, f:  0.0000, s: -1},  # 00053
+ {e:  2.612077794549E-01, f:  0.0000, s:  1},  {e:  2.625568502544E-01, f:  0.0000, s: -1},  # 00054
+ {e:  2.852740009970E-01, f:  0.0000, s:  1},  {e:  2.853221285043E-01, f:  0.0000, s: -1},  # 00055
+ {e:  3.076418864479E-01, f:  0.0000, s:  1},  {e:  3.076882460219E-01, f:  0.0000, s: -1},  # 00056
+ {e:  3.670166032977E-01, f:  0.0000, s:  1},  {e:  3.672662401456E-01, f:  0.0000, s: -1},  # 00057
+ {e:  3.878521631624E-01, f:  0.0000, s:  1},  {e:  3.878656528772E-01, f:  0.0000, s: -1},  # 00058
+ {e:  3.905226310477E-01, f:  0.0000, s:  1},  {e:  3.905188439358E-01, f:  0.0000, s: -1},  # 00059
+ {e:  3.912314160603E-01, f:  0.0000, s:  1},  {e:  3.912560786016E-01, f:  0.0000, s: -1},  # 00060
+ {e:  3.974522638624E-01, f:  0.0000, s:  1},  {e:  3.980940019074E-01, f:  0.0000, s: -1},  # 00061
+ {e:  4.024725849803E-01, f:  0.0000, s:  1},  {e:  4.024775394751E-01, f:  0.0000, s: -1},  # 00062
+ {e:  4.138737295696E-01, f:  0.0000, s:  1},  {e:  4.139135814318E-01, f:  0.0000, s: -1},  # 00063
+ {e:  4.413267551362E-01, f:  0.0000, s:  1},  {e:  4.413611922187E-01, f:  0.0000, s: -1},  # 00064
+ {e:  4.599052438897E-01, f:  0.0000, s:  1},  {e:  4.595785244342E-01, f:  0.0000, s: -1},  # 00065
+ {e:  4.687941303943E-01, f:  0.0000, s:  1},  {e:  4.680700499550E-01, f:  0.0000, s: -1},  # 00066
+ {e:  4.690946131822E-01, f:  0.0000, s:  1},  {e:  4.690340647090E-01, f:  0.0000, s: -1},  # 00067
+ {e:  4.691441018573E-01, f:  0.0000, s:  1},  {e:  4.690610412187E-01, f:  0.0000, s: -1},  # 00068
+ {e:  4.783144293642E-01, f:  0.0000, s:  1},  {e:  4.783428706850E-01, f:  0.0000, s: -1},  # 00069
+ {e:  4.881490849390E-01, f:  0.0000, s:  1},  {e:  4.880893918854E-01, f:  0.0000, s: -1},  # 00070
+ {e:  4.904523054431E-01, f:  0.0000, s:  1},  {e:  4.904301430344E-01, f:  0.0000, s: -1},  # 00071
+ {e:  4.906322361498E-01, f:  0.0000, s:  1},  {e:  4.905728312623E-01, f:  0.0000, s: -1},  # 00072
+ {e:  4.913872967370E-01, f:  0.0000, s:  1},  {e:  4.914281412640E-01, f:  0.0000, s: -1},  # 00073
+ {e:  4.966428710558E-01, f:  0.0000, s:  1},  {e:  4.966084358095E-01, f:  0.0000, s: -1},  # 00074
+ {e:  5.102866170979E-01, f:  0.0000, s:  1},  {e:  5.102329523724E-01, f:  0.0000, s: -1},  # 00075
+ {e:  5.125726579520E-01, f:  0.0000, s:  1},  {e:  5.125362304674E-01, f:  0.0000, s: -1},  # 00076
+ {e:  5.132860712034E-01, f:  0.0000, s:  1},  {e:  5.127372777510E-01, f:  0.0000, s: -1},  # 00077
+ {e:  5.164304982825E-01, f:  0.0000, s:  1},  {e:  5.163669186918E-01, f:  0.0000, s: -1},  # 00078
+ {e:  5.281221976485E-01, f:  0.0000, s:  1},  {e:  5.278776689549E-01, f:  0.0000, s: -1},  # 00079
+ {e:  5.291429803812E-01, f:  0.0000, s:  1},  {e:  5.290942142311E-01, f:  0.0000, s: -1}] # 00080
+       Fermi Energy                    :  2.09799688834478E-01
+  #---------------------------------------------------------------------- Forces Calculation
+ GPU acceleration                      :  No
+ Rho Commun                            : RED_SCT
+ Total electronic charge               :  103.999979648969
+ Poisson Solver:
+   BC                                  : Periodic
+   Box                                 :  [  48,  48,  48 ]
+   MPI tasks                           :  4
+ Multipole analysis origin             :  [  3.839051E+00,  3.839051E+00,  3.839051E+00 ]
+ Electric Dipole Moment (AU):
+   P vector                            :  [ -2.113743E+01, -2.131716E+01, -2.121791E+01 ]
+   norm(P)                             :  3.67615599E+01
+ Electric Dipole Moment (Debye):
+   P vector                            :  [ -5.372599E+01, -5.418281E+01, -5.393055E+01 ]
+   norm(P)                             :  9.34385564E+01
+ Quadrupole Moment (AU):
+   Q matrix:
+   -  [-8.9785E-01,  2.6105E+02,  2.6125E+02]
+   -  [ 2.6105E+02, -4.9066E-01,  2.6100E+02]
+   -  [ 2.6125E+02,  2.6100E+02,  1.3885E+00]
+   trace                               : -4.55E-13
+ Spreads of the electronic density (AU):  [  3.021329E+00,  3.020997E+00,  3.020064E+00 ]
+ Calculate local forces                :  Yes
+ Calculate NLCC forces                 :  Yes
+ Calculate Non Local forces            :  Yes
+ Atomic density matrix in the PSP projectors:
+ - Symbol                              : Uu #Atom  1
+   Channel f:
+     Spin up:
+     -  [ 0.42, -3.74E-09,  6.01E-10, -0.40, -7.11E-09,  7.81E-09, -2.22E-05]
+     -  [-3.74E-09,  0.35, -1.21E-04,  2.70E-08, -0.36, -1.70E-02, -2.46E-09]
+     -  [ 6.01E-10, -1.21E-04,  5.57E-03, -7.09E-10, -2.40E-06,  1.58E-05, -1.74E-11]
+     -  [-0.40,  2.70E-08, -7.09E-10,  0.40,  5.91E-09, -9.27E-09,  3.00E-05]
+     -  [-7.11E-09, -0.36, -2.40E-06,  5.91E-09,  0.43,  1.74E-02, -3.36E-09]
+     -  [ 7.81E-09, -1.70E-02,  1.58E-05, -9.27E-09,  1.74E-02,  1.23E-02,  3.05E-10]
+     -  [-2.22E-05, -2.46E-09, -1.74E-11,  3.00E-05, -3.36E-09,  3.05E-10,  1.42E-02]
+     Spin down:
+     -  [ 5.37E-03, -3.78E-10,  9.96E-11, -6.50E-04,  3.39E-09, -1.76E-10, -5.54E-07]
+     -  [-3.78E-10,  5.42E-03,  4.79E-06, -2.13E-09, -6.65E-04,  3.60E-05, -7.66E-10]
+     -  [ 9.96E-11,  4.79E-06,  4.64E-03,  4.09E-10, -2.32E-05, -1.54E-06, -1.52E-11]
+     -  [-6.50E-04, -2.13E-09,  4.09E-10,  5.13E-03,  2.00E-11,  1.45E-10, -2.32E-06]
+     -  [ 3.39E-09, -6.65E-04, -2.32E-05,  2.00E-11,  5.11E-03,  6.18E-05, -9.62E-10]
+     -  [-1.76E-10,  3.60E-05, -1.54E-06,  1.45E-10,  6.18E-05,  6.25E-03,  6.30E-11]
+     -  [-5.54E-07, -7.66E-10, -1.52E-11, -2.32E-06, -9.62E-10,  6.30E-11,  1.35E-02]
+ - Symbol                              : Ud #Atom  4
+   Channel f:
+     Spin up:
+     -  [ 6.31E-03,  8.14E-10,  1.49E-09, -1.47E-03, -1.14E-09,  7.47E-10,  5.80E-06]
+     -  [ 8.14E-10,  6.03E-03, -5.18E-05, -5.05E-09, -1.36E-03, -4.22E-05, -6.94E-10]
+     -  [ 1.49E-09, -5.18E-05,  5.08E-03, -1.26E-09,  7.57E-05, -1.23E-05, -2.14E-11]
+     -  [-1.47E-03, -5.05E-09, -1.26E-09,  6.19E-03,  5.50E-09, -6.48E-10, -9.47E-06]
+     -  [-1.14E-09, -1.36E-03,  7.57E-05,  5.50E-09,  6.12E-03,  1.41E-04, -1.22E-09]
+     -  [ 7.47E-10, -4.22E-05, -1.23E-05, -6.48E-10,  1.41E-04,  8.12E-03,  1.71E-10]
+     -  [ 5.80E-06, -6.94E-10, -2.14E-11, -9.47E-06, -1.22E-09,  1.71E-10,  1.37E-02]
+     Spin down:
+     -  [ 0.20,  7.06E-10,  1.09E-09, -0.20,  1.86E-09,  2.46E-09,  1.59E-06]
+     -  [ 7.06E-10,  0.20, -8.81E-06,  3.19E-09, -0.19, -5.50E-03,  3.56E-11]
+     -  [ 1.09E-09, -8.81E-06,  4.59E-03, -6.75E-10, -1.43E-06, -2.22E-06, -5.92E-11]
+     -  [-0.20,  3.19E-09, -6.75E-10,  0.20, -4.00E-09, -2.47E-09, -2.89E-06]
+     -  [ 1.86E-09, -0.19, -1.43E-06, -4.00E-09,  0.19,  5.59E-03, -2.14E-09]
+     -  [ 2.46E-09, -5.50E-03, -2.22E-06, -2.47E-09,  5.59E-03,  5.67E-03,  5.16E-11]
+     -  [ 1.59E-06,  3.56E-11, -5.92E-11, -2.89E-06, -2.14E-09,  5.16E-11,  1.40E-02]
+ - Symbol                              : Uu #Atom  7
+   Channel f:
+     Spin up:
+     -  [ 0.42,  2.22E-08,  4.76E-10, -0.40, -1.90E-09,  2.87E-09, -2.20E-05]
+     -  [ 2.22E-08,  0.35,  1.17E-05,  2.93E-08, -0.36, -1.69E-02, -2.38E-09]
+     -  [ 4.76E-10,  1.17E-05,  5.57E-03, -7.68E-10,  6.22E-05, -3.30E-05,  7.27E-12]
+     -  [-0.40,  2.93E-08, -7.68E-10,  0.40,  8.79E-09, -1.02E-08,  3.00E-05]
+     -  [-1.90E-09, -0.36,  6.22E-05,  8.79E-09,  0.43,  1.75E-02, -3.20E-09]
+     -  [ 2.87E-09, -1.69E-02, -3.30E-05, -1.02E-08,  1.75E-02,  1.23E-02,  7.32E-10]
+     -  [-2.20E-05, -2.38E-09,  7.27E-12,  3.00E-05, -3.20E-09,  7.32E-10,  1.42E-02]
+     Spin down:
+     -  [ 5.35E-03, -9.84E-10,  2.88E-10, -6.15E-04,  1.95E-09, -3.41E-10, -5.62E-07]
+     -  [-9.84E-10,  5.44E-03,  7.33E-06,  2.57E-09, -6.76E-04,  3.21E-05, -7.76E-10]
+     -  [ 2.88E-10,  7.33E-06,  4.64E-03,  2.47E-10, -2.49E-05,  2.40E-06, -1.72E-11]
+     -  [-6.15E-04,  2.57E-09,  2.47E-10,  5.05E-03, -1.50E-09,  6.24E-10, -2.25E-06]
+     -  [ 1.95E-09, -6.76E-04, -2.49E-05, -1.50E-09,  5.13E-03,  6.48E-05, -9.62E-10]
+     -  [-3.41E-10,  3.21E-05,  2.40E-06,  6.24E-10,  6.48E-05,  6.24E-03, -3.28E-11]
+     -  [-5.62E-07, -7.76E-10, -1.72E-11, -2.25E-06, -9.62E-10, -3.28E-11,  1.35E-02]
+ - Symbol                              : Ud #Atom  10
+   Channel f:
+     Spin up:
+     -  [ 6.29E-03,  1.50E-09,  2.06E-09, -1.44E-03, -5.18E-10,  4.28E-10,  5.81E-06]
+     -  [ 1.50E-09,  6.07E-03, -5.27E-05, -2.32E-09, -1.38E-03, -2.09E-05, -6.74E-10]
+     -  [ 2.06E-09, -5.27E-05,  5.06E-03, -1.45E-09,  7.64E-05,  4.47E-06, -8.72E-11]
+     -  [-1.44E-03, -2.32E-09, -1.45E-09,  6.11E-03,  4.23E-10, -1.07E-10, -9.36E-06]
+     -  [-5.18E-10, -1.38E-03,  7.64E-05,  4.23E-10,  6.12E-03,  1.49E-04, -1.22E-09]
+     -  [ 4.28E-10, -2.09E-05,  4.47E-06, -1.07E-10,  1.49E-04,  8.11E-03, -7.67E-11]
+     -  [ 5.81E-06, -6.74E-10, -8.72E-11, -9.36E-06, -1.22E-09, -7.67E-11,  1.37E-02]
+     Spin down:
+     -  [ 0.21,  1.92E-09,  1.08E-09, -0.20, -5.88E-10,  2.54E-09,  1.56E-06]
+     -  [ 1.92E-09,  0.20, -8.63E-06,  1.05E-09, -0.19, -5.49E-03,  4.00E-11]
+     -  [ 1.08E-09, -8.63E-06,  4.60E-03, -6.65E-10, -2.37E-07,  1.54E-06, -3.60E-11]
+     -  [-0.20,  1.05E-09, -6.65E-10,  0.20, -2.03E-09, -2.41E-09, -2.91E-06]
+     -  [-5.88E-10, -0.19, -2.37E-07, -2.03E-09,  0.19,  5.58E-03, -2.12E-09]
+     -  [ 2.54E-09, -5.49E-03,  1.54E-06, -2.41E-09,  5.58E-03,  5.67E-03,  8.47E-11]
+     -  [ 1.56E-06,  4.00E-11, -3.60E-11, -2.91E-06, -2.12E-09,  8.47E-11,  1.40E-02]
+ Stress Tensor calculated              :  Yes
+ Stress Tensor:
+   Total stress tensor matrix (Ha/Bohr^3):
+   -  [ -1.726733660996E-03,  2.422657442182E-09,  3.399980544012E-10 ]
+   -  [  2.422657442182E-09, -1.699963758909E-03, -6.539476989274E-04 ]
+   -  [  3.399980544012E-10, -6.539476989274E-04, -1.985947675002E-03 ]
+   Pressure:
+     Ha/Bohr^3                         : -1.80421503163490E-03
+     GPa                               : -53.0818
+     PV (Ha)                           : -2.0927109237079
+  #WARNING: Self-consistent cycle did not meet convergence criteria
+  #-------------------------------- Warnings obtained during the run, check their relevance!
+ WARNINGS:
+ - PSP generated with a different XC. Input XC is "XC: PBEH (PBE0)"
+ - No convergence within the allowed number of minimization steps
+ - KS Hamiltonian is not Hermitian in the subspace, diff: 2.89E-02
+ - Wavefunctions not converged after cycle  1
+ - Self-consistent cycle did not meet convergence criteria
+  #-------------------------------------------------------------------- Timing for root process
+ Timings for root process:
+   CPU time (s)                        :  315.61
+   Elapsed time (s)                    :  315.93
+ BigDFT infocode                       :  1
+ Average noise forces: {x: -4.67853422E-04, y: -4.59681867E-04, z: -5.00240405E-04, 
+                    total:  8.24884662E-04}
+ Clean forces norm (Ha/Bohr): {maxval:  8.517477674339E-04, fnrm2:  3.446045288634E-06}
+  #-------------------------------------------------------------------- Atomic Forces (Ha/Bohr)
+ Atomic Forces (Ha/Bohr):
+ -  {Uu: [ 5.092645723366E-05,  5.873375798418E-05,  2.354396997539E-05]} # 0001
+ -  {O: [ 2.786628403477E-04, -2.307916760026E-04, -3.643625719733E-04]} # 0002
+ -  {O: [-7.080168840990E-04, -1.213780020550E-04, -3.869129289786E-04]} # 0003
+ -  {Ud: [ 5.105526710693E-05,  5.931019108566E-05,  2.359363025211E-05]} # 0004
+ -  {O: [ 2.786761937452E-04, -2.257735681448E-04, -9.236837937010E-05]} # 0005
+ -  {O: [-7.080205936359E-04, -3.358442729187E-04, -6.992287722696E-05]} # 0006
+ -  {Uu: [ 5.033131440618E-05,  5.886699964353E-05,  2.354000048221E-05]} # 0007
+ -  {O: [ 2.521491177027E-04, -1.208362741339E-04, -3.869659660878E-04]} # 0008
+ -  {O: [-7.344790162484E-04, -2.308411220834E-04, -3.643174582348E-04]} # 0009
+ -  {Ud: [ 5.036384601266E-05,  5.876635738015E-05,  2.358426126336E-05]} # 0010
+ -  {O: [ 2.521553831131E-04, -3.360123673259E-04, -6.997889576610E-05]} # 0011
+ -  {O: [-7.344957201277E-04, -2.265847202912E-04, -9.231637998752E-05]} # 0012
+ Energy (Hartree)                      : -3.35412974896430796E+02
+ Force Norm (Hartree/Bohr)             :  1.85635268433399997E-03
+ Memory Consumption Report:
+   Tot. No. of Allocations             :  306159
+   Tot. No. of Deallocations           :  306159
+   Remaining Memory (B)                :  0
+   Memory occupation:
+     Peak Value (MB)                   :  800.711
+     for the array                     : zt
+     in the routine                    : G_PoissonSolver
+     Memory Peak of process            : 982.852 MB
+ Walltime since initialization         :  00:05:16.302803356
+ Max No. of dictionaries used          :  5719 #( 1148 still in use)
+ Number of dictionary folders allocated:  1

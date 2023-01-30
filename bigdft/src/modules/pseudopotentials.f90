@@ -103,10 +103,11 @@ contains
       end do
     end subroutine free_atomic_proj_matrix
 
-    subroutine allocate_atomic_proj_matrix(hij, iat,ispin,prj, gamma_targets)
+    subroutine allocate_atomic_proj_matrix(hij,ispin,prj, gamma_targets, iat)
       use f_arrays
       use module_bigdft_arrays
-      integer, intent(in) :: iat,ispin
+      integer, intent(in) :: ispin
+      integer, intent(in), optional :: iat
       real(gp), dimension(3,3,4), intent(in) :: hij
       type(atomic_proj_matrix), intent(out) :: prj
       type(f_matrix), dimension(0:,:,:), intent(in), optional :: gamma_targets
@@ -122,7 +123,7 @@ contains
          !if (associated(nl%iagamma)) igamma=nl%iagamma(l-1,iat)
          !if the matrix is available search for the target
          occ_ctrl=.false.
-         if (present(gamma_targets)) &
+         if (present(gamma_targets) .and. present(iat)) &
                                 !if the given point need a target then associate the actual potential
               occ_ctrl= associated(gamma_targets(l-1,ispin,iat)%ptr)
          do i=1,IMAX

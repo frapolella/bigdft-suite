@@ -512,12 +512,12 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
             record.define_interesting_chunks(chunks)
         for label, feat in features.items():
             if not isinstance(feat, dict):
-                feature = colordict_to_feature(sys.colordict(color_by=feat),
-                                               frags, start_index=start_index)
+                cd = sys.colordict(color_by=feat)
             else:
-                feature = colordict_to_feature(
-                    feat, frags, start_index=start_index,
-                    unify_same_colors='highlight' in label)
+                cd = feat
+            feature = colordict_to_feature(
+                cd, frags, start_index=start_index,
+                unify_same_colors='highlight' in label)
             lb = label.lstrip('highlight') if 'highlight' in label else label
             record.append_feature(feature, label=lb)
         for label, fv in field_vals.items():

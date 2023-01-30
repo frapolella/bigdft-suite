@@ -266,7 +266,7 @@ vdwcorrection.o: atoms_data.o
 private_api.o: types.o interfaces.o
 fragments.o: input_keys.o types.o fragment_base.o
 psp_projectors_base.o:  gaussians.o
-psp_projectors.o: locregs_init.o psp_projectors_base.o atoms_data.o orbital_basis.o
+psp_projectors.o: locregs_init.o psp_projectors_base.o atoms_data.o orbital_basis.o pseudopotentials.o
 #communications_base.o: base.o
 #dpbox.o: base.o bounds.o
 communications_init.o: types.o
@@ -295,14 +295,14 @@ module_bornmayerhugginstosifumi.o: atoms_data.o
 transposed_operations.o: types.o bigdft_matrices.o
 module_forces.o: types.o
 unitary_tests.o: types.o interfaces.o communications_init.o communications.o transposed_operations.o rhopotential.o
-io.o: types.o interfaces.o input_keys.o
+io.o: types.o input_keys.o fragments.o
 postprocessing_linear.o: types.o interfaces.o communications.o transposed_operations.o rhopotential.o sort.o communications_init.o locregs_init.o multipole_base.o multipole.o io.o get_kernel.o
 rhopotential.o: types.o interfaces.o communications.o bigdft_matrices.o constrained_magnetic_field.o atoms_data.o
 multipole.o: multipole_base.o interfaces.o orthonormalization.o io.o orbital_basis.o
 orbital_basis.o:  types.o interfaces.o communications.o
 orthonormalization.o: types.o communications.o transposed_operations.o atoms_data.o
 locregs_init.o: types.o communications.o sort.o interfaces.o
-forces_linear.o: types.o psp_projectors.o transposed_operations.o
+forces_linear.o: types.o psp_projectors.o transposed_operations.o orbital_basis.o
 sw_potential.o: atoms_data.o
 bigdft_matrices.o: types.o sparsematrix_wrappers.o
 get_basis.o: types.o interfaces.o communications.o rhopotential.o constrained_dft.o fragment_base.o fragments.o transposed_operations.o locregs_init.o get_kernel.o io.o

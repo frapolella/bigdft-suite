@@ -13,7 +13,7 @@ setup(name="PyBigDFT",
       url="www.bigdft.org",
       license='GNU-GPL',
       packages=setuptools.find_packages(),
-      install_requires=['ase', 'matplotlib', 'numpy'],
+      install_requires=['numpy', 'scipy', 'PyFutile'],
       # setup_requires = ['pytest-runner'],
       tests_require=['nbval'],
       # 'package' package must contain files (see list above)

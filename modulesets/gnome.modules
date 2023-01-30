@@ -78,12 +78,11 @@
     </systemdependencies>
   </systemmodule>
 
-  <systemmodule id="libboost-dev">
+  <!-- <systemmodule id="libboost-dev">
     <branch repo="system" version="1.48"/>
     <systemdependencies>
       <dep type="c_include" name="boost.hpp"/>
     </systemdependencies>
-  </systemmodule>
-
+  </systemmodule> -->
 
 </moduleset>

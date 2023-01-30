@@ -499,18 +499,16 @@ contains
 
   end subroutine three_dimensional_density
 
-  subroutine gaussian_iter_to_wavelets_separable(G, iter, ider, mesh, lr, &
+  subroutine gaussian_iter_to_wavelets_separable(G, iter, ider, lr, &
        & distance_cutoff, rxyz, kpoint, ncplx_p, wpr, psi, proj_tmp)
     use box
     use locregs
     use locreg_operations
-    use at_domain, only: domain_geocode
     use wrapper_linalg
     implicit none
     type(gaussian_basis_new), intent(in) :: G
     type(gaussian_basis_iter), intent(inout) :: iter
     integer, intent(in) :: ider !<direction in which to perform the derivative (0 if any)
-    type(cell), intent(in) :: mesh !<cell structure *of the wavelet box* (coarse grid)
     type(locreg_descriptors), intent(in) :: lr !<projector descriptors for wavelets representation
     real(gp), intent(in) :: distance_cutoff !< 1d-distance starting from which the gaussian is assumed to be zero
     real(gp), dimension(3), intent(in) :: rxyz !<center of the Gaussian
@@ -525,33 +523,31 @@ contains
 
     ! Loop on contraction, treat the first gaussian separately for performance reasons.
     if (gaussian_iter_next_gaussian(G, iter, coeff, expo)) &
-         call gaussian_projector(domain_geocode(mesh%dom), ider, iter%l, iter%n, coeff, expo, &
-         distance_cutoff, rxyz,mesh%ndims, mesh%hgrids,kpoint, ncplx_p,G%ncplx, &
-         lr%wfd, wpr,psi)
+         call gaussian_projector(ider, iter%l, iter%n, coeff, expo, &
+         distance_cutoff, rxyz, kpoint, ncplx_p,G%ncplx, &
+         lr, wpr,psi)
     do
        if (.not. gaussian_iter_next_gaussian(G, iter, coeff, expo)) exit
-         call gaussian_projector(domain_geocode(mesh%dom), ider, iter%l, iter%n, coeff, expo, &
-         distance_cutoff, rxyz,mesh%ndims, mesh%hgrids,kpoint, ncplx_p,G%ncplx, &
-         lr%wfd, wpr,proj_tmp)
+         call gaussian_projector(ider, iter%l, iter%n, coeff, expo, &
+         distance_cutoff, rxyz, kpoint, ncplx_p,G%ncplx, &
+         lr, wpr,proj_tmp)
          call axpy(array_dim(lr)*ncplx_p*(2*iter%l-1), &
               & 1._wp, proj_tmp(1,1,1), 1, psi(1,1,1), 1)
     end do
   end subroutine gaussian_iter_to_wavelets_separable
 
-  subroutine gaussian_projector(geocode,idir,l,i,factor,gau_a,rpaw,rxyz,&
-       ndims,hgrids,kpoint,ncplx_k,ncplx_g,wfd,wpr,proj)
-    use compression, only: wavefunctions_descriptors
+  subroutine gaussian_projector(idir,l,i,factor,gau_a,rpaw,rxyz,&
+       kpoint,ncplx_k,ncplx_g,lr,wpr,proj)
+    use locregs
     use locreg_operations, only: workarrays_projectors
     implicit none
-    character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-    type(wavefunctions_descriptors), intent(in) :: wfd !<projector descriptors for wavelets representation
-    integer, intent(in) :: ndims(3)
+    type(locreg_descriptors), intent(in) :: lr !<projector descriptors for wavelets representation
     integer, intent(in) :: idir,l,i,ncplx_k,ncplx_g
     real(gp), intent(in) :: rpaw
     type(f_scalar),intent(in)::gau_a,factor
-    real(gp), dimension(3), intent(in) :: rxyz, hgrids, kpoint
+    real(gp), dimension(3), intent(in) :: rxyz, kpoint
     type(workarrays_projectors),intent(inout) :: wpr
-    real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f, ncplx_k, 2*l-1), intent(out) :: proj
+    real(wp), dimension(array_dim(lr), ncplx_k, 2*l-1), intent(out) :: proj
     !Local variables
     integer, parameter :: nterm_max = 20
     integer :: iterm
@@ -568,11 +564,8 @@ contains
     !start of the projectors expansion routine
     do while(ylm_coefficients_next_m(ylm))
        g = ylm_coefficients_to_gaussian(ylm, factor, gau_a, idir, 0)
-       call crtproj(geocode,0,0,0,ndims(1) - 1,ndims(2) - 1,ndims(3) - 1,&
-            hgrids(1),hgrids(2),hgrids(3),kpoint(1),kpoint(2),kpoint(3),&
-            ncplx_k,g,rxyz(1),rxyz(2),rxyz(3),&
-            wfd%nvctr_c,wfd%nvctr_f,wfd%nseg_c,wfd%nseg_f,wfd%keyvglob,wfd%keyglob,&
-            proj(1,1,ylm%m),wpr,rpaw)
+       call crtproj(kpoint(1),kpoint(2),kpoint(3),&
+            ncplx_k,g,rxyz(1),rxyz(2),rxyz(3),lr,proj(1,1,ylm%m),wpr,rpaw)
     enddo
   END SUBROUTINE gaussian_projector
 

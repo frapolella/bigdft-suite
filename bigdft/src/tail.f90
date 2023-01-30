@@ -251,7 +251,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         call DFT_PSP_projectors_iter_new(psp_it, nlpsp)
         loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it, ilr = 1, lr = lr, glr = lr))
            call DFT_PSP_projectors_iter_ensure(psp_it, [0._gp, 0._gp, 0._gp], 0, nwarnings, lr)
-           call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsi = hpsib, paw = paw)
+           call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsib, paw)
         end do loop_proj
 
         !calculate residue for the single orbital
@@ -360,30 +360,14 @@ subroutine transform_fortail(n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu
 
   ! coarse part
   do iseg=1,wfd%nseg_c
-     jj=wfd%keyvloc(iseg)
-     j0=wfd%keygloc(1,iseg)
-     j1=wfd%keygloc(2,iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
+     call local_segment_to_grid(wfd, iseg, n1+1, (n1+1)*(n2+1), i0, i1, i2, i3, jj)
      do i=i0,i1
         psig_c(i+nbuf,i2+nbuf,i3+nbuf)=psi_c(i-i0+jj)
      enddo
   enddo
 
   do iseg=1,wfdb%nseg_c
-     jj=wfdb%keyvglob(iseg)
-     j0=wfdb%keyglob(1,iseg)
-     j1=wfdb%keyglob(2,iseg)
-     ii=j0-1
-     i3=ii/((nb1+1)*(nb2+1))
-     ii=ii-i3*(nb1+1)*(nb2+1)
-     i2=ii/(nb1+1)
-     i0=ii-i2*(nb1+1)
-     i1=i0+j1-j0
+     call segment_to_grid(wfdb, iseg, nb1+1, (nb1+1)*(nb2+1), i0, i1, i2, i3, jj)
      do i=i0,i1
         psib_c(i-i0+jj)=psig_c(i,i2,i3)
      enddo
@@ -391,16 +375,8 @@ subroutine transform_fortail(n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu
 
 
   ! fine part
-  do iseg=1,wfd%nseg_f
-     jj=wfd%keyvloc(wfd%nseg_c+iseg)
-     j0=wfd%keygloc(1,wfd%nseg_c+iseg)
-     j1=wfd%keygloc(2,wfd%nseg_c+iseg)
-     ii=j0-1
-     i3=ii/((n1+1)*(n2+1))
-     ii=ii-i3*(n1+1)*(n2+1)
-     i2=ii/(n1+1)
-     i0=ii-i2*(n1+1)
-     i1=i0+j1-j0
+  do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+     call local_segment_to_grid(wfd, iseg, n1+1, (n1+1)*(n2+1), i0, i1, i2, i3, jj)
      do i=i0,i1
         psig_f(1,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(1,i-i0+jj)
         psig_f(2,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(2,i-i0+jj)
@@ -412,16 +388,8 @@ subroutine transform_fortail(n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu
      enddo
   enddo
 
-  do iseg=1,wfdb%nseg_f
-     jj=wfdb%keyvglob(wfdb%nseg_c+iseg)
-     j0=wfdb%keyglob(1,wfdb%nseg_c+iseg)
-     j1=wfdb%keyglob(2,wfdb%nseg_c+iseg)
-     ii=j0-1
-     i3=ii/((nb1+1)*(nb2+1))
-     ii=ii-i3*(nb1+1)*(nb2+1)
-     i2=ii/(nb1+1)
-     i0=ii-i2*(nb1+1)
-     i1=i0+j1-j0
+  do iseg=wfdb%nseg_c+1,wfdb%nseg_c+wfdb%nseg_f
+     call segment_to_grid(wfdb, iseg, nb1+1, (nb1+1)*(nb2+1), i0, i1, i2, i3, jj)
      do i=i0,i1
         psib_f(1,i-i0+jj)=psig_f(1,i,i2,i3)
         psib_f(2,i-i0+jj)=psig_f(2,i,i2,i3)

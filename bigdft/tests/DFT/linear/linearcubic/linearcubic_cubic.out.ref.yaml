@@ -639,23 +639,7 @@
  Interaction energy multipoles multipoles:  0.0
   #--------------------------------------------------------- Reading Wavefunctions from disk
  Input Hamiltonian:
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
-   Need to reformat wavefunctions      :  No
+   Reformating Wavefunctions           :  No
    Reading Waves Time:
    -  {Process:  0, Timing:  [  1.128E+00,  1.129E+00 ]}
   #------------------------------------------------------------------- Self-Consistent Cycle

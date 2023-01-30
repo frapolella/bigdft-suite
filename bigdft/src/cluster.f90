@@ -25,7 +25,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        & XC_potential, communicate_density, copy_old_wavefunctions, &
        denspot_set_history, &
        & gaussian_pswf_basis, local_analysis, &
-       & orbitals_descriptors, sumrho, system_initialization,readmywaves,FullHamiltonianApplication
+       & orbitals_descriptors, sumrho, system_initialization,FullHamiltonianApplication
   use gaussians, only: deallocate_gwf
   use module_fragments
   use constrained_dft
@@ -55,7 +55,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   use public_enums
   use module_input_keys, only: SIC_data_null,print_dft_parameters,inputpsiid_set_policy,set_inputpsiid
   use orbitalbasis
-  use io, only: plot_density,io_files_exists, writemywaves
+  use io, only: plot_density,io_files_exists, writemywaves, readmywaves
   use PSbox, only: PS_gather
   use foe_common, only: init_foe
   use test_mpi_wrappers, only: test_mpi_alltoallv
@@ -310,7 +310,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            call f_free_ptr(KSwfn%psi)
         else
            call copy_old_wavefunctions(nproc,KSwfn%orbs,&
-                KSwfn%psi,lzd_old%Glr%wfd,psi_old)
+                KSwfn%psi,lzd_old%Glr,psi_old)
         end if
         !to maintain the same treatment destroy wfd afterwards (to be unified soon)
         !deallocation
@@ -352,7 +352,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         call destroy_DFT_wavefunction(tmb)
         call f_free_ptr(KSwfn%psi)
         call deallocate_locreg_descriptors(KSwfn%Lzd%Glr)
-        !call deallocate_wfd(KSwfn%Lzd%Glr%wfd)
      else
         !inputpsi = INPUT_PSI_LINEAR_AO
         call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
@@ -877,7 +876,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         call f_free_ptr(fpulay)
         call destroy_DFT_wavefunction(tmb)
         call f_free_ptr(KSwfn%psi)
-        !call deallocate_wfd(KSwfn%Lzd%Glr%wfd)
         call deallocate_locreg_descriptors(KSwfn%Lzd%Glr)
         call f_free_ptr(denspot%rho_work)
         call f_free_ptr(KSwfn%orbs%eval)
@@ -918,9 +916,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      !thetaphi=0.0_gp
 !!$     call wavelets_to_gaussians(atoms%astruct%geocode,KSwfn%orbs%norbp,KSwfn%orbs%nspinor,&
      call wavelets_to_gaussians(KSwfn%Lzd%Glr,KSwfn%orbs%norbp,KSwfn%orbs%nspinor,&
-          n1,n2,n3,KSwfn%gbd,thetaphi,&
-          KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-          KSwfn%Lzd%Glr%wfd,KSwfn%psi,KSwfn%gaucoeffs)
+          KSwfn%gbd,thetaphi,KSwfn%psi,KSwfn%gaucoeffs)
 
      call f_free(thetaphi)
      call timing(iproc,'gauss_proj','OF')
@@ -948,8 +944,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
      else if (inputpsi .hasattr. 'CUBIC') then
         call writemywaves(iproc,trim(in%dir_output) // trim(in%outputpsiid), toi(in%output_wf), &
-             KSwfn%orbs,n1,n2,n3,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-             atoms,rxyz,KSwfn%Lzd%Glr%wfd,KSwfn%psi,paw = KSwfn%paw)
+             KSwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
      end if
   end if
 
@@ -1139,8 +1134,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         ! Write virtual wavefunctions in ETSF format
         if (in%output_wf /= ENUM_EMPTY  .and. abs(in%norbv) > 0) then
            call  writemywaves(iproc,trim(in%dir_output) // "virtuals", toi(in%output_wf), &
-                VTwfn%orbs,n1,n2,n3,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-                atoms,rxyz,KSwfn%Lzd%Glr%wfd,VTwfn%psi)
+                VTwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,VTwfn%psi)
         end if
 
         if (trim(in%dir_perturbation)/='none/') then !input variable for the Completeness relation expression
@@ -1151,8 +1145,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
               hpsi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               h2psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               call readmywaves(iproc,trim(in%dir_perturbation)// "wavefunction",input_wf_format,KSwfn%orbs,&
-                   n1,n2,n3,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),atoms,rxyz_tmp,rxyz,  &
-                   KSwfn%Lzd%Glr%wfd,psi_perturbed)
+                   KSwfn%Lzd%Glr,atoms,rxyz_tmp,rxyz,psi_perturbed)
 
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box
@@ -2078,7 +2071,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
 
   !Local variables
   character(len = *), parameter :: subname = "kswfn_post_treatments"
-  integer ::  jproc, nsize_psi, imode, i3xcsh_old,ioffset,ishift
+  integer ::  jproc, imode, i3xcsh_old,ioffset,ishift
   !integer :: i,ispin
   real(dp), dimension(6) :: hstrten
   real(dp), dimension(:,:), pointer :: rho_p
@@ -2255,7 +2248,6 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   ! Calculate the forces. Pass the Pulay forces in the linear scaling case.
   if (linear) then
      imode = 1
-     nsize_psi=1
      ! This is just to save memory, since calculate_forces will require quite a lot
 !     call deallocate_comms_linear(tmb%collcom)
 !     call deallocate_comms_linear(tmb%ham_descr%collcom)
@@ -2284,12 +2276,11 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
 
   else
      imode = 0
-     nsize_psi = array_dim(KSwfn%Lzd%Glr)*KSwfn%orbs%nspinor*KSwfn%orbs%norbp
   end if
   if ((.not. KSwfn%paw%usepaw) .and. calc_forces) then
      !to be checked, as the description might change for the linear case
      if (linear) then
-        call orbital_basis_associate(ob,orbs=KSwfn%orbs,Lzd=KSwfn%Lzd)
+        call orbital_basis_associate(ob,orbs=tmb%orbs,phis_wvl=tmb%psi,Lzd=tmb%Lzd)
      else
         call orbital_basis_associate(ob,orbs=KSwfn%orbs,phis_wvl=KSwfn%psi,Lzd=KSwfn%Lzd)
      end if
@@ -2298,7 +2289,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
        denspot%dpbox, &
           denspot%dpbox%i3s+denspot%dpbox%i3xcsh,denspot%dpbox%n3p,&
           denspot%dpbox%nrhodim,refill_proj,denspot%dpbox%ngatherarr,denspot%rho_work,&
-          denspot%pot_work,denspot%V_XC,nsize_psi,KSwfn%psi,fion,fdisp,fxyz,&
+          denspot%pot_work,denspot%V_XC,fion,fdisp,fxyz,&
        calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,denspot%psoffset,imode,tmb,KSwfn%paw,fpulay)
   call orbital_basis_release(ob)
   end if
@@ -2324,7 +2315,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      !!end do
      !!call  nonlocal_forces(tmb%lzd%glr,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
      !! atoms,rxyz,&
-     !! KSwfn%orbs,nlpsp,proj,tmb%lzd%glr%wfd,KSwfn%psi,fxyz,refill_proj,strten)
+     !! KSwfn%orbs,nlpsp,proj,tmb%lzd%glr,KSwfn%psi,fxyz,refill_proj,strten)
      !!call nonlocal_forces_linear(iproc,nproc,tmb%lzd%glr,KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),&
      !!     KSwfn%Lzd%hgrids(3),atoms,rxyz,&
      !!     tmb%orbs,nlpsp,proj,tmb%lzd,tmb%psi,tmb%wfnmd%density_kernel,fxyz,refill_proj,strten)
