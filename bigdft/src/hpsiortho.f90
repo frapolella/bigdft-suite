@@ -839,6 +839,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
               call internal_calculation_exctx(iter%istep,sfac,pkernel,orbs%norb,orbs%occup,orbs%spinsgn,&
                    iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
                    iter%phi_i,iter%phi_j,energs%eexctX,rp_ij)
+                if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !sync for correct timing on host side. Not required for correctness
               if (iproc == 0) then
                  call OP2P_info(iter,OP2P,prc,tel,trm)
                  call yaml_comment('Exact exchange calculation: '+prc**'(i3)'+&

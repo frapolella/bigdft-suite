@@ -1516,14 +1516,15 @@ subroutine PS_get_GPU_setup(k,igpu,gpudirect)
     type(coulomb_operator), intent(inout) :: k
     integer, intent(out) :: igpu, gpudirect
 
-    if(k%igpu==1 .and. .not. GPU_has_plan(k%GPU)) then
+    if(k%igpu>0 .and. .not. GPU_has_plan(k%GPU)) then
+        print *, "WARNING: igpu value forcefully set to 0 in PS_get_GPU_setup. Results may not be correct or execute on wrong device."
         igpu=0
     else
         igpu=k%igpu
     end if
     gpudirect=0
     !check that we did not deactivate gpudirect manually
-    if(igpu==1 .and. k%use_gpu_direct) gpudirect=1
+    if(igpu>0 .and. k%use_gpu_direct) gpudirect=1
 end subroutine PS_get_GPU_setup
 
 !> Set the dictionary from the input variables
