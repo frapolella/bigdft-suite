@@ -614,10 +614,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
               denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
           ! initial setting of the old charge density
           call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.0d0,denspot%mix,&
-               denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-               !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-               domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-               pnrm,denspot%dpbox%nscatterarr)
+               denspot%rhov,1,denspot%dpbox,pnrm)
           !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
           pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       end if
@@ -680,10 +677,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
               denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
           ! initial setting of the old charge density
           call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.0d0,denspot%mix,&
-               denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-               !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-               domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-               pnrm,denspot%dpbox%nscatterarr)
+               denspot%rhov,1,denspot%dpbox,pnrm)
           !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
           pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       end if
@@ -1037,10 +1031,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
              !!call mix_main(iproc, nproc, input%lin%scf_mode, 0, input, tmb%Lzd%Glr, input%lin%alpha_mix_lowaccuracy, &
              !!     denspot, mixdiis, rhopotold, pnrm)
              call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-input%lin%alpha_mix_lowaccuracy,denspot%mix,&
-                  denspot%rhov,2,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                  !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-                  domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-                  pnrm,denspot%dpbox%nscatterarr)
+                  denspot%rhov,2,denspot%dpbox,pnrm)
              !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
              pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
          !!end if
@@ -1060,10 +1051,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
       ! initial setting of the old charge density
       call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-           denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-           !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-           domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-           pnrm,denspot%dpbox%nscatterarr)
+           denspot%rhov,1,denspot%dpbox,pnrm)
       !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
       pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
   end if
@@ -1076,10 +1064,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
          !!call mix_main(iproc, nproc, input%lin%scf_mode, 0, input, tmb%Lzd%Glr, input%lin%alpha_mix_lowaccuracy, &
          !!     denspot, mixdiis, rhopotold, pnrm)
          call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-input%lin%alpha_mix_lowaccuracy,denspot%mix,&
-              denspot%rhov,2,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-              !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-              domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-              pnrm,denspot%dpbox%nscatterarr)
+              denspot%rhov,2,denspot%dpbox,pnrm)
          !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
          pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       else if (input%lin%mixing_after_inputguess==0) then
@@ -1101,10 +1086,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
       ! initial setting of the old potential
       call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-           denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-           !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-           domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-           pnrm,denspot%dpbox%nscatterarr)
+           denspot%rhov,1,denspot%dpbox,pnrm)
       !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
       pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
   end if

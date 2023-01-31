@@ -177,10 +177,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
      if (scf_mode .hasattr. 'MIXING') then
         if (denspot%mix%kind == AB7_MIXING_DENSITY) then
            call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,alphamix,denspot%mix,&
-                denspot%rhov,itrp,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                !atoms%astruct%cell_dim(1)*atoms%astruct%cell_dim(2)*atoms%astruct%cell_dim(3),&
-                domain_volume(atoms%astruct%cell_dim,atoms%astruct%dom),&
-                rpnrm,denspot%dpbox%nscatterarr)
+                denspot%rhov,itrp,denspot%dpbox,rpnrm)
 
            if (iproc == 0 .and. itrp > 1) then
               call yaml_newline()
@@ -357,10 +354,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
      if (scf_mode .hasattr. 'MIXING') then
         if (denspot%mix%kind == AB7_MIXING_POTENTIAL) then
            call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,alphamix,denspot%mix,&
-                denspot%rhov,itrp,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                !atoms%astruct%cell_dim(1)*atoms%astruct%cell_dim(2)*atoms%astruct%cell_dim(3),&!volume should be used
-                domain_volume(atoms%astruct%cell_dim,atoms%astruct%dom),&
-                rpnrm,denspot%dpbox%nscatterarr)
+                denspot%rhov,itrp,denspot%dpbox,rpnrm)
            if (iproc == 0 .and. itrp > 1) then
               call yaml_newline()
               call yaml_map('itrp',itrp,fmt='(i4)')

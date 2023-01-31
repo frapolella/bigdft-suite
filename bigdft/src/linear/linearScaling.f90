@@ -1847,10 +1847,7 @@ end if
               ! use it_scc+1 since we already have the density from the input guess as iteration 1
               !!rho_tmp=denspot%rhov
               call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-alpha_mix,denspot%mix,&
-                   denspot%rhov,it_scc+1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                   !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-                   domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-                   pnrm,denspot%dpbox%nscatterarr)
+                   denspot%rhov,it_scc+1,denspot%dpbox,pnrm)
                !!rho_tmp=rho_tmp-denspot%rhov
                !!tt=ddot(size(rho_tmp),rho_tmp,1,rho_tmp,1)
                !!call fmpi_allreduce(tt,1,FMPI_SUM,bigdft_mpi%mpi_comm)
@@ -1961,10 +1958,7 @@ end if
            ! Mix the potential
            if(input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE) then
               call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-alpha_mix,denspot%mix,&
-                   denspot%rhov,it_scc+1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                   !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-                   domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-                   pnrm,denspot%dpbox%nscatterarr)
+                   denspot%rhov,it_scc+1,denspot%dpbox,pnrm)
                   !write(*,*) 'after mix_rhopot 1.1: pnrm', pnrm
 
               !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
