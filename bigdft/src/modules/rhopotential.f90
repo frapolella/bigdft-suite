@@ -163,19 +163,16 @@ module rhopotential
        type(p2pComms),intent(inout), optional:: comgp
        !local variables
        character(len=*), parameter :: subname='full_local_potential'
-       logical :: odp,newvalue !orbital dependent potential
+       logical :: newvalue !orbital dependent potential
        integer :: npot,ispot,ispotential,ispin,ierr,ii,ilr,iorb,iorb2,nilr,ni1,ni2,iiorb,size_lpot_max
        !integer :: i
-       integer:: istl, ist, size_Lpot, i3s, i3e, i2s, i2e, i1s, i1e, iispin, ishift
+       integer:: istl, ist, size_Lpot, i3s, i3e, i2s, i2e, i1s, i1e, iispin, ishift, npotl
        integer,dimension(:),allocatable:: ilrtable
        real(wp), dimension(:), pointer :: pot1, subpot
        integer :: i1shift, i2shift, i3shift
        !integer :: i
 
-       call timing(iproc,'Pot_commun    ','ON')
        call f_routine(id='full_local_potential')
-
-       odp = (xc_exctXfac(xc) /= 0.0_gp .or. (dpbox%i3rho_add /= 0 .and. orbs%norbp > 0))
 
        !!write(*,'(a,100i4)') 'in full_local_potential: orbs%inwhichlocreg',orbs%inwhichlocreg
 
@@ -185,8 +182,25 @@ module rhopotential
        !       region this routine should then be modified or integrated in HamiltonianApplication
        ! WARNING : orbs%nspin and dpbox%nrhodim are not the same !! Check if orbs%nspin should be replaced everywhere
        !#############################################################################
-       if (iflag<2) then
+       if (present(comgp)) then
+          call timing(iproc,'Pot_commun    ','ON')
+          call synchronize_onesided_communication(iproc, nproc, comgp)
+          call timing(iproc,'Pot_commun    ','OF')
+          if(.not.associated(pot)) then !otherwise this has been done already... Should be improved.
+             if (xc_exctXfac(xc) /= 0.0_gp) then
+                stop 'exctX not yet implemented!'
+             end if
 
+             size_lpot_max = 0
+             do iorb=1,orbs%norbp
+                ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
+                !determine the dimension of the potential array (copied from full_local_potential)
+                size_lpot_max = max(size_lpot_max,int(Lzd%Llr(ilr)%mesh%ndim))
+             end do
+             pot = f_malloc_ptr(size_lpot_max,id='pot')
+          end if
+       else
+          call timing(iproc,'Pot_commun    ','ON')
           !determine the dimension of the potential array
           npot = dpbox%mesh%ndim * orbs%nspin
           if (xc_exctXfac(xc) /= 0.0_gp) then
@@ -224,190 +238,85 @@ module rhopotential
                    ispotential = ispotential + dpbox%ndimpot
                 end do
              end if
-          else
-             if (odp) then
-                pot1 = f_malloc_ptr(npot,id='pot1')
-                call vcopy(int(dpbox%mesh%ndim)*orbs%nspin,potential(1),1,pot1(1),1)
-                if (dpbox%i3rho_add >0 .and. orbs%norbp > 0) then
-                   ispot=int(dpbox%mesh%ndim)*orbs%nspin+1
-                   call vcopy(int(dpbox%mesh%ndim)*orbs%nspin,potential(ispot+dpbox%i3rho_add),1,pot1(ispot),1)
-                end if
-             else
-                pot1 => potential
+          else if (xc_exctXfac(xc) /= 0.0_gp .or. (dpbox%i3rho_add /= 0 .and. orbs%norbp > 0)) then
+
+             pot1 = f_malloc_ptr(npot,id='pot1')
+             call vcopy(int(dpbox%mesh%ndim)*orbs%nspin,potential(1),1,pot1(1),1)
+             if (dpbox%i3rho_add >0 .and. orbs%norbp > 0) then
+                ispot=int(dpbox%mesh%ndim)*orbs%nspin+1
+                call vcopy(int(dpbox%mesh%ndim)*orbs%nspin,potential(ispot+dpbox%i3rho_add),1,pot1(ispot),1)
              end if
+          else
+             pot1 => potential
           end if
-       else
-           !!if(.not.comgp%communication_complete) call gatherPotential(iproc, nproc, comgp)
-           !!if(.not.comgp%communication_complete) call wait_p2p_communication(iproc, nproc, comgp)
-           !!call wait_p2p_communication(iproc, nproc, comgp)
-           call synchronize_onesided_communication(iproc, nproc, comgp)
-       end if
+          call timing(iproc,'Pot_commun    ','OF')
 
-       call timing(iproc,'Pot_commun    ','OF')
+          call timing(iproc,'Pot_after_comm','ON')
+          if(iflag == 0) then
+             pot=>pot1
+          else
+             ilrtable = f_malloc0(orbs%norbp,id='ilrtable')
+             !call f_zero(orbs%norbp*2,ilrtable(1,1))
+             !ilrtable=0
+             npotl = 0
+             ii=0
+             do ispin=1,dpbox%nrhodim
+                do iorb=1,orbs%norbp
+                   !localization region to which the orbital belongs
+                   ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
+                   !spin state of the orbital
+                   if (orbs%spinsgn(orbs%isorb+iorb) > 0.0_gp) then
+                      iispin = 1
+                   else
+                      iispin=2
+                   end if
+                   ! First the up TMBs, then the down TMBs
+                   if (iispin==ispin) then
+                      !check if the orbitals already visited have the same conditions
+                      !SM: if each TMB has its own locreg, this loop is probably not needed.
+                      newvalue=.true.
+                      loop_iorb2: do iorb2=1,orbs%norbp
+                         if(ilrtable(iorb2) == ilr) then
+                            newvalue=.false.
+                            exit loop_iorb2
+                         end if
+                      end do loop_iorb2
+                      if (newvalue) then
+                         ii = ii + 1
+                         ilrtable(ii)=ilr
+                         npotl = npotl + int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim)
+                         !write(*,*) 'ii, iorb, ilr, ilrtable(ii)', ii, iorb, ilr, ilrtable(ii)
+                      end if
+                   end if
+                end do
+             end do
+             !number of inequivalent potential regions
+             nilr = ii
+             if (xc_exctXfac(xc) /= 0.0_gp) then
+                npotl = npotl + max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp),1)
+             end if
 
-       !########################################################################
-       ! Determine the dimension of the potential array and orbs%ispot
-       !########################################################################
-    !!$   if(associated(orbs%ispot)) then
-    !!$      nullify(orbs%ispot)
-    !!$      !     i_all=-product(shape(orbs%ispot))*kind(orbs%ispot)
-    !!$      !     deallocate(orbs%ispot,stat=i_stat)
-    !!$      !     call memocc(i_stat,i_all,'orbs%ispot',subname)
-    !!$   end if
-    !!$   allocate(orbs%ispot(orbs%norbp),stat=i_stat)
-    !!$   call memocc(i_stat,orbs%ispot,'orbs%ispot',subname)
-
-       call timing(iproc,'Pot_after_comm','ON')
-
-       if(Lzd%nlr > 1 .or. iflag==2) then !nlr>1 not enough to activate linear scaling (linear scaling with only one locreg is possible...)
-          ilrtable = f_malloc0(orbs%norbp,id='ilrtable')
-          !call f_zero(orbs%norbp*2,ilrtable(1,1))
-          !ilrtable=0
-          ii=0
-          do ispin=1,dpbox%nrhodim
-              do iorb=1,orbs%norbp
-                 newvalue=.true.
-                 !localization region to which the orbital belongs
-                 ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-                 !spin state of the orbital
-                 if (orbs%spinsgn(orbs%isorb+iorb) > 0.0_gp) then
-                    iispin = 1
-                 else
-                    iispin=2
-                 end if
-                 ! First the up TMBs, then the down TMBs
-                 if (iispin==ispin) then
-                     !check if the orbitals already visited have the same conditions
-                     !SM: if each TMB has its own locreg, this loop is probably not needed.
-                     loop_iorb2: do iorb2=1,orbs%norbp
-                        if(ilrtable(iorb2) == ilr) then
-                           newvalue=.false.
-                           exit loop_iorb2
-                        end if
-                     end do loop_iorb2
-                     if (newvalue) then
-                        ii = ii + 1
-                        ilrtable(ii)=ilr
-                        !write(*,*) 'ii, iorb, ilr, ilrtable(ii)', ii, iorb, ilr, ilrtable(ii)
-                     end if
-                 end if
-              end do
-          end do
-          !number of inequivalent potential regions
-          nilr = ii
-       else
-          ilrtable = f_malloc(1,id='ilrtable')
-          nilr = 1
-          ilrtable=1
-       end if
-
-       !!write(*,'(a,100i4)') 'in full_local_potential: ilrtable', ilrtable
-
-
-    !!$   !calculate the dimension of the potential in the gathered form
-    !!$   !this part has been deplaced in check_linear_and_create_Lzd routine
-    !!$   lzd%ndimpotisf=0
-    !!$   do iilr=1,nilr
-    !!$      ilr=ilrtable(iilr,1)
-    !!$      do iorb=1,orbs%norbp
-    !!$         !put the starting point
-    !!$         if (orbs%inWhichLocreg(iorb+orbs%isorb) == ilr) then
-    !!$            !assignment of ispot array to the value of the starting address of inequivalent
-    !!$            orbs%ispot(iorb)=lzd%ndimpotisf + 1
-    !!$            if(orbs%spinsgn(orbs%isorb+iorb) <= 0.0_gp) then
-    !!$               orbs%ispot(iorb)=lzd%ndimpotisf + &
-    !!$                    1 + lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i
-    !!$            end if
-    !!$         end if
-    !!$      end do
-    !!$      lzd%ndimpotisf = lzd%ndimpotisf + &
-    !!$           lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i*nspin
-    !!$   end do
-    !!$   !part which refers to exact exchange
-    !!$   if (exctX) then
-    !!$      lzd%ndimpotisf = lzd%ndimpotisf + &
-    !!$           max(max(ndimgrid*orbs%norbp,ngatherarr(0,1)*orbs%norb),1)
-    !!$   end if
-
-       !#################################################################################################################################################
-       ! Depending on the scheme, cut out the local pieces of the potential
-       !#################################################################################################################################################
-       if(iflag==0) then
-          !       allocate(pot(lzd%ndimpotisf),stat=i_stat)
-          !       call vcopy(lzd%ndimpotisf,pot,1,pot,1)
-          ! This is due to the dynamic memory management. The original version was: pot=>pot1
-          !pot = f_malloc_ptr(npot,id='pot')
-          !pot=pot1
-          !call f_free_ptr(pot1)
-          pot=>pot1
-       else if(iflag>0 .and. iflag<2) then !LG: why should not we write iflag==1 here?
-          pot = f_malloc_ptr(lzd%ndimpotisf,id='pot')
-          ! Cut potential
-          istl=1
-          do iorb=1,nilr
-             ilr = ilrtable(iorb)
-             ! Cut the potential into locreg pieces
-             call global_to_local(Lzd%Glr,Lzd%Llr(ilr),dpbox%nrhodim,npot,lzd%ndimpotisf,pot1,pot(istl:))
-             istl = istl + int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim)
-          end do
-       else
-          if(.not.associated(pot)) then !otherwise this has been done already... Should be improved.
-             !pot = f_malloc_ptr(lzd%ndimpotisf,id='pot')
-
-
-             size_lpot_max = 0
-
-             !!ist=1
+             pot = f_malloc_ptr(npotl,id='pot')
+             ! Cut potential
+             istl=1
              do iorb=1,nilr
                 ilr = ilrtable(iorb)
-                iiorb=orbs%isorb+iorb
-                if (orbs%inwhichlocreg(iiorb)/=ilr) call f_err_throw('full_local_potential: orbs%inwhichlocreg(iiorb)/=ilr')
-
-                !determine the dimension of the potential array (copied from full_local_potential)
-                if (xc_exctXfac(xc) /= 0.0_gp) then
-                   stop 'exctX not yet implemented!'
-                else
-                   size_Lpot = int(Lzd%Llr(ilr)%mesh%ndim)
-                end if
-
-                size_lpot_max = max(size_lpot_max,size_lpot)
-
-
-                !!if (orbs%spinsgn(iiorb)>0.d0) then
-                !!    ispin=1
-                !!else
-                !!    ispin=2
-                !!end if
-
-                !!call extract_potential(ispin, ilr, size_lpot, lzd, pot(ist:), comgp)
-
-                !!ist = ist + size_lpot
+                ! Cut the potential into locreg pieces
+                subpot => f_subptr(pot, from = istl, size = int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim))
+                call global_to_local(Lzd%Glr,Lzd%Llr(ilr),dpbox%nrhodim,npot,lzd%ndimpotisf,pot1,subpot)
+                istl = istl + int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim)
              end do
-             pot = f_malloc_ptr(size_lpot_max,id='pot')
-          end if
-       end if
+             call f_free(ilrtable)
 
-       call f_free(ilrtable)
-
-       ! Deallocate pot.
-       if (iflag<2 .and. iflag>0) then
-          if (dpbox%mpi_env%nproc > 1) then
-             call f_free_ptr(pot1)
-          else
-             if (xc_exctXfac(xc) /= 0.0_gp) then
+             if (.not. associated(pot1, target = potential)) then
                 call f_free_ptr(pot1)
-             else
-                nullify(pot1)
              end if
           end if
+
+          call timing(iproc,'Pot_after_comm','OF')
        end if
 
        call f_release_routine()
-       call timing(iproc,'Pot_after_comm','OF')
-
-       !!call mpi_finalize(ierr)
-       !!stop
-
 
     END SUBROUTINE full_local_potential
 
