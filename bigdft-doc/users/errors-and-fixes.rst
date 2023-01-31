@@ -129,23 +129,3 @@ Try to add ``"LIBS=-ldl -lstdc++"`` to the env_configuration in the rcfile you a
 .. raw:: html
 
    <hr>
-   
-Issues during usage
-===================
-   
-Error: Missing "python"
------------------------
-
-``python not found``
-
-This error indicates an issue with launching python3 from the python command.
-
-If you used ``python3 Installer.py ...`` to install, a mismatch of python versions can be created.
-
-The simplest solution is to install
-
-.. code:: bash
-
-	sudo apt install python-is-python3
-	
-and reinstall using ``python Installer.py <previous commands>``
