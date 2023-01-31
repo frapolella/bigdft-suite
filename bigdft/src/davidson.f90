@@ -445,7 +445,6 @@ subroutine davidson(iproc,nproc,in,at,&
    character(len=*), parameter :: subname='davidson',print_precise='1pe20.12',print_rough='1pe12.4 '
    character(len=8) :: prteigu,prteigd !format for eigenvalues printing
    logical :: msg,exctX,occorbs !extended output
-   integer :: nrhodim,i3rho_add !n(c) occnorb, occnorbu, occnorbd
    integer :: ierr,i_stat,i_all,iorb,jorb,iter,nwork,norb,nspinor
    integer :: ise,j,ispsi,ikpt,ikptp,nvctrp,ncplx,ncomp,norbs,ispin,ish1,ish2,nspin
    real(gp) :: tt,gnrm,gnrm_fake
@@ -498,14 +497,6 @@ subroutine davidson(iproc,nproc,in,at,&
    energs%eexctX=0.0_gp
    exctX = xc_exctXfac(xc) /= 0.0_gp
    if (in%exctxpar == 'OP2P') energs%eexctX = UNINITIALIZED(1.0_gp)
-
-   !check the size of the rhopot array related to NK SIC
-   nrhodim=in%nspin
-   i3rho_add=0
-   if (trim(in%SIC%approach)=='NK') then
-      nrhodim=2*nrhodim
-      i3rho_add=Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*dpcom%nscatterarr(iproc,4)+1
-   end if
 
    !last index of e and hamovr are for mpi_alLzd%Glreduce.
    !e (eigenvalues) is also used as 2 work arrays
