@@ -20,6 +20,10 @@ worth considering such a system, if it is possible.
 Steps
 -----
 
+.. warning::
+
+    The following is outdated for the current version >=1.9.3!
+
 The following steps will prepare your system for a BigDFT install. This is a minimal list, meaning
 that several of the dependencies for these libraries are also dependencies for BigDFT.
 
@@ -49,7 +53,7 @@ that several of the dependencies for these libraries are also dependencies for B
     Otherwise python-is-python3 should solve the problem:
 
 	``sudo apt install python-is-python3 -y``
-	
+    
 Once this is complete you are ready to install BigDFT. Start by following the basic install
 steps on the previous page:
 
