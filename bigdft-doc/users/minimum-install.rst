@@ -34,15 +34,21 @@ that several of the dependencies for these libraries are also dependencies for B
 #. ``sudo apt install openmpi-bin -y``
 
   
-.. warning::
+.. note::
 	
-	Ensure that ``python`` launches python 3. This can be done via the command:	``python --version``
-	
-	If this is not the case, then python-is-python3 is the easiest way to solve the problem:
-	
-	.. code:: bash
-	
-		sudo apt install python-is-python3 -y
+	Ensure that ``python`` launches python 3. 
+
+    This can be done via the command:	``python --version``
+
+	If this is not the case, it is recommended to use a virtual environment:
+
+    ``python3 -m venv venv``
+
+    ``source venv/bin/activate``
+
+    Otherwise python-is-python3 should solve the problem:
+
+	``sudo apt install python-is-python3 -y``
 	
 Once this is complete you are ready to install BigDFT. Start by following the basic install
 steps on the previous page:
