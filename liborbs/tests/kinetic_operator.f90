@@ -232,7 +232,7 @@ program kinetic_operator
       call f_zero(hpsi)
 
       ! calculate the kinetic operator on the input gaussian in Daubechies    
-      call isf_to_daub_kinetic(hx,hy,hz,kx,ky,kz,nspinor,lr,wl,psir,hpsi,ekin,k_strten)
+      call isf_to_daub_kinetic(lr,kx,ky,kz,nspinor,wl,psir,hpsi,ekin,k_strten)
 
       ekin=ekin*0.25_f_double*lr%mesh%volume_element 
       ene_acell(is)=ekin

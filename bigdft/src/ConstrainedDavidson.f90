@@ -51,7 +51,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      orbs,orbsv,nvirt,Lzd,comms,commsv,&
      hx,hy,hz,rxyz,rhopot,psi,v,dpcom,xc,GPU)
   use module_precisions
-  use module_dpbox, only: denspot_distribution
+  use module_dpbox
   use module_types
   use module_interfaces, only: free_full_potential, orthogonalize, write_eigen_objects
   use module_xc
@@ -155,10 +155,9 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   !before transposition, create the array of the occupied
   !wavefunctions in real space, for exact exchange calculations
   if (exctX) then
-     psirocc=f_malloc_ptr(max(max(Lzd%Glr%mesh%ndim*orbs%norbp,&
-          dpcom%ngatherarr(0,1)*orbs%norb),1),id='psirocc')
+     psirocc=f_malloc_ptr(max(dpbox_exctx_dim(dpcom, orbs%norb, orbs%norbp),1),id='psirocc')
 
-     call prepare_psirocc(iproc,nproc,Lzd%Glr,orbs,dpcom%nscatterarr(iproc,2),dpcom%ngatherarr(0,1),psi,psirocc)
+     call prepare_psirocc(iproc,nproc,Lzd%Glr,orbs,dpcom,psi,psirocc)
   end if
 
   

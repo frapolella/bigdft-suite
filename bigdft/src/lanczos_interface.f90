@@ -16,6 +16,7 @@ module lanczos_interface
   use module_types
   use module_xc, only : xc_info
   use module_abscalc
+  use module_dpbox
   use communications_base, only: comms_cubic
   implicit none
 
@@ -36,6 +37,7 @@ module lanczos_interface
      !type(gaussian_basis), pointer :: Gabsorber    !unused?
      type(SIC_data), pointer :: SIC
      type(xc_info), pointer :: xc
+     type(denspot_distribution), pointer :: dpbox
      integer, dimension(:,:), pointer :: ngatherarr 
      real(gp), dimension(:,:),  pointer :: rxyz
      !real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), pointer :: psi
@@ -1048,7 +1050,7 @@ contains
 
     paw%usepaw = .false.
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%ngatherarr,ha%potential,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
          ha%energs,ha%SIC,ha%GPU,ha%xc)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
@@ -1056,7 +1058,7 @@ contains
     !Qvect_tmp   =  wrk
 
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%ngatherarr,ha%potential,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
          ha%energs,ha%SIC,ha%GPU,ha%xc)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
@@ -1154,7 +1156,7 @@ contains
 
     paw%usepaw = .false.
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%ngatherarr,ha%potential,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
          ha%energs,ha%SIC,ha%GPU,ha%xc)
 
     if(  ha%iproc ==0 ) write(*,*)" done "
@@ -1714,7 +1716,7 @@ contains
     !call allocate_comms(nproc,ha%comms,subname)
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
 
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom%ngatherarr(0,1))
+    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom)
 
     Gabs_coeffs = f_malloc_ptr(2*in%L_absorber+1,id='Gabs_coeffs')
 
@@ -1744,6 +1746,7 @@ contains
     ha%nlpsp=>nlpsp !!
     ha%Lzd=>Lzd !!!
     ha%ngatherarr=>dpcom%ngatherarr
+    ha%dpbox=>dpcom
     ha%ndimpot=dpcom%ndimpot
     ha%potential=>pot
     ha%energs = energs
@@ -1870,7 +1873,7 @@ contains
 
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
 
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom%ngatherarr(0,1))
+    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom)
 
     if(   at%paw_NofL( at%astruct%iatype(   in_iat_absorber ) ) .gt. 0   ) then     
     else
@@ -2111,7 +2114,7 @@ contains
     !call allocate_comms(nproc,ha%comms,subname)
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
 
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom%ngatherarr(0,1))
+    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom)
 
     Gabs_coeffs = f_malloc_ptr(2*in%L_absorber+1,id='Gabs_coeffs')
 

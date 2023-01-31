@@ -483,7 +483,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   !here exctxpar might be passed
   !choose to just add the potential if needed
   call LocalHamiltonianApplication(iproc,nproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
-       wfn%Lzd,wfn%confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,wfn%psi,wfn%hpsi,&
+       wfn%Lzd,wfn%confdatarr,denspot%dpbox,denspot%pot_work,wfn%psi,wfn%hpsi,&
        energs,wfn%SIC,GPU,correcth,denspot%xc,pkernel=denspot%pkernelseq)
 
   !in the case of OCL GPU the nonlocal hamiltonian can run after the local hamiltonian to overlap GPU-CPU computation
@@ -546,12 +546,13 @@ end subroutine psitohpsi
 
 !> Application of the Full Hamiltonian
 subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
-     Lzd,nlpsp,confdatarr,ngatherarr,pot,psi,hpsi,paw,&
+     Lzd,nlpsp,confdatarr,dpbox,pot,psi,hpsi,paw,&
      energs,SIC,GPU,xc,pkernel,orbsocc,psirocc)
   use module_precisions
   use module_types
   use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
   use module_xc
+  use module_dpbox
   use public_enums, only: PSPCODE_PAW
   use yaml_output
   use locreg_operations, only: confpot_data
@@ -568,7 +569,7 @@ subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
   type(SIC_data), intent(in) :: SIC
   type(xc_info), intent(in) :: xc
-  integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
+  type(denspot_distribution), intent(in) :: dpbox
   real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
   type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
   !Local variables
@@ -596,15 +597,15 @@ subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
 
   if (.not. present(pkernel)) then
      call LocalHamiltonianApplication(iproc,nproc,at,orbs%npsidim_orbs,orbs,&
-          Lzd,confdatarr,ngatherarr,pot,psi,hpsi,&
+          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
           energs,SIC,GPU,1,xc)
   else if (present(pkernel) .and. .not. present(orbsocc)) then
      call LocalHamiltonianApplication(iproc,nproc,at,orbs%npsidim_orbs,orbs,&
-          Lzd,confdatarr,ngatherarr,pot,psi,hpsi,&
+          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
           energs,SIC,GPU,1,xc,pkernel=pkernel)
   else if (present(pkernel) .and. present(orbsocc) .and. present(psirocc)) then
      call LocalHamiltonianApplication(iproc,nproc,at,orbs%npsidim_orbs,orbs,&
-          Lzd,confdatarr,ngatherarr,pot,psi,hpsi,&
+          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
           energs,SIC,GPU,1,xc,pkernel,orbsocc,psirocc)
   else
      call f_err_throw('HamiltonianApplication, argument error')
@@ -628,8 +629,8 @@ END SUBROUTINE FullHamiltonianApplication
 
 !> Application of the Local Hamiltonian
 subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
-     Lzd,confdatarr,ngatherarr,pot,psi,hpsi,&
-     energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,dpbox,potential,comgp,hpsi_noconf,econf)
+     Lzd,confdatarr,dpbox,pot,psi,hpsi,&
+     energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,potential,comgp,hpsi_noconf,econf)
   use module_precisions
   use module_dpbox, only: denspot_distribution
   use module_types
@@ -658,7 +659,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   type(local_zone_descriptors), intent(in) :: Lzd
   type(SIC_data), intent(in) :: SIC
   type(xc_info), intent(in) :: xc
-  integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
+  type(denspot_distribution),intent(in) :: dpbox
   real(wp), dimension(npsidim_orbs), intent(in) :: psi
   type(confpot_data), dimension(orbs%norbp) :: confdatarr
   real(wp), dimension(:), pointer :: pot
@@ -669,7 +670,6 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   type(coulomb_operator), intent(inout), optional :: pkernel
   type(orbitals_data), intent(in), optional :: orbsocc
   real(wp), dimension(:), pointer, optional :: psirocc
-  type(denspot_distribution),intent(in),optional :: dpbox
   !!real(wp), dimension(max(dpbox%ndimrhopot,orbs%nspin)), intent(in), optional, target :: potential !< Distributed potential. Might contain the density for the SIC treatments
   real(wp), dimension(*), intent(in), optional, target :: potential !< Distributed potential. Might contain the density for the SIC treatments
   type(p2pComms),intent(inout), optional:: comgp
@@ -744,25 +744,20 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
 
   !fill the rest of the potential with the exact-exchange terms
   if (ipotmethod==1) then
-     n3p=ngatherarr(iproc,1)/(Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2))
      !exact exchange for virtual orbitals (needs psirocc)
 
      !here we have to add the round part
      if (present(psirocc) .and. present(orbsocc)) then
 !!$        call exact_exchange_potential_virt(iproc,nproc,at%astruct%geocode,orbs%nspin,&
         call exact_exchange_potential_virt(iproc,nproc,orbs%nspin,&
-             Lzd%Glr,orbsocc,orbs,ngatherarr(0,1),n3p,&
-             0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
-             pkernel,psirocc,psi,pot(ispot))
+             Lzd%Glr,orbsocc,orbs,dpbox,pkernel,psirocc,psi,pot(ispot))
         energs%eexctX = 0._gp
      else
         !here the condition for the scheme should be chosen
         if (.not. op2p_flag) then
 !!$           call exact_exchange_potential(iproc,nproc,at%astruct%geocode,xc,orbs%nspin,&
            call exact_exchange_potential(iproc,nproc,xc,orbs%nspin,&
-                Lzd%Glr,orbs,ngatherarr(0,1),n3p,&
-                0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
-                pkernel,psi,pot(ispot),energs%eexctX)
+                Lzd%Glr,orbs,dpbox,pkernel,psi,pot(ispot),energs%eexctX)
         else
 
 !!$            call exact_exchange_potential_round(iproc,nproc,xc,orbs%nspin,Lzd%Glr,orbs,&
@@ -975,7 +970,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            loop_psi_lr: do while(ket_next(psi_it,ilr=psi_it%ilr))
               fi=psi_it%kwgt*psi_it%occup
               hpsi_ptr => ob_ket_map(hpsi,psi_it)
-              call local_hamiltonian_ket(psi_it,Lzd%hgrids,ipotmethod,xc,&
+              call local_hamiltonian_ket(psi_it,ipotmethod,xc,&
                    pkernelSIC,wrk_lh,psir,vsicpsir,hpsi_ptr,pot,eSIC_DCi,SIC%alpha,epot,ekin)
               energs%ekin=energs%ekin+fi*ekin
 !!if(iproc==0)then
@@ -2912,11 +2907,12 @@ END SUBROUTINE broadcast_kpt_objects
 !!end subroutine minimize_by_orthogonal_transformation
 
 
-subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GPU,xc,nlpsp,rxyz,paw)
+subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,nlpsp,rxyz,paw)
   use module_precisions
   use dictionaries
   use module_types
   use module_xc
+  use module_dpbox
   use module_interfaces, only: LocalHamiltonianApplication, plot_wf
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
@@ -2935,7 +2931,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GP
   type(GPU_pointers), intent(inout) :: GPU
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
   type(xc_info), intent(in) :: xc
-  integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
+  type(denspot_distribution), intent(in) :: dpbox
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
   real(dp), dimension(:), pointer :: local_potential
   type(paw_objects), intent(inout) :: paw
@@ -2954,7 +2950,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GP
   vpsi=f_malloc0(wfn%orbs%npsidim_orbs,id='vpsi')
 
   call LocalHamiltonianApplication(iproc,nproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
-       wfn%Lzd,wfn%confdatarr,ngatherarr,local_potential,wfn%psi,vpsi,&
+       wfn%Lzd,wfn%confdatarr,dpbox,local_potential,wfn%psi,vpsi,&
        energs_tmp,wfn%SIC,GPU,2,xc) !potential only
 
   call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
@@ -3287,9 +3283,9 @@ subroutine paw_update_rho(paw, denspot, atoms)
 
   call f_timing(TCAT_PAW_RHOIJ, "ON")
 
-  nfft = denspot%dpbox%mesh%ndims(1) * denspot%dpbox%mesh%ndims(2) * denspot%dpbox%n3p
+  nfft = denspot%dpbox%ndimpot
   ngfft(1:3) = denspot%dpbox%mesh%ndims
-  ucvol = product(denspot%dpbox%mesh%ndims) *denspot%dpbox%mesh%volume_element
+  ucvol = denspot%dpbox%mesh%ndim * denspot%dpbox%mesh%volume_element
 
   !if (denspot%rhov_is /= ELECTRONIC_DENSITY) stop "rhov must be density here."
   if (bigdft_mpi%iproc == 0) then

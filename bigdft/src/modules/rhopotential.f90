@@ -139,6 +139,7 @@ module rhopotential
        use module_precisions
        use module_types
        use module_xc
+       use module_dpbox
        use communications_base, only: p2pComms
        use communications, only: synchronize_onesided_communication
        use locreg_operations, only: global_to_local
@@ -167,7 +168,7 @@ module rhopotential
        !integer :: i
        integer:: istl, ist, size_Lpot, i3s, i3e, i2s, i2e, i1s, i1e, iispin, ishift
        integer,dimension(:),allocatable:: ilrtable
-       real(wp), dimension(:), pointer :: pot1
+       real(wp), dimension(:), pointer :: pot1, subpot
        integer :: i1shift, i2shift, i3shift
        !integer :: i
 
@@ -182,21 +183,18 @@ module rhopotential
        ! Build the potential on the whole simulation box
        ! NOTE: in the linear scaling case this should be done for a given localisation
        !       region this routine should then be modified or integrated in HamiltonianApplication
-       ! WARNING : orbs%nspin and nspin are not the same !! Check if orbs%nspin should be replaced everywhere
+       ! WARNING : orbs%nspin and dpbox%nrhodim are not the same !! Check if orbs%nspin should be replaced everywhere
        !#############################################################################
        if (iflag<2) then
 
           !determine the dimension of the potential array
-          if (odp) then
-             if (xc_exctXfac(xc) /= 0.0_gp) then
-                npot=int(dpbox%mesh%ndim)*orbs%nspin+&
-                     &   max(max(int(dpbox%mesh%ndim)*orbs%norbp,dpbox%ngatherarr(0,1)*orbs%norb),1) !part which refers to exact exchange
-             else if (dpbox%i3rho_add /= 0 .and. orbs%norbp > 0) then
-                npot=int(dpbox%mesh%ndim)*orbs%nspin+&
-                     &   int(dpbox%mesh%ndim)*max(orbs%norbp,orbs%nspin) !part which refers to SIC correction
-             end if
-          else
-             npot=int(dpbox%mesh%ndim)*orbs%nspin
+          npot = dpbox%mesh%ndim * orbs%nspin
+          if (xc_exctXfac(xc) /= 0.0_gp) then
+             npot=npot+&
+                  &   max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp),1) !part which refers to exact exchange
+          else if (dpbox%i3rho_add /= 0 .and. orbs%norbp > 0) then
+             npot=npot+&
+                  &   int(dpbox%mesh%ndim)*max(orbs%norbp,dpbox%nrhodim) !part which refers to SIC correction
           end if
     !      write(*,*) 'dpbox%ndimgrid, orbs%norbp, npot, odp', dpbox%ndimgrid, orbs%norbp, npot, odp
     !      write(*,*)'nspin',orbs%nspin,dpbox%i3rho_add,dpbox%ndimpot,dpbox%ndimrhopot,sum(potential)
@@ -210,22 +208,20 @@ module rhopotential
              pot1 = f_malloc_ptr(npot,id='pot1')
              ispot=1
              ispotential=1
-             do ispin=1,orbs%nspin
-                call MPI_ALLGATHERV(potential(ispotential),dpbox%ndimpot,&
-                     &   mpidtypw,pot1(ispot),dpbox%ngatherarr(0,1),&
-                     dpbox%ngatherarr(0,2),mpidtypw,dpbox%mpi_env%mpi_comm,ierr)
-                ispot=ispot+int(dpbox%mesh%ndim)
-                ispotential=ispotential+max(1,dpbox%ndimpot)
+             do ispin = 1, orbs%nspin
+                subpot => f_subptr(pot1, from = ispot, size = int(dpbox%mesh%ndim))
+                call dpbox_gather(dpbox, subpot, potential(ispotential))
+                ispot = ispot + dpbox%mesh%ndim
+                ispotential = ispotential + dpbox%ndimpot
              end do
              !continue to copy the density after the potential if required
              if (dpbox%i3rho_add >0 .and. orbs%norbp > 0) then
-                ispot=ispot+dpbox%i3rho_add-1
-                do ispin=1,orbs%nspin
-                   call MPI_ALLGATHERV(potential(ispotential),dpbox%ndimpot,&
-                        &   mpidtypw,pot1(ispot),dpbox%ngatherarr(0,1),&
-                        dpbox%ngatherarr(0,2),mpidtypw,dpbox%mpi_env%mpi_comm,ierr)
-                   ispot=ispot+int(dpbox%mesh%ndim)
-                   ispotential=ispotential+max(1,dpbox%ndimpot)
+                ispot = ispot + dpbox%i3rho_add - 1
+                do ispin = 1, orbs%nspin
+                   subpot => f_subptr(pot1, from = ispot, size = int(dpbox%mesh%ndim))
+                   call dpbox_gather(dpbox, subpot, potential(ispotential))
+                   ispot = ispot + dpbox%mesh%ndim
+                   ispotential = ispotential + dpbox%ndimpot
                 end do
              end if
           else

@@ -754,17 +754,19 @@ contains
 end subroutine plotOrbitals
 
 
-subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
+subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,dpbox)
   use module_precisions
   use module_bigdft_profiling
   use module_types
   use module_xc
+  use module_dpbox
   use module_bigdft_arrays
   implicit none
-  integer, intent(in) :: iproc, ndimfirstproc
+  integer, intent(in) :: iproc
   type(local_zone_descriptors), intent(inout) :: Lzd
   type(orbitals_data), intent(inout) :: orbs
   type(xc_info), intent(in) :: xc
+  type(denspot_distribution), intent(in) :: dpbox
   !local variables
   character(len=*), parameter :: subname='local_potential_dimensions'
   logical :: newvalue
@@ -823,7 +825,7 @@ subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
      !part which refers to exact exchange (only meaningful for one region)
      if (xc_exctXfac(xc) /= 0.0_gp) then
         lzd%ndimpotisf = lzd%ndimpotisf + &
-             max(max(int(lzd%llr(ilr)%mesh%ndim)*orbs%norbp,ndimfirstproc*orbs%norb),1)
+             max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp),1)
      end if
 
   else 
@@ -847,7 +849,7 @@ subroutine local_potential_dimensions(iproc,Lzd,orbs,xc,ndimfirstproc)
      !part which refers to exact exchange (only meaningful for one region)
      if (xc_exctXfac(xc) /= 0.0_gp) then
         lzd%ndimpotisf = lzd%ndimpotisf + &
-             max(max(int(lzd%Glr%mesh%ndim)*orbs%norbp,ndimfirstproc*orbs%norb),1)
+             max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp),1)
      end if
 
 

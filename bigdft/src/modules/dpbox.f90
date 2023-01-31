@@ -22,6 +22,9 @@ module module_dpbox
   integer, parameter, public :: DPB_RHO     = 1 !< Use n3d  for the iterations over z planes
   integer, parameter, public :: DPB_POT     = 2 !< Use n3p  for the iterations over z planes
 
+  integer, parameter, public :: GATHER_POTENTIAL = 2 !< Use n3p for array gathering
+  integer, parameter, public :: GATHER_DENSITY   = 3 !< Use n3d for array gathering
+
   private
 
   !> Structure to store the density / potential distribution among processors.
@@ -78,9 +81,10 @@ module module_dpbox
 
   !Public routines
   public :: dpbox_null,deallocate_denspot_distribution,dpbox_free,dpbox_set
+  public :: dpbox_gather_all,dpbox_gather
   public :: dpbox_iter,dpbox_iter_next
   public :: dpbox_iterator_null, nullify_dpbox_iterator
-  
+  public :: dpbox_exctx_dim
 
 contains
 
@@ -238,7 +242,7 @@ contains
     dpbox%ndimpot=dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3p
     dpbox%ndimrho=dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d
     !dpbox%ndimgrid=dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%mesh%ndims(3)
-    dpbox%ndimrhopot=dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3d*dpbox%nrhodim
+    dpbox%ndimrhopot=dpbox%ndimrho*dpbox%nrhodim
   end subroutine denspot_communications
 
   !> Do the parallel distribution and the descriptors for the density and the potential
@@ -287,6 +291,73 @@ contains
     dpbox%ngatherarr(:,3)=dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%nscatterarr(:,1)
 
   end subroutine dpbox_repartition
+
+  subroutine dpbox_gather(dpbox, full, partial, densorpot, mpi_env)
+    use module_precisions
+    use module_bigdft_mpi
+    use module_bigdft_errors
+    implicit none
+    type(denspot_distribution), intent(in) :: dpbox
+    real(dp), dimension(dpbox%mesh%ndim), intent(out) :: full
+    real(dp), dimension(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3p) :: partial
+    type(mpi_environment), intent(in), optional :: mpi_env
+    integer, intent(in), optional :: densorpot
+
+    integer :: ierr, igather
+    type(mpi_environment) :: env
+
+    env = bigdft_mpi
+    if (present(mpi_env)) env = mpi_env
+
+    igather = GATHER_POTENTIAL
+    if (present(densorpot)) igather = densorpot
+
+    call MPI_ALLGATHERV(partial, dpbox%ngatherarr(env%iproc,1), &
+         mpidtypw, full, dpbox%ngatherarr(0,1), &
+         dpbox%ngatherarr(0,igather), mpidtypw, env%mpi_comm, ierr)
+    if (ierr /= 0) then
+       call f_err_throw("cannot gather array: " // yaml_toa(ierr), &
+            err_name = "BIGDFT_RUNTIME_ERROR")
+    end if
+  end subroutine dpbox_gather
+
+  subroutine dpbox_gather_all(dpbox, full, partial, densorpot, mpi_env)
+    use module_precisions
+    use module_bigdft_mpi
+    use module_bigdft_errors
+    implicit none
+    type(denspot_distribution), intent(in) :: dpbox
+    real(dp), dimension(dpbox%mesh%ndim*dpbox%nrhodim), intent(out) :: full
+    real(dp), dimension(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3p*dpbox%nrhodim) :: partial
+    type(mpi_environment), intent(in), optional :: mpi_env
+    integer, intent(in), optional :: densorpot
+
+    integer :: i, ifull, ipartial, igather
+
+    igather = GATHER_POTENTIAL
+    if (present(densorpot)) igather = densorpot
+
+    ifull = 1
+    ipartial = 1
+    do i = 1, dpbox%nrhodim
+       call dpbox_gather(dpbox, full(ifull), partial(ipartial), densorpot, mpi_env)
+       if (igather == GATHER_POTENTIAL) then
+          ipartial = ipartial + dpbox%ndimpot
+       else
+          ipartial = ipartial + dpbox%ndimrho
+       end if
+       ifull = ifull + dpbox%mesh%ndim
+    end do
+  end subroutine dpbox_gather_all
+
+  pure function dpbox_exctx_dim(dpbox, norb, norbp) result(dim)
+    implicit none
+    type(denspot_distribution), intent(in) :: dpbox
+    integer, intent(in) :: norb, norbp
+    integer :: dim
+
+    dim = max(dpbox%mesh%ndim * norbp, dpbox%ngatherarr(0,1) * norb)
+  end function dpbox_exctx_dim
 
   !> Function nullify an iterator over dpbox
   pure function dpbox_iterator_null() result (boxit)

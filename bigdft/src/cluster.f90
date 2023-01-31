@@ -1152,12 +1152,12 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
               call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,0,&
                    denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work)
               call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,&
+                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
                    psi_perturbed,hpsi_perturbed,&
                    KSwfn%PAW,energs_fake,in%SIC,GPU,denspot%xc,&
                    denspot%pkernelseq)
               call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,&
+                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
                    hpsi_perturbed,h2psi_perturbed,&
                    KSwfn%PAW,energs_fake,in%SIC,GPU,denspot%xc,&
                    denspot%pkernelseq)
@@ -1301,8 +1301,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
            end if
 
            call tddft_casida(iproc,nproc,trim(in%dir_output),atoms,rxyz,&
-                denspot%dpbox%n3p,denspot%dpbox%ngatherarr(0,1),&
-                KSwfn%Lzd%Glr,in%tddft_approach,KSwfn%orbs,VTwfn%orbs,&
+                denspot%dpbox,KSwfn%Lzd%Glr,in%tddft_approach,KSwfn%orbs,VTwfn%orbs,&
                 denspot%f_XC,denspot%pkernelseq,KSwfn%psi,VTwfn%psi,&
                 exc_fac,denspot%dpbox%bitp)
 
@@ -2285,10 +2284,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
         call orbital_basis_associate(ob,orbs=KSwfn%orbs,phis_wvl=KSwfn%psi,Lzd=KSwfn%Lzd)
      end if
   call calculate_forces(iproc,nproc,denspot%pkernel%mpi_env%nproc,KSwfn%Lzd%Glr,atoms,ob,nlpsp,rxyz,&
-          KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-       denspot%dpbox, &
-          denspot%dpbox%i3s+denspot%dpbox%i3xcsh,denspot%dpbox%n3p,&
-          denspot%dpbox%nrhodim,refill_proj,denspot%dpbox%ngatherarr,denspot%rho_work,&
+          denspot%dpbox,refill_proj,denspot%rho_work,&
           denspot%pot_work,denspot%V_XC,fion,fdisp,fxyz,&
        calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,denspot%psoffset,imode,tmb,KSwfn%paw,fpulay)
   call orbital_basis_release(ob)

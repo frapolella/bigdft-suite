@@ -166,7 +166,7 @@ module get_basis
       it=0
       it_tot=0
       !ortho=.true.
-      call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
+      call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
       n3p = f_malloc(0.to.nproc-1,id='n3p')
       do jproc=0,nproc-1
           n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),1)
@@ -292,9 +292,9 @@ module get_basis
                tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
           ! only kinetic because waiting for communications
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,&
+               tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
                & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
-               & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+               & pkernel=denspot%pkernelseq,&
                & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           !!if (auxiliary_arguments_present .and. &
           !!    (target_function==TARGET_FUNCTION_IS_ENERGY .or. target_function==TARGET_FUNCTION_IS_HYBRID)) then
@@ -311,9 +311,9 @@ module get_basis
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,&
+                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
                    & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+                   & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp,&
                    hpsi_noconf=hpsi_tmp,econf=econf)
     
@@ -323,9 +323,9 @@ module get_basis
     
           else
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox%ngatherarr,&
+                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,&
                    & denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+                   & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           end if
     

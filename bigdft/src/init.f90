@@ -1330,7 +1330,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
               domain_volume(at%astruct%cell_dim,at%astruct%dom),&
               pnrm,denspot%dpbox%nscatterarr)
       end if
-      call local_potential_dimensions(iproc,tmb%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
+      call local_potential_dimensions(iproc,tmb%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
       !! if (input%experimental_mode) then
       !!     ! NEW: TRACE MINIMIZATION WITH ORTHONORMALIZATION ####################################
       !!     ortho_on=.true.
@@ -1995,7 +1995,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   !change temporarily value of Lzd%npotddim
   allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
-  call local_potential_dimensions(iproc,Lzde,orbse,denspot%xc,denspot%dpbox%ngatherarr(0,1))
+  call local_potential_dimensions(iproc,Lzde,orbse,denspot%xc,denspot%dpbox)
   call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
@@ -2006,7 +2006,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !update the locregs in the case of locreg for input guess
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
   call FullHamiltonianApplication(iproc,nproc,at,orbse,&
-       Lzde,nlpsp,confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,psi,hpsi,paw,&
+       Lzde,nlpsp,confdatarr,denspot%dpbox,denspot%pot_work,psi,hpsi,paw,&
        energs,input%SIC,GPUe,denspot%xc,&
        pkernel=denspot%pkernelseq)
 
@@ -2016,7 +2016,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 !!$        energs,input%SIC,GPUe,3,pkernel=denspot%pkernelseq)
   call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
   !restore the good value
-  call local_potential_dimensions(iproc,Lzde,orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
+  call local_potential_dimensions(iproc,Lzde,orbs,denspot%xc,denspot%dpbox)
 
   !deallocate potential
   call free_full_potential(denspot%dpbox%mpi_env%nproc,Lzde%lintyp,&
@@ -2498,7 +2498,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   else
      allocate(KSwfn%confdatarr(KSwfn%orbs%norbp))
      call default_confinement_data(KSwfn%confdatarr,KSwfn%orbs%norbp)
-     call local_potential_dimensions(iproc,KSwfn%Lzd,KSwfn%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
+     call local_potential_dimensions(iproc,KSwfn%Lzd,KSwfn%orbs,denspot%xc,denspot%dpbox)
   end if
 
   ! PAW storage initialisation.
@@ -3213,7 +3213,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
          !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
          !there's a problem here if we set init to false, as init_foe will then nullify foe_obj without deallocating/reallocating
          !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, atoms%astruct, in, KSwfn%orbs, tmb%orbs, tmb%foe_obj, .false.)
-         call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d, denspot%rhov)
+         call clean_rho(iproc, nproc, denspot%dpbox%ndimrho, denspot%rhov)
      end if
 
      ! CDFT: calculate w(r) and w_ab, define some initial guess for V and initialize other cdft_data stuff

@@ -2032,10 +2032,12 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    use gaussians, only: gaussian_basis, deallocate_gwf
    use module_xc
    use module_input_keys
+   use module_dpbox
    use locregs
    use locreg_operations, only: confpot_data
    use at_domain, only: domain_geocode
    use wrapper_linalg
+   use module_bigdft_mpi
    implicit none
    integer, intent(in) :: iproc,nproc,nspin,ncong,ixc,ntimes
    real(gp), intent(in) :: hx,hy,hz
@@ -2057,7 +2059,6 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    type(gaussian_basis) :: G
    type(GPU_pointers) :: GPU
    type(xc_info) :: xc
-   integer, dimension(:,:), allocatable :: nscatterarr,ngatherarr
    real(wp), dimension(:,:,:,:), allocatable :: pot,rho
    real(wp), dimension(:), pointer:: pottmp
    real(wp), dimension(:,:), allocatable :: gaucoeffs,psi,hpsi
@@ -2065,6 +2066,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    real(wp), dimension(:), pointer :: gbd_occ
    type(coulomb_operator) :: fake_pkernelSIC
    type(confpot_data), dimension(orbs%norbp) :: confdatarr
+   type(denspot_distribution) :: dpbox
 
    call default_confinement_data(confdatarr,orbs%norbp)
 
@@ -2099,32 +2101,19 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !deallocate the gaussian basis descriptors
    call deallocate_gwf(G)
 
-   !allocate and initialise the potential and the density
-   pot = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='pot')
-   rho = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='rho')
-
-   !here the potential can be used for building the density
-   nscatterarr = f_malloc((/ 0.to.nproc-1, 1.to.4 /),id='nscatterarr')
-   ngatherarr = f_malloc((/ 0.to.nproc-1, 1.to.2 /),id='ngatherarr')
-
    if (ixc < 0) then
       call xc_init(xc, ixc, XC_MIXED, nspin)
    else
       call xc_init(xc, ixc, XC_ABINIT, nspin)
    end if
 
-   !normally nproc=1
-   do jproc=0,nproc-1
-      call PS_dim4allocation(domain_geocode(at%astruct%dom),'D',jproc,nproc,Lzd%Glr%mesh%ndims(1),Lzd%Glr%mesh%ndims(2),&
-              Lzd%Glr%mesh%ndims(3),xc_isgga(xc),(ixc/=13),0,n3d,n3p,n3pi,i3xcsh,i3s)
-      nscatterarr(jproc,1)=n3d
-      nscatterarr(jproc,2)=n3p
-      nscatterarr(jproc,3)=i3s+i3xcsh-1
-      nscatterarr(jproc,4)=i3xcsh
-   end do
+   !allocate and initialise the potential and the density
+   pot = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='pot')
+   rho = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='rho')
 
-   ngatherarr(:,1)=Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nscatterarr(:,2)
-   ngatherarr(:,2)=Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nscatterarr(:,3)
+   !here the potential can be used for building the density
+   call dpbox_set(dpbox, Lzd%Glr%mesh, xc, iproc, nproc, bigdft_mpi%mpi_comm, &
+        "NONE", nspin)
 
    !components of the charge density
    if (orbs%nspinor ==4) then
@@ -2140,13 +2129,13 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    if (rsflag) then
       nrhotot=0
       do jproc=0,nproc-1
-         nrhotot=nrhotot+nscatterarr(jproc,1)
+         nrhotot=nrhotot+dpbox%nscatterarr(jproc,1)
       end do
    else
       nrhotot=Lzd%Glr%mesh%ndims(3)
    end if
 
-   call local_potential_dimensions(iproc,Lzd,orbs,xc,ngatherarr(0,1))
+   call local_potential_dimensions(iproc,Lzd,orbs,xc,dpbox)
 
    !allocate the necessary objects on the GPU
    !set initialisation of GPU part
@@ -2168,7 +2157,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    call nanosec(itsc0)
    do j=1,ntimes
       call tenminustwenty(Lzd%Glr%mesh%ndims(1)*Lzd%Glr%mesh%ndims(2)*nrhotot*nspinn,pot,nproc)
-      call local_partial_density(nproc,rsflag,nscatterarr,&
+      call local_partial_density(nproc,rsflag,dpbox%nscatterarr,&
            nrhotot,Lzd%Glr,nspin,orbs,psi,pot,.false.,pot,orbs%occup)
    end do
    call nanosec(itsc1)
@@ -2191,8 +2180,7 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
    !GPUtime=real(t1-t0,kind=8)
    GPUtime=real(itsc1-itsc0,kind=8)*1.d-9
 
-   call f_free(nscatterarr)
-   call f_free(ngatherarr)
+   call dpbox_free(dpbox)
 
 
    !compare the results between the different actions of the hamiltonian

@@ -2496,10 +2496,7 @@ end if
       !this is associated but not used in the routine for linear scaling
       call orbital_basis_associate(ob,orbs=KSwfn%orbs,Lzd=KSwfn%Lzd,id='intermediate_forces')
       call calculate_forces(iproc,nproc,denspot%pkernel%mpi_env%nproc,KSwfn%Lzd%Glr,at,ob,nlpsp,rxyz,&
-           KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-           denspot%dpbox,&
-           denspot%dpbox%i3s+denspot%dpbox%i3xcsh,denspot%dpbox%n3p,denspot%dpbox%nrhodim,&
-           .false.,denspot%dpbox%ngatherarr,denspot%rho_work,&
+           denspot%dpbox,.false.,denspot%rho_work,&
            denspot%pot_work,denspot%V_XC,fion,fdisp,fxyz,&
            input%calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,denspot%psoffset,1,tmb,fpulay)
       call orbital_basis_release(ob)

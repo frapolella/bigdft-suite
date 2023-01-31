@@ -111,7 +111,7 @@ module get_kernel
           !!energs_work%ncount = 4
           !!call allocate_work_mpiaccumulate(energs_work)
 
-          call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
+          call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
           n3p = f_malloc(0.to.nproc-1,id='n3p')
           do jproc=0,nproc-1
               n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),1)
@@ -141,7 +141,7 @@ module get_kernel
       ! Calculate the Hamiltonian matrix if it is not already present.
       if(calculate_ham) then
 
-          !!call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
+          !!call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
           !!call start_onesided_communication(iproc, nproc, max(denspot%dpbox%ndimpot,1), denspot%rhov, &
           !!     tmb%ham_descr%comgp%nrecvbuf, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, tmb%ham_descr%lzd)
 
@@ -183,9 +183,9 @@ module get_kernel
                    tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
               ! only kinetic as waiting for communications
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox%ngatherarr,denspot%pot_work,&
+                   tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
                    & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+                   & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
               if (auxiliary_arguments_present) then
                   if (tmb%ham_descr%npsidim_orbs > 0) then
@@ -213,9 +213,9 @@ module get_kernel
           call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,2,denspot%dpbox,&
                & denspot%xc,denspot%rhov,denspot%pot_work,tmb%ham_descr%comgp)
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox%ngatherarr,denspot%pot_work,&
+               tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
                & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-               & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+               & pkernel=denspot%pkernelseq,&
                & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           call timing(iproc,'glsynchham1','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
