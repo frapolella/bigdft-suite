@@ -16,7 +16,7 @@ module rhopotential
   private
 
   public :: updatePotential
-  public :: full_local_potential
+  public :: full_local_potential, free_full_potential
   public :: sumrho_for_TMBs
   public :: clean_rho
   public :: corrections_for_negative_charge
@@ -411,6 +411,30 @@ module rhopotential
 
     END SUBROUTINE full_local_potential
 
+    !> Nullify potential (pot)
+    subroutine free_full_potential(nproc,flag,xc,pot)
+      use module_precisions
+      use module_bigdft_profiling
+      use module_bigdft_arrays
+      use module_xc
+      implicit none
+      integer, intent(in) :: nproc, flag
+      type(xc_info), intent(in) :: xc
+      real(wp), dimension(:), pointer :: pot
+      !local variables
+      logical :: odp
+      call f_routine(id='free_full_potential')
+      odp = xc_exctXfac(xc) /= 0.0_gp
+      if (nproc > 1 .or. odp .or. flag > 0 ) then
+         !call f_free_ptr(pot)
+         call f_free_ptr(pot)
+         nullify(pot)
+      else
+         nullify(pot)
+      end if
+
+      call f_release_routine()
+    END SUBROUTINE free_full_potential
 
     subroutine sumrho_for_TMBs(iproc, nproc, hx, hy, hz, collcom_sr, denskern, aux, denskern_, ndimrho, rho, &
             rho_negative, print_results)

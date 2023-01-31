@@ -1611,8 +1611,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   ! @todo pass GPU to be a local variable of this routine (initialized and freed here)
   use module_precisions
   use module_interfaces, only: FullHamiltonianApplication, LDiagHam, &
-       & communicate_density, free_full_potential, inputguess_gaussian_orbitals, &
-       & sumrho
+       & communicate_density, inputguess_gaussian_orbitals, sumrho
   use io, only: write_energies
   use module_types
   use module_xc, only: XC_NO_HARTREE
@@ -1622,7 +1621,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use communications_base, only: comms_cubic
   use communications_init, only: orbitals_communicators
   use communications, only: toglobal_and_transpose
-  use rhopotential, only: full_local_potential, updatePotential
+  use rhopotential
   use public_enums
   use psp_projectors, only: update_nlpsp
   use locreg_operations, only: confpot_data

@@ -611,17 +611,6 @@ module module_interfaces
        end interface
 
       interface
-        subroutine free_full_potential(nproc,flag,xc,pot)
-         use module_precisions, only: gp,dp,wp
-         use module_xc
-         implicit none
-         integer, intent(in) :: nproc,flag
-         type(xc_info), intent(in) :: xc
-         real(wp), dimension(:), pointer :: pot
-        END SUBROUTINE free_full_potential
-      end interface
-
-      interface
         subroutine orthoconstraint(iproc,nproc,orbs,comms,symm,tr_min,&
             psi,hpsi,scprsum,spsi) !n(c) wfd (arg:5)
         use module_precisions, only: gp,dp,wp

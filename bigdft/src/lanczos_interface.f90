@@ -1669,10 +1669,9 @@ contains
     use module_types
     use module_xc
     use lanczos_base
-    use module_interfaces, only: free_full_potential
     use communications_init, only: orbitals_communicators
     use communications_base, only: deallocate_comms
-    use rhopotential, only: full_local_potential
+    use rhopotential
     use module_bigdft_arrays
     implicit none
     integer, intent(in) :: iproc,nproc,nspin
@@ -1817,10 +1816,9 @@ contains
     use module_xc
     use lanczos_base
     ! per togliere il bug 
-    use module_interfaces, only: free_full_potential
     use communications_init, only: orbitals_communicators
     use communications_base, only: deallocate_comms
-    use rhopotential, only: full_local_potential
+    use rhopotential
     use module_bigdft_arrays
     use numerics
 
@@ -2055,9 +2053,8 @@ contains
     use module_xc
     use communications_base, only: deallocate_comms
     ! per togliere il bug 
-    use module_interfaces, only: free_full_potential
     use communications_init, only: orbitals_communicators
-    use rhopotential, only: full_local_potential
+    use rhopotential
     use module_bigdft_arrays
 
     implicit none

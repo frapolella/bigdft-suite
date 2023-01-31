@@ -15,14 +15,14 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: FullHamiltonianApplication, free_full_potential, &
+   use module_interfaces, only: FullHamiltonianApplication, &
         & hpsitopsi, last_orthon, orthogonalize, write_eigen_objects
    use io, only:  write_energies
    use module_xc
    use locregs
    use yaml_output
    use communications, only: transpose_v, untranspose_v
-   use rhopotential, only: full_local_potential
+   use rhopotential
    use diis_sd_optimization
    use module_bigdft_mpi
    use module_bigdft_output
@@ -408,14 +408,14 @@ subroutine davidson(iproc,nproc,in,at,&
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: FullHamiltonianApplication, free_full_potential, &
+   use module_interfaces, only: FullHamiltonianApplication, &
         & orthogonalize, write_eigen_objects
    use module_xc
    use locregs
    use yaml_output
    use communications_base, only: comms_cubic
    use communications, only: transpose_v, untranspose_v
-   use rhopotential, only: full_local_potential
+   use rhopotential
    use locreg_operations, only: confpot_data
    use module_bigdft_mpi
    use module_bigdft_arrays

@@ -53,7 +53,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                        calculate_and_write_multipole_matrices
   use transposed_operations, only: calculate_overlap_transposed
   use foe_base, only: foe_data_set_real
-  use rhopotential, only: full_local_potential
   use transposed_operations, only: calculate_overlap_transposed
 !!$  use bounds, only: geocode_buffers
   use orthonormalization, only : orthonormalizeLocalized

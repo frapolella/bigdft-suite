@@ -20,11 +20,11 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   use module_bigdft_errors
   use module_types
   use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication, &
-       & XC_potential, communicate_density, free_full_potential, sumrho
+       & XC_potential, communicate_density, sumrho
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_mixing
   use module_bigdft_output
-  use rhopotential, only: full_local_potential
+  use rhopotential
   use public_enums
   use rhopotential, only: updatePotential,exchange_and_correlation
   use module_cfd, only: cfd_dump_info, cfd_field, cfd_is_converged
@@ -1385,32 +1385,6 @@ subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,
    call f_release_routine()
 
 END SUBROUTINE SynchronizeHamiltonianApplication
-
-
-!> Nullify potential (pot)
-subroutine free_full_potential(nproc,flag,xc,pot)
-   use module_precisions
-   use module_bigdft_profiling
-   use module_bigdft_arrays
-   use module_xc
-   implicit none
-   integer, intent(in) :: nproc, flag
-   type(xc_info), intent(in) :: xc
-   real(wp), dimension(:), pointer :: pot
-   !local variables
-   logical :: odp
-   call f_routine(id='free_full_potential')
-   odp = xc_exctXfac(xc) /= 0.0_gp
-   if (nproc > 1 .or. odp .or. flag > 0 ) then
-      !call f_free_ptr(pot)
-      call f_free_ptr(pot)
-      nullify(pot)
-   else
-      nullify(pot)
-   end if
-
-   call f_release_routine()
-END SUBROUTINE free_full_potential
 
 
 !> Calculate total energies from the energy terms
