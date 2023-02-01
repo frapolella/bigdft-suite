@@ -1902,7 +1902,8 @@ using Complex=std::complex<double>;
 // //put all the functions as 'extern "C" here'
 extern "C"
 {
-    void dpcpp_fft_destroy(void **plan) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_fft_destroy_r2c(void **plan) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_fft_destroy_c2c(void **plan) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
     void dpcpp_pad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
         const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
     void dpcpp_unpad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
