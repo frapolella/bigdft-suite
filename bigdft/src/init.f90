@@ -89,7 +89,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, &
        & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO
   use ao_inguess, only: lmax_ao
-  use locreg_operations, only: set_wfd_to_wfd
+  use locreg_operations
   use locregs
   use f_ternary
   use pspiof_m, only: pspiof_pspdata_get_projector, pspiof_pspdata_get_n_projectors
@@ -112,14 +112,14 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   logical,intent(in) :: init_projectors_completely !< decide if the projectors has to be filled
   !local variables
   character(len=*), parameter :: subname='createProjectorsArrays'
-  integer :: nbseg_dim,nel_tot,n,i
+  integer :: nel_tot,n,i
   integer :: ireg,isat,natp,ityp,iat, ikpt, ikptp, nkptsproj
   integer :: igamma,l,nmat
   real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad,zerovol
   type(atomic_projector_iter) :: iter
   type(locreg_descriptors) :: plr
   type(locreg_storage) :: lr_storage
-  integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
+  type(workarrays_tolr) :: w
   logical(f_byte), dimension(:,:,:), allocatable :: logridc, logridf
   integer, dimension(1) :: onevec
 
@@ -218,7 +218,6 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   call gather_locreg_storage(lr_storage, bigdft_mpi%nproc, bigdft_mpi%mpi_comm)
 
   ! Distribute the data to all process, using an allreduce
-  nbseg_dim=0
   nel_tot  =0
   call allocate_daubechies_projectors_ptr(nl%projs, nl%nregions)
   do ireg = 1, nl%nregions
@@ -236,8 +235,6 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
      nel_tot = nel_tot + n
      if (nl%projs(ireg)%mproj>0) then
         nl%projs(ireg)%region%nlr = 1
-        nbseg_dim = max(nbseg_dim, &
-             nl%projs(ireg)%region%plr%wfd%nseg_c+nl%projs(ireg)%region%plr%wfd%nseg_f)
      end if
   end do
 
@@ -245,16 +242,17 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
 
   !allocate the work arrays for building tolr array of structures
   if (init_projectors_completely .and. .not. dry_run) then
-     keyg_lin = f_malloc(lr%wfd%nseg_c+lr%wfd%nseg_f, id='keyg_lin')
-     nbsegs_cf= f_malloc(nbseg_dim, id='nbsegs_cf')
+     call create_workarrays_tolr(w, lr)
+     do ireg = 1, nl%nregions
+        if (nl%projs(ireg)%mproj > 0) call workarrays_tolr_add_plr(w, nl%projs(ireg)%region%plr)
+     end do
+     call workarrays_tolr_allocate(w)
      do ireg = 1, nl%nregions
         if (nl%projs(ireg)%mproj <= 0) cycle
         !in the case of linear scaling this section has to be built again
-        call set_wfd_to_wfd(lr,nl%projs(ireg)%region%plr,&
-             keyg_lin,nbsegs_cf,nl%projs(ireg)%region%noverlap,nl%projs(ireg)%region%lut_tolr,nl%projs(ireg)%region%tolr)
+        call set_lr_to_lr(nl%projs(ireg)%region, lr, w)
      end do
-     call f_free(keyg_lin)
-     call f_free(nbsegs_cf)
+     call deallocate_workarrays_tolr(w)
   end if
 
   !control the strategy to be applied following the memory limit

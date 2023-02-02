@@ -7,334 +7,156 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS 
 
-
-!> Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
-!! x is the right hand side on input and the solution on output
-!! This subroutine is almost similar to precong_per
-!! with minor differences: 
-!! -the convolutions are in the surface BC
-!! -the work arrays psifscf and ww are slightly bigger
-!! -the work array z is smaller now
-!! -the Fourier preconditioner is in the surface version
-subroutine precong_slab(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     ncong,cprecr,hx,hy,hz,x)
-  use liborbs_precisions
-  use wrapper_linalg
-  implicit none
-  integer, intent(in) :: n1,n2,n3,ncong
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), dimension(nvctr_c+7*nvctr_f), intent(inout) :: x
-  ! local variables
-  real(gp), dimension(0:8) :: scal
-  real(wp) :: rmr,rmr_new,alpha,beta
-  integer :: i
-  real(wp), dimension(:), allocatable :: b,r,d
-  real(wp), dimension(:), allocatable :: psifscf,ww
-
-  integer, parameter :: lowfil=-14,lupfil=14
-  real(gp), allocatable, dimension(:,:) :: af,bf,cf,ef
-  integer, allocatable, dimension(:) :: modul1,modul3
-
-  call allocate_all()
-
-  call prepare_sdc_slab(n1,n3,modul1,modul3,af,bf,cf,ef,hx,hy,hz)
-
-  !   initializes the wavelet scaling coefficients   
-  call wscal_init_per(scal,hx,hy,hz,cprecr)
-  !b=x
-  call vcopy(nvctr_c+7*nvctr_f,x(1),1,b(1),1) 
-
-  !   compute the input guess x via a Fourier transform in a cubic box.
-  !   Arrays psifscf and ww serve as work arrays for the Fourier
-  call prec_fft_slab_fast(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-       cprecr,hx,hy,hz,x,&
-       psifscf(1),psifscf(n1+2),ww(1),ww(2*((n1+1)/2+1)*(n2+1)*(n3+1)+1))
-
-  !   call apply_hp_slab(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-  !     cprecr,hx,hy,hz,x,d,psifscf,ww) ! d:=Ax
-  call apply_hp_slab_sd(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-       cprecr,x,d,psifscf,ww,modul1,modul3,af,bf,cf,ef) ! d:=Ax
-  r=b-d
- 
-  call wscal_per(nvctr_c,nvctr_f,scal,r(1),r(nvctr_c+1),d(1),d(nvctr_c+1))
-  !rmr=dot_product(r,d)
-  rmr=dot(nvctr_c+7*nvctr_f,r(1),1,d(1),1)
-  do i=1,ncong 
-     !write(*,*)i,rmr
-
-     !      call apply_hp_slab(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     !        cprecr,hx,hy,hz,d,b,psifscf,ww) ! b:=Ad
-     call apply_hp_slab_sd(n1,n2,n3,nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-          cprecr,d,b,psifscf,ww,modul1,modul3,af,bf,cf,ef) ! b:=Ad
-
-     !alpha=rmr/dot_product(d,b)
-     alpha=rmr/dot(nvctr_c+7*nvctr_f,d(1),1,b(1),1)
-     x=x+alpha*d
-     r=r-alpha*b
-
-     call wscal_per(nvctr_c,nvctr_f,scal,r(1),r(nvctr_c+1),b(1),b(nvctr_c+1))
-     !rmr_new=dot_product(r,b)
-     rmr_new=dot(nvctr_c+7*nvctr_f,r(1),1,b(1),1)
-     beta=rmr_new/rmr
-     d=b+beta*d
-     rmr=rmr_new
-  enddo
-
-  call deallocate_all()
-
-contains
-
-  subroutine allocate_all
-    use dynamic_memory
-    modul1 = f_malloc(lowfil.to.n1+lupfil,id='modul1')
-    modul3 = f_malloc(lowfil.to.n3+lupfil,id='modul3')
-    af = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='af')
-    bf = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='bf')
-    cf = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='cf')
-    ef = f_malloc((/ lowfil.to.lupfil, 1.to.3 /),id='ef')
-    b = f_malloc(nvctr_c+7*nvctr_f,id='b')
-    r = f_malloc(nvctr_c+7*nvctr_f,id='r')
-    d = f_malloc(nvctr_c+7*nvctr_f,id='d')
-    psifscf = f_malloc((2*n1+2)*(2*n2+16)*(2*n3+2),id='psifscf')
-    ww = f_malloc((2*n1+2)*(2*n2+16)*(2*n3+2),id='ww')
-  END SUBROUTINE allocate_all
-
-  subroutine deallocate_all
-    use dynamic_memory
-    call f_free(modul1)
-    call f_free(modul3)
-    call f_free(af)
-    call f_free(bf)
-    call f_free(cf)
-    call f_free(ef)
-    call f_free(psifscf)
-    call f_free(ww)
-    call f_free(b)
-    call f_free(r)
-    call f_free(d)
-  END SUBROUTINE deallocate_all
-
-END SUBROUTINE precong_slab
-
-
 !>   Applies the operator (KE+cprecr*I)*x=y
 !!   array x is input, array y is output
-subroutine apply_hp_slab(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,x,y,psifscf,ww)
+subroutine apply_hp_slab_sd(lr,cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f)
-
-  real(gp) hgridh(3)   
-  real(wp),dimension((2*n1+2)*(2*n2+16)*(2*n3+2))::ww,psifscf
-
-  ! x: input, ww:work
-  ! psifscf: output
-  call uncompress_slab(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),   &
-       x(1),x(nvctr_c+1),psifscf,ww)
-
-  hgridh(1)=hx*.5_gp
-  hgridh(2)=hy*.5_gp
-  hgridh(3)=hz*.5_gp
-  ! psifscf: input, ww: output
-  call convolut_kinetic_slab_c(2*n1+1,2*n2+15,2*n3+1,hgridh,psifscf,ww,cprecr)
-
-  ! ww:intput, psifscf: work
-  ! y:output
-  call compress_slab(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-       nseg_f,nvctr_f,keyg(1,nseg_c+1),keyv(nseg_c+1),& 
-       ww,y(1),y(nvctr_c+1),psifscf)
-END SUBROUTINE apply_hp_slab
-
-
-!>   Applies the operator (KE+cprecr*I)*x=y
-!!   array x is input, array y is output
-subroutine apply_hp_slab_sd(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e)
-  use liborbs_precisions
-  implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+  type(locreg_descriptors), intent(in) :: lr
   real(gp), intent(in) :: cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f)
+  real(wp), dimension(array_dim(lr)), intent(in) :: x
+  real(wp), dimension(array_dim(lr)), intent(out) :: y
   integer, parameter :: lowfil=-14,lupfil=14
 
   !n(c) real(gp) hgrid(3)   
-  real(wp),dimension((2*n1+2)*(2*n2+16)*(2*n3+2))::ww,psifscf
+  real(wp),dimension(lr%mesh_fine%ndim)::ww,psifscf
 
-  integer,intent(in)::modul1(lowfil:n1+lupfil)
-  integer,intent(in)::modul3(lowfil:n3+lupfil)
+  integer,intent(in)::modul1(lowfil:lr%mesh_coarse%ndims(1)+lupfil-1)
+  integer,intent(in)::modul3(lowfil:lr%mesh_coarse%ndims(3)+lupfil-1)
   real(gp),intent(in)::a(lowfil:lupfil,3)
   real(gp),intent(in)::b(lowfil:lupfil,3)
   real(gp),intent(in)::c(lowfil:lupfil,3)
   real(gp),intent(in)::e(lowfil:lupfil,3)
-  ! x: input
-  ! psifscf: output
-  call uncompress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),   &
-       x(1),x(nvctr_c+min(1,nvctr_f)),psifscf)
 
-  !n(c) hgrid(1)=hx
-  !n(c) hgrid(2)=hy
-  !n(c) hgrid(3)=hz
-  ! psifscf: input, ww: output
-  !     call convolut_kinetic_slab_c(2*n1+1,2*n2+15,2*n3+1,hgridh,psifscf,ww,cprecr)
-  call convolut_kinetic_slab_sdc(n1,n2,n3,psifscf,ww,cprecr,modul1,modul3,a,b,c,e)
+  real(wp), dimension(0:7), parameter :: scal = (/ 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp /)
 
-  ! ww:intput
-  ! y:output
-  call compress_sd(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),& 
-       ww,y(1),y(nvctr_c+min(1,nvctr_f)))
+  call apply_hp_slab_sd_scal(lr,cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e,scal)
 END SUBROUTINE apply_hp_slab_sd
 
 
 !>   Applies the operator (KE+cprecr*I)*x=y
 !!   array x is input, array y is output
-subroutine apply_hp_slab_sd_scal(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e,scal)
+subroutine apply_hp_slab_sd_scal(lr,cprecr,x,y,psifscf,ww,modul1,modul3,a,b,c,e,scal)
   use liborbs_precisions
+  use locregs
   implicit none
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
+  type(locreg_descriptors), intent(in) :: lr
   real(gp),intent(in) :: scal(0:7)
   real(gp), intent(in) :: cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(in) ::  x(nvctr_c+7*nvctr_f)  
-  real(wp), intent(out) ::  y(nvctr_c+7*nvctr_f)
+  real(wp), dimension(array_dim(lr)), intent(in) :: x
+  real(wp), dimension(array_dim(lr)), intent(out) :: y
   integer, parameter :: lowfil=-14,lupfil=14
 
   !n(c) real(gp) hgrid(3)   
-  real(wp),dimension((2*n1+2)*(2*n2+16)*(2*n3+2))::ww,psifscf
+  real(wp),dimension(lr%mesh_fine%ndim)::ww,psifscf
 
-  integer,intent(in)::modul1(lowfil:n1+lupfil)
-  integer,intent(in)::modul3(lowfil:n3+lupfil)
+  integer,intent(in)::modul1(lowfil:lr%mesh_coarse%ndims(1)+lupfil-1)
+  integer,intent(in)::modul3(lowfil:lr%mesh_coarse%ndims(3)+lupfil-1)
   real(gp),intent(in)::a(lowfil:lupfil,3)
   real(gp),intent(in)::b(lowfil:lupfil,3)
   real(gp),intent(in)::c(lowfil:lupfil,3)
   real(gp),intent(in)::e(lowfil:lupfil,3)
   ! x: input
   ! psifscf: output
-  call uncompress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),   &
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),&
-       x(1),x(nvctr_c+min(1,nvctr_f)),psifscf,scal)
+  call decompress_sd_scal(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), &
+       x, psifscf, scal)
 
-  !n(c) hgrid(1)=hx
-  !n(c) hgrid(2)=hy
-  !n(c) hgrid(3)=hz
   ! psifscf: input, ww: output
   !     call convolut_kinetic_slab_c(2*n1+1,2*n2+15,2*n3+1,hgridh,psifscf,ww,cprecr)
-  call convolut_kinetic_slab_sdc(n1,n2,n3,psifscf,ww,cprecr,modul1,modul3,a,b,c,e)
+  call convolut_kinetic_slab_sdc(lr%mesh_coarse%ndims(1)-1, lr%mesh_coarse%ndims(2)-1, &
+       lr%mesh_coarse%ndims(3)-1, psifscf,ww,cprecr,modul1,modul3,a,b,c,e)
   ! ww:intput
   ! y:output
-  call compress_sd_scal(n1,n2,n3,nseg_c,nvctr_c,keyg(1,1),keyv(1),& 
-       nseg_f,nvctr_f,keyg(1,nseg_c+min(1,nseg_f)),keyv(nseg_c+min(1,nseg_f)),& 
-       ww,y(1),y(nvctr_c+min(1,nvctr_f)),scal)
+  call compress_sd_scal(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), &
+       ww, y, scal)
 
 END SUBROUTINE apply_hp_slab_sd_scal
 
 
 !> Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
 !! hpsi is the right hand side on input and the solution on output
-subroutine prec_fft_slab_fast(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi,kern_k1,kern_k3,z,x_c)
+subroutine prec_fft_slab_fast(lr,cprecr,hpsi,kern_k1,kern_k3,z,x_c)
   use liborbs_precisions
-  implicit none 
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) ::  hpsi(nvctr_c+7*nvctr_f)
-  !local variables
-  real(gp) :: kern_k1(0:n1),kern_k3(0:n3)
-  real(wp) :: x_c(0:n1,0:n2,0:n3)! in and out of Fourier preconditioning
-  real(wp) :: z(2,0:(n1+1)/2,0:n2,0:n3)! work array for FFT
+  use compression
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
+
+  !work arrays
+  real(gp):: kern_k1(lr%mesh_coarse%ndims(1)),kern_k3(lr%mesh_coarse%ndims(3))
+  real(wp),dimension(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),lr%mesh_coarse%ndims(3)):: x_c! in and out of Fourier preconditioning
+  real(wp) :: z(2,lr%mesh_coarse%ndims(1)/2+1,lr%mesh_coarse%ndims(2),lr%mesh_coarse%ndims(3))! work array for FFT
 
   ! diagonally precondition the wavelet part  
-  if (nvctr_f > 0) then
-     call wscal_f(nvctr_f,hpsi(nvctr_c+1),hx,hy,hz,cprecr)
+  if (lr%wfd%nvctr_f > 0) then
+     call wscal_f(lr%wfd%nvctr_f,hpsi(lr%wfd%nvctr_c+1),lr%mesh_coarse%hgrids(1), &
+          lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3),cprecr)
   end if
 
-  call make_kernel(n1,hx,kern_k1)
+  call make_kernel(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%hgrids(1),kern_k1)
+  call make_kernel(lr%mesh_coarse%ndims(3)-1,lr%mesh_coarse%hgrids(3),kern_k3)
 
-  call make_kernel(n3,hz,kern_k3)
-
-  call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_decompress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
   !   solve the helmholtz equation for the scfunction part  
-  call hit_with_kernel_slab(x_c,z,kern_k1,kern_k3,n1,n2,n3,cprecr,hy)   
+  call hit_with_kernel_slab(x_c,z,kern_k1,kern_k3,lr%mesh_coarse%ndims(1)-1, &
+       lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,cprecr,lr%mesh_coarse%hgrids(2))   
 
-  call compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_compress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
 END SUBROUTINE prec_fft_slab_fast
 
 
 !> Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
 !! hpsi is the right hand side on input and the solution on output
-subroutine prec_fft_wire_fast(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi,kern_k3,x_c)
+subroutine prec_fft_wire_fast(lr,cprecr,hpsi,kern_k3,x_c)
   use liborbs_precisions
-  implicit none 
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) ::  hpsi(nvctr_c+7*nvctr_f)
-  !local variables
-  real(gp) :: kern_k3(0:n3)
-  real(wp) :: x_c(0:n1,0:n2,0:n3)! in and out of Fourier preconditioning
+  use compression
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
+
+  !work arrays
+  real(gp):: kern_k3(lr%mesh_coarse%ndims(3))
+  real(wp),dimension(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2),lr%mesh_coarse%ndims(3)):: x_c! in and out of Fourier preconditioning
 
   ! diagonally precondition the wavelet part  
-  if (nvctr_f > 0) then
-     call wscal_f(nvctr_f,hpsi(nvctr_c+1),hx,hy,hz,cprecr)
+  if (lr%wfd%nvctr_f > 0) then
+     call wscal_f(lr%wfd%nvctr_f,hpsi(lr%wfd%nvctr_c+1),lr%mesh_coarse%hgrids(1), &
+          lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3),cprecr)
   end if
 
-  call make_kernel(n3,hz,kern_k3)
+  call make_kernel(lr%mesh_coarse%ndims(3)-1,lr%mesh_coarse%hgrids(3),kern_k3)
 
-  call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_decompress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
   !   solve the helmholtz equation for the scfunction part  
 !  call hit_with_kernel_wire(x_c,z,kern_k3,n1,n2,n3,cprecr,hx,hy)   
 
-  call compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call wfd_compress(lr%wfd, lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(2), &
+       lr%mesh_coarse%ndims(3), x_c, hpsi)
 
 END SUBROUTINE prec_fft_wire_fast
 
 
 !> Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
 !! hpsi is the right hand side on input and the solution on output
-subroutine prec_fft_slab(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi)
+subroutine prec_fft_slab(lr,cprecr,hpsi)
   use liborbs_precisions
-  implicit none 
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) ::  hpsi(nvctr_c+7*nvctr_f)
+  use dynamic_memory
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
   !local variables
   real(gp), dimension(:), allocatable :: kern_k1,kern_k3
   real(wp), dimension(:,:,:), allocatable :: x_c! in and out of Fourier preconditioning
@@ -342,18 +164,7 @@ subroutine prec_fft_slab(n1,n2,n3, &
 
   call allocate_all
 
-  ! diagonally precondition the wavelet part  
-  call wscal_f(nvctr_f,hpsi(nvctr_c+1),hx,hy,hz,cprecr)
-
-  call make_kernel(n1,hx,kern_k1)
-  call make_kernel(n3,hz,kern_k3)
-
-  call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
-
-  !   solve the helmholtz equation for the scfunction part  
-  call hit_with_kernel_slab(x_c,z,kern_k1,kern_k3,n1,n2,n3,cprecr,hy)   
-
-  call   compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call prec_fft_slab_fast(lr, cprecr, hpsi, kern_k1, kern_k3, z, x_c)
 
   call deallocate_all
 
@@ -361,10 +172,10 @@ contains
 
   subroutine allocate_all
     use dynamic_memory
-    kern_k1 = f_malloc(0.to.n1,id='kern_k1')
-    kern_k3 = f_malloc(0.to.n3,id='kern_k3')
-    z = f_malloc((/ 1.to.2, 0.to.(n1+1)/2, 0.to.n2, 0.to.n3 /),id='z')
-    x_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='x_c')
+    kern_k1 = f_malloc(lr%mesh_coarse%ndims(1),id='kern_k1')
+    kern_k3 = f_malloc(lr%mesh_coarse%ndims(3),id='kern_k3')
+    z = f_malloc((/ 2, lr%mesh_coarse%ndims(1)/2+1, lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3) /),id='z')
+    x_c = f_malloc(lr%mesh_coarse%ndims,id='x_c')
   END SUBROUTINE allocate_all
 
   subroutine deallocate_all
@@ -380,51 +191,33 @@ END SUBROUTINE prec_fft_slab
 
 !> Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
 !! hpsi is the right hand side on input and the solution on output
-subroutine prec_fft_wire(n1,n2,n3, &
-     nseg_c,nvctr_c,nseg_f,nvctr_f,keyg,keyv, &
-     cprecr,hx,hy,hz,hpsi)
+subroutine prec_fft_wire(lr,cprecr,hpsi)
   use liborbs_precisions
+  use dynamic_memory
+  use locregs
   implicit none 
-  integer, intent(in) :: n1,n2,n3
-  integer, intent(in) :: nseg_c,nvctr_c,nseg_f,nvctr_f
-  real(gp), intent(in) :: hx,hy,hz,cprecr
-  integer, dimension(2,nseg_c+nseg_f), intent(in) :: keyg
-  integer, dimension(nseg_c+nseg_f), intent(in) :: keyv
-  real(wp), intent(inout) ::  hpsi(nvctr_c+7*nvctr_f)
+  type(locreg_descriptors), intent(in) :: lr
+  real(gp), intent(in) :: cprecr
+  real(wp), dimension(array_dim(lr)), intent(inout) :: hpsi
   !local variables
   real(gp), dimension(:), allocatable :: kern_k3
   real(wp), dimension(:,:,:), allocatable :: x_c! in and out of Fourier preconditioning
-  real(wp), allocatable::z(:,:,:,:) ! work array for FFT
 
   call allocate_all
 
-  ! diagonally precondition the wavelet part  
-  call wscal_f(nvctr_f,hpsi(nvctr_c+1),hx,hy,hz,cprecr)
-
-  call make_kernel(n3,hz,kern_k3)
-
-  call uncompress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
-
-  !   solve the helmholtz equation for the scfunction part  
-!  call hit_with_kernel_wire(x_c,z,kern_k3,n1,n2,n3,cprecr,hx,hy)
-
-  call compress_c(hpsi,x_c,keyg(1,1),keyv(1),nseg_c,nvctr_c,n1,n2,n3)
+  call prec_fft_wire_fast(lr, cprecr, hpsi, kern_k3, x_c)
 
   call deallocate_all
 
 contains
 
   subroutine allocate_all
-    use dynamic_memory
-    kern_k3 = f_malloc(0.to.n3,id='kern_k3')
-    z = f_malloc((/ 1.to.2, 0.to.(n1+1)/2, 0.to.n2, 0.to.n3 /),id='z') ! check if size should be different wrt surface BC.
-    x_c = f_malloc((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='x_c')
+    kern_k3 = f_malloc(lr%mesh_coarse%ndims(3),id='kern_k3')
+    x_c = f_malloc(lr%mesh_coarse%ndims,id='x_c')
   END SUBROUTINE allocate_all
 
   subroutine deallocate_all
-    use dynamic_memory
     call f_free(kern_k3)
-    call f_free(z)
     call f_free(x_c)
   END SUBROUTINE deallocate_all
 

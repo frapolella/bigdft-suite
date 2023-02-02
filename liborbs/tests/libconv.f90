@@ -255,11 +255,8 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
         ekin=ekin+ekino
 
         !new compression routine in standard form
-        call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
-             lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-             lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-             w%y_c(1,idx),w%y_f(1,idx),&
-             hpsi(1,idx),hpsi(ipsif,idx))
+        call compress_and_accumulate_standard(lr%wfd,lr%nboxc,lr%nboxf,&
+             hpsi,w%y_c(1,idx),w%y_f(1,idx))
 !!$        call compress_forstandard(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$             lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3,  &
 !!$             lr%wfd%nseg_c,lr%wfd%nvctr_c,&
@@ -323,10 +320,8 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !!$                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
 !!$                   w%y_c(1,idx),psir(1,idx),&
 !!$                   1.0_wp,0.0_wp)
-           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
+           call compress_and_accumulate_mixed(lr%wfd,lr%nboxc,&
+                hpsi(1,idx),psir(1,idx))
 
 !!$           call compress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
@@ -411,10 +406,8 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !!$                dimsin=dimsout
 !!$             end do
 
-           call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
+           call compress_and_accumulate_mixed(lr%wfd,lr%nboxc, &
+                hpsi(1,idx),psir(1,idx))
 
 !!$           call compress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
@@ -449,10 +442,8 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
            kstrten=kstrten+kstrteno
            !ekin=ekin+ekino
 
-           call compress_and_accumulate_standard(lr%mesh_coarse%ndims,lr%nboxf,lr%wfd,&
-                lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                w%y_c(1,idx),w%y_f(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
+           call compress_and_accumulate_standard(lr%wfd,lr%nboxc,lr%nboxf,&
+                hpsi, w%y_c(1,idx),w%y_f(1,idx))
 
 !!$           call compress_per_f(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
@@ -499,10 +490,8 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 
               call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                    w%y_c(1,idx),psir(1,idx))
-              call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                   lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                   lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                   psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
+              call compress_and_accumulate_mixed(lr%wfd,lr%nboxc,&
+                   hpsi(1,idx),psir(1,idx))
 
 !!$              call compress_per(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                   lr%wfd%nseg_c,lr%wfd%nvctr_c,&
@@ -587,10 +576,8 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 
 !!$              call analyse_per_self(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                   w%y_c(1,idx),psir(1,idx))
-              call compress_and_accumulate_mixed(lr%mesh_coarse%ndims,lr%wfd,&
-                   lr%wfd%keyvloc(1),lr%wfd%keyvloc(isegf),&
-                   lr%wfd%keygloc(1,1),lr%wfd%keygloc(1,isegf),&
-                   psir(1,idx),hpsi(1,idx),hpsi(ipsif,idx))
+              call compress_and_accumulate_mixed(lr%wfd,lr%nboxc,&
+                   hpsi(1,idx),psir(1,idx))
 
 !!$              call compress_per(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                   lr%wfd%nseg_c,lr%wfd%nvctr_c,&

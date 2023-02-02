@@ -63,6 +63,14 @@ module locregs
      module procedure allocate_locregs_ptr
   end interface assignment(=)
 
+  type, public :: interacting_locreg
+     type(locreg_descriptors) :: plr !< localization region descriptor
+     integer :: nlr !< total no. localization regions potentially interacting with the plr
+     type(wfd_to_wfd), dimension(:), pointer :: tolr !<maskings for the locregs, dimension noverlap
+     integer,dimension(:),pointer :: lut_tolr !< lookup table for tolr, dimension noverlap
+     integer :: noverlap !< number of locregs which overlap with the projectors of the given atom
+  end type interacting_locreg
+
   ! Used outside liborbs:
   public :: locreg_null,nullify_locreg_descriptors
   public :: init_lr, init_llr_from_spheres, init_llr_from_centers
@@ -80,6 +88,8 @@ module locregs
   public :: read_array_txt, read_array_bin
   public :: dump_array_txt, dump_array_bin
   public :: lr_reformat, lr_do_reformat, lr_rewrap
+  public :: nullify_interacting_locreg, deallocate_interacting_locreg
+  public :: lr_resize
 
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
@@ -96,6 +106,8 @@ module locregs
      module procedure lr_rewrap_grid, lr_rewrap_array
   end interface lr_rewrap
 
+  public :: lr_invert, lr_bucket, lr_count_bucketing, lr_reduce_bucketing
+
   public :: extract_lr,gather_locreg_storage
   public :: lr_storage_free,lr_storage_init
   public :: steal_lr
@@ -109,6 +121,8 @@ module locregs
   interface lr_accumulate
      module procedure acc_from_tensprod, acc_from_tensprod_cossin
   end interface lr_accumulate
+
+  public :: lr_loc_weights, lr_n_c_points, lr_n_f_points
   
   ! Used only in liborbs:
   public :: store_lr, lr_box
@@ -165,6 +179,32 @@ contains
 
   end subroutine deallocate_locreg_descriptors
 
+  pure subroutine nullify_interacting_locreg(tolr)
+    implicit none
+    type(interacting_locreg), intent(out) :: tolr
+    tolr%nlr=0
+    call nullify_locreg_descriptors(tolr%plr)
+    nullify(tolr%tolr)
+    nullify(tolr%lut_tolr)
+    tolr%noverlap=0
+  end subroutine nullify_interacting_locreg
+
+  subroutine deallocate_interacting_locreg(tolr)
+    use dynamic_memory
+    implicit none
+    type(interacting_locreg), intent(inout) :: tolr
+    !local variables
+    integer :: ilr
+    if (associated(tolr%tolr)) then
+       do ilr=lbound(tolr%tolr,1),ubound(tolr%tolr,1)
+          call deallocate_wfd_to_wfd(tolr%tolr(ilr))
+       end do
+       deallocate(tolr%tolr)
+       nullify(tolr%tolr)
+    end if
+    call f_free_ptr(tolr%lut_tolr)
+    call deallocate_locreg_descriptors(tolr%plr)
+  end subroutine deallocate_interacting_locreg
 
   subroutine nullify_lr_pointers(lr)
     use bounds
@@ -484,7 +524,7 @@ contains
   end subroutine communicate_locreg_descriptors_basics
   
   subroutine communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
-       rootarr, llr_on_all_mpi, nlr_max, lr_par, comm)
+       rootarr, llr_on_all_mpi, nlr_max, lr_par, lr_ovr, comm)
     use dynamic_memory
     use wrapper_mpi
     use liborbs_errors
@@ -496,6 +536,7 @@ contains
     type(locreg_descriptors),dimension(nlr),intent(inout) :: llr
     integer,dimension(nlr),intent(in) :: rootarr
     integer,dimension(nlr_max, 0:nproc-1), intent(in) :: lr_par
+    integer,dimension(:), intent(in) :: lr_ovr
     integer, intent(in) :: llr_on_all_mpi
 
     ! Local variables
@@ -533,7 +574,7 @@ contains
     ! Determine which locregs process iproc should get.
     ncover = 0
     !$omp parallel default(none) &
-    !$omp shared(ncover, nlr, rootarr, covered, lr_par, glr, llr, iproc, llr_on_all_mpi, nlr_max) &
+    !$omp shared(ncover, nlr, rootarr, covered, lr_par, lr_ovr, glr, llr, iproc, llr_on_all_mpi, nlr_max) &
     !$omp private(ilr, jlr, isoverlap)
     !$omp do reduction(+: ncover)
     do ilr=1,nlr
@@ -542,6 +583,13 @@ contains
        do jlr = 1, nlr_max
           if (lr_par(jlr, iproc) < 1) exit
           call check_overlap_cubic_periodic(glr,llr(ilr),llr(lr_par(jlr, iproc)),isoverlap)
+          if (isoverlap) then
+             covered(ilr)=.true.
+             exit
+          end if
+       end do
+       do jlr = 1, size(lr_ovr)
+          call check_overlap_cubic_periodic(glr,llr(ilr),llr(lr_ovr(jlr)),isoverlap)
           if (isoverlap) then
              covered(ilr)=.true.
              exit
@@ -617,7 +665,6 @@ contains
     !do ilr=1,nlr
     do ii=1,ncover
        ilr = cover_id(ii)
-       root=rootarr(ilr)
        !if (covered(ilr,iproc)) then
        ncount=6*(llr(ilr)%wfd%nseg_c+llr(ilr)%wfd%nseg_f)
        maxrecvdim=maxrecvdim+ncount
@@ -653,7 +700,7 @@ contains
           ncount_par(root) = ncount_par(root) + ncount
           mask(:,ithread) = lr_par(:, root) > 0
           ist_source = 0
-          do while(any(mask))
+          do while(any(mask(:,ithread)))
              iiorb = minloc(lr_par(:, root), 1, mask(:, ithread))
              jlr=lr_par(iiorb, root)
              mask(iiorb, ithread) = .false.
@@ -1380,7 +1427,7 @@ contains
     end subroutine init_sized
 
     subroutine init_llr_from_spheres(iproc, nproc, glr, hx, hy, hz, nlr, llr, &
-         llr_on_all_mpi, calculateBounds, nlr_max, lr_par, comm)
+         llr_on_all_mpi, calculateBounds, nlr_max, lr_par, lr_ovr, comm)
       use at_domain, only: domain_geocode,domain_periodic_dims
       use liborbs_precisions
       use liborbs_profiling
@@ -1394,6 +1441,7 @@ contains
       integer, intent(in) :: llr_on_all_mpi
       logical, dimension(nlr), intent(in) :: calculateBounds
       integer, dimension(nlr_max, nproc), intent(in) :: lr_par
+      integer, dimension(:), intent(in) :: lr_ovr
       integer, intent(in) :: comm
 
       logical, dimension(3) :: peri
@@ -1453,7 +1501,7 @@ contains
          ! Communicate those parts of the locregs that all processes need.
          call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, llr, comm)
          call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
-              rootarr, llr_on_all_mpi, nlr_max, lr_par, comm)
+              rootarr, llr_on_all_mpi, nlr_max, lr_par, lr_ovr, comm)
          call f_timing(WFD_COMM_CAT(), 'OF')
       end if
 
@@ -2534,6 +2582,175 @@ contains
       END FUNCTION im_im_cmplx_prod
 
     END SUBROUTINE acc_from_tensprod_cossin
+  
+    subroutine lr_loc_weights(lr, glr, i3start, j3start, j3end, &
+         weightloc_c, weightloc_f, isize_c, isize_f)
+      use liborbs_precisions
+      use compression
+      use liborbs_errors
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr, glr
+      integer, intent(in) :: i3start, j3start, j3end
+      real(gp), dimension(0:glr%mesh_coarse%ndims(1)-1,&
+           0:glr%mesh_coarse%ndims(2)-1, j3start:j3end), &
+           intent(inout) :: weightloc_c, weightloc_f
+      integer, intent(inout), optional :: isize_c, isize_f
+
+      integer :: n1p1, np
+      integer :: iseg, j0, j1, i0, i1, i2, i3, jj3, i
+
+      if (present(isize_c)) isize_c = isize_c + lr%wfd%nvctr_c
+      if (present(isize_f)) isize_f = isize_f + lr%wfd%nvctr_f
+      n1p1=glr%mesh_coarse%ndims(1)
+      np=n1p1*glr%mesh_coarse%ndims(2)
+
+      !$omp parallel do default(none) &
+      !$omp shared(lr, glr, j3start, j3end, np, n1p1, i3start, weightloc_c, weightloc_f) &
+      !$omp private(iseg, j0, j1, i3, jj3, i2, i0, i1, i)
+      do iseg=1,lr%wfd%nseg_c + lr%wfd%nseg_f
+         call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
+
+         jj3=modulo(i3-i3start,glr%mesh_coarse%ndims(3))+1
+         if (jj3>j3end) then
+            write(*,'(a,5i8)') 'i3, i3start, glr%d%n3, jj3, j3end',&
+                 i3, i3start, glr%mesh_coarse%ndims(3)-1, jj3, j3end
+            call f_err_throw('strange 2.1')
+         end if
+         if (jj3<j3start) then
+            write(*,'(a,5i8)') 'i3, i3start, glr%d%n3, jj3, j3start', &
+                 i3, i3start, glr%mesh_coarse%ndims(3)-1, jj3, j3start
+            call f_err_throw('strange 2.2')
+         end if
+         if (iseg > lr%wfd%nseg_c) then
+            do i=i0,i1
+               weightloc_f(i,i2,jj3)=weightloc_f(i,i2,jj3)+1._gp
+            end do
+         else
+            do i=i0,i1
+               weightloc_c(i,i2,jj3)=weightloc_c(i,i2,jj3)+1._gp
+            end do
+         end if
+      end do
+      !$omp end parallel do
+    end subroutine lr_loc_weights
+
+    subroutine lr_bucket(glr, nbuckets, ibucket_c, ibucket_f, weights_c, weights_f, &
+         limits_c, limits_f, bucket_c, bucket_f, i3_c, i3_f, sum_c, sum_f, nval_c, nval_f, &
+         woffset_c, woffset_f, ioffset_c, ioffset_f, i3start, i3end)
+      use liborbs_precisions
+      use f_utils
+      implicit none
+      type(locreg_descriptors), intent(in) :: glr
+      integer, intent(in) :: nbuckets
+      integer, intent(inout) :: ibucket_c, ibucket_f
+      real(gp), dimension(:,:,:), intent(in) :: weights_c, weights_f
+      real(gp), dimension(0:nbuckets-1), intent(in) :: limits_c, limits_f
+      integer, dimension(2, 0:nbuckets-1), intent(out) :: bucket_c, bucket_f
+      integer, dimension(2, 0:nbuckets-1), intent(out) :: i3_c, i3_f
+      real(gp), dimension(0:nbuckets-1), intent(out) :: sum_c, sum_f
+      integer, dimension(0:nbuckets-1), intent(out) :: nval_c, nval_f
+      real(gp), intent(in), optional :: woffset_c, woffset_f
+      integer, intent(in), optional :: ioffset_c, ioffset_f, i3start, i3end
+
+      integer :: n1p1, np, iitot_c, iitot_f, i, i0, i1, i2, i3, ii3, i3s, i3e, iseg
+      real(gp) :: tt_c, tt_f
+
+      tt_c = 0._gp
+      if (present(woffset_c)) tt_c = woffset_c
+      iitot_c = 0
+      if (present(ioffset_c)) iitot_c = ioffset_c
+      tt_f = 0._gp
+      if (present(woffset_f)) tt_f = woffset_f
+      iitot_f = 0
+      if (present(ioffset_f)) iitot_f = ioffset_f
+
+      i3s = 1
+      if (present(i3start)) i3s = i3start
+      i3e = glr%mesh_coarse%ndims(3)
+      if (present(i3end)) i3e = i3end
+
+      call f_zero(bucket_c)
+      call f_zero(bucket_f)
+      call f_zero(i3_c)
+      call f_zero(i3_f)
+      call f_zero(nval_c)
+      call f_zero(sum_c)
+      call f_zero(nval_f)
+      call f_zero(sum_f)
+
+      n1p1 = glr%mesh_coarse%ndims(1)
+      np = n1p1*glr%mesh_coarse%ndims(2)
+      if (ibucket_c == 0 .and. nbuckets == 1) then
+         bucket_c(1, 0) = 1
+         bucket_c(2, 0) = glr%wfd%nvctr_c
+         i3_c(1, 0) = (glr%wfd%keyglob(2, 1)-1)/np + 1
+         i3_c(2, 0) = (glr%wfd%keyglob(2, glr%wfd%nseg_c)-1)/np + 1
+      end if
+      do iseg = 1, glr%wfd%nseg_c
+         call segment_to_grid(glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
+         if (i3+1<i3s) cycle
+         if (i3+1>i3e) exit
+         ii3=i3+1-i3s+1
+         do i=i0,i1
+            iitot_c = iitot_c + 1
+            tt_c = tt_c + weights_c(i+1,i2+1,ii3)
+            if (ibucket_c < nbuckets - 1) then
+               if (tt_c >= limits_c(ibucket_c + 1)) then
+                  if (ibucket_c == 0) then
+                     bucket_c(1, 0) = 1
+                     i3_c(1, 0) = (glr%wfd%keyglob(2, 1)-1)/np + 1
+                  end if
+                  ibucket_c = ibucket_c + 1
+                  bucket_c(1, ibucket_c) = iitot_c
+                  i3_c(1, ibucket_c) = i3 + 1
+                  if (ibucket_c == nbuckets-1) then
+                     bucket_c(2, ibucket_c) = glr%wfd%nvctr_c
+                     i3_c(2, ibucket_c) = (glr%wfd%keyglob(2, glr%wfd%nseg_c)-1)/np + 1
+                  end if
+               end if
+            end if
+            nval_c(ibucket_c) = nval_c(ibucket_c) + nint(sqrt(weights_c(i+1,i2+1,ii3))) !total number of grid points to be handled by process jjproc
+            sum_c(ibucket_c) = sum_c(ibucket_c) + weights_c(i+1,i2+1,ii3) !total weight to be handled by process jjproc
+         end do
+      end do
+
+      if (glr%wfd%nseg_f == 0) then
+         bucket_f(1, 0) = -1
+      else if (ibucket_f == 0 .and. nbuckets == 1) then
+         bucket_f(1, 0) = 1
+         bucket_f(2, 0) = glr%wfd%nvctr_f
+         i3_f(1, 0) = (glr%wfd%keyglob(2, glr%wfd%nseg_c + 1)-1)/np + 1
+         i3_f(2, 0) = (glr%wfd%keyglob(2, glr%wfd%nseg_c + glr%wfd%nseg_f)-1)/np + 1
+      end if
+      do iseg = glr%wfd%nseg_c + 1, glr%wfd%nseg_c + glr%wfd%nseg_f
+         call segment_to_grid(glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
+         if (i3+1<i3s) cycle
+         if (i3+1>i3e) exit
+         ii3=i3+1-i3s+1
+         do i=i0,i1
+            iitot_f = iitot_f + 1
+            tt_f = tt_f + weights_f(i+1,i2+1,ii3)
+            if (ibucket_f < nbuckets - 1) then
+               if (tt_f >= limits_f(ibucket_f + 1)) then
+                  if (ibucket_f == 0) then
+                     bucket_f(1, 0) = 1
+                     i3_f(1, 0) = (glr%wfd%keyglob(2, glr%wfd%nseg_c + 1)-1)/np + 1
+                  end if
+                  ibucket_f = ibucket_f + 1
+                  bucket_f(1, ibucket_f) = iitot_f
+                  i3_f(1, ibucket_f) = i3 + 1
+                  if (ibucket_f == nbuckets-1) then
+                     bucket_f(2, ibucket_f) = glr%wfd%nvctr_f
+                     i3_f(2, ibucket_f) = (glr%wfd%keyglob(2, glr%wfd%nseg_c + glr%wfd%nseg_f)-1)/np + 1
+                  end if
+               end if
+            end if
+            nval_f(ibucket_f) = nval_f(ibucket_f) + nint(sqrt(weights_f(i+1,i2+1,ii3))) !total number of grid points to be handled by process jjproc
+            sum_f(ibucket_f) = sum_f(ibucket_f) + weights_f(i+1,i2+1,ii3) !total weight to be handled by process jjproc
+         end do
+      end do
+
+    end subroutine lr_bucket
 
     ! Warning, currently only read wfd part
     subroutine read_lr_bin(unit, lr)
@@ -2750,8 +2967,8 @@ contains
       type(locreg_descriptors), intent(in) :: lr, lr_old
       real(gp), dimension(3), intent(in), optional :: displ
       real(wp), dimension(lr%mesh_fine%ndim), intent(out) :: psifscf
-      real(wp), dimension(lr%mesh_fine%ndims(1), lr%mesh_fine%ndims(2), &
-           lr%mesh_fine%ndims(3)), intent(in) :: psifscfold
+      real(wp), dimension(lr_old%mesh_fine%ndims(1), lr_old%mesh_fine%ndims(2), &
+           lr_old%mesh_fine%ndims(3)), intent(in) :: psifscfold
 
       logical :: cif1,cif2,cif3,perx,pery,perz
       integer :: i1,i2,i3,j1,j2,j3,l1,l2,nb1,nb2,nb3,ind,jj1,jj2,jj3a,jj3b,jj3c
@@ -3069,22 +3286,20 @@ contains
 
     subroutine lr_rewrap_array(lr, lr_old, psiold, psi, w_psig)
       use liborbs_precisions
-      use liborbs_errors
       use compression
       use dynamic_memory
       implicit none
       type(locreg_descriptors), intent(in) :: lr, lr_old
       real(wp), dimension(array_dim(lr_old)), intent(in) :: psiold
       real(wp), dimension(array_dim(lr)), intent(out) :: psi
-      real(wp), dimension(lr%mesh_coarse%ndims(1),2, &
-           lr%mesh_coarse%ndims(2),2, &
-           lr%mesh_coarse%ndims(3),2), intent(inout), optional :: w_psig
+      real(wp), dimension( &
+           max(lr%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(1)), 2, &
+           max(lr%mesh_coarse%ndims(2), lr_old%mesh_coarse%ndims(2)), 2, &
+           max(lr%mesh_coarse%ndims(3), lr_old%mesh_coarse%ndims(3)), 2 &
+           ), intent(inout), optional :: w_psig
 
       real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
 
-      if (f_err_raise(any(lr_old%mesh%ndims /= lr%mesh%ndims), &
-           "Cannot rewrap, different dimensions", &
-           err_id = LIBORBS_LOCREG_ERROR())) return
       if (present(w_psig)) then
          call wfd_decompress(lr_old%wfd, &
               lr_old%mesh_coarse%ndims(1), &
@@ -3095,7 +3310,11 @@ contains
               lr%mesh_coarse%ndims(2), &
               lr%mesh_coarse%ndims(3), w_psig, psi)
       else
-         psigold = f_malloc(grid_dim(lr_old),id='psigold')
+         psigold = f_malloc((/ &
+              max(lr%mesh_coarse%ndims(1), lr_old%mesh_coarse%ndims(1)), 2, &
+              max(lr%mesh_coarse%ndims(2), lr_old%mesh_coarse%ndims(2)), 2, &
+              max(lr%mesh_coarse%ndims(3), lr_old%mesh_coarse%ndims(3)), 2 &
+              /), id='psigold')
          call wfd_decompress(lr_old%wfd, &
               lr_old%mesh_coarse%ndims(1), &
               lr_old%mesh_coarse%ndims(2), &
@@ -3129,4 +3348,225 @@ contains
            lr%mesh_coarse%ndims(3), psigold, psi)
     end subroutine lr_rewrap_grid
 
+    subroutine lr_resize(lr, ndims0, ndims)
+      implicit none
+      type(locreg_descriptors), intent(inout) :: lr
+      integer, dimension(3), intent(in) :: ndims0, ndims
+
+      integer :: i0, i1, i2, i3, n1, n2, nb1, nb2, iseg, j0, j1
+      integer, dimension(3) :: nbuf
+
+      nbuf = (ndims - ndims0) / 2
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call segment_to_grid(lr%wfd, iseg, ndims0(1), ndims0(1) * ndims0(2), &
+              i0, i1, i2, i3)
+         i3=i3+nbuf(3)
+         i2=i2+nbuf(2)
+         i1=i1+nbuf(1)
+         i0=i0+nbuf(1)
+         j0=i3*ndims(1)*ndims(2) + i2*ndims(1) + i0+1
+         j1=i3*ndims(1)*ndims(2) + i2*ndims(1) + i1+1
+         lr%wfd%keyglob(1,iseg)=j0
+         lr%wfd%keyglob(2,iseg)=j1
+      end do
+      n1 = lr%mesh_coarse%ndims(1)
+      n2 = lr%mesh_coarse%ndims(1)
+      lr%mesh_coarse%ndims = lr%mesh_coarse%ndims + 2 * nbuf
+      nb1 = lr%mesh_coarse%ndims(1)
+      nb2 = lr%mesh_coarse%ndims(1)
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call local_segment_to_grid(lr%wfd, iseg, n1, n1*n2, &
+              i0, i1, i2, i3)
+         i3=i3+nbuf(3)
+         i2=i2+nbuf(2)
+         i1=i1+nbuf(1)
+         i0=i0+nbuf(1)
+         j0=i3*(nb1*nb2) + i2*nb1 + i0+1
+         j1=i3*(nb1*nb2) + i2*nb1 + i1+1
+         lr%wfd%keygloc(1,iseg)=j0
+         lr%wfd%keygloc(2,iseg)=j1
+      end do
+      lr%nboxc(2,:) = lr%nboxc(2,:) + 2*nbuf
+      lr%mesh%ndims = ndims
+    end subroutine lr_resize
+
+    function lr_n_c_points(lr, i3start, i3end) result(np)
+      use compression
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in), optional :: i3start, i3end
+
+      integer :: np, i3s, i3e, iseg, n1, n12, i0, i1, i2, i3
+
+      i3s = 0
+      if (present(i3start)) i3s = i3start
+      i3e = lr%mesh_coarse%ndims(3)-1
+      if (present(i3end)) i3e = i3end
+      if (i3s <= 0 .and. i3e >= lr%mesh_coarse%ndims(3)-1) then
+         np = lr%wfd%nvctr_c
+      else
+         np = 0
+         n1=lr%mesh_coarse%ndims(1)
+         n12=n1*lr%mesh_coarse%ndims(2)
+         do iseg=1,lr%wfd%nseg_c
+            call segment_to_grid(lr%wfd, iseg, n1, n12, i0, i1, i2, i3)
+            if (i3+1<i3s) cycle
+            if (i3+1>i3e) exit
+            np = np + i1 - i0 + 1
+         end do
+      end if
+    end function lr_n_c_points
+
+    function lr_n_f_points(lr, i3start, i3end) result(np)
+      use compression
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in), optional :: i3start, i3end
+
+      integer :: np, i3s, i3e, iseg, n1, n12, i0, i1, i2, i3
+
+      i3s = 0
+      if (present(i3start)) i3s = i3start
+      i3e = lr%mesh_coarse%ndims(3)-1
+      if (present(i3end)) i3e = i3end
+      if (i3s <= 0 .and. i3e >= lr%mesh_coarse%ndims(3)-1) then
+         np = lr%wfd%nvctr_f
+      else
+         np = 0
+         n1=lr%mesh_coarse%ndims(1)
+         n12=n1*lr%mesh_coarse%ndims(2)
+         do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+            call segment_to_grid(lr%wfd, iseg, n1, n12, i0, i1, i2, i3)
+            if (i3+1<i3s) cycle
+            if (i3+1>i3e) exit
+            np = np + i1 - i0 + 1
+         end do
+      end if
+    end function lr_n_f_points
+
+    subroutine lr_invert(lr, i3offset, toIndex_c, toIndex_f, i3start, i3end)
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: i3offset
+      integer, intent(in), optional :: i3start, i3end
+      integer, dimension(:, :, :), intent(out) :: toIndex_c, toIndex_f
+
+      integer :: i3s, i3e, iseg, n1, n12, i0, i1, i2, i3, jj, jj3, i
+
+      i3s = 0
+      if (present(i3start)) i3s = i3start
+      i3e = lr%mesh_coarse%ndims(3)-1
+      if (present(i3end)) i3e = i3end
+
+      n1 = lr%mesh_coarse%ndims(1)
+      n12 = n1 * lr%mesh_coarse%ndims(2)
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call segment_to_grid(lr%wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+         jj3 = modulo(i3 - i3offset, lr%mesh_coarse%ndims(3)) + 1
+         if (jj3 >= i3s .and. jj3 <= i3e) then
+            if (iseg > lr%wfd%nseg_c) then
+               do i = i0, i1
+                  toIndex_f(i+1, i2+1, jj3) = i - i0 + jj
+               end do
+            else
+               do i = i0, i1
+                  toIndex_c(i+1, i2+1, jj3) = i - i0 + jj
+               end do
+            end if
+         end if
+      end do
+    end subroutine lr_invert
+
+    subroutine lr_count_bucketing(lr, glr, i3offset, toIndex_c, toIndex_f, &
+         nbuckets, bucket_c, bucket_f, count_c, count_f)
+      implicit none
+      type(locreg_descriptors), intent(in) :: lr, glr
+      integer, intent(in) :: i3offset, nbuckets
+      integer, dimension(:, :, :), intent(in) :: toIndex_c, toIndex_f
+      integer, dimension(2, nbuckets), intent(in) :: bucket_c, bucket_f
+      integer, dimension(nbuckets), intent(inout) :: count_c, count_f
+
+      integer :: n1, n12, i0, i1, i2, i3, i, jj3, ind, jproc, iseg
+
+      n1 = glr%mesh_coarse%ndims(1)
+      n12 = n1 * glr%mesh_coarse%ndims(2)
+      !$omp parallel do default(private) shared(nbuckets,lr,glr,toIndex_c,bucket_c) &
+      !$omp shared(bucket_f,toIndex_f,n1,n12,i3offset) &
+      !$omp reduction(+:count_c, count_f)
+      do iseg = 1, lr%wfd%nseg_c + lr%wfd%nseg_f
+         call segment_to_grid(lr%wfd, iseg, n1, n12, i0, i1, i2, i3)
+         jj3 = modulo(i3-i3offset, glr%mesh_coarse%ndims(3))+1
+         if (iseg > lr%wfd%nseg_c) then
+            do i=i0,i1
+               ind = toIndex_f(i+1,i2+1,jj3)
+               do jproc = 1, nbuckets
+                  if (ind >= bucket_f(1,jproc) .and. ind <= bucket_f(2,jproc)) then
+                     count_f(jproc) = count_f(jproc) + 1
+                     exit
+                  end if
+               end do
+            end do
+         else
+            do i=i0,i1
+               ind = toIndex_c(i+1,i2+1,jj3)
+               do jproc = 1, nbuckets
+                  if (ind >= bucket_c(1,jproc) .and. ind <= bucket_c(2,jproc)) then
+                     count_c(jproc) = count_c(jproc) + 1
+                     exit
+                  end if
+               end do
+            end do
+         end if
+      end do
+      !$omp end parallel do
+
+    end subroutine lr_count_bucketing
+
+    subroutine lr_reduce_bucketing(glr, bucket_c, bucket_f, arr_c, arr_f, &
+         i3offset_c, i3offset_f, sum_c, sum_f, &
+         check_count_c, check_count_f, check_sum_c, check_sum_f)
+      use liborbs_precisions
+      implicit none
+      type(locreg_descriptors), intent(in) :: glr
+      integer, intent(in) :: i3offset_c, i3offset_f
+      integer, dimension(2), intent(in) :: bucket_c, bucket_f
+      real(gp), dimension(:,:,:), intent(in) :: arr_c, arr_f
+      integer, dimension(:), intent(out) :: sum_c, sum_f
+      integer, intent(out) :: check_count_c, check_count_f
+      real(gp), intent(out) :: check_sum_c, check_sum_f
+
+      integer :: n1, n12, i0, i1, i2, i3, i, iseg, ind, jj
+
+      n1 = glr%mesh_coarse%ndims(1)
+      n12 = n1 * glr%mesh_coarse%ndims(2)
+
+      check_count_c = 0
+      check_sum_c = 0._gp
+      check_count_f = 0
+      check_sum_f = 0._gp
+      do iseg = 1, glr%wfd%nseg_c + glr%wfd%nseg_f
+         call segment_to_grid(glr%wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+         if (iseg > glr%wfd%nseg_c) then
+            do i = i0, i1
+               ind = jj + i - i0
+               if(ind >= bucket_f(1) .and. ind <= bucket_f(2)) then
+                  check_count_f = check_count_f + 1
+                  check_sum_f = check_sum_f + arr_f(i+1,i2+1,i3+1-i3offset_f+1)
+                  ind = jj - bucket_f(1) + i - i0 + 1
+                  sum_f(ind) = nint(sqrt(arr_f(i+1,i2+1,i3+1-i3offset_f+1)))
+               end if
+            end do
+         else
+            do i = i0, i1
+               ind = jj + i - i0
+               if(ind >= bucket_c(1) .and. ind <= bucket_c(2)) then
+                  check_count_c = check_count_c + 1
+                  check_sum_c = check_sum_c + arr_c(i+1,i2+1,i3+1-i3offset_c+1)
+                  ind = jj - bucket_c(1) + i - i0 + 1
+                  sum_c(ind) = nint(sqrt(arr_c(i+1,i2+1,i3+1-i3offset_c+1)))
+               end if
+            end do
+         end if
+      end do
+    end subroutine lr_reduce_bucketing
 end module locregs

@@ -30,6 +30,7 @@ module communications_init
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -39,8 +40,8 @@ module communications_init
       type(comms_linear),intent(inout) :: collcom
 
       ! Local variables
-      integer :: iorb, iiorb, ilr, istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, i3, ii3, jj3min, jj3max, jj3
-      integer :: ipt, nvalp_c, nvalp_f, i3s, n3p, ii, i, jjproc, jproc, ii3min, ii3max, np, n1p1, iseg, j0, j1
+      integer :: iorb, iiorb, ilr, i3min_c, i3max_c, i3min_f, i3max_f, i3, ii3, jj3min, jj3max, jj3
+      integer :: ipt, nvalp_c, nvalp_f, i3s, n3p, ii, i, jjproc, jproc, np, n1p1, iseg, j0, j1
       integer :: j3start, j3end
       real(kind=8),dimension(:,:,:),allocatable :: weightppp_c, weightppp_f
       real(kind=8) :: weight_c_tot, weight_f_tot, weightp_c, weightp_f, tt
@@ -106,9 +107,6 @@ module communications_init
       !write(*,'(a,9i8)') 'iproc, i3s, n3p, ii3min, ii3max, i3start, i3end, j3start, j3end', iproc, i3s, n3p, ii3min, ii3max, i3start, i3end, j3start, j3end
       !write(*,'(a,7i8)') 'iproc, i3s, n3p, i3start, i3end, j3start, j3end', iproc, i3s, n3p, i3start, i3end, j3start, j3end
 
-      !!i3start=j3start
-      !!i3end=j3end
-
       !weightloc_c = f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,1.to.(i3end-i3start+1)/),id='weightloc_c')
       !weightloc_f = f_malloc0((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,1.to.(i3end-i3start+1)/),id='weightloc_f')
       weightloc_c = f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
@@ -116,60 +114,10 @@ module communications_init
       weightloc_f = f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
            0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='weightloc_f')
 
-
-
-      !!! Determine the maximal extent in the z direction that iproc has to handle
-      !!ii3min = 1000000000
-      !!ii3max = -1000000000
-      !!jj3min = 1000000000
-      !!jj3max = -1000000000
-      !!do iorb=1,orbs%norbp
-      !!    iiorb=orbs%isorb+iorb
-      !!    ilr=orbs%inwhichlocreg(iiorb)
-      !!    if (lzd%llr(ilr)%wfd%nseg_c>0) then
-      !!        !n1p1=lzd%llr(ilr)%d%n1+1
-      !!        n1p1=lzd%glr%d%n1+1
-      !!        !np=n1p1*(lzd%llr(ilr)%d%n2+1)
-      !!        np=n1p1*(lzd%glr%d%n2+1)
-      !!        do iseg=1,lzd%llr(ilr)%wfd%nseg_c
-      !!            !write(*,*) 'keygloc(1,iseg), keyglob(1,iseg)', lzd%llr(ilr)%wfd%keygloc(1,iseg), lzd%llr(ilr)%wfd%keyglob(1,iseg)
-      !!            j0=lzd%llr(ilr)%wfd%keyglob(1,iseg)
-      !!            j1=lzd%llr(ilr)%wfd%keyglob(2,iseg)
-      !!            ii=j0-1
-      !!            i3=ii/np
-      !!            !ii3=i3+lzd%llr(ilr)%ns3
-      !!            ii3=i3+lzd%glr%ns3
-      !!            ii3min = min(ii3min,ii3)
-      !!            ii3max = max(ii3max,ii3)
-      !!            jj3 = modulo(ii3-lzd%llr(ilr)%ns3-1,lzd%glr%d%n3)+1
-      !!            jj3min = min(jj3min,jj3)
-      !!            jj3max = max(jj3max,jj3)
-      !!        end do
-      !!    end if
-      !!end do
-
-      !!write(*,*) 'ii3min, ii3max, jj3min, jj3max', ii3min, ii3max, jj3min, jj3max
-
-      ii3min=i3start
-      ii3max=i3end
-
-      !!index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,0.to.lzd%glr%d%n3/),id='index_in_global_c')
-      !!index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,0.to.lzd%glr%d%n3/),id='index_in_global_f')
-      !index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,ii3min.to.ii3max/),id='index_in_global_c')
-      !index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,ii3min.to.ii3max/),id='index_in_global_f')
-      !index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3start.to.i3end/),id='index_in_global_c')
-      !index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3start.to.i3end/),id='index_in_global_f')
-      index_in_global_c=f_malloc((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
-           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='index_in_global_c')
-      index_in_global_f=f_malloc((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
-           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='index_in_global_f')
-
       weightppp_c=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
            0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
       weightppp_f=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
            0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
-
-
 
       call get_weights(iproc, nproc, orbs, lzd, i3s, n3p, i3start, i3end, j3start, j3end, &
            weightloc_c, weightloc_f, window_c, window_f, weightppp_c, weightppp_f, &
@@ -186,7 +134,7 @@ module communications_init
       call assign_weight_to_process(iproc, nproc, lzd, i3s, n3p, window_c, window_f, &
            weight_c_tot_check, weight_f_tot_check, &
            weightppp_c, weightppp_f, weight_c_tot, weight_f_tot, &
-           istartend_c, istartend_f, istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
+           istartend_c, istartend_f, i3min_c, i3max_c, i3min_f, i3max_f, &
            weightp_c, weightp_f, collcom%nptsp_c, collcom%nptsp_f, nvalp_c, nvalp_f)
 
       call f_free(weightloc_c)
@@ -202,9 +150,22 @@ module communications_init
       if (extra_timing) call cpu_time(tr1)
       if (extra_timing) time1=real(tr1-tr0,kind=8)
 
+      !!ii3min=i3start
+      !!ii3max=i3end
+      !!index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,0.to.lzd%glr%d%n3/),id='index_in_global_c')
+      !!index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,0.to.lzd%glr%d%n3/),id='index_in_global_f')
+      !index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,ii3min.to.ii3max/),id='index_in_global_c')
+      !index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,ii3min.to.ii3max/),id='index_in_global_f')
+      !index_in_global_c=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3start.to.i3end/),id='index_in_global_c')
+      !index_in_global_f=f_malloc((/0.to.lzd%glr%d%n1,0.to.lzd%glr%d%n2,i3start.to.i3end/),id='index_in_global_f')
+      index_in_global_c=f_malloc((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='index_in_global_c')
+      index_in_global_f=f_malloc((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,j3start.to.j3end/),id='index_in_global_f')
+
       if (extra_timing) call cpu_time(tr0)
       ! Determine the index of a grid point i1,i2,i3 in the compressed array
-      call get_index_in_global2(lzd%glr, j3start, j3end, i3start, index_in_global_c, index_in_global_f)
+      call lr_invert(lzd%glr, i3start, index_in_global_c, index_in_global_f, j3start, j3end)
       if (extra_timing) call cpu_time(tr1)
       if (extra_timing) time2=real(tr1-tr0,kind=8)
 
@@ -227,13 +188,13 @@ module communications_init
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
-          collcom%ndimpsi_c=collcom%ndimpsi_c+lzd%llr(ilr)%wfd%nvctr_c
+          collcom%ndimpsi_c=collcom%ndimpsi_c+lr_n_c_points(lzd%llr(ilr))
       end do
       collcom%ndimpsi_f=0
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
-          collcom%ndimpsi_f=collcom%ndimpsi_f+lzd%llr(ilr)%wfd%nvctr_f
+          collcom%ndimpsi_f=collcom%ndimpsi_f+lr_n_f_points(lzd%llr(ilr))
       end do
 
       call allocate_local_comms_cubic(collcom)
@@ -241,7 +202,7 @@ module communications_init
       if (extra_timing) call cpu_time(tr0)
       call determine_num_orbs_per_gridpoint_new(iproc, nproc, lzd, i3s, n3p, weightppp_c, weightppp_f, &
            i3start, istartend_c, istartend_f, &
-           istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
+           i3min_c, i3max_c, i3min_f, i3max_f, &
            weightp_c, weightp_f, collcom%nptsp_c, collcom%nptsp_f, &
            collcom%norb_per_gridpoint_c, collcom%norb_per_gridpoint_f)
       if (extra_timing) call cpu_time(tr1)
@@ -252,7 +213,6 @@ module communications_init
       call get_switch_indices(iproc, nproc, orbs, lzd, nspin, &
            collcom%nptsp_c, collcom%nptsp_f, collcom%norb_per_gridpoint_c, collcom%norb_per_gridpoint_f, &
            collcom%ndimpsi_c, collcom%ndimpsi_f, istartend_c, istartend_f, &
-           istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
            collcom%nsendcounts_c, collcom%nsenddspls_c, collcom%ndimind_c, collcom%nrecvcounts_c, collcom%nrecvdspls_c, &
            collcom%nsendcounts_f, collcom%nsenddspls_f, collcom%ndimind_f, collcom%nrecvcounts_f, collcom%nrecvdspls_f, &
            j3start, j3end, i3start, index_in_global_c, index_in_global_f, &
@@ -299,19 +259,16 @@ module communications_init
 
     end subroutine init_comms_linear
 
-
     subroutine get_weights(iproc, nproc, orbs, lzd, i3s, n3p, i3start, i3end, j3start, j3end, &
                weightloc_c, weightloc_f, window_c, window_f, weightppp_c, weightppp_f, &
                weight_c_tot_check, weight_f_tot_check)
-      use module_bigdft_arrays
       use module_types
-      use wrapper_linalg
+      use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_bigdft_profiling
       use module_bigdft_output
-      use bounds, only: get_extent_of_overlap
-      use compression
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -328,23 +285,18 @@ module communications_init
       real(kind=8),intent(out) :: weight_c_tot_check, weight_f_tot_check
 
       ! Local variables
-      integer :: iorb, iiorb, i0, i1, i2, i3, ii, iseg, ilr, istart, iend, i, j0, j1, ii1, ii2, ii3, n1p1, np
+      integer :: iorb, iiorb, i0, i1, i2, i3, iseg, ilr, istart, iend, i, j0, j1, n1p1, np
       integer :: i3e, ii3s, ii3e, is, ie, jproc, ncount, jj3s, jj3e
-      integer :: isize,je,jj3,js,k,n,nthread,ithread,jthread
+      integer :: isize_c,isize_f,je,jj3,js,k,n,nthread,ithread,jthread
       !integer :: ierr, request_c, request_f, size_of_double, info, window
-      real(kind=8), dimension(:) ,allocatable :: reducearr
       !real(kind=8),dimension(:,:,:),allocatable :: weightloc
       integer, dimension(:,:), allocatable :: i3startend
       !real(kind=8) :: tt
       integer, dimension(2) :: ks, ke, nlen
-      logical :: communicate
       integer,dimension(:,:),pointer :: ise
       !$ integer :: omp_get_thread_num
 
       call f_routine(id='get_weights')
-
-      ii=int(lzd%glr%mesh_coarse%ndim)
-
 
 !      orbs_it=>orbital_iterator(orbs)
 !      do while(associated(orbs_it))
@@ -356,262 +308,63 @@ module communications_init
 !        orbs_it=>orbital_next(orbs_it)
 !      end do
 
+      !@NEW ##################################
+      isize_c = 0
+      isize_f = 0
+      do iorb=1,orbs%norbp
+          iiorb=orbs%isorb+iorb
+          if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals
+          ilr = orbs%inwhichlocreg(iiorb)
+          call lr_loc_weights(lzd%llr(ilr), lzd%glr, i3start, j3start, j3end, &
+               weightloc_c, weightloc_f, isize_c, isize_f)
+      end do
+
+      ! First a local check, then reduction for later
+      weight_c_tot_check = sum(weightloc_c)
+      if (nint(weight_c_tot_check)/=isize_c) then
+         call yaml_map('weight_c_tot_check, isize:', (/ nint(weight_c_tot_check), isize_c /) )
+         call f_err_throw('weight_c_tot_check/=isize',err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      ! First a local check, then reduction for later
+      weight_f_tot_check = sum(weightloc_f)
+      if (nint(weight_f_tot_check)/=isize_f) then
+          call f_err_throw(trim(yaml_toa(nint(weight_f_tot_check)))//&
+                      'weight_f_tot_check /= isize='//trim(yaml_toa(isize_f)))
+      end if
+
+      if (nproc>1) then
+         call fmpi_allreduce(weight_c_tot_check, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+         call fmpi_allreduce(weight_f_tot_check, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+         
+         call fmpi_win_create(window_c,weightppp_c(0,0,1),&
+              lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
+         call fmpi_win_fence(window_c,FMPI_WIN_OPEN)
+         call fmpi_win_create(window_f,weightppp_f(0,0,1),&
+              lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
+         call fmpi_win_fence(window_f,FMPI_WIN_OPEN)
+      end if
 
       i3startend = f_malloc0((/1.to.4,0.to.nproc-1/),id='i3startend')
       i3startend(1,iproc) = i3start+1
       i3startend(2,iproc) = i3end+1
       i3startend(3,iproc) = i3s
       i3startend(4,iproc) = i3s+n3p-1
-      if (nproc>1) then
-          call fmpi_allreduce(i3startend, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+      if (nproc > 1) then
+         call fmpi_allreduce(i3startend, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       end if
 
+      call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
+           lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
+           lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
+           i3startend, weightloc_c, weightppp_c, window_c)
 
-      !@NEW ##################################
-      ! coarse part
-      ncount = lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)
-      reducearr = f_malloc(ncount,id='reducearr')
-
-
-      isize = 0
-      communicate = .false.
-      do iorb=1,orbs%norbp
-          iiorb=orbs%isorb+iorb
-          if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals
-          ! If one is at least once beyind this cycle, the communication later on can be performed
-          communicate = .true.
-          ilr = orbs%inwhichlocreg(iiorb)
-          isize = isize + lzd%llr(ilr)%wfd%nvctr_c
-          ii3s = lzd%llr(ilr)%nboxc(1,3)
-          ii3e = lzd%llr(ilr)%nboxc(2,3)
-          n1p1=lzd%glr%mesh_coarse%ndims(1)
-          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-
-          call distribute_on_threads(1, ii3e-ii3s+1, nthread, ise)
-
-          if (lzd%llr(ilr)%wfd%nseg_c>0) then
-              ithread = 0
-              !$omp parallel default(none) &
-              !$omp shared(lzd, ilr, j3start, j3end, np, n1p1, i3start, ise, weightloc_c) &
-              !$omp private(iseg, j0, j1, ii, i3, ii3, jj3, i2, i0, i1, ii2, ii1) &
-              !$omp firstprivate(ithread)
-              !$ ithread = omp_get_thread_num()
-              do iseg=1,lzd%llr(ilr)%wfd%nseg_c
-                  j0=lzd%llr(ilr)%wfd%keygloc(1,iseg)
-                  ii=j0-1
-                  i3=ii/np+1
-                  if (i3>=ise(1,ithread) .and. i3<=ise(2,ithread)) then
-                     call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-
-                      ii3=i3
-
-                      !write(*,*) 'ithread, jj3, ise(:,ithread)',ithread, jj3, ise(:,ithread)
-                      jj3=modulo(ii3-i3start,lzd%glr%mesh_coarse%ndims(3))+1
-                      if (jj3>j3end) then
-                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3end',&
-                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3end
-                          call f_err_throw('strange 2.1')
-                      end if
-                      if (jj3<j3start) then
-                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3start', &
-                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3start
-                          call f_err_throw('strange 2.2')
-                      end if
-                      ii2=i2
-                      do i=i0,i1
-                          ii1=i
-                          weightloc_c(ii1,ii2,jj3)=weightloc_c(ii1,ii2,jj3)+1.d0
-                      end do
-                  end if
-              end do
-              !$omp end parallel
-          end if
-          call f_free_ptr(ise)
-      end do
-
-      ! First a local check, then reduction for later
-      weight_c_tot_check = sum(weightloc_c)
-      if (nint(weight_c_tot_check)/=isize) then
-         !write(*,'(a,2i12)') 'weight_c_tot_check, isize', nint(weight_c_tot_check), isize
-         !stop 'weight_c_tot_check/=isize'
-         call yaml_map('weight_c_tot_check, isize:', (/ nint(weight_c_tot_check), isize /) )
-         call f_err_throw('weight_c_tot_check/=isize',err_name='BIGDFT_RUNTIME_ERROR')
-      end if
-
-      if (nproc>1) then
-          call fmpi_allreduce(weight_c_tot_check, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      end if
-
-
-
-      if (nproc>1) then
-         !window_c = mpiwindow((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p, weightppp_c(0,0,1), bigdft_mpi%mpi_comm)
-         call fmpi_win_create(window_c,weightppp_c(0,0,1),&
-              lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
-         call fmpi_win_fence(window_c,FMPI_WIN_OPEN)
-      end if
-
-
-      if (communicate) then
-          call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
-               lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
-               i3startend, weightloc_c, weightppp_c, window_c)
-          !!do jproc=0,nproc-1
-          !!    !Check whether there is an overlap
-          !!    ! Start and end on task iproc, possibly out of box
-          !!    ! The min is for cases where a task has more than the entire box
-          !!    is=modulo(i3startend(1,iproc)-1,lzd%glr%d%n3+1)+1
-          !!    if (i3startend(2,iproc)-i3startend(1,iproc)>lzd%glr%d%n3) then
-          !!        ie=modulo(min(is-1,i3startend(2,iproc))-1,lzd%glr%d%n3+1)+1
-          !!    else
-          !!        ie=modulo(i3startend(2,iproc)-1,lzd%glr%d%n3+1)+1
-          !!    end if
-          !!    js=i3startend(3,jproc)
-          !!    je=i3startend(4,jproc)
-          !!    if (je>=js) then
-          !!        call get_extent_of_overlap(is, ie, js, je, n, ks, ke, nlen)
-          !!        do k=1,n
-          !!            ii=modulo(ks(k)-i3start-1,(lzd%glr%d%n3+1))+1
-          !!            if (nproc>1) then
-          !!               call mpiaccumulate(origin=weightloc_c(0,0,ii), count=(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*nlen(k), &
-          !!                     target_rank=jproc,&
-          !!                     target_disp=int((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*(ks(k)-i3startend(3,jproc)),&
-          !!                     kind=mpi_address_kind), &
-          !!                     op=FMPI_SUM, window=window_c)
-          !!            else
-          !!                call axpy((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*nlen(k), 1.d0, weightloc_c(0,0,ii), 1, &
-          !!                     weightppp_c(0,0,1+(ks(k)-i3startend(3,jproc))), 1)
-          !!            end if
-          !!        end do
-          !!    end if
-          !!end do
-      end if
-
-
-
-      ! fine part
-      i3e=i3s+n3p-1
-      isize = 0
-      communicate = .false.
-      do iorb=1,orbs%norbp
-          iiorb=orbs%isorb+iorb
-          if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals
-          ! If one is at least once beyind this cycle, the communication later on can be performed
-          communicate = .true.
-          ilr = orbs%inwhichlocreg(iiorb)
-          isize = isize + lzd%llr(ilr)%wfd%nvctr_f
-          ii3s = lzd%llr(ilr)%nboxc(1,3)
-          ii3e = lzd%llr(ilr)%nboxc(2,3)
-
-          n1p1=lzd%glr%mesh_coarse%ndims(1)
-          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-
-          call distribute_on_threads(1, ii3e-ii3s+1, nthread, ise)
-
-          istart=lzd%llr(ilr)%wfd%nseg_c+min(1,lzd%llr(ilr)%wfd%nseg_f)
-          iend=istart+lzd%llr(ilr)%wfd%nseg_f-1
-          if (istart<=iend) then
-              ithread = 0
-              !$omp parallel default(none) &
-              !$omp shared(lzd, ilr, j3start, j3end, np, n1p1, i3start, istart, iend, ise, weightloc_f) &
-              !$omp private(iseg, j0, j1, ii, i3, ii3, jj3, i2, i0, i1, ii2, ii1) &
-              !$omp firstprivate(ithread)
-              !$ ithread = omp_get_thread_num()
-              do iseg=istart,iend
-                  j0=lzd%llr(ilr)%wfd%keygloc(1,iseg)
-                  ii=j0-1
-                  i3=ii/np+1
-                  if (i3>=ise(1,ithread) .and. i3<=ise(2,ithread)) then
-                     call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-                      ii3=i3
-                      jj3=modulo(ii3-i3start,lzd%glr%mesh_coarse%ndims(3))+1
-                      if (jj3>j3end) then
-                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3end', &
-                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3end
-                          call f_err_throw('strange 1.1')
-                      end if
-                      if (jj3<j3start) then
-                         write(*,'(a,5i8)') 'ii3, i3start, lzd%glr%d%n3, jj3, j3start', &
-                              ii3, i3start, lzd%glr%mesh_coarse%ndims(3)-1, jj3, j3start
-                          call f_err_throw('strange 1.2')
-                      end if
-                      ii2=i2
-                      do i=i0,i1
-                          ii1=i
-                          weightloc_f(ii1,ii2,jj3)=weightloc_f(ii1,ii2,jj3)+1.d0
-                      end do
-                  end if
-              end do
-              !$omp end parallel
-          end if
-          call f_free_ptr(ise)
-      end do
-
-      ! First a local check, then reduction for later
-      weight_f_tot_check = sum(weightloc_f)
-      if (nint(weight_f_tot_check)/=isize) then
-          call f_err_throw(trim(yaml_toa(nint(weight_f_tot_check)))//&
-                      'weight_f_tot_check /= isize='//trim(yaml_toa(isize)))
-      end if
-
-      if (nproc>1) then
-          call fmpi_allreduce(weight_f_tot_check, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      end if
-
-
-
-      if (nproc>1) then
-         !window_f = mpiwindow((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*n3p, weightppp_f(0,0,1), bigdft_mpi%mpi_comm)
-         call fmpi_win_create(window_f,weightppp_f(0,0,1),&
-              lzd%glr%mesh_coarse%ndims(1)*lzd%glr%mesh_coarse%ndims(2)*n3p,bigdft_mpi%mpi_comm)
-         call fmpi_win_fence(window_f,FMPI_WIN_OPEN)
-      end if
-
-      if (communicate) then
-          call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
-               lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
-               lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
-               i3startend, weightloc_f, weightppp_f, window_f)
-          !!do jproc=0,nproc-1
-          !!    !Check whether there is an overlap
-          !!    ! Start and end on task iproc, possibly out of box
-          !!    ! The min is for cases where a task has more than the entire box
-          !!    is=modulo(i3startend(1,iproc)-1,lzd%glr%d%n3+1)+1
-          !!    if (i3startend(2,iproc)-i3startend(1,iproc)>lzd%glr%d%n3) then
-          !!        ie=modulo(min(is-1,i3startend(2,iproc))-1,lzd%glr%d%n3+1)+1
-          !!    else
-          !!        ie=modulo(i3startend(2,iproc)-1,lzd%glr%d%n3+1)+1
-          !!    end if
-          !!    js=i3startend(3,jproc)
-          !!    je=i3startend(4,jproc)
-          !!    if (je>=js) then
-          !!        call get_extent_of_overlap(is, ie, js, je, n, ks, ke, nlen)
-          !!        do k=1,n
-          !!            ! Undo the periodic wrap around if required
-          !!            !if (ks(k)>i3end) then
-          !!            !    ii=ks(k)-(lzd%glr%d%n3+1)
-          !!            !else
-          !!            !    ii=ks(k)
-          !!            !end if
-          !!            ii=modulo(ks(k)-i3start-1,(lzd%glr%d%n3+1))+1
-          !!            if (nproc>1) then
-          !!                call mpiaccumulate(origin=weightloc_f(0,0,ii), &
-          !!                     count=(lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*nlen(k), &
-          !!                     target_rank=jproc,&
-          !!                     target_disp=int((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*(ks(k)-i3startend(3,jproc)),&
-          !!                     kind=mpi_address_kind), &
-          !!                     op=FMPI_SUM, window=window_f)
-          !!            else
-          !!                call axpy((lzd%glr%d%n1+1)*(lzd%glr%d%n2+1)*nlen(k), 1.d0, weightloc_f(0,0,ii), 1, &
-          !!                     weightppp_f(0,0,1+(ks(k)-i3startend(3,jproc))), 1)
-          !!            end if
-          !!        end do
-          !!    end if
-          !!end do
-      end if
+      call communicate_weights(iproc, nproc, i3start, j3start, j3end, &
+           lzd%glr%mesh_coarse%ndims(1)-1, lzd%glr%mesh_coarse%ndims(2)-1, &
+           lzd%glr%mesh_coarse%ndims(3)-1, n3p, &
+           i3startend, weightloc_f, weightppp_f, window_f)
 
       call f_free(i3startend)
-      call f_free(reducearr)
 
       call f_release_routine()
 
@@ -621,13 +374,14 @@ module communications_init
     subroutine assign_weight_to_process(iproc, nproc, lzd, i3s, n3p, window_c, window_f, &
                weight_c_tot_check, weight_f_tot_check, &
                weightppp_c, weightppp_f, weight_tot_c, weight_tot_f, &
-               istartend_c, istartend_f, istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
+               istartend_c, istartend_f, i3min_c, i3max_c, i3min_f, i3max_f, &
                weightp_c, weightp_f, nptsp_c, nptsp_f, nvalp_c, nvalp_f)
       use module_types
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use locregs
       use compression
       implicit none
 
@@ -640,23 +394,22 @@ module communications_init
            0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),intent(inout) :: weightppp_c, weightppp_f
       real(kind=8),intent(out) :: weight_tot_c, weight_tot_f
       integer,dimension(2,0:nproc-1),intent(out) :: istartend_c, istartend_f
-      integer,intent(out) :: istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f
+      integer,intent(out) :: i3min_c, i3max_c, i3min_f, i3max_f
       real(kind=8),intent(out) :: weightp_c, weightp_f
       integer,intent(out) :: nptsp_c, nptsp_f
       integer,intent(out) :: nvalp_c, nvalp_f
 
       ! Local variables
-      integer :: jproc, i1, i2, i3, ii, istart, iend, j0, j1, ii_c, ii_f, n1p1, np, jjproc, jjjproc
+      integer :: jproc, i1, i2, i3, ii, istart, iend, j0, j1, ii_c, ii_f, n1p1, np, jjproc_c, jjproc_f
       !!$$integer :: ii2, iiseg, jprocdone
-      integer :: i, iseg, i0, iitot, ii3, ierr
-      real(kind=8) :: tt, weight_c_ideal, weight_f_ideal, weight_prev
-      real(kind=8),dimension(:,:),allocatable :: weights_c_startend, weights_f_startend
+      integer :: i, iseg, i0, iitot_c, ii3, ierr, iitot_f
+      real(kind=8) :: tt_c, weight_c_ideal, weight_f_ideal, weight_prev, tt_f
+      real(kind=8),dimension(:),allocatable :: weights_c_start, weights_f_start
       character(len=*),parameter :: subname='assign_weight_to_process'
       integer,dimension(:),allocatable :: points_per_process, nval_c, nval_f
-      integer,dimension(:,:),allocatable :: istartendseg_c
-      real(kind=8),dimension(:),allocatable :: weightpp_c, weight_per_process_c
-      integer,dimension(:,:),allocatable :: istartendseg_f
-      real(kind=8),dimension(:),allocatable :: weightpp_f, weight_per_process_f
+      integer,dimension(:,:),allocatable :: i3_c, i3_f
+      real(kind=8),dimension(:),allocatable :: weightpp_c, weight_per_process
+      real(kind=8),dimension(:),allocatable :: weightpp_f
 
       call f_routine(id='assign_weight_to_process')
 
@@ -670,13 +423,13 @@ module communications_init
          !call mpi_fenceandfree(window_c)
       end if
 
-      tt=sum(weightppp_c)
+      tt_c=sum(weightppp_c)
       if (nproc>1) then
-          call fmpi_allreduce(tt, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+          call fmpi_allreduce(tt_c, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       end if
-      if (tt/=weight_c_tot_check) then
+      if (tt_c/=weight_c_tot_check) then
           !write(*,'(a,2es20.10)') 'tt, weight_c_tot_check', tt, weight_c_tot_check
-          call f_err_throw(trim(yaml_toa(tt))//'=tt /= weight_c_tot_check='//trim(yaml_toa(weight_c_tot_check)),&
+          call f_err_throw(trim(yaml_toa(tt_c))//'=tt /= weight_c_tot_check='//trim(yaml_toa(weight_c_tot_check)),&
            err_name='BIGDFT_RUNTIME_ERROR')
       end if
 
@@ -703,205 +456,68 @@ module communications_init
       end if
 
 
-      weights_c_startend = f_malloc((/ 1.to.2, 0.to.nproc-1 /),id='weights_c_startend')
-      weights_f_startend = f_malloc((/ 1.to.2, 0.to.nproc-1 /),id='weights_f_startend')
+      weights_c_start = f_malloc((/ 0.to.nproc-1 /),id='weights_c_start')
+      weights_f_start = f_malloc((/ 0.to.nproc-1 /),id='weights_f_start')
 
       ! Ideal weight per process.
       weight_c_ideal=weight_tot_c/dble(nproc)
 
-      tt=0.d0
-      weights_c_startend(1,0)=0.d0
-      do jproc=0,nproc-2
-          tt=tt+weight_c_ideal
-          weights_c_startend(2,jproc)=dble(floor(tt,kind=8))
-          weights_c_startend(1,jproc+1)=dble(floor(tt,kind=8))+1.d0
+      tt_c=0.d0
+      do jproc=0,nproc-1
+          weights_c_start(jproc)=dble(floor(tt_c,kind=8))
+          tt_c=tt_c+weight_c_ideal
       end do
-      weights_c_startend(2,nproc-1)=weight_tot_c
 
       ! Iterate through all grid points and assign them to processes such that the
       ! load balancing is optimal.
 
 
           !@NEW #################################
-          !call to_zero(2*nproc, istartend_c(1,0))
-          call f_zero(istartend_c)
-          weight_per_process_c = f_malloc0(0.to.nproc-1,id='weight_per_process_c')
-          points_per_process = f_malloc0(0.to.nproc-1,id='points_per_process')
-          istartendseg_c = f_malloc0((/1.to.2,0.to.nproc-1/),id='istartendseg_c')
-          !LG: why these parts are not allocated until nproc-1 only?
-          nval_c = f_malloc0(0.to.nproc,id='nval_c')
-          weightpp_c = f_malloc0(0.to.nproc,id='weightpp_c')
-
-          weight_per_process_c(iproc) = sum(weightppp_c)
+          weight_per_process = f_malloc0(0.to.nproc-1,id='weight_per_process')
+          weight_per_process(iproc) = sum(weightppp_c)
           if (nproc>1) then
              !this array was allocated with npproc-1 before
-              call fmpi_allreduce(weight_per_process_c, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(weight_per_process, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
           end if
-          if (sum(weight_per_process_c)/=weight_tot_c) then
-              write(*,'(a,2f16.2)') 'sum(weight_per_process_c), weight_tot_c', sum(weight_per_process_c), weight_tot_c
-              call f_err_throw(trim(yaml_toa(sum(weight_per_process_c)))//'sum(weight_per_process_c) /=&
+          if (sum(weight_per_process)/=weight_tot_c) then
+              write(*,'(a,2f16.2)') 'sum(weight_per_process), weight_tot_c', sum(weight_per_process), weight_tot_c
+              call f_err_throw(trim(yaml_toa(sum(weight_per_process)))//'sum(weight_per_process) /=&
                    &  weight_tot_c='//trim(yaml_toa(weight_tot_c)))
           end if
           if (iproc==0) then
               weight_prev = 0.d0
-              jjproc = 0
+              jjproc_c = 0
           else
-              weight_prev = sum(weight_per_process_c(0:iproc-1)) !total weight of process up to iproc-1
-              jjproc = nproc-1
-              do jproc=0,nproc-1
+              weight_prev = sum(weight_per_process(0:iproc-1)) !total weight of process up to iproc-1
+              jjproc_c = nproc-1
+              do jproc=1,nproc-1
                   !write(*,'(a,2i5,3f10.1)') 'iproc, jproc, weight_prev, (weights_c_startend(:,jproc))', iproc, jproc, weight_prev, (weights_c_startend(:,jproc))
                   !if (weight_prev<weights_c_startend(1,jproc)) then
-                  if (weights_c_startend(1,jproc)<=weight_prev .and. weight_prev<=weights_c_startend(2,jproc)) then
+                  if (weight_prev < weights_c_start(jproc)) then
                       ! This process starts the assignment with process jjproc
-                      jjproc = jproc
+                      jjproc_c = jproc - 1
                       exit
                   end if
                   !if (weight_prev+1.d0<=weights_c_startend(1,jproc) .and. &
-                  !     weight_prev+weight_per_process_c(iproc)>=weights_c_startend(1,jproc)) then
+                  !     weight_prev+weight_per_process(iproc)>=weights_c_startend(1,jproc)) then
                   !    jjproc=max(jproc-1,0)
                   !    exit
                   !end if
               end do
           end if
+          call f_free(weight_per_process)
+          tt_c = weight_prev
 
           ! Determine the number of grid points handled by each process
-          n1p1=lzd%glr%mesh_coarse%ndims(1)
-          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-          do iseg=1,lzd%glr%wfd%nseg_c
-             call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-              if (i3+1<i3s) cycle
-              if (i3+1>i3s+n3p-1) exit
-              do i=i0,i1
-                  points_per_process(iproc) = points_per_process(iproc) + 1
-              end do
-          end do
+          points_per_process = f_malloc0(0.to.nproc-1,id='points_per_process')
+          points_per_process(iproc) = lr_n_c_points(lzd%glr, i3s, i3s+n3p-1)
           if (nproc>1) then
               call fmpi_allreduce(points_per_process, FMPI_SUM,comm=bigdft_mpi%mpi_comm)
           end if
-
-
-          !write(*,*) 'n3p, sum(weightppp_c(:,:,1:n3p))', n3p, sum(weightppp_c(:,:,1:n3p))
-
-          tt = weight_prev
           ! number of grid points handled by processes 0..iproc-1
-          iitot = sum(points_per_process(0:iproc-1)) !total number of grid points up to iproc-1
-          !!write(*,'(a,i7,f14.1,2i9)') 'start: iproc, tt, iitot, jjproc', iproc, tt, iitot, jjproc
-          !!write(*,'(a,i5,100f12.1)') 'iproc, weights_c_startend', iproc, weights_c_startend
-          ! only do this on task 0 due to the allreduce later
-          if (iproc==0) then
-              istartend_c(1,0) = 1
-              istartendseg_c(1,0) = 1
-          end if
-          n1p1=lzd%glr%mesh_coarse%ndims(1)
-          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-          jjjproc = 0
-          do iseg=1,lzd%glr%wfd%nseg_c
-             call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-              if (i3+1<i3s) cycle
-              if (i3+1>i3s+n3p-1) exit
-              ii3=i3+1-i3s+1
-              do i=i0,i1
-                  iitot = iitot + 1
-                  tt = tt + weightppp_c(i,i2,ii3)
-                  if (jjproc<nproc-1) then
-                      if (tt>=weights_c_startend(1,jjproc+1)) then
-                          !write(*,'(a,2i6,2f10.1)') 'iproc, jjproc, tt, weights_c_startend(1,jjproc+1)', iproc, jjproc, tt, weights_c_startend(1,jjproc+1)
-                          jjproc = jjproc + 1
-                          jjjproc = jjproc
-                          istartend_c(1,jjproc) = iitot
-                          istartendseg_c(1,jjproc) = iseg
-                      end if
-                  end if
-                  if (weightppp_c(i,i2,ii3)>0.d0) then
-                      nval_c(jjproc) = nval_c(jjproc) + nint(sqrt(weightppp_c(i,i2,ii3))) !total number of grid points to be handled by process jjproc
-                      weightpp_c(jjproc) = weightpp_c(jjproc) + weightppp_c(i,i2,ii3) !total weight to be handled by process jjproc
-                      !write(500,'(a,3i7,f12.2)') 'i, i2, ii3, weightpp_c(jjproc)',i, i2, ii3, weightpp_c(jjproc)
-                      !!weightppp_c(i,i2,ii3)=0.d0
-                  end if
-              end do
-          end do
-          !write(*,*) 'AFTER SET TO ZERO: sum(weightppp_c)',sum(weightppp_c)
-          !!do i3=1,n3p
-          !!    write(*,*) 'i3, sum(weightppp_c(:,:,i3))', i3, sum(weightppp_c(:,:,i3))
-          !!end do
-
-          ! Communicate the data and assign the processor specific values
-          if (nproc>1) then
-              call fmpi_allreduce(istartend_c(1,0), 2*nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm) !a bit wasteful to communicate the zeros of the second entry...
-              call fmpi_allreduce(istartendseg_c, FMPI_SUM, comm=bigdft_mpi%mpi_comm) !a bit wasteful to communicate the zeros of the second entry...
-              call fmpi_allreduce(nval_c(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-              call fmpi_allreduce(weightpp_c(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-              call fmpi_allreduce(jjjproc, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
-          end if
-          ! jjjproc is the last task which has been assigned
-          !do jproc=0,nproc-2
-          do jproc=0,jjjproc-1
-              istartend_c(2,jproc) = istartend_c(1,jproc+1)-1
-              istartendseg_c(2,jproc) = istartendseg_c(1,jproc+1)
-          end do
-          ! Take the rest
-          !!istartend_c(2,nproc-1) = lzd%glr%wfd%nvctr_c
-          !!istartendseg_c(2,nproc-1) = lzd%glr%wfd%nseg_c
-          istartend_c(2,jjjproc) = lzd%glr%wfd%nvctr_c
-          istartendseg_c(2,jjjproc) = lzd%glr%wfd%nseg_c
-          ! Fill with "empty" values
-          do jproc=jjjproc+1,nproc-1
-              istartend_c(1,jproc) = lzd%glr%wfd%nvctr_c + 1
-              istartend_c(2,jproc) = lzd%glr%wfd%nvctr_c
-              istartendseg_c(1,jproc) = lzd%glr%wfd%nseg_c + 1
-              istartendseg_c(2,jproc) = lzd%glr%wfd%nseg_c
-          end do
-          istartp_seg_c = istartendseg_c(1,iproc)
-          iendp_seg_c = istartendseg_c(2,iproc)
-          nvalp_c = nval_c(iproc)
-          weightp_c = weightpp_c(iproc)
-          nptsp_c=istartend_c(2,iproc)-istartend_c(1,iproc)+1
-
-          call f_free(weight_per_process_c)
+          iitot_c = sum(points_per_process(0:iproc-1)) !total number of grid points up to iproc-1
           call f_free(points_per_process)
-          call f_free(istartendseg_c)
-          call f_free(nval_c)
-          call f_free(weightpp_c)
-          !write(*,'(a,i7,100i12)') 'new: iproc, istartend_c',iproc, istartend_c
-          !!write(*,'(a,i7,100i12)') 'new: iproc, istartp_seg_c', iproc, istartp_seg_c
-          !!write(*,'(a,i7,100i12)') 'new: iproc, iendp_seg_c', iproc, iendp_seg_c
-          !!write(*,'(a,i7,100i12)') 'new: iproc, nvalp_c', iproc, nvalp_c
-          !!write(*,'(a,i7,100f12.1)') 'new: iproc, weightp_c', iproc, weightp_c
-          !!write(*,'(a,i7,100i12)') 'new: iproc, nptsp_c', iproc, nptsp_c
 
-          ! Some checks
-          ii_c=istartend_c(2,iproc)-istartend_c(1,iproc)+1
-          if (nproc > 1) then
-            call fmpi_allreduce(ii_c, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-          end if
-          if(ii_c/=lzd%glr%wfd%nvctr_c) then
-             write(*,*) 'ii_c/=lzd%glr%wfd%nvctr_c',ii_c,lzd%glr%wfd%nvctr_c
-             stop
-          end if
-
-          if (nproc > 1) then
-             call fmpi_allreduce(weightp_c,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm,recvbuf=tt)
-          else
-              tt=weightp_c
-          end if
-          if(tt/=weight_tot_c) then
-              write(*,*) 'tt, weight_tot_c', tt, weight_tot_c
-              stop 'wrong partition of coarse weights'
-          end if
-
-          if (nproc > 1) then
-             call fmpi_allreduce(nptsp_c, 1,FMPI_SUM, comm=bigdft_mpi%mpi_comm,recvbuf=ii)
-          else
-              ii=nptsp_c
-          end if
-          if(ii/=lzd%glr%wfd%nvctr_c) then
-              write(*,*) 'ii, lzd%glr%wfd%nvctr_c', ii, lzd%glr%wfd%nvctr_c
-              stop 'wrong partition of coarse grid points'
-          end if
-          !@END NEW #############################
-
-
-      !!end if
 
       ! Same for fine region
 
@@ -915,12 +531,12 @@ module communications_init
       end if
 
 
-      tt=sum(weightppp_f)
+      tt_f=sum(weightppp_f)
       if (nproc>1) then
-          call fmpi_allreduce(tt, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+          call fmpi_allreduce(tt_f, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       end if
-      if (tt/=weight_f_tot_check) then
-          write(*,'(a,2es20.10)') 'tt, weight_f_tot_check', tt, weight_f_tot_check
+      if (tt_f/=weight_f_tot_check) then
+          write(*,'(a,2es20.10)') 'tt, weight_f_tot_check', tt_f, weight_f_tot_check
           stop 'tt/=weight_f_tot_check'
       end if
 
@@ -948,153 +564,175 @@ module communications_init
       ! Ideal weight per process.
       weight_f_ideal=weight_tot_f/dble(nproc)
 
-      tt=0.d0
-      weights_f_startend(1,0)=0.d0
-      do jproc=0,nproc-2
-          tt=tt+weight_f_ideal
-          weights_f_startend(2,jproc)=dble(floor(tt,kind=8))
-          weights_f_startend(1,jproc+1)=dble(floor(tt,kind=8))+1.d0
+      tt_f=0.d0
+      do jproc=0,nproc-1
+          weights_f_start(jproc)=dble(floor(tt_f,kind=8))
+          tt_f=tt_f+weight_f_ideal
       end do
-      weights_f_startend(2,nproc-1)=weight_tot_f
-
 
 
           !@NEW #################################
       !call to_zero(2*nproc, istartend_f(1,0))
-          call f_zero(istartend_f)
-          weight_per_process_f = f_malloc0(0.to.nproc,id='weight_per_process_f')
-          points_per_process = f_malloc0(0.to.nproc-1,id='points_per_process')
-          istartendseg_f = f_malloc0((/1.to.2,0.to.nproc-1/),id='istartendseg_f')
-          nval_f = f_malloc0(0.to.nproc,id='nval_f')
-          weightpp_f = f_malloc0(0.to.nproc,id='weightpp_f')
-
-          weight_per_process_f(iproc) = sum(weightppp_f)
+          weight_per_process = f_malloc0(0.to.nproc,id='weight_per_process')
+          weight_per_process(iproc) = sum(weightppp_f)
           if (nproc>1) then
-              call fmpi_allreduce(weight_per_process_f(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(weight_per_process(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
           end if
-          if (sum(weight_per_process_f)/=weight_tot_f) then
-              write(*,'(a,2f16.2)') 'sum(weight_per_process_f), weight_tot_f', sum(weight_per_process_f), weight_tot_f
-              stop 'sum(weight_per_process_f)/=weight_tot_f'
+          if (sum(weight_per_process)/=weight_tot_f) then
+              write(*,'(a,2f16.2)') 'sum(weight_per_process), weight_tot_f', sum(weight_per_process), weight_tot_f
+              stop 'sum(weight_per_process)/=weight_tot_f'
           end if
           if (iproc==0) then
               weight_prev = 0.d0
-              jjproc = 0
+              jjproc_f = 0
           else
-              weight_prev = sum(weight_per_process_f(0:iproc-1)) !total weight of process up to iproc-1
-              jjproc = nproc-1
-              do jproc=0,nproc-1
+              weight_prev = sum(weight_per_process(0:iproc-1)) !total weight of process up to iproc-1
+              jjproc_f = nproc-1
+              do jproc=1,nproc-1
                   !write(*,'(a,2i5,3f10.1)') 'iproc, jproc, weight_prev, (weights_f_startend(:,jproc))', iproc, jproc, weight_prev, (weights_f_startend(:,jproc))
-                  if (weights_f_startend(1,jproc)<=weight_prev .and. weight_prev<=weights_f_startend(2,jproc)) then
+                  if (weight_prev < weights_f_start(jproc)) then
                       ! This process starts the assignment with process jjproc
-                      jjproc = jproc
+                      jjproc_f = jproc - 1
                       exit
                   end if
                   !if (weight_prev+1.d0<=weights_f_startend(1,jproc) .and. &
-                  !    weight_prev+weight_per_process_f(iproc)>=weights_f_startend(1,jproc)) then
+                  !    weight_prev+weight_per_process(iproc)>=weights_f_startend(1,jproc)) then
                   !    jjproc=max(jproc-1,0)
                   !    exit
                   !end if
               end do
           end if
+          call f_free(weight_per_process)
+          tt_f = weight_prev
 
           ! Determine the number of grid points handled by each process
-          n1p1=lzd%glr%mesh_coarse%ndims(1)
-          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-          istart=lzd%glr%wfd%nseg_c+min(1,lzd%glr%wfd%nseg_f)
-          iend=istart+lzd%glr%wfd%nseg_f-1
-          if (istart<=iend) then
-              do iseg=istart,iend
-                 call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-                  if (i3+1<i3s) cycle
-                  if (i3+1>i3s+n3p-1) exit
-                  ii3=i3-i3s+1
-                  do i=i0,i1
-                      points_per_process(iproc) = points_per_process(iproc) + 1
-                  end do
-              end do
-          end if
+          points_per_process = f_malloc0(0.to.nproc-1,id='points_per_process')
+          points_per_process(iproc) = lr_n_f_points(lzd%glr, i3s, i3s+n3p-1)
           if (nproc>1) then
               call fmpi_allreduce(points_per_process(0), nproc, FMPI_SUM,comm=bigdft_mpi%mpi_comm)
           end if
-
-
-
-          tt = weight_prev
           ! number of gris points handled by processes 0..iproc-1
-          iitot = sum(points_per_process(0:iproc-1)) !total number of grid points up to iproc-1
+          iitot_f = sum(points_per_process(0:iproc-1)) !total number of grid points up to iproc-1
+          call f_free(points_per_process)
+
+
           !!write(*,'(a,i7,f14.1,2i9)') 'start: iproc, tt, iitot, jjproc', iproc, tt, iitot, jjproc
-          !!write(*,'(a,i5,100f12.1)') 'iproc, weights_f_startend', iproc, weights_f_startend
-          ! only do this on task 0 due to the allreduce later
-          n1p1=lzd%glr%mesh_coarse%ndims(1)
-          np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-          istart=lzd%glr%wfd%nseg_c+min(1,lzd%glr%wfd%nseg_f)
-          iend=istart+lzd%glr%wfd%nseg_f-1
-          if (iproc==0) then
-              istartend_f(1,0) = 1
-              istartendseg_f(1,0) = istart
-          end if
-          jjjproc = 0
-          if (istart<=iend) then
-              do iseg=istart,iend
-                 call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-                  if (i3+1<i3s) cycle
-                  if (i3+1>i3s+n3p-1) exit
-                  ii3=i3+1-i3s+1
-                  do i=i0,i1
-                      iitot = iitot + 1
-                      tt = tt + weightppp_f(i,i2,ii3)
-                      if (jjproc<nproc-1) then
-                          if (tt>=weights_f_startend(1,jjproc+1)) then
-                              !write(*,'(a,2i6,2f10.1)') 'iproc, jjproc, tt, weights_f_startend(1,jjproc+1)', iproc, jjproc, tt, weights_f_startend(1,jjproc+1)
-                              jjproc = jjproc + 1
-                              jjjproc = jjproc
-                              istartend_f(1,jjproc) = iitot
-                              istartendseg_f(1,jjproc) = iseg
-                          end if
-                      end if
-                      if (weightppp_f(i,i2,ii3)>0.d0) then
-                          nval_f(jjproc) = nval_f(jjproc) + nint(sqrt(weightppp_f(i,i2,ii3))) !total number of grid points to be handled by process jjproc
-                          weightpp_f(jjproc) = weightpp_f(jjproc) + weightppp_f(i,i2,ii3) !total weight to be handled by process jjproc
-                      end if
-                  end do
-              end do
-          !!!!end if
+          !!write(*,'(a,i5,100f12.1)') 'iproc, weights_c_startend', iproc, weights_c_startend
+          i3_c = f_malloc((/1.to.2,0.to.nproc-1/),id='istartendseg_c')
+          i3_f = f_malloc((/1.to.2,0.to.nproc-1/),id='istartendseg_f')
+          !LG: why these parts are not allocated until nproc-1 only?
+          nval_c = f_malloc(0.to.nproc,id='nval_c')
+          weightpp_c = f_malloc(0.to.nproc,id='weightpp_c')
+          nval_f = f_malloc(0.to.nproc,id='nval_f')
+          weightpp_f = f_malloc(0.to.nproc,id='weightpp_f')
+
+          call lr_bucket(lzd%glr, nproc, jjproc_c, jjproc_f, weightppp_c, weightppp_f, &
+               weights_c_start, weights_f_start, istartend_c, istartend_f, &
+               i3_c, i3_f, weightpp_c, weightpp_f, nval_c, nval_f, &
+               tt_c, tt_f, iitot_c, iitot_f, i3s, i3s+n3p-1)
+
+          call f_free(weights_c_start)
+          call f_free(weights_f_start)
+
+          np = lzd%glr%mesh_coarse%ndims(1) * lzd%glr%mesh_coarse%ndims(2)
 
           ! Communicate the data and assign the processor specific values
           if (nproc>1) then
+              call fmpi_allreduce(istartend_c(1,0), 2*nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(i3_c, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(nval_c(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(weightpp_c(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(jjproc_c, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
+          end if
+          ! jjproc is the last task which has been assigned
+          !do jproc=0,nproc-2
+          do jproc=0,jjproc_c-1
+              istartend_c(2,jproc) = istartend_c(1,jproc+1)-1
+              i3_c(2,jproc) = i3_c(1,jproc+1)
+          end do
+          ! Fill with "empty" values
+          do jproc=jjproc_c+1,nproc-1
+              istartend_c(1,jproc) = istartend_c(2, jjproc_c) + 1
+              istartend_c(2,jproc) = istartend_c(2, jjproc_c)
+              i3_c(1,jproc) = i3_c(2, jjproc_c) + 1
+              i3_c(2,jproc) = i3_c(2, jjproc_c)
+          end do
+          nvalp_c = nval_c(iproc)
+          weightp_c = weightpp_c(iproc)
+          nptsp_c=istartend_c(2,iproc)-istartend_c(1,iproc)+1
+          i3min_c = i3_c(1, iproc)
+          i3max_c = i3_c(2, iproc)
+
+          call f_free(i3_c)
+          call f_free(nval_c)
+          call f_free(weightpp_c)
+          !write(*,'(a,i7,100i12)') 'new: iproc, istartend_c',iproc, istartend_c
+          !!write(*,'(a,i7,100i12)') 'new: iproc, istartp_seg_c', iproc, istartp_seg_c
+          !!write(*,'(a,i7,100i12)') 'new: iproc, iendp_seg_c', iproc, iendp_seg_c
+          !!write(*,'(a,i7,100i12)') 'new: iproc, nvalp_c', iproc, nvalp_c
+          !!write(*,'(a,i7,100f12.1)') 'new: iproc, weightp_c', iproc, weightp_c
+          !!write(*,'(a,i7,100i12)') 'new: iproc, nptsp_c', iproc, nptsp_c
+
+          ! Some checks
+          ii_c=istartend_c(2,iproc)-istartend_c(1,iproc)+1
+          if (nproc > 1) then
+            call fmpi_allreduce(ii_c, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+          end if
+          if(ii_c/=lr_n_c_points(lzd%glr)) then
+             write(*,*) 'ii_c/=lr_n_c_points(lzd%glr)',ii_c,lr_n_c_points(lzd%glr)
+             stop
+          end if
+
+          if (nproc > 1) then
+             call fmpi_allreduce(weightp_c,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm,recvbuf=tt_c)
+          else
+              tt_c=weightp_c
+          end if
+          if(tt_c/=weight_tot_c) then
+              write(*,*) 'tt, weight_tot_c', tt_c, weight_tot_c
+              stop 'wrong partition of coarse weights'
+          end if
+
+          if (nproc > 1) then
+             call fmpi_allreduce(nptsp_c, 1,FMPI_SUM, comm=bigdft_mpi%mpi_comm,recvbuf=ii)
+          else
+              ii=nptsp_c
+          end if
+          if(ii/=lr_n_c_points(lzd%glr)) then
+              write(*,*) 'ii, lr_n_c_points(lzd%glr)', ii, lr_n_c_points(lzd%glr)
+              stop 'wrong partition of coarse grid points'
+          end if
+          !@END NEW #############################
+
+          if (istartend_f(1,0) >= 0) then   
+          ! Communicate the data and assign the processor specific values
+          if (nproc>1) then
               call fmpi_allreduce(istartend_f(1,0), 2*nproc, FMPI_SUM,comm= bigdft_mpi%mpi_comm) !a bit wasteful to communicate the zeros of the second entry...
-              call fmpi_allreduce(istartendseg_f(1,0), 2*nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm) !a bit wasteful to communicate the zeros of the second entry...
+              call fmpi_allreduce(i3_f(1,0), 2*nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm) !a bit wasteful to communicate the zeros of the second entry...
               call fmpi_allreduce(nval_f(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
               call fmpi_allreduce(weightpp_f(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-              call fmpi_allreduce(jjjproc, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(jjproc_f, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
           end if
-          ! jjjproc is the last task which has been assigned
+          ! jjproc_f is the last task which has been assigned
           !!do jproc=0,nproc-2
-          do jproc=0,jjjproc-1
+          do jproc=0,jjproc_f-1
               istartend_f(2,jproc) = istartend_f(1,jproc+1)-1
-              istartendseg_f(2,jproc) = istartendseg_f(1,jproc+1)
+              i3_f(2,jproc) = i3_f(1,jproc+1)
           end do
-          ! Take the rest
-          !!istartend_f(2,nproc-1) = lzd%glr%wfd%nvctr_f
-          !!istartendseg_f(2,nproc-1) = lzd%glr%wfd%nseg_c + lzd%glr%wfd%nseg_f
-          istartend_f(2,jjjproc) = lzd%glr%wfd%nvctr_f
-          istartendseg_f(2,jjjproc) = lzd%glr%wfd%nseg_c + lzd%glr%wfd%nseg_f
           ! Fill with "empty" values
-          do jproc=jjjproc+1,nproc-1
-              istartend_f(1,jproc) = lzd%glr%wfd%nvctr_f + 1
-              istartend_f(2,jproc) = lzd%glr%wfd%nvctr_f
-              istartendseg_f(1,jproc) = lzd%glr%wfd%nseg_c + lzd%glr%wfd%nseg_f + 1
-              istartendseg_f(2,jproc) = lzd%glr%wfd%nseg_c + lzd%glr%wfd%nseg_f
+          do jproc=jjproc_f+1,nproc-1
+              istartend_f(1,jproc) = istartend_f(2,jjproc_f) + 1
+              istartend_f(2,jproc) = istartend_f(2,jjproc_f)
+              i3_f(1,jproc) = i3_f(2,jjproc_f) + 1
+              i3_f(2,jproc) = i3_f(2,jjproc_f)
           end do
-          istartp_seg_f = istartendseg_f(1,iproc)
-          iendp_seg_f = istartendseg_f(2,iproc)
           nvalp_f = nval_f(iproc)
           weightp_f = weightpp_f(iproc)
           nptsp_f=istartend_f(2,iproc)-istartend_f(1,iproc)+1
+          i3min_f = i3_f(1, iproc)
+          i3max_f = i3_f(2, iproc)
 
-          call f_free(weight_per_process_f)
-          call f_free(points_per_process)
-          call f_free(istartendseg_f)
+          call f_free(i3_f)
           call f_free(nval_f)
           call f_free(weightpp_f)
           !write(*,'(a,i7,100i12)') 'new: iproc, istartend_f',iproc, istartend_f
@@ -1109,18 +747,18 @@ module communications_init
           if (nproc > 1) then
             call fmpi_allreduce(ii_f, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
           end if
-          if(ii_f/=lzd%glr%wfd%nvctr_f) then
-             write(*,*) 'ii_f/=lzd%glr%wfd%nvctr_f',ii_f,lzd%glr%wfd%nvctr_f
+          if(ii_f/=lr_n_f_points(lzd%glr)) then
+             write(*,*) 'ii_f/=lr_n_f_points(lzd%glr)',ii_f,lr_n_f_points(lzd%glr)
              stop
           end if
 
           if (nproc > 1) then
-             call fmpi_allreduce(weightp_f,1,FMPI_SUM, comm=bigdft_mpi%mpi_comm,recvbuf=tt)
+             call fmpi_allreduce(weightp_f,1,FMPI_SUM, comm=bigdft_mpi%mpi_comm,recvbuf=tt_f)
           else
-              tt=weightp_f
+              tt_f=weightp_f
           end if
-          if(tt/=weight_tot_f) then
-              write(*,*) 'tt, weight_tot_f', tt, weight_tot_f
+          if(tt_f/=weight_tot_f) then
+              write(*,*) 'tt, weight_tot_f', tt_f, weight_tot_f
               stop 'wrong partition of fine weights'
           end if
 
@@ -1129,19 +767,14 @@ module communications_init
           else
               ii=nptsp_f
           end if
-          if(ii/=lzd%glr%wfd%nvctr_f) then
-              write(*,*) 'ii, lzd%glr%wfd%nvctr_f', ii, lzd%glr%wfd%nvctr_f
+          if(ii/=lr_n_f_points(lzd%glr)) then
+              write(*,*) 'ii, lr_n_f_points(lzd%glr)', ii, lr_n_f_points(lzd%glr)
               stop 'wrong partition of coarse grid points'
           end if
           !@END NEW #############################
 
 
       end if
-
-
-      call f_free(weights_c_startend)
-      call f_free(weights_f_startend)
-
 
       call f_release_routine()
 
@@ -1558,65 +1191,6 @@ module communications_init
 !!
 !!    end subroutine assign_weight_to_process_find_end_point
 
-    subroutine get_index_in_global2(lr, ii3min, ii3max, jj3min, index_in_global_c, index_in_global_f)
-    use locregs
-    use compression
-    use module_bigdft_arrays
-    use module_bigdft_profiling
-    implicit none
-
-    ! Calling arguments
-    type(locreg_descriptors),intent(in) :: lr
-    integer,intent(in) :: ii3min, ii3max, jj3min
-    integer,dimension(0:lr%mesh_coarse%ndims(1)-1,0:lr%mesh_coarse%ndims(2)-1,ii3min:ii3max),&
-         intent(out) :: index_in_global_c, index_in_global_f
-
-    ! Local variables
-    integer :: iitot, iseg, j0, j1, ii, i1, i2, i3, i0, i, istart, iend, np, n1p1, jj3
-
-    call f_routine(id='get_index_in_global2')
-
-    ! Could optimize these loops by cycling and updating iitot as soon as
-    ! (i3<ii3min .or. i3>ii3max)
-
-    iitot=0
-    n1p1=lr%mesh_coarse%ndims(1)
-    np=n1p1*lr%mesh_coarse%ndims(2)
-    do iseg=1,lr%wfd%nseg_c
-       call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-       jj3=modulo(i3-jj3min,lr%mesh_coarse%ndims(3))+1
-       do i=i0,i1
-          iitot=iitot+1
-          !!if (i3>=ii3min .and. i3<=ii3max) then
-          !!    index_in_global_c(i,i2,i3)=iitot
-          if (jj3>=ii3min .and. jj3<=ii3max) then
-              index_in_global_c(i,i2,jj3)=iitot
-          end if
-       end do
-    end do
-
-
-    iitot=0
-    istart=lr%wfd%nseg_c+min(1,lr%wfd%nseg_f)
-    iend=istart+lr%wfd%nseg_f-1
-    do iseg=istart,iend
-       call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-       jj3=modulo(i3-jj3min,lr%mesh_coarse%ndims(3))+1
-       do i=i0,i1
-          iitot=iitot+1
-          !!if (i3>=ii3min .and. i3<=ii3max) then
-          !!    index_in_global_f(i,i2,i3)=iitot
-          if (jj3>=ii3min .and. jj3<=ii3max) then
-              index_in_global_f(i,i2,jj3)=iitot
-          end if
-       end do
-    end do
-
-    call f_release_routine()
-
-    end subroutine get_index_in_global2
-
-
     subroutine determine_communication_arrays(iproc, nproc, npsidim_orbs, orbs, nspin, lzd, &
                istartend_c, istartend_f, ii3min, ii3max, jj3min, index_in_global_c, index_in_global_f, &
                nvalp_c, nvalp_f,  nsendcounts_c, nsenddspls_c, nrecvcounts_c, nrecvdspls_c, &
@@ -1624,8 +1198,8 @@ module communications_init
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
-      use compression
       use module_types
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -1652,83 +1226,12 @@ module communications_init
       nsendcounts_c=0
       nsendcounts_f=0
 
-      !$omp parallel default(private) shared(ilr,nproc,orbs,lzd,index_in_global_c,istartend_c,nsendcounts_c,nsendcounts_f) &
-      !$omp shared(istartend_f,index_in_global_f,n1p1,np,jj3min)
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
-          if (lzd%llr(ilr)%wfd%nseg_c>0) then
-              !!n1p1=lzd%llr(ilr)%d%n1+1
-              !!np=n1p1*(lzd%llr(ilr)%d%n2+1)
-              n1p1=lzd%glr%mesh_coarse%ndims(1)
-              np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-              !$omp do firstprivate(ilr) reduction(+:nsendcounts_c)
-              do iseg=1,lzd%llr(ilr)%wfd%nseg_c
-                 call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-                  jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
-                  !ii2=i2+lzd%llr(ilr)%ns2
-                  !ii3=i3+lzd%llr(ilr)%ns3
-                  ii2=i2
-                  ii3=i3
-                  do i=i0,i1
-                      !ii1=i+lzd%llr(ilr)%ns1
-                      ii1=i
-                      !ind=index_in_global_c(ii1,ii2,ii3)
-                      ind=index_in_global_c(ii1,ii2,jj3)
-                      jproctarget=-1
-                      do jproc=0,nproc-1
-                          if(ind>=istartend_c(1,jproc) .and. ind<=istartend_c(2,jproc)) then
-                              jproctarget=jproc
-                              exit
-                          end if
-                      end do
-                      if (jproctarget /= -1) &
-                           nsendcounts_c(jproctarget)=nsendcounts_c(jproctarget)+1
-                  end do
-              end do
-              !$omp end do
-          end if
-      end do
-
-      do iorb=1,orbs%norbp
-          iiorb=orbs%isorb+iorb
-          ilr=orbs%inwhichlocreg(iiorb)
-          istart=lzd%llr(ilr)%wfd%nseg_c+min(1,lzd%llr(ilr)%wfd%nseg_f)
-          iend=istart+lzd%llr(ilr)%wfd%nseg_f-1
-          if (istart<iend) then
-              !n1p1=lzd%llr(ilr)%d%n1+1
-              !np=n1p1*(lzd%llr(ilr)%d%n2+1)
-              n1p1=lzd%glr%mesh_coarse%ndims(1)
-              np=n1p1*lzd%glr%mesh_coarse%ndims(2)
-              !$omp do firstprivate(ilr) reduction(+:nsendcounts_f)
-              do iseg=istart,iend
-                 call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-                  jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
-                  !ii2=i2+lzd%llr(ilr)%ns2
-                  !ii3=i3+lzd%llr(ilr)%ns3
-                  ii2=i2
-                  ii3=i3
-                  do i=i0,i1
-                      !ii1=i+lzd%llr(ilr)%ns1
-                      ii1=i
-                      !call get_index_in_global(lzd%glr, ii1, ii2, ii3, 'f', ind)
-                      !ind=index_in_global_f(ii1,ii2,ii3)
-                      ind=index_in_global_f(ii1,ii2,jj3)
-                      jproctarget=-1
-                      do jproc=0,nproc-1
-                          if(ind>=istartend_f(1,jproc) .and. ind<=istartend_f(2,jproc)) then
-                              jproctarget=jproc
-                              exit
-                          end if
-                      end do
-                      if (jproctarget /= -1) &
-                           nsendcounts_f(jproctarget)=nsendcounts_f(jproctarget)+1
-                  end do
-              end do
-              !$omp end do
-          end if
+          call lr_count_bucketing(lzd%llr(ilr), lzd%glr, jj3min, index_in_global_c, index_in_global_f, &
+               nproc, istartend_c, istartend_f, nsendcounts_c, nsendcounts_f)
        end do
-       !$omp end parallel
 
 
       ! The first check is to make sure that there is no stop in case this process has no orbitals (in which case
@@ -1805,7 +1308,7 @@ module communications_init
 
     subroutine determine_num_orbs_per_gridpoint_new(iproc, nproc, lzd, i3s, n3p, weightppp_c, weightppp_f, &
                jj3min, istartend_c, istartend_f, &
-               istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
+               i3min_c, i3max_c, i3min_f, i3max_f, &
                weightp_c, weightp_f, nptsp_c, nptsp_f, &
                norb_per_gridpoint_c, norb_per_gridpoint_f)
       use module_types
@@ -1813,11 +1316,12 @@ module communications_init
       use module_bigdft_errors
       use module_bigdft_arrays
       use module_bigdft_profiling
-      use compression
+      use locregs
       implicit none
 
       ! Calling arguments
-      integer,intent(in):: iproc, nproc, i3s, n3p, nptsp_c, nptsp_f, jj3min, istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f
+      integer,intent(in):: iproc, nproc, i3s, n3p, nptsp_c, nptsp_f, jj3min
+      integer,intent(in):: i3min_c, i3max_c, i3min_f, i3max_f
       type(local_zone_descriptors),intent(in):: lzd
       integer,dimension(2,0:nproc-1),intent(in):: istartend_c, istartend_f
       real(kind=8),intent(in):: weightp_c, weightp_f
@@ -1828,20 +1332,17 @@ module communications_init
 
       ! Local variables
       integer :: ii, i1, i2, i3, iipt, iseg, jj, j0, j1, iitot, i, i0
-      integer :: icheck_c,icheck_f,npgp_c,npgp_f,np,n1p1, jj3
-      integer :: i3min_c, i3max_c, i3min_f, i3max_f, size_of_double, ierr, jproc, is, ie, info, ncount
+      integer :: icheck_c,icheck_f,np,n1p1, jj3, i3o_c, i3o_f
+      integer :: size_of_double, ierr, jproc, is, ie, info, ncount
       type(fmpi_win) :: window
       integer,dimension(:),allocatable :: i3s_par, n3_par
       real(kind=8),dimension(:,:,:),pointer :: workrecv_c, workrecv_f
       !!integer,dimension(:),allocatable:: iseg_start_c, iseg_start_f
       ! 8 Byte integers to avoid integer overflows
       integer(kind=8) :: iiorb_c, iiorb_f
+      real(kind=8) :: wcheck_c, wcheck_f
 
       call f_routine(id='determine_num_orbs_per_gridpoint_new')
-
-      icheck_c = 0
-      icheck_f = 0
-      iipt=0
 
       n1p1=lzd%glr%mesh_coarse%ndims(1)
       np=n1p1*lzd%glr%mesh_coarse%ndims(2)
@@ -1852,10 +1353,8 @@ module communications_init
 
        ! Initialize the MPI window
        if (nproc>1) then
+           i3o_c = i3min_c
            ! These arrays start at 1 instead of 0
-           i3min_c = (lzd%glr%wfd%keyglob(1,istartp_seg_c)-1)/np + 1
-           i3max_c = (lzd%glr%wfd%keyglob(2,iendp_seg_c)-1)/np + 1
-
            workrecv_c = f_malloc_ptr((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
                 0.to.lzd%glr%mesh_coarse%ndims(2)-1,i3min_c.to.i3max_c/),id='workrecv')
 
@@ -1908,58 +1407,20 @@ module communications_init
            call fmpi_win_shut(window)
            !call mpi_fenceandfree(window)
 
-       else
-           workrecv_c => weightppp_c
-       end if
-
-
-       icheck_c = 0
-       iiorb_c = int(0,kind=8)
-       do iseg=1,lzd%glr%wfd%nseg_c !istartp_seg_c,iendp_seg_c
-          call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
-           do i=i0,i1
-               iitot=jj+i-i0
-               if(iitot>=istartend_c(1,iproc) .and. iitot<=istartend_c(2,iproc)) then
-                   !write(1100+iproc,'(a,4i8,f10.1)') 'iproc, i, i2, i3, workrecv_c_c(i,i2,i3+1)', iproc, i, i2, i3, workrecv_c(i,i2,i3+1)
-                   icheck_c = icheck_c + 1
-                   iipt=jj-istartend_c(1,iproc)+i-i0+1
-                   npgp_c = nint(sqrt(workrecv_c(i,i2,i3+1)))
-                   iiorb_c=iiorb_c+nint(workrecv_c(i,i2,i3+1),kind=8)
-                   !!npgp_c = nint(sqrt(workrecv_c(i,i2,jj3)))
-                   !!iiorb_c=iiorb_c+nint(workrecv_c(i,i2,jj3))
-                   norb_per_gridpoint_c(iipt)=npgp_c
-               end if
-           end do
-       end do
-
-       if (nproc>1) then
-           call f_free_ptr(workrecv_c)
            call f_free(i3s_par)
            call f_free(n3_par)
+       else
+           i3o_c = 1
+           workrecv_c => weightppp_c
        end if
-
-
-      !@ENDNEW ######################################
-
-      if(icheck_c/=nptsp_c) then
-          call f_err_throw(trim(yaml_toa(icheck_c))//'=icheck_c /= nptsp_c='//trim(yaml_toa(nptsp_c)), &
-               err_name='BIGDFT_RUNTIME_ERROR')
-      end if
-      if(iiorb_c/=nint(weightp_c,kind=8)) then
-          call f_err_throw(trim(yaml_toa(iiorb_c))//'=iiorb_c /= weightp_c='//trim(yaml_toa(nint(weightp_c,kind=8))), &
-               err_name='BIGDFT_RUNTIME_ERROR')
-      end if
-
 
 
       !@NEW ######################################
 
 
        if (nproc>1) then
+           i3o_f = i3min_f
            ! These arrays start at one instead of 0
-           i3min_f = (lzd%glr%wfd%keyglob(1,istartp_seg_f)-1)/np + 1
-           i3max_f = (lzd%glr%wfd%keyglob(2,iendp_seg_f)-1)/np + 1
-
            workrecv_f = f_malloc_ptr((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
                 0.to.lzd%glr%mesh_coarse%ndims(2)-1,i3min_f.to.i3max_f/),id='workrecv')
 
@@ -2007,39 +1468,34 @@ module communications_init
            !!call mpi_win_free(window, ierr)
            call fmpi_win_shut(window)
            !call mpi_fenceandfree(window)
+
+           call f_free(i3s_par)
+           call f_free(n3_par)
        else
+           i3o_f = 1
            workrecv_f => weightppp_f
        end if
 
-
-       icheck_f = 0
-       iiorb_f = int(0,kind=8)
-       !do iseg=lzd%glr%wfd%nseg_c+1,lzd%glr%wfd%nseg_c+lzd%glr%wfd%nseg_f !istartp_seg_f,iendp_seg_f
-       do iseg=istartp_seg_f,iendp_seg_f
-          call segment_to_grid(lzd%glr%wfd, iseg, n1p1, np, i0, i1, i2, i3, jj)
-           do i=i0,i1
-               iitot=jj+i-i0
-               if(iitot>=istartend_f(1,iproc) .and. iitot<=istartend_f(2,iproc)) then
-                   !!write(1100+iproc,'(a,4i8,f10.1)') 'iproc, i, i2, i3, workrecv_f(i,i2,i3+1)', iproc, i, i2, i3, workrecv_f(i,i2,i3+1)
-                   icheck_f = icheck_f + 1
-                   iipt=jj-istartend_f(1,iproc)+i-i0+1
-                   npgp_f = nint(sqrt(workrecv_f(i,i2,i3+1)))
-                   iiorb_f=iiorb_f+nint(workrecv_f(i,i2,i3+1),kind=8)
-                   !!npgp_f = nint(sqrt(workrecv_f(i,i2,jj3)))
-                   !!iiorb_f=iiorb_f+nint(workrecv_f(i,i2,jj3))
-                   norb_per_gridpoint_f(iipt)=npgp_f
-                   !write(*,'(a,6i8)') 'iipt, i, i2, i3, jj3, npgp_f', iipt, i, i2, i3, jj3, npgp_f
-                   !write(*,'(a,6i8)') 'iipt, i, i2, i3, npgp_f', iipt, i, i2, i3, npgp_f
-               end if
-           end do
-       end do
+       call lr_reduce_bucketing(lzd%glr, istartend_c(1, iproc), istartend_f(1, iproc), &
+            workrecv_c, workrecv_f, i3o_c, i3o_f, norb_per_gridpoint_c, norb_per_gridpoint_f, &
+            icheck_c, icheck_f, wcheck_c, wcheck_f)
 
        if (nproc>1) then
+           call f_free_ptr(workrecv_c)
            call f_free_ptr(workrecv_f)
-           call f_free(i3s_par)
-           call f_free(n3_par)
        end if
 
+      !@ENDNEW ######################################
+
+      if(icheck_c/=nptsp_c) then
+          call f_err_throw(trim(yaml_toa(icheck_c))//'=icheck_c /= nptsp_c='//trim(yaml_toa(nptsp_c)), &
+               err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+      if(nint(wcheck_c,kind=8)/=nint(weightp_c,kind=8)) then
+         call f_err_throw(trim(yaml_toa(nint(wcheck_c,kind=8)))//'=iiorb_c /= weightp_c=' &
+              //trim(yaml_toa(nint(weightp_c,kind=8))), &
+               err_name='BIGDFT_RUNTIME_ERROR')
+      end if
 
       !@ENDNEW ######################################
 
@@ -2047,8 +1503,9 @@ module communications_init
           call f_err_throw(trim(yaml_toa(icheck_f))//'=icheck_f /= nptsp_f='//trim(yaml_toa(nptsp_f)), &
                err_name='BIGDFT_RUNTIME_ERROR')
       end if
-      if(iiorb_f/=nint(weightp_f,kind=8)) then
-          call f_err_throw(trim(yaml_toa(iiorb_f))//'=iiorb_f /= weightp_f='//trim(yaml_toa(nint(weightp_f,kind=8))), &
+      if(nint(wcheck_f,kind=8)/=nint(weightp_f,kind=8)) then
+         call f_err_throw(trim(yaml_toa(nint(wcheck_f,kind=8)))//'=iiorb_f /= weightp_f=' &
+              //trim(yaml_toa(nint(weightp_f,kind=8))), &
                err_name='BIGDFT_RUNTIME_ERROR')
       end if
 
@@ -2061,7 +1518,6 @@ module communications_init
     subroutine get_switch_indices(iproc, nproc, orbs, lzd, nspin, &
                nptsp_c, nptsp_f, norb_per_gridpoint_c, norb_per_gridpoint_f, &
                ndimpsi_c, ndimpsi_f, istartend_c, istartend_f, &
-               istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, &
                nsendcounts_c, nsenddspls_c, ndimind_c, nrecvcounts_c, nrecvdspls_c, &
                nsendcounts_f, nsenddspls_f, ndimind_f, nrecvcounts_f, nrecvdspls_f, &
                ii3min, ii3max, jj3min, index_in_global_c, index_in_global_f, &
@@ -2077,7 +1533,7 @@ module communications_init
 
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, nspin, nptsp_c, nptsp_f, ndimpsi_c, ndimpsi_f, ndimind_c,ndimind_f
-      integer,intent(in) :: istartp_seg_c, iendp_seg_c, istartp_seg_f, iendp_seg_f, ii3min, ii3max, jj3min
+      integer,intent(in) :: ii3min, ii3max, jj3min
       type(orbitals_data),intent(in) :: orbs
       type(local_zone_descriptors),intent(in) :: lzd
       integer,dimension(nptsp_c),intent(in):: norb_per_gridpoint_c
@@ -2094,7 +1550,7 @@ module communications_init
       integer,dimension(ndimind_f),intent(out) :: indexrecvorbital_f, iextract_f, iexpand_f
 
       ! Local variables
-      integer :: i, iorb, iiorb, i1, i2, i3, ind, jproc, jproctarget, ii, iseg, iitot, ilr, n1p1, np
+      integer :: i, iorb, iiorb, i1, i2, i3, ind, jproc, jproctarget, ii, iseg, iitot_c, iitot_f, ilr, n1p1, np
       integer :: i3min_c, i3max_c, i3min_f, i3max_f, jj3
       integer :: istart, iend, indglob, ii1, ii2, ii3, j1, i0, j0, ipt
       integer,dimension(:),allocatable :: nsend_c,nsend_f, indexsendorbital2, indexrecvorbital2
@@ -2128,11 +1584,8 @@ module communications_init
 
       !write(*,*) 'ndimpsi_f, sum(nrecvcounts_f)', ndimpsi_f, sum(nrecvcounts_f)
 
-      nsend_c = f_malloc(0.to.nproc-1,id='nsend_c')
-      nsend_f = f_malloc(0.to.nproc-1,id='nsend_f')
-
-      nsend_c=0
-      nsend_f=0
+      nsend_c = f_malloc0(0.to.nproc-1,id='nsend_c')
+      nsend_f = f_malloc0(0.to.nproc-1,id='nsend_f')
 
       !$omp parallel default(private) shared(orbs,lzd,index_in_global_c,index_in_global_f,istartend_c,istartend_f)&
       !$omp shared(nsend_c,nsend_f,nsenddspls_c,nsenddspls_f,ndimpsi_c,ndimpsi_f,nsendcounts_c,nsendcounts_f,nproc,jj3min) &
@@ -2140,8 +1593,7 @@ module communications_init
 
       !$omp sections
       !$omp section
-      iitot=0
-
+      iitot_c=0
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
@@ -2151,42 +1603,36 @@ module communications_init
           np=n1p1*lzd%glr%mesh_coarse%ndims(2)
           do iseg=1,lzd%llr(ilr)%wfd%nseg_c
              call segment_to_grid(lzd%llr(ilr)%wfd, iseg, n1p1, np, i0, i1, i2, i3)
-              jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
-              !write(*,'(a,8i8)') 'jj, ii, j0, j1, i0, i1, i2, i3',jj,ii,j0,j1,i0,i1,i2,i3
-              !ii2=i2+lzd%llr(ilr)%ns2
-              !ii3=i3+lzd%llr(ilr)%ns3
-              ii2=i2
-              ii3=i3
-              do i=i0,i1
-                  !ii1=i+lzd%llr(ilr)%ns1
-                  ii1=i
-                  !call get_index_in_global(lzd%glr, ii1, ii2, ii3, 'c', indglob)
-                  !indglob=index_in_global_c(ii1,ii2,ii3)
-                  indglob=index_in_global_c(ii1,ii2,jj3)
-                  iitot=iitot+1
-               jproctarget=-1
-               do jproc=0,nproc-1
-                  if(indglob>=istartend_c(1,jproc) .and. indglob<=istartend_c(2,jproc)) then
-                     jproctarget=jproc
-                     exit
-                  end if
-               end do
-               !write(600+iproc,'(a,2(i0,1x),i0,a,i0)') 'point ',ii1,ii2,ii3,' goes to process ',jproctarget
-
-               if (jproctarget/=-1) then
-                  nsend_c(jproctarget)=nsend_c(jproctarget)+1
-                  ind=nsenddspls_c(jproctarget)+nsend_c(jproctarget)
-                  isendbuf_c(iitot)=ind
-                  indexsendbuf_c(ind)=indglob
-                  indexsendorbital_c(iitot)=iiorb
-               end if
-               !indexsendorbital(ind)=iiorb
-            end do
-         end do
+             jj3=modulo(i3-jj3min,lzd%glr%mesh_coarse%ndims(3))+1
+             !write(*,'(a,8i8)') 'jj, ii, j0, j1, i0, i1, i2, i3',jj,ii,j0,j1,i0,i1,i2,i3
+             !ii2=i2+lzd%llr(ilr)%ns2
+             !ii3=i3+lzd%llr(ilr)%ns3
+             ii2=i2
+             ii3=i3
+             do i=i0,i1
+                !ii1=i+lzd%llr(ilr)%ns1
+                ii1=i
+                !call get_index_in_global(lzd%glr, ii1, ii2, ii3, 'c', indglob)
+                !indglob=index_in_global_c(ii1,ii2,ii3)
+                indglob=index_in_global_c(ii1,ii2,jj3)
+                iitot_c=iitot_c+1
+                do jproc=0,nproc-1
+                   if(indglob>=istartend_c(1,jproc) .and. indglob<=istartend_c(2,jproc)) then
+                      nsend_c(jproc)=nsend_c(jproc)+1
+                      ind=nsenddspls_c(jproc)+nsend_c(jproc)
+                      isendbuf_c(iitot_c)=ind
+                      indexsendbuf_c(ind)=indglob
+                      indexsendorbital_c(iitot_c)=iiorb
+                      exit
+                   end if
+                end do
+             end do
+          end do
       end do
+
       !write(*,*) 'iitot,ndimpsi_c',iitot,ndimpsi_c
-      if(iitot/=ndimpsi_c) then
-          call f_err_throw(trim(yaml_toa(iitot))//' = iitot /= ndimpsi_c = '//trim(yaml_toa(ndimpsi_c)))
+      if(iitot_c/=ndimpsi_c) then
+          call f_err_throw(trim(yaml_toa(iitot_c))//' = iitot /= ndimpsi_c = '//trim(yaml_toa(ndimpsi_c)))
       end if
 
       ! Check only up to ndimpsi_c in case it was allocated with size 1 to avoid an allocation with size 0
@@ -2195,19 +1641,9 @@ module communications_init
                &' = minval(indexsendorbital_c(1:ndimpsi_c)) < 1')
       end if
 
-      !check
-      do jproc=0,nproc-1
-          if(nsend_c(jproc)/=nsendcounts_c(jproc)) then
-              call f_err_throw(trim(yaml_toa(nsend_c(jproc)))//&
-                   &' = nsend_c(jproc) /= nsendcounts_c(jproc) ='//&
-                   &trim(yaml_toa(nsendcounts_c(jproc))))
-          end if
-      end do
-
-
       !$omp section
       ! fine part
-      iitot=0
+      iitot_f=0
       do iorb=1,orbs%norbp
          iiorb=orbs%isorb+iorb
          ilr=orbs%inwhichlocreg(iiorb)
@@ -2231,7 +1667,7 @@ module communications_init
                !call get_index_in_global(lzd%glr, ii1, ii2, ii3, 'f', indglob)
                !indglob=index_in_global_f(ii1,ii2,ii3)
                indglob=index_in_global_f(ii1,ii2,jj3)
-               iitot=iitot+1
+               iitot_f=iitot_f+1
                jproctarget=-1
                do jproc=0,nproc-1
                   if(indglob>=istartend_f(1,jproc) .and. indglob<=istartend_f(2,jproc)) then
@@ -2242,10 +1678,10 @@ module communications_init
                if (jproctarget/=-1) then
                   nsend_f(jproctarget)=nsend_f(jproctarget)+1
                   ind=nsenddspls_f(jproctarget)+nsend_f(jproctarget)
-                  isendbuf_f(iitot)=ind
+                  isendbuf_f(iitot_f)=ind
                   indexsendbuf_f(ind)=indglob
                   !write(*,*) 'iiorb, ind, indglob', iiorb, ind, indglob
-                  indexsendorbital_f(iitot)=iiorb
+                  indexsendorbital_f(iitot_f)=iiorb
                end if
                !indexsendorbital(ind)=iiorb
             end do
@@ -2253,8 +1689,8 @@ module communications_init
 
       end do
 
-      if(iitot/=ndimpsi_f) then
-          call f_err_throw(trim(yaml_toa(iitot))//' = iitot /= ndimpsi_f = '//trim(yaml_toa(ndimpsi_f)))
+      if(iitot_f/=ndimpsi_f) then
+          call f_err_throw(trim(yaml_toa(iitot_f))//' = iitot /= ndimpsi_f = '//trim(yaml_toa(ndimpsi_f)))
       end if
 
       ! Check only up to ndimpsi_f in case it was allocated with size 1 to avoid an allocation with size 0
@@ -2267,7 +1703,11 @@ module communications_init
 
       !check
       do jproc=0,nproc-1
-          !write(*,*) 'nsend(jproc), nsendcounts_f(jproc)', nsend(jproc), nsendcounts_f(jproc)
+          if(nsend_c(jproc)/=nsendcounts_c(jproc)) then
+              call f_err_throw(trim(yaml_toa(nsend_c(jproc)))//&
+                   &' = nsend_c(jproc) /= nsendcounts_c(jproc) ='//&
+                   &trim(yaml_toa(nsendcounts_c(jproc))))
+          end if
           if(nsend_f(jproc)/=nsendcounts_f(jproc)) then
              call f_err_throw(trim(yaml_toa(nsend_f(jproc)))//&
                   ' = nsend_f(jproc) /= nsendcounts_f(jproc) = '//&

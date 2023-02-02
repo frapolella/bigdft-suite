@@ -514,7 +514,7 @@ program utilities
        !KSgrid_file = 'KSgrid.dat'
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(KSgrid_file),hfill='~')
        call f_open_file(iunit, file=trim(KSgrid_file), binary=.false.)
-       call io_read_descr_linear(iunit, .true., lstat, error, lr = lzd%glr)
+       call io_read_descr(iunit, .true., lstat, error, lr = lzd%glr)
        call f_close(iunit)
        lzd%hgrids = lzd%glr%mesh_coarse%hgrids
 
@@ -536,7 +536,7 @@ program utilities
                    call open_filename_of_iorb(iunit, .false., trim(basis_file), &
                         orbs, iorb, ispinor, iiorb_out)
 
-                   call io_read_descr_linear(iunit, .true., lstat, error, &
+                   call io_read_descr(iunit, .true., lstat, error, &
                         lr = lzd%llr(ilr))
 
                    phi_tmp = f_malloc(npsidim_orbs,id='phi_tmp')

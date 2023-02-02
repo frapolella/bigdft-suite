@@ -6,11 +6,11 @@ module io
 
   !> Public routines
   public :: read_linear_matrix_dense
-  public :: writeonewave_linear
+  public :: writeonewave
   public :: writemywaves_linear
   public :: writemywaves_linear_fragments
   public :: read_coeff_minbasis
-  public :: io_read_descr_linear
+  public :: io_read_descr
   public :: write_linear_matrices
   public :: writeLinearCoefficients
   !!public :: write_linear_coefficients
@@ -18,7 +18,6 @@ module io
   public :: write_partial_charges
 
   public :: io_error, io_warning, io_open
-  public :: io_read_descr
 !!$  public :: io_gcoordToLocreg
   public :: read_matrix_local
   public :: dist_and_shift
@@ -29,7 +28,6 @@ module io
   public :: io_files_exists
   public :: get_sparse_matrix_format
 
-  public :: writeonewave
   public :: writemywaves
 
   public :: readonewave
@@ -141,7 +139,7 @@ module io
                   do ispinor=1,orbs%nspinor
                      call open_filename_of_iorb(unitwf,binary,filename, &
                         & orbs,iorb,ispinor,iorb_out)
-                     call writeonewave_linear(unitwf,.not. binary,iorb_out,&
+                     call writeonewave(unitwf,.not. binary,iorb_out,&
                           Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & at%astruct%nat,rxyz,&
                         & psi(shift),orbs%eval(iorb+orbs%isorb),&
@@ -350,7 +348,7 @@ module io
                           & orbs,iorbp,ispinor,iorb_out,iiorb=iforb)
 
                      !also what to do with eval? - at the moment completely arbitrary
-                     call writeonewave_linear(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
+                     call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
                           Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
                         & ref_frags(ifrag_ref)%astruct_frg%nat,rxyz(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat),&
                         & psi(shift),-0.5d0, & !orbs%eval(iiorb),&
@@ -1092,7 +1090,7 @@ module io
    end subroutine find_neighbours
 
 
-    subroutine writeonewave_linear(unitwf,useFormattedOutput,iorb,lr,&
+    subroutine writeonewave(unitwf,useFormattedOutput,iorb,lr,&
          confPotOrder,confPotprefac,nat,rxyz, psi,eval,onwhichatom)
       use module_precisions
       use module_bigdft_mpi
@@ -1139,7 +1137,7 @@ module io
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
       !if (verbose >= 2) write(*,'(1x,i0,a)') iorb,'th wavefunction written'
 
-    END SUBROUTINE writeonewave_linear
+    END SUBROUTINE writeonewave
 
 
     subroutine read_linear_matrix_dense(iunit, ntmb, nat, matrix, rxyz, on_which_atom)
@@ -1433,12 +1431,13 @@ module io
     !1END SUBROUTINE read_kernel
 
 
-    subroutine io_read_descr_linear(unitwf, formatted, lstat, error, &
+    subroutine io_read_descr(unitwf, formatted, lstat, error, &
          iorb, eval, lr, onwhichatom, confPotOrder, confPotprefac, locrad, &
-         nat, rxyz, gdom, nboxf)
+         rxyz, gdom, nboxf)
         use module_precisions
         use locregs
         use at_domain
+        use f_precisions
         implicit none
 
         integer, intent(in) :: unitwf
@@ -1453,16 +1452,16 @@ module io
         integer, intent(out), optional :: onwhichatom
         integer, intent(out), optional :: confPotOrder
         real(gp), intent(out), optional :: confPotprefac
-        integer,intent(in),optional :: nat
         real(gp),dimension(:,:),intent(out),optional :: rxyz
         type(domain), intent(in), optional :: gdom
         integer, dimension(2,3), intent(in), optional :: nboxf
 
         type(domain) :: dom
-        integer :: i, iat, i_stat, nat_, n1, n2, n3, ival, ns1, ns2, ns3
+        integer :: i, iat, i_stat, nat, n1, n2, n3, ival, ns1, ns2, ns3
         integer, dimension(2,3) :: nbox
         real(wp) :: wval
         real(gp) :: rxyz_(3), hgrids(3), centre(3), rad, fac
+        character(len = 256) :: line
 
         lstat = .false.
         write(error, "(A)") "cannot read psi description."
@@ -1476,28 +1475,40 @@ module io
            if (i_stat /= 0) return
            read(unitwf,*,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) ns1,ns2,ns3
+           read(unitwf, "(A)",iostat=i_stat) line
            if (i_stat /= 0) return
-           read(unitwf,*,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
-           if (i_stat /= 0) return
+           read(line,*,iostat=i_stat) ns1,ns2,ns3
+           if (i_stat == 0) then
+              read(unitwf,*,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
+              if (i_stat /= 0) return
+              read(unitwf,*,iostat=i_stat) nat
+              if (i_stat /= 0) return
+           else
+              ! Legacy format used by the cubic code
+              ns1 = 0
+              ns2 = 0
+              ns3 = 0
+              centre = UNINITIALIZED(1._gp)
+              rad = UNINITIALIZED(rad)
+              iat = UNINITIALIZED(iat)
+              ival = UNINITIALIZED(ival)
+              fac = UNINITIALIZED(fac)
+              read(line,*,iostat=i_stat) nat
+              if (i_stat /= 0) return
+           end if
            if (present(onwhichatom)) onwhichatom = iat
            if (present(locrad)) locrad = rad
            if (present(confPotOrder)) confPotOrder = ival
            if (present(confPotprefac)) confPotprefac = fac
-           if (present(nat) .And. present(rxyz )) then
-              read(unitwf,*,iostat=i_stat) nat_
-              if (i_stat /= 0) return
+           if (present(rxyz)) then
               ! Sanity check
               if (size(rxyz, 2) /= nat) stop "Mismatch in coordinate array size."
-              if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
                  read(unitwf,*,iostat=i_stat) (rxyz(i,iat),i=1,3)
                  if (i_stat /= 0) return
               enddo
            else
-              read(unitwf,*,iostat=i_stat) nat_
-              if (i_stat /= 0) return
-              do iat=1,nat_
+              do iat=1,nat
                  read(unitwf,*,iostat=i_stat)
                  if (i_stat /= 0) return
               enddo
@@ -1519,27 +1530,26 @@ module io
            if (present(locrad)) locrad = rad
            if (present(confPotOrder)) confPotOrder = ival
            if (present(confPotprefac)) confPotprefac = fac
-           if (present(nat) .And. present(rxyz )) then
-              read(unitwf,iostat=i_stat) nat_
-              if (i_stat /= 0) return
+           read(unitwf,iostat=i_stat) nat
+           if (i_stat /= 0) return
+           if (present(rxyz)) then
               ! Sanity check
               if (size(rxyz, 2) /= nat) stop "Mismatch in coordinate array size."
-              if (nat_ /= nat) stop "Mismatch in coordinate array size."
               do iat=1,nat
                  read(unitwf,iostat=i_stat) (rxyz(i,iat),i=1,3)
                  if (i_stat /= 0) return
               enddo
            else
-              read(unitwf,iostat=i_stat) nat_
-              if (i_stat /= 0) return
-              do iat=1,nat_
+              do iat=1,nat
                  read(unitwf,iostat=i_stat) rxyz_
                  if (i_stat /= 0) return
               enddo
            end if
         end if
         if (present(lr)) then
-           if (present(gdom)) then
+           if (present(gdom) .and. rad == UNINITIALIZED(rad)) then
+              dom = gdom
+           else if (present(gdom)) then
               dom = change_domain_BC(gdom, geocode = 'F')
            else
               dom = domain_new(ATOMIC_UNITS, (/ FREE_BC, FREE_BC, FREE_BC /), &
@@ -1559,14 +1569,25 @@ module io
            lr%locregCenter = centre
            lr%locrad = rad
         end if
-        if (formatted) then
-           call read_lr_txt(unitwf, lr)
+        if (rad /= UNINITIALIZED(rad)) then
+           if (formatted) then
+              call read_lr_txt(unitwf, lr)
+           else
+              call read_lr_bin(unitwf, lr)
+           end if
         else
-           call read_lr_bin(unitwf, lr)
+           ! Legacy format
+           if (formatted) then
+              read(unitwf,*,iostat=i_stat) n1, n2
+           else
+              read(unitwf,iostat=i_stat) n1, n2
+           end if
+           if (i_stat /= 0) return
+           if (present(lr)) call init_sized(lr, n1, n2)
         end if
         lstat = .true.
 
-    END SUBROUTINE io_read_descr_linear
+    END SUBROUTINE io_read_descr
 
 
     subroutine io_error(error)
@@ -1590,100 +1611,6 @@ module io
       write(0,"(2A)") "WARNING! ", trim(error)
     END SUBROUTINE io_warning
 
-
-    !> Read the input/output descriptors (for a wavefunction for instance)
-    subroutine io_read_descr(unitwf, formatted, iorb_old, eval, n1_old, n2_old, n3_old, &
-         & hx_old, hy_old, hz_old, lstat, error, nvctr_c_old, nvctr_f_old, rxyz_old, nat)
-      use module_precisions
-      use module_types
-
-      implicit none
-
-      integer, intent(in) :: unitwf
-      logical, intent(in) :: formatted
-      integer, intent(out) :: iorb_old
-      integer, intent(out) :: n1_old, n2_old, n3_old
-      real(gp), intent(out) :: hx_old, hy_old, hz_old
-      logical, intent(out) :: lstat
-      real(wp), intent(out) :: eval
-      character(len =256), intent(out) :: error
-      ! Optional arguments
-      integer, intent(out), optional :: nvctr_c_old, nvctr_f_old
-      integer, intent(in), optional :: nat
-      real(gp), dimension(:,:), intent(out), optional :: rxyz_old
-
-      integer :: i, iat, i_stat, nat_
-      real(gp) :: rxyz(3)
-      lstat = .false.
-      write(error, "(A)") "cannot read psi description."
-      if (formatted) then
-         read(unitwf,*,iostat=i_stat) iorb_old,eval
-         if (i_stat /= 0) return
-         read(unitwf,*,iostat=i_stat) hx_old,hy_old,hz_old
-         if (i_stat /= 0) return
-         read(unitwf,*,iostat=i_stat) n1_old,n2_old,n3_old
-         if (i_stat /= 0) return
-         !write(*,*) 'reading ',nat,' atomic positions'
-         if (present(nat) .And. present(rxyz_old)) then
-            read(unitwf,*,iostat=i_stat) nat_
-            if (i_stat /= 0) return
-            ! Sanity check
-            if (size(rxyz_old, 2) /= nat) call io_error("Mismatch in coordinate array size.")
-            if (nat_ /= nat) call io_error("Mismatch in coordinate array size.")
-            do iat=1,nat
-               read(unitwf,*,iostat=i_stat) (rxyz_old(i,iat),i=1,3)
-               if (i_stat /= 0) return
-            enddo
-         else
-            read(unitwf,*,iostat=i_stat) nat_
-            if (i_stat /= 0) return
-            do iat=1,nat_
-               read(unitwf,*,iostat=i_stat)
-               if (i_stat /= 0) return
-            enddo
-         end if
-         if (present(nvctr_c_old) .and. present(nvctr_f_old)) then
-            read(unitwf,*,iostat=i_stat) nvctr_c_old, nvctr_f_old
-            if (i_stat /= 0) return
-         else
-            read(unitwf,*,iostat=i_stat) i, iat
-            if (i_stat /= 0) return
-         end if
-      else
-         read(unitwf,iostat=i_stat) iorb_old,eval
-         if (i_stat /= 0) return
-         read(unitwf,iostat=i_stat) hx_old,hy_old,hz_old
-         if (i_stat /= 0) return
-         read(unitwf,iostat=i_stat) n1_old,n2_old,n3_old
-         if (i_stat /= 0) return
-         if (present(nat) .And. present(rxyz_old)) then
-            read(unitwf,iostat=i_stat) nat_
-            if (i_stat /= 0) return
-            ! Sanity check
-            if (size(rxyz_old, 2) /= nat) call io_error("Mismatch in coordinate array size.")
-            if (nat_ /= nat) call io_error("Mismatch in coordinate array size.")
-            do iat=1,nat
-               read(unitwf,iostat=i_stat)(rxyz_old(i,iat),i=1,3)
-               if (i_stat /= 0) return
-            enddo
-         else
-            read(unitwf,iostat=i_stat) nat_
-            if (i_stat /= 0) return
-            do iat=1,nat_
-               read(unitwf,iostat=i_stat) rxyz
-               if (i_stat /= 0) return
-            enddo
-         end if
-         if (present(nvctr_c_old) .and. present(nvctr_f_old)) then
-            read(unitwf,iostat=i_stat) nvctr_c_old, nvctr_f_old
-            if (i_stat /= 0) return
-         else
-            read(unitwf,iostat=i_stat) i, iat
-            if (i_stat /= 0) return
-         end if
-      end if
-      lstat = .true.
-    END SUBROUTINE io_read_descr
 
     subroutine io_open(unitwf, filename, formatted)
       use f_utils, only: f_open_file
@@ -2358,13 +2285,12 @@ module io
 
       ldim=array_dim(llr)
       gdim=array_dim(glr)
-      lphi = f_malloc(ldim,id='lphi')
       phi = f_malloc0(gdim,id='phi')
+
+      lphi = f_malloc(ldim,id='lphi')
       lphi=1.d0
-      !!phi=0.d0
-      !call to_zero(gdim,phi(1))
-      !call Lpsi_to_global2(iproc, ldim, gdim, norb, nspinor, nspin, glr, llr, lphi, phi)
       call Lpsi_to_global2(ldim, gdim, 1, nspin, glr, llr, lphi, phi)
+      call f_free(lphi)
 
       write(num,'(i6.6)') orbitalNumber
       filename='grid_'//trim(num)
@@ -2374,7 +2300,8 @@ module io
       call f_open_file(iunit, file=trim(filename)//'.xyz', binary=.false.)
 
       !write(2000+iproc,*) llr%wfd%nvctr_c+llr%wfd%nvctr_f+atoms%astruct%nat,' atomic'
-      write(2000+iproc,*) glr%wfd%nvctr_c+glr%wfd%nvctr_f+llr%wfd%nvctr_c+llr%wfd%nvctr_f+atoms%astruct%nat,' atomic'
+      write(2000+iproc,*) lr_n_c_points(glr)+lr_n_f_points(glr)+ &
+           lr_n_c_points(llr)+lr_n_f_points(llr)+atoms%astruct%nat,' atomic'
       call write_xyz_bc(2000+iproc,domain_geocode(atoms%astruct%dom),1.0_gp,atoms%astruct%cell_dim)
 
 !!$      if (atoms%astruct%geocode=='F') then
@@ -2424,7 +2351,6 @@ module io
          enddo
       enddo
 
-      call f_free(lphi)
       call f_free(phi)
 
       !close(unit=2000+iproc)
@@ -2566,49 +2492,6 @@ module io
    end subroutine get_sparse_matrix_format
 
 
-   subroutine writeonewave(unitwf,useFormattedOutput,iorb,glr,nat,rxyz,  &
-        psi,eval)
-     use module_precisions
-     use module_bigdft_output
-     use module_bigdft_mpi
-     use locregs
-     implicit none
-     logical, intent(in) :: useFormattedOutput
-     integer, intent(in) :: unitwf,iorb,nat
-     type(locreg_descriptors), intent(in) :: glr
-     real(wp), intent(in) :: eval
-     real(wp), dimension(array_dim(glr)), intent(in) :: psi
-     real(gp), dimension(3,nat), intent(in) :: rxyz
-     !local variables
-     integer :: iat,jj,j0,j1,ii,i0,i1,i2,i3,i,iseg,j
-     real(wp) :: tt,t1,t2,t3,t4,t5,t6,t7
-
-     if (useFormattedOutput) then
-        write(unitwf,*) iorb,eval
-        write(unitwf,*) glr%mesh_coarse%hgrids
-        write(unitwf,*) glr%mesh_coarse%ndims - 1
-        write(unitwf,*) nat
-        do iat=1,nat
-        write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
-        enddo
-        call dump_array_txt(glr, unitwf, psi)
-     else
-        write(unitwf) iorb,eval
-        write(unitwf) glr%mesh_coarse%hgrids
-        write(unitwf) glr%mesh_coarse%ndims - 1
-        write(unitwf) nat
-        do iat=1,nat
-        write(unitwf) (rxyz(j,iat),j=1,3)
-        enddo
-        call dump_array_bin(glr, unitwf, psi)
-     end if
-
-     if (bigdft_mpi%iproc == 0 .and. get_verbose_level() >= 2) &
-        & call yaml_comment(trim(yaml_toa(iorb)) //'th wavefunction written')
-     !if (verbose >= 2) write(*,'(1x,i0,a)') iorb,'th wavefunction written'
-
-   END SUBROUTINE writeonewave
-
    subroutine readonewave(unitwf,useFormattedInput,iorb,iproc,lr,&
         at,rxyz_old,rxyz,psi,eval,psifscf)
      use module_precisions
@@ -2640,14 +2523,10 @@ module io
 
      call f_routine(id=subname)
 
-     call io_read_descr(unitwf, useFormattedInput, iorb_old, eval, n1_old, n2_old, n3_old, &
-          & hx_old, hy_old, hz_old, lstat, error, nvctr_c_old, nvctr_f_old, rxyz_old, at%astruct%nat)
+     call io_read_descr(unitwf, useFormattedInput, lstat, error, &
+          iorb = iorb_old, eval = eval, lr = lr_old, gdom = lr%mesh_coarse%dom, rxyz = rxyz_old)
      if (.not. lstat) call io_error(trim(error))
      if (iorb_old /= iorb) stop 'readonewave'
-
-     lr_old%mesh_coarse%ndims = (/ n1_old, n2_old, n3_old /) + 1
-     lr_old%mesh_coarse%hgrids = (/ hx_old, hy_old, hz_old /)
-     call init_sized(lr_old, nvctr_c_old, nvctr_f_old)
 
      displ=0.0_gp
      dxyz = 0._gp
@@ -2683,6 +2562,8 @@ module io
 
      endif
 
+     call deallocate_locreg_descriptors(lr_old)
+
      call f_release_routine()
 
    END SUBROUTINE readonewave
@@ -2716,6 +2597,7 @@ module io
      use module_bigdft_output
      use public_enums
      use locregs
+     use f_precisions
      implicit none
      integer, intent(in) :: iproc,iformat
      type(locreg_descriptors), intent(in) :: glr
@@ -2750,22 +2632,24 @@ module io
               call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),filename, &
                    & orbs,iorb,ispinor,iorb_out,iorb_shift=iorb_shift_)
               call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,glr, &
-                   at%astruct%nat,rxyz,psi(1:,ispinor,iorb), &
-                   orbs%eval(iorb+orbs%isorb))
+                   UNINITIALIZED(1), UNINITIALIZED(1._gp),at%astruct%nat,rxyz,psi(1,ispinor,iorb), &
+                   orbs%eval(iorb+orbs%isorb), UNINITIALIZED(1))
               call f_close(unitwf)
            end do
         enddo
 
         ! Additional PAW data.
         if (iproc == 0 .and. present(paw)) then
-           if (iformat == WF_FORMAT_BINARY) then
-              call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
-           else
-              call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
+           if (paw%usepaw) then
+              if (iformat == WF_FORMAT_BINARY) then
+                 call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
+              else
+                 call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
+              end if
+              if (associated(paw%pawrhoij)) &
+                   call writerhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, paw%pawrhoij)
+              call f_close(unitwf)
            end if
-           if (associated(paw%pawrhoij)) &
-                call writerhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, paw%pawrhoij)
-           call f_close(unitwf)
         end if
 
         call cpu_time(tr1)

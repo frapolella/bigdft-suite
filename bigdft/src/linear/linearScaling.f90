@@ -40,7 +40,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use communications, only: transpose_localized, start_onesided_communication
   use sparsematrix_init, only: matrixindex_in_compressed
   use io, only: writemywaves_linear, writemywaves_linear_fragments, write_linear_matrices, &
-                plot_locreg_grids, write_energies, writeonewave_linear
+                plot_locreg_grids, write_energies, writeonewave
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
@@ -1374,7 +1374,7 @@ end if
             call f_open_file(iunit, file=trim(input%dir_output)//'KSgrid.dat', binary=.false.)
 
             psi_KS_fake = f_malloc0(array_dim(tmb%lzd%glr))
-            call writeonewave_linear(iunit, .true., 0, &
+            call writeonewave(iunit, .true., 0, &
                  tmb%lzd%glr, 4, 0.0d0, &  !put here the real potentialPrefac and Order
                  at%astruct%nat, rxyz, &
                  psi_KS_fake, 0.d0, 0)

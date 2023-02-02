@@ -688,13 +688,10 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
               end if
 
               ! read headers, reading lzd info directly into lzd_old, which is otherwise nullified
-              call io_read_descr_linear(unitwf, (iformat == WF_FORMAT_PLAIN), lstat, error, &
+              call io_read_descr(unitwf, (iformat == WF_FORMAT_PLAIN), lstat, error, &
                    iorb = iorb_old, lr = Lzd_old%Llr(ilr), &
                    gdom = tmb%lzd%glr%mesh%dom, nboxf = tmb%lzd%glr%nboxf, &
-                   nat = ref_frags(ifrag_ref)%astruct_frg%nat, &
                    rxyz = rxyz_old(:,isfat+1:isfat+ref_frags(ifrag_ref)%astruct_frg%nat))
-              Lzd_old%hgrids = Lzd_old%Llr(ilr)%mesh_coarse%hgrids
-                   !ref_frags(ifrag_ref)%astruct_frg%nat, rxyz_old(1,isfat+1))
 
               ! in general this might point to a different tmb
               phi_array_old(iorbp)%psig = f_malloc_ptr(grid_dim(Lzd_old%Llr(ilr)),id='phi_array_old(iorbp)%psig')
@@ -763,6 +760,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
                call deallocate_orbs(fake_orbs)
         end if
   end do
+  Lzd_old%hgrids = Lzd_old%Llr(1)%mesh_coarse%hgrids
 
   ! reformat fragments
   nullify(psi_old)
@@ -1771,7 +1769,7 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
                           !& ref_frags(ifrag_ref)%fbasis%forbs,iforb,ispinor,iorb_out)
                  end if
 
-                 call io_read_descr_linear(unitwf,(iformat == WF_FORMAT_PLAIN), lstat, error, &
+                 call io_read_descr(unitwf,(iformat == WF_FORMAT_PLAIN), lstat, error, &
                       onwhichatom = orbs%onwhichatom(iiorb), iorb = iorb_old, locrad = locrad(iiorb))
 
                  orbs%onwhichatom(iiorb) = orbs%onwhichatom(iiorb) + isfat
@@ -2407,9 +2405,9 @@ subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
                     open(unit=99,file=trim(filename_out),status='unknown')
                  end if
                  call writeonewave(99,.not.lbin,iproj,&
-                      & glr, at%astruct%nat,rxyz, &
+                      & glr, UNINITIALIZED(1), UNINITIALIZED(1._gp),at%astruct%nat,rxyz, &
                       & psp_it%coeff(istart + 1:), &
-                      & UNINITIALIZED(1._wp))
+                      & UNINITIALIZED(1._wp), UNINITIALIZED(1))
 
                  close(99)
                  istart = istart + array_dim(psp_it%pspd%plr)

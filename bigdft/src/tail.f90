@@ -177,7 +177,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   !if (iproc == 0) write(*,*) 'Allocation done'
 
   ! work arrays applylocpotkin
-  psir = f_malloc0((2*nb1+31)*(2*nb2+31)*(2*nb3+31),id='psir')
+  psir = f_malloc0(lr%mesh%ndim,id='psir')
 
   if (iproc == 0) then
      call yaml_map('Wavefunction memory occupation in the extended grid (Bytes):', &
@@ -208,10 +208,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   do iorb=1,orbs%norbp
 
      !build the compressed wavefunction in the enlarged box
-     call transform_fortail(n1,n2,n3,nb1,nb2,lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),&
-          lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
-        & Glr%wfd, lr%wfd, nbuf,psi(1,iorb),psi(Glr%wfd%nvctr_c+1,iorb),  & 
-        & w%x_c,w%x_f,psib(1),psib(lr%wfd%nvctr_c+1))
+     call lr_rewrap(lr, Glr, psi(:,iorb), psib)
 
      !write(*,*) 'transform_fortail finished',iproc,iorb
 
@@ -338,67 +335,3 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call f_release_routine()
 
 END SUBROUTINE CalculateTailCorrection
-
-
-subroutine transform_fortail(n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3,& 
-     wfd, wfdb, nbuf,psi_c,psi_f,psig_c,psig_f,psib_c,psib_f)
-  use module_bigdft_arrays
-  use compression
-  implicit none
-  type(wavefunctions_descriptors), intent(in) :: wfd, wfdb
-  integer, intent(in) :: n1,n2,n3,nb1,nb2,nbfl1,nbfu1,nbfl2,nbfu2,nbfl3,nbfu3
-  integer, intent(in) :: nbuf
-  real(kind=8) :: psi_c(wfd%nvctr_c),psi_f(7,wfd%nvctr_f)
-  real(kind=8) :: psib_c(wfdb%nvctr_c),psib_f(7,wfdb%nvctr_f)
-  real(kind=8) :: psig_c(0:n1+2*nbuf,0:n2+2*nbuf,0:n3+2*nbuf)
-  real(kind=8) :: psig_f(7,nbfl1:nbfu1,nbfl2:nbfu2,nbfl3:nbfu3)
-  !Local variables
-  integer :: iseg,jj,j0,j1,i0,i1,i2,i3,ii,i
-
-  call f_zero(psig_c)
-  call f_zero(psig_f)
-
-  ! coarse part
-  do iseg=1,wfd%nseg_c
-     call local_segment_to_grid(wfd, iseg, n1+1, (n1+1)*(n2+1), i0, i1, i2, i3, jj)
-     do i=i0,i1
-        psig_c(i+nbuf,i2+nbuf,i3+nbuf)=psi_c(i-i0+jj)
-     enddo
-  enddo
-
-  do iseg=1,wfdb%nseg_c
-     call segment_to_grid(wfdb, iseg, nb1+1, (nb1+1)*(nb2+1), i0, i1, i2, i3, jj)
-     do i=i0,i1
-        psib_c(i-i0+jj)=psig_c(i,i2,i3)
-     enddo
-  enddo
-
-
-  ! fine part
-  do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
-     call local_segment_to_grid(wfd, iseg, n1+1, (n1+1)*(n2+1), i0, i1, i2, i3, jj)
-     do i=i0,i1
-        psig_f(1,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(1,i-i0+jj)
-        psig_f(2,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(2,i-i0+jj)
-        psig_f(3,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(3,i-i0+jj)
-        psig_f(4,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(4,i-i0+jj)
-        psig_f(5,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(5,i-i0+jj)
-        psig_f(6,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(6,i-i0+jj)
-        psig_f(7,i+nbuf,i2+nbuf,i3+nbuf)=psi_f(7,i-i0+jj)
-     enddo
-  enddo
-
-  do iseg=wfdb%nseg_c+1,wfdb%nseg_c+wfdb%nseg_f
-     call segment_to_grid(wfdb, iseg, nb1+1, (nb1+1)*(nb2+1), i0, i1, i2, i3, jj)
-     do i=i0,i1
-        psib_f(1,i-i0+jj)=psig_f(1,i,i2,i3)
-        psib_f(2,i-i0+jj)=psig_f(2,i,i2,i3)
-        psib_f(3,i-i0+jj)=psig_f(3,i,i2,i3)
-        psib_f(4,i-i0+jj)=psig_f(4,i,i2,i3)
-        psib_f(5,i-i0+jj)=psig_f(5,i,i2,i3)
-        psib_f(6,i-i0+jj)=psig_f(6,i,i2,i3)
-        psib_f(7,i-i0+jj)=psig_f(7,i,i2,i3)
-     enddo
-  enddo
-
-END SUBROUTINE transform_fortail

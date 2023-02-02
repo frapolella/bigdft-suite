@@ -162,42 +162,28 @@ contains
     type(DFT_PSP_projectors), intent(inout) :: nl
     !local variables
     type(DFT_PSP_projector_iter) :: iter
-    integer :: nbseg_dim,nkeyg_dim,ilr
-    integer, dimension(:), allocatable :: nbsegs_cf,keyg_lin
+    type(workarrays_tolr) :: w
 
     call f_routine(id='update_nlpsp')
 
-    !find allocating dimensions for work arrays
-    nbseg_dim=0
+    call create_workarrays_tolr(w, lrs)
     call DFT_PSP_projectors_iter_new(iter, nl)
     do while(DFT_PSP_projectors_iter_next(iter))
-       nbseg_dim=max(nbseg_dim,&
-            iter%pspd%plr%wfd%nseg_c+iter%pspd%plr%wfd%nseg_f)
+       if (iter%mproj > 0) call workarrays_tolr_add_plr(w, iter%pspd%plr)
     end do
-    nkeyg_dim=0
-    do ilr=1,nlr
-       nkeyg_dim=max(nkeyg_dim,lrs(ilr)%wfd%nseg_c+lrs(ilr)%wfd%nseg_f)
-    end do
+    call workarrays_tolr_allocate(w)
 
-    !allocate the work arrays for building tolr array of structures
-    nbsegs_cf=f_malloc(nbseg_dim,id='nbsegs_cf')
-    keyg_lin=f_malloc(nkeyg_dim,id='keyg_lin')
     !reconstruct the projectors for any of the atoms
     call DFT_PSP_projectors_iter_new(iter, nl)
     do while(DFT_PSP_projectors_iter_next(iter))
-       call free_tolr_ptr(iter%pspd%tolr)
-       call f_free_ptr(iter%pspd%lut_tolr)
        if (iter%mproj > 0) then
           !then fill it again, if the locreg is demanded
-          iter%pspd%nlr=nlr
-          call set_wfd_to_wfd(Glr,iter%pspd%plr,&
-               keyg_lin,nbsegs_cf,iter%pspd%noverlap,iter%pspd%lut_tolr,iter%pspd%tolr,lrs,lr_mask)
+          call set_lr_to_lr(iter%pspd, Glr, w, lrs, lr_mask)
        end if
     end do
 
-    call f_free(keyg_lin)
-    call f_free(nbsegs_cf)
-
+    call deallocate_workarrays_tolr(w)
+    
     call f_release_routine()
 
   end subroutine update_nlpsp
@@ -256,7 +242,7 @@ contains
   function get_proj_locreg(pspd,ilr) result(iilr)
     implicit none
     integer, intent(in) :: ilr
-    type(nonlocal_psp_descriptors),intent(in) :: pspd
+    type(interacting_locreg),intent(in) :: pspd
     integer :: iilr
     !local variables
     integer :: jlr

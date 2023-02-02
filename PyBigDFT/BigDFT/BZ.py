@@ -91,7 +91,7 @@ class BandArray(numpy.ndarray):
             shape0 = 2 if len(evs[1]) > 0 else 1
             norbs = list(map(len, evs))
         data = numpy.ndarray.__new__(cls, shape=(shape0, max(norbs)),
-                                     dtype=numpy.float)
+                                     dtype=numpy.float64)
         data.fill(numpy.nan)
         data[0, :len(evs[0])] = evs[0]
         if norbs[1] > 0:
@@ -182,7 +182,7 @@ class BrillouinZone():
             lookup.append(ltmp)
         safe_print('irreductible k-points', len(lookup))
 
-        coords = numpy.array(grid, dtype=numpy.float)/mesh
+        coords = numpy.array(grid, dtype=numpy.float64)/mesh
 
         # brillouin zone
         kp = numpy.array([k.kpt for k in evals])
