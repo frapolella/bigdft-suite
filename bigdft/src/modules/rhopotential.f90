@@ -626,9 +626,12 @@ module rhopotential
                           !!write(*,'(6(a,i0))') 'process ',iproc, ' gets ',nsize,' elements at position ',istdest+ishift_dest, &
                           !!                     ' from position ',istsource+ishift_source,' on process ',mpisource, &
                           !!                     '; error code=',ierr
-                          call mpi_get(rho(istdest+ishift_dest), nsize, mpi_double_precision, mpisource, &
-                               int((istsource-1+ishift_source),kind=mpi_address_kind), &
-                               nsize, mpi_double_precision, collcom_sr%window, ierr)
+                          call fmpi_get(rho,mpisource,collcom_sr%window, nsize, &
+                               int((istsource-1+ishift_source),kind=fmpi_address),&
+                               origin_displ=istdest-1+ishift_dest)
+                          ! call mpi_get(rho(istdest+ishift_dest), nsize, mpi_double_precision, mpisource, &
+                          !      int((istsource-1+ishift_source),kind=mpi_address_kind), &
+                          !      nsize, mpi_double_precision, collcom_sr%window, ierr)
                       end if
                   end do
               end do

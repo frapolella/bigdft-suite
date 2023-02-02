@@ -1136,6 +1136,23 @@ subroutine f_map_ptr_addr_d0(lb,ub,is,ie,heap,ptr)
 
 end subroutine f_map_ptr_addr_d0
 
+!> trick to use the element of a pointer as an address for subptr
+subroutine f_map_ptr_addr_l0(lb,ub,is,ie,heap,ptr)
+  use module_f_malloc, only: f_map_ptr,f_kind
+  use f_precisions, only: f_double,f_loc
+  use dictionaries, only: f_err_throw
+  implicit none
+  integer(f_kind) :: lb,ub,is,ie
+  logical, dimension(*) :: heap
+  logical, dimension(:), pointer :: ptr
+
+  call f_map_ptr(lb,ub,heap(is:ie),ptr)
+  if (f_loc(ptr(lb)) /= f_loc(heap(is)) .or. &
+       f_loc(ptr(ub)) /= f_loc(heap(ie))) call f_err_throw(&
+       'ERROR (f_subptr): addresses do not match, the allocating system has performed a copy',&
+       err_name='ERR_MALLOC_INTERNAL')
+
+end subroutine f_map_ptr_addr_l0
 
 subroutine f_map_ptr_addr_i0(lb,ub,is,ie,heap,ptr)
   use module_f_malloc, only: f_map_ptr,f_kind
