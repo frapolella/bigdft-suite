@@ -1724,7 +1724,6 @@ class BioSystem(System):
         view = kwargs.get('view')
 
         colord = self.colordict(**kwargs)
-
         if view is None:
             fragments = self.fragment_names
             if bond_orders is None:
