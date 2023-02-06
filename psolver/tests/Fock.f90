@@ -190,8 +190,8 @@ program Fock_Operator_Program
 
     ndim=product(nxyz)
 
-    !symmetric=.true.
-    symmetric=.false. !this is as in the actual full bidft-suite
+    symmetric=.true.
+    !symmetric=.false. !this is as in the actual full bidft-suite
     call f_zero(dpsir)
     if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
     !  call OP2P_unitary_test(mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,symmetric)
@@ -240,7 +240,7 @@ program Fock_Operator_Program
             !this part can be replaced by a progress bar
             call OP2P_info(iter,OP2P,prc,tel,trm)
             call yaml_comment('Exact exchange calculation: '+prc**'(i3)'+&
-                '%; Time (s): Elapsed='+tel**'(1pg12.2)'&
+                '%; Time (s): Elapsed='+tel**'(f12.4)'&
                 +', Remaining='+trm**'(1pg12.2)')
         end if
         

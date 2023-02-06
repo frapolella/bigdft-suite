@@ -348,6 +348,7 @@ module overlap_point_to_point
         call gpugetdevicecount_interface(igpu, ndevices)
         
         call gpu_get_mem_info_interface(igpu, freeGPUSize,totalGPUSize)
+
         do i=1,2
             do igroup=1,OP2P%ngroupp
                 gpudirectdataSize=gpudirectdataSize+OP2P%ndim*maxval(OP2P%nobj_par(:,OP2P%group_id(igroup)))*f_sizeof(alpha)
@@ -364,9 +365,13 @@ module overlap_point_to_point
 
         phimemSize=OP2P%ndim*sum(OP2P%nobj_par(iproc,:))*2*sizeof(alpha)
         
-        if((nproc_node/ndevices * (phimemSize+gpudirectdataSize+gpudirectresSize) )< freeGPUSize) then
+        !The following now fails in cases where more than one rank is pinned to one GPU
+        !It also fails in case where multiple GPUs are pinned to one rank (in SYCL, the memory func does not consider this)
+        !if((nproc_node/ndevices * (phimemSize+gpudirectdataSize+gpudirectresSize) )< freeGPUSize) then CB changed this since it is not applicable to SYCL.
+        if((phimemSize+gpudirectdataSize+gpudirectresSize )< freeGPUSize) then
             OP2P%gpudirect=1
-        else if ((nproc_node/ndevices * (phimemSize+gpudirectdataSize))<freeGPUSize) then
+        !else if ((nproc_node/ndevices * (phimemSize+gpudirectdataSize))<freeGPUSize) then
+        else if ((phimemSize+gpudirectdataSize)<freeGPUSize) then
             symmetric = .false.
             OP2P%gpudirect=1
         else
