@@ -190,7 +190,8 @@ program Fock_Operator_Program
 
     ndim=product(nxyz)
 
-    symmetric=.true.
+    !symmetric=.true.
+    symmetric=.false. !this is as in the actual full bidft-suite
     call f_zero(dpsir)
     if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
     !  call OP2P_unitary_test(mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,symmetric)

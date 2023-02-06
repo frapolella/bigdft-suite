@@ -558,6 +558,7 @@ subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
   use module_bigdft_profiling
   use module_bigdft_arrays
   use module_bigdft_errors
+  use gpu_utils_interfaces, only: synchronize_interface
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc
@@ -817,7 +818,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            ! !check that we did not deactivate gpudirect manually
            ! if(igpu==1 .and. pkernel%use_gpu_direct) gpudirect=1
 
-           if (pkernel%igpu == 1 .and. igpu == 0 .and. iproc==0) then
+           if (pkernel%igpu > 0 .and. igpu == 0 .and. iproc==0) then
              call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
            end if
            call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
@@ -834,12 +835,16 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            if (iproc == 0) call yaml_newline()
            OP2P_exctx_loop: do
               call OP2P_communication_step(pkernel%igpu, iproc,OP2P,iter)
+
               if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu)
+
               if (iter%event == OP2P_EXIT) exit OP2P_exctx_loop
               call internal_calculation_exctx(iter%istep,sfac,pkernel,orbs%norb,orbs%occup,orbs%spinsgn,&
                    iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
                    iter%phi_i,iter%phi_j,energs%eexctX,rp_ij)
-                if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !sync for correct timing on host side. Not required for correctness
+
+              if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !sync for correct timing on host side. Not required for correctness
+
               if (iproc == 0) then
                  call OP2P_info(iter,OP2P,prc,tel,trm)
                  call yaml_comment('Exact exchange calculation: '+prc**'(i3)'+&
@@ -849,7 +854,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            end do OP2P_exctx_loop
 
            !we need to get the result back from the card (and synchronize with it, finally)
-           if(pkernel%igpu==1 .and. pkernel%GPU%stay_on_gpu==1) then
+           if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
               !call get_gpu_data(1, energs%eexctX, pkernel%GPU%eexctX )
               !call synchronize()
               !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)

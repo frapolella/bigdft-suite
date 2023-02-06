@@ -1636,6 +1636,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use f_enums
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
+  use gpu_utils_interfaces, only: synchronize_interface
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -1991,6 +1992,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
        Lzde,nlpsp,confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,psi,hpsi,paw,&
        energs,input%SIC,GPUe,denspot%xc,&
        pkernel=denspot%pkernelseq)
+
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
 !!$   call  LocalHamiltonianApplication(iproc,nproc,at,orbse,&
 !!$        Lzde,confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,psi,hpsi,&
