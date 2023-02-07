@@ -328,7 +328,7 @@ module overlap_point_to_point
         integer(kind=C_SIZE_T) :: freeGPUSize, totalGPUSize, gpudirectresSize,gpudirectdataSize,phimemSize
         logical, intent(inout) :: symmetric
         integer, intent(in) :: iproc, nproc, igpu
-        integer :: i, igroup, iproc_node, nproc_node, ndevices
+        integer :: i, igroup, iproc_node, nproc_node, ndevices, memory_requ_factor
         type(OP2P_data), intent(inout) :: OP2P
         real(wp) alpha
         logical ltmp
@@ -338,6 +338,7 @@ module overlap_point_to_point
         gpudirectresSize=0
         phimemSize=0
         ndevices=1
+        memory_requ_factor = 1
 
 
         call mpinoderanks(iproc,nproc,OP2P%mpi_comm,iproc_node,nproc_node)
@@ -364,14 +365,18 @@ module overlap_point_to_point
         end do
 
         phimemSize=OP2P%ndim*sum(OP2P%nobj_par(iproc,:))*2*sizeof(alpha)
-        
+
+        if (igpu == 1) then !CUDA case
+            memory_requ_factor = nproc_node/ndevices
+        end if !nothing to be done in SYCL case since we implicitly assume that one rank was pinned to one device
+
         !The following now fails in cases where more than one rank is pinned to one GPU
         !It also fails in case where multiple GPUs are pinned to one rank (in SYCL, the memory func does not consider this)
         !if((nproc_node/ndevices * (phimemSize+gpudirectdataSize+gpudirectresSize) )< freeGPUSize) then CB changed this since it is not applicable to SYCL.
-        if((phimemSize+gpudirectdataSize+gpudirectresSize )< freeGPUSize) then
+        if(memory_requ_factor*(phimemSize+gpudirectdataSize+gpudirectresSize )< freeGPUSize) then
             OP2P%gpudirect=1
         !else if ((nproc_node/ndevices * (phimemSize+gpudirectdataSize))<freeGPUSize) then
-        else if ((phimemSize+gpudirectdataSize)<freeGPUSize) then
+        else if (memory_requ_factor*(phimemSize+gpudirectdataSize)<freeGPUSize) then
             symmetric = .false.
             OP2P%gpudirect=1
         else
