@@ -1278,7 +1278,8 @@ def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
         system_dict (dict): dictionary mapping the labels
              to plot with their values.
         ax (matplotlib.pyplot.axis): the axis to plot on.
-        reuse_ticks (bool): Employ the existing xticks of the axes to plot the data
+        reuse_ticks (bool): Employ the existing xticks of the axes
+             to plot the data
         **kwargs: any other argument to be passed to the violinplot
     Returns:
         tuple: the axis of the plot and the object returned from

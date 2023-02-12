@@ -22,10 +22,9 @@ class Population():
 
     @classmethod
     def from_dataframe(cls, df):
-        from BigDFT.Stats import Population
         pop = cls(labels=list(df.columns))
-        for l in df.T:
-            pop.append(df.T[l], weight=1.0, label=l)
+        for ll in df.T:
+            pop.append(df.T[ll], weight=1.0, label=ll)
         return pop        
 
     def __init__(self, labels=None):
@@ -234,7 +233,7 @@ def stacked_dataframe(pop):
 
 def convert_into_percent(weights):
     from numpy import allclose
-    if allclose(weights,1.0):
+    if allclose(weights, 1.0):
         return weights
     ntot = sum(weights)
     pcs = [(float(w)/ntot)*100.0 for w in weights]
