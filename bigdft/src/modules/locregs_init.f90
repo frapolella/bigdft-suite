@@ -486,7 +486,7 @@ module locregs_init
          do iat=1,nat_par(iproc)
             iiat = isat + iat
             jjat = irxyz_ordered(iiat)
-            jjorb = (ispin-1)*norb_nospin
+            jjorb = 0
             do jat=1,jjat-1
                jjorb = jjorb + norb_per_atom(jat)
             end do

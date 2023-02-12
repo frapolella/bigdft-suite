@@ -2020,7 +2020,7 @@ module multipole
       type(orbital_basis), intent(in) :: psi_ob
       real(wp), dimension(-lmax:lmax,0:lmax,psi_ob%orbs%norbp), intent(out) :: Qlm
       logical, intent(in), optional :: integrate_in_sphere
-      real(gp), dimension(3,*), intent(in), optional :: centers
+      real(gp), dimension(3,psi_ob%orbs%norbp), intent(in), optional :: centers
       !local variables
 !!$      logical :: perx,pery,perz
       logical :: sphere
@@ -2066,12 +2066,12 @@ module multipole
               (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
 !!$         call geocode_buffers(psi_it%lr%geocode,geocode, nl1, nl2, nl3)
          ioffset_isf(:) = get_isf_offset(psi_it%lr,mesh_global)
-         if (present(centers)) then
-            lrcntr=centers(:,psi_it%ilr)
-         else
-            lrcntr=psi_it%lr%locregcenter
-         end if
          do while(ket_next(psi_it,ilr=psi_it%ilr))
+            if (present(centers)) then
+               lrcntr=centers(:,psi_it%iorbp)
+            else
+               lrcntr=psi_it%lr%locregcenter
+            end if
             call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,phi2r)
             call f_zero(Qlm_work)
 !--- Start new iterator loop ---------------------------------------------------------------------------------------
@@ -3722,7 +3722,7 @@ module multipole
    phi1r = f_malloc(nphir,id='phi1r')
    phi1 = f_malloc0(nphi,id='phi1')
 
-   locregcenter = f_malloc0((/3,lzd%nlr/),id='locregcenter')
+   locregcenter = f_malloc0((/3,orbs%norbp/),id='locregcenter')
 
    do ilr=1,lzd%nlr
 !!$       if (lzd%Llr(ilr)%geocode/='F') then
@@ -3747,7 +3747,7 @@ module multipole
        factor_normalization = 0.5d0*lzd%hgrids(1)*0.5d0*lzd%hgrids(2)*0.5d0*lzd%hgrids(3) !*3.d0/(4.d0*pi*rmax**3)
        ! Since the radial function is constant and thus not decaying towards the boundaries of the integration sphere, the center
        ! of the integration volume must be on a gridpoint to avoid truncation artifacts.
-       locregcenter(1:3,ilr) = get_closest_gridpoint(lzd%llr(ilr)%locregcenter,hgrids)
+       locregcenter(1:3,iorb) = get_closest_gridpoint(lzd%llr(ilr)%locregcenter,hgrids)
 
        gg1 = f_malloc(lzd%llr(ilr)%mesh%ndims(1),id='gg1')
        gg2 = f_malloc(lzd%llr(ilr)%mesh%ndims(2),id='gg2')
@@ -3755,39 +3755,39 @@ module multipole
        do i1=1,lzd%llr(ilr)%mesh%ndims(1)
 !!$           ii1 = lzd%llr(ilr)%nsi1 + i1 - nl1 - 1
            ii1 = ioffset_isf(1) + i1
-           x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,ilr)
+           x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,iorb)
            gg1(i1) = safe_exp(-0.5d0*x**2/sigma**2)
        end do
        do i2=1,lzd%llr(ilr)%mesh%ndims(2)
 !!$           ii2 = lzd%llr(ilr)%nsi2 + i2 - nl2 - 1
            ii2 = ioffset_isf(2) + i2
-           y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,ilr)
+           y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,iorb)
            gg2(i2) = safe_exp(-0.5d0*y**2/sigma**2)
        end do
        do i3=1,lzd%llr(ilr)%mesh%ndims(3)
 !!$           ii3 = lzd%llr(ilr)%nsi3 + i3 - nl3 - 1
            ii3 = ioffset_isf(3) + i3
-           z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,ilr)
+           z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,iorb)
            gg3(i3) = safe_exp(-0.5d0*z**2/sigma**2)
        end do
 
        !$omp parallel default(none) &
-       !$omp shared(lzd, ioffset_isf, ilr, locregcenter, sigma, phi2r, ist, factor_normalization) &
+       !$omp shared(lzd, ioffset_isf, iorb, ilr, locregcenter, sigma, phi2r, ist, factor_normalization) &
        !$omp shared(gg1, gg2, gg3, r) &
        !$omp private(i1, i2, i3, ii1, ii2, ii3, x, y, z, ind, l, m, factor)
        !$omp do schedule(static)
        do i3=1,lzd%llr(ilr)%mesh%ndims(3)
 !!$           ii3 = lzd%llr(ilr)%nsi3 + i3 - nl3 - 1
            ii3 = ioffset_isf(3) + i3
-           z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,ilr)
+           z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,iorb)
            do i2=1,lzd%llr(ilr)%mesh%ndims(2)
 !!$               ii2 = lzd%llr(ilr)%nsi2 + i2 - nl2 - 1
                ii2 = ioffset_isf(2) + i2
-               y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,ilr)
+               y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,iorb)
                do i1=1,lzd%llr(ilr)%mesh%ndims(1)
 !!$                   ii1 = lzd%llr(ilr)%nsi1 + i1 - nl1 - 1
                    ii1 = ioffset_isf(1) + i1
-                   x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,ilr)
+                   x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,iorb)
                    ind = (i3-1)*lzd%llr(ilr)%mesh%ndims(2)*lzd%llr(ilr)%mesh%ndims(1) + (i2-1)*lzd%llr(ilr)%mesh%ndims(1) + i1
                    do l=0,lmax
                        do m=-l,l
@@ -3811,10 +3811,6 @@ module multipole
        call f_free(gg3)
        ist = ist + int(lzd%llr(ilr)%mesh%ndim)
     end do
-
-   if (nproc>1) then
-       call fmpi_allreduce(locregcenter, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-   end if
 
    ! Transform back to wavelets
    phi2 = f_malloc0(nphi,id='phi2')
@@ -3996,11 +3992,12 @@ module multipole
    real(kind=8),dimension(3),intent(in) :: shift !< global shift of the atomic positions
    type(DFT_local_fields), intent(inout) :: denspot
 
-   integer :: ist, istr, iorb, iiorb, ilr, i, iat, iter, itype, mm
+   integer :: ist, istr, iorb, iiorb, ilr, i, iat, iter, itype, mm, ierr
    integer :: i1, i2, i3, ii1, ii2, ii3, nl1, nl2, nl3, ii, l, m, ind, iat_old, methTransformOverlap
    real(kind=8),dimension(:),allocatable :: rmax, phi1, phi1r, phi_ortho
    real(kind=8),dimension(:,:),allocatable :: delta_centers
    real(kind=8),dimension(:,:),allocatable :: center_locreg, center_orb
+   real(kind=8),dimension(:,:),allocatable :: all_center_locreg, all_center_orb
    real(kind=8),dimension(:),allocatable :: phir, phir_one
    real(kind=8) :: hxh, hyh, hzh, tt, x, y, z, weight, factor
    type(workarr_sumrho) :: w
@@ -4071,8 +4068,8 @@ module multipole
    !call to_zero(9*tmb%orbs%norb, quadropole_net(1,1,1))
 
 
-   center_locreg = f_malloc0((/3,tmb%lzd%nlr/),id='center_locreg')
-   center_orb = f_malloc0((/3,tmb%lzd%nlr/),id='center_orb')
+   center_locreg = f_malloc((/3,tmb%orbs%norbp/),id='center_locreg')
+   center_orb = f_malloc((/3,tmb%orbs%norbp/),id='center_orb')
    multipole_matrix = matrices_null()
    multipole_matrix%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), SPARSE_TASKGROUP, id='multipole_matrix%matrix_compr')
 
@@ -4104,7 +4101,9 @@ module multipole
       call deallocate_work_arrays_sumrho(w)
 
       call calculate_weight_center(tmb%lzd%llr(ilr), tmb%lzd%glr, tmb%lzd%hgrids, &
-           phir(istr), center_locreg(1:3,ilr), center_orb(1:3,iiorb))
+           phir(istr), center_locreg(1:3,iorb), center_orb(1:3,iorb))
+      ! Undo the global shift of the centers
+      center_orb(1:3,iorb) = center_orb(1:3,iorb) + shift(1:3)
       ist = ist + array_dim(tmb%lzd%Llr(ilr))
       istr = istr + int(tmb%lzd%Llr(ilr)%mesh%ndim)
 
@@ -4127,11 +4126,6 @@ module multipole
       call f_err_throw('istr/=tmb%collcom_sr%ndimpsi_c+1')
       !write(*,'(a,i0,a)') 'ERROR on process ',iproc,' : istr/=tmb%collcom_sr%ndimpsi_c+1'
       !stop
-  end if
-
-  if (nproc>1) then
-      call fmpi_allreduce(center_locreg, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      call fmpi_allreduce(center_orb, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
   end if
 
   hxh = 0.5d0*tmb%lzd%hgrids(1)
@@ -4186,16 +4180,27 @@ module multipole
   end do
 
 
+  all_center_locreg = f_malloc((/3, tmb%orbs%norb/), id = "all_center_locreg")
+  all_center_orb = f_malloc((/3, tmb%orbs%norb/), id = "all_center_orb")
   if (bigdft_mpi%nproc>1) then
       call fmpi_allreduce(multipoles, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       call fmpi_allreduce(scaled, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       call fmpi_allreduce(rmax, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+      call mpi_gatherv(center_locreg, 3 * tmb%orbs%norbp, mpitype(center_locreg), &
+           all_center_locreg, 3 * tmb%orbs%norb_par, 3 * tmb%orbs%isorb_par, mpitype(all_center_locreg), &
+           0, bigdft_mpi%mpi_comm, ierr)
+      call mpi_gatherv(center_orb, 3 * tmb%orbs%norbp, mpitype(center_orb), &
+           all_center_orb, 3 * tmb%orbs%norb_par, 3 * tmb%orbs%isorb_par, mpitype(all_center_orb), &
+           0, bigdft_mpi%mpi_comm, ierr)
+  else
+      all_center_locreg = center_locreg
+      all_center_orb = center_orb
   end if
 
 
   if (iproc==0) then
-      call write_support_functions_multipoles(tmb, atoms, center_locreg, center_orb, lmax, scaled, &
-               shift, do_ortho, multipoles)
+      call write_support_functions_multipoles(tmb, atoms, all_center_locreg, all_center_orb, lmax, scaled, &
+               do_ortho, multipoles)
       !!call yaml_sequence_open('Gross support functions moments')
       !!call yaml_map('Orthonormalization',do_ortho)
       !!iatype_tmp = f_malloc(tmb%orbs%norb,id='iatype_tmp')
@@ -4249,11 +4254,11 @@ module multipole
       !!call f_free(delta_centers)
       !!call f_free(iatype_tmp)
       !!call f_free_str(len(names),names)
-      call f_free(scaled)
       !!call yaml_sequence_close()
   end if
 
 
+  call f_free(scaled)
   call f_free(rmax)
   call f_free(phir)
   call f_free(phi1r)
@@ -4262,6 +4267,8 @@ module multipole
   call deallocate_matrices(multipole_matrix)
   call f_free(center_locreg)
   call f_free(center_orb)
+  call f_free(all_center_locreg)
+  call f_free(all_center_orb)
   call f_free(multipoles)
   call f_free(phi_ortho)
 
@@ -6412,7 +6419,7 @@ END SUBROUTINE calculate_dipole_moment
 
 
     subroutine write_support_functions_multipoles(tmb, atoms, center_locreg, center_orb, lmax, scaled, &
-               shift, do_ortho, multipoles)
+               do_ortho, multipoles)
       use yaml_output
       use module_types, only: DFT_wavefunction, atoms_data
       use multipole_base, only: external_potential_descriptors, external_potential_descriptors_null, &
@@ -6425,10 +6432,9 @@ END SUBROUTINE calculate_dipole_moment
       type(DFT_wavefunction),intent(in) :: tmb
       type(atoms_data),intent(in) :: atoms
       real(kind=8),dimension(3,tmb%lzd%nlr),intent(in) :: center_locreg
-      real(kind=8),dimension(3,tmb%lzd%nlr),intent(inout) :: center_orb
+      real(kind=8),dimension(3,tmb%lzd%nlr),intent(in) :: center_orb
       integer,intent(in) :: lmax
       real(kind=8),dimension(tmb%orbs%norb),intent(in) :: scaled
-      real(kind=8),dimension(3),intent(in) :: shift !< global shift of the atomic positions
       character(len=*),intent(in) :: do_ortho
       real(kind=8),dimension(-lmax:lmax,0:lmax,1:tmb%orbs%norb),intent(in) :: multipoles
 
@@ -6452,8 +6458,14 @@ END SUBROUTINE calculate_dipole_moment
 
       iiorb = 0
       do iorb=1,tmb%orbs%norb
-         call prepare_multipole_object(iorb, tmb, atoms, center_locreg, center_orb, &
-              lmax, shift, multipoles, names, delta_centers, iiorb, iat_old, ep)
+         call prepare_multipole_object(iorb, tmb, atoms, center_orb, &
+              lmax, multipoles, names, iiorb, iat_old, ep)
+         ! delta_centers gives the difference between the charge center and the localization center
+         delta_centers(1:3,iorb) = center_locreg(1:3,iorb) - &
+              tmb%lzd%llr(tmb%orbs%inwhichlocreg(iorb))%locregcenter(1:3)
+         !write(*,*) 'iorb, ilr, center_locreg(1:3,ilr) - tmb%lzd%llr(ilr)%locregcenter(1:3)', &
+         !           iorb, ilr, center_locreg(1:3,ilr) - tmb%lzd%llr(ilr)%locregcenter(1:3)
+         !write(*,*) 'iorb, delta_centers(1:3,iorb)', iorb, delta_centers(1:3,iorb)
       end do
       call write_multipoles_new(ep, lmax, atoms%astruct%units, &
            delta_centers, tmb%orbs%onwhichatom, scaled)
@@ -6473,8 +6485,8 @@ END SUBROUTINE calculate_dipole_moment
 
 
     ! This subroutine only exists for the timing...
-    subroutine prepare_multipole_object(iorb, tmb, atoms, center_locreg, center_orb, &
-               lmax, shift, multipoles, names, delta_centers, iiorb, iat_old, ep)
+    subroutine prepare_multipole_object(iorb, tmb, atoms, center_orb, &
+               lmax, multipoles, names, iiorb, iat_old, ep)
       use module_types, only: DFT_wavefunction, atoms_data
       use multipole_base, only: external_potential_descriptors, multipole_set_null, multipole_null
       use module_bigdft_arrays
@@ -6485,17 +6497,14 @@ END SUBROUTINE calculate_dipole_moment
       ! Calling arguments
       type(DFT_wavefunction),intent(in) :: tmb
       type(atoms_data),intent(in) :: atoms
-      real(kind=8),dimension(3,tmb%lzd%nlr),intent(in) :: center_locreg
-      real(kind=8),dimension(3,tmb%lzd%nlr),intent(inout) :: center_orb
+      real(kind=8),dimension(3,tmb%orbs%norb),intent(in) :: center_orb
       integer,intent(in) :: lmax
-      real(kind=8),dimension(3),intent(in) :: shift !< global shift of the atomic positions
       real(kind=8),dimension(-lmax:lmax,0:lmax,1:tmb%orbs%norb),intent(in) :: multipoles
       character(len=*),dimension(tmb%orbs%norb),intent(inout) :: names
-      real(kind=8),dimension(3,tmb%orbs%norb),intent(inout) :: delta_centers
       integer,intent(inout) :: iiorb, iat_old
       type(external_potential_descriptors),intent(inout) :: ep
 
-      integer :: iorb, iat, ilr, itype, l, m, mm
+      integer :: iorb, iat, itype, l, m, mm
 
       call f_routine(id='prepare_multipole_object')
 
@@ -6506,16 +6515,8 @@ END SUBROUTINE calculate_dipole_moment
           iiorb = iiorb + 1
       end if
       iat_old = iat
-      ilr = tmb%orbs%inwhichlocreg(iorb)
       itype = atoms%astruct%iatype(iat)
       names(iorb) = trim(atoms%astruct%atomnames(itype))//'-'//adjustl(trim(yaml_toa(iiorb)))
-      ! delta_centers gives the difference between the charge center and the localization center
-      delta_centers(1:3,iorb) = center_locreg(1:3,ilr) - tmb%lzd%llr(ilr)%locregcenter(1:3)
-      !write(*,*) 'iorb, ilr, center_locreg(1:3,ilr) - tmb%lzd%llr(ilr)%locregcenter(1:3)', &
-      !           iorb, ilr, center_locreg(1:3,ilr) - tmb%lzd%llr(ilr)%locregcenter(1:3)
-      !write(*,*) 'iorb, delta_centers(1:3,iorb)', iorb, delta_centers(1:3,iorb)
-      ! Undo the global shift of the centers
-      center_orb(1:3,iorb) = center_orb(1:3,iorb) + shift(1:3)
 
       ep%mpl(iorb) = multipole_set_null()
       allocate(ep%mpl(iorb)%qlm(0:lmax))
