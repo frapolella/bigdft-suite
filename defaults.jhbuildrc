@@ -260,4 +260,4 @@ help_website = ('BigDFT Live!',
                 'http://bigdft.org/Wiki/JhbuildIssues/%(module)s')
 
 # Whether '--disable-Werror' should be passed to automake modules
-disable_Werror = True
+disable_Werror = False

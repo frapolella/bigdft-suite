@@ -161,9 +161,9 @@ AC_MSG_CHECKING([for BigDFT binaries build])
 AC_MSG_RESULT([$ac_build_bin_cluster])
 
 dnl Error on the linking part only if required.
-if test "$ac_build_bin_cluster" = "yes" -a $ax_have_linalg != "yes" ; then
-  AC_MSG_ERROR(["No blas/lapack implementation."])
-fi # End of the if library compilation
+#if test "$ac_build_bin_cluster" = "yes" -a $ax_have_linalg != "yes" ; then
+#  AC_MSG_ERROR(["No blas/lapack implementation."])
+#fi # End of the if library compilation
 
 dnl Test libraries
 AX_ETSF_IO()

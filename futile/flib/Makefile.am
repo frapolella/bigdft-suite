@@ -43,6 +43,9 @@ install-data-hook:
 	ln -fs $(fmalloc_library_soname) libfmalloc-1.so ;\
 	fi
 
+#add a switch in the future to account for non ifx compiler
+DPCPP_SOURCES = dpcppall.cpp
+
 if USE_CUDA_GPU
 CUDA_PROF = nvtx_fake.f90 #nvtx.f90
 CUDA_MODS =
@@ -95,8 +98,8 @@ libflib_a_SOURCES = utils.c utils.h utilsadd.c f_plugin.c malloc_repad.c \
 	razero.f90 getadd.f90 time.f90 f_bibliography.f90 f_iostream.f90 \
 	yaml_parser.c yaml_parse.f90 f_jmp.f90 \
 	f_input_file.f90 randomData.f90 \
-	f_ternary.f90 f_objects.f90 fpython.f90 f_python_external.f90 f_environment.f90 f_arrays.f90\
-	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES)
+	f_ternary.f90 f_objects.f90 fpython.f90 f_python_external.f90 f_environment.f90 f_arrays.f90 \
+	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES) $(DPCPP_SOURCES)
 
 DYN_INCLUDES =  deallocate-inc.f90 allocate-inc.f90 \
 	deallocate-c-inc.f90 allocate-c-inc.f90 \
@@ -193,6 +196,10 @@ NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
+
+
+#dpcppall.o: dpcppall.cpp
+#	icpx -fsycl -O3 -c $< -o $@
 
 
 # Dependencies

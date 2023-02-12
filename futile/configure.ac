@@ -126,9 +126,10 @@ AX_SIMGRID_SHARED()
 
 dnl Linalg libraries.
 AX_LINALG()
-if test $ax_have_linalg != "yes" ; then
-  AC_MSG_ERROR([Linear algebra libraries are not available.])
-fi
+#if test $ax_have_linalg != "yes" ; then
+#  AC_MSG_ERROR([Linear algebra libraries are not available.])
+#fi
+
 dnl Use the dgemmsy
 AX_DGEMMSY()
 

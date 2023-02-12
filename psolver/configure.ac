@@ -138,6 +138,8 @@ Poisson-solver configure summary:
 Basics:
   Fortran90 compiler:        $FC
   Fortran90 flags:           $FCFLAGS
+  CXX compiler:              $CXX
+  CXX flags:                 $CXXFLAGS
   Fortran77 compiler:        $F77
   Fortran77 flags:           $FFLAGS
   Linker flags:              $LDFLAGS

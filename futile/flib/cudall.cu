@@ -120,7 +120,8 @@ inline void __cublasAssert(cublasStatus_t code, const char *file, const int line
 }
 
 // synchronize blocks
-extern "C" void FC_FUNC(synchronize, SYNCHRONIZE)() {
+extern "C" void FC_FUNC(synchronize, SYNCHRONIZE)() 
+{
    cudaStreamSynchronize(stream1);
 }
 
