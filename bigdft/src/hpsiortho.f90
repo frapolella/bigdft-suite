@@ -34,6 +34,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   use module_bigdft_arrays
   use wrapper_linalg
   use module_bigdft_profiling
+  use f_refcnts
   !
   implicit none
   !Arguments
@@ -60,6 +61,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   !integer :: ii,jj
   !!$ integer :: omp_get_max_threads,omp_get_thread_num,omp_get_num_threads
   real(gp) :: compch_sph
+  type(f_reference_counter) :: pot_ref_count
   !!$ real(wp), dimension(:), allocatable :: temp,m_norm,temp2 !to be removed
   !!! Temporary asd data type. To be moved..
   !!type(asd_data) :: asd
@@ -450,8 +452,8 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   ! thread 0 does mpi communication
   if (ithread == 0) then
      !!$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(1)
-     call full_local_potential(iproc,nproc,wfn%orbs,wfn%Lzd,linflag,&
-          denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work)
+     call full_local_potential(iproc,nproc,wfn%orbs,wfn%Lzd,&
+          denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
      !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
   end if
 
@@ -523,7 +525,12 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
 
 
   !deallocate potential
-  call free_full_potential(denspot%dpbox%mpi_env%nproc,linflag,denspot%xc,denspot%pot_work)
+  if (f_associated(pot_ref_count)) then
+     call f_free_ptr(denspot%pot_work)
+     call f_ref_free(pot_ref_count)
+  end if
+  nullify(denspot%pot_work)
+
   !----
   if (iproc==0 .and. get_verbose_level() > 0) then
      if (correcth==2) then

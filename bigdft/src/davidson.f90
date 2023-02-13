@@ -29,6 +29,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_bigdft_arrays
    use module_bigdft_profiling
    use f_precisions, only: UNINITIALIZED
+   use f_refcnts
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,nvirt
@@ -50,6 +51,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    real(gp) :: gnrm,gnrm_zero
    type(energy_terms) :: energs
    real(wp), dimension(:), pointer :: psiw,psirocc,pot
+   type(f_reference_counter) :: pot_ref_count
 
    call f_routine(id='direct_minimization')
 
@@ -190,7 +192,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    end if
 
    !allocate the potential in the full box
-   call full_local_potential(iproc,nproc,VTwfn%orbs,VTwfn%Lzd,0,dpcom,xc,rhopot,pot)
+   call full_local_potential(iproc,nproc,VTwfn%orbs,VTwfn%Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
    !iproc,nproc,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,2),&
    !     Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
    !     in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,1)*nrhodim,i3rho_add,&
@@ -346,7 +348,10 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    !!!!! end point of the direct minimisation procedure
 
    !deallocate potential
-   call free_full_potential(dpcom%mpi_env%nproc,0,xc,pot)
+   if (f_associated(pot_ref_count)) then
+      call f_free_ptr(pot)
+      call f_ref_free(pot_ref_count)
+   end if
 
    if (GPU%OCLconv) then
       call free_gpu_OCL(GPU,VTwfn%orbs,in%nspin)
@@ -422,6 +427,7 @@ subroutine davidson(iproc,nproc,in,at,&
    use wrapper_linalg
    use module_bigdft_output
    use f_precisions, only: UNINITIALIZED
+   use f_refcnts
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc
@@ -456,6 +462,7 @@ subroutine davidson(iproc,nproc,in,at,&
    type(confpot_data), dimension(:), allocatable :: confdatarr
    type(energy_terms) :: energs
    type(paw_objects) :: paw
+   type(f_reference_counter) :: pot_ref_count
 
    paw%usepaw = .false.
 
@@ -607,7 +614,7 @@ subroutine davidson(iproc,nproc,in,at,&
    hv = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hv')
 
    !allocate the potential in the full box
-   call full_local_potential(iproc,nproc,orbsv,Lzd,0,dpcom,xc,rhopot,pot)
+   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
 
    call local_potential_dimensions(iproc,Lzd,orbsv,xc,dpcom)
    allocate(confdatarr(orbsv%norbp))
@@ -1215,7 +1222,10 @@ subroutine davidson(iproc,nproc,in,at,&
    end do davidson_loop
 
    !deallocate potential
-   call free_full_potential(dpcom%mpi_env%nproc,0,xc,pot)
+   if (f_associated(pot_ref_count)) then
+      call f_free_ptr(pot)
+      call f_ref_free(pot_ref_count)
+   end if
 
    call f_free(ndimovrlp)
    call f_free(hamovr)

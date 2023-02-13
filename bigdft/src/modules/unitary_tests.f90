@@ -33,6 +33,7 @@ module unitary_tests
       use rhopotential, only: full_local_potential, extract_potential
       use module_bigdft_arrays
       use module_bigdft_mpi
+      use f_refcnts
       implicit none
       integer,intent(in) :: iproc,nproc
       type(DFT_wavefunction), intent(inout) :: tmb
@@ -47,6 +48,7 @@ module unitary_tests
       real(dp),parameter :: tol_calculation_max=1.d-10
       character(len=200), parameter :: subname='check_communication_potential'
       integer,dimension(:),allocatable :: n3p_withmax
+      type(f_reference_counter) :: pot_ref_count
 
       call timing(bigdft_mpi%iproc,'check_pot','ON')
 
@@ -92,7 +94,7 @@ module unitary_tests
       !check the fetching of the potential element, destroy the MPI window, results in pot_work
       !!write(*,*) 'kind(2)',kind(2)
       call full_local_potential(bigdft_mpi%iproc,bigdft_mpi%nproc,tmb%orbs,tmb%ham_descr%lzd,&
-           2,denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,tmb%ham_descr%comgp)
+           denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
 
       !!do ind=1,tmb%ham_descr%comgp%nspin*tmb%ham_descr%comgp%nrecvbuf
       !!    write(5200+iproc,'(a,i10,es16.7)') 'ind, val', ind, tmb%ham_descr%comgp%recvbuf(ind)
@@ -203,8 +205,10 @@ module unitary_tests
       end if
       if (abort) call MPI_ABORT(bigdft_mpi%mpi_comm,10,ierr)
 
-      call f_free_ptr(denspot%pot_work)
-
+      if (f_associated(pot_ref_count)) then
+         call f_free_ptr(denspot%pot_work)
+         call f_ref_free(pot_ref_count)
+      end if
       nullify(denspot%pot_work)
 
       call timing(bigdft_mpi%iproc,'check_pot','OF')

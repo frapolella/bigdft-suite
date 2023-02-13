@@ -1631,6 +1631,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use module_bigdft_arrays
   use gpu_utils_interfaces, only: synchronize_interface
   use locregs
+  use f_refcnts
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -1666,6 +1667,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   type(local_zone_descriptors) :: Lzde
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
+  type(f_reference_counter) :: pot_ref_count
 
   type(paw_objects) :: paw
 
@@ -1992,8 +1994,8 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
-  call full_local_potential(iproc,nproc,orbse,Lzde,Lzde%lintyp,denspot%dpbox,&
-       & denspot%xc,denspot%rhov,denspot%pot_work)
+  call full_local_potential(iproc,nproc,orbse,Lzde,denspot%dpbox,&
+       & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
   orbse%nspin=nspin_ig
 
   !update the locregs in the case of locreg for input guess
@@ -2012,8 +2014,11 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call local_potential_dimensions(iproc,Lzde,orbs,denspot%xc,denspot%dpbox)
 
   !deallocate potential
-  call free_full_potential(denspot%dpbox%mpi_env%nproc,Lzde%lintyp,&
-       & denspot%xc,denspot%pot_work)
+  if (f_associated(pot_ref_count)) then
+     call f_free_ptr(denspot%pot_work)
+     call f_ref_free(pot_ref_count)
+  end if
+  nullify(denspot%pot_work)
   call f_free_ptr(orbse%ispot)
 
   deallocate(confdatarr)

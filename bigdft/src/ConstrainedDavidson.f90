@@ -63,7 +63,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   use module_bigdft_output
   use wrapper_linalg
   use module_bigdft_arrays
-  use wrapper_linalg
+  use f_refcnts
   implicit none
   integer, intent(in) :: iproc,nproc
   integer, intent(in) :: nvirt
@@ -95,6 +95,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   real(wp), dimension(:), pointer :: psiw,psirocc,pot
   real(wp), dimension(:), allocatable :: ALPHAR,ALPHAI,BETA,VR,VL
   type(paw_objects) ::paw !dummy herem, only used for PAW
+  type(f_reference_counter) :: pot_ref_count
   
   paw%usepaw=.false. !Not using PAW
   call nullify_paw_objects(paw)
@@ -190,13 +191,9 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
 
   ! allocate the potential in the full box
-   call full_local_potential(iproc,nproc,orbsv,Lzd,0,dpcom,xc,rhopot,pot)
-!!$   call full_local_potential(iproc,nproc,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*dpcom%nscatterarr(iproc,2),&
-!!$        Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
-!!$        in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*dpcom%nscatterarr(iproc,1)*nrhodim,i3rho_add,&
-!!$        orbsv,Lzd,0,dpcom%ngatherarr,rhopot,pot)
-   
-  
+   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+
+
   ! **********************************************
   ! some memory work memory 
   hv = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hv')
@@ -944,7 +941,10 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
   call f_free(g)
 
-  call free_full_potential(dpcom%mpi_env%nproc,0,xc,pot)
+  if (f_associated(pot_ref_count)) then
+     call f_free_ptr(pot)
+     call f_ref_free(pot_ref_count)
+  end if
 
   call f_free(ndimovrlp)
 

@@ -54,6 +54,7 @@ module get_kernel
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
+      use f_refcnts
       implicit none
 
       ! Calling arguments
@@ -103,6 +104,7 @@ module get_kernel
       real(kind=8) :: max_deviation, mean_deviation, KSres, max_deviation_p,  mean_deviation_p, maxdiff, tt
       real(kind=8) :: asymm_S, asymm_H, asymm_K
       integer,dimension(:),allocatable :: row_ind, col_ptr, n3p
+      type(f_reference_counter) :: pot_ref_count
 
       call f_routine(id='get_coeff')
 
@@ -210,8 +212,8 @@ module get_kernel
           !!end do
           !call wait_p2p_communication(iproc, nproc, tmb%ham_descr%comgp)
           ! only potential
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,2,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,tmb%ham_descr%comgp)
+          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
+               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
                & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
@@ -235,7 +237,11 @@ module get_kernel
           !end if
           !END DEBUG
 
-          call f_free_ptr(denspot%pot_work)
+          if (f_associated(pot_ref_count)) then
+             call f_free_ptr(denspot%pot_work)
+             call f_ref_free(pot_ref_count)
+          end if
+          nullify(denspot%pot_work)
 
           ! Calculate the matrix elements <phi|H|phi>.
           if(.not.tmb%ham_descr%can_use_transposed) then

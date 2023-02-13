@@ -65,6 +65,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   use module_bigdft_profiling
   use module_bigdft_arrays
   use wrapper_linalg
+  use f_refcnts
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc
@@ -134,6 +135,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   real(kind=8),dimension(:),allocatable :: charge_fake
   !Variable for TDHF
   real(gp) :: exc_fac !Factor in front of the term to subtract when doing TDHF or TDDFT with hybrid functionals
+  type(f_reference_counter) :: pot_ref_count
 
   ! testing
   real(kind=8),dimension(:,:),pointer :: locregcenters
@@ -1149,8 +1151,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box
-              call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,0,&
-                   denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work)
+              call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
+                   denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
               call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
                    KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
                    psi_perturbed,hpsi_perturbed,&
@@ -1175,11 +1177,11 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
               call f_free(hpsi_perturbed)
               call f_free(psi_perturbed)
               call f_free(rxyz_tmp)
-              if (nproc > 1) then
+              if (f_associated(pot_ref_count)) then
                  call f_free_ptr(denspot%pot_work)
-              else
-                 nullify(denspot%pot_work)
+                 call f_ref_free(pot_ref_count)
               end if
+              nullify(denspot%pot_work)
               call orbital_basis_release(ob_prime)
               call orbital_basis_release(ob_virt)
               call orbital_basis_release(ob_occ)
@@ -1406,8 +1408,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      !    Calculate energy correction due to finite size effects
      !    ---reformat potential
      !!denspot%pot_work = f_malloc_ptr(n1i*n2i*n3i*in%nspin,id='denspot%pot_work')
-     call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,0,&
-          & denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work)
+     call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
+          & denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
      call PS_gather(denspot%rhov,denspot%pkernel%grid,denspot%pkernel%mpi_env,&
           dest=denspot%pot_work,nsrc=in%nspin)
 
@@ -1422,6 +1424,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
           rxyz,in%crmult,in%frmult,in%nspin,&
           KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%ekin,energs%epot,energs%eproj,KSwfn%paw)
 
+     if (f_associated(pot_ref_count)) call f_ref_free(pot_ref_count)
      call f_free_ptr(denspot%pot_work)
 
      energs%ebs=energs%ekin+energs%epot+energs%eproj

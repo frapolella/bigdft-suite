@@ -16,7 +16,7 @@ module rhopotential
   private
 
   public :: updatePotential
-  public :: full_local_potential, free_full_potential
+  public :: full_local_potential
   public :: sumrho_for_TMBs
   public :: clean_rho
   public :: corrections_for_negative_charge
@@ -132,7 +132,7 @@ module rhopotential
 
     !> Build the potential in the whole box
     !! Control also the generation of an orbital
-    subroutine full_local_potential(iproc,nproc,orbs,Lzd,iflag,dpbox,xc,potential,pot,comgp)
+    subroutine full_local_potential(iproc,nproc,orbs,Lzd,dpbox,xc,potential,pot,pot_ref_count,comgp)
       !ndimpot,mesh%ndim,nspin,&
       !   ndimrhopot,i3rho_add,orbs,&
       !   Lzd,iflag,ngatherarr,potential,pot,comgp)
@@ -148,9 +148,10 @@ module rhopotential
        use module_bigdft_mpi
        use module_bigdft_errors
        use module_bigdft_profiling
+       use f_refcnts
        implicit none
        !Arguments
-       integer, intent(in) :: iproc,nproc,iflag!,nspin,ndimpot,ndimgrid
+       integer, intent(in) :: iproc,nproc!,nspin,ndimpot,ndimgrid
        !integer, intent(in) :: ndimrhopot,i3rho_add
        type(orbitals_data),intent(in) :: orbs
        type(local_zone_descriptors),intent(in) :: Lzd
@@ -158,6 +159,7 @@ module rhopotential
        type(xc_info), intent(in) :: xc
        !integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
        real(wp), dimension(max(dpbox%ndimrhopot,orbs%nspin)), intent(in), target :: potential !< Distributed potential. Might contain the density for the SIC treatments
+       type(f_reference_counter), intent(inout) :: pot_ref_count
        real(wp), dimension(:), pointer :: pot
        !type(p2pCommsGatherPot),intent(inout), optional:: comgp
        type(p2pComms),intent(inout), optional:: comgp
@@ -198,6 +200,7 @@ module rhopotential
                 size_lpot_max = max(size_lpot_max,int(Lzd%Llr(ilr)%mesh%ndim))
              end do
              pot = f_malloc_ptr(size_lpot_max,id='pot')
+             pot_ref_count = f_ref_new('pot')
           end if
        else
           call timing(iproc,'Pot_commun    ','ON')
@@ -252,8 +255,13 @@ module rhopotential
           call timing(iproc,'Pot_commun    ','OF')
 
           call timing(iproc,'Pot_after_comm','ON')
-          if(iflag == 0) then
+          if(.not. lzd%linear) then ! test should actually be nlr == 1 and Llr(1) == Glr
              pot=>pot1
+             if (associated(pot1, target = potential)) then
+                pot_ref_count = f_ref_null()
+             else
+                pot_ref_count = f_ref_new('pot')
+             end if
           else
              ilrtable = f_malloc0(orbs%norbp,id='ilrtable')
              !call f_zero(orbs%norbp*2,ilrtable(1,1))
@@ -297,13 +305,14 @@ module rhopotential
              end if
 
              pot = f_malloc_ptr(npotl,id='pot')
+             pot_ref_count = f_ref_new('pot')
              ! Cut potential
              istl=1
              do iorb=1,nilr
                 ilr = ilrtable(iorb)
                 ! Cut the potential into locreg pieces
                 subpot => f_subptr(pot, from = istl, size = int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim))
-                call global_to_local(Lzd%Glr,Lzd%Llr(ilr),dpbox%nrhodim,npot,lzd%ndimpotisf,pot1,subpot)
+                call global_to_local(Lzd%Glr,Lzd%Llr(ilr),dpbox%nrhodim,npot,npotl,pot1,subpot)
                 istl = istl + int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim)
              end do
              call f_free(ilrtable)
@@ -319,31 +328,6 @@ module rhopotential
        call f_release_routine()
 
     END SUBROUTINE full_local_potential
-
-    !> Nullify potential (pot)
-    subroutine free_full_potential(nproc,flag,xc,pot)
-      use module_precisions
-      use module_bigdft_profiling
-      use module_bigdft_arrays
-      use module_xc
-      implicit none
-      integer, intent(in) :: nproc, flag
-      type(xc_info), intent(in) :: xc
-      real(wp), dimension(:), pointer :: pot
-      !local variables
-      logical :: odp
-      call f_routine(id='free_full_potential')
-      odp = xc_exctXfac(xc) /= 0.0_gp
-      if (nproc > 1 .or. odp .or. flag > 0 ) then
-         !call f_free_ptr(pot)
-         call f_free_ptr(pot)
-         nullify(pot)
-      else
-         nullify(pot)
-      end if
-
-      call f_release_routine()
-    END SUBROUTINE free_full_potential
 
     subroutine sumrho_for_TMBs(iproc, nproc, hx, hy, hz, collcom_sr, denskern, aux, denskern_, ndimrho, rho, &
             rho_negative, print_results)
