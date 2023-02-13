@@ -1512,12 +1512,14 @@ end subroutine PS_fill_variables
 
 subroutine PS_get_GPU_setup(k,igpu,gpudirect)
     use workarrays, only: GPU_has_plan
+    use yaml_output, only: yaml_warning
     implicit none
     type(coulomb_operator), intent(inout) :: k
     integer, intent(out) :: igpu, gpudirect
 
     if(k%igpu>0 .and. .not. GPU_has_plan(k%GPU)) then
-        print *, "WARNING: igpu value forcefully set to 0 in PS_get_GPU_setup. Results may not be correct or execute on wrong device."
+        call yaml_warning("WARNING: igpu value forcefully set to 0 in PS_get_GPU_setup. "//&
+           "Results may not be correct or executed on wrong device.")
         igpu=0
     else
         igpu=k%igpu
