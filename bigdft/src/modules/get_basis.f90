@@ -168,7 +168,6 @@ module get_basis
       it=0
       it_tot=0
       !ortho=.true.
-      call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
       n3p = f_malloc(0.to.nproc-1,id='n3p')
       do jproc=0,nproc-1
           n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),1)

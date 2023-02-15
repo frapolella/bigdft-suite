@@ -80,7 +80,6 @@ module unitary_tests
       !calculate the dimensions and communication of the potential element with mpi_get
       !max(denspot%dpbox%nscatterarr(:,2),1)
       !denspot%dpbox%nscatterarr(:,2) creates a temporary array, to be avoided
-      call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
       n3p_withmax = f_malloc(0.to.nproc-1,id='n3p_withmax')
       do jproc=0,nproc-1
           n3p_withmax(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),1)

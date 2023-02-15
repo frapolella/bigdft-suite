@@ -153,7 +153,7 @@ module rhopotential
        !Arguments
        integer, intent(in) :: iproc,nproc!,nspin,ndimpot,ndimgrid
        !integer, intent(in) :: ndimrhopot,i3rho_add
-       type(orbitals_data),intent(in) :: orbs
+       type(orbitals_data),intent(inout) :: orbs
        type(local_zone_descriptors),intent(in) :: Lzd
        type(denspot_distribution), intent(in) :: dpbox
        type(xc_info), intent(in) :: xc
@@ -262,6 +262,12 @@ module rhopotential
              else
                 pot_ref_count = f_ref_new('pot')
              end if
+             do iorb=1,orbs%norbp
+                orbs%ispot(iorb) = 1
+                if(orbs%spinsgn(orbs%isorb+iorb) <= 0.0_gp) &
+                     orbs%ispot(iorb) = orbs%ispot(iorb) + &
+                     int(dpbox%mesh%ndim)
+             end do
           else
              ilrtable = f_malloc0(orbs%norbp,id='ilrtable')
              !call f_zero(orbs%norbp*2,ilrtable(1,1))
@@ -308,11 +314,16 @@ module rhopotential
              pot_ref_count = f_ref_new('pot')
              ! Cut potential
              istl=1
-             do iorb=1,nilr
-                ilr = ilrtable(iorb)
+             do ii=1,nilr
+                ilr = ilrtable(ii)
                 ! Cut the potential into locreg pieces
                 subpot => f_subptr(pot, from = istl, size = int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim))
                 call global_to_local(Lzd%Glr,Lzd%Llr(ilr),dpbox%nrhodim,npot,npotl,pot1,subpot)
+                do iorb=1,orbs%norbp
+                   if (orbs%inWhichLocreg(iorb+orbs%isorb) == ilr) then
+                      orbs%ispot(iorb) = istl
+                   end if
+                end do
                 istl = istl + int(Lzd%Llr(ilr)%mesh%ndim*dpbox%nrhodim)
              end do
              call f_free(ilrtable)

@@ -129,7 +129,6 @@ subroutine copy_local_zone_descriptors(lzd_in, lzd_out, subname)
   lzd_out%linear=lzd_in%linear
   lzd_out%nlr=lzd_in%nlr
   lzd_out%lintyp=lzd_in%lintyp
-  lzd_out%ndimpotisf=lzd_in%ndimpotisf
   lzd_out%hgrids=lzd_in%hgrids
   lzd_out%llr_on_all_mpi=lzd_in%llr_on_all_mpi
 

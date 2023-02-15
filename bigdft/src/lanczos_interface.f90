@@ -1717,8 +1717,6 @@ contains
     !call allocate_comms(nproc,ha%comms,subname)
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
 
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom)
-
     Gabs_coeffs = f_malloc_ptr(2*in%L_absorber+1,id='Gabs_coeffs')
 
 
@@ -1874,8 +1872,6 @@ contains
     orbs%eval(1:orbs%norb*orbs%nkpts )=1.0_gp
 
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
-
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom)
 
     if(   at%paw_NofL( at%astruct%iatype(   in_iat_absorber ) ) .gt. 0   ) then     
     else
@@ -2117,8 +2113,6 @@ contains
     orbs%eval(1:orbs%norb)=1.0_gp
     !call allocate_comms(nproc,ha%comms,subname)
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
-
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom)
 
     Gabs_coeffs = f_malloc_ptr(2*in%L_absorber+1,id='Gabs_coeffs')
 

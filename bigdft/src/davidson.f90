@@ -198,8 +198,6 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    !     in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,1)*nrhodim,i3rho_add,&
    !     VTwfn%orbs,Lzd,0,ngatherarr,rhopot,pot)
 
-   call local_potential_dimensions(iproc,VTwfn%Lzd,VTwfn%orbs,xc,dpcom)
-
    !in the case of NK SIC, put the total density in the psirocc pointer, so that it could be reused for building the
    !Hamiltonian Application
    if (in%SIC%approach=='NK') then
@@ -616,7 +614,6 @@ subroutine davidson(iproc,nproc,in,at,&
    !allocate the potential in the full box
    call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
 
-   call local_potential_dimensions(iproc,Lzd,orbsv,xc,dpcom)
    allocate(confdatarr(orbsv%norbp))
    call default_confinement_data(confdatarr,orbsv%norbp)
 

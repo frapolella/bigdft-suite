@@ -1324,7 +1324,6 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
          call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
               denspot%rhov,1,denspot%dpbox,pnrm)
       end if
-      call local_potential_dimensions(iproc,tmb%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
       !! if (input%experimental_mode) then
       !!     ! NEW: TRACE MINIMIZATION WITH ORTHONORMALIZATION ####################################
       !!     ortho_on=.true.
@@ -1990,7 +1989,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   !change temporarily value of Lzd%npotddim
   allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
-  call local_potential_dimensions(iproc,Lzde,orbse,denspot%xc,denspot%dpbox)
   call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
@@ -2010,8 +2008,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 !!$        Lzde,confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,psi,hpsi,&
 !!$        energs,input%SIC,GPUe,3,pkernel=denspot%pkernelseq)
   call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
-  !restore the good value
-  call local_potential_dimensions(iproc,Lzde,orbs,denspot%xc,denspot%dpbox)
 
   !deallocate potential
   if (f_associated(pot_ref_count)) then
@@ -2496,7 +2492,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   else
      allocate(KSwfn%confdatarr(KSwfn%orbs%norbp))
      call default_confinement_data(KSwfn%confdatarr,KSwfn%orbs%norbp)
-     call local_potential_dimensions(iproc,KSwfn%Lzd,KSwfn%orbs,denspot%xc,denspot%dpbox)
   end if
 
   ! PAW storage initialisation.

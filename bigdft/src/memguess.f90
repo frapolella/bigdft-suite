@@ -2135,8 +2135,6 @@ subroutine compare_cpu_gpu_hamiltonian(iproc,nproc,matacc,at,orbs,&
       nrhotot=Lzd%Glr%mesh%ndims(3)
    end if
 
-   call local_potential_dimensions(iproc,Lzd,orbs,xc,dpbox)
-
    !allocate the necessary objects on the GPU
    !set initialisation of GPU part
    !initialise the acceleration strategy if required
