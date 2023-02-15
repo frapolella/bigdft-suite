@@ -2449,7 +2449,10 @@ def get_BO_network(connectivity_matrix):
              identified by the restriction if present.
     """
     import networkx as NX
-    nw = NX.from_numpy_matrix(connectivity_matrix)
+    if hasattr(NX, 'from_numpy_matrix'):
+        nw = NX.from_numpy_matrix(connectivity_matrix)
+    else:
+        nw = NX.from_numpy_array(connectivity_matrix)
     target_nodes = []
     target_edges = []
     for cc in NX.connected_components(nw):
