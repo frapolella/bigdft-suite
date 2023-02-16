@@ -1724,10 +1724,6 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
                 .not. (denspot%xc%ixc == XC_NO_HARTREE) .and. &
                 opt%scf /= SCF_KIND_FIXED_POTENTIAL ! Need to calculate the scp pot (i.e. Hartree + XC)
            !allocate the potential in the full box
-           !temporary, should change the use of flag in full_local_potential2
-           linflag = 1
-           if(in%linear == INPUT_IG_OFF) linflag = 0
-           if(in%linear == INPUT_IG_TMO) linflag = 2
 
            !if (opt%iter == 1) minres_gpe=denspot%pkernel%minres
            !denspot%pkernel%minres=max(min(1.e-6_gp,opt%gnrm**2) ,minres_gpe)!!opt%gnrm_cv**2)
@@ -1739,7 +1735,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
            !Calculates the application of the Hamiltonian on the wavefunction
            call psitohpsi(iproc,nproc,atoms,scpot,denspot,opt%itrp,opt%iter,opt%scf,alphamix,&
-                nlpsp,linflag,in%unblock_comms,GPU,KSwfn,energs,opt%rpnrm,xcstr)
+                nlpsp,in%unblock_comms,GPU,KSwfn,energs,opt%rpnrm,xcstr)
 
            endlooprp= (opt%itrp > 1 .and. opt%rpnrm <= opt%rpnrm_cv) .or. opt%itrp == opt%itrpmax
 

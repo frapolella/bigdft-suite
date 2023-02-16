@@ -932,29 +932,26 @@ subroutine check_linear_and_create_Lzd(iproc,nproc,linType,Lzd,atoms,orbs,nspin,
   end if
 
 
-  if(linType /= INPUT_IG_TMO) then
-     allocate(Lzd%Llr(Lzd%nlr))
-     do ilr=1,Lzd%nlr
-        Lzd%Llr(ilr)=locreg_null()
-     end do
-     !for now, always true because we want to calculate the hamiltonians for all locregs
-     if(.not. Lzd%linear) then
-        Lzd%lintyp = 0
-        !copy Glr to Llr(1)
-        call nullify_locreg_descriptors(Lzd%Llr(1))
-        call copy_locreg_descriptors(Lzd%Glr,Lzd%Llr(1))
-     else
-        Lzd%lintyp = 1
-        ! Assign orbitals to locreg (for LCAO IG each orbitals corresponds to an atomic function. WILL NEED TO CHANGE THIS)
-        call assignToLocreg(iproc,nproc,orbs%nspinor,nspin_ig,atoms,orbs,Lzd)
+  allocate(Lzd%Llr(Lzd%nlr))
+  do ilr=1,Lzd%nlr
+     Lzd%Llr(ilr)=locreg_null()
+  end do
+  !for now, always true because we want to calculate the hamiltonians for all locregs
+  if(.not. Lzd%linear) then
+     !copy Glr to Llr(1)
+     call nullify_locreg_descriptors(Lzd%Llr(1))
+     call copy_locreg_descriptors(Lzd%Glr,Lzd%Llr(1))
+  else
+     ! Assign orbitals to locreg (for LCAO IG each orbitals corresponds to an atomic function. WILL NEED TO CHANGE THIS)
+     call assignToLocreg(iproc,nproc,orbs%nspinor,nspin_ig,atoms,orbs,Lzd)
 
-        ! determine the localization regions
-        ! calculateBounds indicate whether the arrays with the bounds (for convolutions...) shall also
-        ! be allocated and calculated. In principle this is only necessary if the current process has orbitals
-        ! in this localization region.
-        call initLocregs(iproc, nproc, lzd,&
-             Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-             rxyz,locrad, orbs,Lzd%Glr,'c')
+     ! determine the localization regions
+     ! calculateBounds indicate whether the arrays with the bounds (for convolutions...) shall also
+     ! be allocated and calculated. In principle this is only necessary if the current process has orbitals
+     ! in this localization region.
+     call initLocregs(iproc, nproc, lzd,&
+          Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
+          rxyz,locrad, orbs,Lzd%Glr,'c')
 !!$        calculateBounds = f_malloc(lzd%nlr,id='calculateBounds')
 !!$        calculateBounds=.true.
 !!$!        call determine_locreg_periodic(iproc,Lzd%nlr,rxyz,locrad,hx,hy,hz,Lzd%Glr,Lzd%Llr,calculateBounds)
@@ -962,13 +959,10 @@ subroutine check_linear_and_create_Lzd(iproc,nproc,linType,Lzd,atoms,orbs,nspin,
 !!$             Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),Lzd%Glr,Lzd%Llr,&
 !!$             orbs,calculateBounds)
 !!$        call f_free(calculateBounds)
-        call f_free(locrad)
+     call f_free(locrad)
 
-        ! determine the wavefunction dimension
-        call wavefunction_dimension(Lzd,orbs)
-     end if
-  else
-     Lzd%lintyp = 2
+     ! determine the wavefunction dimension
+     call wavefunction_dimension(Lzd,orbs)
   end if
 
 

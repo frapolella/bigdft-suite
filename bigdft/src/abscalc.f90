@@ -1807,7 +1807,6 @@ subroutine create_LzdLIG(iproc,nproc,nspin,linearmode,hx,hy,hz,Glr,atoms,orbs,rx
   call nullify_locreg_descriptors(Lzd%Glr)
   call copy_locreg_descriptors(Glr,Lzd%Glr)
 
-  if(linearmode /= INPUT_IG_TMO) then
      allocate(Lzd%Llr(Lzd%nlr))
      do ilr=1,Lzd%nlr
         Lzd%Llr(ilr)=locreg_null()
@@ -1815,11 +1814,9 @@ subroutine create_LzdLIG(iproc,nproc,nspin,linearmode,hx,hy,hz,Glr,atoms,orbs,rx
      !for now, always true because we want to calculate the hamiltonians for all locregs
 
      if(.not. Lzd%linear) then
-        Lzd%lintyp = 0
         call nullify_locreg_descriptors(Lzd%Llr(1))
         call copy_locreg_descriptors(Glr,Lzd%Llr(1))
      else
-        Lzd%lintyp = 1
         ! Assign orbitals to locreg (for LCAO IG each orbitals corresponds to an atomic function. WILL NEED TO CHANGE THIS)
         call assignToLocreg(iproc,nproc,orbs%nspinor,nspin_ig,atoms,orbs,Lzd)
 
@@ -1851,9 +1848,6 @@ subroutine create_LzdLIG(iproc,nproc,nspin,linearmode,hx,hy,hz,Glr,atoms,orbs,rx
 
         call f_free(lr_mask)
      end if
-  else
-     Lzd%lintyp = 2
-  end if
 
   call f_release_routine()
 

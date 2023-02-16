@@ -412,7 +412,6 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   lzd_tmp = local_zone_descriptors_null()
   lzd_tmp%linear=tmb%lzd%linear
   lzd_tmp%nlr=tmb%lzd%nlr
-  lzd_tmp%lintyp=tmb%lzd%lintyp
   lzd_tmp%hgrids(:)=tmb%lzd%hgrids(:)
   lzd_tmp%llr_on_all_mpi=tmb%lzd%llr_on_all_mpi
 

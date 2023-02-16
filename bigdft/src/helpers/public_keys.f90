@@ -583,7 +583,6 @@ module public_enums
   integer, parameter, public :: INPUT_IG_OFF  = 0
   integer, parameter, public :: INPUT_IG_LIG  = 1
   integer, parameter, public :: INPUT_IG_FULL = 2
-  integer, parameter, public :: INPUT_IG_TMO  = 3
 
   !> Flags for the input files.
   integer, parameter, public :: INPUTS_NONE  =   0

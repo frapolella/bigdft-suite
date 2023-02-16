@@ -12,7 +12,7 @@
 !! In the latter case, the potential should be given in the rhov array of denspot structure.
 !! Otherwise, rhov array is filled by the self-consistent density
 subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,&
-     nlpsp,linflag,unblock_comms,GPU,wfn,&
+     nlpsp,unblock_comms,GPU,wfn,&
      energs,rpnrm,xcstr)
   use module_precisions
   use f_enums
@@ -39,7 +39,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   implicit none
   !Arguments
   logical, intent(in) :: scf  !< If .false. do not calculate the self-consistent potential
-  integer, intent(in) :: iproc,nproc,itrp,linflag,itwfn
+  integer, intent(in) :: iproc,nproc,itrp,itwfn
   type(f_enumerator), intent(in) :: scf_mode
   character(len=3), intent(in) :: unblock_comms
   real(gp), intent(in) :: alphamix

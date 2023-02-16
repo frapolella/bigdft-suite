@@ -1732,7 +1732,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   linear = input%linear
   if (input%linear == INPUT_IG_LIG) linear = INPUT_IG_FULL
   call check_linear_and_create_Lzd(iproc,nproc,linear,Lzde,at,orbse,orbs%nspin,rxyz)
-  if (lzde%lintyp == 1) then
+  if (lzde%linear) then
      !in this case update the projector descriptor to be compatible with the locregs
      lr_mask=f_malloc0(Lzde%nlr,id='lr_mask')
      call update_lrmask_array(Lzde%nlr,orbse,lr_mask)
