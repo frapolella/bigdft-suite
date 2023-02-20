@@ -205,7 +205,7 @@ bigdft-extended-functionalities:
   variables:
     TEST_DIRECTORY: DFT/cubic
   script:
-    - CHECK_MODE=custom make check checkonly_that="occupancy H2O-CP2K SIC"
+    - CHECK_MODE=custom make check checkonly_that="occupancy H2O-CP2K SIC FeHyb"
   retry: 1
 
 bigdft-linear-multipoles:
