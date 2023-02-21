@@ -181,9 +181,9 @@ module module_interfaces
 
        interface
          subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
-          Lzd,confdatarr,ngatherarr,pot,psi,hpsi,&
-          energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,dpbox,potential,comgp,hpsi_noconf,econf)
-         use module_precisions, only: gp,dp,wp
+          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
+          energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,potential,comgp,hpsi_noconf,econf)
+         use module_precisions
        use module_dpbox
        use module_types
        use module_xc
@@ -196,7 +196,7 @@ module module_interfaces
        type(local_zone_descriptors), intent(in) :: Lzd
        type(SIC_data), intent(in) :: SIC
        type(xc_info), intent(in) :: xc
-       integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
+       type(denspot_distribution),intent(in) :: dpbox
        real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
        type(confpot_data), dimension(orbs%norbp) :: confdatarr
        real(wp), dimension(:), pointer :: pot
@@ -207,7 +207,6 @@ module module_interfaces
        type(coulomb_operator), intent(inout), optional :: pkernel
        type(orbitals_data), intent(in), optional :: orbsocc
        real(wp), dimension(:), pointer, optional :: psirocc
-       type(denspot_distribution),intent(in),optional :: dpbox
        real(wp), dimension(*), intent(in), optional, target :: potential !< Distributed potential. Might contain the density for the SIC treatments
        type(p2pComms),intent(inout), optional:: comgp
        real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout),optional :: hpsi_noconf
@@ -612,17 +611,6 @@ module module_interfaces
        end interface
 
       interface
-        subroutine free_full_potential(nproc,flag,xc,pot)
-         use module_precisions, only: gp,dp,wp
-         use module_xc
-         implicit none
-         integer, intent(in) :: nproc,flag
-         type(xc_info), intent(in) :: xc
-         real(wp), dimension(:), pointer :: pot
-        END SUBROUTINE free_full_potential
-      end interface
-
-      interface
         subroutine orthoconstraint(iproc,nproc,orbs,comms,symm,tr_min,&
             psi,hpsi,scprsum,spsi) !n(c) wfd (arg:5)
         use module_precisions, only: gp,dp,wp
@@ -800,11 +788,12 @@ module module_interfaces
 
      interface
        subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
-          Lzd,nlpsp,confdatarr,ngatherarr,Lpot,psi,hpsi,paw,&
+          Lzd,nlpsp,confdatarr,dpbox,Lpot,psi,hpsi,paw,&
           energs,SIC,GPU,xc,pkernel,orbsocc,psirocc)
-       use module_precisions, only: gp,dp,wp
+       use module_precisions
        use module_types
        use module_xc
+       use module_dpbox
        use gaussians, only: gaussian_basis
        use locreg_operations, only: confpot_data
        implicit none
@@ -815,7 +804,7 @@ module module_interfaces
        type(DFT_PSP_projectors), intent(inout) :: nlpsp
        type(SIC_data), intent(in) :: SIC
        type(xc_info), intent(in) :: xc
-       integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
+       type(denspot_distribution), intent(in) :: dpbox
        real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
        type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
        !real(wp), dimension(lzd%ndimpotisf) :: Lpot
@@ -1209,10 +1198,11 @@ module module_interfaces
   end interface
 
   interface
-     subroutine integral_equation(iproc,nproc,atoms,wfn,ngatherarr,local_potential,GPU,xc,nlpsp,rxyz,paw)
-       use module_precisions, only: gp,dp,wp
+     subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,nlpsp,rxyz,paw)
+       use module_precisions
        use module_types
        use module_xc
+       use module_dpbox
        implicit none
        integer, intent(in) :: iproc,nproc
        type(atoms_data), intent(in) :: atoms
@@ -1221,7 +1211,7 @@ module module_interfaces
        type(DFT_PSP_projectors), intent(inout) :: nlpsp
        type(xc_info), intent(in) :: xc
        type(paw_objects), intent(inout) :: paw
-       integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
+       type(denspot_distribution), intent(in) :: dpbox
        real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
        real(dp), dimension(:), pointer :: local_potential
      END SUBROUTINE integral_equation

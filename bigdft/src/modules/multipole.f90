@@ -281,9 +281,8 @@ module multipole
       ie1 = denspot%dpbox%mesh%ndims(1)
       is2 = 1
       ie2 = denspot%dpbox%mesh%ndims(2)
-      is3 = denspot%dpbox%nscatterarr(denspot%dpbox%mpi_env%iproc,3)+1
-      ie3 = denspot%dpbox%nscatterarr(denspot%dpbox%mpi_env%iproc,3)+&
-           denspot%dpbox%nscatterarr(denspot%dpbox%mpi_env%iproc,2)
+      is3 = denspot%dpbox%i3s + denspot%dpbox%i3xcsh
+      ie3 = is3 + denspot%dpbox%n3p - 1
 
 !!$      ! Conditions for periodicity
 !!$      perx=(at%astruct%geocode /= 'F')
@@ -2875,9 +2874,8 @@ module multipole
           ie1 = denspot%dpbox%mesh%ndims(1)
           is2 = 1
           ie2 = denspot%dpbox%mesh%ndims(2)
-          is3 = denspot%dpbox%nscatterarr(denspot%dpbox%mpi_env%iproc,3)+1
-          ie3 = denspot%dpbox%nscatterarr(denspot%dpbox%mpi_env%iproc,3)+&
-                denspot%dpbox%nscatterarr(denspot%dpbox%mpi_env%iproc,2)
+          is3 = denspot%dpbox%i3s + denspot%dpbox%i3xcsh
+          ie3 = is3 + denspot%dpbox%n3p - 1
           rho_exact = f_malloc((/is1.to.ie1,is2.to.ie2,is3.to.ie3/),id='rho_exact')
           rho_mp = f_malloc((/is1.to.ie1,is2.to.ie2,is3.to.ie3/),id='rho_mp')
           pot_exact = f_malloc((/is1.to.ie1,is2.to.ie2,is3.to.ie3/),id='pot_exact')
@@ -2922,7 +2920,7 @@ module multipole
               !# NEW: compare the density and potential ##########################
               ! Get the exact charge density
               ioffset = denspot%dpbox%mesh%ndims(1)*denspot%dpbox%mesh%ndims(2)*&
-                        denspot%dpbox%nscatterarr(denspot%dpbox%mpi_env%iproc,4)
+                        denspot%dpbox%i3xcsh
               !write(*,*) 'MP: ioffset', ioffset
               if ((ie1-is1+1)*(ie2-is2+1)*(ie3-is3+1)>0) then
                   call f_memcpy(n=(ie1-is1+1)*(ie2-is2+1)*(ie3-is3+1), &

@@ -53,6 +53,7 @@ module get_basis
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
       use module_bigdft_arrays
+      use f_refcnts
       !  use Poisson_Solver
       !use allocModule
       implicit none
@@ -130,6 +131,7 @@ module get_basis
       real(kind=8),dimension(:,:),pointer :: weight_matrixp
       real(kind=8), dimension(:), pointer :: matrix_compr
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
+      type(f_reference_counter) :: pot_ref_count
     
       call f_routine(id='getLocalizedBasis')
     
@@ -166,7 +168,6 @@ module get_basis
       it=0
       it_tot=0
       !ortho=.true.
-      call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
       ! n3p = f_malloc(0.to.nproc-1,id='n3p')
       ! do jproc=0,nproc-1
       !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
@@ -293,9 +294,9 @@ module get_basis
                tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
           ! only kinetic because waiting for communications
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,&
+               tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
                & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
-               & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+               & pkernel=denspot%pkernelseq,&
                & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           !!if (auxiliary_arguments_present .and. &
           !!    (target_function==TARGET_FUNCTION_IS_ENERGY .or. target_function==TARGET_FUNCTION_IS_HYBRID)) then
@@ -306,15 +307,15 @@ module get_basis
                   ekin = energs%ekin
               end if
           end if
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,2,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,tmb%ham_descr%comgp)
+          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
+               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
           ! only potential
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,&
+                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
                    & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+                   & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp,&
                    hpsi_noconf=hpsi_tmp,econf=econf)
     
@@ -324,9 +325,9 @@ module get_basis
     
           else
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox%ngatherarr,&
+                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,&
                    & denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,dpbox=denspot%dpbox,&
+                   & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           end if
     
@@ -1049,8 +1050,11 @@ module get_basis
     
     
       ! Deallocate potential
-      call f_free_ptr(denspot%pot_work)
-    
+      if (f_associated(pot_ref_count)) then
+         call f_free_ptr(denspot%pot_work)
+         call f_ref_free(pot_ref_count)
+      end if
+      nullify(denspot%pot_work)
     
       ! Keep the values for the next iteration
       reducearr(1)=0.d0

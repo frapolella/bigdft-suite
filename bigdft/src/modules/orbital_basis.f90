@@ -759,7 +759,7 @@ contains
   end subroutine increment_subspace
 
  
-  subroutine local_hamiltonian_ket(psi,hgrids,ipotmethod,xc,pkernel,wrk_lh,psir,vsicpsir,hpsi,pot,eSIC_DCi,alphaSIC,epot,ekin)
+  subroutine local_hamiltonian_ket(psi,ipotmethod,xc,pkernel,wrk_lh,psir,vsicpsir,hpsi,pot,eSIC_DCi,alphaSIC,epot,ekin)
     use module_xc, only: xc_info, xc_exctXfac
     use locreg_operations, only: workarr_locham,psir_to_vpsi, isf_to_daub_kinetic
     use Poisson_Solver, only: coulomb_operator
@@ -770,7 +770,6 @@ contains
     integer, intent(in) :: ipotmethod
     type(xc_info), intent(in) :: xc
     type(workarr_locham), intent(inout) :: wrk_lh
-    real(gp), dimension(3), intent(in) :: hgrids
     real(gp), intent(in) :: alphaSIC
     real(gp), intent(out) :: eSIC_DCi, epot, ekin
     real(wp), dimension(psi%lr%mesh%ndim,psi%nspinor), intent(inout) :: psir !to be unified with vsicpsir
@@ -782,7 +781,6 @@ contains
     !local variables
     integer :: npoints, ispot, npot
     real(gp) :: eSICi, exctXcoeff,fi,hfac
-    real(gp), dimension(3) :: hh
 
     if (psi%iorbp==0) call f_err_throw('Illegal iorbp for local hamiltonian ket',err_name='BIGDFT_RUNTIME_ERROR')
 
@@ -790,7 +788,6 @@ contains
     ekin=0.d0
 
     !aliases
-    hh=0.5_gp*hgrids
     npoints=int(psi%lr%mesh%ndim)
 
     !components of the potential (four or one, depending on the spin)
@@ -814,7 +811,7 @@ contains
        hfac=fi/psi%lr%mesh%volume_element
 
        call PZ_SIC_potential(psi%nspin,psi%nspinor,hfac,psi%spinval,psi%lr,xc,&
-            hh,pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
+            pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
 
        !NonKoopmans' correction scheme
     else if (ipotmethod == 3) then
@@ -853,8 +850,8 @@ contains
        !eSICi=psi%kwgt*psi%occup*eSICi
        eSIC_DCi=psi%kwgt*psi%occup*eSICi
     end if
-    call isf_to_daub_kinetic(hgrids(1),hgrids(2),hgrids(3),&
-         psi%kpoint(1),psi%kpoint(2),psi%kpoint(3),psi%nspinor,psi%lr,wrk_lh,&
+    call isf_to_daub_kinetic(psi%lr,&
+         psi%kpoint(1),psi%kpoint(2),psi%kpoint(3),psi%nspinor,wrk_lh,&
          psir(1,1),hpsi,ekin)
 
   end subroutine local_hamiltonian_ket

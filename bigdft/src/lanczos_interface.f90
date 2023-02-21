@@ -16,6 +16,7 @@ module lanczos_interface
   use module_types
   use module_xc, only : xc_info
   use module_abscalc
+  use module_dpbox
   use communications_base, only: comms_cubic
   implicit none
 
@@ -36,6 +37,7 @@ module lanczos_interface
      !type(gaussian_basis), pointer :: Gabsorber    !unused?
      type(SIC_data), pointer :: SIC
      type(xc_info), pointer :: xc
+     type(denspot_distribution), pointer :: dpbox
      integer, dimension(:,:), pointer :: ngatherarr 
      real(gp), dimension(:,:),  pointer :: rxyz
      !real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,orbs%nspinor*orbs%norbp), pointer :: psi
@@ -1048,7 +1050,7 @@ contains
 
     paw%usepaw = .false.
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%ngatherarr,ha%potential,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
          ha%energs,ha%SIC,ha%GPU,ha%xc)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
@@ -1056,7 +1058,7 @@ contains
     !Qvect_tmp   =  wrk
 
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%ngatherarr,ha%potential,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
          ha%energs,ha%SIC,ha%GPU,ha%xc)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
@@ -1154,7 +1156,7 @@ contains
 
     paw%usepaw = .false.
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%ngatherarr,ha%potential,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
          ha%energs,ha%SIC,ha%GPU,ha%xc)
 
     if(  ha%iproc ==0 ) write(*,*)" done "
@@ -1667,11 +1669,11 @@ contains
     use module_types
     use module_xc
     use lanczos_base
-    use module_interfaces, only: free_full_potential
     use communications_init, only: orbitals_communicators
     use communications_base, only: deallocate_comms
-    use rhopotential, only: full_local_potential
+    use rhopotential
     use module_bigdft_arrays
+    use f_refcnts
     implicit none
     integer, intent(in) :: iproc,nproc,nspin
     real(gp), intent(in) :: hx,hy,hz
@@ -1694,6 +1696,7 @@ contains
     character(len=*), parameter :: subname='lanczos'
     type(lanczos_args) :: ha
     integer :: i
+    type(f_reference_counter) :: pot_ref_count
 
     real(wp), pointer :: Gabs_coeffs(:)
     real(wp), dimension(:), pointer :: pot
@@ -1714,8 +1717,6 @@ contains
     !call allocate_comms(nproc,ha%comms,subname)
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
 
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom%ngatherarr(0,1))
-
     Gabs_coeffs = f_malloc_ptr(2*in%L_absorber+1,id='Gabs_coeffs')
 
 
@@ -1729,7 +1730,7 @@ contains
        STOP     
     endif
 
-    call full_local_potential(iproc,nproc,orbs,Lzd,0,dpcom,xc,potential,pot)
+    call full_local_potential(iproc,nproc,orbs,Lzd,dpcom,xc,potential,pot,pot_ref_count)
 
     ha%in_iat_absorber=in_iat_absorber
     ha%Labsorber  = in%L_absorber
@@ -1744,6 +1745,7 @@ contains
     ha%nlpsp=>nlpsp !!
     ha%Lzd=>Lzd !!!
     ha%ngatherarr=>dpcom%ngatherarr
+    ha%dpbox=>dpcom
     ha%ndimpot=dpcom%ndimpot
     ha%potential=>pot
     ha%energs = energs
@@ -1798,7 +1800,7 @@ contains
 
     call f_free_ptr(Gabs_coeffs)
 
-    call free_full_potential(dpcom%mpi_env%nproc,0,xc,pot)
+    if (f_associated(pot_ref_count)) call f_free_ptr(pot)
 
   END SUBROUTINE xabs_lanczos
 
@@ -1814,12 +1816,12 @@ contains
     use module_xc
     use lanczos_base
     ! per togliere il bug 
-    use module_interfaces, only: free_full_potential
     use communications_init, only: orbitals_communicators
     use communications_base, only: deallocate_comms
-    use rhopotential, only: full_local_potential
+    use rhopotential
     use module_bigdft_arrays
     use numerics
+    use f_refcnts
 
     implicit none
     integer  :: iproc,nproc,nspin
@@ -1850,6 +1852,7 @@ contains
 !    real(gp) :: Pi
     logical:: dopaw
     real(gp) :: GetBottom
+    type(f_reference_counter) :: pot_ref_count
 
     if (iproc==0) print *, " IN ROUTINE  chebychev  "
 
@@ -1870,8 +1873,6 @@ contains
 
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
 
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom%ngatherarr(0,1))
-
     if(   at%paw_NofL( at%astruct%iatype(   in_iat_absorber ) ) .gt. 0   ) then     
     else
        print * ," You are asking for a spactra for atom " , in_iat_absorber
@@ -1881,7 +1882,7 @@ contains
        STOP     
     endif
 
-    call full_local_potential(iproc,nproc,orbs,Lzd,0,dpcom,xc,potential,pot)
+    call full_local_potential(iproc,nproc,orbs,Lzd,dpcom,xc,potential,pot,pot_ref_count)
 !!$   call full_local_potential(iproc,nproc,ndimpot,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
 !!$        in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*in%nspin,0,&
 !!$        orbs,Lzd,0,ngatherarr,potential,pot)
@@ -1992,7 +1993,7 @@ contains
        enddo
     endif
 
-    call free_full_potential(dpcom%mpi_env%nproc,0,xc,pot)
+    if (f_associated(pot_ref_count)) call f_free_ptr(pot)
     nullify(ha%potential)
 
 
@@ -2052,10 +2053,10 @@ contains
     use module_xc
     use communications_base, only: deallocate_comms
     ! per togliere il bug 
-    use module_interfaces, only: free_full_potential
     use communications_init, only: orbitals_communicators
-    use rhopotential, only: full_local_potential
+    use rhopotential
     use module_bigdft_arrays
+    use f_refcnts
 
     implicit none
 
@@ -2081,7 +2082,9 @@ contains
     character(len=*), parameter :: subname='xabs_cg'
     type(lanczos_args) :: ha
     integer :: i,j
-    real(gp) Ene,gamma,  res 
+    real(gp) Ene,gamma,  res
+    logical :: freePot
+    type(f_reference_counter) :: pot_ref_count
 
     real(wp),   pointer  :: Gabs_coeffs(:)
     real(wp), dimension(:), pointer  :: pot
@@ -2111,8 +2114,6 @@ contains
     !call allocate_comms(nproc,ha%comms,subname)
     call orbitals_communicators(iproc,nproc,Lzd%Glr,orbs,ha%comms)  
 
-    call local_potential_dimensions(iproc,Lzd,orbs,xc,dpcom%ngatherarr(0,1))
-
     Gabs_coeffs = f_malloc_ptr(2*in%L_absorber+1,id='Gabs_coeffs')
 
     if(   at%paw_NofL( at%astruct%iatype(   in_iat_absorber ) ) .gt. 0   ) then     
@@ -2125,10 +2126,8 @@ contains
        STOP     
     endif
 
-    call full_local_potential(iproc,nproc,orbs,Lzd,0,dpcom,xc,potential,pot)
-!!$   call full_local_potential(iproc,nproc,ndimpot,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
-!!$        in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*in%nspin,0,&
-!!$        orbs,Lzd,0,ngatherarr,potential,pot)
+    call full_local_potential(iproc,nproc,orbs,Lzd,dpcom,xc,potential,pot,pot_ref_count)
+    freePot = f_associated(pot_ref_count)
 
     ha%in_iat_absorber=in_iat_absorber
     ha%Labsorber  = in%L_absorber
@@ -2217,7 +2216,7 @@ contains
        call f_free_ptr(potentialclone)
     endif
 
-    call free_full_potential(dpcom%mpi_env%nproc,0,xc,pot)
+    if (freePot) call f_free_ptr(pot)
     nullify(ha%potential)
 
   END SUBROUTINE xabs_cg

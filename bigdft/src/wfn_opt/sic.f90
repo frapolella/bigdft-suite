@@ -11,7 +11,7 @@
 !> Construct a Self-Interaction-Corrected potential based on the 
 !! Perdew-Zunger prescription (Phys. Rev. B 23, 10, 5048 (1981))
 subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
-     hgridsh,pkernel,psir,vpsir,eSICi,eSIC_DCi)
+     pkernel,psir,vpsir,eSICi,eSIC_DCi)
   use module_precisions
   use module_bigdft_arrays
   use module_types
@@ -28,7 +28,6 @@ subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
   real(gp), intent(in) :: hfac,spinval
   type(locreg_descriptors), intent(in) :: lr
 !  type(orbitals_data), intent(in) :: orbs
-  real(gp), dimension(3), intent(in) :: hgridsh
   real(wp), dimension(array_dim(lr),nspinor), intent(in) :: psir
   type(xc_info), intent(in) :: xc
   type(coulomb_operator), intent(inout) :: pkernel
@@ -143,12 +142,12 @@ subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
         !this wrapper can be inserted inside the XC_potential routine
         !call PSolverNC(domain_geocode(lr%mesh%dom),'D',0,1,lr%d%n1i,lr%d%n2i,lr%d%n3i,lr%d%n3i,&
         call PSolverNC(lr%mesh%dom,'D',0,1,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),lr%mesh%ndims(3),&
-             xc,hgridsh,&
+             xc,lr%mesh%hgrids,&
              rhopoti,pkernel%kernel,rhopoti,ehi,eexi,vexi,0.d0,.false.,4)
         !the potential is here ready to be applied to psir
      else
         call XC_potential(domain_geocode(lr%mesh%dom),'D',0,1,bigdft_mpi%mpi_comm,&
-             lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),xc,hgridsh,&
+             lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),xc,lr%mesh%hgrids,&
              rhopoti,eexi,vexi,nspin,rhocore_fake,rhocore_fake,vSICi,xcstr) 
 
         call H_potential('D',pkernel,rhopoti,rhopoti,ehi,0.0_dp,.false.,&

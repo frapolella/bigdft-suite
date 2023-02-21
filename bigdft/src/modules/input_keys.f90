@@ -1954,8 +1954,6 @@ contains
              in%linear = INPUT_IG_LIG
           else if (trim(str) .eqv. "FUL") then
              in%linear = INPUT_IG_FULL
-          else if (trim(str) .eqv. "TMO") then
-             in%linear = INPUT_IG_TMO
           else
              in%linear = INPUT_IG_OFF
           end if

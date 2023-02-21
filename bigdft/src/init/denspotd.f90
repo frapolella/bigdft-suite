@@ -237,6 +237,7 @@ subroutine setRhovFromFile(denspot, filename, iproc, nproc, kind)
   use module_types, only: DFT_local_fields
   use public_enums
   use at_domain
+  use module_dpbox
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_bigdft_arrays
@@ -245,7 +246,7 @@ subroutine setRhovFromFile(denspot, filename, iproc, nproc, kind)
   character(len = *), intent(in) :: filename
   integer, intent(in) :: iproc, nproc, kind
 
-  integer :: nspin, ispin, ierr, ndimpar
+  integer :: nspin, ispin, ierr, densorpot
   integer, dimension(3) :: ndims
   real(gp), dimension(3) :: hgrids
   real(gp), dimension(:,:,:,:), allocatable :: tmp
@@ -255,16 +256,16 @@ subroutine setRhovFromFile(denspot, filename, iproc, nproc, kind)
      select case(kind)
      case (ELECTRONIC_DENSITY)
         call yaml_map('Electronic density file', trim(filename))
-        ndimpar = denspot%dpbox%ndimrho
+        densorpot = GATHER_DENSITY
      case (CHARGE_DENSITY)
         call yaml_map('Charge density file', trim(filename))
-        ndimpar = denspot%dpbox%ndimrho
+        densorpot = GATHER_DENSITY
      case (KS_POTENTIAL)
         call yaml_map('Local potential file', trim(filename))
-        ndimpar = denspot%dpbox%ndimpot
+        densorpot = GATHER_POTENTIAL
      case (HARTREE_POTENTIAL)
         call yaml_map('Hartree potential file', trim(filename))
-        ndimpar = denspot%dpbox%ndimpot
+        densorpot = GATHER_POTENTIAL
      case default
         call f_err_throw('Unknown kind for rhov', err_name = 'BIGDFT_RUNTIME_ERROR')
      end select
@@ -284,12 +285,7 @@ subroutine setRhovFromFile(denspot, filename, iproc, nproc, kind)
   end if
 
   if (nproc > 1) then
-     do ispin = 1, denspot%dpbox%nrhodim
-        call MPI_SCATTERV(tmp(1,1,1,ispin), &
-             denspot%dpbox%ngatherarr(0,1), denspot%dpbox%ngatherarr(0,2), &
-             mpidtypw, denspot%rhov((ispin-1) * ndimpar + 1), ndimpar, mpidtypw, 0, &
-             bigdft_mpi%mpi_comm, ierr)
-     end do
+     call dpbox_gather_all(denspot%dpbox, denspot%rhov, tmp, densorpot)
   else
      call vcopy(denspot%dpbox%ndimrho * denspot%dpbox%nrhodim,&
           tmp(1,1,1,1), 1, denspot%rhov(1), 1)

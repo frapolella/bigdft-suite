@@ -2416,11 +2416,11 @@ module locreg_operations
 
     end subroutine psir_to_vpsi
 
-    subroutine isf_to_daub_kinetic(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ekin,k_strten)
+    subroutine isf_to_daub_kinetic(lr,kx,ky,kz,nspinor,w,psir,hpsi,ekin,k_strten)
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: nspinor
-      real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
+      real(gp), intent(in) :: kx,ky,kz
       type(locreg_descriptors), intent(in) :: lr
       type(workarr_locham), intent(inout) :: w
       real(wp), dimension(lr%mesh%ndim,nspinor), intent(in) :: psir
@@ -2432,17 +2432,12 @@ module locreg_operations
       integer :: idx,i,i_f,iseg_f,ipsif,isegf
       real(gp) :: ekino
       real(wp), dimension(0:3) :: scal
-      real(gp), dimension(3) :: hgridh
       real(wp), dimension(6) :: kstrten,kstrteno
 
 
       !control whether the k points are to be used
       !real k-point different from Gamma still not implemented
       usekpts = kx**2+ky**2+kz**2 > 0.0_gp .or. nspinor == 2
-
-      hgridh(1)=hx*.5_gp
-      hgridh(2)=hy*.5_gp
-      hgridh(3)=hz*.5_gp
 
       do i=0,3
          scal(i)=1.0_wp
@@ -2477,7 +2472,7 @@ module locreg_operations
 
             call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                  lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
-                 hx,hy,hz,&      !here the grid spacings are supposed to be equal.  SM: not any more
+                 lr%mesh_coarse%hgrids(1),lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3),&
                  lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
                  lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
                  w%x_c(1,idx),w%x_f(1,idx),&
@@ -2510,7 +2505,7 @@ module locreg_operations
             ! do this thing for both components of the spinors
             do idx=1,nspinor,2
                call convolut_kinetic_slab_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
-                    hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino,kx,ky,kz)
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino,kx,ky,kz)
                ekin=ekin+ekino
             end do
 
@@ -2534,7 +2529,7 @@ module locreg_operations
                ! compute the kinetic part and add  it to psi_out
                ! the kinetic energy is calculated at the same time
                call convolut_kinetic_slab_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
-                    hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino)
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino)
                ekin=ekin+ekino
 
                !new compression routine in mixed form
@@ -2553,9 +2548,6 @@ module locreg_operations
             if (usekpts) stop 'K points not allowed for hybrid BC locham'
 
             !here the grid spacing is not halved
-            hgridh(1)=hx
-            hgridh(2)=hy
-            hgridh(3)=hz
             do idx=1,nspinor
                call comb_shrink_hyb(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
                     lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
@@ -2563,7 +2555,7 @@ module locreg_operations
 
                call convolut_kinetic_hyb_T(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
                     lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
-                    hgridh,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
+                    lr%mesh_coarse%hgrids,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
                     w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),lr%bounds%kb%ibyz_f,&
                     lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
                kstrten=kstrten+kstrteno
@@ -2595,7 +2587,7 @@ module locreg_operations
                   !print *,'AAA',2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,hgridh
 
                   call convolut_kinetic_per_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
-                       hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kx,ky,kz)
+                       lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kx,ky,kz)
                   kstrten=kstrten+kstrteno
                   !ekin=ekin+ekino
                end do
@@ -2620,7 +2612,7 @@ module locreg_operations
                   ! compute the kinetic part and add  it to psi_out
                   ! the kinetic energy is calculated at the same time
                   call convolut_kinetic_per_t(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
-                       hgridh,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
+                       lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
                   kstrten=kstrten+kstrteno
 
                   call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
@@ -2655,7 +2647,7 @@ module locreg_operations
             ! do this thing for both components of the spinors
             do idx=1,nspinor,2
                call convolut_kinetic_wire_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
-                    hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino,kx,ky,kz)
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino,kx,ky,kz)
                ekin=ekin+ekino
             end do
 
@@ -2679,7 +2671,7 @@ module locreg_operations
                ! compute the kinetic part and add  it to psi_out
                ! the kinetic energy is calculated at the same time
                call convolut_kinetic_wire_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
-                    hgridh,w%x_c(1,idx),w%y_c(1,idx),ekino)
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino)
                ekin=ekin+ekino
 
                !new compression routine in mixed form

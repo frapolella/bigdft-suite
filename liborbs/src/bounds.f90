@@ -694,7 +694,7 @@ module bounds
          ibxy_c,ibzzx_c,ibyyzz_c,ibxy_f,ibxy_ff,ibzzx_f,ibyyzz_f,&
          ibyz_c,ibzxx_c,ibxxyy_c,ibyz_f,ibyz_ff,ibzxx_f,ibxxyy_f,ibyyzz_r)
       use dynamic_memory
-      use f_precisions, only: f_byte
+      use f_precisions, only: f_byte, f_long
       implicit none
       integer,intent(in)::n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3
       integer :: i1,i2,i3 !n(c) m1,m2,m3
@@ -724,8 +724,12 @@ module bounds
       !    for real space:
       integer,intent(out):: ibyyzz_r(2,-14:2*n2+16,-14:2*n3+16)
 
+      integer(kind = f_long) :: ntot
 
-      logrid_big = f_malloc((2*n1+31)*(2*n2+31)*(2*n3+31),id='logrid_big')
+      ntot = (2*n1+31)
+      ntot = ntot*(2*n2+31)
+      ntot = ntot*(2*n3+31)
+      logrid_big = f_malloc(ntot,id='logrid_big')
 
       !n(c) m1=nfu1-nfl1
       !n(c) m2=nfu2-nfl2
