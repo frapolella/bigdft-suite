@@ -2543,7 +2543,7 @@ extendedfrags_nofrags:
  Energies: 1.1e-10
  Pressure: 3.4e-11
  Omega: 2.8e-11
- PV (Ha): 7.e-11
+ PV (Ha): 1.7e-10
  Total charge: 4.3e-9
  difference: 5.7e-9
  energy: 2.9e-9
@@ -2556,6 +2556,8 @@ extendedfrags_read:
  eF: 4.7e-6
  D Tr(K): 1.e-4
  Tr(K): 9.e-6
+ Tr(<phi|H|phi>): 2.e-08
+ Tr(S^-1<phi|SH|phi>): 2.e-08
  D eF: 1.1e-9
  guess for new ef: 1.5e-9
  EBS: 2.2e-6
@@ -3380,21 +3382,24 @@ IO_write:
   Epot: 1.1e-10
 
 spin:
-  D: 1.1e-09
-  EBS: 6.2e-08
-  EBS higher temperature: 6.3e-08
-  EH: 6.8e-08
-  EXC: 1.8e-08
+  D: 2.1e-09
+  EBS: 2.e-07
+  EBS higher temperature: 2.1e-07
+  EH: 2.2e-07
+  EXC: 5.7e-08
   Ekin: 1.1e-10
-  Epot: 5.1e-08
-  EvXC: 2.3e-08
-  Tr(<phi|H|phi>): 7.1e-11
-  Tr(S^-1<phi|SH|phi>): 7.1e-11
+  Enl: 1.9e-11
+  Epot: 1.7e-07
+  EvXC: 7.4e-08
+  Total charge: 1.3e-11
+  Tr(<phi|H|phi>): 2.9e-10
+  Tr(K): 3.1e-06
+  Tr(S^-1<phi|SH|phi>): 2.9e-10
   difference: 5.2e-10
-  relative difference: 3.2e-11
-  energy: 5.9e-10
-  Tr(K): 1.1e-06
-  multiplicator for the confinement: 9.4e-11
-  spin occupations: 5.1e-07
-  trace(KH): 6.2e-08
+  eF: 1.1e-07
+  energy: 1.9e-09
+  multiplicator for the confinement: 1.5e-10
+  relative difference: 1.1e-10
+  spin occupations: 1.5e-06
+  trace(KH): 2.e-07
   trace(Ktilde): 7.7e-10

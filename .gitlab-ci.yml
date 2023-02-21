@@ -197,7 +197,7 @@ bigdft-linear-minimal:
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
-    - CHECK_MODE=custom make check checkonly_that="base periodic surface spin"
+    - CHECK_MODE=custom make check checkonly_that="base periodic surface spin geopt"
   retry: 1
 
 bigdft-extended-functionalities:
@@ -244,7 +244,7 @@ bigdft-linear-extended:
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
-    - CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse O2spin"
+    - CHECK_MODE=custom make check checkonly_that="directmin cdft rotatesmall verysparse O2spin Locreg extendedfrags"
   retry: 1
 
 pybigdft-examples:
@@ -324,6 +324,23 @@ flake8:
   script:
     - flake8 PyBigDFT/BigDFT/*.py --ignore=W291,W504,E121,E123,E126,E226,E24,E704,F541
   allow_failure: true
+
+bigdft-coverage:
+  stage: lint
+  needs: [Basic]
+  script:
+    - cd tmp/bigdft/src
+    - rm -f sysprop.o
+    - make install FCFLAGS="-O0 --coverage -g -Wall -fbounds-check -I${PWD}/../../install/include"
+    - cd ../tests/DFT/linear
+    - *test_environment_variables
+    - CHECK_MODE=custom make check checkonly_that="Locreg rotatesmall spin geopt extendedfrags"
+    - cd ../../../src
+    - gcov sysprop.o
+  artifacts:
+    paths:
+      - tmp/bigdft/src/sysprop.f90.gcov
+  coverage: '/Lines executed:(.*)/'
 
 pages:
   stage: deploy
