@@ -62,7 +62,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   !local variables
   character(len = *), parameter :: subname = "system_initialization"
   integer :: nB,nKB,nMB,ii,iat,iorb,nspin_ig,norbe,norbsc,ifrag,nspinor
-  real(gp), dimension(3) :: h_input
   logical:: present_inwhichlocreg_old, present_onwhichatom_old, output_grid_, frag_allocated, calculate_bounds
   integer, dimension(:,:), allocatable :: norbsc_arr
   integer, dimension(:), allocatable :: norb_par, norbu_par, norbd_par
@@ -872,1345 +871,631 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
 END SUBROUTINE system_initialization
 
-
-subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
+!> See if linear scaling should be activated and build the correct Lzd 
+subroutine check_linear_and_create_Lzd(iproc,nproc,linType,Lzd,atoms,orbs,nspin,rxyz)
+  use module_precisions
   use module_types
   use module_xc
-  use Poisson_Solver, except_dp => dp, except_gp => gp
-  use dictionaries
+  use ao_inguess, only: atomic_info
+  use locregs, only: locreg_null,copy_locreg_descriptors
+  use public_enums
+  use locregs_init, only: check_linear_inputguess,initlocregs
+  use module_bigdft_arrays
   implicit none
-  logical, intent(in) :: verb
-  integer, intent(in) :: iproc, nproc
-  character, intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  type(input_variables), intent(in) :: in
-  type(DFT_local_fields), intent(inout) :: denspot
 
-  integer, parameter :: ndegree_ip = 16
+  integer, intent(in) :: iproc,nproc,nspin
+  type(local_zone_descriptors), intent(inout) :: Lzd
+  type(atoms_data), intent(in) :: atoms
+  type(orbitals_data), intent(inout) :: orbs
+  real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
+  integer, intent(in) :: linType
+!  real(gp), dimension(atoms%astruct%ntypes,3), intent(in) :: radii_cf
+  !Local variables
+  character(len=*), parameter :: subname='check_linear_and_create_Lzd'
+  logical :: linear
+  real(gp) :: rcov
+  integer :: iat,ityp,nspin_ig,ilr
+  real(gp), dimension(:), allocatable :: locrad
 
-! deactivate GPU in all cases for this kernel
-  if (pkernel_seq_is_needed(in,denspot)) &
-       call set(in%PS_dict//'setup'//'accel','No')
-  denspot%pkernel=pkernel_init(iproc,nproc,in%PS_dict,&
-       !geocode,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids,&
-       denspot%dpbox%mesh%dom,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids,&
-       mpi_env=denspot%dpbox%mpi_env)
+  !default variables
+  Lzd%nlr = 1
 
-  !create the sequential kernel if the exctX parallelisation scheme requires it
-!  if ((xc_exctXfac(denspot%xc) /= 0.0_gp .or. in%SIC%alpha /= 0.0_gp))then
-  if (pkernel_seq_is_needed(in,denspot)) then
-!       .and. denspot%dpbox%mpi_env%nproc > 1) then
-     !the communicator of this kernel is bigdft_mpi%mpi_comm
-     !this might pose problems when using SIC or exact exchange with taskgroups
-     denspot%pkernelseq=pkernel_init(0,1,in%PS_dict_seq,&
-          !geocode,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
-          denspot%dpbox%mesh%dom,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
+  if (nspin == 4) then
+     nspin_ig=1
   else
-     denspot%pkernelseq = denspot%pkernel
+     nspin_ig=nspin
   end if
 
-END SUBROUTINE system_initKernels
+  linear  = .true.
+  if (linType == INPUT_IG_FULL) then
+     Lzd%nlr=atoms%astruct%nat
+     locrad = f_malloc(Lzd%nlr,id='locrad')
+     ! locrad read from last line of  psppar
+     do iat=1,atoms%astruct%nat
+        ityp = atoms%astruct%iatype(iat)
+        call atomic_info(atoms%nzatom(ityp),atoms%nelpsp(ityp),rcov=rcov)
+        locrad(iat) =  rcov * 10.0_gp ! locrad(iat) = atoms%rloc(ityp,1)
+     end do
+     call timing(iproc,'check_IG      ','ON')
+     call check_linear_inputguess(iproc,Lzd%nlr,rxyz,locrad,&
+          Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
+          Lzd%Glr,linear)
+     call timing(iproc,'check_IG      ','OF')
+     if(nspin >= 4) linear = .false.
+  end if
 
-subroutine system_createKernels(in,denspot, verb)
-  use module_types
-  use Poisson_Solver, except_dp => dp, except_gp => gp
-  implicit none
-  logical, intent(in) :: verb
-  type(input_variables), intent(in) :: in
-  type(DFT_local_fields), intent(inout) :: denspot
-  call pkernel_set(denspot%pkernel,verbose=verb)
-      !create the sequential kernel if pkernelseq is not pkernel
-  if (pkernel_seq_is_needed(in,denspot)) then !.not. associated(denspot%pkernelseq%kernel,target=denspot%pkernel%kernel)) then
-     call pkernel_set(denspot%pkernelseq,verbose=.false.)
-  else !reassociate it after initialization
-     denspot%pkernelseq = denspot%pkernel
+  ! If we are using cubic code : by choice or because locregs are too big
+  Lzd%linear = .true.
+  if (linType == INPUT_IG_LIG .or. linType == INPUT_IG_OFF .or. .not. linear) then
+     Lzd%linear = .false.
+     Lzd%nlr = 1
   end if
 
 
-END SUBROUTINE system_createKernels
-
-!> calculate the dielectric function for the cavitBy
-subroutine epsilon_cavity(atoms,rxyz,pkernel)
-  use module_bigdft_arrays
-  use Poisson_Solver
-  use module_atoms
-  use ao_inguess, only: atomic_info
-  use yaml_output
-  use numerics, only : Bohr_Ang
-  use module_bigdft_mpi
-  use f_precisions, only: UNINITIALIZED
-  use f_enums, f_str => toa
-  use yaml_output
-  use module_bigdft_errors
-  use box
-  use bounds, only: locreg_mesh_origin
-  use module_bigdft_arrays
-  implicit none
-  type(atoms_data), intent(in) :: atoms
-  real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
-  type(coulomb_operator), intent(inout) :: pkernel
-  !local variables
-  real(gp), parameter :: fact_Pau=1.36d0 ! Multiplying factor to enlarge the rigid cavity, Pauling radii.
-  real(gp), parameter :: fact_Bondi=1.32d0 ! Multiplying factor to enlarge the rigid cavity, Bondi radii.
-  real(gp), parameter :: fact_UFF=1.12d0 ! Multiplying factor to enlarge the rigid cavity, UFF radii.
-  integer :: i,iat
-  integer :: i1,i2,i3,unt,i3s,i23
-  real(gp) :: IntSur,IntVol,noeleene,Cavene,Repene,Disene,IntSurt,IntVolt,diffSur,diffVol
-  real(gp) :: radii_Pau,radii_Bondi,radii_UFF,fact,rcav
-  type(atoms_iterator) :: it
-  real(gp), dimension(:), allocatable :: radii
-  real(gp), dimension(:,:), allocatable :: rxyz_shifted
-  !type(cell) :: mesh
-  real(dp), dimension(3) :: origin
-  integer, parameter :: radii_cav = 3 ! 1 for Pauling, 2 for Bondi, 3 for UFF.
-  character(2) :: atname
-
-  !set the vdW radii for the cavity definition
-  !iterate above atoms
-
-  radii=f_malloc(atoms%astruct%nat,id='radii')
-  !radii_nofact=f_malloc(atoms%astruct%nat,id='radii_nofact')
-
-  it=atoms_iter(atoms%astruct)
-  !python metod
-  if (bigdft_mpi%iproc==0) call yaml_mapping_open('Covalent radii',flow=.true.)
-  do while(atoms_iter_next(it))
-     !only amu is extracted here
-     call atomic_info(atoms%nzatom(it%ityp),atoms%nelpsp(it%ityp),&
-          rcov=radii(it%iat))
-     call astruct_at_from_dict(it%attrs,cavity_radius=rcav)
-     if (rcav==UNINITIALIZED(rcav)) then
-        radii(it%iat)=pkernel_get_radius(pkernel,it%name)
+  if(linType /= INPUT_IG_TMO) then
+     allocate(Lzd%Llr(Lzd%nlr))
+     do ilr=1,Lzd%nlr
+        Lzd%Llr(ilr)=locreg_null()
+     end do
+     !for now, always true because we want to calculate the hamiltonians for all locregs
+     if(.not. Lzd%linear) then
+        Lzd%lintyp = 0
+        !copy Glr to Llr(1)
+        call nullify_locreg_descriptors(Lzd%Llr(1))
+        call copy_locreg_descriptors(Lzd%Glr,Lzd%Llr(1))
      else
-        radii(it%iat)=rcav
+        Lzd%lintyp = 1
+        ! Assign orbitals to locreg (for LCAO IG each orbitals corresponds to an atomic function. WILL NEED TO CHANGE THIS)
+        call assignToLocreg(iproc,nproc,orbs%nspinor,nspin_ig,atoms,orbs,Lzd)
+
+        ! determine the localization regions
+        ! calculateBounds indicate whether the arrays with the bounds (for convolutions...) shall also
+        ! be allocated and calculated. In principle this is only necessary if the current process has orbitals
+        ! in this localization region.
+        call initLocregs(iproc, nproc, lzd,&
+             Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
+             rxyz,locrad, orbs,Lzd%Glr,'c')
+!!$        calculateBounds = f_malloc(lzd%nlr,id='calculateBounds')
+!!$        calculateBounds=.true.
+!!$!        call determine_locreg_periodic(iproc,Lzd%nlr,rxyz,locrad,hx,hy,hz,Lzd%Glr,Lzd%Llr,calculateBounds)
+!!$        call determine_locreg_parallel(iproc,nproc,Lzd%nlr,rxyz,locrad,&
+!!$             Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),Lzd%Glr,Lzd%Llr,&
+!!$             orbs,calculateBounds)
+!!$        call f_free(calculateBounds)
+        call f_free(locrad)
+
+        ! determine the wavefunction dimension
+        call wavefunction_dimension(Lzd,orbs)
      end if
-     if (bigdft_mpi%iproc==0) call yaml_map(it%name,radii(it%iat))
-  end do
-  if (bigdft_mpi%iproc==0) call yaml_mapping_close()
-
-!  if (bigdft_mpi%iproc==0) call yaml_map('Covalent radii',radii)
-
-  fact=pkernel%cavity%fact_rigid
-  it=atoms_iter(atoms%astruct)
-  do while(atoms_iter_next(it))
-     radii(it%iat)=fact*radii(it%iat)/Bohr_Ang
-  end do
-
-  !here the pkernel_set_epsilon routine should been modified to accept
-  !already the radii and the atoms
-
-  !mesh=cell_new(atoms%astruct%geocode,pkernel%mesh%ndims,pkernel%mesh%hgrids)
-  origin=locreg_mesh_origin(pkernel%mesh)
-  rxyz_shifted=f_malloc([3,atoms%astruct%nat],id='rxyz_shifted')
-  do iat=1,atoms%astruct%nat
-     rxyz_shifted(:,iat)=rxyz(:,iat)+origin
-  end do
-  call pkernel_set_epsilon(pkernel,nat=atoms%astruct%nat,rxyz=rxyz_shifted,radii=radii)
-  call f_free(rxyz_shifted)
-  call f_free(radii)
-end subroutine epsilon_cavity
-
-!> Check the difference of two 3 dimensional vectors
-subroutine check_accuracy_3d(n01,n02,n03,i,r1,r2)
-  use yaml_output
-  use module_bigdft_arrays
-  use f_utils
-  use module_bigdft_mpi
-  implicit none
-  integer, intent(in) :: n01
-  integer, intent(in) :: n02
-  integer, intent(in) :: n03
-  integer, intent(in) :: i
-  real(kind=8), dimension(n01,n02,n03), intent(in) :: r1,r2
-  !automatic array, to be check is stack poses problem
-  real(kind=8), dimension(:,:,:), allocatable :: re
-  integer :: i1,i2,i3,j,i1_max,i2_max,i3_max,jj,unt
-  real(kind=8) :: max_val,fact
-  character(len=20) :: str
-
-  re=f_malloc([n01,n02,n03],id='re')
-
-      max_val = 0.d0
-      i1_max = 1
-      i2_max = 1
-      i3_max = 1
-      do i3=1,n03
-         do i2=1,n02
-            do i1=1,n01
-               re(i1,i2,i3) = r1(i1,i2,i3) - r2(i1,i2,i3)
-               fact=abs(re(i1,i2,i3))
-               if (max_val < fact) then
-                  max_val = fact
-                  i1_max = i1
-                  i2_max = i2
-                  i3_max = i3
-               end if
-            end do
-         end do
-      end do
-  if (bigdft_mpi%iproc==0) then
-      if (max_val == 0.d0) then
-         call yaml_map('Inf. Norm difference with reference',0.d0)
-      else
-         call yaml_mapping_open('Inf. Norm difference with reference')
-         call yaml_map('Value',max_val,fmt='(1pe22.15)')
-         call yaml_map('Point',[i1_max,i2_max,i3_max],fmt='(i4)')
-         call yaml_map('Some values',[re(n01/2,n02/2,n03/2),re(2,n02/2,n03/2),re(10,n02/2,n03/2)],&
-              fmt='(1pe22.15)')
-         call yaml_mapping_close()
-      end if
+  else
+     Lzd%lintyp = 2
   end if
-  call f_free(re)
 
-end subroutine check_accuracy_3d
 
-!> Check the difference of two 4 dimensional vectors
-subroutine check_accuracy_4d(n01,n02,n03,i,r1,r2)
-  use yaml_output
-  use module_bigdft_arrays
-  use f_utils
-  use module_bigdft_mpi
-  implicit none
-  integer, intent(in) :: n01
-  integer, intent(in) :: n02
-  integer, intent(in) :: n03
-  integer, intent(in) :: i
-  real(kind=8), dimension(3,n01,n02,n03), intent(in) :: r1,r2
-  !automatic array, to be check is stack poses problem
-  real(kind=8), dimension(:,:,:,:), allocatable :: re
-  integer :: i1,i2,i3,j,i1_max,i2_max,i3_max,jj,unt
-  real(kind=8) :: max_val,fact
-  character(len=20) :: str
+!DEBUG
+!!if(iproc==0)then
+!!print *,'###################################################'
+!!print *,'##        General information:                   ##'
+!!print *,'###################################################'
+!!print *,'Lzd%nlr,linear, ndimpotisf :',Lzd%nlr,Lzd%linear,Lzd%ndimpotisf
+!!print *,'###################################################'
+!!print *,'##        Global box information:                ##'
+!!print *,'###################################################'
+!!write(*,'(a24,3i4)')'Global region n1,n2,n3:',Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3
+!!write(*,*)'Global fine grid: nfl',Lzd%Glr%d%nfl1,Lzd%Glr%d%nfl2,Lzd%Glr%d%nfl3
+!!write(*,*)'Global fine grid: nfu',Lzd%Glr%d%nfu1,Lzd%Glr%d%nfu2,Lzd%Glr%d%nfu3
+!!write(*,*)'Global inter. grid: ni',Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,Lzd%Glr%d%n3i
+!!write(*,'(a27,f6.2,f6.2,f6.2)')'Global dimension (1x,y,z):',Lzd%Glr%d%n1*hx,Lzd%Glr%d%n2*hy,Lzd%Glr%d%n3*hz
+!!write(*,'(a17,f12.2)')'Global volume: ',Lzd%Glr%d%n1*hx*Lzd%Glr%d%n2*hy*Lzd%Glr%d%n3*hz
+!!print *,'Global wfd statistics:',Lzd%Glr%wfd%nseg_c,Lzd%Glr%wfd%nseg_f,Lzd%Glr%wfd%nvctr_c,Lzd%Glr%wfd%nvctr_f
+!!print *,'###################################################'
+!!print *,'##        Local boxes information:               ##'
+!!print *,'###################################################'
+!!do i_stat =1, Lzd%nlr
+!!   write(*,*)'=====> Region:',i_stat
+!!   write(*,'(a24,3i4)')'Local region n1,n2,n3:',Lzd%Llr(i_stat)%d%n1,Lzd%Llr(i_stat)%d%n2,Lzd%Llr(i_stat)%d%n3
+!!   write(*,*)'Local fine grid: nfl',Lzd%Llr(i_stat)%d%nfl1,Lzd%Llr(i_stat)%d%nfl2,Lzd%Llr(i_stat)%d%nfl3
+!!   write(*,*)'Local fine grid: nfu',Lzd%Llr(i_stat)%d%nfu1,Lzd%Llr(i_stat)%d%nfu2,Lzd%Llr(i_stat)%d%nfu3
+!!   write(*,*)'Local inter. grid: ni',Lzd%Llr(i_stat)%d%n1i,Lzd%Llr(i_stat)%d%n2i,Lzd%Llr(i_stat)%d%n3i
+!!   write(*,'(a27,f6.2,f6.2,f6.2)')'Local dimension (1x,y,z):',Lzd%Llr(i_stat)%d%n1*hx,Lzd%Llr(i_stat)%d%n2*hy,&
+!!            Lzd%Llr(i_stat)%d%n3*hz
+!!   write(*,'(a17,f12.2)')'Local volume: ',Lzd%Llr(i_stat)%d%n1*hx*Lzd%Llr(i_stat)%d%n2*hy*Lzd%Llr(i_stat)%d%n3*hz
+!!   print *,'Local wfd statistics:',Lzd%Llr(i_stat)%wfd%nseg_c,Lzd%Llr(i_stat)%wfd%nseg_f,Lzd%Llr(i_stat)%wfd%nvctr_c,&
+!!            Lzd%Llr(i_stat)%wfd%nvctr_f
+!!end do
+!!end if
+!!call mpi_finalize(i_stat)
+!!stop
+!END DEBUG
 
-  re=f_malloc([3,n01,n02,n03],id='re')
+end subroutine check_linear_and_create_Lzd
 
-      max_val = 0.d0
-      i1_max = 1
-      i2_max = 1
-      i3_max = 1
-      do i3=1,n03
-         do i2=1,n02
-            do i1=1,n01
-               do j=1,3
-               re(j,i1,i2,i3) = r1(j,i1,i2,i3) - r2(j,i1,i2,i3)
-               fact=abs(re(j,i1,i2,i3))
-               if (max_val < fact) then
-                  max_val = fact
-                  i1_max = i1
-                  i2_max = i2
-                  i3_max = i3
-               end if
-               end do
-            end do
-         end do
-      end do
-  if (bigdft_mpi%iproc==0) then
-      if (max_val == 0.d0) then
-         call yaml_map('Inf. Norm difference with reference',0.d0)
-      else
-         call yaml_mapping_open('Inf. Norm difference with reference')
-         call yaml_map('Value',max_val,fmt='(1pe22.15)')
-         call yaml_map('Point',[i1_max,i2_max,i3_max],fmt='(i4)')
-         call yaml_map('Some values',[re(1,n01/2,n02/2,n03/2),re(1,2,n02/2,n03/2),re(1,10,n02/2,n03/2)],&
-              fmt='(1pe22.15)')
-         call yaml_mapping_close()
-      end if
-  end if
-  call f_free(re)
-
-end subroutine check_accuracy_4d
-
-!> Calculate the inner cavity for a sccs run to avoit discontinuity in epsilon
-!! due to near-zero edens near atoms
-subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
-  use module_bigdft_arrays
-  use Poisson_Solver
-  use module_atoms
-  use ao_inguess, only: atomic_info
-  !use yaml_output
-  use numerics, only : Bohr_Ang
-  use module_bigdft_mpi
-  use f_enums, f_str => toa
-  use yaml_output
-  use module_bigdft_errors
-  use PStypes, only: epsilon_inner_cavity
-  use box
-  use bounds, only: locreg_mesh_origin
-  implicit none
-  type(atoms_data), intent(in) :: atoms
-  real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
-  type(coulomb_operator), intent(inout) :: pkernel
-
-  !local variables
-  integer :: i,n1,n23,i3s
-  real(gp) :: delta
-  !type(atoms_iterator) :: it
-  real(gp), dimension(:), allocatable :: radii
-  real(gp), dimension(:,:,:), allocatable :: eps
-
-  radii=f_malloc(atoms%astruct%nat,id='radii')
-
-  delta=2.0*maxval(pkernel%mesh%hgrids)
-  do i=1,atoms%astruct%nat
-   radii(i) = 0.5d0/Bohr_Ang
-  end do
-  call epsilon_inner_cavity(atoms%astruct%nat,rxyz,radii,delta,&
-      locreg_mesh_origin(pkernel%mesh),pkernel%mesh,pkernel%grid,pkernel%diel)
-
-  call f_free(radii)
-end subroutine epsinnersccs_cavity
-
-!> Calculate the important objects related to the physical properties of the system
-subroutine system_properties(iproc,nproc,in,atoms,orbs)!,radii_cf)
+!> Initialize the orbitals date for the linear version.
+subroutine init_orbitals_data_for_linear(iproc, nproc, nspinor, input, astruct, rxyz, lorbs, &
+           norb_par_ref, norbu_par_ref, norbd_par_ref)
   use module_types
   use module_interfaces, only: orbitals_descriptors
   use public_enums
-  use at_domain, only: domain_geocode
-  use module_bigdft_errors
+  use locregs_init, only: assign_to_atoms_and_locregs
+  use module_bigdft_arrays
+  use module_bigdft_profiling
   implicit none
-  integer, intent(in) :: iproc,nproc
-  type(input_variables), intent(in) :: in
-  type(atoms_data), intent(in) :: atoms
-  type(orbitals_data), intent(inout) :: orbs
-!  real(gp), dimension(atoms%astruct%ntypes,3), intent(out) :: radii_cf
-  !local variables
-  !n(c) character(len=*), parameter :: subname='system_properties'
-  integer :: nspinor
 
-!  radii_cf = atoms%radii_cf
- !!$  call read_radii_variables(atoms, radii_cf, in%crmult, in%frmult, in%projrad)
- !!$  call read_atomic_variables(atoms, trim(in%file_igpop),in%nspin)
-  if (iproc == 0) call print_atomic_variables(atoms, max(in%hx,in%hy,in%hz), in%ixc, in%dispersion)
-  if(in%nspin==4) then
-     nspinor=4
+  ! Calling arguments
+  integer, intent(in) :: iproc, nproc, nspinor
+  type(input_variables), intent(in) :: input
+  type(atomic_structure), intent(in) :: astruct
+  real(kind=8),dimension(3,astruct%nat), intent(in) :: rxyz
+  type(orbitals_data), intent(out) :: lorbs
+  integer,dimension(0:nproc-1),intent(in),optional :: norb_par_ref, norbu_par_ref, norbd_par_ref
+
+  ! Local variables
+  integer :: norb, norbu, norbd, ityp, iat, ilr, iorb, nlr, iiat, ispin
+  integer, dimension(:), allocatable :: norbsPerLocreg, norbsPerAtom
+  real(kind=8),dimension(:,:), allocatable :: locregCenter
+  character(len=*), parameter :: subname='init_orbitals_data_for_linear'
+  logical :: with_optional
+  logical,dimension(3) :: optional_present
+
+  call timing(iproc,'init_orbs_lin ','ON')
+
+  call f_routine(id='init_orbitals_data_for_linear')
+
+  ! Check the arguments
+  optional_present(1) = present(norb_par_ref)
+  optional_present(2) = present(norbu_par_ref)
+  optional_present(3) = present(norbd_par_ref)
+  if (any(optional_present)) then
+      if (all(optional_present)) then
+          with_optional = .true.
+      else
+          stop 'init_orbitals_data_for_linear: not all optional arguments present'
+      end if
   else
-     nspinor=1
+          with_optional = .false.
   end if
-  call orbitals_descriptors(iproc, nproc,in%gen_norb,in%gen_norbu,in%gen_norbd,in%nspin,nspinor,&
-       in%gen_nkpt,in%gen_kpt,in%gen_wkpt,orbs,LINEAR_PARTITION_NONE)
-  orbs%occup(1:orbs%norb*orbs%nkpts) = in%gen_occup
-  if (iproc==0) call print_orbitals(orbs, domain_geocode(atoms%astruct%dom))
-
-  !Check if orbitals and electrons
-  if (orbs%norb*orbs%nkpts == 0) &
-     & call f_err_throw('No electrons in the system. Check your input variables or atomic positions', &
-     & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
-
-END SUBROUTINE system_properties
 
 
-!> Check for the need of a core density and fill the rhocore array which
-!! should be passed at the rhocore pointer
-subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
-  use module_precisions
+  call nullify_orbitals_data(lorbs)
+
+
+  ! Count the number of basis functions.
+  norbsPerAtom = f_malloc(astruct%nat*input%nspin,id='norbsPerAtom')
+  norbu=0
+  nlr=0
+  iiat=0
+  do ispin=1,input%nspin
+      do iat=1,astruct%nat
+          iiat=iiat+1
+          ityp=astruct%iatype(iat)
+          norbsPerAtom(iiat)=input%lin%norbsPerType(ityp)
+          if (ispin==1) then
+              norbu=norbu+input%lin%norbsPerType(ityp)
+          end if
+          !nlr=nlr+input%lin%norbsPerType(ityp)
+      end do
+  end do
+
+  ! For spin polarized systems, use twice the number of basis functions (i.e. norbd=norbu)
+  if (input%nspin==1) then
+      norbd=0
+  else
+      norbd=norbu
+  end if
+  norb=norbu+norbd
+
+  nlr=norb
+
+
+  ! Distribute the basis functions among the processors.
+  if (with_optional) then
+      call orbitals_descriptors(iproc, nproc, norb, norbu, norbd, input%nspin, nspinor,&
+           input%gen_nkpt, input%gen_kpt, input%gen_wkpt, lorbs,LINEAR_PARTITION_OPTIMAL,&
+           norb_par_ref, norbu_par_ref, norbd_par_ref)
+  else
+      call orbitals_descriptors(iproc, nproc, norb, norbu, norbd, input%nspin, nspinor,&
+           input%gen_nkpt, input%gen_kpt, input%gen_wkpt, lorbs,LINEAR_PARTITION_SIMPLE) !simple repartition
+   end if
+
+  !!locregCenter = f_malloc((/ 3, nlr /),id='locregCenter')
+
+  !!
+  !!! this loop does not take into account the additional TMBs required for spin polarized systems
+  !!ilr=0
+  !!do iat=1,astruct%nat
+  !!    ityp=astruct%iatype(iat)
+  !!    do iorb=1,input%lin%norbsPerType(ityp)
+  !!        ilr=ilr+1
+  !!        locregCenter(:,ilr)=rxyz(:,iat)
+  !!        ! DEBUGLR write(10,*) iorb,locregCenter(:,ilr)
+  !!    end do
+  !!end do
+
+  !!! Correction for spin polarized systems. For non polarized systems, norbu=norb and the loop does nothing.
+  !!do iorb=lorbs%norbu+1,lorbs%norb
+  !!    locregCenter(:,iorb)=locregCenter(:,iorb-lorbs%norbu)
+  !!end do
+
+ 
+  !!norbsPerLocreg = f_malloc(nlr,id='norbsPerLocreg')
+  !!norbsPerLocreg=1 !should be norbsPerLocreg
+    
+  !!call f_free_ptr(lorbs%inWhichLocreg)
+  !!call assignToLocreg2(iproc, nproc, lorbs%norb, lorbs%norbu, lorbs%norb_par, astruct%nat, nlr, &
+  !!     input%nspin, norbsPerLocreg, lorbs%spinsgn, locregCenter, lorbs%inwhichlocreg)
+
+  !!call f_free_ptr(lorbs%onwhichatom)
+  !!call assignToLocreg2(iproc, nproc, lorbs%norb, lorbs%norbu, lorbs%norb_par, astruct%nat, astruct%nat, &
+  !!     input%nspin, norbsPerAtom, lorbs%spinsgn, rxyz, lorbs%onwhichatom)
+
+  !!if (iproc==0) write(*,*) 'OLD: iwl',lorbs%inwhichlocreg
+  !!if (iproc==0) write(*,*) 'OLD: owa',lorbs%onwhichatom
+
+  call f_free_ptr(lorbs%inWhichLocreg)
+  call f_free_ptr(lorbs%onwhichatom)
+  call assign_to_atoms_and_locregs(iproc, nproc, lorbs%norb, astruct%nat, input%nspin, norbsPerAtom, rxyz, &
+       lorbs%onwhichatom, lorbs%inwhichlocreg)
+  !!if (iproc==0) write(*,*) 'NEW: iwl',lorbs%inwhichlocreg
+  !!if (iproc==0) write(*,*) 'NEW: owa',lorbs%onwhichatom
+
+
+  lorbs%eval = f_malloc_ptr(lorbs%norb,id='lorbs%eval')
+  lorbs%eval=-.5d0
+
+  !!call f_free(norbsPerLocreg)
+  !!call f_free(locregCenter)
+  call f_free(norbsPerAtom)
+
+  call f_release_routine()
+
+  call timing(iproc,'init_orbs_lin ','OF')
+
+end subroutine init_orbitals_data_for_linear
+
+! initializes locrad and locregcenter
+subroutine lzd_init_llr(iproc, nproc, input, astruct, rxyz, orbs, lzd)
   use module_types
-  use module_dpbox, only: denspot_distribution
-  use public_enums, only: PSPCODE_PAW
-  use m_pawrad,  only : pawrad_type, pawrad_init, pawrad_free
-  use yaml_output
+  use locregs, only: locreg_null
   use module_bigdft_mpi
   use module_bigdft_arrays
-  use f_precisions, only: UNINITIALIZED
-  use numerics, only: pi_param => pi
+  use module_bigdft_profiling
   implicit none
-  type(atoms_data), intent(in) :: at
-  type(denspot_distribution), intent(in) :: dpbox
-  real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-  real(wp), dimension(:,:,:,:), pointer :: rhocore
-  !local variables
-  character(len=*), parameter :: subname='calculate_rhocore'
-  integer :: ityp,iat,j3,i1,i2,ncmax,i !,ierr,ind
-  real(wp) :: tt
-  real(gp) :: rx,ry,rz,rloc,cutoff,chgat
-  real(gp), dimension(:), allocatable :: chg_at
-  logical :: donlcc
-  type(pawrad_type)::core_mesh
-  !allocatable arrays
-  integer,allocatable :: ifftsph(:)
-  real(gp),allocatable:: rr(:), raux(:), rcart(:,:)
 
-  !check for the need of a nonlinear core correction
-  donlcc=.false.
-  chk_nlcc: do ityp=1,at%astruct%ntypes
-     if (at%nlcc_ngv(ityp) /= UNINITIALIZED(1) .or. &
-          & at%nlcc_ngc(ityp) /= UNINITIALIZED(1) .or. &
-          & at%npspcode(ityp) == PSPCODE_PAW) then
-        donlcc = .true.
-        exit
-     end if
-  end do chk_nlcc
+  ! Calling arguments
+  integer, intent(in) :: iproc, nproc
+  type(input_variables), intent(in) :: input
+  type(atomic_structure), intent(in) :: astruct
+  real(kind=8),dimension(3,astruct%nat), intent(in) :: rxyz
+  type(orbitals_data), intent(in) :: orbs
+  type(local_zone_descriptors), intent(inout) :: lzd
 
-  if (.not. donlcc) then
-     !No NLCC needed, nullify the pointer
-     nullify(rhocore)
-     return
-  end if
+  ! Local variables
+  integer :: iat, ityp, ilr, istat, iorb, iilr
+  real(kind=8),dimension(:,:), allocatable :: locregCenter
+  character(len=*), parameter :: subname='lzd_init_llr'
+  real(8):: t1, t2
 
-  !allocate pointer rhocore
-     chg_at=f_malloc0(at%astruct%ntypes,id='chg_at')
-  rhocore = f_malloc0_ptr((/ dpbox%mesh%ndims(1) , dpbox%mesh%ndims(2) ,max(dpbox%n3d,1) , 10 /), id = 'rhocore')
-  !perform the loop on any of the atoms which have this feature
-  do ityp = 1, at%astruct%ntypes
-     if (at%npspcode(ityp) == PSPCODE_PAW) then
-        !  Create mesh_core object
-        !  since core_mesh_size can be bigger than pawrad%mesh_size,
-        call pawrad_init(core_mesh, mesh_size = at%pawtab(ityp)%core_mesh_size, &
-             & mesh_type = at%pawrad(ityp)%mesh_type, &
-             & rstep = at%pawrad(ityp)%rstep, &
-             & lstep = at%pawrad(ityp)%lstep)
+  call timing(iproc,'init_locregs  ','ON')
 
-        !  Set radius size:
-        do i = 1, size(at%pawtab(ityp)%tcoredens, 1) - 1
-           if (core_mesh%rad(i) > at%pawtab(ityp)%rpaw .and. &
-                & at%pawtab(ityp)%tcoredens(i, 1) < 1e-10) exit
-        end do
-        rloc = core_mesh%rad(i)
-        cutoff = rloc * 1.1d0
+  call f_routine(id='lzd_init_llr')
 
-        !  allocate arrays
-        if (dpbox%n3p > 0) then
-           ! ncmax=1+int(1.1_dp*nfft*four_pi/(three*ucvol)*rshp**3)
-           ! ncmax=1+int(1.1d0*((rshp/dpbox%hgrids(1))*(rshp/dpbox%hgrids(2))*pi_param))
-           ! Calculation is done per z plane.
-           ncmax = 1 + int(4._gp * pi_param * rloc ** 2 / dpbox%mesh%hgrids(1) / dpbox%mesh%hgrids(2))
-        else
-           ncmax = 1
-        end if
-        ifftsph = f_malloc(ncmax, id = "ifftsph_tmp")
-        rr = f_malloc(ncmax, id = "rr")
-        raux = f_malloc(ncmax, id = "raux")
-        rcart = f_malloc((/ 3, ncmax /), id = "rcart")
-     else
-        rloc = at%psppar(0,0,ityp)
-        cutoff = 10.d0 * rloc
-     end if
+  t1=mpi_wtime()
 
-     do iat = 1, at%astruct%nat
-        if (at%astruct%iatype(iat) /= ityp) cycle
+  nullify(lzd%llr)
 
-        rx=rxyz(1,iat)
-        ry=rxyz(2,iat)
-        rz=rxyz(3,iat)
+  lzd%nlr=orbs%norbu
 
-        if (at%npspcode(ityp) == PSPCODE_PAW) then
-           call mkcore_paw_iat(bigdft_mpi%iproc,at,ityp,rx,ry,rz,cutoff,&
-                & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
-                & dpbox%mesh%ndims(1), dpbox%mesh%ndims(2),dpbox%mesh%ndims(3), &
-                & dpbox%i3s,dpbox%n3d,core_mesh, rhocore, ncmax, ifftsph, &
-                & rr, rcart, raux)
-        else
-           call calc_rhocore_iat(dpbox,bigdft_mpi%iproc,at,ityp,rx,ry,rz,cutoff,&
-                & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
-                & dpbox%mesh%ndims(1), dpbox%mesh%ndims(2),dpbox%mesh%ndims(3), &
-                & dpbox%i3s,dpbox%n3d,chgat,rhocore)
-           chg_at(ityp)=chg_at(ityp)+chgat
-        end if
-     end do
-     !  Deallocate
-     if (at%npspcode(ityp) == PSPCODE_PAW) then
-        call pawrad_free(core_mesh)
-        call f_free(ifftsph)
-        call f_free(rr)
-        call f_free(raux)
-        call f_free(rcart)
-     end if
+  locregCenter = f_malloc((/ 3, orbs%norbu /),id='locregCenter')
+
+  ilr=0
+  do iat=1,astruct%nat
+      ityp=astruct%iatype(iat)
+      do iorb=1,input%lin%norbsPerType(ityp)
+          ilr=ilr+1
+          locregCenter(:,ilr)=rxyz(:,iat)
+      end do
   end do
 
-  !calculate total core charge in the grid
-  !In general this should be really bad
+  ! Allocate the array of localisation regions
+  allocate(lzd%Llr(lzd%nlr),stat=istat)
+  do ilr=1,lzd%nlr
+     lzd%llr(ilr)=locreg_null()
+  end do
+  do ilr=1,lzd%nlr
+      iilr=mod(ilr-1,orbs%norbu)+1 !correct value for a spin polarized system
+      !!write(*,*) 'ilr, iilr', ilr, iilr
+      lzd%llr(ilr)%locrad=input%lin%locrad(iilr)
+      lzd%llr(ilr)%locrad_kernel=input%lin%locrad_kernel(iilr)
+      lzd%llr(ilr)%locrad_mult=input%lin%locrad_mult(iilr)
+      lzd%llr(ilr)%locregCenter=locregCenter(:,iilr)
+      !!if (iproc==0) then
+      !!    write(*,'(a,i3,3x,es10.3,3x,es10.3,3x,es10.3,3x,3es10.3)') 'ilr, locrad, locrad_kernel, locrad_mult, locregCenter', &
+      !!    ilr, lzd%llr(ilr)%locrad, lzd%llr(ilr)%locrad_kernel, &
+      !!    lzd%llr(ilr)%locrad_mult, lzd%llr(ilr)%locregCenter
+      !!end if
+  end do
 
-!!$     do j3=1,n3d
-!!$        tt=0.0_wp
-!!$        do i2=1,d%n2i
-!!$           do i1=1,d%n1i
-!!$              !ind=i1+(i2-1)*d%n1i+(j3+i3xcsh-1)*d%n1i*d%n2i
-!!$              tt=tt+rhocore(i1,i2,j3,1)
-!!$           enddo
-!!$        enddo
-!!$        write(17+iproc,*)j3+i3s-1,tt
-!!$     enddo
-!!$call MPI_BARRIER(bigdft_mpi%mpi_comm,ierr)
-!!$stop
-  tt=0.0_wp
-  do j3=1,dpbox%n3p
-     do i2=1,dpbox%mesh%ndims(2)
-        do i1=1,dpbox%mesh%ndims(1)
-           !ind=i1+(i2-1)*d%n1i+(j3+i3xcsh-1)*d%n1i*d%n2i
-           tt=tt+rhocore(i1,i2,j3+dpbox%i3xcsh,1)
-        enddo
-     enddo
-  enddo
+  call f_free(locregCenter)
 
-  if (bigdft_mpi%nproc > 1) call fmpi_allreduce(tt,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-  tt=tt*dpbox%mesh%volume_element
-  if (bigdft_mpi%iproc == 0) then
-     call yaml_mapping_open('Analytic core charges for atom species')
-     do ityp=1,at%astruct%ntypes
-        if (chg_at(ityp) /= 0.0_gp) &
-             call yaml_map(trim(at%astruct%atomnames(ityp)),chg_at(ityp),fmt='(f15.7)')
-     end do
-     call yaml_mapping_close()
-     call yaml_map('Total core charge',sum(chg_at),fmt='(f15.7)')
-     call yaml_map('Total core charge on the grid', tt,fmt='(f15.7)', advance = "no")
-     call yaml_comment('To be compared with analytic one')
-  end if
-  call f_free(chg_at)
+  t2=mpi_wtime()
+  !if(iproc==0) write(*,*) 'in lzd_init_llr: time',t2-t1
 
-END SUBROUTINE calculate_rhocore
+  call f_release_routine()
 
+  call timing(iproc,'init_locregs  ','OF')
 
-!> Calculate the number of electrons and check the polarisation (mpol)
-subroutine read_n_orbitals(iproc, qelec_up, qelec_down, norbe, &
-     & atoms, qcharge, nspin, mpol, norbsempty)
-  use module_atoms, only: atoms_data
-  use ao_inguess, only: charge_and_spol
+end subroutine lzd_init_llr
+
+!> Initializes onwhichatom, inwhichlocreg, locrad and locregcenter from file
+subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,Lzd,iformat,&
+     dir_output,filename,ref_frags,orblist)
   use module_precisions
-  use module_bigdft_errors
+  use module_types
+  use module_precisions
   use module_bigdft_output
-  use module_bigdft_profiling
-  !use ao_inguess, only : count_atomic_shells
+  use module_fragments
+  use locregs, only: locreg_null
+  use io
+  use public_enums
+  use module_bigdft_arrays
+  use module_bigdft_mpi
   implicit none
-  !Arguments
-  type(atoms_data), intent(in) :: atoms
-  integer, intent(out) :: norbe
-  real(gp), intent(out) :: qelec_up, qelec_down
-  real(gp), intent(in) :: qcharge
-  integer, intent(in) :: nspin, mpol, norbsempty, iproc
+  integer, intent(in) :: iproc, nproc, iformat
+  type(fragmentInputParameters),intent(in) :: input_frag
+  type(atomic_structure), intent(in) :: astruct
+  real(gp), dimension(3,astruct%nat), intent(in) :: rxyz
+  type(orbitals_data), intent(inout) :: orbs  !< orbs related to the basis functions, inwhichlocreg and onwhichatom generated in this routine
+  type(local_zone_descriptors), intent(inout) :: Lzd !< must already contain Glr and hgrids
+  type(system_fragment), dimension(input_frag%nfrag_ref), intent(inout) :: ref_frags
+  character(len=*), intent(in) :: filename, dir_output
+  integer, dimension(orbs%norb), optional :: orblist
+
   !Local variables
-  logical :: int_charge
-  integer :: nel, nel_up,nel_dwn,nchg,iat, ityp, ispinsum, ichgsum, ichg, ispol,iabspol!, nspinor
-  real(gp) :: qelec
+  character(len=*), parameter :: subname='initialize_linear_from_file'
+  character(len =256) :: error
+  logical :: lstat
+  integer :: ilr, iorb_old, iorb, ispinor, iorb_out, iforb, isforb, isfat, iiorb, iorbp, ifrag, ifrag_ref, forb
+  integer, dimension(2,3) :: nb_old
+  integer :: confPotOrder, iat,unitwf
+  real(gp), dimension(3) :: hgrids_old
+  real(kind=8) :: eval, confPotprefac
+  real(gp), dimension(orbs%norb):: locrad
+  real(gp), dimension(3) :: locregCenter
+  real(kind=8), dimension(:), allocatable :: lrad
+  real(gp), dimension(:,:), allocatable :: cxyz
+  character(len=256) :: full_filename
+  type(orbitals_data) :: fake_orbs
 
-  call f_routine(id='read_n_orbitals')
 
-  !calculate number of electrons and orbitals
-  ! Number of electrons and number of semicore atoms
-  qelec=0
-  do iat=1,atoms%astruct%nat
-     ityp=atoms%astruct%iatype(iat)
-     qelec=qelec+real(atoms%nelpsp(ityp),gp)
-  enddo
-  qelec=qelec-qcharge
-  !roundoff of the charge
-  nel=nint(qelec)
-  if (qelec - real(nel,gp) > 1.e-12_gp) nel=nel+1
-  nchg=nint(-qcharge)
-  if (-qcharge - real(nchg,gp) > 1.e-12_gp) nchg=nchg+1
-  nchg=-nchg
-
-  int_charge = real(nint(qelec),gp) == qelec
-
-  if(qelec < 0.0_gp ) then
-    call f_err_throw('Number of electrons is negative:' // trim(yaml_toa(qelec)) // &
-      & '. FIX: decrease value of qcharge.', err_id=BIGDFT_INPUT_VARIABLES_ERROR)
+  unitwf=99
+  ! to be fixed
+  if (present(orblist)) then
+     stop 'orblist no longer functional in initialize_linear_from_file due to addition of fragment calculation'
   end if
 
-  ! Determine the number of orbitals versus nspin
-  if (nspin==1) then
-     qelec_up=qelec
-     qelec_down=0.0_gp
+  ! NOTES:
+  ! The orbs%norb family must be all constructed before this routine
+  ! This can be done from the input.lin since the number of basis functions should be fixed.
+  ! Fragment structure must also be fully initialized, even if this is not a fragment calculation
 
-  else if(nspin==4) then
-     qelec_up=qelec
-     qelec_down=0.0_gp
+  call f_zero(locrad)
+  call f_zero(orbs%norb,orbs%onwhichatom(1))
 
-  else if(nspin==2) then
-!TD!    if (mod(nel+mpol,2) /=0 .and. int_charge) &
-!TD!       r&  call f_err_throw('Spin-Polarized calculation (nspin=' // trim(yaml_toa(nspin)) // &
-!TD!           & '). The mpol polarization should have the same parity of the (rounded) number of electrons. ' // &
-!TD!           & '(mpol='+trim(yaml_toa(mpol)) // 'and qelec='+qelec+')', &
-!TD!           & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
+  if (iformat == WF_FORMAT_ETSF) then
+     stop 'Linear scaling with ETSF writing not implemented yet'
+  else if (iformat == WF_FORMAT_BINARY .or. iformat == WF_FORMAT_PLAIN) then
+     ! loop over fragments in current system (will still be treated as one fragment in calculation, just separate for restart)
+     isforb=0
+     isfat=0
+     do ifrag=1,input_frag%nfrag
+        ! find reference fragment this corresponds to
+        ifrag_ref=input_frag%frag_index(ifrag)
+        ! loop over orbitals of this fragment
 
-     if (abs(mpol) > nel) call f_err_throw('Spin-Polarized calculation (nspin=' // trim(yaml_toa(nspin)) // &
-            & '). The mpol polarization should be less than the number of electrons' // &
-            & '(mpol='+trim(yaml_toa(mpol)) // 'and nel='//trim(yaml_toa(nel))//')', &
-            & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
-
-     !Put the charge according to the polarization.
-!TD!    !non-integer part always goes to the upper spin shell
-!TD!    nelec_up=min((nelec+mpol)/2,nelec) !this is the integer part (rounded)
-!TD!    nel_up=min((nel+mpol)/2,nel)
-!TD!    nel_dwn=nel-nel_up
-!TD!    qelec_down=real(nel_dwn,gp)
-!TD!    !then the elec_up part is redefined with the actual charge
-!TD!    qelec_up=qelec-qelec_down
-
-     qelec_up=(qelec+real(mpol,gp))/2.0
-     qelec_down=qelec-qelec_up
-
-     !test if the spin is compatible with the input guess polarizations
-     ispinsum=0
-     ichgsum=0
-     iabspol=0
-     do iat=1,atoms%astruct%nat
-        call charge_and_spol(atoms%astruct%input_polarization(iat),ichg,ispol)
-        ispinsum=ispinsum+ispol
-        ichgsum=ichgsum+ichg
-        iabspol=iabspol+abs(ispol)
-     end do
-
-!TD!    if (ispinsum /= nel_up-nel_dwn .and. int_charge) then
-!TD!       call f_err_throw('Total polarization for the input guess (found' // &
-!TD!            trim(yaml_toa(ispinsum)) // &
-!TD!            ') must be equal to rounded nel_up-nel_dwn ' // &
-!TD!            '(nelec=' // trim(yaml_toa(qelec)) // ', mpol=' // trim(yaml_toa(mpol)) // &
-!TD!            ', nel_up-nel_dwn=' // trim((yaml_toa(nel_up-nel_dwn))) // &
-!TD!            ', nel_up=' // trim((yaml_toa(nel_up))) // &
-!TD!            ', nel_dwn=' // trim((yaml_toa(nel_dwn))) // &
-!TD!            '). By default, each atom has an input guess polarization (IGSpin) equal to 0. ' // &
-!TD!            'Use the keyword "IGSpin" or add a spin component for the input guess per atom.', &
-!TD!            err_name='BIGDFT_INPUT_VARIABLES_ERROR')
-!TD!    end if
-!TD!
-!TD!    if (ichgsum /= nchg .and. ichgsum /= 0) then
-!TD!       call f_err_throw('Total input charge (found ' // trim(yaml_toa(ichgsum)) // &
-!TD!            & ') cannot be different than rounded charge. With charge =' // trim(yaml_toa(qcharge)) // &
-!TD!            & ' and input charge=' // trim(yaml_toa(ichgsum)), &
-!TD!            & err_name='BIGDFT_INPUT_VARIABLES_ERROR')
-!TD!    end if
-
-     !now warn if there is no input guess spin polarisation
-!!$     ispinsum=0
-!!$     do iat=1,atoms%astruct%nat
-!!$        call charge_and_spol(atoms%astruct%input_polarization(iat),ichg,ispol)
-!!$        ispinsum=ispinsum+abs(ispol)
-!!$     end do
-!!$     if (ispinsum == 0) then
-!TD!    if (iabspol == 0 .and. iproc==0 .and. norbsempty == 0) &
-!TD!         call yaml_warning('Found no input polarisation, add it for a correct input guess')
-
-  else
-     call f_err_throw('The value of nspin ('//trim(yaml_toa(nspin))//' is not correct', &
-     err_id=BIGDFT_RUNTIME_ERROR)
-  end if
-
-  norbe = 0
-  do iat=1,atoms%astruct%nat
-     norbe=norbe+atoms%aoig(iat)%nao
-  end do
-  if (norbe == 0) norbe = nel !elec_up + nelec_down ! electron gas case
-
-  call f_release_routine()
-
-end subroutine read_n_orbitals
-
-
-!> Find the correct position of the nlcc parameters
-subroutine nlcc_start_position(ityp,atoms,ngv,ngc,islcc)
-  use f_precisions, only: UNINITIALIZED
-  use module_types
-  implicit none
-  integer, intent(in) :: ityp
-  type(atoms_data), intent(in) :: atoms
-  integer, intent(out) :: ngv,ngc,islcc
-  !local variables
-  integer :: ilcc,jtyp
-
-  ilcc=0
-  do jtyp=1,ityp-1
-     ngv=atoms%nlcc_ngv(jtyp)
-     if (ngv /= UNINITIALIZED(ngv)) ilcc=ilcc+(ngv*(ngv+1)/2)
-     ngc=atoms%nlcc_ngc(jtyp)
-     if (ngc /= UNINITIALIZED(ngc)) ilcc=ilcc+(ngc*(ngc+1))/2
-  end do
-  islcc=ilcc
-
-  ngv=atoms%nlcc_ngv(ityp)
-  if (ngv==UNINITIALIZED(1)) ngv=0
-  ngc=atoms%nlcc_ngc(ityp)
-  if (ngc==UNINITIALIZED(1)) ngc=0
-END SUBROUTINE nlcc_start_position
-
-
-!!!!> Define the descriptors of the orbitals from a given norb
-!!!!! It uses the cubic strategy for partitioning the orbitals
-!!!subroutine orbitals_descriptors_forLinear(iproc,nproc,norb,norbu,norbd,nspin,nspinor,nkpt,kpt,wkpt,orbs)
-!!!  use module_base
-!!!  use module_types
-!!!  implicit none
-!!!  integer, intent(in) :: iproc,nproc,norb,norbu,norbd,nkpt,nspin
-!!!  integer, intent(in) :: nspinor
-!!!  type(orbitals_data), intent(out) :: orbs
-!!!  real(gp), dimension(nkpt), intent(in) :: wkpt
-!!!  real(gp), dimension(3,nkpt), intent(in) :: kpt
-!!!  !local variables
-!!!  character(len=*), parameter :: subname='orbitals_descriptors'
-!!!  integer :: iorb,jproc,norb_tot,ikpt,i_stat,jorb,ierr,i_all,iiorb
-!!!  integer :: mpiflag
-!!!  logical, dimension(:), allocatable :: GPU_for_orbs
-!!!  integer, dimension(:,:), allocatable :: norb_par !(with k-pts)
-!!!
-!!!
-!!!  allocate(orbs%norb_par(0:nproc-1,0:nkpt),stat=i_stat)
-!!!  call memocc(i_stat,orbs%norb_par,'orbs%norb_par',subname)
-!!!
-!!!  !assign the value of the k-points
-!!!  orbs%nkpts=nkpt
-!!!  !allocate vectors related to k-points
-!!!  allocate(orbs%kpts(3,orbs%nkpts),stat=i_stat)
-!!!  call memocc(i_stat,orbs%kpts,'orbs%kpts',subname)
-!!!  allocate(orbs%kwgts(orbs%nkpts),stat=i_stat)
-!!!  call memocc(i_stat,orbs%kwgts,'orbs%kwgts',subname)
-!!!  orbs%kpts(:,1:nkpt) = kpt(:,:)
-!!!  orbs%kwgts(1:nkpt) = wkpt(:)
-!!!
-!!!  ! Change the wavefunctions to complex if k-points are used (except gamma).
-!!!  orbs%nspinor=nspinor
-!!!  if (nspinor == 1) then
-!!!     if (maxval(abs(orbs%kpts)) > 0._gp) orbs%nspinor=2
-!!!     !nspinor=2 !fake, used for testing with gamma
-!!!  end if
-!!!  orbs%nspin = nspin
-!!!
-!!!  !initialise the array
-!!!  do jproc=0,nproc-1
-!!!     orbs%norb_par(jproc,0)=0 !size 0 nproc-1
-!!!  end do
-!!!
-!!!  !create an array which indicate which processor has a GPU associated
-!!!  !from the viewpoint of the BLAS routines (deprecated, not used anymore)
-!!!  if (.not. GPUshare) then
-!!!     allocate(GPU_for_orbs(0:nproc-1),stat=i_stat)
-!!!     call memocc(i_stat,GPU_for_orbs,'GPU_for_orbs',subname)
-!!!
-!!!     if (nproc > 1) then
-!!!        call MPI_ALLGATHER(GPUconv,1,MPI_LOGICAL,GPU_for_orbs(0),1,MPI_LOGICAL,&
-!!!             bigdft_mpi%mpi_comm,ierr)
-!!!     else
-!!!        GPU_for_orbs(0)=GPUconv
-!!!     end if
-!!!
-!!!     i_all=-product(shape(GPU_for_orbs))*kind(GPU_for_orbs)
-!!!     deallocate(GPU_for_orbs,stat=i_stat)
-!!!     call memocc(i_stat,i_all,'GPU_for_orbs',subname)
-!!!  end if
-!!!
-!!!  allocate(norb_par(0:nproc-1,orbs%nkpts),stat=i_stat)
-!!!  call memocc(i_stat,norb_par,'norb_par',subname)
-!!!
-!!!  !old system for calculating k-point repartition
-!!!!!$  call parallel_repartition_with_kpoints(nproc,orbs%nkpts,norb,orbs%norb_par)
-!!!!!$
-!!!!!$  !check the distribution
-!!!!!$  norb_tot=0
-!!!!!$  do jproc=0,iproc-1
-!!!!!$     norb_tot=norb_tot+orbs%norb_par(jproc)
-!!!!!$  end do
-!!!!!$  !reference orbital for process
-!!!!!$  orbs%isorb=norb_tot
-!!!!!$  do jproc=iproc,nproc-1
-!!!!!$     norb_tot=norb_tot+orbs%norb_par(jproc)
-!!!!!$  end do
-!!!!!$
-!!!!!$  if(norb_tot /= norb*orbs%nkpts) then
-!!!!!$     write(*,*)'ERROR: partition of orbitals incorrect, report bug.'
-!!!!!$     write(*,*)orbs%norb_par(:),norb*orbs%nkpts
-!!!!!$     stop
-!!!!!$  end if
-!!!!!$
-!!!!!$  !calculate the k-points related quantities
-!!!!!$  allocate(mykpts(orbs%nkpts),stat=i_stat)
-!!!!!$  call memocc(i_stat,mykpts,'mykpts',subname)
-!!!!!$
-!!!!!$  call parallel_repartition_per_kpoints(iproc,nproc,orbs%nkpts,norb,orbs%norb_par,&
-!!!!!$       orbs%nkptsp,mykpts,norb_par)
-!!!!!$  if (orbs%norb_par(iproc) >0) then
-!!!!!$     orbs%iskpts=mykpts(1)-1
-!!!!!$  else
-!!!!!$     orbs%iskpts=0
-!!!!!$  end if
-!!!!!$  i_all=-product(shape(mykpts))*kind(mykpts)
-!!!!!$  deallocate(mykpts,stat=i_stat)
-!!!!!$  call memocc(i_stat,i_all,'mykpts',subname)
-!!!
-!!!  !new system for k-point repartition
-!!!  call kpts_to_procs_via_obj(nproc,orbs%nkpts,norb,norb_par)
-!!!  !assign the values for norb_par and check the distribution
-!!!  norb_tot=0
-!!!  do jproc=0,nproc-1
-!!!     if (jproc==iproc) orbs%isorb=norb_tot
-!!!     do ikpt=1,orbs%nkpts
-!!!        orbs%norb_par(jproc,0)=orbs%norb_par(jproc,0)+norb_par(jproc,ikpt)
-!!!     end do
-!!!     norb_tot=norb_tot+orbs%norb_par(jproc,0)
-!!!  end do
-!!!
-!!!  if(norb_tot /= norb*orbs%nkpts) then
-!!!     write(*,*)'ERROR: partition of orbitals incorrect, report bug.'
-!!!     write(*,*)orbs%norb_par(:,0),norb*orbs%nkpts
-!!!     stop
-!!!  end if
-!!!
-!!!
-!!!  !allocate(orbs%ikptsp(orbs%nkptsp+ndebug),stat=i_stat)
-!!!  !call memocc(i_stat,orbs%ikptsp,'orbs%ikptsp',subname)
-!!!  !orbs%ikptsp(1:orbs%nkptsp)=mykpts(1:orbs%nkptsp)
-!!!
-!!!  !this array will be reconstructed in the orbitals_communicators routine
-!!!  i_all=-product(shape(norb_par))*kind(norb_par)
-!!!  deallocate(norb_par,stat=i_stat)
-!!!  call memocc(i_stat,i_all,'norb_par',subname)
-!!!
-!!!  !assign the values of the orbitals data
-!!!  orbs%norb=norb
-!!!  orbs%norbp=orbs%norb_par(iproc,0)
-!!!  orbs%norbu=norbu
-!!!  orbs%norbd=norbd
-!!!
-!!!  ! Modify these values
-!!!  call repartitionOrbitals2(iproc, nproc, orbs%norb, orbs%norb_par, orbs%norbp, orbs%isorb)
-!!!
-!!!
-!!!  allocate(orbs%iokpt(orbs%norbp+ndebug),stat=i_stat)
-!!!  call memocc(i_stat,orbs%iokpt,'orbs%iokpt',subname)
-!!!
-!!!  !assign the k-point to the given orbital, counting one orbital after each other
-!!!  jorb=0
-!!!  do ikpt=1,orbs%nkpts
-!!!     do iorb=1,orbs%norb
-!!!        jorb=jorb+1 !this runs over norb*nkpts values
-!!!        if (jorb > orbs%isorb .and. jorb <= orbs%isorb+orbs%norbp) then
-!!!           orbs%iokpt(jorb-orbs%isorb)=ikpt
-!!!        end if
-!!!     end do
-!!!  end do
-!!!
-!!!  !allocate occupation number and spinsign
-!!!  !fill them in normal way
-!!!  allocate(orbs%occup(orbs%norb*orbs%nkpts+ndebug),stat=i_stat)
-!!!  call memocc(i_stat,orbs%occup,'orbs%occup',subname)
-!!!  allocate(orbs%spinsgn(orbs%norb*orbs%nkpts+ndebug),stat=i_stat)
-!!!  call memocc(i_stat,orbs%spinsgn,'orbs%spinsgn',subname)
-!!!  orbs%occup(1:orbs%norb*orbs%nkpts)=1.0_gp
-!!!  do ikpt=1,orbs%nkpts
-!!!     do iorb=1,orbs%norbu
-!!!        orbs%spinsgn(iorb+(ikpt-1)*orbs%norb)=1.0_gp
-!!!     end do
-!!!     do iorb=1,orbs%norbd
-!!!        orbs%spinsgn(iorb+orbs%norbu+(ikpt-1)*orbs%norb)=-1.0_gp
-!!!     end do
-!!!  end do
-!!!
-!!!  !put a default value for the fermi energy
-!!!  orbs%efermi = UNINITIALIZED(orbs%efermi)
-!!!  !and also for the gap
-!!!  orbs%HLgap = UNINITIALIZED(orbs%HLgap)
-!!!
-!!!  ! allocate inwhichlocreg
-!!!
-!!!  allocate(orbs%inwhichlocreg(orbs%norb*orbs%nkpts),stat=i_stat)
-!!!  call memocc(i_stat,orbs%inwhichlocreg,'orbs%inwhichlocreg',subname)
-!!!  ! default for inwhichlocreg
-!!!  orbs%inwhichlocreg = 1
-!!!
-!!!  !nullify(orbs%inwhichlocregP)
-!!!
-!!!  !allocate the array which assign the k-point to processor in transposed version
-!!!  allocate(orbs%ikptproc(orbs%nkpts+ndebug),stat=i_stat)
-!!!  call memocc(i_stat,orbs%ikptproc,'orbs%ikptproc',subname)
-!!!
-!!!  !initialize the starting point of the potential for each orbital (to be removed?)
-!!!  allocate(orbs%ispot(orbs%norbp),stat=i_stat)
-!!!  call memocc(i_stat,orbs%ispot,'orbs%ispot',subname)
-!!!
-!!!
-!!!  ! Define two new arrays:
-!!!  ! - orbs%isorb_par is the same as orbs%isorb, but every process also knows
-!!!  !   the reference orbital of each other process.
-!!!  ! - orbs%onWhichMPI indicates on which MPI process a given orbital
-!!!  !   is located.
-!!!  allocate(orbs%isorb_par(0:nproc-1), stat=i_stat)
-!!!  call memocc(i_stat, orbs%isorb_par, 'orbs%isorb_par', subname)
-!!!  allocate(orbs%onWhichMPI(sum(orbs%norb_par(:,0))), stat=i_stat)
-!!!  call memocc(i_stat, orbs%onWhichMPI, 'orbs%onWhichMPI', subname)
-!!!  iiorb=0
-!!!  orbs%isorb_par=0
-!!!  do jproc=0,nproc-1
-!!!      do iorb=1,orbs%norb_par(jproc,0)
-!!!          iiorb=iiorb+1
-!!!          orbs%onWhichMPI(iiorb)=jproc
-!!!      end do
-!!!      if(iproc==jproc) then
-!!!          orbs%isorb_par(jproc)=orbs%isorb
-!!!      end if
-!!!  end do
-!!!  call MPI_Initialized(mpiflag,ierr)
-!!!  if(mpiflag /= 0 .and. nproc > 1) call fmpi_allreduce(orbs%isorb_par(0), nproc, FMPI_SUM, bigdft_mpi%mpi_comm, ierr)
-!!!
-!!!END SUBROUTINE orbitals_descriptors_forLinear
-
-
-!> Routine which assigns to each processor the repartition of nobj*nkpts objects
-subroutine kpts_to_procs_via_obj(nproc,nkpts,nobj,nobj_par)
-  use module_precisions
-  use module_bigdft_profiling
-  implicit none
-  integer, intent(in) :: nproc !< No. of proc
-  integer, intent(in) :: nkpts !< No. K points
-  integer, intent(in) :: nobj  !< Object number (i.e. nvctr)
-  integer, dimension(0:nproc-1,nkpts), intent(out) :: nobj_par !< iresult of the partition
-  !local varaibles
-  logical :: intrep
-  integer :: jproc,ikpt,iobj,nobjp_max_kpt,nprocs_with_floor,jobj,nobjp
-  integer :: jkpt,nproc_per_kpt,nproc_left,kproc,nkpt_per_proc,nkpts_left
-  real(gp) :: robjp,rounding_ratio
-
-  call f_routine(id='kpts_to_procs_via_obj')
-
-  !decide the naive number of objects which should go to each processor.
-  robjp=real(nobj,gp)*real(nkpts,gp)/real(nproc,gp)
-  !print *,'hereweare',robjp,nobj
-  !maximum number of objects which has to go to each processor per k-point
-  nobjp_max_kpt=ceiling(modulo(robjp-epsilon(1.0_gp),real(nobj,gp)))
-
-
-!see the conditions for the integer repartition of k-points
-  if (nobjp_max_kpt == nobj .or. (nobjp_max_kpt==1 .and. robjp < 1.0_gp)) then
-     intrep=.true.
-     rounding_ratio=0.0_gp
-     nprocs_with_floor=0
-  else
-     intrep=.false.
-     !the repartition is not obvious, some processors take nobj_max_kpt objects, others take the previous integer.
-     !to understand how many, we round the percentage of processors which is given by
-     rounding_ratio=(robjp-real(floor(robjp), gp))
-     !then this is the number of processors which will take the floor
-     nprocs_with_floor=ceiling((1.0_gp-rounding_ratio)*real(nproc,gp))!nproc-(nobj*nkpts-floor(robjp)*nproc)
-     !print *,'rounding_ratio,nprocs_with_floor',rounding_ratio,nprocs_with_floor
-     if (nprocs_with_floor > nproc) stop 'ERROR: should not happen'
-     !if (nprocs_with_floor == nproc) nprocs_with_floor=nproc-1
-  end if
-
-  !start separating the objects for the repartition which is suggested by rounding_ratio and nprocs_with_floor
-  nobj_par(0:nproc-1,1:nkpts)=0
-  !integer repartition
-  if (intrep) then
-     !strategy for the repartition
-     if (nproc >= nkpts) then
-        !decide in how many processors a single k-point can be partitioned
-        nproc_per_kpt=max((nproc-1),1)/nkpts !this is the minimum
-        !count how many processors are left that way
-        !distribute the k-point among these
-        nproc_left=nproc-nproc_per_kpt*nkpts
-        ikpt=0
-        jproc=0
-        !print *,'here',nproc_left,nproc_per_kpt
-        do kproc=0,nproc_left-1
-           ikpt=ikpt+1
-           if (ikpt > nkpts) stop 'ERROR: also this should not happen3'
-           do iobj=0,nobj-1
-              nobj_par(jproc+modulo(iobj,nproc_per_kpt+1),ikpt)=nobj_par(jproc+modulo(iobj,nproc_per_kpt+1),ikpt)+1
-           end do
-           jproc=jproc+nproc_per_kpt+1
-        end do
-        !print *,'debug'
-        if ((nproc_per_kpt+1)*nproc_left < nproc) then
-           do jproc=(nproc_per_kpt+1)*nproc_left,nproc-1,nproc_per_kpt
-              ikpt=ikpt+1
-              !print *,'passed through here',modulo(nproc,nkpts),nkpts,ikpt,nproc_per_kpt,nproc,jproc,nproc_left
-              if (ikpt > nkpts .or. jproc > nproc-1) stop 'ERROR: also this should not happen3b'
-              do iobj=0,nobj-1
-                 nobj_par(jproc+modulo(iobj,nproc_per_kpt),ikpt)=nobj_par(jproc+modulo(iobj,nproc_per_kpt),ikpt)+1
-              end do
-           end do
+        if (input_frag%nfrag>1) then
+               call nullify_orbitals_data(fake_orbs)
+               call min_orbs_to_orbs_point(ref_frags(ifrag_ref)%fbasis%forbs,fake_orbs)
+               !fake_orbs%iokpt => orbs%iokpt
+               fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt') !=> lorbs%iokpt
+               fake_orbs%iokpt = 1
+               fake_orbs%isorb = 0
+               fake_orbs%norbp = fake_orbs%norb
         end if
-        !print *,'passed through here',modulo(nproc,nkpts),nkpts,ikpt,nproc_per_kpt,nproc
-     else
-        !decide in how many kpoints single processor can be partitioned
-        nkpt_per_proc=max((nkpts-1),1)/nproc !this is the minimum
-        !count how many k-points are left that way
-        !distribute the processors among these
-        nkpts_left=nkpts-nkpt_per_proc*nproc
-        ikpt=1
-        jproc=-1
-        !print *,'hello',nkpts_left,nkpts_per_proc
-        do jkpt=1,nkpts_left
-           jproc=jproc+1
-           if (jproc > nproc-1) stop 'ERROR: also this should not happen4'
-           do iobj=0,(nobj)*(nkpt_per_proc+1)-1
-              nobj_par(jproc,ikpt+modulo(iobj,nkpt_per_proc+1))=nobj_par(jproc,ikpt+modulo(iobj,nkpt_per_proc+1))+1
-           end do
-           ikpt=ikpt+nkpt_per_proc+1
-        end do
-        !print *,'ciao'
-        if ((nkpt_per_proc+1)*nkpts_left < nkpts) then
-           do ikpt=(nkpt_per_proc+1)*nkpts_left+1,nkpts,nkpt_per_proc
-              jproc=jproc+1
-              !print *,'passed through here',modulo(nproc,nkpts),nkpts,ikpt,nproc_per_kpt,nproc,jproc,nproc_left
-              if (ikpt > nkpts .or. jproc > nproc-1) stop 'ERROR: also this should not happen4b'
-              do iobj=0,(nobj)*(nkpt_per_proc)-1
-                 nobj_par(jproc,ikpt+modulo(iobj,nkpt_per_proc))=nobj_par(jproc,ikpt+modulo(iobj,nkpt_per_proc))+1
-              end do
-           end do
-        end if
-           !print *,'passed through here',modulo(nproc,nkpts),nkpts,ikpt,nproc_per_kpt,nproc
-     end if
-  else
-     !non-integer repartition
-     iobj=0
-     ikpt=0
-     do jproc=0,nproc-2 !leave the last processor at the end
-        nobjp=floor(robjp)
-        !respect the rounding ratio
-        if (nproc-jproc > nprocs_with_floor) nobjp=nobjp+1
-        !print *,'jproc,nobjp',jproc,nobjp,nkpts,nobj,nkpts*nobj,iobj,nprocs_with_floor
-        do jobj=1,nobjp
-           if (modulo(iobj,nobj) ==0) ikpt=ikpt+1
-           iobj=iobj+1
-           if (iobj > nobj*nkpts) stop 'ERROR: also this should not happen'
-           nobj_par(jproc,ikpt)=nobj_par(jproc,ikpt)+1
-        end do
-     end do
-     !in the last processor we put the objects which are lacking
-     nobjp=nobj*nkpts-iobj
-     do jobj=1,nobjp
-        if (modulo(iobj,nobj) ==0) ikpt=ikpt+1
-        iobj=iobj+1
-        !print *,'finished',jobj,nobjp,iobj,nobj*nkpts,jproc,ikpt
-        if (iobj > nobj*nkpts) stop 'ERROR: also this should not happen2'
-        nobj_par(nproc-1,ikpt)=nobj_par(nproc-1,ikpt)+1
-     end do
-  end if
 
-  call f_release_routine()
-
-END SUBROUTINE kpts_to_procs_via_obj
-
-
-subroutine components_kpt_distribution(nproc,nkpts,norb,nvctr,norb_par,nvctr_par)
-  use module_precisions
-  use module_bigdft_errors
-  use f_precisions, only: UNINITIALIZED
-  use module_bigdft_arrays
-  implicit none
-  !Arguments
-  integer, intent(in) :: nproc,nkpts,nvctr,norb
-  integer, dimension(0:nproc-1,nkpts), intent(in) :: norb_par
-  integer, dimension(0:nproc-1,nkpts), intent(out) :: nvctr_par
-  !local variables
-  integer :: ikpt,jsproc,jeproc,kproc,icount,ivctr,jproc,numproc
-  real(gp) :: strprc,endprc
-
-  !for any of the k-points find the processors which have such k-point associated
-  call f_zero(nvctr_par)
-
-  !Loop over each k point
-  do ikpt=1,nkpts
-     jsproc=UNINITIALIZED(1)
-     jeproc=UNINITIALIZED(1)
-     find_start: do jproc=0,nproc-1
-        if(norb_par(jproc,ikpt) > 0) then
-           jsproc=jproc
-           exit find_start
-        end if
-     end do find_start
-     if (jsproc == UNINITIALIZED(1)) call f_err_throw('ERROR in kpt assignments',err_id=BIGDFT_RUNTIME_ERROR)
-     if(norb_par(jsproc,ikpt) /= norb) then
-        strprc=real(norb_par(jsproc,ikpt),gp)/real(norb,gp)
-     else
-        strprc=1.0_gp
-     end if
-     if (ikpt < nkpts) then
-        find_end: do jproc=jsproc,nproc-1
-           if(norb_par(jproc,ikpt+1) > 0) then
-              if (norb_par(jproc,ikpt)==0) then
-                 jeproc=jproc-1
-              else
-                 jeproc=jproc
+        loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+           loop_iorb: do iorbp=1,orbs%norbp
+              iiorb=iorbp+orbs%isorb
+              ! need to calculate here the correct iiorb which takes into account the different ordering due to spin+fragments
+              forb = iforb+isforb
+              if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
+                  forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
               end if
-              exit find_end
-           end if
-        end do find_end
-        if (jeproc == UNINITIALIZED(1)) call f_err_throw('ERROR in kpt assignments',err_id=BIGDFT_RUNTIME_ERROR)
-     else
-        jeproc=nproc-1
-     end if
-     if (jeproc /= jsproc) then
-        endprc=real(norb_par(jeproc,ikpt),gp)/real(norb,gp)
-     else
-        endprc=0.0_gp
-     end if
-     !if the number of processors is bigger than the number of orbitals this means
-     !that strprc and endprc are not correctly evaluated
-     !evaluate the percentage on the number of components
-     if (jeproc-jsproc+1 > norb) then
-        strprc=1.0_gp/real(jeproc-jsproc+1,gp)
-        endprc=strprc
-     end if
+              ! check if this ref frag orbital corresponds to the orbital we want
+              if (iiorb/=forb) cycle
+              do ispinor=1,orbs%nspinor
 
-     !assign the number of components which corresponds to the same orbital distribution
-     numproc=jeproc-jsproc+1
-     icount=0
+                 ! if this is a fragment calculation frag%dirname will contain fragment directory, otherwise it will be empty
+                 ! bit of a hack to use orbs here not forbs, but different structures so this is necessary - to clean somehow
+                 full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
 
-     !print *,'kpoint',ikpt,jsproc,jeproc,strprc,endprc,ceiling(strprc*real(nvctr,gp)),nvctr
-     !start filling the first processor
-     ivctr=min(ceiling(strprc*real(nvctr,gp)-epsilon(1.0_gp)),nvctr)
-     nvctr_par(jsproc,ikpt)=ivctr!min(ceiling(strprc*real(nvctr,gp)),nvctr)
-     fill_array: do
-        if (ivctr==nvctr) exit fill_array
-        icount=icount+1
-        kproc=jsproc+modulo(icount,numproc)
-        !put the floor of the components to the first processor
-        if (strprc /= 1.0_gp .and. kproc==jsproc .and. &
-             nvctr_par(kproc,ikpt)==ceiling(strprc*real(nvctr,gp)-epsilon(1.0_gp))) then
-           !do nothing, skip away
-        else
-           nvctr_par(kproc,ikpt) = nvctr_par(kproc,ikpt)+1
-           ivctr=ivctr+1
-        end if
-     end do fill_array
-     !print '(a,i3,i3,i6,2(1pe25.17),i7,20i5)','here',ikpt,jsproc,jeproc,strprc,endprc,sum(nvctr_par(:,ikpt)),nvctr_par(:,ikpt)
-     !print '(a,i3,i3,i6,2(1pe25.17),i7,20i5)','there',ikpt,jsproc,jeproc,strprc,endprc,sum(nvctr_par(:,ikpt)),norb_par(:,ikpt)
-  end do
+                 if (input_frag%nfrag==1) then
 
-END SUBROUTINE components_kpt_distribution
+                     call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),full_filename, &
+                          & orbs,iorbp,ispinor,iorb_out)
+                          !& ref_frags(ifrag_ref)%fbasis%forbs,iforb,ispinor,iorb_out)
+                 else
+                     call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),full_filename, &
+                          & fake_orbs,iforb,ispinor,iorb_out)
+                          !& ref_frags(ifrag_ref)%fbasis%forbs,iforb,ispinor,iorb_out)
+                 end if
 
+                 call io_read_descr(unitwf,(iformat == WF_FORMAT_PLAIN), lstat, error, &
+                      onwhichatom = orbs%onwhichatom(iiorb), iorb = iorb_old, locrad = locrad(iiorb))
 
-!> Check the distribution of k points over the processors
-subroutine check_kpt_distributions(nproc,nkpts,norb,ncomp,norb_par,ncomp_par,info,lub_orbs,lub_comps)
-  use module_bigdft_errors
-  use module_bigdft_arrays
-  use f_precisions, only: UNINITIALIZED
-  implicit none
-  integer, intent(in) :: nproc,nkpts,norb,ncomp
-  integer, dimension(0:nproc-1,nkpts), intent(in) :: norb_par
-  integer, dimension(0:nproc-1,nkpts), intent(in) :: ncomp_par
-  integer, intent(inout) :: info
-  integer, intent(out) :: lub_orbs,lub_comps
-  !local variables
-  character(len=*), parameter :: subname='check_kpt_distributions'
-  logical :: notcompatible,couldbe
-  integer :: ikpt,jproc,norbs,ncomps,kproc,ieproc,isproc,jkpt
-  integer, dimension(:,:), allocatable :: load_unbalancing
-  !before printing the distribution schemes, check that the two distributions contain
-  !the same k-points
-  if (info == 0) call print_distribution_schemes(nproc,nkpts,norb_par,ncomp_par)
+                 orbs%onwhichatom(iiorb) = orbs%onwhichatom(iiorb) + isfat
+                 if (.not. lstat) then
+                    call yaml_warning(trim(error))
+                    stop
+                 end if
+                 if (iorb_old /= iorb_out) then
+                    call yaml_warning('Initialize_linear_from_file')
+                    stop
+                 end if
+                 call f_close(unitwf)
 
-  do ikpt=1,nkpts
-     isproc=UNINITIALIZED(1)
-     find_isproc : do kproc=0,nproc-1
-        if (ncomp_par(kproc,ikpt) > 0) then
-           isproc=kproc
-           exit find_isproc
-        end if
-     end do find_isproc
-     !if (isproc == UNINITIALIZED(1)) stop 'ERROR(check_kpt_distributions): isproc cannot be found'
-     if (isproc == UNINITIALIZED(1)) call f_err_throw( &
-        & 'isproc cannot be found',err_name='BIGDFT_RUNTIME_ERROR')
-     ieproc=UNINITIALIZED(1)
-     find_ieproc : do kproc=nproc-1,0,-1
-        if (ncomp_par(kproc,ikpt) > 0) then
-           ieproc=kproc
-           exit find_ieproc
-        end if
-     end do find_ieproc
-     !if (ieproc == UNINITIALIZED(1)) stop 'ERROR(check_kpt_distributions): ieproc cannot be found'
-     if (ieproc == UNINITIALIZED(1)) call f_err_throw( &
-        & 'ieproc cannot be found', err_name='BIGDFT_RUNTIME_ERROR')
-
-     norbs=0
-     ncomps=0
-     do jproc=0,nproc-1
-        !count the total number of components
-        norbs=norbs+norb_par(jproc,ikpt)
-        ncomps=ncomps+ncomp_par(jproc,ikpt)
-        notcompatible=(ncomp_par(jproc,ikpt) == 0 .neqv. norb_par(jproc,ikpt) == 0)
-        !check whether there are only 0 orbitals
-        if (notcompatible .and. norb_par(jproc,ikpt)==0) then
-           !if the processor is the last one then there should not be other k-points on this processors
-           couldbe=.false.
-           if (jproc == ieproc) then
-              couldbe=.true.
-              do jkpt=ikpt+1,nkpts
-                 couldbe=couldbe .and. (norb_par(jproc,jkpt) ==0 .and. ncomp_par(jproc,jkpt)==0)
               end do
-           end if
-           if ((isproc < jproc .and. jproc < ieproc) .or. couldbe) notcompatible=.false.
+           end do loop_iorb
+        end do loop_iforb
+        isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+        isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
+
+        if (input_frag%nfrag>1) then
+               call deallocate_orbs(fake_orbs)
         end if
-        if (notcompatible) then
-           if (info == 0) write(*,*)' ERROR: processor ', jproc,' kpt,',ikpt,&
-                'have components and orbital distributions not compatible'
-           info=1
-           return
-           !call MPI_ABORT(bigdft_mpi%mpi_comm, ierr)
-        end if
+
      end do
-     if (norb/=norbs .or. ncomps /= ncomp) then
-        if (info == 0) write(*,*)' ERROR: kpt,',ikpt,&
-             'has components or orbital distributions not correct'
-        info=2
-        return
-        !call MPI_ABORT(bigdft_mpi%mpi_comm, ierr)
-     end if
-  end do
-
-  load_unbalancing = f_malloc((/ 0.to.nproc-1, 1.to.2 /),id='load_unbalancing')
-
-  do jproc=0,nproc-1
-     load_unbalancing(jproc,:)=0
-     do ikpt=1,nkpts
-        load_unbalancing(jproc,1)=load_unbalancing(jproc,1)+norb_par(jproc,ikpt)
-        load_unbalancing(jproc,2)=load_unbalancing(jproc,2)+ncomp_par(jproc,ikpt)
-     end do
-  end do
-
-  !calculate the maximum load_unbalancing
-  lub_orbs=0
-  lub_comps=0
-  do jproc=0,nproc-1
-     do kproc=0,nproc-1
-        lub_orbs=max(lub_orbs,load_unbalancing(jproc,1)-load_unbalancing(kproc,1))
-        lub_comps=max(lub_comps,load_unbalancing(jproc,2)-load_unbalancing(kproc,2))
-     end do
-  end do
-
-  if (info==0) write(*,*)' Kpoints Distribuitions are compatible, load unbalancings, orbs,comps:',lub_orbs,&
-       '/',max(minval(load_unbalancing(:,1)),1),lub_comps,'/',minval(load_unbalancing(:,2))
-  info=0
-  call f_free(load_unbalancing)
-
-
-END SUBROUTINE check_kpt_distributions
-
-subroutine paw_init(iproc, paw, at, rxyz, mesh_coarse, mesh, dpbox, nspinor, npsidim, norb, nkpts)
-  !use module_base
-  use module_precisions
-  use module_types, only: atoms_data, paw_objects, nullify_paw_objects
-  use module_dpbox, only: denspot_distribution
-  use module_bigdft_arrays
-  use m_paw_an, only: paw_an_init
-  use m_paw_ij, only: paw_ij_init
-  use m_pawcprj, only: pawcprj_alloc, pawcprj_getdim
-  use m_pawfgrtab, only: pawfgrtab_init
-  use abi_interfaces_add_libpaw, only: abi_initrhoij, abi_wvl_nhatgrid
-  use abi_interfaces_geometry, only: abi_metric
-  use at_domain, only: domain_geocode
-  use box, only: cell
-  implicit none
-  type(paw_objects), intent(out) :: paw
-  type(atoms_data), intent(in) :: at
-  real(gp), dimension(3, at%astruct%nat), intent(in) :: rxyz
-  type(cell), intent(in) :: mesh, mesh_coarse
-  type(denspot_distribution), intent(in) :: dpbox
-  integer, intent(in) :: iproc, nspinor, npsidim, norb, nkpts
-
-  integer, parameter :: pawxcdev = 1, pawspnorb = 0, nspinor_ = 1, cplex = 1
-  integer :: i
-  integer, dimension(:), allocatable :: nlmn, nattyp, l_size_atm, lexexch, lpawu, atindx1
-  real(gp), dimension(:,:), allocatable :: spinat
-  integer, parameter :: optcut = 0, optgr0 = 1, optgr1 = 0, optgr2 = 0, optrad = 0
-
-  call nullify_paw_objects(paw)
-  if (.not. associated(at%pawtab)) return
-
-  paw%usepaw = .true.
-  paw%ntypes = at%astruct%ntypes
-  paw%natom  = at%astruct%nat
-  paw%lmnmax = maxval(at%pawtab(:)%lmn_size)
-
-  allocate(paw%paw_an(at%astruct%nat))
-  call paw_an_init(paw%paw_an, at%astruct%nat, at%astruct%ntypes, 0, dpbox%nrhodim, 1, pawxcdev, &
-       & at%astruct%iatype, at%pawang, at%pawtab, &
-       & has_vxc=1, has_vxc_ex=1, has_vhartree=1) !, &
-  !&   mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab)
-
-  allocate(paw%paw_ij(at%astruct%nat))
-  call paw_ij_init(paw%paw_ij,cplex,nspinor_,dpbox%nrhodim,dpbox%nrhodim,&
-       &   0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,at%pawtab,&
-       &   has_dij=1,has_dijhartree=1,has_dijso=0,has_dijhat=0,&
-       &   has_pawu_occ=1,has_exexch_pot=1) !,&
-  !&   mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab)
-
-  allocate(paw%cprj(at%astruct%nat, norb * nkpts * nspinor_))
-  nlmn = f_malloc(at%astruct%nat, id = "nlmn")
-  nattyp = f_malloc0(at%astruct%ntypes, id = "nattyp")
-  do i = 1, at%astruct%nat
-     nattyp(at%astruct%iatype(i)) = nattyp(at%astruct%iatype(i)) + 1
-  end do
-  call pawcprj_getdim(nlmn, at%astruct%nat, nattyp, at%astruct%ntypes, &
-       & at%astruct%iatype, at%pawtab, 'O')
-  call pawcprj_alloc(paw%cprj, 0, nlmn)
-  call f_free(nlmn)
-
-  allocate(paw%fgrtab(at%astruct%nat))
-  l_size_atm = f_malloc(at%astruct%nat, id = "l_size_atm")
-  do i = 1, at%astruct%nat
-     l_size_atm(i) = at%pawtab(at%astruct%iatype(i))%lcut_size
-  end do
-  call pawfgrtab_init(paw%fgrtab, cplex, l_size_atm, dpbox%nrhodim, at%astruct%iatype) !,&
-  !&     mpi_atmtab=mpi_enreg%my_atmtab,mpi_comm_atom=mpi_enreg%comm_atom)
-  call f_free(l_size_atm)
-  atindx1 = f_malloc(at%astruct%nat, id = "atindx1")
-  do i = 1, at%astruct%nat
-     atindx1(i) = i
-  end do
-  !ucvol = product(denspot%dpbox%mesh%ndims) * product(denspot%dpbox%mesh%hgrids)
-  call abi_wvl_nhatgrid(atindx1, domain_geocode(at%astruct%dom), dpbox%mesh%hgrids, dpbox%i3s + dpbox%i3xcsh, &
-       & size(at%pawtab), at%astruct%nat, nattyp, at%astruct%ntypes, &
-       & mesh_coarse%ndims(1)-1, mesh%ndims(1), mesh_coarse%ndims(2)-1, &
-       & mesh%ndims(2), mesh_coarse%ndims(3)-1, dpbox%n3pi, &
-       & optcut, optgr0, optgr1, optgr2, optrad, &
-       & paw%fgrtab, at%pawtab, 0, rxyz) !,&
-  !&         mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab,&
-  !&         mpi_comm_fft=spaceComm_fft,distribfft=mpi_enreg%distribfft)
-  call f_free(atindx1)
-  call f_free(nattyp)
-
-  allocate(paw%pawrhoij(at%astruct%nat))
-  spinat = f_malloc0((/3, at%astruct%nat/), id = "spinat")
-
-  lexexch = f_malloc(at%astruct%ntypes, id = "lexexch")
-  lexexch = -1
-  lpawu = f_malloc(at%astruct%ntypes, id = "lpawu")
-  lpawu = -1
-  call abi_initrhoij(cplex, lexexch, lpawu, &
-       & at%astruct%nat, at%astruct%nat, dpbox%nrhodim, nspinor_, dpbox%nrhodim, &
-       & at%astruct%ntypes, paw%pawrhoij, pawspnorb, at%pawtab, spinat, at%astruct%iatype) !,&
-  !&   mpi_comm_atom=mpi_enreg%comm_atom,mpi_atmtab=mpi_enreg%my_atmtab)
-  call f_free(lpawu)
-  call f_free(lexexch)
-  call f_free(spinat)
-
-  paw%spsi = f_malloc_ptr(npsidim,id='paw%spsi')
-end subroutine paw_init
-
-subroutine system_signaling(iproc, signaling, gmainloop, KSwfn, tmb, energs, denspot, optloop, &
-     & ntypes, radii_cf, crmult, frmult)
-  use module_precisions
-  use f_precisions, only: UNINITIALIZED
-  use module_types
-  implicit none
-  integer, intent(in) :: iproc, ntypes
-  logical, intent(in) :: signaling
-  double precision, intent(in) :: gmainloop
-  type(DFT_wavefunction), intent(inout) :: KSwfn, tmb
-  type(DFT_local_fields), intent(inout) :: denspot
-  type(DFT_optimization_loop), intent(inout) :: optloop
-  type(energy_terms), intent(inout) :: energs
-  real(gp), dimension(ntypes,3), intent(in) :: radii_cf
-  real(gp), intent(in) :: crmult, frmult
-
-  if (signaling) then
-     ! Only iproc 0 has the C wrappers.
-     if (iproc == 0) then
-        call wf_new_wrapper(KSwfn%c_obj, KSwfn, 0)
-        call wf_copy_from_fortran(KSwfn%c_obj, radii_cf, crmult, frmult)
-        call wf_new_wrapper(tmb%c_obj, tmb, 1)
-        call wf_copy_from_fortran(tmb%c_obj, radii_cf, crmult, frmult)
-        call bigdft_signals_add_wf(gmainloop, KSwfn%c_obj, tmb%c_obj)
-        !call energs_new_wrapper(energs%c_obj, energs)
-        call bigdft_signals_add_energs(gmainloop, energs%c_obj)
-        call localfields_new_wrapper(denspot%c_obj, denspot)
-        call bigdft_signals_add_denspot(gmainloop, denspot%c_obj)
-        call optloop_new_wrapper(optLoop%c_obj, optLoop)
-        call bigdft_signals_add_optloop(gmainloop, optLoop%c_obj)
-     else
-        KSwfn%c_obj   = UNINITIALIZED(KSwfn%c_obj)
-        tmb%c_obj     = UNINITIALIZED(tmb%c_obj)
-        denspot%c_obj = UNINITIALIZED(denspot%c_obj)
-        optloop%c_obj = UNINITIALIZED(optloop%c_obj)
-     end if
   else
-     KSwfn%c_obj  = 0
-     tmb%c_obj    = 0
+     call yaml_warning('Unknown wavefunction file format from filename.')
+     stop
   end if
-END SUBROUTINE system_signaling
+
+  Lzd%nlr = orbs%norb
+
+  ! Communication of the quantities
+  if (nproc > 1)  call fmpi_allreduce(orbs%onwhichatom(1),orbs%norb,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+  if (nproc > 1)  call fmpi_allreduce(locrad,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+
+  cxyz = f_malloc((/ 3, Lzd%nlr /),id='cxyz')
+  lrad = f_malloc(Lzd%nlr,id='lrad')
+
+  ! Put the llr in posinp order
+  ilr=0
+  do iat=1,astruct%nat
+     do iorb=1,orbs%norb
+        if(iat == orbs%onwhichatom(iorb)) then
+           ilr = ilr + 1
+           cxyz(1,ilr) = rxyz(1,iat)
+           cxyz(2,ilr) = rxyz(2,iat)
+           cxyz(3,ilr) = rxyz(3,iat)
+           lrad(ilr) = locrad(iorb)
+           orbs%inwhichlocreg(iorb) = ilr
+        end if
+     end do
+  end do
+
+  ! Allocate the array of localisation regions
+  allocate(lzd%Llr(lzd%nlr))
+  do ilr=1,lzd%nlr
+     lzd%Llr(ilr)=locreg_null()
+  end do
+  do ilr=1,lzd%nlr
+      lzd%llr(ilr)%locrad=lrad(ilr)
+      lzd%llr(ilr)%locregCenter=cxyz(:,ilr)
+  end do
+
+  call f_free(cxyz)
+  call f_free(lrad)
+
+END SUBROUTINE initialize_linear_from_file
+
+!> assignToLocreg does not take into account the Kpts yet !!
+!! @warning assignToLocreg does not take into account the Kpts yet !!
+subroutine assignToLocreg(iproc,nproc,nspinor,nspin,atoms,orbs,Lzd)
+  use module_types
+  use module_bigdft_arrays
+  use module_bigdft_mpi
+  !use ao_inguess, only: count_atomic_shells, ao_nspin_ig
+  implicit none
+
+  integer,intent(in):: iproc,nproc,nspin,nspinor
+  type(atoms_data),intent(in) :: atoms
+  type(orbitals_data),intent(inout):: orbs
+  type(local_zone_descriptors) :: Lzd
+  ! Local variables
+  integer :: jproc,iiOrb,iorb,jorb,jat,orbsc!,ispin
+  integer :: ind,noncoll,ilr!,ierr,dimtot,iat,npsidim,Lnorb
+  character(len=*), parameter :: subname='assignToLocreg'
+  integer, dimension(:), allocatable :: Localnorb
+  !integer, parameter :: lmax=3,noccmax=2,nelecmax=32
+  !integer, dimension(lmax+1) :: nmoments
+  !real(gp), dimension(noccmax,lmax+1) :: occup              !dummy variable
+
+
+! in the non-collinear case the number of orbitals double
+! nspin_ig*noncoll is always <= 2
+  if (nspinor == 4) then
+     noncoll=2
+  else
+     noncoll=1
+  end if
+
+  Localnorb = f_malloc(Lzd%nlr,id='Localnorb')
+
+! NOTES: WORKS ONLY BECAUSE Llr coincides with the atoms !!
+! NOTES: K-Points??
+  !nmoments = 0
+  do ilr = 1, Lzd%nlr
+     !call count_atomic_shells(ao_nspin_ig(nspin,nspinor=nspinor),&
+     !     atoms%aoig(ilr)%aocc,occup,nmoments)
+     !Lnorb=(nmoments(1)+3*nmoments(2)+5*nmoments(3)+7*nmoments(4))
+     Localnorb(ilr) =atoms%aoig(ilr)%nao! Lnorb
+  end do
+
+!!  already associated = 1 by default
+!  allocate(orbs%inWhichLocregP(max(1,orbs%norb_par(iproc,0))),stat=i_stat)
+
+! initialize inwhichlocreg
+  orbs%inWhichLocreg = 0
+  !orbs%inWhichLocregP = 0
+
+  ind = 0
+  jproc=0
+  jat=1
+  jorb=ind
+  iiOrb=0
+  do iorb=ind,orbs%norb
+
+      ! Switch to the next MPI process if the numbers of orbitals for a given
+      ! MPI process is reached.
+      if(jorb==orbs%norb_par(jproc,0)) then
+          jproc=jproc+1
+          jorb=ind
+          if (jproc==nproc) exit
+      end if
+      orbsc = 0
+      ! Switch to the next atom if the number of basis functions for this atom is reached.
+      if(iiOrb==(Localnorb(jat)-orbsc)*noncoll) then
+          jat=jat+1
+          iiOrb=0
+      end if
+      if(jat > atoms%astruct%nat) then
+        jat = 1
+      end if
+      jorb=jorb+1
+      iiOrb=iiOrb+1
+      if(iproc==jproc .and. orbs%norb_par(jproc,0)> 0) then
+         !orbs%inWhichLocregP(jorb)=jat
+         orbs%inWhichLocreg(jorb+orbs%isorb)=jat
+      end if
+  end do
+
+  if (nproc > 1) then
+     call fmpi_allreduce(orbs%inWhichLocreg(1),orbs%norb,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+  end if
+
+! Calculate the dimension of the total wavefunction
+!!  dimtot = 0
+!!  if(orbs%norbp > 0) then
+!!     do iorb = 1,orbs%norbp
+!!        ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
+!!        npsidim = array_dim(Lzd%Llr(ilr))*nspinor
+!!        dimtot = dimtot + npsidim
+!!     end do
+!!  else if (orbs%norbp == 0) then
+!!       dimtot = orbs%npsidim
+!!  end if
+!!  Lzd%Lpsidimtot = dimtot
+
+  call f_free(Localnorb)
+
+end subroutine assignToLocreg
