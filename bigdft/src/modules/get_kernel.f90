@@ -102,7 +102,7 @@ module get_kernel
       real(kind=gp) :: tmprtr
       real(kind=8) :: max_deviation, mean_deviation, KSres, max_deviation_p,  mean_deviation_p, maxdiff, tt
       real(kind=8) :: asymm_S, asymm_H, asymm_K
-      integer,dimension(:),allocatable :: row_ind, col_ptr, n3p
+      integer,dimension(:),allocatable :: row_ind, col_ptr !, n3p
 
       call f_routine(id='get_coeff')
 
@@ -112,15 +112,16 @@ module get_kernel
           !!call allocate_work_mpiaccumulate(energs_work)
 
           call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
-          n3p = f_malloc(0.to.nproc-1,id='n3p')
-          do jproc=0,nproc-1
-              n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
-          end do
-          call start_onesided_communication(iproc, nproc, denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-               n3p, denspot%rhov, &
+          ! n3p = f_malloc(0.to.nproc-1,id='n3p')
+          ! do jproc=0,nproc-1
+          !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
+          ! end do
+          call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
+               !n3p, 
+               denspot%rhov, &
                tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
                tmb%ham_descr%lzd)
-          call f_free(n3p)
+          ! call f_free(n3p)
       end if
 
       ! Option to only calculate the energy without updating the kernel

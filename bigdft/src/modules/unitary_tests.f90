@@ -46,7 +46,7 @@ module unitary_tests
       real(dp),parameter :: tol_calculation_mean=1.d-12
       real(dp),parameter :: tol_calculation_max=1.d-10
       character(len=200), parameter :: subname='check_communication_potential'
-      integer,dimension(:),allocatable :: n3p_withmax
+      !integer,dimension(:),allocatable :: n3p_withmax
 
       call timing(bigdft_mpi%iproc,'check_pot','ON')
 
@@ -79,15 +79,16 @@ module unitary_tests
       !max(denspot%dpbox%nscatterarr(:,2),1)
       !denspot%dpbox%nscatterarr(:,2) creates a temporary array, to be avoided
       call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
-      n3p_withmax = f_malloc(0.to.nproc-1,id='n3p_withmax')
-      do jproc=0,nproc-1
-          n3p_withmax(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
-      end do
+      ! n3p_withmax = f_malloc(0.to.nproc-1,id='n3p_withmax')
+      ! do jproc=0,nproc-1
+      !     n3p_withmax(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
+      ! end do
       call start_onesided_communication(bigdft_mpi%iproc, bigdft_mpi%nproc, &
-           denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), n3p_withmax, denspot%rhov, &
+           !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), n3p_withmax, 
+           denspot%dpbox%ngatherarr, denspot%rhov, &
            tmb%ham_descr%comgp%nspin*tmb%ham_descr%comgp%nrecvbuf, tmb%ham_descr%comgp%recvbuf, &
            tmb%ham_descr%comgp, tmb%ham_descr%lzd)
-      call f_free(n3p_withmax)
+      ! call f_free(n3p_withmax)
 
       !check the fetching of the potential element, destroy the MPI window, results in pot_work
       !!write(*,*) 'kind(2)',kind(2)

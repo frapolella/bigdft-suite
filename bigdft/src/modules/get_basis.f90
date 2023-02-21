@@ -124,7 +124,7 @@ module get_basis
       type(matrices) :: ovrlp_old
       integer :: iiorb, ilr, i, ist
       real(kind=8) :: max_error, mean_error
-      integer,dimension(:),allocatable :: n3p
+      ! integer,dimension(:),allocatable :: n3p
       character(len=6) :: label
       integer,dimension(3) :: power
       real(kind=8),dimension(:,:),pointer :: weight_matrixp
@@ -167,15 +167,16 @@ module get_basis
       it_tot=0
       !ortho=.true.
       call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
-      n3p = f_malloc(0.to.nproc-1,id='n3p')
-      do jproc=0,nproc-1
-          n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
-      end do
-      call start_onesided_communication(iproc, nproc, denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-           n3p, denspot%rhov, &
+      ! n3p = f_malloc(0.to.nproc-1,id='n3p')
+      ! do jproc=0,nproc-1
+      !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
+      ! end do
+      call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
+           !n3p, 
+           denspot%rhov, &
            tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
            tmb%ham_descr%lzd)
-      call f_free(n3p)
+      ! call f_free(n3p)
     
       delta_energy_prev=1.d100
     
