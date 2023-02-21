@@ -169,7 +169,7 @@ module get_basis
       call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
       n3p = f_malloc(0.to.nproc-1,id='n3p')
       do jproc=0,nproc-1
-          n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),1)
+          n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
       end do
       call start_onesided_communication(iproc, nproc, denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
            n3p, denspot%rhov, &

@@ -29,11 +29,18 @@
 
   !info=mpiinfo("no_locks", "true")
 
-  win%disp_unit=mpitypesize(base)
   win%size=int(size,fmpi_address)
   win%comm=fmpi_comm(comm)
+
+  !For the case of a 0 size window, MPI can be finicky about the
+  !displacement unit
+  if (win%size == 0) then
+     win%disp_unit=int(1, fmpi_address)
+  else
+     win%disp_unit=mpitypesize(base)
+  end if
   call MPI_WIN_CREATE(base, win%size*win%disp_unit, &
-       win%disp_unit, infohandle,win%comm,win%handle, ierr)
+       win%disp_unit, infohandle, win%comm, win%handle, ierr)
 
   if (ierr/=FMPI_SUCCESS) then
      call f_err_throw('Error in mpi_win_create',&
