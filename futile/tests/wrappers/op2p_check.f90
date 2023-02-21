@@ -96,7 +96,7 @@
 
     call f_free(nobj)
 
-    call OP2P_unitary_test(mpiworld(),mpirank(),nproc,ngroup,ndim,nobj_par,symmetric,nearest_neighbor)
+    call OP2P_unitary_test(0,mpiworld(),mpirank(),nproc,ngroup,ndim,nobj_par,symmetric,nearest_neighbor)
 
     !starting the test for four point coupling matrix approach
 !!$
@@ -918,10 +918,10 @@
     call initialize_OP2P_data(OP2P_outer,mpiworld(),iproc,nproc,1,ndim_metadata,&
          nobj_par,0,symmetric=dosymm,nearest_neighbor=nearest_neighbor)
     !let us initialize two different OP2P objects, for the communication
-    call set_OP2P_iterator(iproc,OP2P_outer,iter_outer,norbp,pseudopsi,fake_res_psi)
+    call set_OP2P_iterator(0,iproc,OP2P_outer,iter_outer,norbp,pseudopsi,fake_res_psi)
     nstep_outer=-1
     OP2P_outer_loop_init: do
-       call OP2P_communication_step(iproc,OP2P_outer,iter_outer)
+       call OP2P_communication_step(0,iproc,OP2P_outer,iter_outer)
        if (iter_outer%event == OP2P_EXIT) exit
        nstep_outer=iter_outer%istep
        !for each step now calculate the id of the couples that will be echanged
@@ -939,7 +939,7 @@
        end do
        ncouples_local(iproc,iter_outer%istep)=ncouples_step
     end do OP2P_outer_loop_init
-    call free_OP2P_data(OP2P_outer)
+    call free_OP2P_data(0,OP2P_outer)
     !then reduce the results of the communication for each of the steps
     call fmpi_allreduce(ncouples_local,op=FMPI_SUM)
 

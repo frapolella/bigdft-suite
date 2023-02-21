@@ -29,9 +29,11 @@ def addpath_override(oldfunc, *args, **kwargs):
     newenv = {i: val
               for i, val in enumerate(os.environ[variable].split(os.pathsep))}
     for i, val in newenv.items():
-        if val in oldenv + jhbvalues:
-            continue
+        # if val in oldenv + jhbvalues:
+        #     continue
         situation = jhb_env.setdefault(variable, [])
+        if val in situation:
+            continue
         situation.insert(-1 if i != 0 else 0, val)
 
 import jhbuild.main
@@ -59,7 +61,7 @@ def create_environment_script(env):
     root = path.join(prefix, 'bin')
     if not path.isdir(root):
         return
-    filename = path.join(root, 'bigdftvars.sh')
+    filename = path.join(root, environ.get('ENVIRONMENT_SCRIPT_FILENAME','bigdftvars.sh'))
     bigdft_env = {'BIGDFT_ROOT': [root]}
     for k, v in env.items():
         bigdft_env[k] = v + ['$'+k]

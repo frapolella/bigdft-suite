@@ -34,36 +34,49 @@ def add_patch(ax, patch):
     labels.append(label)
     return dict(handles=handles, labels=labels)
 
+def _spec_calls(obj, specs):
+    for spec, args in specs.items():
+
+        if spec == 'func':
+            args(obj)
+            continue
+
+        rearg = args.copy()
+        if 'args' in rearg:
+            arg = rearg.pop('args')
+        else:
+            arg = []
+        getattr(obj, spec)(*arg, **rearg)    
+
 
 def plot_one_field_vals(ax, xrange, field_vals, kind='bar', specs={},
-                        errors=None, **kwargs):
+                        errors=None, kind_specs={}, **kwargs):
     """Plot the data in the axis with their own specification."""
     import matplotlib.ticker as plticker
     from futile.Utils import kw_pop
     if kind in ['violinplot']:  # unsupported label keyword
         new_kw, tlb = kw_pop('label', None, **kwargs)
         vp = getattr(ax, kind)(list(field_vals), positions=xrange, **new_kw)
+        _spec_calls(vp, kind_specs)
+
         ax.scatter(xrange, field_vals.mean(axis=1),
                    color=violinplot_color(vp), label=tlb, marker='_')
         # vpl = violinplot_label(vp, tlb)
         # specs.setdefault('legend', {}).update(add_patch(ax, vpl))
     else:
-        getattr(ax, kind)(xrange, field_vals, **kwargs)
+        kd = getattr(ax, kind)(xrange, field_vals, **kwargs)
+        _spec_calls(kd, kind_specs)
+
     loc = plticker.MultipleLocator(base=5.0)
 
     if errors is not None:
         ax.errorbar(xrange, field_vals, errors, fmt='none',
                     elinewidth=0.5, ecolor='k')
-    for spec, args in specs.items():
-        rearg = args.copy()
-        if 'args' in rearg:
-            arg = rearg.pop('args')
-        else:
-            arg = []
-        getattr(ax, spec)(*arg, **rearg)
-
-        ax.xaxis.tick_top()
-        ax.xaxis.set_major_locator(loc)
+    
+    _spec_calls(ax, specs)
+    
+    ax.xaxis.tick_top()
+    ax.xaxis.set_major_locator(loc)
 
 
 def restrict_features(features, groups):
@@ -451,9 +464,11 @@ def get_values_and_errors(fv, lookup=None):
     from numpy import array
     if isinstance(fv, dict):
         fvt = array(fv['field_vals'])
-        fve = array(fv['errors'])
-        if lookup is not None:
-            fve = fve[lookup]
+        fve = fv.get('errors')
+        if fve is not None:
+            fve=array(fve)
+            if lookup is not None:
+                fve = fve[lookup]
     else:
         fvt = array(fv)
         fve = None

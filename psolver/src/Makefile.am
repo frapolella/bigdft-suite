@@ -32,6 +32,9 @@ DISTCLEANFILES = PS_input_variables_definition-inc.h
 
 fdder_file=FDder.f90
 
+#add a switch in the future to account for non ifx compiler
+DPCPP_SOURCES = dpcppfft.cpp
+
 # Code source.
 if USE_CUDA_GPU
 CUDA_SOURCES = cufft.cu
@@ -51,8 +54,10 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	PSbox.f90 \
 	PSbase.f90 \
 	exctx_calculation.f90 \
+    gpu_fft_interfaces.f90 \
 	$(fdder_file) \
-	$(c_level)
+	$(c_level) \
+    $(DPCPP_SOURCES)
 
 # Modules.
 if CAPITALIZE
@@ -63,6 +68,7 @@ modules = POISSON_SOLVER.@MODULE_EXT@ \
 	PSBASE.@MODULE_EXT@ \
 	PSBOX.@MODULE_EXT@ \
 	WORKARRAYS.@MODULE_EXT@ \
+    GPU_FFT_INTERFACES.@MODULE_EXT@ \
 	FDDER.@MODULE_EXT@
 else
 modules = poisson_solver.@MODULE_EXT@ \
@@ -72,6 +78,7 @@ modules = poisson_solver.@MODULE_EXT@ \
 	psbase.@MODULE_EXT@ \
 	psbox.@MODULE_EXT@ \
 	workarrays.@MODULE_EXT@ \
+    gpu_fft_interfaces.@MODULE_EXT@\
 	fdder.@MODULE_EXT@
 endif
 
@@ -123,8 +130,8 @@ conv_check_fft_LDADD = $(psolver_library) @LIB_ATLAB_LIBS@
 conv_check_fftw_SOURCES = conv_check_fftw.f90 fftw.cpp
 conv_check_fftw_LDADD = $(psolver_library) -lfftw3 -lfftw3_threads
 
-AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
-AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/
+AM_FCFLAGS = -I./ -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
+AM_CPPFLAGS = -I./ -I$(top_builddir) -I@CUDA_PATH@/include/
 AM_LDFLAGS = -L$(top_builddir)/src
 
 if BUILD_DYNAMIC_LIBS
@@ -136,6 +143,9 @@ SUFFIXES = .cu
 
 NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
+
+DPCPP = @CXX@
+DPCPP_FLAGS = @CXX_FLAGS@
 
 # Dynamic library building
 $(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
@@ -158,14 +168,19 @@ install-data-hook:
 $(modules): $(libPSolver_1_a_OBJECTS)
 Poisson_Solver.o: $(SOURCES_MOD) configure.inc environment.o PStypes.o PSbox.o PSbase.o FDder.o workarrays.o PSolver_Base_new.o
 PStypes.o: environment.o FDder.o workarrays.o
-workarrays.o: environment.o FDder.o
+workarrays.o: environment.o FDder.o gpu_fft_interfaces.o
 PSbox.o: PStypes.o PSbase.o
 PSolver_Core.o: PSbase.o
-PSolver_Base_new.o: PSbase.o workarrays.o PStypes.o PSolver_Core.o
+PSolver_Base_new.o: PSbase.o workarrays.o PStypes.o PSolver_Core.o gpu_fft_interfaces.o
 FDder.o scaling_function.o Build_Kernel.o wofz.o environment.o: PSbase.o
 conv_check_fft.o: cufft.o Poisson_Solver.o
 conv_check_fftw.o: fftw.o Poisson_Solver.o
 exctx_calculation.o: Poisson_Solver.o
+gpu_fft_interfaces.o: cufft.o dpcppfft.o
 
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
+
+#dpcppfft.o: dpcppfft.cpp
+#	icpx -fsycl -O3 -c $< -o $@
+

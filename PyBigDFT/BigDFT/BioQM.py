@@ -1724,7 +1724,6 @@ class BioSystem(System):
         view = kwargs.get('view')
 
         colord = self.colordict(**kwargs)
-
         if view is None:
             fragments = self.fragment_names
             if bond_orders is None:
@@ -2450,7 +2449,10 @@ def get_BO_network(connectivity_matrix):
              identified by the restriction if present.
     """
     import networkx as NX
-    nw = NX.from_numpy_matrix(connectivity_matrix)
+    if hasattr(NX, 'from_numpy_matrix'):
+        nw = NX.from_numpy_matrix(connectivity_matrix)
+    else:
+        nw = NX.from_numpy_array(connectivity_matrix)
     target_nodes = []
     target_edges = []
     for cc in NX.connected_components(nw):
@@ -2920,7 +2922,12 @@ class BioSystemPopulation(BioSystem):
                        for f in self.fragment_names]
                 field_vals = mean[lup]
                 errors = pop.std[lup]
-            else:  # assume that the order is from fragment_names
+            elif 'charge' in self.populations:  # from the charge population
+                lup = [self.populations['charge'].feature_labels.index(f)
+                       for f in self.fragment_names]
+                field_vals = mean[lup]
+                errors = pop.std[lup]
+            else:
                 field_vals = mean
                 errors = pop.std
         else:

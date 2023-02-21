@@ -306,7 +306,7 @@ struct _BigDFT_Goutput
 };
 /********************************/
 BigDFT_Goutput* bigdft_goutput_new        (guint nat);
-BigDFT_Goutput* bigdft_goutput_new_from_fortran(long fadd);
+BigDFT_Goutput* bigdft_goutput_new_from_fortran(long long fadd);
 void            bigdft_goutput_unref      (BigDFT_Goutput *energs);
 void            bigdft_goutput_emit_energs(BigDFT_Goutput *energs, guint istep,
                                            BigDFT_EnergsIds kind);
@@ -377,7 +377,7 @@ struct _BigDFT_Run
 BigDFT_Run*     bigdft_run_new();
 BigDFT_Run*     bigdft_run_new_from_files  (const gchar *radical, const gchar *posinp);
 BigDFT_Run*     bigdft_run_new_from_dict   (BigDFT_Dict *dict);
-BigDFT_Run*     bigdft_run_new_from_fortran(long fadd);
+BigDFT_Run*     bigdft_run_new_from_fortran(long long fadd);
 
 void            bigdft_run_unref           (BigDFT_Run *run);
 void            bigdft_run_update          (BigDFT_Run *run, BigDFT_Dict *dict);
