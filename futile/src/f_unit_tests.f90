@@ -24,7 +24,7 @@ contains
     implicit none
     type(dictionary), pointer :: errors
     integer, intent(in) :: id
-    character(len = *), intent(out) :: reason
+    character(len = max_field_length), intent(out) :: reason
     logical :: isError
 
     type(dictionary), pointer :: iter
