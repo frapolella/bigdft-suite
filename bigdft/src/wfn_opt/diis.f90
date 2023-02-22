@@ -381,22 +381,22 @@
 !!  end subroutine calculate_energy_and_gradient_new
 
 !> Mix the electronic density or the potential using DIIS
-subroutine mix_rhopot(iproc,nproc,npoints,alphamix,mix,rhopot,istep,&
-     & n1,n2,n3,ucvol,rpnrm,nscatterarr)
+subroutine mix_rhopot(iproc,nproc,npoints,alphamix,mix,rhopot,istep,dpbox,rpnrm)
   use module_precisions
   use module_bigdft_profiling
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_types
+  use module_dpbox
   use abi_defs_basis, only: AB7_NO_ERROR
   use module_mixing
   use module_bigdft_arrays
   use wrapper_linalg
   implicit none
-  integer, intent(in) :: npoints, istep, n1, n2, n3, nproc, iproc
-  real(gp), intent(in) :: alphamix, ucvol
-  integer, dimension(0:nproc-1,4), intent(in) :: nscatterarr
+  integer, intent(in) :: npoints, istep, nproc, iproc
+  real(gp), intent(in) :: alphamix
   type(ab7_mixing_object), intent(inout) :: mix
+  type(denspot_distribution), intent(in) :: dpbox
   real(dp), dimension(npoints), intent(inout) :: rhopot
   real(gp), intent(out) :: rpnrm
   !local variables
@@ -435,13 +435,14 @@ subroutine mix_rhopot(iproc,nproc,npoints,alphamix,mix,rhopot,istep,&
   user_data = f_malloc(3 * nproc,id='user_data')
   do ii = 1, nproc, 1
      user_data(1 + (ii - 1 ) * 3:ii * 3) = &
-          & n1 * n2 * (/ nscatterarr(iproc, 2), nscatterarr(iproc, 4), nscatterarr(iproc,1) /)
+          & (/ dpbox%ngatherarr(iproc, 1), dpbox%mesh%ndims(1) * dpbox%mesh%ndims(2) * dpbox%i3xcsh, dpbox%ngatherarr(iproc,3) /)
   end do
 
   !write(*,'(a,i8,3x,4i7)') 'iproc, nscatterarr(iproc,:)',iproc, nscatterarr(iproc,:)
 
   ! Do the mixing
-  call ab7_mixing_eval(mix, rhopot, istep, n1 * n2 * n3, ucvol, &
+  call ab7_mixing_eval(mix, rhopot, istep, int(dpbox%mesh%ndim), &
+       dpbox%mesh%volume_element*dpbox%mesh%ndim, &
        & bigdft_mpi%mpi_comm, (nproc > 1), ierr, errmess, resnrm = rpnrm, &
        & fnrm = fnrm_denpot_forlinear, fdot = fdot_denpot_forlinear, user_data = user_data)
   if (ierr /= AB7_NO_ERROR) then
@@ -450,7 +451,7 @@ subroutine mix_rhopot(iproc,nproc,npoints,alphamix,mix,rhopot,istep,&
     !call MPI_ABORT(bigdft_mpi%mpi_comm, ierr, ie)
   end if
   !write(*,'(a,i7,2es16.7)') 'in mix_rhopot: iproc, rpnrm, ddot', iproc, rpnrm, ddot(npoints,rhopot,1,rhopot,1)
-  nsize = int(n1,kind=8)*int(n2,kind=8)*int(n3,kind=8)
+  nsize = int(dpbox%mesh%ndims(1),kind=8)*int(dpbox%mesh%ndims(2),kind=8)*int(dpbox%mesh%ndims(3),kind=8)
   rpnrm = sqrt(rpnrm) / real(nsize, gp)
   rpnrm = rpnrm / (1.d0 - alphamix)
   !write(*,*) 'in mix_rhopot 2: iproc, rpnrm', iproc, rpnrm

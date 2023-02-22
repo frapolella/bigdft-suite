@@ -11,10 +11,13 @@ def plot_field_vals(record, ax, xlim):
             errors = fv['errors'][xlim[0]-ist:xlim[1]-ist]
         else:
             errors = None
+        extra_range_kwargs = {k: v[xlim[0]-ist:xlim[1]-ist]
+                              for k, v in fv.get('array_kwargs',
+                                                 {}).items()}
         plot_one_field_vals(ax, range(*xlim),
                             fv['values'][xlim[0]-ist:xlim[1]-ist],
                             label=fv['label'], errors=errors,
-                            **fv['kwargs'])
+                            **extra_range_kwargs, **fv['kwargs'])
 
 
 def violinplot_color(violin):

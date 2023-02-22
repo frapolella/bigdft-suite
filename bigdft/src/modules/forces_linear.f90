@@ -10,10 +10,11 @@ module forces_linear
 
   contains
 
-    subroutine erf_stress(at,rxyz,hxh,hyh,hzh,n1i,n2i,n3i,n3p,iproc,nproc,ngatherarr,rho,tens)
+    subroutine erf_stress(at,rxyz,dpbox,iproc,nproc,rho,tens)
       use module_precisions
       use module_types
       use module_fft_sg
+      use module_dpbox
       use module_bigdft_mpi
       use module_bigdft_profiling
       use module_bigdft_errors
@@ -22,55 +23,51 @@ module forces_linear
       implicit none
       !passed var
       type(atoms_data), intent(in) :: at
+      type(denspot_distribution), intent(in) :: dpbox
       real(gp), dimension(3,at%astruct%nat), target, intent(in) :: rxyz
-      real(gp), intent(in) :: hxh,hyh,hzh
-      integer,intent(in) :: n1i,n2i,n3i,n3p,iproc,nproc
-      real(kind=8), dimension(n1i*n2i*max(n3p,1)), intent(in), target :: rho
-      integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr 
+      integer,intent(in) :: iproc,nproc
+      real(dp), dimension(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*max(dpbox%n3p,1)), intent(in), target :: rho
       real(dp),dimension(6), intent(out) :: tens
       !local var
       character(len=*), parameter :: subname='erf_stress'
-      real(kind=8),allocatable :: rhog(:,:,:,:,:)
-      real(kind=8),dimension(:),pointer :: rhor
+      real(dp),allocatable :: rhog(:,:,:,:,:)
+      real(dp),dimension(:),pointer :: rhor
       integer :: ierr
-      real(kind=8) :: p(3),g2,rloc,setv,fac
-      real(kind=8) :: rx,ry,rz,sfr,sfi,rhore,rhoim
-      real(kind=8) :: potg,potg2
-      real(kind=8) :: Zion
+      real(dp) :: p(3),g2,rloc,setv,fac
+      real(dp) :: rx,ry,rz,sfr,sfi,rhore,rhoim
+      real(dp) :: potg,potg2
+      real(dp) :: Zion
       integer :: iat,ityp,iout,iiout,nout,noutp,ii,isout,jproc
       integer :: j1,j2,j3,i1,i2,i3,inzee,ind
-      real(kind=8) :: routp
+      real(dp) :: routp
       integer,dimension(:),allocatable :: nout_par
 
       call f_routine(id='erf_stress')
 
-      !write(*,*) 'iproc,n3i,n3p',iproc,n3i,n3p
-      !write(*,*) 'iproc',iproc, ngatherarr(iproc-1,1),ngatherarr(iproc-1,2)
-
       if (nproc > 1) then
-         rhor = f_malloc_ptr(n1i*n2i*n3i,id='rhor')
-         call MPI_ALLGATHERV(rho(1),ngatherarr(iproc,1),&
-              &   mpidtypw,rhor(1),ngatherarr(0,1),&
-              ngatherarr(0,2),mpidtypw,bigdft_mpi%mpi_comm,ierr)
+         rhor = f_malloc_ptr(dpbox%mesh%ndim,id='rhor')
+         call dpbox_gather(dpbox, rhor, rho)
       else
          rhor => rho        
       end if
 
       !  pi = 4.0_gp*atan(1.0_gp)
-      rhog = f_malloc((/2,n1i+1,n2i+1,n3i+1,2/),id='rhog')
+      rhog = f_malloc((/2,dpbox%mesh%ndims(1)+1,dpbox%mesh%ndims(2)+1,&
+           dpbox%mesh%ndims(3)+1,2/),id='rhog')
       tens(:)=0.0_dp ; p(:)=0.0_dp
 
       ! calculate total rho(G)
       !rhog=0.0_dp
       call f_zero(rhog)
       !$omp parallel default(none) &
-      !$omp shared(n1i, n2i, n3i, rhog, rhor) &
+      !$omp shared(dpbox, rhog, rhor) &
       !$omp private(i1, i2, i3, ind)
       !$omp do schedule(static)
-      do i3=1,n3i
-         do i2=1,n2i
-            do i1=1,n1i
-               ind=i1+(i2-1)*n1i+(i3-1)*n1i*n2i
+      do i3=1,dpbox%mesh%ndims(3)
+         do i2=1,dpbox%mesh%ndims(2)
+            do i1=1,dpbox%mesh%ndims(1)
+               ind=i1+(i2-1)*dpbox%mesh%ndims(1)+&
+                    (i3-1)*dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)
                rhog(1,i1,i2,i3,1)=rhor(ind)
                rhog(2,i1,i2,i3,1)=0.d0
             end do
@@ -81,13 +78,15 @@ module forces_linear
 
       ! DO FFT OF DENSITY: Rho(r) -FFT-> Rho(G)
       inzee=1
-      call FFT(n1i,n2i,n3i,n1i+1,n2i+1,n3i+1,rhog,-1,inzee)   
-      rhog=rhog/real(n1i*n2i*n3i,kind=8)
+      call FFT(dpbox%mesh%ndims(1),dpbox%mesh%ndims(2),dpbox%mesh%ndims(3),&
+           dpbox%mesh%ndims(1)+1,dpbox%mesh%ndims(2)+1,dpbox%mesh%ndims(3)+1,&
+           rhog,-1,inzee)   
+      rhog=rhog/real(dpbox%mesh%ndim,kind=8)
 
       tens=0.0_dp
 
       ! Collapse the loops over nat and n3i
-      nout = at%astruct%nat*n3i
+      nout = at%astruct%nat*dpbox%mesh%ndims(3)
       routp = real(nout,kind=8)/real(nproc,kind=8)
       noutp = floor(routp)
       ii = nout - noutp*nproc
@@ -111,7 +110,7 @@ module forces_linear
 
          iiout = isout + iout
 
-         iat = (iiout-1)/n3i + 1
+         iat = (iiout-1)/dpbox%mesh%ndims(3) + 1
          ityp=at%astruct%iatype(iat)                ! ityp
          rloc=at%psppar(0,0,ityp)           ! take corresp. r_loc
          Zion = real(at%nelpsp(ityp),kind=8)
@@ -123,22 +122,22 @@ module forces_linear
 
          potg=0.0_dp
 
-         i3 = modulo(iiout-1,n3i) + 1
-         j3=i3-(i3/(n3i/2+2))*n3i-1
-         p(3)=real(j3,dp)/(n3i*hzh)         
+         i3 = modulo(iiout-1,dpbox%mesh%ndims(3)) + 1
+         j3=i3-(i3/(dpbox%mesh%ndims(3)/2+2))*dpbox%mesh%ndims(3)-1
+         p(3)=real(j3,dp)/(dpbox%mesh%ndims(3)*dpbox%mesh%hgrids(3))         
 
          !$omp parallel default(none) &
-         !$omp shared(n3i, inzee, i3, n2i, hyh, n1i, hxh, rx, ry, rz, rhog, Zion, rloc, hzh, tens) &
+         !$omp shared(inzee, i3, dpbox, rx, ry, rz, rhog, Zion, rloc, tens) &
          !$omp private(i2, j2, i1, j1, sfr, sfi, rhore, rhoim, g2, fac, setv, potg, potg2) &
          !$omp firstprivate(p)
          !$omp do reduction(-:tens)
-         do i2=1,n2i
-            j2=i2-(i2/(n2i/2+2))*n2i-1
-            p(2)=real(j2,dp)/(n2i*hyh)    
+         do i2=1,dpbox%mesh%ndims(2)
+            j2=i2-(i2/(dpbox%mesh%ndims(2)/2+2))*dpbox%mesh%ndims(2)-1
+            p(2)=real(j2,dp)/(dpbox%mesh%ndims(2)*dpbox%mesh%hgrids(2))    
 
-            do i1=1,n1i
-               j1=i1-(i1/(n1i/2+2))*n1i-1
-               p(1)=real(j1,dp)/(n1i*hxh)
+            do i1=1,dpbox%mesh%ndims(1)
+               j1=i1-(i1/(dpbox%mesh%ndims(1)/2+2))*dpbox%mesh%ndims(1)-1
+               p(1)=real(j1,dp)/(dpbox%mesh%ndims(1)*dpbox%mesh%hgrids(1))
 
                ! calculate structural factor exp(-2*pi*i*R*G)
                sfr=cos(-2.0_gp*pi*(rx*p(1)+ry*p(2)+rz*p(3)))
@@ -155,7 +154,7 @@ module forces_linear
 
                !set = rhog^el (analytic)
                fac=(Zion/rloc**3.0_gp)/sqrt(2.0_gp*pi)/(2.0_gp*pi)
-               fac=fac/real(n1i*hxh*n2i*hyh*n3i*hzh,kind=8)                    !Division by Volume
+               fac=fac/real(dpbox%mesh%ndim*dpbox%mesh%volume_element,kind=8)                    !Division by Volume
                setv=((sqrt(pi*2.0_gp*rloc**2.0_gp))**3)*fac*exp(-pi*pi*g2*2.0_gp*rloc**2.0_gp)
 
                if (g2 /= 0.d0) then

@@ -1315,22 +1315,15 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
      if (input%lin%scf_mode/=LINEAR_MIXPOT_SIMPLE) then
          ! set the initial charge density
          call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-              denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-              !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-              domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-              pnrm,denspot%dpbox%nscatterarr)
+              denspot%rhov,1,denspot%dpbox,pnrm)
       end if
       call updatePotential(input%nspin,denspot,energs)!%eh,energs%exc,energs%evxc)
 
       if (input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE) then
          ! set the initial potential
          call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-              denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-              !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-              domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-              pnrm,denspot%dpbox%nscatterarr)
+              denspot%rhov,1,denspot%dpbox,pnrm)
       end if
-      call local_potential_dimensions(iproc,tmb%lzd,tmb%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
       !! if (input%experimental_mode) then
       !!     ! NEW: TRACE MINIMIZATION WITH ORTHONORMALIZATION ####################################
       !!     ortho_on=.true.
@@ -1617,8 +1610,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   ! @todo pass GPU to be a local variable of this routine (initialized and freed here)
   use module_precisions
   use module_interfaces, only: FullHamiltonianApplication, LDiagHam, &
-       & communicate_density, free_full_potential, inputguess_gaussian_orbitals, &
-       & sumrho
+       & communicate_density, inputguess_gaussian_orbitals, sumrho
   use io, only: write_energies
   use module_types
   use module_xc, only: XC_NO_HARTREE
@@ -1628,7 +1620,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use communications_base, only: comms_cubic
   use communications_init, only: orbitals_communicators
   use communications, only: toglobal_and_transpose
-  use rhopotential, only: full_local_potential, updatePotential
+  use rhopotential
   use public_enums
   use psp_projectors, only: update_nlpsp
   use locreg_operations, only: confpot_data
@@ -1638,6 +1630,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use module_bigdft_arrays
   use gpu_utils_interfaces, only: synchronize_interface
   use locregs
+  use f_refcnts
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -1673,6 +1666,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   type(local_zone_descriptors) :: Lzde
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
+  type(f_reference_counter) :: pot_ref_count
 
   type(paw_objects) :: paw
 
@@ -1738,7 +1732,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   linear = input%linear
   if (input%linear == INPUT_IG_LIG) linear = INPUT_IG_FULL
   call check_linear_and_create_Lzd(iproc,nproc,linear,Lzde,at,orbse,orbs%nspin,rxyz)
-  if (lzde%lintyp == 1) then
+  if (lzde%linear) then
      !in this case update the projector descriptor to be compatible with the locregs
      lr_mask=f_malloc0(Lzde%nlr,id='lr_mask')
      call update_lrmask_array(Lzde%nlr,orbse,lr_mask)
@@ -1995,18 +1989,17 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   !change temporarily value of Lzd%npotddim
   allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
-  call local_potential_dimensions(iproc,Lzde,orbse,denspot%xc,denspot%dpbox%ngatherarr(0,1))
   call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
-  call full_local_potential(iproc,nproc,orbse,Lzde,Lzde%lintyp,denspot%dpbox,&
-       & denspot%xc,denspot%rhov,denspot%pot_work)
+  call full_local_potential(iproc,nproc,orbse,Lzde,denspot%dpbox,&
+       & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
   orbse%nspin=nspin_ig
 
   !update the locregs in the case of locreg for input guess
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
   call FullHamiltonianApplication(iproc,nproc,at,orbse,&
-       Lzde,nlpsp,confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,psi,hpsi,paw,&
+       Lzde,nlpsp,confdatarr,denspot%dpbox,denspot%pot_work,psi,hpsi,paw,&
        energs,input%SIC,GPUe,denspot%xc,&
        pkernel=denspot%pkernelseq)
 
@@ -2015,12 +2008,13 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 !!$        Lzde,confdatarr,denspot%dpbox%ngatherarr,denspot%pot_work,psi,hpsi,&
 !!$        energs,input%SIC,GPUe,3,pkernel=denspot%pkernelseq)
   call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
-  !restore the good value
-  call local_potential_dimensions(iproc,Lzde,orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
 
   !deallocate potential
-  call free_full_potential(denspot%dpbox%mpi_env%nproc,Lzde%lintyp,&
-       & denspot%xc,denspot%pot_work)
+  if (f_associated(pot_ref_count)) then
+     call f_free_ptr(denspot%pot_work)
+     call f_ref_free(pot_ref_count)
+  end if
+  nullify(denspot%pot_work)
   call f_free_ptr(orbse%ispot)
 
   deallocate(confdatarr)
@@ -2498,7 +2492,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   else
      allocate(KSwfn%confdatarr(KSwfn%orbs%norbp))
      call default_confinement_data(KSwfn%confdatarr,KSwfn%orbs%norbp)
-     call local_potential_dimensions(iproc,KSwfn%Lzd,KSwfn%orbs,denspot%xc,denspot%dpbox%ngatherarr(0,1))
   end if
 
   ! PAW storage initialisation.
@@ -3213,7 +3206,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
          !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
          !there's a problem here if we set init to false, as init_foe will then nullify foe_obj without deallocating/reallocating
          !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, atoms%astruct, in, KSwfn%orbs, tmb%orbs, tmb%foe_obj, .false.)
-         call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d, denspot%rhov)
+         call clean_rho(iproc, nproc, denspot%dpbox%ndimrho, denspot%rhov)
      end if
 
      ! CDFT: calculate w(r) and w_ab, define some initial guess for V and initialize other cdft_data stuff
@@ -3253,10 +3246,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      if (in%lin%scf_mode/=LINEAR_MIXPOT_SIMPLE) then
         ! set the initial charge density
         call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-             denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-             !atoms%astruct%cell_dim(1)*atoms%astruct%cell_dim(2)*atoms%astruct%cell_dim(3),&
-             domain_volume(atoms%astruct%cell_dim,atoms%astruct%dom),&
-             pnrm,denspot%dpbox%nscatterarr)
+             denspot%rhov,1,denspot%dpbox,pnrm)
      end if
      !!call deallocateCommunicationbufferSumrho(tmb%comsr, subname)
 
@@ -3265,10 +3255,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      if (in%lin%scf_mode==LINEAR_MIXPOT_SIMPLE) then
         ! set the initial potential
         call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-             denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-             !atoms%astruct%cell_dim(1)*atoms%astruct%cell_dim(2)*atoms%astruct%cell_dim(3),&
-             domain_volume(atoms%astruct%cell_dim,atoms%astruct%dom),&
-             pnrm,denspot%dpbox%nscatterarr)
+             denspot%rhov,1,denspot%dpbox,pnrm)
      end if
 
     !call plot_density(bigdft_mpi%iproc,bigdft_mpi%nproc,'potential.cube', &

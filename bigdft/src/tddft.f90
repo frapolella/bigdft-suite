@@ -9,25 +9,27 @@
 
 
 !> Calculate the coupling matrix for the TD-DFT a la Casida
-subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,n3p,n3parr,Glr,tddft_approach,orbs,&
+subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,dpbox,n3parr,Glr,tddft_approach,orbs,&
      orbsv,fxc,pkernelseq,psi,psiv,exc_fac,bitp)
   use module_precisions
   use module_types
+  use module_dpbox
   use locregs
   use box
   use module_bigdft_arrays
   use f_enums
   implicit none
-  integer, intent(in) :: iproc,nproc,n3p!,i3s
+  integer, intent(in) :: iproc,nproc!,i3s
 !  real(gp), intent(in) :: hxh,hyh,hzh
   type(atoms_data), intent(in) :: atoms
   type(orbitals_data), intent(in) :: orbs,orbsv
   type(locreg_descriptors), intent(in) :: Glr
   type(f_enumerator), intent(in) :: tddft_approach
+  type(denspot_distribution), intent(in) :: dpbox
   character(len=*), intent(in) :: dir_output
   integer, dimension(0:nproc-1), intent(in) :: n3parr
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
-  real(wp), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),n3p), intent(in) :: fxc
+  real(wp), dimension(dpbox%mesh%ndims(1),dpbox%mesh%ndims(2),dpbox%n3p), intent(in) :: fxc
   type(coulomb_operator), intent(inout) :: pkernelseq
   real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
   real(wp), dimension(orbsv%npsidim_orbs), intent(in) :: psiv
@@ -38,17 +40,17 @@ subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,n3p,n3parr,Glr,tddft_a
   real(wp), dimension(:), allocatable :: psirocc,psirvirt
 
   !temporary call to the coupling matrix calculation
-  psirocc = f_malloc(max(max(Glr%mesh%ndim*orbs%norbp, n3parr(0)*orbs%norb), 1),id='psirocc')
-  psirvirt = f_malloc(max(max(Glr%mesh%ndim*orbsv%norbp, n3parr(0)*orbsv%norb), 1),id='psirvirt')
+  psirocc = f_malloc(max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp), 1),id='psirocc')
+  psirvirt = f_malloc(max(dpbox_exctx_dim(dpbox, orbsv%norb, orbsv%norbp), 1),id='psirvirt')
 
-  call prepare_psirocc(iproc,nproc,Glr,orbs,n3p,n3parr,psi,psirocc)
+  call prepare_psirocc(iproc,nproc,Glr,orbs,dpbox,psi,psirocc)
 
-  call prepare_psirocc(iproc,nproc,Glr,orbsv,n3p,n3parr,psiv,psirvirt)
+  call prepare_psirocc(iproc,nproc,Glr,orbsv,dpbox,psiv,psirvirt)
 
   call center_of_charge(atoms,rxyz,chargec)
 
   call calculate_coupling_matrix(iproc,nproc,dir_output,bitp,tddft_approach,orbs%nspin, &
-       Glr%mesh%ndims(1)*Glr%mesh%ndims(2)*n3p,orbs,orbsv,&
+       dpbox%ndimpot,orbs,orbsv,&
        chargec,pkernelseq,fxc,psirocc,psirvirt)
 
 !!$  call coupling_matrix_prelim(iproc,nproc,atoms%astruct%geocode,tddft_approach,orbs%nspin,Glr,orbs,orbsv,&

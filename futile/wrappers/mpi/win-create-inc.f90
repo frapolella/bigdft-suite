@@ -29,11 +29,13 @@
 
   !info=mpiinfo("no_locks", "true")
 
+
   win%disp_unit=mpitypesize(base)
   win%size=int(size,fmpi_address)
   win%comm=fmpi_comm(comm)
+
   call MPI_WIN_CREATE(base, win%size*win%disp_unit, &
-       win%disp_unit, infohandle,win%comm,win%handle, ierr)
+       win%disp_unit, infohandle, win%comm, win%handle, ierr)
 
   if (ierr/=FMPI_SUCCESS) then
      call f_err_throw('Error in mpi_win_create',&

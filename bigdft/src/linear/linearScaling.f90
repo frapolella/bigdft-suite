@@ -53,7 +53,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                        calculate_and_write_multipole_matrices
   use transposed_operations, only: calculate_overlap_transposed
   use foe_base, only: foe_data_set_real
-  use rhopotential, only: full_local_potential
   use transposed_operations, only: calculate_overlap_transposed
 !!$  use bounds, only: geocode_buffers
   use orthonormalization, only : orthonormalizeLocalized
@@ -1847,10 +1846,7 @@ end if
               ! use it_scc+1 since we already have the density from the input guess as iteration 1
               !!rho_tmp=denspot%rhov
               call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-alpha_mix,denspot%mix,&
-                   denspot%rhov,it_scc+1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                   !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-                   domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-                   pnrm,denspot%dpbox%nscatterarr)
+                   denspot%rhov,it_scc+1,denspot%dpbox,pnrm)
                !!rho_tmp=rho_tmp-denspot%rhov
                !!tt=ddot(size(rho_tmp),rho_tmp,1,rho_tmp,1)
                !!call fmpi_allreduce(tt,1,FMPI_SUM,bigdft_mpi%mpi_comm)
@@ -1961,10 +1957,7 @@ end if
            ! Mix the potential
            if(input%lin%scf_mode==LINEAR_MIXPOT_SIMPLE) then
               call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-alpha_mix,denspot%mix,&
-                   denspot%rhov,it_scc+1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                   !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-                   domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-                   pnrm,denspot%dpbox%nscatterarr)
+                   denspot%rhov,it_scc+1,denspot%dpbox,pnrm)
                   !write(*,*) 'after mix_rhopot 1.1: pnrm', pnrm
 
               !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
@@ -2496,10 +2489,7 @@ end if
       !this is associated but not used in the routine for linear scaling
       call orbital_basis_associate(ob,orbs=KSwfn%orbs,Lzd=KSwfn%Lzd,id='intermediate_forces')
       call calculate_forces(iproc,nproc,denspot%pkernel%mpi_env%nproc,KSwfn%Lzd%Glr,at,ob,nlpsp,rxyz,&
-           KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-           denspot%dpbox,&
-           denspot%dpbox%i3s+denspot%dpbox%i3xcsh,denspot%dpbox%n3p,denspot%dpbox%nrhodim,&
-           .false.,denspot%dpbox%ngatherarr,denspot%rho_work,&
+           denspot%dpbox,.false.,denspot%rho_work,&
            denspot%pot_work,denspot%V_XC,fion,fdisp,fxyz,&
            input%calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,denspot%psoffset,1,tmb,fpulay)
       call orbital_basis_release(ob)

@@ -51,19 +51,19 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      orbs,orbsv,nvirt,Lzd,comms,commsv,&
      hx,hy,hz,rxyz,rhopot,psi,v,dpcom,xc,GPU)
   use module_precisions
-  use module_dpbox, only: denspot_distribution
+  use module_dpbox
   use module_types
-  use module_interfaces, only: free_full_potential, orthogonalize, write_eigen_objects
+  use module_interfaces, only: orthogonalize, write_eigen_objects
   use module_xc
   use locregs
   use yaml_output
   use communications, only: transpose_v, untranspose_v
-  use rhopotential, only: full_local_potential
+  use rhopotential
   use module_bigdft_mpi
   use module_bigdft_output
   use wrapper_linalg
   use module_bigdft_arrays
-  use wrapper_linalg
+  use f_refcnts
   implicit none
   integer, intent(in) :: iproc,nproc
   integer, intent(in) :: nvirt
@@ -95,6 +95,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   real(wp), dimension(:), pointer :: psiw,psirocc,pot
   real(wp), dimension(:), allocatable :: ALPHAR,ALPHAI,BETA,VR,VL
   type(paw_objects) ::paw !dummy herem, only used for PAW
+  type(f_reference_counter) :: pot_ref_count
   
   paw%usepaw=.false. !Not using PAW
   call nullify_paw_objects(paw)
@@ -155,10 +156,9 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   !before transposition, create the array of the occupied
   !wavefunctions in real space, for exact exchange calculations
   if (exctX) then
-     psirocc=f_malloc_ptr(max(max(Lzd%Glr%mesh%ndim*orbs%norbp,&
-          dpcom%ngatherarr(0,1)*orbs%norb),1),id='psirocc')
+     psirocc=f_malloc_ptr(max(dpbox_exctx_dim(dpcom, orbs%norb, orbs%norbp),1),id='psirocc')
 
-     call prepare_psirocc(iproc,nproc,Lzd%Glr,orbs,dpcom%nscatterarr(iproc,2),dpcom%ngatherarr(0,1),psi,psirocc)
+     call prepare_psirocc(iproc,nproc,Lzd%Glr,orbs,dpcom,psi,psirocc)
   end if
 
   
@@ -191,13 +191,9 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
 
   ! allocate the potential in the full box
-   call full_local_potential(iproc,nproc,orbsv,Lzd,0,dpcom,xc,rhopot,pot)
-!!$   call full_local_potential(iproc,nproc,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*dpcom%nscatterarr(iproc,2),&
-!!$        Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
-!!$        in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*dpcom%nscatterarr(iproc,1)*nrhodim,i3rho_add,&
-!!$        orbsv,Lzd,0,dpcom%ngatherarr,rhopot,pot)
-   
-  
+   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+
+
   ! **********************************************
   ! some memory work memory 
   hv = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hv')
@@ -945,7 +941,10 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
   call f_free(g)
 
-  call free_full_potential(dpcom%mpi_env%nproc,0,xc,pot)
+  if (f_associated(pot_ref_count)) then
+     call f_free_ptr(pot)
+     call f_ref_free(pot_ref_count)
+  end if
 
   call f_free(ndimovrlp)
 
