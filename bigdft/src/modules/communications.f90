@@ -1080,7 +1080,7 @@ module communications
       integer,dimension(0:nproc-1),intent(in) :: npotarr!< array hosting the non-spin dimension of the potential
       type(p2pComms), intent(inout):: comm
       !real(kind=8), dimension(n1*n2*n3p(iproc)*comm%nspin), intent(in):: sendbuf
-      real(dp), dimension(npotarr(iproc)*comm%nspin), intent(in):: sendbuf
+      real(dp), dimension(max(npotarr(iproc)*comm%nspin,1)), intent(in):: sendbuf
       real(kind=8), dimension(nrecvbuf), intent(out):: recvbuf
       type(local_zone_descriptors), intent(in) :: lzd
 
