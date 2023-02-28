@@ -15,7 +15,7 @@
 ///    Last changed by Christoph Bauinger
 
 //only compile sycl code if the correct compiler is used, otherwise dummy functions are compiled below
-#if defined(SYCL_LANGUAGE_VERSION) && defined (__INTEL_LLVM_COMPILER)
+#if defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
@@ -114,6 +114,7 @@ void dpcpp_malloc(const int nelems,
     try
     {
         (*d_data) = sycl::malloc_device<double>(nelems, *Q);
+        Q->memset(*d_data, 0, nelems*sizeof(double)); //0 result
     }
     catch (...)
     {
@@ -284,7 +285,8 @@ void dpcpp_setdevice(const int where, const int device)
         else
             throw std::invalid_argument("dpcpp_setdevice with invalid where called.");
 
-        std::cout << "Running on Device: " << Q->get_device().get_info<sycl::info::device::name>() << ", device " << device << std::endl;
+
+        //std::cout << "Running on Device: " << Q->get_device().get_info<sycl::info::device::name>() << ", device " << device << std::endl;
     }
     catch(...)
     {
