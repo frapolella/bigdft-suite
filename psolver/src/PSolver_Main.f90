@@ -1517,7 +1517,7 @@ subroutine PS_get_GPU_setup(k,igpu,gpudirect)
     integer, intent(out) :: igpu, gpudirect
 
     if(k%igpu>0 .and. .not. GPU_has_plan(k%GPU)) then
-        print *, "WARNING: igpu value forcefully set to 0 in PS_get_GPU_setup. Results may not be correct or execute on wrong device."
+        print *, "WARNING: igpu value forced to 0 in PS_get_GPU_setup. Results may be incorrect or execution on wrong device."
         igpu=0
     else
         igpu=k%igpu

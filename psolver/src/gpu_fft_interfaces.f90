@@ -183,6 +183,20 @@ contains
             end subroutine dpcpp_3d_psolver_general
         end interface
 
+        interface
+            subroutine dpcpp_3d_psolver_general_dbfft(N, plan, d_data, d_data2, d_kernel, &
+                    switch_alg, geo, scal_p) bind(C, name='dpcpp_3d_psolver_general_dbfft')
+                use iso_c_binding, only: c_int, c_double, c_intptr_t
+                use f_precisions, only: f_address
+                implicit none
+                integer(kind=c_int), intent(in), value :: switch_alg
+                integer(kind=c_int), dimension(3), intent(in) :: N, geo
+                integer(kind=c_intptr_t), dimension(5), intent(in) :: plan 
+                integer(f_address), intent(in), value :: d_data, d_data2, d_kernel
+                real(kind=c_double), intent(in), value :: scal_p
+            end subroutine dpcpp_3d_psolver_general_dbfft
+        end interface
+
         
         call f_routine(id='gpu_3d_psolver_general_interface')
         call f_timing(TCAT_PSOLV_COMPUT,'ON')
@@ -190,8 +204,16 @@ contains
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
                 switch_alg, geo, scal_p)
-        else if (igpu == 2 .or. igpu == 3) then !sycl gpu and cpu case
-            call dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
+        else if (igpu == 2) then !sycl gpu case
+            !call dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
+            !    switch_alg, geo, scal_p)
+            call dpcpp_3d_psolver_general_dbfft(N, plan, d_data, d_data2, d_kernel, &
+                switch_alg, geo, scal_p)
+            call synchronize_interface(igpu) !required for the dbfft version. Not entirely clear why.
+        else if (igpu == 3) then !sycl cpu case
+            !call dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
+            !    switch_alg, geo, scal_p)
+            call dpcpp_3d_psolver_general_dbfft(N, plan, d_data, d_data2, d_kernel, &
                 switch_alg, geo, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')
