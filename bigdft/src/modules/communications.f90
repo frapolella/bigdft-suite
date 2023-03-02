@@ -1080,7 +1080,7 @@ module communications
       integer,dimension(0:nproc-1),intent(in) :: npotarr!< array hosting the non-spin dimension of the potential
       type(p2pComms), intent(inout):: comm
       !real(kind=8), dimension(n1*n2*n3p(iproc)*comm%nspin), intent(in):: sendbuf
-      real(dp), dimension(npotarr(iproc)*comm%nspin), intent(in):: sendbuf
+      real(dp), dimension(max(npotarr(iproc)*comm%nspin,1)), intent(in):: sendbuf
       real(kind=8), dimension(nrecvbuf), intent(out):: recvbuf
       type(local_zone_descriptors), intent(in) :: lzd
 
@@ -1150,9 +1150,9 @@ module communications
                   end if
                   if (nproc>1 .and. (rma_sync==RMA_SYNC_ACTIVE .or. rma_sync==RMA_SYNC_PASSIVE))  then
                      !comm%window = mpiwindow(n1*n2*n3p(iproc)*comm%nspin, sendbuf(1), bigdft_mpi%mpi_comm)
-                     call fmpi_win_create(comm%window, sendbuf, & !(1), &
+                     call fmpi_win_create(comm%window, sendbuf(1), &
                               !int(n1,f_long)*n2*n3p(iproc)*comm%nspin, 
-                              !int(npotarr(iproc),f_long)*comm%nspin, 
+                              int(npotarr(iproc),f_long)*comm%nspin, &
                               bigdft_mpi%mpi_comm)
                      call fmpi_win_fence(comm%window,FMPI_WIN_OPEN)
 !!$                  else if (nproc>1 .and. rma_sync==RMA_SYNC_PASSIVE) then

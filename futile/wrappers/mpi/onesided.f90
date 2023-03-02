@@ -60,7 +60,7 @@ module f_onesided
      integer(fmpi_integer) :: handle=FMPI_WIN_NULL !< handle of the MPI_WINDOW as returned by MPI call
      integer(fmpi_integer) :: disp_unit=0
      integer(fmpi_address) :: size=0
-     integer(fmpi_address) :: comm=FMPI_COMM_NULL
+     integer(fmpi_integer) :: comm=FMPI_COMM_NULL
      type(dictionary), pointer :: dict_info=>null() !<copy of the information passed to the window
      logical, dimension(:), pointer :: l1_ptr=>null()
      integer(f_integer), dimension(:), pointer :: i1_ptr=>null()
@@ -581,7 +581,7 @@ module f_onesided
 
     select case(toi(why))
     case(FMPI_OPEN)
-       !this should be executed by evarybody in the communicator
+       !this should be executed by every process in the communicator
        call mpi_win_fence(FMPI_MODE_NOPRECEDE, win%handle, ierr)
     case(FMPI_END_READ,FMPI_START_WRITE)
        call mpi_win_fence(FMPI_MODE_NOSTORE, win%handle, ierr)
