@@ -1150,9 +1150,9 @@ module communications
                   end if
                   if (nproc>1 .and. (rma_sync==RMA_SYNC_ACTIVE .or. rma_sync==RMA_SYNC_PASSIVE))  then
                      !comm%window = mpiwindow(n1*n2*n3p(iproc)*comm%nspin, sendbuf(1), bigdft_mpi%mpi_comm)
-                     call fmpi_win_create(comm%window, sendbuf, & !(1), &
+                     call fmpi_win_create(comm%window, sendbuf(1), &
                               !int(n1,f_long)*n2*n3p(iproc)*comm%nspin, 
-                              !int(npotarr(iproc),f_long)*comm%nspin, 
+                              int(npotarr(iproc),f_long)*comm%nspin, 
                               bigdft_mpi%mpi_comm)
                      call fmpi_win_fence(comm%window,FMPI_WIN_OPEN)
 !!$                  else if (nproc>1 .and. rma_sync==RMA_SYNC_PASSIVE) then
