@@ -199,7 +199,7 @@ module module_interfaces
        type(denspot_distribution),intent(in) :: dpbox
        real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
        type(confpot_data), dimension(orbs%norbp) :: confdatarr
-       real(wp), dimension(:), pointer :: pot
+       real(wp), dimension(:), intent(inout) :: pot
        !real(wp), dimension(*) :: pot
        type(band_structure_energies), intent(inout) :: eH_KS
        real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout) :: hpsi

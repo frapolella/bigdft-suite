@@ -38,7 +38,6 @@ module get_basis
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, TRANSPOSE_GATHER
       use communications, only: transpose_localized, untranspose_localized, start_onesided_communication, &
                                 synchronize_onesided_communication
-      use rhopotential, only: full_local_potential
       use sparsematrix_base, only: assignment(=), sparsematrix_malloc, sparsematrix_malloc_ptr, SPARSE_FULL, &
                                    SPARSE_TASKGROUP, DENSE_FULL
       use constrained_dft, only: cdft_data
@@ -53,8 +52,8 @@ module get_basis
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
       use module_bigdft_arrays
-      use f_refcnts
       use wrapper_MPI, only: fmpi_irecvbuf_get_data
+      use module_xc
       !  use Poisson_Solver
       !use allocModule
       implicit none
@@ -131,20 +130,24 @@ module get_basis
       integer,dimension(3) :: power
       real(kind=8),dimension(:,:),pointer :: weight_matrixp
       real(kind=8), dimension(:), pointer :: matrix_compr
+      real(wp), dimension(:), allocatable :: pot_work
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
-      type(f_reference_counter) :: pot_ref_count
     
       call f_routine(id='getLocalizedBasis')
     
     
       !energs_loc = energy_terms_null()
+    
+      if (xc_exctXfac(denspot%xc) /= 0.0_gp) then
+         stop 'exctX not yet implemented!'
+      end if
+
       delta_energy_arr=f_malloc(nit_basis+6,id='delta_energy_arr')
       kernel_best=sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_best')
       energy_diff=.false.
     
       ! Allocate all local arrays.
       call allocateLocalArrays()
-    
     
       call timing(iproc,'getlocbasinit','ON')
       tmb%can_use_transposed=.false.
@@ -303,13 +306,11 @@ module get_basis
                   ekin = energs_base%eH_KS%ekin
               end if
           end if
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
           ! only potential
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
+                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,pot_work,&
                    & tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
                    & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp,&
@@ -322,7 +323,7 @@ module get_basis
           else
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                    tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,&
-                   & denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
+                   & pot_work,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
                    & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           end if
@@ -1061,11 +1062,6 @@ module get_basis
       !!end if
     
     
-      ! Deallocate potential
-      if (f_associated(pot_ref_count)) then
-         call f_free_ptr(denspot%pot_work)
-         call f_ref_free(pot_ref_count)
-      end if
       nullify(denspot%pot_work)
       
       ! ! Keep the values for the next iteration
@@ -1111,7 +1107,7 @@ module get_basis
         !   This subroutine allocates all local arrays.
         !
         logical :: with_confpot
-        integer :: iiorb, ilr, ncplx
+        integer :: iiorb, ilr, ncplx, iorb, size_lpot_max
         real(gp) :: kx, ky, kz
     
           alpha = f_malloc(tmb%orbs%norbp,id='alpha')
@@ -1134,6 +1130,14 @@ module get_basis
              nullify(lhphiold)
           end if
           !hpsi_noprecond = f_malloc(tmb%npsidim_orbs,id='hpsi_noprecond')
+          size_lpot_max = 0
+          do iorb=1,tmb%orbs%norbp
+             ilr = tmb%orbs%inwhichlocreg(iorb+tmb%orbs%isorb)
+             !determine the dimension of the potential array
+             size_lpot_max = max(size_lpot_max,int(tmb%ham_descr%Lzd%Llr(ilr)%mesh%ndim))
+          end do
+          pot_work = f_malloc(size_lpot_max, id='pot_work')
+
     
     
           !!allocate(precond_convol_workarrays(tmb%orbs%norbp))
@@ -1186,6 +1190,7 @@ module get_basis
           call f_free_ptr(lhphiold)
           call f_free(psidiff)
         end if
+        call f_free(pot_work)
         !call f_free(hpsi_noprecond)
         !!do iorb=1,tmb%orbs%norbp
         !!    iiorb=tmb%orbs%isorb+iorb

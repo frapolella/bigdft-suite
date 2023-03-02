@@ -29,9 +29,9 @@ module get_kernel
       use yaml_output
       use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
-      use communications, only: transpose_localized, start_onesided_communication, communicate_basis_for_density_collective
+      use communications, only: transpose_localized, start_onesided_communication, &
+           communicate_basis_for_density_collective, synchronize_onesided_communication
       use constrained_dft
-      use rhopotential, only: full_local_potential
       use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, sparsematrix_malloc, &
                                    DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP
       use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, &
@@ -54,7 +54,6 @@ module get_kernel
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
-      use f_refcnts
       implicit none
 
       ! Calling arguments
@@ -93,8 +92,9 @@ module get_kernel
       real(kind=8),intent(inout),optional :: eproj, ekin
 
       ! Local variables
-      integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j
+      integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j, ilr, size_lpot_max
       real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f, eval, tmparr1, tmparr2, tmparr, ovrlp_large, ham_large, eval2
+      real(wp), dimension(:), allocatable :: pot_work
       real(kind=8),dimension(:,:),allocatable :: ovrlp_fullp, tempmat
       real(kind=8),dimension(:,:,:),allocatable :: matrixElements
       type(confpot_data),dimension(:),allocatable :: confdatarrtmp
@@ -104,7 +104,6 @@ module get_kernel
       real(kind=8) :: max_deviation, mean_deviation, KSres, max_deviation_p,  mean_deviation_p, maxdiff, tt
       real(kind=8) :: asymm_S, asymm_H, asymm_K
       integer,dimension(:),allocatable :: row_ind, col_ptr !, n3p
-      type(f_reference_counter) :: pot_ref_count
 
       call f_routine(id='get_coeff')
 
@@ -203,18 +202,23 @@ module get_kernel
                   call yaml_map('PSP and kinetic Hamiltonian application','from memory')
               end if
           end if
-          !!do i=1,tmb%ham_descr%comgp%nrecvbuf
-          !!    write(8000+iproc,'(a,i8,es16.6)') 'i, recvbuf(i)', i, tmb%ham_descr%comgp%recvbuf(i)
-          !!end do
-          !call wait_p2p_communication(iproc, nproc, tmb%ham_descr%comgp)
           ! only potential
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
+          call timing(iproc,'Pot_commun    ','ON')
+          call synchronize_onesided_communication(iproc, nproc, tmb%ham_descr%comgp)
+          call timing(iproc,'Pot_commun    ','OF')
+          size_lpot_max = 0
+          do iorb=1,tmb%orbs%norbp
+             ilr = tmb%orbs%inwhichlocreg(iorb+orbs%isorb)
+             !determine the dimension of the potential array (copied from full_local_potential)
+             size_lpot_max = max(size_lpot_max,int(tmb%ham_descr%Lzd%Llr(ilr)%mesh%ndim))
+          end do
+          pot_work = f_malloc(size_lpot_max,id='pot_work')
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
+               tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,pot_work,&
                & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,2,denspot%xc,&
                & pkernel=denspot%pkernelseq,&
                & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
+          call f_free(pot_work)
           call timing(iproc,'glsynchham1','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
                & tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&
@@ -233,10 +237,6 @@ module get_kernel
           !end if
           !END DEBUG
 
-          if (f_associated(pot_ref_count)) then
-             call f_free_ptr(denspot%pot_work)
-             call f_ref_free(pot_ref_count)
-          end if
           nullify(denspot%pot_work)
 
           ! Calculate the matrix elements <phi|H|phi>.

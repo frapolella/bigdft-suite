@@ -132,7 +132,7 @@ module rhopotential
 
     !> Build the potential in the whole box
     !! Control also the generation of an orbital
-    subroutine full_local_potential(iproc,nproc,orbs,Lzd,dpbox,xc,potential,pot,pot_ref_count,comgp)
+    subroutine full_local_potential(iproc,nproc,orbs,Lzd,dpbox,xc,potential,pot,pot_ref_count)
       !ndimpot,mesh%ndim,nspin,&
       !   ndimrhopot,i3rho_add,orbs,&
       !   Lzd,iflag,ngatherarr,potential,pot,comgp)
@@ -140,8 +140,6 @@ module rhopotential
        use module_types
        use module_xc
        use module_dpbox
-       use communications_base, only: p2pComms
-       use communications, only: synchronize_onesided_communication
        use locreg_operations, only: global_to_local
        use module_dpbox, only: denspot_distribution
        use module_bigdft_arrays
@@ -161,8 +159,6 @@ module rhopotential
        real(wp), dimension(max(dpbox%ndimrhopot,orbs%nspin)), intent(in), target :: potential !< Distributed potential. Might contain the density for the SIC treatments
        type(f_reference_counter), intent(inout) :: pot_ref_count
        real(wp), dimension(:), pointer :: pot
-       !type(p2pCommsGatherPot),intent(inout), optional:: comgp
-       type(p2pComms),intent(inout), optional:: comgp
        !local variables
        character(len=*), parameter :: subname='full_local_potential'
        logical :: newvalue !orbital dependent potential
@@ -184,25 +180,6 @@ module rhopotential
        !       region this routine should then be modified or integrated in HamiltonianApplication
        ! WARNING : orbs%nspin and dpbox%nrhodim are not the same !! Check if orbs%nspin should be replaced everywhere
        !#############################################################################
-       if (present(comgp)) then
-          call timing(iproc,'Pot_commun    ','ON')
-          call synchronize_onesided_communication(iproc, nproc, comgp)
-          call timing(iproc,'Pot_commun    ','OF')
-          if(.not.associated(pot)) then !otherwise this has been done already... Should be improved.
-             if (xc_exctXfac(xc) /= 0.0_gp) then
-                stop 'exctX not yet implemented!'
-             end if
-
-             size_lpot_max = 0
-             do iorb=1,orbs%norbp
-                ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-                !determine the dimension of the potential array (copied from full_local_potential)
-                size_lpot_max = max(size_lpot_max,int(Lzd%Llr(ilr)%mesh%ndim))
-             end do
-             pot = f_malloc_ptr(size_lpot_max,id='pot')
-             pot_ref_count = f_ref_new('pot')
-          end if
-       else
           call timing(iproc,'Pot_commun    ','ON')
           !determine the dimension of the potential array
           npot = dpbox%mesh%ndim * orbs%nspin
@@ -334,7 +311,6 @@ module rhopotential
           end if
 
           call timing(iproc,'Pot_after_comm','OF')
-       end if
 
        call f_release_routine()
 

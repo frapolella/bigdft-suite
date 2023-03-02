@@ -659,7 +659,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   type(denspot_distribution),intent(in) :: dpbox
   real(wp), dimension(npsidim_orbs), intent(in) :: psi
   type(confpot_data), dimension(orbs%norbp) :: confdatarr
-  real(wp), dimension(:), pointer :: pot
+  real(wp), dimension(:), intent(inout) :: pot
   !real(wp), dimension(*) :: pot
   type(band_structure_energies), intent(inout) :: eH_KS
   real(wp), target, dimension(max(1,npsidim_orbs)), intent(inout) :: hpsi
