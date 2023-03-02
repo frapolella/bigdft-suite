@@ -50,7 +50,7 @@ module fmpi_types
     module procedure mpitypesize_i1, mpitypesize_li1, mpitypesize_i2
   end interface mpitypesize
 
-  !might be included in a config.inc fine
+  !might be included in a config.inc file
   integer, parameter, public :: fmpi_integer=kind(MPI_INTEGER) !as MPI_INTEGER_KIND is a spec of C MPI
   integer, parameter, public :: fmpi_address=MPI_ADDRESS_KIND
   integer, parameter, public :: fmpi_offset=MPI_OFFSET_KIND
@@ -116,6 +116,7 @@ contains
 
   end function mpiinitialized
 
+  !> Such function may be useful to define the default communicator
   pure function fmpi_comm(comm) result(mpi_comm)
     implicit none
     integer(fmpi_integer), intent(in), optional :: comm
