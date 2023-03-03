@@ -64,6 +64,7 @@ module communications_init
       collcom%imethod_overlap = imethod_overlap
 
       ! Split up the z dimension in disjoint pieces.
+      ! note that this is not necessarily the split-up of the poisson solver
       tt = real(lzd%glr%mesh_coarse%ndims(3),kind=8)/real(nproc,kind=8)
       ii = floor(tt)
       n3p = ii
@@ -281,7 +282,7 @@ module communications_init
            0:lzd%glr%mesh_coarse%ndims(2)-1,j3start:j3end),intent(inout) :: weightloc_c, weightloc_f
       type(fmpi_win) ,intent(inout) :: window_c, window_f
       real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,&
-           0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),intent(out) :: weightppp_c, weightppp_f
+           0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),intent(inout) :: weightppp_c, weightppp_f
       real(kind=8),intent(out) :: weight_c_tot_check, weight_f_tot_check
 
       ! Local variables
@@ -298,15 +299,6 @@ module communications_init
 
       call f_routine(id='get_weights')
 
-!      orbs_it=>orbital_iterator(orbs)
-!      do while(associated(orbs_it))
-!        iorb=get_absolute_orbital(orbs_it)
-!        ilr=get_orbital_locreg(orbs_it)
-!
-!        [....]
-!
-!        orbs_it=>orbital_next(orbs_it)
-!      end do
 
       !@NEW ##################################
       isize_c = 0
@@ -4219,6 +4211,7 @@ module communications_init
                   !else
                   !    ii=ks(k)
                   !end if
+                  if (nlen(k) <= 0) cycle !skip the call if nothing to do.
                   ii=modulo(ks(k)-i3start-1,(n3+1))+1
                   if (nproc>1) then
                      call fmpi_accumulate(origin=weightloc(0,0,ii), &
