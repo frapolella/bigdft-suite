@@ -4190,16 +4190,17 @@ module communications_init
 
       call f_routine(id='communicate_weights')
 
+     !Check whether there is an overlap
+     ! Start and end on task iproc, possibly out of box
+     ! The min is for cases where a task has more than the entire box
+     is=modulo(i3startend(1,iproc)-1,n3+1)+1
+     if (i3startend(2,iproc)-i3startend(1,iproc)>n3) then
+         ie=modulo(min(is-1,i3startend(2,iproc))-1,n3+1)+1
+     else
+         ie=modulo(i3startend(2,iproc)-1,n3+1)+1
+     end if
+
       do jproc=0,nproc-1
-          !Check whether there is an overlap
-          ! Start and end on task iproc, possibly out of box
-          ! The min is for cases where a task has more than the entire box
-          is=modulo(i3startend(1,iproc)-1,n3+1)+1
-          if (i3startend(2,iproc)-i3startend(1,iproc)>n3) then
-              ie=modulo(min(is-1,i3startend(2,iproc))-1,n3+1)+1
-          else
-              ie=modulo(i3startend(2,iproc)-1,n3+1)+1
-          end if
           js=i3startend(3,jproc)
           je=i3startend(4,jproc)
           if (je>=js) then
