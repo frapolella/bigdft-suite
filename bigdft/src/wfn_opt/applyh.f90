@@ -499,6 +499,95 @@ subroutine psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,ekin_sum)
 
 end subroutine psi_to_kinpsi
 
+subroutine psi_to_vlockinpsi(lzd, orbs, confdatarr, xc, pkernel, psi, hpsi, pot, alphaSIC, ekin, epot, evsic)
+  use module_precisions
+  use module_types
+  use module_bigdft_arrays
+  use orbitalbasis
+  use locreg_operations
+  use module_xc
+  implicit none
+  type(local_zone_descriptors), intent(in) :: Lzd
+  type(orbitals_data), intent(in) :: orbs
+  type(xc_info), intent(in) :: xc
+  type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
+  type(coulomb_operator), intent(inout) :: pkernel
+  real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
+  real(wp), dimension(max(1,orbs%npsidim_orbs)), intent(inout), target :: hpsi
+  real(wp), dimension(*) :: pot
+  real(gp), intent(in) :: alphaSIC
+  real(gp), intent(out) :: ekin, epot, evsic
+
+  real(wp), dimension(:,:), allocatable :: psir
+  real(wp), dimension(:,:), allocatable :: vsicpsir
+  real(wp), dimension(:), pointer :: hpsi_ptr
+  type(orbital_basis) :: psi_ob
+  type(ket) :: psi_it
+  type(workarr_locham) :: wrk_lh
+  integer :: nsize, nspinor
+  real(gp) :: fi, eSIC_DCi, epot_psi, ekin_psi
+  
+  !initialize the orbital basis object, for psi and hpsi
+  call orbital_basis_associate(psi_ob,orbs=orbs,confdatarr=confdatarr,&
+       phis_wvl=psi,Lzd=Lzd,id='LochamPotKin')
+
+  ekin=0.0_gp
+  epot=0.0_gp
+  evsic=0._gp
+
+!!$         call test_iterator(psi_ob)
+!!$!         stop
+
+  !iterate over the orbital_basis
+  psi_it=orbital_basis_iterator(psi_ob)
+  ! Get the maximal size of the work array psir
+  nsize = 0
+  nspinor = 0
+  loop_lr_size: do while(ket_next_locreg(psi_it))
+     nsize = max(nsize,int(psi_it%lr%mesh%ndim))
+     nspinor = max(nspinor,psi_it%nspinor)
+  end do loop_lr_size
+  psir = f_malloc([nsize,nspinor],id='psir')
+  ! wavefunction after application of the self-interaction potential
+  if (alphaSIC /= 0._gp) then
+     vsicpsir = f_malloc([nsize,nspinor],id='vsicpsir')
+  end if
+
+  psi_it=orbital_basis_iterator(psi_ob)
+  ! print *,'orbs0',psi_it%iorb,psi_it%ilr
+  loop_lr: do while(ket_next_locreg(psi_it))
+     ! print *,'orbs1',psi_it%iorb,psi_it%ilr,psi_it%nspinor,associated(psi_it%lr)
+     !psir = f_malloc0([psi_it%lr%d%n1i*psi_it%lr%d%n2i*psi_it%lr%d%n3i,psi_it%nspinor],id='psir')
+     call f_zero(psir)
+     call initialize_work_arrays_locham(psi_it%lr,psi_it%nspinor,wrk_lh)
+     !print *,'orbs',psi_it%iorb,psi_it%ilr
+
+     loop_psi_lr: do while(ket_next(psi_it,ilr=psi_it%ilr))
+        fi=psi_it%kwgt*psi_it%occup
+        hpsi_ptr => ob_ket_map(hpsi,psi_it)
+        call local_hamiltonian_ket(psi_it,xc,pkernel,wrk_lh,psir,vsicpsir, &
+             hpsi_ptr,pot,eSIC_DCi,alphaSIC,epot_psi,ekin_psi)
+        ekin=ekin+fi*ekin_psi
+        !!if(iproc==0)then
+        !!write(*,'(a,3(x,es14.7))')'Ekin per orbital',fi,ekin,fi*ekin
+        !!endif
+        epot=epot+fi*epot_psi
+        evsic=evsic+alphaSIC*eSIC_DCi
+        !print *,'test',psi_it%iorb,sum(hpsi_ptr)
+        !  print *,'orbs2',psi_it%iorbp,psi_it%iorb,psi_it%ikpt,psi_it%kwgt,psi_it%occup,epot,ekin,psi_it%ispsi,psi_it%nspinor
+     end do loop_psi_lr
+     !deallocations of work arrays
+     !call f_free(psir)
+     call deallocate_work_arrays_locham(wrk_lh)
+  end do loop_lr
+  call f_free(psir)
+  if (allocated(vsicpsir)) then
+     call f_free(vsicpsir)
+  end if
+  !call fmpi_barrier()
+  !stop
+  call orbital_basis_release(psi_ob)
+end subroutine psi_to_vlockinpsi
 
 
 !>   routine for applying the local potentials

@@ -759,7 +759,7 @@ contains
   end subroutine increment_subspace
 
  
-  subroutine local_hamiltonian_ket(psi,ipotmethod,xc,pkernel,wrk_lh,psir,vsicpsir,hpsi,pot,eSIC_DCi,alphaSIC,epot,ekin)
+  subroutine local_hamiltonian_ket(psi,xc,pkernel,wrk_lh,psir,vsicpsir,hpsi,pot,eSIC_DCi,alphaSIC,epot,ekin)
     use module_xc, only: xc_info, xc_exctXfac
     use locreg_operations, only: workarr_locham,psir_to_vpsi, isf_to_daub_kinetic
     use Poisson_Solver, only: coulomb_operator
@@ -767,7 +767,6 @@ contains
     use wrapper_linalg, only: axpy
     implicit none
     type(ket), intent(in) :: psi
-    integer, intent(in) :: ipotmethod
     type(xc_info), intent(in) :: xc
     type(workarr_locham), intent(inout) :: wrk_lh
     real(gp), intent(in) :: alphaSIC
@@ -802,7 +801,7 @@ contains
 
     !Perdew-Zunger SIC scheme
     eSIC_DCi=0.0_gp
-    if (ipotmethod == 2) then
+    if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then
        !in this scheme the application of the potential is already done
 !!$       call PZ_SIC_potential(psi%iorb,psi%lr,psi%ob%orbs,xc,&
 !!$            hh,pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
@@ -814,7 +813,7 @@ contains
             pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
 
        !NonKoopmans' correction scheme
-    else if (ipotmethod == 3) then
+    else if (alphaSIC /= 0._gp) then
        !in this scheme first we have calculated the potential then we apply it
 !!$       call vcopy(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*orbs%nspinor,&
 !!$            psir(1,1),1,vsicpsir(1,1),1)
@@ -830,18 +829,18 @@ contains
          pot(psi%ispot),psir,epot,confdata=psi%confdata)
 
     !ODP treatment (valid only for the nlr=1 case)
-    if (ipotmethod==1) then !Exact Exchange
+    if (exctXcoeff /= 0._gp) then !Exact Exchange
        ispot=1+npoints*(psi%nspin+psi%iorbp-1)
        !add to the psir function the part of the potential coming from the exact exchange
        call axpy(npoints,exctXcoeff,pot(ispot),1,psir(1,1),1)
-    else if (ipotmethod == 2) then !PZ scheme
+    else if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then !PZ scheme
        !subtract the sic potential from the vpsi function
        call axpy(npoints*psi%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
        !add the SIC correction to the potential energy
        epot=epot-alphaSIC*eSICi
        !accumulate the Double-Counted SIC energy
        !>>>done outside eSIC_DC=eSIC_DC+alphaSIC*eSIC_DCi
-    else if (ipotmethod == 3) then !NK scheme
+    else if (alphaSIC /= 0._gp) then !NK scheme
        !add the sic potential from the vpsi function
        call axpy(npoints*psi%nspinor,alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
        epot=epot+alphaSIC*eSICi
