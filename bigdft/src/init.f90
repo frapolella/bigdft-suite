@@ -1998,8 +1998,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
   call FullHamiltonianApplication(iproc,nproc,at,orbse,&
        Lzde,nlpsp,confdatarr,denspot%dpbox,denspot%pot_work,psi,hpsi,paw,&
-       energs%eH_KS,input%SIC,GPUe,denspot%xc,&
-       pkernel=denspot%pkernelseq)
+       energs%eH_KS,input%SIC,GPUe,denspot%xc,denspot%pkernelseq)
 
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
 !!$   call  LocalHamiltonianApplication(iproc,nproc,at,orbse,&

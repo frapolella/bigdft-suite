@@ -3389,7 +3389,7 @@ OCL:
 
 occupancy_uo2:
   EH: 1.001e-10
-  EKS: 2.8e-11
+  EKS: 3.0e-11
   EXC: 1.001e-10
   Ekin: 1.0001e-09
   Enl: 7.001e-10

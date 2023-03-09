@@ -180,18 +180,16 @@ module module_interfaces
 
 
        interface
-         subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
+         subroutine LocalHamiltonianApplication(iproc,nproc,orbs,&
           Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-          eH_KS,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,potential,comgp,hpsi_noconf,econf)
+          eH_KS,SIC,GPU,xc,pkernel,orbsocc,psirocc)
          use module_precisions
        use module_dpbox
        use module_types
        use module_xc
          use locreg_operations, only: confpot_data
        implicit none
-       integer, intent(in) :: PotOrKin !< if true, only the potential operator is applied
-       integer, intent(in) :: iproc,nproc,npsidim_orbs
-       type(atoms_data), intent(in) :: at
+       integer, intent(in) :: iproc,nproc
        type(orbitals_data), intent(in) :: orbs
        type(local_zone_descriptors), intent(in) :: Lzd
        type(SIC_data), intent(in) :: SIC
@@ -204,13 +202,9 @@ module module_interfaces
        type(band_structure_energies), intent(inout) :: eH_KS
        real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout) :: hpsi
        type(GPU_pointers), intent(inout) :: GPU
-       type(coulomb_operator), intent(inout), optional :: pkernel
+       type(coulomb_operator), intent(inout) :: pkernel
        type(orbitals_data), intent(in), optional :: orbsocc
        real(wp), dimension(:), pointer, optional :: psirocc
-       real(wp), dimension(*), intent(in), optional, target :: potential !< Distributed potential. Might contain the density for the SIC treatments
-       type(p2pComms),intent(inout), optional:: comgp
-       real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout),optional :: hpsi_noconf
-       real(gp),intent(out),optional :: econf
          END SUBROUTINE LocalHamiltonianApplication
        end interface
 
@@ -775,7 +769,7 @@ module module_interfaces
        type(band_structure_energies), intent(inout) :: eH_KS
        real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(out) :: hpsi
        type(GPU_pointers), intent(inout) :: GPU
-       type(coulomb_operator), intent(in), optional :: pkernel
+       type(coulomb_operator), intent(in) :: pkernel
        type(orbitals_data), intent(in), optional :: orbsocc
        real(wp), dimension(:), pointer, optional :: psirocc
        !PAW variables:
