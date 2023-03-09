@@ -745,141 +745,24 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   if (ipotmethod==1) then
      !exact exchange for virtual orbitals (needs psirocc)
 
-     !here we have to add the round part
+     ispot=int(Lzd%Glr%mesh%ndim)*orbs%nspin+1
      if (present(psirocc) .and. present(orbsocc)) then
-!!$        call exact_exchange_potential_virt(iproc,nproc,at%astruct%geocode,orbs%nspin,&
+        !exact exchange for virtual orbitals (needs psirocc)
+        !here we have to add the round part
         call exact_exchange_potential_virt(iproc,nproc,orbs%nspin,&
              Lzd%Glr,orbsocc,orbs,dpbox,pkernel,psirocc,psi,pot(ispot))
         eH_KS%eexctX = 0._gp
      else
         !here the condition for the scheme should be chosen
         if (.not. op2p_flag) then
-!!$           call exact_exchange_potential(iproc,nproc,at%astruct%geocode,xc,orbs%nspin,&
-           call exact_exchange_potential(iproc,nproc,xc,orbs%nspin,&
+           call exact_exchange_potential(iproc,nproc,orbs%nspin,&
                 Lzd%Glr,orbs,dpbox,pkernel,psi,pot(ispot),eH_KS%eexctX)
         else
-
-!!$            call exact_exchange_potential_round(iproc,nproc,xc,orbs%nspin,Lzd%Glr,orbs,&
-!!$                0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
-!!$                pkernel,psi,pot(ispot),eH_KS%eexctX)
-
-           !the psi should be transformed in real space, do it within the orbital basis iterators
-           psir = f_malloc0([int(Lzd%Glr%mesh%ndim), orbs%norbp],id='psir')
-           !initialize the orbital basis object, for psi and hpsi
-           call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=psi,Lzd=Lzd,id='LocalHamiltonianApplication')
-           !iterate over the orbital_basis
-           psi_it=orbital_basis_iterator(psi_ob)
-           do while(ket_next_locreg(psi_it))
-              call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
-              do while(ket_next(psi_it,ilr=psi_it%ilr))
-                 call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,psir(1,psi_it%iorbp))
-              end do
-              !deallocations of work arrays
-              call deallocate_work_arrays_sumrho(w)
-           end do
-           call orbital_basis_release(psi_ob)
-
-           !starting new approach for the exact exchange
-           !vpsi_tmp = f_malloc0([Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i, orbs%norbp],id='vpsi_tmp')
-           if (orbs%nspin==2) then
-              sfac=1.0_gp
-              ngroup=2
-           else
-              sfac=0.5_gp
-              ngroup=1
-           end if
-           !construct the OP2P scheme and test it
-           !use temporaryly tyhe nvrct_par array
-           nobj_par = f_malloc0((/ 0.to.nproc-1, 1.to.ngroup /),id='nobj_par')
-
-           call fill_nobj_par_for_OP2P(nproc,ngroup,orbs,nobj_par)
-
-           ndim=int(Lzd%Glr%mesh%ndim)
-
-           symmetric=.false.
-           call f_zero(pot(ispot),ndim*orbs%norbp)
-           !if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
-           !Comment because the test is not fully operational.
-           !!$ call OP2P_unitary_test(bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric)
-           call PS_get_GPU_setup(pkernel,igpu,gpudirect)
-           ! if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
-           !    igpu=0
-           !    if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
-           ! else
-           !    igpu=pkernel%igpu
-           ! end if
-           ! gpudirect=0
-           ! !check that we did not deactivate gpudirect manually
-           ! if(igpu==1 .and. pkernel%use_gpu_direct) gpudirect=1
-
-           if (pkernel%igpu > 0 .and. igpu == 0 .and. iproc==0) then
-             call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
-           end if
-           call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
-
-           !initialization deactivates gpudirect if not enough memory (these parts should go via accessors in the PS_set_options somehow)
-           if(gpudirect==1 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
-
-           !allocate work array for the internal exctx calculation
-           rp_ij = f_malloc(ndim,id='rp_ij')
-           eH_KS%eexctX=0.0_gp
-           !initialize the OP2P descriptor for the communication
-           call set_OP2P_iterator(pkernel%igpu, iproc,OP2P,iter,orbs%norbp,psir,pot(ispot:ispot+OP2P%ndim*orbs%norbp-1))!vpsi_tmp)
-           !main loop
-           if (iproc == 0) call yaml_newline()
-           OP2P_exctx_loop: do
-              call OP2P_communication_step(pkernel%igpu, iproc,OP2P,iter)
-
-              if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu)
-
-              if (iter%event == OP2P_EXIT) exit OP2P_exctx_loop
-              call internal_calculation_exctx(iter%istep,sfac,pkernel,orbs%norb,orbs%occup,orbs%spinsgn,&
-                   iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
-                   iter%phi_i,iter%phi_j,eH_KS%eexctX,rp_ij)
-
-              if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !sync for correct timing on host side. Not required for correctness
-
-              if (iproc == 0) then
-                 call OP2P_info(iter,OP2P,prc,tel,trm)
-                 call yaml_comment('Exact exchange calculation: '+prc**'(i3)'+&
-                      '%; Time (s): Elapsed='+tel**'(1pg12.2)'&
-                      +', Remaining='+trm**'(1pg12.2)')
-              end if
-           end do OP2P_exctx_loop
-
-           !we need to get the result back from the card (and synchronize with it, finally)
-           if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
-              !call get_gpu_data(1, eH_KS%eexctX, pkernel%GPU%eexctX )
-              !call synchronize()
-              !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
-              !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
-              !              pkernel%stay_on_gpu=0
-              call get_gpu_data_interface(pkernel%igpu, 1, eH_KS%eexctX, pkernel%GPU%eexctX)
-              call synchronize_interface(pkernel%igpu)
-              call gpumemset_interface(pkernel%igpu, pkernel%GPU%eexctX,0,1)
-           end if
-           call free_OP2P_data(pkernel%igpu, OP2P)
-           if (nproc>1) call fmpi_allreduce(eH_KS%eexctX,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-           !the exact exchange energy is half the Hartree energy (which already has another half)
-           eH_KS%eexctX=-xc_exctXfac(xc)*eH_KS%eexctX
-           if (iproc == 0) call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
-           !call f_memcpy(n=ndim*orbs%norbp,src=vpsi_tmp(1,1),dest=pot(ispot))
-           call f_free(nobj_par)
-           call f_free(rp_ij)
-           !call f_free(vpsi_tmp)
-
-
-!!$            call exact_exchange_potential_round_clean(iproc,nproc,xc,orbs%nspin,&
-!!$                 Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,orbs,&
-!!$                 !0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
-!!$                 pkernel,psir,pot(ispot),eH_KS%eexctX)
-
-           call f_free(psir)
-
-
-           !call exact_exchange_potential_op2p(iproc,nproc,xc,Lzd%Glr,orbs,pkernel,psi,pot(ispot),eH_KS%eexctX)
-
+           call exact_exchange_potential_op2p(iproc,nproc,Lzd,orbs,pkernel, &
+                psi,dpbox,pot(ispot),eH_KS%eexctX)
         end if
+        energs%eexctX = -xc_exctXfac(xc) * energs%eexctX
+        if (iproc == 0) call yaml_map('Exact Exchange Energy',energs%eexctX,fmt='(1pe18.11)')
      end if
      !print *,'iproc,eexctX',iproc,eexctX
   else if (ipotmethod==3) then
@@ -1039,31 +922,6 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
   call f_release_routine()
 
 END SUBROUTINE LocalHamiltonianApplication
-
-subroutine fill_nobj_par_for_OP2P(nproc,ngroup,orbs,nobj_par)
-  use module_types, only: orbitals_data
-  implicit none
-  integer, intent(in) :: nproc,ngroup
-  type(orbitals_data), intent(in) :: orbs
-  integer, dimension(0:nproc-1,ngroup), intent(out) :: nobj_par
-  !local variables
-  integer :: isorb,jproc,norbp
-
-  isorb=0
-  do jproc=0,nproc-1
-     norbp=orbs%norb_par(jproc,0)
-     !transition region
-     if (isorb+norbp > orbs%norbu .and. isorb < orbs%norbu) then
-        nobj_par(jproc,1)=orbs%norbu-isorb
-        if (ngroup==2) nobj_par(jproc,2)=isorb+norbp-orbs%norbu
-     else if (isorb >= orbs%norbu .and. ngroup==2) then
-        nobj_par(jproc,2)=norbp
-     else
-        nobj_par(jproc,1)=norbp
-     end if
-     isorb=isorb+norbp
-  end do
-end subroutine fill_nobj_par_for_OP2P
 
 subroutine NonLocalHamiltonianApplication(iproc,at,npsidim_orbs,orbs,&
      Lzd,nl,psi,hpsi,eproj_sum,paw)
