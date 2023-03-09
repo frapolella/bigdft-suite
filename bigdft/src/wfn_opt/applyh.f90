@@ -360,7 +360,7 @@ subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
      end if
      size_Lpot = int(Lzd%Llr(ilr_orb)%mesh%ndim)
 
-     call extract_potential(ispin, ilr_orb, size_lpot, lzd, pot, comgp)
+     call extract_potential(ispin, Lzd%Llr(ilr), lzd%glr, pot, comgp)
 
      !apply the potential to the psir wavefunction and calculate potential energy
      if (present(vpsi_noconf)) then

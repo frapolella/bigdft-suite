@@ -679,15 +679,16 @@ module rhopotential
     end subroutine clean_rho
 
 
-    subroutine extract_potential(ispin, ilr, size_lpot, lzd, pot, comgp)
+    subroutine extract_potential(ispin, lr, glr, pot, comgp)
       use module_types
+      use locregs
       use locreg_operations, only: global_to_local_parallel
       implicit none
 
       ! Calling arguments
-      integer,intent(in) :: ispin, ilr, size_lpot
-      type(local_zone_descriptors),intent(in) :: lzd
-      real(kind=8),dimension(size_lpot),intent(out) :: pot
+      integer,intent(in) :: ispin
+      type(locreg_descriptors), intent(in) :: lr, glr
+      real(kind=8),dimension(lr%mesh%ndim),intent(out) :: pot
       type(p2pComms),intent(in):: comgp
 
       ! Local variables
@@ -697,27 +698,27 @@ module rhopotential
       ishift=(ispin-1)*comgp%nrecvBuf
 
       ! Extract the part of the potential which is needed for the current localization region.
-      i3s=modulo(lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1-comgp%ise(5)+2 ! starting index of localized  potential with respect to total potential in comgp%recvBuf
-      i3e=i3s+lzd%Llr(ilr)%mesh%ndims(3)-1 ! ending index of localized potential with respect to total potential in comgp%recvBuf
-      i2s=modulo(lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1-comgp%ise(3)+2
-      i2e=i2s+lzd%Llr(ilr)%mesh%ndims(2)-1
-      i1s=modulo(lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1-comgp%ise(1)+2
-      i1e=i1s+lzd%Llr(ilr)%mesh%ndims(1)-1
+      i3s=modulo(lr%nboxi(1,3)-1,glr%mesh%ndims(3))+1-comgp%ise(5)+2 ! starting index of localized  potential with respect to total potential in comgp%recvBuf
+      i3e=i3s+lr%mesh%ndims(3)-1 ! ending index of localized potential with respect to total potential in comgp%recvBuf
+      i2s=modulo(lr%nboxi(1,2)-1,glr%mesh%ndims(2))+1-comgp%ise(3)+2
+      i2e=i2s+lr%mesh%ndims(2)-1
+      i1s=modulo(lr%nboxi(1,1)-1,glr%mesh%ndims(1))+1-comgp%ise(1)+2
+      i1e=i1s+lr%mesh%ndims(1)-1
       !!!! Make sure that the length is not larger than the global box (only possible for non-free BC)
       if (comgp%ise(2)>=comgp%ise(1)) then
           ni1=comgp%ise(2)-comgp%ise(1)+1
       else
           ! This is the case with aperiodic wrap around
-          ni1=comgp%ise(2)+lzd%glr%mesh%ndims(1)-comgp%ise(1)+1
+          ni1=comgp%ise(2)+glr%mesh%ndims(1)-comgp%ise(1)+1
       end if
       if (comgp%ise(4)>=comgp%ise(3)) then
           ni2=comgp%ise(4)-comgp%ise(3)+1
       else
           ! This is the case with aperiodic wrap around
-          ni2=comgp%ise(4)+lzd%glr%mesh%ndims(2)-comgp%ise(3)+1
+          ni2=comgp%ise(4)+glr%mesh%ndims(2)-comgp%ise(3)+1
       end if
-      if(i3e-i3s+1 /= Lzd%Llr(ilr)%mesh%ndims(3)) then
-         write(*,'(a,i0,3x,i0)') 'ERROR: i3e-i3s+1 /= Lzd%Llr(ilr)%mesh%ndims(3)',i3e-i3s+1, Lzd%Llr(ilr)%mesh%ndims(3)
+      if(i3e-i3s+1 /= lr%mesh%ndims(3)) then
+         write(*,'(a,i0,3x,i0)') 'ERROR: i3e-i3s+1 /= lr%mesh%ndims(3)',i3e-i3s+1, lr%mesh%ndims(3)
          stop
       end if
 
@@ -736,7 +737,7 @@ module rhopotential
       else
           i1shift=0
       end if
-      call global_to_local_parallel(lzd%Glr, lzd%Llr(ilr), comgp%nrecvBuf, size_Lpot,&
+      call global_to_local_parallel(glr, lr, comgp%nrecvBuf, int(lr%mesh%ndim),&
            comgp%recvBuf(ishift+1:), pot, i1s, i1e, i2s, i2e, i3s, i3e, ni1, ni2, &
            i1shift, i2shift, i3shift, comgp%ise)
 

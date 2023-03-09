@@ -124,7 +124,8 @@ module unitary_tests
 
             size_Lpot = int(tmb%ham_descr%lzd%Llr(ilr_orb)%mesh%ndim)
             pot_work = f_malloc(size_Lpot, id='pot_work')
-            call extract_potential(ispin, ilr_orb, size_lpot, tmb%ham_descr%lzd, pot_work, tmb%ham_descr%comgp)
+            call extract_potential(ispin, tmb%ham_descr%lzd%Llr(ilr_orb), &
+                 tmb%ham_descr%lzd%glr, pot_work, tmb%ham_descr%comgp)
 
 
             !ind=tmb%orbs%ispot(iorb)-1
