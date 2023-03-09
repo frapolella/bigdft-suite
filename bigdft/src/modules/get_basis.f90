@@ -33,7 +33,7 @@ module get_basis
       use module_bigdft_errors
       use yaml_output
       use get_kernel, only: renormalize_kernel
-      use module_interfaces, only: LocalHamiltonianApplication
+      use module_interfaces, only: psi_to_vlocpsi
       use io, only: write_band_structure_energies
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, TRANSPOSE_GATHER
       use communications, only: transpose_localized, untranspose_localized, start_onesided_communication, &
@@ -132,6 +132,7 @@ module get_basis
       real(kind=8), dimension(:), pointer :: matrix_compr
       real(wp), dimension(:), allocatable :: pot_work
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
+      type(coulomb_operator) :: pkernelSIC
     
       call f_routine(id='getLocalizedBasis')
     
@@ -188,7 +189,8 @@ module get_basis
       dynamic_convcrit=1.d-100
       kappa_satur=0
       fnrm_old = 0.d0
-    
+
+      nullify(pkernelSIC%kernel)
     
       ! Count whether there is an even or an odd number of electrons
       charge=0.d0
@@ -292,11 +294,10 @@ module get_basis
           call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS%eproj,tmb%paw)
           ! only kinetic because waiting for communications
-          call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,3,denspot%xc,&
-               & pkernel=denspot%pkernelseq,&
-               & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
+          call timing(iproc,'ApplyLocKin','ON')
+          call psi_to_kinpsi(iproc,tmb%ham_descr%npsidim_orbs,tmb%orbs, &
+               tmb%ham_descr%lzd,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%ekin)
+          call timing(iproc,'ApplyLocKin','OF')
           !!if (auxiliary_arguments_present .and. &
           !!    (target_function==TARGET_FUNCTION_IS_ENERGY .or. target_function==TARGET_FUNCTION_IS_HYBRID)) then
           if (auxiliary_arguments_present) then
@@ -309,23 +310,22 @@ module get_basis
           ! only potential
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp,&
-                   hpsi_noconf=hpsi_tmp,econf=econf)
-    
+              call timing(iproc,'ApplyLocPot','ON')
+              call psi_to_vlocpsi(tmb%ham_descr%npsidim_orbs,tmb%orbs,tmb%ham_descr%Lzd,&
+                   tmb%confdatarr,pot_work,tmb%ham_descr%psi,tmb%hpsi,pkernelSIC,&
+                   denspot%xc,SIC%alpha,energs%eH_KS%epot,energs%eH_KS%evsic,tmb%ham_descr%comgp,hpsi_tmp,econf)
+              call timing(iproc,'ApplyLocPot','OF')
+
               !!if (nproc>1) then
               !!    call fmpi_allreduce(econf, 1, FMPI_SUM, bigdft_mpi%mpi_comm)
               !!end if
     
           else
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,&
-                   & pot_work,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
+              call timing(iproc,'ApplyLocPot','ON')
+              call psi_to_vlocpsi(tmb%ham_descr%npsidim_orbs,tmb%orbs,tmb%ham_descr%Lzd,&
+                   tmb%confdatarr,pot_work,tmb%ham_descr%psi,tmb%hpsi,pkernelSIC,&
+                   denspot%xc,SIC%alpha,energs%eH_KS%epot,energs%eH_KS%evsic,tmb%ham_descr%comgp)
+              call timing(iproc,'ApplyLocPot','OF')
           end if
     
     

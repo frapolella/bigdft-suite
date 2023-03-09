@@ -23,7 +23,7 @@ module get_kernel
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_precisions
       use module_types
-      use module_interfaces, only: LocalHamiltonianApplication
+      use module_interfaces, only: psi_to_vlocpsi
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use diis_sd_optimization
       use yaml_output
@@ -104,6 +104,7 @@ module get_kernel
       real(kind=8) :: max_deviation, mean_deviation, KSres, max_deviation_p,  mean_deviation_p, maxdiff, tt
       real(kind=8) :: asymm_S, asymm_H, asymm_K
       integer,dimension(:),allocatable :: row_ind, col_ptr !, n3p
+      type(coulomb_operator) :: pkernelSIC
 
       call f_routine(id='get_coeff')
 
@@ -126,6 +127,8 @@ module get_kernel
       else
           update_kernel=.true.
       end if
+
+      nullify(pkernelSIC%kernel)
 
       ! This is simply not yet implemented
       if (.not.update_kernel .and. scf_mode==LINEAR_FOE) then
@@ -179,11 +182,10 @@ module get_kernel
               call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                    tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%eproj,tmb%paw)
               ! only kinetic as waiting for communications
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,3,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
+              call timing(iproc,'ApplyLocKin','ON')
+              call psi_to_kinpsi(iproc,tmb%ham_descr%npsidim_orbs,tmb%orbs, &
+                   tmb%ham_descr%lzd,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%ekin)
+              call timing(iproc,'ApplyLocKin','OF')
               if (auxiliary_arguments_present) then
                   if (tmb%ham_descr%npsidim_orbs > 0) then
                       call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
@@ -213,11 +215,11 @@ module get_kernel
              size_lpot_max = max(size_lpot_max,int(tmb%ham_descr%Lzd%Llr(ilr)%mesh%ndim))
           end do
           pot_work = f_malloc(size_lpot_max,id='pot_work')
-          call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,2,denspot%xc,&
-               & pkernel=denspot%pkernelseq,&
-               & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
+          call timing(iproc,'ApplyLocPot','ON')
+          call psi_to_vlocpsi(tmb%ham_descr%npsidim_orbs,tmb%orbs,tmb%ham_descr%Lzd,&
+               confdatarrtmp,pot_work,tmb%ham_descr%psi,tmb%hpsi,pkernelSIC,&
+               denspot%xc,SIC%alpha,energs%eH_KS%epot,energs%eH_KS%evsic,tmb%ham_descr%comgp)
+          call timing(iproc,'ApplyLocPot','OF')
           call f_free(pot_work)
           call timing(iproc,'glsynchham1','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&

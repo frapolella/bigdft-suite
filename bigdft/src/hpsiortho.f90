@@ -1013,12 +1013,12 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            if (.not.present(econf)) then
               call f_err_throw('econf must be present when hpsi_noconf is present')
            end if
-           call psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
-                ipotmethod,confdatarr,pot,psi,hpsi,pkernelSIC,&
+           call psi_to_vlocpsi(npsidim_orbs,orbs,Lzd,&
+                confdatarr,pot,psi,hpsi,pkernelSIC,&
                 xc,SIC%alpha,eH_KS%epot,eH_KS%evsic,comgp,hpsi_noconf,econf)
         else
-           call psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
-                ipotmethod,confdatarr,pot,psi,hpsi,pkernelSIC,&
+           call psi_to_vlocpsi(npsidim_orbs,orbs,Lzd,&
+                confdatarr,pot,psi,hpsi,pkernelSIC,&
                 xc,SIC%alpha,eH_KS%epot,eH_KS%evsic,comgp)
         end if
         call timing(iproc,'ApplyLocPot','OF')

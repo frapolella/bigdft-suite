@@ -915,14 +915,14 @@ module module_interfaces
        end interface
 
        interface
-         subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
-            ipotmethod,confdatarr,pot,psi,vpsi,pkernel,xc,alphaSIC,epot_sum,evSIC,comgp,vpsi_noconf,econf_sum)
+         subroutine psi_to_vlocpsi(npsidim_orbs,orbs,Lzd,&
+            confdatarr,pot,psi,vpsi,pkernel,xc,alphaSIC,epot_sum,evSIC,comgp,vpsi_noconf,econf_sum)
          use module_precisions, only: gp,dp,wp
          use module_types
          use module_xc
          use locreg_operations, only: confpot_data
          implicit none
-         integer, intent(in) :: iproc,ipotmethod,npsidim_orbs
+         integer, intent(in) :: npsidim_orbs
          real(gp), intent(in) :: alphaSIC
          type(xc_info), intent(in) :: xc
          type(orbitals_data), intent(in) :: orbs
