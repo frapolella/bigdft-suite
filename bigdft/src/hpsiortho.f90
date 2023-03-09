@@ -878,7 +878,6 @@ subroutine NonLocalHamiltonianApplication(iproc,at,npsidim_orbs,orbs,&
   type(orbital_basis) :: psi_ob
   type(DFT_PSP_projector_iter) :: psp_it
   real(wp) :: eproj
-  real(wp), dimension(:), pointer :: hpsi_ptr,spsi_ptr
 
   !integer :: ierr
   !real(kind=4) :: tr0, tr1, t0, t1
@@ -1205,7 +1204,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   !local variables
   character(len=*), parameter :: subname='calculate_energy_and_gradient'
   logical :: lcs,tr_min
-  integer :: ikpt,iorb,k
+  integer :: ikpt,iorb
   real(gp) :: rzeroorbs,tt,garray(2)
   real(wp), dimension(:,:,:), pointer :: mom_vec
 
@@ -2646,7 +2645,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   use module_types
   use module_xc
   use module_dpbox
-  use module_interfaces, only: LocalHamiltonianApplication, plot_wf
+  use module_interfaces, only: psi_to_vlocpsi, plot_wf
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
   use yaml_parse, only: yaml_load
@@ -2657,6 +2656,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   use module_bigdft_arrays
   use numerics
   use module_bigdft_profiling
+  use communications_base, only: p2pComms
   implicit none
   integer, intent(in) :: iproc,nproc
   type(atoms_data), intent(in) :: atoms
@@ -2675,6 +2675,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   type(coulomb_operator) :: G_Helmholtz
   type(dictionary), pointer :: dict
   type(workarr_sumrho) :: w
+  type(p2pComms) :: comgp
   real(wp), dimension(:), allocatable :: vpsi,vpsir
 
   call f_routine(id='helmholtz_equation')
@@ -2682,9 +2683,10 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   !first, apply the potential operator to the wavefunction
   vpsi=f_malloc0(wfn%orbs%npsidim_orbs,id='vpsi')
 
-  call LocalHamiltonianApplication(iproc,nproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
-       wfn%Lzd,wfn%confdatarr,dpbox,local_potential,wfn%psi,vpsi,&
-       energs_tmp,wfn%SIC,GPU,2,xc) !potential only
+  nullify(G_Helmholtz%kernel)
+  call psi_to_vlocpsi(wfn%orbs%npsidim_orbs,wfn%orbs,wfn%Lzd,&
+       wfn%confdatarr,local_potential,wfn%psi,vpsi,G_Helmholtz,&
+       xc,wfn%SIC%alpha,energs_tmp%epot,energs_tmp%evsic,comgp)
 
   call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
        wfn%Lzd,nlpsp,wfn%psi,vpsi,energs_tmp%eproj,paw)
