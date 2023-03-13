@@ -110,6 +110,7 @@ module orbitalbasis
   end type ket
 
   public :: ob_ket_map,orbital_basis_iterator,ket_next_locreg,ket_next,local_hamiltonian_ket
+  public :: local_potential_ket
   public :: orbital_basis_associate,orbital_basis_release,test_iterator,ket_next_kpt,ob_transpose,ob_untranspose
   public :: ob_subket_ptr,ob_ss_psi_map
   public :: subspace_next,subspace_iterator_zip,ob_ss_matrix_map,subspace_iterator
@@ -758,8 +759,99 @@ contains
 
   end subroutine increment_subspace
 
+  subroutine local_potential_ket(psi_it, xc, psir, vpsi, npot, pot, epot, w, &
+       exctXcoeff, alphaSIC, pkernel, vsicpsir, potODP, evSIC, &
+       psir_noconf, vpsi_noconf, econf)
+    use module_precisions
+    use locreg_operations
+    use module_xc
+    use Poisson_Solver, only: coulomb_operator
+    use module_bigdft_arrays
+    use wrapper_linalg
+    implicit none
+    integer, intent(in) :: npot
+    type(ket), intent(in) :: psi_it
+    type(xc_info), intent(in) :: xc
+    real(wp), dimension(psi_it%lr%mesh%ndim, psi_it%nspinor), intent(inout) :: psir !to be unified with vsicpsir
+    real(wp), dimension(psi_it%lr%mesh%ndim, psi_it%nspinor), intent(inout) :: vsicpsir
+    real(wp), dimension(psi_it%lr%mesh%ndim, npot), intent(in) :: pot
+    real(wp), dimension(psi_it%lr%mesh%ndim, npot), intent(in) :: potODP
+    real(wp), dimension(psi_it%nphidim), intent(inout) :: vpsi
+    type(workarr_sumrho), intent(inout) :: w
+    type(coulomb_operator), intent(inout) :: pkernel
+    real(gp), intent(in) :: alphaSIC, exctXcoeff
+    real(gp), intent(out) :: evSIC, epot
+    real(gp), optional, intent(out) :: econf
+    real(wp), dimension(psi_it%lr%mesh%ndim, psi_it%nspinor), optional, intent(inout) :: psir_noconf
+    real(wp), dimension(psi_it%nphidim), optional, intent(inout) :: vpsi_noconf
+
+    integer :: nbox, ispinor
+    real(gp) :: eSIC_DCi, eSICi, hfac
+
+    nbox=int(psi_it%lr%mesh%ndim)
+    
+    !transform the wavefunction in Daubechies basis to the wavefunction in ISF basis
+    !the psir wavefunction is given in the spinorial form
+    do ispinor=1,psi_it%nspinor
+       call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl(1+(ispinor-1) * nbox),psir(1,ispinor))
+    end do
+
+    !calculate the ODP, to be added to VPsi array
+
+    !Perdew-Zunger SIC scheme
+    eSIC_DCi=0.0_gp
+    if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then
+       !in this scheme the application of the potential is already done
+       hfac=psi_it%kwgt*psi_it%occup/psi_it%lr%mesh%volume_element
+
+       call PZ_SIC_potential(psi_it%nspin,psi_it%nspinor,hfac,psi_it%spinval,psi_it%lr,xc,&
+            pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
+
+       !NonKoopmans' correction scheme
+    else if (alphaSIC /= 0._gp) then
+       !in this scheme first we have calculated the potential then we apply it
+       call f_memcpy(src=psir,dest=vsicpsir)
+       !for the moment the ODP is supposed to be valid only with one lr
+       call psir_to_vpsi(npot,psi_it%nspinor,psi_it%lr,&
+            potODP,vsicpsir,eSICi)
+    end if
+
+    !apply the potential to the psir wavefunction and calculate potential energy
+    if (present(psir_noconf)) call f_memcpy(src = psir, dest = psir_noconf)
+    call psir_to_vpsi(npot,psi_it%nspinor,psi_it%lr,&
+         pot,psir,epot,confdata=psi_it%confdata,vpsir_noconf=psir_noconf,econf=econf)
+
+    !ODP treatment (valid only for the nlr=1 case)
+    if (exctXcoeff /= 0._gp) then !Exact Exchange
+       !add to the psir function the part of the potential coming from the exact exchange
+       call axpy(nbox,exctXcoeff,potODP(1,1),1,psir(1,1),1)
+    else if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then !PZ scheme
+       !subtract the sic potential from the vpsi function
+       call axpy(nbox*psi_it%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
+       !add the SIC correction to the potential energy
+       epot=epot-alphaSIC*eSICi
+       !accumulate the Double-Counted SIC energy
+       evSIC=evSIC+alphaSIC*eSIC_DCi
+    else if (alphaSIC /= 0._gp) then !NK scheme
+       !add the sic potential from the vpsi function
+       call axpy(nbox*psi_it%nspinor,alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
+       epot=epot+alphaSIC*eSICi
+       !accumulate the Double-Counted SIC energy
+       evSIC=evSIC+alphaSIC*psi_it%kwgt*psi_it%occup*eSICi
+    end if
+
+    do ispinor=1,psi_it%nspinor
+       call isf_to_daub(psi_it%lr,w,psir(1,ispinor),vpsi(1+nbox*(ispinor-1)))
+    end do
+    if (present(vpsi_noconf)) then
+       do ispinor=1,psi_it%nspinor
+          call isf_to_daub(psi_it%lr,w,psir_noconf(1,ispinor),vpsi_noconf(1+nbox*(ispinor-1)))
+       end do
+    end if
+  end subroutine local_potential_ket
  
-  subroutine local_hamiltonian_ket(psi,xc,pkernel,wrk_lh,psir,vsicpsir,hpsi,pot,eSIC_DCi,alphaSIC,epot,ekin)
+  subroutine local_hamiltonian_ket(psi,xc,pkernel,wrk_lh,psir,vsicpsir,hpsi,npot,pot,&
+       potODP,eSIC_DCi,alphaSIC,epot,ekin)
     use module_xc, only: xc_info, xc_exctXfac
     use locreg_operations, only: workarr_locham,psir_to_vpsi, isf_to_daub_kinetic
     use Poisson_Solver, only: coulomb_operator
@@ -769,16 +861,18 @@ contains
     type(ket), intent(in) :: psi
     type(xc_info), intent(in) :: xc
     type(workarr_locham), intent(inout) :: wrk_lh
+    integer, intent(in) :: npot
     real(gp), intent(in) :: alphaSIC
     real(gp), intent(out) :: eSIC_DCi, epot, ekin
     real(wp), dimension(psi%lr%mesh%ndim,psi%nspinor), intent(inout) :: psir !to be unified with vsicpsir
-    real(wp), dimension(*), intent(in) :: pot
+    real(wp), dimension(psi%lr%mesh%ndim, npot), intent(in) :: pot
+    real(wp), dimension(psi%lr%mesh%ndim, npot), intent(in) :: potODP
     !> the PSolver kernel which should be associated for the SIC schemes
     type(coulomb_operator), intent(in) :: pkernel
     real(wp), dimension(:,:), allocatable, intent(inout) :: vsicpsir
     real(wp), dimension(psi%nphidim), intent(inout) :: hpsi
     !local variables
-    integer :: npoints, ispot, npot
+    integer :: npoints
     real(gp) :: eSICi, exctXcoeff,fi,hfac
 
     if (psi%iorbp==0) call f_err_throw('Illegal iorbp for local hamiltonian ket',err_name='BIGDFT_RUNTIME_ERROR')
@@ -788,11 +882,6 @@ contains
 
     !aliases
     npoints=int(psi%lr%mesh%ndim)
-
-    !components of the potential (four or one, depending on the spin)
-    npot=psi%nspinor
-    if (psi%nspinor == 2) npot=1
-
 
     exctXcoeff=xc_exctXfac(xc)
     call daub_to_isf_locham(psi%nspinor,psi%lr,wrk_lh,psi%phi_wvl,psir)
@@ -819,20 +908,16 @@ contains
 !!$            psir(1,1),1,vsicpsir(1,1),1)
        call f_memcpy(src=psir,dest=vsicpsir)
        !for the moment the ODP is supposed to be valid only with one lr
-       call psir_to_vpsi(npot,psi%nspinor,psi%lr,&
-            pot(npoints*psi%nspin+&
-            (psi%iorbp-1)*npoints*psi%nspinor+1),&
-            vsicpsir,eSICi)
+       call psir_to_vpsi(npot,psi%nspinor,psi%lr,potODP,vsicpsir,eSICi)
     end if
 
     call psir_to_vpsi(npot,psi%nspinor,psi%lr,&
-         pot(psi%ispot),psir,epot,confdata=psi%confdata)
+         pot,psir,epot,confdata=psi%confdata)
 
     !ODP treatment (valid only for the nlr=1 case)
     if (exctXcoeff /= 0._gp) then !Exact Exchange
-       ispot=1+npoints*(psi%nspin+psi%iorbp-1)
        !add to the psir function the part of the potential coming from the exact exchange
-       call axpy(npoints,exctXcoeff,pot(ispot),1,psir(1,1),1)
+       call axpy(npoints,exctXcoeff,potODP(1,1),1,psir(1,1),1)
     else if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then !PZ scheme
        !subtract the sic potential from the vpsi function
        call axpy(npoints*psi%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
