@@ -47,6 +47,11 @@ subroutine cuFFTdestroy()
    stop 'FFTdestroy'
  END SUBROUTINE cuFFTdestroy
 
+ subroutine cuFFTdestroy_ptr()
+    implicit none
+    stop 'FFTdestroy ptr'
+  END SUBROUTINE cuFFTdestroy_ptr
+
 subroutine cuda_3d_psolver_general_plan()
    implicit none
    stop 'GPUsolver'

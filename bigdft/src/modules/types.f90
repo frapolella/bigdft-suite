@@ -158,8 +158,6 @@ module module_types
   type, public :: local_zone_descriptors
      logical :: linear                                      !< if true, use linear part of the code
      integer :: nlr                                         !< Number of localization regions
-     integer :: lintyp                                      !< If 0 cubic, 1 locreg and 2 TMB
-     integer :: ndimpotisf                                  !< Total dimension of potential in isf (including exctX)
      real(gp), dimension(3) :: hgrids                       !< Grid spacings of wavelet grid (coarser resolution)
      type(locreg_descriptors) :: Glr                        !< Global region descriptors
      type(locreg_descriptors), dimension(:), pointer :: Llr !< Local region descriptors (dimension = nlr)
@@ -467,8 +465,6 @@ contains
     type(local_zone_descriptors) :: lzd
     lzd%linear=.false.
     lzd%nlr=0
-    lzd%lintyp=0
-    lzd%ndimpotisf=0
     lzd%hgrids=(/0.0_gp,0.0_gp,0.0_gp/)
     lzd%Glr=locreg_null()
     lzd%llr_on_all_mpi=0
@@ -893,8 +889,6 @@ contains
 
     lzd%linear=.false.
     lzd%nlr=0
-    lzd%lintyp=0
-    lzd%ndimpotisf=0
     lzd%hgrids=0.0_gp
     lzd%llr_on_all_mpi=0
     call nullify_locreg_descriptors(lzd%glr)

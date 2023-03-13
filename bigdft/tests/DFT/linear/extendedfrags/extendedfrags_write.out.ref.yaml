@@ -158,9 +158,9 @@
     #                                              the overlap matrix
    rpnrm_cv                            : 1.0e-11 # Convergence criterion for low/high accuracy
    output_wf                           : 1 #      Output basis functions; 0 no output, 1 formatted output, 2 Fortran bin, 3 ETSF
-   output_mat                          : 11 #     Output sparse matrices; 0 no output, 1 formatted sparse, 11 formatted dense, 21 
+   output_mat                          : 1 #     Output sparse matrices; 0 no output, 1 formatted sparse, 11 formatted dense, 21 
     #                                              formatted both
-   frag_num_neighbours                 : 2 #      Number of neighbours to output for each fragment
+   frag_num_neighbours                 : 0 #      Number of neighbours to output for each fragment
    conf_damping                        : -0.5 #   How the confinement should be decreased, only relevant for hybrid mode; negative -> 
     #                                              automatic
    output_coeff                        : 0 #      Output KS coefficients; 0 no output, 1 formatted output

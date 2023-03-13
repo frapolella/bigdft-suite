@@ -126,7 +126,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       eSIC_DCi=0.0_gp
       if (ipotmethod == 2) then
          !in this scheme the application of the potential is already done
-         call PZ_SIC_potential(iorb,Lzd%Llr(ilr),orbs,xc,&
+         call PZ_SIC_potential(orbs%nspinor,iorb,Lzd%Llr(ilr),orbs,xc,&
               0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
       !NonKoopmans' correction scheme
       else if (ipotmethod == 3) then 
@@ -173,7 +173,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       ky=orbs%kpts(2,orbs%iokpt(iorb))
       kz=orbs%kpts(3,orbs%iokpt(iorb))
  
-      call isf_to_daub_kinetic(hx,hy,hz,kx,ky,kz,orbs%nspinor,Lzd%Llr(ilr),wrk_lh,&
+      call isf_to_daub_kinetic(Lzd%Llr(ilr),kx,ky,kz,orbs%nspinor,wrk_lh,&
            psir(1,1),hpsi(ispsi),ekin)
 
 !!$      print *,'iorb+orbs%isorb,AFTER',iorb+orbs%isorb,&
@@ -242,8 +242,8 @@ subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
   !local variables
   character(len=*), parameter :: subname='psi_to_vlocpsi'
   logical :: dosome
-  integer :: iorb,npot,ispot,ispsi,ilr,ilr_orb,nbox,nvctr,ispinor,ispin,size_lpot
-  real(wp) :: exctXcoeff
+  integer :: iorb,npot,ispot,ispsi,ilr,ilr_orb,nbox,nvctr,ispinor,ispin,size_lpot,spinval
+  real(wp) :: exctXcoeff,hfac
   real(gp) :: epot,eSICi,eSIC_DCi,econf !n(c) etest
   type(workarr_sumrho) :: w
   real(wp), dimension(:,:), allocatable :: psir,vsicpsir,psir_noconf
@@ -336,9 +336,11 @@ subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
      !Perdew-Zunger SIC scheme
      eSIC_DCi=0.0_gp
      if (ipotmethod == 2) then
+        hfac = orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)/Lzd%Llr(ilr)%mesh%volume_element
+        spinval=1
+        if (iorb+orbs%isorb > orbs%norbu) spinval = 2
         !in this scheme the application of the potential is already done
-        call PZ_SIC_potential(iorb,Lzd%Llr(ilr),orbs,xc,&
-             0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
+        call PZ_SIC_potential(orbs%nspin,orbs%nspinor,hfac,spinval,Lzd%Llr(ilr),xc,&
              pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
      !NonKoopmans' correction scheme
      else if (ipotmethod == 3) then 

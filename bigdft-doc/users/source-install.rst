@@ -18,6 +18,28 @@ A standard compilation might look something like this:
     python ../bigdft-suite/Installer.py \
            -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc build
 
+A two stage installation procedure is also available. In the first step,
+all the upstream dependencies are installed. In the second, the unique
+BigDFT sources are installed. This can be useful for development.
+
+.. code:: bash
+
+    git clone https://gitlab.com/l_sim/bigdft-suite.git
+    mkdir upstream build
+    cd upstream
+    cp ../bigdft-suite/rcfiles/ubuntu_OMP.rc buildrc
+    python ../bigdft-suite/Installer.py autogen
+    python ../bigdft-suite/bundler/jhbuild.py build upstream-suite
+
+Then you add ``extra_prefixes=["/path/to/upstream"]`` to the rcfile you wish
+to use for building the BigDFT sources.
+
+.. code:: bash
+
+    cd ../build
+    python ../bigdft-suite/Installer.py \
+           -f ../bigdft-suite/rcfiles/no_upstream.rc build -a no_upstream
+
 Below we will go into detail about the installer script and the rc files
 used to configure the code for your desired platform.
 

@@ -165,691 +165,700 @@
 !!$end function pkernel_init_old
 
 pure function pkernel_null() result(k)
-  use box
-  use workarrays
-  use f_enums
-  use wrapper_MPI
-  use psolver_environment
-  use PStypes
-  implicit none
-  type(coulomb_operator) :: k
-  k%itype_scf=0
-  !    k%geocode='F'
-  call nullify_f_enum(k%method)
-  k%cavity=cavity_default()
-  k%opt=PSolver_options_null()
-  k%mu=0.0_gp
-  k%mesh=cell_null()
-  !    k%ndims=(/0,0,0/)
-  !    k%hgrids=(/0.0_gp,0.0_gp,0.0_gp/)
-  nullify(k%kernel)
-  call nullify_work_arrays(k%w)
-  call nullify_GPU_workarrays(k%GPU)
-  call nullify_PCG_GPU_workarrays(k%PCG_GPU)
-  call nullify_dielectric_arrays(k%diel)
-  call nullify_grid_observables(k%arr)
-  call nullify_mpi_environment(k%mpi_env)
-  call nullify_mpi_environment(k%inplane_mpi)
-  call nullify_mpi_environment(k%part_mpi)
-  call nullify_FFT_metadata(k%grid)
-  k%igpu=0
-  k%use_gpu_direct=.false.
-  k%keepzf=1
-  k%max_iter=0
-  k%PI_eta=0.0_dp
-  k%minres=0.0_dp
-  k%minres_PB=0.0_dp
-  k%radii_set=0
-  nullify(k%radii_dict)
+    use box
+    use workarrays
+    use f_enums
+    use wrapper_MPI
+    use psolver_environment
+    use PStypes
+
+    implicit none
+    type(coulomb_operator) :: k
+
+
+    k%itype_scf=0
+    !    k%geocode='F'
+    call nullify_f_enum(k%method)
+    k%cavity=cavity_default()
+    k%opt=PSolver_options_null()
+    k%mu=0.0_gp
+    k%mesh=cell_null()
+    !    k%ndims=(/0,0,0/)
+    !    k%hgrids=(/0.0_gp,0.0_gp,0.0_gp/)
+    nullify(k%kernel)
+    call nullify_work_arrays(k%w)
+    call nullify_GPU_workarrays(k%GPU)
+    call nullify_PCG_GPU_workarrays(k%PCG_GPU)
+    call nullify_dielectric_arrays(k%diel)
+    call nullify_grid_observables(k%arr)
+    call nullify_mpi_environment(k%mpi_env)
+    call nullify_mpi_environment(k%inplane_mpi)
+    call nullify_mpi_environment(k%part_mpi)
+    call nullify_FFT_metadata(k%grid)
+    k%igpu=0
+    k%use_gpu_direct=.false.
+    k%keepzf=1
+    k%max_iter=0
+    k%PI_eta=0.0_dp
+    k%minres=0.0_dp
+    k%minres_PB=0.0_dp
+    k%radii_set=0
+    nullify(k%radii_dict)
 end function pkernel_null
 
 !> Free memory used by the kernel operation and all workarrays.
 subroutine pkernel_free(kernel)
-  use dictionaries, only: dict_free
-  use PStypes
-  use workarrays
-  use dynamic_memory
-  use wrapper_MPI
-  implicit none
-  type(coulomb_operator), intent(inout) :: kernel
-  call dict_free(kernel%radii_dict)
-  call f_free_ptr(kernel%kernel)
-  call free_FFT_metadata(kernel%grid)
-  call free_dielectric_arrays(kernel%diel)
-  call free_grid_observables(kernel%arr)
-  if(kernel%keepzf == 1) call free_PS_workarrays(kernel%w)
-  !free GPU data
-  call free_PCG_GPU_workarrays(kernel%PCG_GPU)
-  if (kernel%igpu == 1) then
-     if (kernel%mpi_env%iproc == 0) then
-        call free_GPU_workarrays(kernel%GPU)
-     endif
-  end if
-  call release_mpi_environment(kernel%inplane_mpi)
-  call release_mpi_environment(kernel%part_mpi)
-  call release_mpi_environment(kernel%mpi_env)
+    use dictionaries, only: dict_free
+    use PStypes
+    use workarrays
+    use dynamic_memory
+    use wrapper_MPI
+    implicit none
+    type(coulomb_operator), intent(inout) :: kernel
+    call dict_free(kernel%radii_dict)
+    call f_free_ptr(kernel%kernel)
+    call free_FFT_metadata(kernel%grid)
+    call free_dielectric_arrays(kernel%diel)
+    call free_grid_observables(kernel%arr)
+    if(kernel%keepzf == 1) call free_PS_workarrays(kernel%w)
+    !free GPU data
+    call free_PCG_GPU_workarrays(kernel%igpu, kernel%PCG_GPU) !CB:why is this always freed?
+    if (kernel%igpu > 0) then
+        if (kernel%mpi_env%iproc == 0) then
+            call free_GPU_workarrays(kernel%igpu, kernel%GPU) !CB: and this only when gpu is set?
+        endif
+    end if
+    call release_mpi_environment(kernel%inplane_mpi)
+    call release_mpi_environment(kernel%part_mpi)
+    call release_mpi_environment(kernel%mpi_env)
 end subroutine pkernel_free
 
 !> Initialization of the Poisson kernel starting from the box and boundary
 !! conditions data.
 !function pkernel_init(iproc,nproc,dict,geocode,ndims,hgrids,alpha_bc,beta_ac,gamma_ab,mpi_env) result(kernel)
 function pkernel_init(iproc,nproc,dict,dom,ndims,hgrids,alpha_bc,beta_ac,gamma_ab,mpi_env) result(kernel)
-  use yaml_output
-  use dictionaries
-  use numerics
-  use wrapper_MPI
-  use f_enums
-  use psolver_environment
-  use box, only: cell_new
-  use f_input_file, only: input_file_dump
-  use at_domain
-  use PStypes
-  implicit none
-  integer, intent(in) :: iproc      !< Proc Id
-  integer, intent(in) :: nproc      !< Number of processes
-  type(dictionary), pointer :: dict !< dictionary of the input variables
-  !character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  type(domain), intent(in) :: dom !< data type for the simulation domain
-  integer, dimension(3), intent(in) :: ndims
-  real(gp), dimension(3), intent(in) :: hgrids
-  real(gp), intent(in), optional :: alpha_bc,beta_ac,gamma_ab
-  type(mpi_environment), intent(in), optional :: mpi_env
-  type(coulomb_operator) :: kernel
-  !local variables
-  integer :: nthreads,group_size,taskgroup_size
-  !$ integer :: omp_get_max_threads
+    use yaml_output
+    use dictionaries
+    use numerics
+    use wrapper_MPI
+    use f_enums
+    use psolver_environment
+    use box, only: cell_new
+    use f_input_file, only: input_file_dump
+    use at_domain
+    use PStypes
+    implicit none
+    integer, intent(in) :: iproc      !< Proc Id
+    integer, intent(in) :: nproc      !< Number of processes
+    type(dictionary), pointer :: dict !< dictionary of the input variables
+    !character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
+    type(domain), intent(in) :: dom !< data type for the simulation domain
+    integer, dimension(3), intent(in) :: ndims
+    real(gp), dimension(3), intent(in) :: hgrids
+    real(gp), intent(in), optional :: alpha_bc,beta_ac,gamma_ab
+    type(mpi_environment), intent(in), optional :: mpi_env
+    type(coulomb_operator) :: kernel
+    !local variables
+    integer :: nthreads,group_size,taskgroup_size
+    !$ integer :: omp_get_max_threads
 
-  !nullification
-  kernel=pkernel_null()
+    !nullification
+    kernel=pkernel_null()
 
-  !mesh initialization
-  !kernel%mesh=cell_new(geocode,ndims,hgrids,alpha_bc,beta_ac,gamma_ab)
-  !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
-  !          alpha_bc=alpha_bc,beta_ac=beta_ac,gamma_ab=gamma_ab,acell=ndims*hgrids)
+    !mesh initialization
+    !kernel%mesh=cell_new(geocode,ndims,hgrids,alpha_bc,beta_ac,gamma_ab)
+    !dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
+    !          alpha_bc=alpha_bc,beta_ac=beta_ac,gamma_ab=gamma_ab,acell=ndims*hgrids)
 
 
-  kernel%mesh=cell_new(dom,ndims,hgrids)
+    kernel%mesh=cell_new(dom,ndims,hgrids)
 
-  !new treatment for the kernel input variables
-  kernel%method=PS_VAC_ENUM
-  if (DICT_COMPLETED .notin. dict) call PS_input_dict(dict) !complete the dictionary
+    !new treatment for the kernel input variables
+    kernel%method=PS_VAC_ENUM
+    if (DICT_COMPLETED .notin. dict) call PS_input_dict(dict) !complete the dictionary
 
-  call PS_fill_variables(kernel,kernel%opt,dict) !fill the structure with basic results
+    call PS_fill_variables(kernel,kernel%opt,dict) !fill the structure with basic results
 
-  kernel%keepzf=1
+    kernel%keepzf=1
 
-  !import the mpi_environment if present
-  if (present(mpi_env)) then
-     call copy_mpi_environment(src=mpi_env,dest=kernel%mpi_env)
-  else
+    !import the mpi_environment if present
+    if (present(mpi_env)) then
+        call copy_mpi_environment(src=mpi_env,dest=kernel%mpi_env)
+    else
 
-     !specialized treatment
-     taskgroup_size=dict//SETUP_VARIABLES//TASKGROUP_SIZE_KEY
+        !specialized treatment
+        taskgroup_size=dict//SETUP_VARIABLES//TASKGROUP_SIZE_KEY
 
-     group_size=nproc
-     !if the taskgroup size is not a divisor of nproc do not create taskgroups
-     if (taskgroup_size > 0) then
-       if (nproc >1 .and. taskgroup_size < nproc .and.&
-            mod(nproc,taskgroup_size)==0) then
-          group_size=taskgroup_size
-       end if
-     end if
-     call mpi_environment_set(kernel%mpi_env,iproc,nproc,mpiworld(),group_size)
-  end if
+        group_size=nproc
+        !if the taskgroup size is not a divisor of nproc do not create taskgroups
+        if (taskgroup_size > 0) then
+            if (nproc >1 .and. taskgroup_size < nproc .and.&
+                    mod(nproc,taskgroup_size)==0) then
+                group_size=taskgroup_size
+            end if
+        end if
+        call mpi_environment_set(kernel%mpi_env,iproc,nproc,mpiworld(),group_size)
+    end if
 
-  !gpu can be used only for one nproc
-  if (nproc > 1) kernel%igpu=0
+    !gpu can be used only for one nproc
+    if (nproc > 1) kernel%igpu=0
 
-  !-------------------
-  nthreads=0
-  if (kernel%mpi_env%iproc == 0 .and. kernel%mpi_env%igroup == 0 .and. kernel%opt%verbosity_level==1) then
-     if (kernel%mu==0.0_gp) then
-        call yaml_comment('Kernel Initialization',hfill='-')
-        call yaml_mapping_open('Poisson Kernel Initialization')
-     else
-        call yaml_mapping_open('Helmholtz Kernel Initialization')
-        call yaml_map('Screening Length (AU)',1.0_gp/kernel%mu,fmt='(g25.17)')
-     end if
-     !we might also perform an input_file dump if needed
-     call input_file_dump(dict)
-     !$ nthreads = omp_get_max_threads()
-     call yaml_map('MPI tasks',kernel%mpi_env%nproc)
-     if (nthreads /=0) call yaml_map('OpenMP threads per MPI task',nthreads)
-     if (kernel%igpu==1) call yaml_map('Kernel copied on GPU',.true.)
-     if (kernel%method /= 'VAC') call yaml_map('Iterative method for Generalised Equation',toa(kernel%method))
-     if (kernel%method .hasattr. PS_RIGID_ENUM) call yaml_map('Cavity determination','rigid')
-     if (kernel%method .hasattr. PS_SCCS_ENUM) call yaml_map('Cavity determination','sccs')
-     call yaml_mapping_close() !kernel
-  end if
-
+    !-------------------
+    nthreads=0
+    if (kernel%mpi_env%iproc == 0 .and. kernel%mpi_env%igroup == 0 .and. kernel%opt%verbosity_level==1) then
+        if (kernel%mu==0.0_gp) then
+            call yaml_comment('Kernel Initialization',hfill='-')
+            call yaml_mapping_open('Poisson Kernel Initialization')
+        else
+            call yaml_mapping_open('Helmholtz Kernel Initialization')
+            call yaml_map('Screening Length (AU)',1.0_gp/kernel%mu,fmt='(g25.17)')
+        end if
+        !we might also perform an input_file dump if needed
+        call input_file_dump(dict)
+        !$ nthreads = omp_get_max_threads()
+        call yaml_map('MPI tasks',kernel%mpi_env%nproc)
+        if (nthreads /=0) call yaml_map('OpenMP threads per MPI task',nthreads)
+        if (kernel%igpu>0) call yaml_map('Kernel copied on GPU',.true.)
+        if (kernel%method /= 'VAC') call yaml_map('Iterative method for Generalised Equation',toa(kernel%method))
+        if (kernel%method .hasattr. PS_RIGID_ENUM) call yaml_map('Cavity determination','rigid')
+        if (kernel%method .hasattr. PS_SCCS_ENUM) call yaml_map('Cavity determination','sccs')
+        call yaml_mapping_close() !kernel
+    end if
 end function pkernel_init
 
 !> Allocate a pointer which corresponds to the zero-padded FFT slice needed for
 !! calculating the convolution with the kernel expressed in the interpolating scaling
 !! function basis. The kernel pointer is unallocated on input, allocated on output.
 subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !optional arguments
-  use yaml_output
-  use dynamic_memory
-  use time_profiling, only: f_timing
-  use dictionaries, only: f_err_throw
-  use yaml_strings, only: operator(+), yaml_toa
-  use numerics
-  use workarrays
-  use PStypes
-  use f_enums
-  use wrapper_MPI
-  !use box
-  use at_domain, only: domain_geocode, domain_periodic_dims
-  implicit none
-  !Arguments
-  type(coulomb_operator), intent(inout) :: kernel
-  !> dielectric function. Needed for non VAC methods, given in full dimensions
-  real(dp), dimension(:,:,:), intent(in), optional :: eps
-  !> logarithmic derivative of epsilon. Needed for SC method.
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:,:), intent(in), optional :: dlogeps
-  !> inverse of epsilon. Needed for the SC method.
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:), intent(in), optional :: oneoeps
-  !> inverse square root of epsilon. Needed for PCG method.
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:), intent(in), optional :: oneosqrteps
-  !> correction term for the PCG method (represents q(r) of equation (16)
-  !! in Fisicaro J. Chem. Phys. 144, 014103 (2016)).
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:), intent(in), optional :: corr
-  logical, intent(in), optional :: verbose
-  !local variables
-  character(len=1) :: geocode
-  logical :: dump,wrtmsg
-  character(len=*), parameter :: subname='createKernel'
-  integer :: i_stat
-  integer :: nlimd,nlimk
-  real(kind=8) :: mu0t
-  real(kind=8), dimension(:), allocatable :: pkernel2
-  integer :: i1,i2,i3,j1,j2,j3,ind,indt,size2,sizek,kernelnproc,size3
-  integer :: n3pr1,n3pr2,n1,n23
-  integer :: myiproc_node, mynproc_node
-  integer,dimension(3) :: n
-  real(dp) :: p1,p2,mu3,ker
-  logical, dimension(3) :: per
-  logical :: initCufftPlan, gpuPCGRed !< control if GPU can be used for PCG reductions
-  !call timing(kernel%mpi_env%iproc+kernel%mpi_env%igroup*kernel%mpi_env%nproc,'PSolvKernel   ','ON')
-  call f_timing(TCAT_PSOLV_KERNEL,'ON')
-  call f_routine(id='pkernel_set')
-  !pi=4.0_dp*atan(1.0_dp)
-  wrtmsg=.true.
-  if (present(verbose)) wrtmsg=verbose
+    use yaml_output
+    use dynamic_memory
+    use time_profiling, only: f_timing
+    use dictionaries, only: f_err_throw
+    use yaml_strings, only: operator(+), yaml_toa
+    use numerics
+    use workarrays
+    use PStypes
+    use f_enums
+    use wrapper_MPI
+    !use box
+    use at_domain, only: domain_geocode, domain_periodic_dims
+    use gpu_utils_interfaces, only: reset_gpu_data_interface
 
-  dump=wrtmsg .and. kernel%mpi_env%iproc+kernel%mpi_env%igroup==0
-
-  mu0t=kernel%mu
-
-  if (dump) then
-     if (mu0t==0.0_gp) then
-        call yaml_mapping_open('Poisson Kernel Creation')
-     else
-        call yaml_mapping_open('Helmholtz Kernel Creation')
-        call yaml_map('Screening Length (AU)',1/mu0t,fmt='(g25.17)')
-     end if
-  end if
-
-  kernelnproc=kernel%mpi_env%nproc
-  if (kernel%igpu == 1) kernelnproc=1
-
-  geocode=domain_geocode(kernel%mesh%dom)
-
-  select case(geocode)
-     !if (kernel%geocode == 'P') then
-  case('P')
-
-     if (dump) then
-        call yaml_map('Boundary Conditions','Periodic')
-     end if
-     call new_P_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-          kernel%grid,kernel%mpi_env%nproc,.false.)
-
-     if (kernel%igpu > 0) then
-       kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-     else
-        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-             call f_err_throw('Parallel convolution:ERROR:nd3')
-       kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
-     endif
-     !!! PSolver n1-n2 plane mpi partitioning !!!
-     call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
-          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$          ' taskgroups')
-!!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
-!!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !!$omp master !commented out, no parallel region
-!!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !!$omp end master
-!!$       !!$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$
-!!$     !!$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !!$omp end master
-!!$     !!$omp barrier
-
-     ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-     call Periodic_Kernel(kernel%grid%n1,kernel%grid%n2,kernel%grid%n3, &
-          kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-          kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
-          kernel%itype_scf,kernel%kernel,kernel%mpi_env%iproc,kernelnproc,&
-          !mu0t,alphat,betat,gammat,&
-          n3pr2,n3pr1)
-
-     nlimd=kernel%grid%n2
-     nlimk=kernel%grid%n3/2+1
-
-     !no powers of hgrid because they are incorporated in the plane wave treatment
-     kernel%grid%scal=1.0_dp/(real(kernel%grid%n1,dp)*real(kernel%grid%n2*kernel%grid%n3,dp)) !to reduce chances of integer overflow
+    implicit none
+    !Arguments
+    type(coulomb_operator), intent(inout) :: kernel
+    !> dielectric function. Needed for non VAC methods, given in full dimensions
+    real(dp), dimension(:,:,:), intent(in), optional :: eps
+    !> logarithmic derivative of epsilon. Needed for SC method.
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:,:), intent(in), optional :: dlogeps
+    !> inverse of epsilon. Needed for the SC method.
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:), intent(in), optional :: oneoeps
+    !> inverse square root of epsilon. Needed for PCG method.
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:), intent(in), optional :: oneosqrteps
+    !> correction term for the PCG method (represents q(r) of equation (16)
+    !! in Fisicaro J. Chem. Phys. 144, 014103 (2016)).
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:), intent(in), optional :: corr
+    logical, intent(in), optional :: verbose
+    !local variables
+    character(len=1) :: geocode
+    logical :: dump,wrtmsg
+    character(len=*), parameter :: subname='createKernel'
+    integer :: i_stat
+    integer :: nlimd,nlimk
+    real(kind=8) :: mu0t
+    real(kind=8), dimension(:), allocatable :: pkernel2
+    integer :: i1,i2,i3,j1,j2,j3,ind,indt,size2,sizek,kernelnproc,size3
+    integer :: n3pr1,n3pr2,n1,n23
+    integer :: myiproc_node, mynproc_node
+    integer,dimension(3) :: n
+    real(dp) :: p1,p2,mu3,ker
+    logical, dimension(3) :: per
+    logical :: initGPUfftPlan, gpuPCGRed !< control if GPU can be used for PCG reductions
+    !call timing(kernel%mpi_env%iproc+kernel%mpi_env%igroup*kernel%mpi_env%nproc,'PSolvKernel   ','ON')
 
 
-  !else if (kernel%geocode == 'S') then
-  case('S')
+    call f_timing(TCAT_PSOLV_KERNEL,'ON')
+    call f_routine(id='pkernel_set')
+    !pi=4.0_dp*atan(1.0_dp)
+    wrtmsg=.true.
+    if (present(verbose)) wrtmsg=verbose
 
-     if (dump) then
-        call yaml_map('Boundary Conditions','Surface')
-     end if
-     !Build the Kernel
-     call new_S_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-          kernel%grid,kernel%mpi_env%nproc,&
-          kernel%igpu,.false.,non_ortho=.not. kernel%mesh%dom%orthorhombic)
+    dump=wrtmsg .and. kernel%mpi_env%iproc+kernel%mpi_env%igroup==0
 
+    mu0t=kernel%mu
 
-     if (kernel%igpu > 0) then
-       kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-     else
-        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-             call f_err_throw('Parallel convolution:ERROR:nd3')
-       kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
-     endif
+    if (dump) then
+        if (mu0t==0.0_gp) then
+            call yaml_mapping_open('Poisson Kernel Creation')
+        else
+            call yaml_mapping_open('Helmholtz Kernel Creation')
+            call yaml_map('Screening Length (AU)',1/mu0t,fmt='(g25.17)')
+        end if
+    end if
 
-     !!! PSolver n1-n2 plane mpi partitioning !!!
-     call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
-          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+    kernelnproc=kernel%mpi_env%nproc
+    if (kernel%igpu > 0) kernelnproc=1
 
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) &
-!!$            call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$            trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$            ' taskgroups')
-!!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
-!!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !$omp master
-!!$       if (n3pr1>1) &
-!!$            call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$            kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !$omp end master
-!!$       !$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$
-!!$     !$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,&
-!!$          kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !$omp end master
-!!$     !$omp barrier
+    geocode=domain_geocode(kernel%mesh%dom)
 
-     ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+    select case(geocode)
+        !if (kernel%geocode == 'P') then
+        case('P')
 
+            if (dump) then
+                call yaml_map('Boundary Conditions','Periodic')
+            end if
+            call new_P_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+                kernel%grid,kernel%mpi_env%nproc,.false.)
 
-     !the kernel must be built and scattered to all the processes
-     call Surfaces_Kernel(kernel%mpi_env%iproc,kernelnproc,&
-          kernel%mpi_env%mpi_comm,kernel%inplane_mpi%mpi_comm,&
-          kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
-          kernel%grid%m3,kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-          kernel%mesh,&
-          kernel%itype_scf,kernel%kernel,mu0t)!,alphat)!,betat,gammat)!,n3pr2,n3pr1)
+            if (kernel%igpu > 0) then
+                kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+            else
+                if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+                    call f_err_throw('Parallel convolution:ERROR:nd3')
+                kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
+            endif
+            !!! PSolver n1-n2 plane mpi partitioning !!!
+            call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
+                    kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$          ' taskgroups')
+  !!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
+  !!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !!$omp master !commented out, no parallel region
+  !!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !!$omp end master
+  !!$       !!$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$
+  !!$     !!$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !!$omp end master
+  !!$     !!$omp barrier
 
-     !last plane calculated for the density and the kernel
-     nlimd=kernel%grid%n2
-     nlimk=kernel%grid%n3/2+1
+      ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+            call Periodic_Kernel(kernel%grid%n1,kernel%grid%n2,kernel%grid%n3, &
+                kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+                kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
+                kernel%itype_scf,kernel%kernel,kernel%mpi_env%iproc,kernelnproc,&
+                !mu0t,alphat,betat,gammat,&
+                n3pr2,n3pr1)
 
-     !only one power of hgrid
-     !factor of -4*pi for the definition of the Poisson equation
-     kernel%grid%scal=-16.0_dp*atan(1.0_dp)*real(kernel%mesh%hgrids(2),dp)/&
-          real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
+            nlimd=kernel%grid%n2
+            nlimk=kernel%grid%n3/2+1
 
-  !else if (kernel%geocode == 'F') then
-  case('F')
-     if (dump) then
-        call yaml_map('Boundary Conditions','Free')
-     end if
-!     print *,'debug',kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3)
-     !Build the Kernel
-     call new_F_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-          kernel%grid,kernel%mpi_env%nproc,kernel%igpu,.false.)
-
-     if (kernel%igpu > 0) then
-       kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-     else
-       !allocate(kernel%kernel(nd1*nd2*nd3/kernelnproc+ndebug),stat=i_stat)
-        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-             call f_err_throw('Parallel convolution:ERROR:nd3')
-       kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
-     endif
-
-     !!! PSolver n1-n2 plane mpi partitioning !!!
-     call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2/2,&
-          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2/2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$          ' taskgroups')
-!!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
-!!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !$omp master
-!!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !$omp end master
-!!$       !$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$     !$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !$omp end master
-!!$     !$omp barrier
-
-     ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
-     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
-
-     !the kernel must be built and scattered to all the processes
-     call Free_Kernel(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-          kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
-          kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-          kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
-          kernel%itype_scf,kernel%mpi_env%iproc,kernelnproc,kernel%kernel,mu0t,n3pr2,n3pr1)
-
-     !last plane calculated for the density and the kernel
-     nlimd=kernel%grid%n2/2
-     nlimk=kernel%grid%n3/2+1
-
-     !hgrid=max(hx,hy,hz)
-     !kernel%grid%scal=product(kernel%mesh%hgrids)/real(n1*n2,dp)/real(n3,dp)
-     kernel%grid%scal=kernel%mesh%volume_element/real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
-
-  !else if (kernel%geocode == 'W') then
-  case('W')
-     if (dump) then
-        call yaml_map('Boundary Conditions','Wire')
-     end if
-     call new_W_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-          kernel%grid,kernel%mpi_env%nproc,kernel%igpu,.false.)
-
-     if (kernel%igpu > 0) then
-       kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
-     else
-        if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
-             call f_err_throw('Parallel convolution:ERROR:nd3')
-       kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
-     endif
-
-     !!! PSolver n1-n2 plane mpi partitioning !!!
-     call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2,&
-          kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
-
-!!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
-!!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
-!!$       n3pr2=n3/2+1
-!!$       md2plus=.false.
-!!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
-!!$           md2plus=.true.
-!!$       endif
-!!$
-!!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
-!!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
-!!$          ' taskgroups')
-!!$       if (md2plus) call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
-!!$
-!!$       !$omp master
-!!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
-!!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
-!!$       !$omp end master
-!!$       !$omp barrier
-!!$     else
-!!$       n3pr1=1
-!!$       n3pr2=kernel%mpi_env%nproc
-!!$     endif
-!!$
-!!$     !$omp master
-!!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
-!!$     !$omp end master
-!!$     !$omp barrier
-!!$
-!!$     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+            !no powers of hgrid because they are incorporated in the plane wave treatment
+            kernel%grid%scal=1.0_dp/(real(kernel%grid%n1,dp)*real(kernel%grid%n2*kernel%grid%n3,dp)) !to reduce chances of integer overflow
 
 
-     call Wires_Kernel(kernel%mpi_env%iproc,kernelnproc,&
-          kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-          kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
-          kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
-          kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
-          kernel%itype_scf,kernel%kernel,mu0t)
+        !else if (kernel%geocode == 'S') then
+        case('S')
 
-     nlimd=kernel%grid%n2
-     nlimk=kernel%grid%n3/2+1
+            if (dump) then
+                call yaml_map('Boundary Conditions','Surface')
+            end if
+            !Build the Kernel
+            call new_S_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+                kernel%grid,kernel%mpi_env%nproc,&
+                kernel%igpu,.false.,non_ortho=.not. kernel%mesh%dom%orthorhombic)
 
-     !only one power of hgrid
-     !factor of -1/(2pi) already included in the kernel definition
-     kernel%grid%scal=-2.0_dp*kernel%mesh%hgrids(1)*kernel%mesh%hgrids(2)/&
-          real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
 
-  case default
-     nlimd = 0
-     nlimk = 0
-     !if (iproc==0)
-     !write(*,'(1x,a,3a)')'createKernel, geocode not admitted',kernel%geocode
-     call f_err_throw('createKernel, geocode '//trim(geocode)//&
-          'not admitted')
-  end select
+            if (kernel%igpu > 0) then
+                kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+            else
+                if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+                    call f_err_throw('Parallel convolution:ERROR:nd3')
+                kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*kernel%grid%nd3/kernelnproc,id='kernel%kernel')
+            endif
+
+            !!! PSolver n1-n2 plane mpi partitioning !!!
+            call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2, &
+                    kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) &
+  !!$            call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$            trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$            ' taskgroups')
+  !!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
+  !!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !$omp master
+  !!$       if (n3pr1>1) &
+  !!$            call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$            kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !$omp end master
+  !!$       !$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$
+  !!$     !$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,&
+  !!$          kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !$omp end master
+  !!$     !$omp barrier
+
+      ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+
+            !the kernel must be built and scattered to all the processes
+            call Surfaces_Kernel(kernel%mpi_env%iproc,kernelnproc,&
+                kernel%mpi_env%mpi_comm,kernel%inplane_mpi%mpi_comm,&
+                kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
+                kernel%grid%m3,kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+                kernel%mesh,&
+                kernel%itype_scf,kernel%kernel,mu0t)!,alphat)!,betat,gammat)!,n3pr2,n3pr1)
+
+            !last plane calculated for the density and the kernel
+            nlimd=kernel%grid%n2
+            nlimk=kernel%grid%n3/2+1
+
+            !only one power of hgrid
+            !factor of -4*pi for the definition of the Poisson equation
+            kernel%grid%scal=-16.0_dp*atan(1.0_dp)*real(kernel%mesh%hgrids(2),dp)/&
+                    real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
+
+        !else if (kernel%geocode == 'F') then
+        case('F')
+            if (dump) then
+                call yaml_map('Boundary Conditions','Free')
+            end if
+        !     print *,'debug',kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3)
+            !Build the Kernel
+            call new_F_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+                kernel%grid,kernel%mpi_env%nproc,kernel%igpu,.false.)
+
+            if (kernel%igpu > 0) then
+                kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+            else
+                !allocate(kernel%kernel(nd1*nd2*nd3/kernelnproc+ndebug),stat=i_stat)
+                if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+                call f_err_throw('Parallel convolution:ERROR:nd3')
+                kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
+            endif
+
+            !!! PSolver n1-n2 plane mpi partitioning !!!
+            call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2/2,&
+                kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2/2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$          ' taskgroups')
+  !!$       if (kernel%mpi_env%iproc==0 .and. md2plus) &
+  !!$            call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !$omp master
+  !!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !$omp end master
+  !!$       !$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$     !$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !$omp end master
+  !!$     !$omp barrier
+
+      ! n3pr1, n3pr2 are sent to Free_Kernel subroutine below
+      !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+            !the kernel must be built and scattered to all the processes
+            call Free_Kernel(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+                kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
+                kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+                kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
+                kernel%itype_scf,kernel%mpi_env%iproc,kernelnproc,kernel%kernel,mu0t,n3pr2,n3pr1)
+
+            !last plane calculated for the density and the kernel
+            nlimd=kernel%grid%n2/2
+            nlimk=kernel%grid%n3/2+1
+
+            !hgrid=max(hx,hy,hz)
+            !kernel%grid%scal=product(kernel%mesh%hgrids)/real(n1*n2,dp)/real(n3,dp)
+            kernel%grid%scal=kernel%mesh%volume_element/real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
+
+        !else if (kernel%geocode == 'W') then
+        case('W')
+            if (dump) then
+                call yaml_map('Boundary Conditions','Wire')
+            end if
+            call new_W_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+                    kernel%grid,kernel%mpi_env%nproc,kernel%igpu,.false.)
+
+            if (kernel%igpu > 0) then
+                kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+            else
+                if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
+                call f_err_throw('Parallel convolution:ERROR:nd3')
+                kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
+            endif
+
+            !!! PSolver n1-n2 plane mpi partitioning !!!
+            call inplane_partitioning(kernel%mpi_env,kernel%grid%md2,kernel%grid%n2,&
+                kernel%grid%n3/2+1,kernel%part_mpi,kernel%inplane_mpi,n3pr1,n3pr2)
+
+  !!$     if (kernel%mpi_env%nproc>2*(n3/2+1)-1) then
+  !!$       n3pr1=kernel%mpi_env%nproc/(n3/2+1)
+  !!$       n3pr2=n3/2+1
+  !!$       md2plus=.false.
+  !!$       if ((md2/kernel%mpi_env%nproc)*n3pr1*n3pr2 < n2) then
+  !!$           md2plus=.true.
+  !!$       endif
+  !!$
+  !!$       if (kernel%mpi_env%iproc==0 .and. n3pr1>1) call yaml_map('PSolver n1-n2 plane mpi partitioning activated:',&
+  !!$          trim(yaml_toa(n3pr1,fmt='(i5)'))//' x'//trim(yaml_toa(n3pr2,fmt='(i5)'))//&
+  !!$          ' taskgroups')
+  !!$       if (md2plus) call yaml_map('md2 was enlarged for PSolver n1-n2 plane mpi partitioning, md2=',md2)
+  !!$
+  !!$       !$omp master
+  !!$       if (n3pr1>1) call mpi_environment_set1(kernel%inplane_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc, &
+  !!$                                             kernel%mpi_env%mpi_comm,n3pr1,n3pr2)
+  !!$       !$omp end master
+  !!$       !$omp barrier
+  !!$     else
+  !!$       n3pr1=1
+  !!$       n3pr2=kernel%mpi_env%nproc
+  !!$     endif
+  !!$
+  !!$     !$omp master
+  !!$     call mpi_environment_set(kernel%part_mpi,kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,n3pr2)
+  !!$     !$omp end master
+  !!$     !$omp barrier
+  !!$
+  !!$     !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+
+
+            call Wires_Kernel(kernel%mpi_env%iproc,kernelnproc,&
+                kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+                kernel%grid%n1,kernel%grid%n2,kernel%grid%n3,&
+                kernel%grid%nd1,kernel%grid%nd2,kernel%grid%nd3,&
+                kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3),&
+                kernel%itype_scf,kernel%kernel,mu0t)
+
+            nlimd=kernel%grid%n2
+            nlimk=kernel%grid%n3/2+1
+
+            !only one power of hgrid
+            !factor of -1/(2pi) already included in the kernel definition
+            kernel%grid%scal=-2.0_dp*kernel%mesh%hgrids(1)*kernel%mesh%hgrids(2)/&
+                    real(kernel%grid%n1*kernel%grid%n2,dp)/real(kernel%grid%n3,dp)
+
+        case default
+            nlimd = 0
+            nlimk = 0
+            !if (iproc==0)
+            !write(*,'(1x,a,3a)')'createKernel, geocode not admitted',kernel%geocode
+            call f_err_throw('createKernel, geocode '//trim(geocode)//&
+                    'not admitted')
+    end select
   !print *,'thereAAA',iproc,nproc,kernel%mpi_env%iproc,kernel%nproc,kernel%mpi_env%mpi_comm
 !call MPI_BARRIER(kernel%mpi_env%mpi_comm,ierr)
 
-  if (dump) then
-     call grid_dump_layout(kernel%grid, kernel%mpi_env%nproc, nlimd, nlimk)
-  end if
+    if (dump) then
+        call grid_dump_layout(kernel%grid, kernel%mpi_env%nproc, nlimd, nlimk)
+    end if
 
-  if(kernel%keepzf == 1) then
-    if(kernel%igpu /= 1) then
-    !  kernel%w%zf = f_malloc_ptr([md1, md3, md2/kernel%mpi_env%nproc],id='zf')
-    !else
-       kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
+    if(kernel%keepzf == 1) then
+        if(kernel%igpu == 0) then
+        !  kernel%w%zf = f_malloc_ptr([md1, md3, md2/kernel%mpi_env%nproc],id='zf')
+        !else
+        kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
             2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
+        end if
     end if
-  end if
 
-  if (kernel%igpu >0) then
-    gpuPCGRed = (trim(toa(kernel%method))=='PCG')
-    n(1)=kernel%grid%n1!kernel%mesh%ndims(1)*(2-kernel%geo(1))
-    n(2)=kernel%grid%n3!kernel%mesh%ndims(2)*(2-kernel%geo(2))
-    n(3)=kernel%grid%n2!kernel%mesh%ndims(3)*(2-kernel%geo(3))
-
-
-    !perform the estimation of the processors
-    call mpinoderanks(kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,&
-         myiproc_node,mynproc_node)
+    if (kernel%igpu > 0) then
+        gpuPCGRed = (trim(toa(kernel%method))=='PCG')
+        n(1)=kernel%grid%n1!kernel%mesh%ndims(1)*(2-kernel%geo(1))
+        n(2)=kernel%grid%n3!kernel%mesh%ndims(2)*(2-kernel%geo(2))
+        n(3)=kernel%grid%n2!kernel%mesh%ndims(3)*(2-kernel%geo(3))
 
 
-    call cuda_estimate_memory_needs(kernel, n, &
-         int(mynproc_node,kind=8), initCufftPlan, gpuPCGRed) !LG: why longs?
+        !perform the estimation of the processors
+        call mpinoderanks(kernel%mpi_env%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm,&
+            myiproc_node,mynproc_node)
 
-    size3=kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
-    if (gpuPCGRed) then
-       kernel%PCG_GPU%used = .true.
-       if (kernel%opt%keepGPUmemory) then
-          call alloc_PCG_GPU_workarrays(kernel%PCG_GPU, size3, i_stat)
-          if (i_stat /= 0) call f_err_throw('error cudamalloc PCG_GPU (GPU out of memory ?) ')
-       end if
-    end if
-   if (kernel%mpi_env%iproc == 0) then
-      sizek=(kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3
-      pkernel2 = f_malloc(sizek,id='pkernel2')
+        call set_offload_device(kernel%igpu)
 
-      ! transpose kernel for GPU
-      do i3=1,kernel%grid%n3
-         j3=i3+(i3/(kernel%grid%n3/2+2))*(kernel%grid%n3+2-2*i3)!injective dimension
-         mu3=real(j3-1,dp)/real(kernel%grid%n3,dp)
-         mu3=(mu3/kernel%mesh%hgrids(2))**2 !beware of the exchanged dimension
-         do i2=1,kernel%grid%n2
-            j2=i2+(i2/(kernel%grid%n2/2+2))*(kernel%grid%n2+2-2*i2)!injective dimension
-            p2=real(j2-1,dp)/real(kernel%grid%n2,dp)
-            do i1=1,kernel%grid%n1
-               j1=i1+(i1/(kernel%grid%n1/2+2))*(kernel%grid%n1+2-2*i1)!injective dimension
-               !injective index
-               ind=j1+(j2-1)*kernel%grid%nd1+(j3-1)*kernel%grid%nd1*kernel%grid%nd2
-               !unfolded index
-               indt=i2+(j1-1)*kernel%grid%n2+(i3-1)*kernel%grid%nd1*kernel%grid%n2
-               if (geocode == 'P') then
-                  p1=real(j1-1,dp)/real(kernel%grid%n1,dp)
-                  ker = pi*((p1/kernel%mesh%hgrids(1))**2+(p2/kernel%mesh%hgrids(3))**2+mu3)+kernel%mu**2/16.0_dp/datan(1.0_dp)
-                  pkernel2(indt)=kernel%kernel(ind)/ker
-               else
-                  pkernel2(indt)=kernel%kernel(ind)
-               end if
+        call estimate_memory_needs(kernel, n, int(mynproc_node,kind=8), initGPUfftPlan, gpuPCGRed) !LG: why longs?
+
+        size3=kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
+
+        if (gpuPCGRed) then
+            kernel%PCG_GPU%used = .true.
+            if (kernel%opt%keepGPUmemory) then
+                call alloc_PCG_GPU_workarrays(kernel%PCG_GPU, size3, kernel%igpu, i_stat)
+                !if (i_stat /= 0) call f_err_throw('error cudamalloc PCG_GPU (GPU out of memory ?) ')
+            end if
+        end if
+
+
+        if (kernel%mpi_env%iproc == 0) then
+            sizek=(kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3
+            pkernel2 = f_malloc(sizek,id='pkernel2')
+
+            ! transpose kernel for GPU
+            do i3=1,kernel%grid%n3
+                j3=i3+(i3/(kernel%grid%n3/2+2))*(kernel%grid%n3+2-2*i3)!injective dimension
+                mu3=real(j3-1,dp)/real(kernel%grid%n3,dp)
+                mu3=(mu3/kernel%mesh%hgrids(2))**2 !beware of the exchanged dimension
+                do i2=1,kernel%grid%n2
+                    j2=i2+(i2/(kernel%grid%n2/2+2))*(kernel%grid%n2+2-2*i2)!injective dimension
+                    p2=real(j2-1,dp)/real(kernel%grid%n2,dp)
+                    do i1=1,kernel%grid%n1
+                        j1=i1+(i1/(kernel%grid%n1/2+2))*(kernel%grid%n1+2-2*i1)!injective dimension
+                        !injective index
+                        ind=j1+(j2-1)*kernel%grid%nd1+(j3-1)*kernel%grid%nd1*kernel%grid%nd2
+                        !unfolded index
+                        indt=i2+(j1-1)*kernel%grid%n2+(i3-1)*kernel%grid%nd1*kernel%grid%n2
+                        if (geocode == 'P') then
+                            p1=real(j1-1,dp)/real(kernel%grid%n1,dp)
+                            ker = pi*((p1/kernel%mesh%hgrids(1))**2+(p2/kernel%mesh%hgrids(3))**2+mu3)+ &
+                                kernel%mu**2/16.0_dp/datan(1.0_dp)
+                            pkernel2(indt)=kernel%kernel(ind)/ker
+                        else
+                            pkernel2(indt)=kernel%kernel(ind)
+                        end if
+                    end do
+                end do
             end do
-         end do
-      end do
-      !offset to zero
-      if (geocode == 'P') pkernel2(1)=0.0_dp
 
-      if (kernel%igpu == 2) kernel%kernel=pkernel2
+            !offset to zero
+            if (geocode == 'P') pkernel2(1)=0.0_dp
 
-      if (kernel%igpu == 1) then
-         call alloc_GPU_workarrays(kernel%GPU, sizek, geocode, i_stat)
-         if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
-         if (kernel%opt%keepGPUmemory) then
-            size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
-            call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, i_stat)
-            if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
-         end if
+            if (kernel%igpu > 0) then
+                call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
+                !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
+                if (kernel%opt%keepGPUmemory) then
+                    size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
+                    call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, kernel%igpu, i_stat)
+                    !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
+                end if
 
-         call reset_gpu_data(sizek,pkernel2,kernel%GPU%k)
+                call reset_gpu_data_interface(kernel%igpu, sizek, pkernel2, kernel%GPU%k)
 
-         if (dump) call yaml_map('Kernel Copied on GPU',.true.)
+                if (dump) call yaml_map('Kernel Copied on GPU',.true.)
+                
+                if (initGPUfftPlan) call create_GPU_plans(kernel%igpu, kernel%GPU, n)
+            endif
 
-         if (initCufftPlan) call create_GPU_plans(kernel%GPU, n)
-      endif
+            call f_free(pkernel2)
+        endif
 
-      call f_free(pkernel2)
-   endif
-
-  endif
+    endif
 !print *,'there',iproc,nproc,kernel%iproc,kernel%mpi_env%nproc,kernel%mpi_env%mpi_comm
 !call MPI_BARRIER(kernel%mpi_comm,ierr)
 !print *,'okcomm',kernel%mpi_comm,kernel%iproc
 !call MPI_BARRIER(bigdft_mpi%mpi_comm,ierr)
 
-  if (dump) call yaml_mapping_close() !kernel
+    if (dump) call yaml_mapping_close() !kernel
 
-  if (kernel%igpu == 0) then
-     per = domain_periodic_dims(kernel%mesh%dom)
-  !add the checks that are done at the beginning of the Poisson Solver
-  if (mod(kernel%grid%n1,2) /= 0 .and. .not. per(1)) &
-       call f_err_throw('Parallel convolution:ERROR:n1') !this can be avoided
-  if (mod(kernel%grid%n2,2) /= 0 .and. .not. per(3)) &
-       call f_err_throw('Parallel convolution:ERROR:n2') !this can be avoided
-  if (mod(kernel%grid%n3,2) /= 0 .and. .not. per(2)) &
-       call f_err_throw('Parallel convolution:ERROR:n3') !this can be avoided
-  if (kernel%grid%nd1 < kernel%grid%n1/2+1) call f_err_throw('Parallel convolution:ERROR:nd1')
-  if (kernel%grid%nd2 < kernel%grid%n2/2+1) call f_err_throw('Parallel convolution:ERROR:nd2')
-  if (kernel%grid%nd3 < kernel%grid%n3/2+1) call f_err_throw('Parallel convolution:ERROR:nd3')
-  !these can be relaxed
-!!$  if (kernel%grid%md1 < n1dim) call f_err_throw('Parallel convolution:ERROR:md1')
-!!$  if (kernel%grid%md2 < n2dim) call f_err_throw('Parallel convolution:ERROR:md2')
-!!$  if (kernel%grid%md3 < n3dim) call f_err_throw('Parallel convolution:ERROR:md3')
-  if (mod(kernel%grid%md2,kernel%mpi_env%nproc) /= 0) &
-       call f_err_throw('Parallel convolution:ERROR:md2'+ &
-    yaml_toa(kernel%mpi_env%nproc)+yaml_toa(kernel%grid%md2))
-end if
+    if (kernel%igpu == 0) then
+        per = domain_periodic_dims(kernel%mesh%dom)
+        !add the checks that are done at the beginning of the Poisson Solver
+        if (mod(kernel%grid%n1,2) /= 0 .and. .not. per(1)) &
+            call f_err_throw('Parallel convolution:ERROR:n1') !this can be avoided
+        if (mod(kernel%grid%n2,2) /= 0 .and. .not. per(3)) &
+            call f_err_throw('Parallel convolution:ERROR:n2') !this can be avoided
+        if (mod(kernel%grid%n3,2) /= 0 .and. .not. per(2)) &
+            call f_err_throw('Parallel convolution:ERROR:n3') !this can be avoided
+        if (kernel%grid%nd1 < kernel%grid%n1/2+1) call f_err_throw('Parallel convolution:ERROR:nd1')
+        if (kernel%grid%nd2 < kernel%grid%n2/2+1) call f_err_throw('Parallel convolution:ERROR:nd2')
+        if (kernel%grid%nd3 < kernel%grid%n3/2+1) call f_err_throw('Parallel convolution:ERROR:nd3')
+    !these can be relaxed
+  !!$  if (kernel%grid%md1 < n1dim) call f_err_throw('Parallel convolution:ERROR:md1')
+  !!$  if (kernel%grid%md2 < n2dim) call f_err_throw('Parallel convolution:ERROR:md2')
+  !!$  if (kernel%grid%md3 < n3dim) call f_err_throw('Parallel convolution:ERROR:md3')
+        if (mod(kernel%grid%md2,kernel%mpi_env%nproc) /= 0) &
+            call f_err_throw('Parallel convolution:ERROR:md2'+ &
+                yaml_toa(kernel%mpi_env%nproc)+yaml_toa(kernel%grid%md2))
+    end if
 
-  call create_rho_distribution(kernel%grid, kernel%mpi_env%iproc, kernel%mpi_env%nproc)
-  ! multi-gpu poisson distribution
-  if (kernel%igpu == 1 .and. kernel%mpi_env%iproc == 0) then
-     call create_GPU_rho_distribution(kernel%GPU, kernel%mpi_env%nproc, &
-          kernel%grid%m2, kernel%grid%md1, kernel%grid%md2, kernel%grid%md3)
-  end if
+    call create_rho_distribution(kernel%grid, kernel%mpi_env%iproc, kernel%mpi_env%nproc)
+    ! multi-gpu poisson distribution
+    if (kernel%igpu > 0 .and. kernel%mpi_env%iproc == 0) then
+        call create_GPU_rho_distribution(kernel%GPU, kernel%mpi_env%nproc, &
+            kernel%grid%m2, kernel%grid%md1, kernel%grid%md2, kernel%grid%md3)
+    end if
 
-  !allocate cavity if needed
-  n1=kernel%mesh%ndims(1)
-  n23=kernel%mesh%ndims(2)*kernel%grid%n3p
+    !allocate cavity if needed
+    n1=kernel%mesh%ndims(1)
+    n23=kernel%mesh%ndims(2)*kernel%grid%n3p
 
-  !>>>>set the treatment of the cavity
-  select case(trim(toa(kernel%method)))
-  case('PCG')
-     call alloc_dielectric_arrays_forPCG(kernel%diel, n1, n23)
-     if (present(eps)) then
-         if (present(oneosqrteps)) then
-            call pkernel_set_epsilon(kernel,eps=eps,oneosqrteps=oneosqrteps)
-         else if (present(corr)) then
-            call pkernel_set_epsilon(kernel,eps=eps,corr=corr)
-         else
-            call pkernel_set_epsilon(kernel,eps=eps)
-         end if
-     else if (present(oneosqrteps) .and. present(corr)) then
-         call pkernel_set_epsilon(kernel,oneosqrteps=oneosqrteps,corr=corr)
-     else if (present(oneosqrteps) .neqv. present(corr)) then
-        call f_err_throw('For PCG method either eps, oneosqrteps and/or corr should be present')
-     end if
-  case('PI')
-     call alloc_dielectric_arrays_forPI(kernel%diel, n1, n23, kernel%mesh%ndims)
-     if (present(eps)) then
-        if (present(oneoeps)) then
-           call pkernel_set_epsilon(kernel,eps=eps,oneoeps=oneoeps)
-        else if (present(dlogeps)) then
-           call pkernel_set_epsilon(kernel,eps=eps,dlogeps=dlogeps)
-        else
-           call pkernel_set_epsilon(kernel,eps=eps)
-        end if
-     else if (present(oneoeps) .and. present(dlogeps)) then
-        call pkernel_set_epsilon(kernel,oneoeps=oneoeps,dlogeps=dlogeps)
-     else if (present(oneoeps) .neqv. present(dlogeps)) then
-        call f_err_throw('For PI method either eps, oneoeps and/or dlogeps should be present')
-     end if
-  end select
+    !>>>>set the treatment of the cavity
+    select case(trim(toa(kernel%method)))
+        case('PCG')
+            call alloc_dielectric_arrays_forPCG(kernel%diel, n1, n23)
+            if (present(eps)) then
+                if (present(oneosqrteps)) then
+                    call pkernel_set_epsilon(kernel,eps=eps,oneosqrteps=oneosqrteps)
+                else if (present(corr)) then
+                    call pkernel_set_epsilon(kernel,eps=eps,corr=corr)
+                else
+                    call pkernel_set_epsilon(kernel,eps=eps)
+                end if
+            else if (present(oneosqrteps) .and. present(corr)) then
+                call pkernel_set_epsilon(kernel,oneosqrteps=oneosqrteps,corr=corr)
+            else if (present(oneosqrteps) .neqv. present(corr)) then
+                call f_err_throw('For PCG method either eps, oneosqrteps and/or corr should be present')
+            end if
+        case('PI')
+            call alloc_dielectric_arrays_forPI(kernel%diel, n1, n23, kernel%mesh%ndims)
+            if (present(eps)) then
+                if (present(oneoeps)) then
+                    call pkernel_set_epsilon(kernel,eps=eps,oneoeps=oneoeps)
+                else if (present(dlogeps)) then
+                    call pkernel_set_epsilon(kernel,eps=eps,dlogeps=dlogeps)
+                else
+                    call pkernel_set_epsilon(kernel,eps=eps)
+                end if
+            else if (present(oneoeps) .and. present(dlogeps)) then
+                call pkernel_set_epsilon(kernel,oneoeps=oneoeps,dlogeps=dlogeps)
+            else if (present(oneoeps) .neqv. present(dlogeps)) then
+                call f_err_throw('For PI method either eps, oneoeps and/or dlogeps should be present')
+            end if
+    end select
 
-  call f_release_routine()
-  call f_timing(TCAT_PSOLV_KERNEL,'OF')
+    call f_release_routine()
+    call f_timing(TCAT_PSOLV_KERNEL,'OF')
 
 END SUBROUTINE pkernel_set
 
@@ -876,103 +885,103 @@ END SUBROUTINE pkernel_set
 !!    where oneoeps is the inverse of epsilon and dlogeps the derivative of its
 !!    natural logarithm.
 subroutine pkernel_set_epsilon(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,nat,rxyz,radii)
-  use yaml_strings
-  use dynamic_memory
-  use FDder
-  use dictionaries, only: f_err_throw
-  use numerics, only: pi
-  use psolver_environment, only: rigid_cavity_arrays,vacuum_eps
-  use f_utils, only: f_zero
-  use workarrays
-  use f_enums
-  implicit none
-  !> Poisson Solver kernel
-  type(coulomb_operator), intent(inout) :: kernel
-  !> dielectric function. Needed for non VAC methods, given in full dimensions
-  real(dp), dimension(:,:,:), intent(in), optional :: eps
-  !> logarithmic derivative of epsilon. Needed for SC method.
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:,:), intent(in), optional :: dlogeps
-  !> inverse of epsilon. Needed for SC method.
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:), intent(in), optional :: oneoeps
-  !> inverse square root of epsilon. Needed for PCG method.
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:), intent(in), optional :: oneosqrteps
-  !> correction term for PCG
-  !! if absent, it will be calculated from the array of epsilon
-  real(dp), dimension(:,:,:), intent(in), optional :: corr
-  !> number of atoms, can be inserted to define the rigid cavity
-  integer, intent(in), optional :: nat
-  !> if nat is present, also the positions of the atoms have to be defined
-  !! (dimension 3,nat). The rxyz values are defined accordingly to the
-  !! position of the atoms in the grid starting from the point [1,1,1] to ndims(:)
-  real(dp), dimension(*), intent(in), optional :: rxyz
-  !> and the radii aroud each atoms also have to be defined (dimension nat)
-  real(dp), dimension(*), intent(in), optional :: radii
-  !local variables
-  logical, dimension(3) :: prst
-  integer :: n1,n23,i3s
+    use yaml_strings
+    use dynamic_memory
+    use FDder
+    use dictionaries, only: f_err_throw
+    use numerics, only: pi
+    use psolver_environment, only: rigid_cavity_arrays,vacuum_eps
+    use f_utils, only: f_zero
+    use workarrays
+    use f_enums
+    implicit none
+    !> Poisson Solver kernel
+    type(coulomb_operator), intent(inout) :: kernel
+    !> dielectric function. Needed for non VAC methods, given in full dimensions
+    real(dp), dimension(:,:,:), intent(in), optional :: eps
+    !> logarithmic derivative of epsilon. Needed for SC method.
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:,:), intent(in), optional :: dlogeps
+    !> inverse of epsilon. Needed for SC method.
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:), intent(in), optional :: oneoeps
+    !> inverse square root of epsilon. Needed for PCG method.
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:), intent(in), optional :: oneosqrteps
+    !> correction term for PCG
+    !! if absent, it will be calculated from the array of epsilon
+    real(dp), dimension(:,:,:), intent(in), optional :: corr
+    !> number of atoms, can be inserted to define the rigid cavity
+    integer, intent(in), optional :: nat
+    !> if nat is present, also the positions of the atoms have to be defined
+    !! (dimension 3,nat). The rxyz values are defined accordingly to the
+    !! position of the atoms in the grid starting from the point [1,1,1] to ndims(:)
+    real(dp), dimension(*), intent(in), optional :: rxyz
+    !> and the radii aroud each atoms also have to be defined (dimension nat)
+    real(dp), dimension(*), intent(in), optional :: radii
+    !local variables
+    logical, dimension(3) :: prst
+    integer :: n1,n23,i3s
 
-  if (present(corr)) then
-     !check the dimensions (for the moment no parallelism)
-     if (any(shape(corr) /= kernel%mesh%ndims)) &
-          call f_err_throw('Error in the dimensions of the array corr,'//&
-          trim(yaml_toa(shape(corr))))
-  end if
-  if (present(eps)) then
-     !check the dimensions (for the moment no parallelism)
-     if (any(shape(eps) /= kernel%mesh%ndims)) &
-          call f_err_throw('Error in the dimensions of the array epsilon,'//&
-          trim(yaml_toa(shape(eps))))
-  end if
-  if (present(oneoeps)) then
-     !check the dimensions (for the moment no parallelism)
-     if (any(shape(oneoeps) /= kernel%mesh%ndims)) &
-          call f_err_throw('Error in the dimensions of the array oneoeps,'//&
-          trim(yaml_toa(shape(oneoeps))))
-  end if
-  if (present(oneosqrteps)) then
-     !check the dimensions (for the moment no parallelism)
-     if (any(shape(oneosqrteps) /= kernel%mesh%ndims)) &
-          call f_err_throw('Error in the dimensions of the array oneosqrteps,'//&
-          trim(yaml_toa(shape(oneosqrteps))))
-  end if
-  if (present(dlogeps)) then
-     !check the dimensions (for the moment no parallelism)
-     if (any(shape(dlogeps) /= &
-          [3,kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)])) &
-          call f_err_throw('Error in the dimensions of the array dlogeps,'//&
-          trim(yaml_toa(shape(dlogeps))))
-  end if
+    if (present(corr)) then
+        !check the dimensions (for the moment no parallelism)
+        if (any(shape(corr) /= kernel%mesh%ndims)) &
+            call f_err_throw('Error in the dimensions of the array corr,'//&
+            trim(yaml_toa(shape(corr))))
+    end if
+    if (present(eps)) then
+        !check the dimensions (for the moment no parallelism)
+        if (any(shape(eps) /= kernel%mesh%ndims)) &
+            call f_err_throw('Error in the dimensions of the array epsilon,'//&
+            trim(yaml_toa(shape(eps))))
+    end if
+    if (present(oneoeps)) then
+        !check the dimensions (for the moment no parallelism)
+        if (any(shape(oneoeps) /= kernel%mesh%ndims)) &
+            call f_err_throw('Error in the dimensions of the array oneoeps,'//&
+            trim(yaml_toa(shape(oneoeps))))
+    end if
+    if (present(oneosqrteps)) then
+        !check the dimensions (for the moment no parallelism)
+        if (any(shape(oneosqrteps) /= kernel%mesh%ndims)) &
+            call f_err_throw('Error in the dimensions of the array oneosqrteps,'//&
+            trim(yaml_toa(shape(oneosqrteps))))
+    end if
+    if (present(dlogeps)) then
+        !check the dimensions (for the moment no parallelism)
+        if (any(shape(dlogeps) /= &
+            [3,kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3)])) &
+            call f_err_throw('Error in the dimensions of the array dlogeps,'//&
+                trim(yaml_toa(shape(dlogeps))))
+    end if
 
-  prst=[present(nat),present(rxyz),present(radii)]
-  if (.not. all(prst) .and. any(prst)) &
-       call f_err_throw('All rxyz, radii and nat have to be present in the '//&
-       'pkernel_set_epsilon routine')
+    prst=[present(nat),present(rxyz),present(radii)]
+    if (.not. all(prst) .and. any(prst)) &
+        call f_err_throw('All rxyz, radii and nat have to be present in the '//&
+            'pkernel_set_epsilon routine')
 
-  if (all(prst) .and. .not. (kernel%method .hasattr. 'rigid')) then
-     call f_err_throw('Where rxyz, radii and nat are present in the '//&
-          'pkernel_set_epsilon routine the cavity has to be set to "rigid"')
-  end if
+    if (all(prst) .and. .not. (kernel%method .hasattr. 'rigid')) then
+        call f_err_throw('Where rxyz, radii and nat are present in the '//&
+            'pkernel_set_epsilon routine the cavity has to be set to "rigid"')
+    end if
 
-  !store the arrays needed for the method
-  !the stored arrays are of rank two to collapse indices for
-  !omp parallelism
-  n1=kernel%mesh%ndims(1)
-  n23=kernel%mesh%ndims(2)*kernel%grid%n3p
-  !starting point in third direction
-  i3s=kernel%grid%istart+1
-  if (kernel%grid%n3p==0) i3s=1
+    !store the arrays needed for the method
+    !the stored arrays are of rank two to collapse indices for
+    !omp parallelism
+    n1=kernel%mesh%ndims(1)
+    n23=kernel%mesh%ndims(2)*kernel%grid%n3p
+    !starting point in third direction
+    i3s=kernel%grid%istart+1
+    if (kernel%grid%n3p==0) i3s=1
 
-  select case(trim(toa(kernel%method)))
-  case('PCG')
-     call set_dielectric_arrays_forPCG(kernel%diel, n1, n23, i3s, kernel%grid%n3p, kernel%mesh, &
-          eps, oneosqrteps, corr, nat, rxyz, radii, kernel%cavity, kernel%mesh%volume_element)
-  case('PI')
-     call set_dielectric_arrays_forPI(kernel%diel, n1, n23, i3s, kernel%grid%n3p, kernel%mesh, &
-          eps, oneoeps, dlogeps, nat, rxyz, radii, kernel%cavity, kernel%mesh%volume_element)
-  end select
+    select case(trim(toa(kernel%method)))
+        case('PCG')
+            call set_dielectric_arrays_forPCG(kernel%diel, n1, n23, i3s, kernel%grid%n3p, kernel%mesh, &
+                eps, oneosqrteps, corr, nat, rxyz, radii, kernel%cavity, kernel%mesh%volume_element)
+        case('PI')
+            call set_dielectric_arrays_forPI(kernel%diel, n1, n23, i3s, kernel%grid%n3p, kernel%mesh, &
+                eps, oneoeps, dlogeps, nat, rxyz, radii, kernel%cavity, kernel%mesh%volume_element)
+    end select
 end subroutine pkernel_set_epsilon
 
 !> create the memory space needed to store the arrays for the
@@ -1047,90 +1056,207 @@ function pkernel_get_radius(kernel,atname) result(radius)
 
 end function pkernel_get_radius
 
-subroutine cuda_estimate_memory_needs(kernel, n, nproc_node, initCufftPlan, gpuPCGRed)
-  use iso_c_binding
-  use wrapper_MPI
-  use yaml_output
-  use dictionaries, only: f_err_throw
-  implicit none
-  !Arguments
-  type(coulomb_operator), intent(in) :: kernel
-  integer,dimension(3), intent(in) :: n
-  integer(kind=8), intent(in) :: nproc_node
-  logical, intent(out) :: initCufftPlan
-  logical, intent(inout) :: gpuPCGRed
-  !Local variables
-  integer(kind=C_SIZE_T) :: maxPlanSize, freeGPUSize, totalGPUSize
-  integer(kind=8) :: size2,sizek,size3
-  integer(kind=8) :: kernelSize, PCGRedSize, plansSize
-  integer :: myiproc_node, mynproc_node, ndevices
-  real(dp) alpha
 
-  kernelSize=0
-  PCGRedSize=0
-  plansSize=0
-  maxPlanSize=0
-  freeGPUSize=0
-  totalGPUSize=0
-  initCufftPlan = .false.
+!> subroutine which takes the current igpu value and sets the default 
+!! device the code should run on.
+!! igpu==1 means Nvidia, igpu==2 means omp offload. All other values
+!! are not doing anything.
+subroutine set_offload_device(igpu)
+    use wrapper_MPI, only : mpiworld, mpirank, mpisize, mpinoderanks
+    use gpu_utils_interfaces, only : gpugetdevicecount_interface, gpusetdevice_interface
+    use dictionaries, only: f_err_throw
 
-  !perform the estimation of the processors in the world
-  call mpinoderanks(mpirank(mpiworld()),mpisize(mpiworld()),mpiworld(),&
-       myiproc_node,mynproc_node)
-  !assign the process to one GPU, round robin style
-  call cudagetdevicecount(ndevices)
-  if(ndevices>1) then
-    call cudasetdevice(modulo(myiproc_node,ndevices))
-  end if
-
- !estimate with CUDA the free memory size, and the size of the plans
- call cuda_estimate_memory_needs_cu(kernel%mpi_env%iproc,n,&
-    kernel%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
-
-   size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
-   sizek=(n(1)/2+1)*n(2)*n(3)*sizeof(alpha)
-   size3=n(1)*n(2)*n(3)*sizeof(alpha)
-
-!only the first MPI process of the group needs the GPU for apply_kernel
- if(kernel%mpi_env%iproc==0) then
-   kernelSize =2*size2+size3+sizek
- end if
-
-!all processes can use the GPU for apply_reductions
- if(gpuPCGRed) then
-   !add a 10% margin, because we use a little bit more
-   PCGRedSize=int(real(7*size3+4*sizeof(alpha),kind=8)*1.1d0,kind=8)
-   !print *,"PCG reductions size : %lu\n", PCGRedSize
- end if
+    implicit none 
+    integer, intent(in) :: igpu
+    integer :: myiproc_node, mynproc_node, ndevices
 
 
-!print *,"free mem",freeGPUSize,", total",totalGPUSize,". Trying Total : ",kernelSize+plansSize+PCGRedSize,&
-!" with kernel ",kernelSize," plans ",plansSize, "maxplan",&
-!maxPlanSize, "and red ",PCGRedSize, "nprocs/node", nproc_node
+    !perform the estimation of the processors in the world
+    call mpinoderanks(mpirank(mpiworld()),mpisize(mpiworld()),mpiworld(),&
+        myiproc_node,mynproc_node)
 
- if(freeGPUSize<nproc_node*(kernelSize+maxPlanSize)) then
-     if(kernel%mpi_env%iproc==0)then
-       call f_err_throw('Not Enough memory on the card to allocate GPU kernels, free Memory :' // &
-       trim(yaml_toa(freeGPUSize)) // ", total Memory :"// trim(yaml_toa(totalGPUSize)) //&
-       ", minimum needed memory :"// trim(yaml_toa(nproc_node*(kernelSize+maxPlanSize))) )
-     end if
- else if(freeGPUSize <nproc_node*(kernelSize+plansSize)) then
-     if(kernel%mpi_env%iproc==0) &
-       call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
-     initCufftPlan=.false.
-     gpuPCGRed = .false.
- else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(kernelSize+plansSize+PCGRedSize))) then
-     if(kernel%mpi_env%iproc==0) &
-      call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
-     gpuPCGRed = .false.
- else
-     !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
-     initCufftPlan=.true.
- end if
+    !assign the process to one GPU, round robin style
+    call gpugetdevicecount_interface(igpu, ndevices)
+    if (ndevices == 0) call f_err_throw('No GPUs available in set_offload_device')
+    !if(ndevices>1) then !CB: removed this, since it has no effect
+        call gpusetdevice_interface(igpu, modulo(myiproc_node,ndevices))
+    !end if
 
-call fmpi_barrier(comm=kernel%mpi_env%mpi_comm)
+end subroutine set_offload_device
 
-end subroutine cuda_estimate_memory_needs
+
+!> subroutine which previously was 'cuda_estimate_memory_needs' but now
+    !! contains multiple code paths vor different acceleration technologies
+    !! which are chosen based on the kernel%igpu value.
+    !! Note that at some point this should go to offload_util.f90
+subroutine estimate_memory_needs(kernel_loc, n, nproc_node, initGPUfftPlan, gpuPCGRed)
+    use iso_c_binding
+    use wrapper_MPI
+    use yaml_output
+    use dictionaries, only: f_err_throw
+    use gpu_fft_interfaces, only: gpu_estimate_memory_needs_interface
+
+    implicit none
+    !Arguments
+    type(coulomb_operator), intent(in) :: kernel_loc
+    integer,dimension(3), intent(in) :: n
+    integer(kind=8), intent(in) :: nproc_node
+    logical, intent(out) :: initGPUfftPlan
+    logical, intent(inout) :: gpuPCGRed
+    !Local variables
+    integer(kind=C_SIZE_T) :: maxPlanSize, freeGPUSize, totalGPUSize
+    integer(kind=8) :: size2,sizek,size3
+    integer(kind=8) :: kernelSize, PCGRedSize, plansSize
+    integer :: myiproc_node, mynproc_node, ndevices
+    real(dp) :: alpha
+
+    kernelSize=0
+    PCGRedSize=0
+    plansSize=0
+    maxPlanSize=0
+    freeGPUSize=0
+    totalGPUSize=0
+    initGPUfftPlan = .false.
+
+
+    call gpu_estimate_memory_needs_interface(kernel_loc%igpu, kernel_loc%mpi_env%iproc,n,&
+            kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize)
+
+  
+    size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
+    sizek=(n(1)/2+1)*n(2)*n(3)*sizeof(alpha)
+    size3=n(1)*n(2)*n(3)*sizeof(alpha)
+
+    !only the first MPI process of the group needs the GPU for apply_kernel
+    if(kernel_loc%mpi_env%iproc==0) then
+        kernelSize =2*size2+size3+sizek
+    end if
+
+    !all processes can use the GPU for apply_reductions
+    if(gpuPCGRed) then
+    !add a 10% margin, because we use a little bit more
+        PCGRedSize=int(real(7*size3+4*sizeof(alpha),kind=8)*1.1d0,kind=8)
+    !print *,"PCG reductions size : %lu\n", PCGRedSize
+    end if
+
+
+    !print *,"free mem",freeGPUSize,", total",totalGPUSize,". Trying Total : ",kernelSize+plansSize+PCGRedSize,&
+    !" with kernel ",kernelSize," plans ",plansSize, "maxplan",&
+    !maxPlanSize, "and red ",PCGRedSize, "nprocs/node", nproc_node
+
+    if(freeGPUSize<nproc_node*(kernelSize+maxPlanSize)) then
+        if(kernel_loc%mpi_env%iproc==0) then
+            call f_err_throw('Not Enough memory on the card to allocate GPU kernels, free Memory :' // &
+            trim(yaml_toa(freeGPUSize)) // ", total Memory :"// trim(yaml_toa(totalGPUSize)) //&
+            ", minimum needed memory :"// trim(yaml_toa(nproc_node*(kernelSize+maxPlanSize))) )
+        end if
+    else if(freeGPUSize <nproc_node*(kernelSize+plansSize)) then
+        if(kernel_loc%mpi_env%iproc==0) then
+            call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
+        end if
+        initGPUfftPlan=.false.
+        gpuPCGRed = .false.
+    else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(kernelSize+plansSize+PCGRedSize))) then
+        if(kernel_loc%mpi_env%iproc==0) then
+            call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
+        end if
+        gpuPCGRed = .false.
+    else
+    !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
+        initGPUfftPlan=.true.
+    end if
+    
+
+    call fmpi_barrier(comm=kernel_loc%mpi_env%mpi_comm)
+
+end subroutine estimate_memory_needs
+
+
+! subroutine cuda_estimate_memory_needs(kernel, n, nproc_node, initCufftPlan, gpuPCGRed)
+!   use iso_c_binding
+!   use wrapper_MPI
+!   use yaml_output
+!   use dictionaries, only: f_err_throw
+!   use offload_util, only : set_offload_device
+!   implicit none
+!   !Arguments
+!   type(coulomb_operator), intent(in) :: kernel
+!   integer,dimension(3), intent(in) :: n
+!   integer(kind=8), intent(in) :: nproc_node
+!   logical, intent(out) :: initCufftPlan
+!   logical, intent(inout) :: gpuPCGRed
+!   !Local variables
+!   integer(kind=C_SIZE_T) :: maxPlanSize, freeGPUSize, totalGPUSize
+!   integer(kind=8) :: size2,sizek,size3
+!   integer(kind=8) :: kernelSize, PCGRedSize, plansSize
+!   integer :: myiproc_node, mynproc_node, ndevices
+!   real(dp) alpha
+
+!   kernelSize=0
+!   PCGRedSize=0
+!   plansSize=0
+!   maxPlanSize=0
+!   freeGPUSize=0
+!   totalGPUSize=0
+!   initCufftPlan = .false.
+
+!   ! !perform the estimation of the processors in the world
+!   ! call mpinoderanks(mpirank(mpiworld()),mpisize(mpiworld()),mpiworld(),&
+!   !      myiproc_node,mynproc_node)
+!   ! !assign the process to one GPU, round robin style
+!   ! call cudagetdevicecount(ndevices)
+!   ! if(ndevices>1) then
+!   !   call cudasetdevice(modulo(myiproc_node,ndevices))
+!   ! end if
+
+!  !estimate with CUDA the free memory size, and the size of the plans
+!   call cuda_estimate_memory_needs_cu(kernel%mpi_env%iproc,n,&
+!     kernel%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize )
+
+!   size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
+!   sizek=(n(1)/2+1)*n(2)*n(3)*sizeof(alpha)
+!   size3=n(1)*n(2)*n(3)*sizeof(alpha)
+
+! !only the first MPI process of the group needs the GPU for apply_kernel
+!   if(kernel%mpi_env%iproc==0) then
+!     kernelSize =2*size2+size3+sizek
+!   end if
+
+!   !all processes can use the GPU for apply_reductions
+!   if(gpuPCGRed) then
+!     !add a 10% margin, because we use a little bit more
+!     PCGRedSize=int(real(7*size3+4*sizeof(alpha),kind=8)*1.1d0,kind=8)
+!     !print *,"PCG reductions size : %lu\n", PCGRedSize
+!   end if
+
+
+! !print *,"free mem",freeGPUSize,", total",totalGPUSize,". Trying Total : ",kernelSize+plansSize+PCGRedSize,&
+! !" with kernel ",kernelSize," plans ",plansSize, "maxplan",&
+! !maxPlanSize, "and red ",PCGRedSize, "nprocs/node", nproc_node
+
+!   if(freeGPUSize<nproc_node*(kernelSize+maxPlanSize)) then
+!     if(kernel%mpi_env%iproc==0)then
+!       call f_err_throw('Not Enough memory on the card to allocate GPU kernels, free Memory :' // &
+!       trim(yaml_toa(freeGPUSize)) // ", total Memory :"// trim(yaml_toa(totalGPUSize)) //&
+!       ", minimum needed memory :"// trim(yaml_toa(nproc_node*(kernelSize+maxPlanSize))) )
+!     end if
+!   else if(freeGPUSize <nproc_node*(kernelSize+plansSize)) then
+!     if(kernel%mpi_env%iproc==0) &
+!       call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
+!     initCufftPlan=.false.
+!     gpuPCGRed = .false.
+!   else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(kernelSize+plansSize+PCGRedSize))) then
+!     if(kernel%mpi_env%iproc==0) &
+!       call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
+!     gpuPCGRed = .false.
+!   else
+!     !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
+!     initCufftPlan=.true.
+!   end if
+
+! call fmpi_barrier(comm=kernel%mpi_env%mpi_comm)
+
+! end subroutine cuda_estimate_memory_needs
 
 !>put in depsdrho array the extra potential
 !!$subroutine sccs_extra_potential(kernel,pot,depsdrho,eps0)

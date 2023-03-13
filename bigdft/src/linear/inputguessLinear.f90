@@ -64,13 +64,13 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   ! Local variables
   type(gaussian_basis) :: G !basis for davidson IG
   character(len=*), parameter :: subname='inputguessConfinement'
-  integer :: istat,iall,iat,nspin_ig,iorb,nvirt,norbat,methTransformOverlap,ind
+  integer :: istat,iall,iat,jat,nspin_ig,iorb,nvirt,norbat,methTransformOverlap,ind
   real(gp) :: hxh,hyh,hzh,eks,fnrm,V3prb,x0,tt
   integer, dimension(:,:), allocatable :: norbsc_arr
   real(gp), dimension(:), allocatable :: locrad
   real(wp), dimension(:,:,:), pointer :: psigau
   integer, dimension(:), allocatable :: norbsPerAt, mapping, inversemapping, minorbs_type, maxorbs_type, nat_par
-  logical, dimension(:), allocatable :: covered, type_covered
+  logical, dimension(:), allocatable :: type_covered
   !real(kind=8), dimension(:,:), allocatable :: aocc
   integer, dimension(:,:), allocatable :: nl_default
   integer :: ist,jorb,iadd,ii,jj,ityp,itype,iortho,iiat,isat,iisorb,natp
@@ -81,7 +81,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   character(len=2) :: symbol
   real(kind=8) :: rcov,rprb,pnrm
   !real(kind=8) :: ehomo,amu
-  integer :: nsccode,mxpl,mxchg,inl,norbtot
+  integer :: nsccode,mxpl,mxchg,inl
   type(mixrhopotDIISParameters) :: mixdiis
   logical :: finished, can_use_ham, found
   !type(confpot_data), dimension(:), allocatable :: confdatarrtmp
@@ -113,7 +113,6 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   locrad = f_malloc(at%astruct%nat,id='locrad')
   norbsPerAt = f_malloc(at%astruct%nat,id='norbsPerAt')
   mapping = f_malloc(tmb%orbs%norb,id='mapping')
-  covered = f_malloc(tmb%orbs%norb,id='covered')
   inversemapping = f_malloc(tmb%orbs%norb,id='inversemapping')
 
 
@@ -218,62 +217,26 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   ! check
   ii = sum(nat_par)
   if (ii/=at%astruct%nat) call f_err_throw('ii/=at%astruct%nat',err_name='BIGDFT_RUNTIME_ERROR')
-  iisorb = 0
-  iiat = 0
-  do jproc=0,iproc-1
-      do iat=1,nat_par(jproc)
-          iiat = iiat + 1
-          iisorb = iisorb + norbsPerAt(iiat)
-      end do
-  end do
 
   call f_zero(mapping)
-  covered=.false.
-  norbtot = 0
-  do iat=1,at%astruct%nat
-      norbtot = norbtot + norbsPerAt(iat)
-  end do
-
-  do ispin=1,input%nspin
-      iiorb = iisorb + (ispin-1)*norbtot
-      do iat=1,nat_par(iproc)
-          iiat = isat + iat
-          do iorb=1,norbsPerAt(iiat)
-              iiorb=iiorb+1
-              ! Search the corresponding entry in inwhichlocreg
-              do jjorb=1,tmb%orbs%norb
-                  !!if(covered(jjorb)) cycle
-                  jlr=tmb%orbs%inwhichlocreg(jjorb)
-                  if (jlr==iiorb) then
-                      mapping(iiorb)=jjorb
-                      exit
-                  end if
-                  !!found = .false.
-                  !!if (present(locregcenters)) then
-                  !!    if( tmb%lzd%llr(jlr)%locregCenter(1)==locregcenters(1,iiat) .and. &
-                  !!        tmb%lzd%llr(jlr)%locregCenter(2)==locregcenters(2,iiat) .and. &
-                  !!        tmb%lzd%llr(jlr)%locregCenter(3)==locregcenters(3,iiat) ) then
-                  !!        found = .true.
-                  !!    end if
-                  !!else
-                  !!    if( tmb%lzd%llr(jlr)%locregCenter(1)==rxyz(1,iiat) .and. &
-                  !!        tmb%lzd%llr(jlr)%locregCenter(2)==rxyz(2,iiat) .and. &
-                  !!        tmb%lzd%llr(jlr)%locregCenter(3)==rxyz(3,iiat) ) then
-                  !!        found = .true.
-                  !!    end if
-                  !!end if
-                  !!if (found) then
-                  !!    covered(jjorb)=.true.
-                  !!    mapping(iiorb)=jjorb
-                  !!    exit
-                  !!end if
-              end do
-          end do
-      end do
+  do iat=1,nat_par(iproc)
+     iiat = isat + iat
+     iisorb = 0
+     do jat=1,iiat - 1
+        iisorb = iisorb + norbsPerAt(jat)
+     end do
+     do ispin=1,input%nspin
+        iiorb = iisorb + (ispin-1)*tmb%orbs%norbu
+        do jjorb=(ispin-1)*tmb%orbs%norbu + 1,ispin*tmb%orbs%norbu
+           if (tmb%orbs%onwhichatom(jjorb) == iiat) then
+              iiorb = iiorb + 1
+              mapping(iiorb) = jjorb
+           end if
+        end do
+     end do
   end do
   call fmpi_allreduce(mapping, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
   call f_free(nat_par)
-
 
   ! Inverse mapping
   call f_zero(inversemapping)
@@ -651,10 +614,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
               denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
           ! initial setting of the old charge density
           call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.0d0,denspot%mix,&
-               denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-               !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-               domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-               pnrm,denspot%dpbox%nscatterarr)
+               denspot%rhov,1,denspot%dpbox,pnrm)
           !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
           pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       end if
@@ -717,10 +677,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
               denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
           ! initial setting of the old charge density
           call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.0d0,denspot%mix,&
-               denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-               !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-               domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-               pnrm,denspot%dpbox%nscatterarr)
+               denspot%rhov,1,denspot%dpbox,pnrm)
           !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
           pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       end if
@@ -1074,10 +1031,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
              !!call mix_main(iproc, nproc, input%lin%scf_mode, 0, input, tmb%Lzd%Glr, input%lin%alpha_mix_lowaccuracy, &
              !!     denspot, mixdiis, rhopotold, pnrm)
              call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-input%lin%alpha_mix_lowaccuracy,denspot%mix,&
-                  denspot%rhov,2,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-                  !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-                  domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-                  pnrm,denspot%dpbox%nscatterarr)
+                  denspot%rhov,2,denspot%dpbox,pnrm)
              !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
              pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
          !!end if
@@ -1097,10 +1051,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
       ! initial setting of the old charge density
       call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-           denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-           !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-           domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-           pnrm,denspot%dpbox%nscatterarr)
+           denspot%rhov,1,denspot%dpbox,pnrm)
       !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
       pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
   end if
@@ -1113,10 +1064,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
          !!call mix_main(iproc, nproc, input%lin%scf_mode, 0, input, tmb%Lzd%Glr, input%lin%alpha_mix_lowaccuracy, &
          !!     denspot, mixdiis, rhopotold, pnrm)
          call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,1.d0-input%lin%alpha_mix_lowaccuracy,denspot%mix,&
-              denspot%rhov,2,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-              !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-              domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-              pnrm,denspot%dpbox%nscatterarr)
+              denspot%rhov,2,denspot%dpbox,pnrm)
          !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
          pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       else if (input%lin%mixing_after_inputguess==0) then
@@ -1138,10 +1086,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           denspot%dpbox%n3d,1)*input%nspin, denspot%rhov(1), 1, rhopotold(1), 1)
       ! initial setting of the old potential
       call mix_rhopot(iproc,nproc,denspot%mix%nfft*denspot%mix%nspden,0.d0,denspot%mix,&
-           denspot%rhov,1,denspot%dpbox%mesh%ndims(1),denspot%dpbox%mesh%ndims(2),denspot%dpbox%mesh%ndims(3),&
-           !at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),&
-           domain_volume(at%astruct%cell_dim,at%astruct%dom),&
-           pnrm,denspot%dpbox%nscatterarr)
+           denspot%rhov,1,denspot%dpbox,pnrm)
       !SM: to make sure that the result is analogous for polarized and non-polarized calculations, to be checked...
       pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
   end if
@@ -1174,7 +1119,6 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   call f_free(norbsc_arr)
   call f_free(norbsPerAt)
   call f_free(mapping)
-  call f_free(covered)
   call f_free(inversemapping)
 
   call f_release_routine()

@@ -567,7 +567,7 @@ end function dcabs1
 end interface
 
 interface
- subroutine  dcopy(n,dx,incx,dy,incy)
+ subroutine dcopy(n,dx,incx,dy,incy)
   implicit none
   integer :: incx
   integer :: incy

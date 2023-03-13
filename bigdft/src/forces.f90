@@ -51,10 +51,9 @@ subroutine soft_PCM_forces(mesh,n1,n2,n3p,i3s,nat,radii,cavity,rxyz,eps,np2,fpcm
 end subroutine soft_PCM_forces
 
 !> Calculate atomic forces
-subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxyz,hx,hy,hz, &
+subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxyz, &
      dpbox, &
-     i3s,n3p,nspin,&
-     refill_proj,ngatherarr,rho,pot,potxc,fion,fdisp,fxyz,&
+     refill_proj,rho,pot,potxc,fion,fdisp,fxyz,&
      calculate_strten,ewaldstr,hstrten,xcstr,strten,pressure,psoffset,imode,tmb,paw,fpulay)
   use module_precisions
   use module_bigdft_mpi
@@ -74,15 +73,14 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   implicit none
   logical, intent(in) :: calculate_strten
   logical, intent(in) :: refill_proj
-  integer, intent(in) :: iproc,nproc,i3s,n3p,nspin,psolver_groupsize,imode
-  real(gp), intent(in) :: hx,hy,hz,psoffset
+  integer, intent(in) :: iproc,nproc,psolver_groupsize,imode
+  real(gp), intent(in) :: psoffset
   type(denspot_distribution), intent(inout) :: dpbox
   type(locreg_descriptors), intent(in) :: Glr
   type(atoms_data), intent(in) :: atoms
   type(orbital_basis), intent(in) :: ob
   type(DFT_PSP_projectors), intent(inout) :: nlpsp
-  integer, dimension(0:nproc-1,2), intent(in) :: ngatherarr
-  real(wp), dimension(Glr%mesh%ndims(1),Glr%mesh%ndims(2),n3p), intent(in) :: rho,pot,potxc
+  real(wp), dimension(dpbox%mesh%ndims(1),dpbox%mesh%ndims(2),dpbox%n3p), intent(in) :: rho,pot,potxc
   real(gp), dimension(6), intent(in) :: ewaldstr,hstrten,xcstr
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz,fion,fdisp,fpulay
   real(gp), intent(out) :: pressure
@@ -112,9 +110,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
 
   if (extra_timing) call cpu_time(tr0)
 
-  call local_forces(iproc,atoms,rxyz,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
-       dpbox, &
-       n3p,i3s,Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),rho,pot,fxyz,strtens(1,1),charge)
+  call local_forces(iproc,atoms,rxyz,dpbox,rho,pot,fxyz,strtens(1,1),charge)
   if (extra_timing) call cpu_time(tr1)
   if (extra_timing) time0=real(tr1-tr0,kind=8)
 
@@ -125,7 +121,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
 
   !calculate forces originated by rhocore
 
-  call rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
+  call rhocore_forces(iproc,atoms,dpbox,dpbox%nrhodim,rxyz,potxc,fxyz)
 
   !for a taksgroup Poisson Solver, multiply by the ratio.
   !it is important that the forces are bitwise identical among the processors.
@@ -161,7 +157,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
   if (domain_geocode(atoms%astruct%dom) == 'P' .and. psolver_groupsize == nproc .and. calculate_strten) then
      if (imode==0) then
         ! Otherwise psi is not available
-        call local_hamiltonian_stress(ob%orbs,Glr,hx,hy,hz,ob%phis_wvl,strtens(1,3))
+        call local_hamiltonian_stress(ob%orbs,Glr,ob%phis_wvl,strtens(1,3))
      else
         call local_hamiltonian_stress_linear(iproc, nproc, tmb%orbs, tmb%ham_descr%lzd, &
              tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), tmb%ham_descr%npsidim_orbs, &
@@ -170,8 +166,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
              tmb%linmat%smat(3), tmb%linmat%kernel_, strtens(1,3))
      end if
 
-     call erf_stress(atoms,rxyz,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,Glr%mesh%ndims(1),Glr%mesh%ndims(2),Glr%mesh%ndims(3),n3p,&
-          iproc,nproc,ngatherarr,rho,strtens(1,4))
+     call erf_stress(atoms,rxyz,dpbox,iproc,nproc,rho,strtens(1,4))
   end if
 
 
@@ -233,13 +228,13 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
 
   !if (iproc == 0) call write_forces(atoms%astruct,fxyz)
 
-  if (iproc==0 .and. ob%orbs%nspinor /= 4) call write_atomic_density_matrix(nspin,atoms%astruct,nlpsp)
+  if (iproc==0 .and. ob%orbs%nspinor /= 4) call write_atomic_density_matrix(dpbox%nrhodim,atoms%astruct,nlpsp)
 
   if (calculate_strten) then
      !volume element for local stress
-     strtens(:,1)=strtens(:,1)/real(Glr%mesh%ndim,dp)
+     strtens(:,1)=strtens(:,1)/real(dpbox%mesh%ndim,dp)
      strtens(1:3,1)=strtens(1:3,1)+charge*psoffset&
-          /real(0.5_gp*hx*0.5_gp*hy*0.5_gp*hz,gp)**2.0_gp/real(Glr%mesh%ndim,dp)**2.0_gp
+          /dpbox%mesh%volume_element**2.0_gp/real(dpbox%mesh%ndim,dp)**2.0_gp
   end if
 
   if (domain_geocode(atoms%astruct%dom) == 'P') then
@@ -519,9 +514,7 @@ end subroutine rhocore_forces
 
 
 !> Calculates the local forces acting on the atoms belonging to iproc
-subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
-     dpbox, &
-     n3p,i3s,n1i,n2i,n3i,rho,pot,floc,locstrten,charge)
+subroutine local_forces(iproc,at,rxyz,dpbox,rho,pot,floc,locstrten,charge)
   use module_bigdft_arrays
   use module_types
   use module_atoms
@@ -539,8 +532,7 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
   implicit none
   !Arguments
   type(atoms_data), intent(in) :: at
-  integer, intent(in) :: iproc,n3p,i3s,n1i,n2i,n3i
-  real(gp), intent(in) :: hxh,hyh,hzh
+  integer, intent(in) :: iproc
   type(denspot_distribution), intent(inout) :: dpbox
   real(gp),intent(out) :: charge
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
@@ -573,7 +565,7 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
   call f_zero(floc)
 
   !here we should check this
-  if (n3p <= 0) then
+  if (dpbox%n3p <= 0) then
      call f_release_routine()
      return
   end if
@@ -584,10 +576,10 @@ subroutine local_forces(iproc,at,rxyz,hxh,hyh,hzh,&
      call initialize_real_space_conversion(isf_m=at%mp_isf,rlocs=at%psppar(0,0,:))
 
   charge=0.d0
-  do i3=1,n3p
-     do i2=1,n2i
-        do i1=1,n1i
-           ind=i1+(i2-1)*n1i+(i3-1)*n1i*n2i
+  do i3=1,dpbox%n3p
+     do i2=1,dpbox%mesh%ndims(2)
+        do i1=1,dpbox%mesh%ndims(1)
+           ind=i1+(i2-1)*dpbox%mesh%ndims(1)+(i3-1)*dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)
            charge=charge+rho(ind)
         enddo
      enddo
@@ -1544,7 +1536,7 @@ subroutine symmetrise_forces(fxyz, astruct)
 end subroutine symmetrise_forces
 
 
-subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
+subroutine local_hamiltonian_stress(orbs,lr,psi,tens)
   use module_precisions
   use module_types
   use module_xc
@@ -1553,7 +1545,6 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
   use module_bigdft_arrays
   use module_bigdft_profiling
   implicit none
-  real(gp), intent(in) :: hx,hy,hz
   type(orbitals_data), intent(in) :: orbs
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(in) :: psi
@@ -1602,10 +1593,10 @@ subroutine local_hamiltonian_stress(orbs,lr,hx,hy,hz,psi,tens)
      ky=orbs%kpts(2,orbs%iokpt(iorb))
      kz=orbs%kpts(3,orbs%iokpt(iorb))
 
-     call isf_to_daub_kinetic(hx,hy,hz,kx,ky,kz,orbs%nspinor,lr,wrk_lh,&
+     call isf_to_daub_kinetic(lr,kx,ky,kz,orbs%nspinor,wrk_lh,&
           psir,hpsi(1,oidx),ekin,k_strten=kinstr)
 
-     kinstr = -kinstr*8.0_gp/(hx*hy*hz)/real(lr%mesh%ndim,gp)
+     kinstr = -kinstr/lr%mesh%volume_element/real(lr%mesh%ndim,gp)
      tens=tens+kinstr*2.0_gp*&
           orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)
 

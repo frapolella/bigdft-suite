@@ -40,7 +40,7 @@ subroutine cuda_get_mem_info()
  END SUBROUTINE cuda_get_mem_info
 subroutine cudagetdevicecount()
    implicit none
-   stop 'cudagetdevicecount'
+   stop 'cudagetdevicecount -- "-a Yes" option enabled for CUDA GPU acceleration but code was not built with CUDA support.'
  END SUBROUTINE cudagetdevicecount
 subroutine cudasetdevice()
    implicit none

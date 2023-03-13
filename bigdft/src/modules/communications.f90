@@ -1063,7 +1063,8 @@ module communications
     end subroutine transpose_unswitch_psirt
 
 
-    subroutine start_onesided_communication(iproc, nproc, n1, n2, n3p, sendbuf, nrecvbuf, recvbuf, comm, lzd)
+    subroutine start_onesided_communication(iproc, nproc, npotarr, sendbuf, nrecvbuf, recvbuf, comm, lzd)
+      use module_precisions, only: dp
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_bigdft_profiling
@@ -1074,10 +1075,12 @@ module communications
       implicit none
 
       ! Calling arguments
-      integer, intent(in):: iproc, nproc, n1, n2, nrecvbuf
-      integer,dimension(0:nproc-1),intent(in) :: n3p
+      integer, intent(in):: iproc, nproc, nrecvbuf !, n1, n2
+      !integer,dimension(0:nproc-1),intent(in) :: n3p
+      integer,dimension(0:nproc-1),intent(in) :: npotarr!< array hosting the non-spin dimension of the potential
       type(p2pComms), intent(inout):: comm
-      real(kind=8), dimension(n1*n2*n3p(iproc)*comm%nspin), intent(in):: sendbuf
+      !real(kind=8), dimension(n1*n2*n3p(iproc)*comm%nspin), intent(in):: sendbuf
+      real(dp), dimension(max(npotarr(iproc)*comm%nspin,1)), intent(in):: sendbuf
       real(kind=8), dimension(nrecvbuf), intent(out):: recvbuf
       type(local_zone_descriptors), intent(in) :: lzd
 
@@ -1087,7 +1090,7 @@ module communications
       integer :: ioffset_send, ist, i2, i3, ist2, ist3, info, nsize, size_of_double, isend_shift
       integer :: i,iel,ii,ind,it,ncount
       !integer :: islices, ilines, ist1, ish1, ish2
-      integer,dimension(:),allocatable :: npotarr, blocklengths, types
+      integer,dimension(:),allocatable :: blocklengths, types
       integer(kind=mpi_address_kind),dimension(:),allocatable :: displacements
       integer(kind=mpi_address_kind) :: lb, extent
 
@@ -1121,8 +1124,8 @@ module communications
 !!call c_f_pointer(baseptr, sendbuf, (/n1*n2*n3p(iproc)*comm%nspin/))
 
       ! the size of the potential without spin (maybe need to find a better way to determine this...)
-      npotarr = f_malloc(0.to.nproc-1,id='npotarr')
-      npotarr(0:nproc-1)=n1*n2*n3p(0:nproc-1)
+      ! npotarr = f_malloc(0.to.nproc-1,id='npotarr')
+      ! npotarr(0:nproc-1)=n1*n2*n3p(0:nproc-1)
       !!if (nproc>1) then
       !!    call mpiallred(npotarr(0), nproc, mpi_sum, bigdft_mpi%mpi_comm)
       !!end if
@@ -1147,8 +1150,10 @@ module communications
                   end if
                   if (nproc>1 .and. (rma_sync==RMA_SYNC_ACTIVE .or. rma_sync==RMA_SYNC_PASSIVE))  then
                      !comm%window = mpiwindow(n1*n2*n3p(iproc)*comm%nspin, sendbuf(1), bigdft_mpi%mpi_comm)
-                     call fmpi_win_create(comm%window,sendbuf(1),&
-                           int(n1,f_long)*n2*n3p(iproc)*comm%nspin,bigdft_mpi%mpi_comm)
+                     call fmpi_win_create(comm%window, sendbuf(1), &
+                              !int(n1,f_long)*n2*n3p(iproc)*comm%nspin, 
+                              int(npotarr(iproc),f_long)*comm%nspin, &
+                              bigdft_mpi%mpi_comm)
                      call fmpi_win_fence(comm%window,FMPI_WIN_OPEN)
 !!$                  else if (nproc>1 .and. rma_sync==RMA_SYNC_PASSIVE) then
 !!$                      !call mpi_win_create(sendbuf(1), int(n1*n2*n3p(iproc)*comm%nspin*size_of_double,kind=mpi_address_kind), &
@@ -1310,7 +1315,7 @@ module communications
       !end if nproc_if
 
 
-      call f_free(npotarr)
+      ! call f_free(npotarr)
       call f_free(blocklengths)
       call f_free(displacements)
       call f_free(types)
