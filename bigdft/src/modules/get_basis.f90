@@ -33,7 +33,6 @@ module get_basis
       use module_bigdft_errors
       use yaml_output
       use get_kernel, only: renormalize_kernel
-      use module_interfaces, only: psi_to_vlocpsi
       use io, only: write_band_structure_energies
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, TRANSPOSE_GATHER
       use communications, only: transpose_localized, untranspose_localized, start_onesided_communication, &
@@ -51,6 +50,8 @@ module get_basis
       use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
+      use orbitalbasis
+      use rhopotential
       use module_bigdft_arrays
       use wrapper_MPI, only: fmpi_irecvbuf_get_data
       use module_xc
@@ -133,6 +134,8 @@ module get_basis
       real(wp), dimension(:), allocatable :: pot_work
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
       type(coulomb_operator) :: pkernelSIC
+      type(orbital_basis) :: ob
+      type(local_operator) :: lt
     
       call f_routine(id='getLocalizedBasis')
     
@@ -308,12 +311,16 @@ module get_basis
               end if
           end if
           ! only potential
+          lt = local_operator_associate(pot_work, tmb%ham_descr%comgp, denspot%xc, &
+               tmb%ham_descr%lzd, tmb%orbs, pkernelSIC, denspot%dpbox, SIC, &
+               tmb%ham_descr%psi, energs%eexctX)
+          call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = tmb%confdatarr,&
+               phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
               call timing(iproc,'ApplyLocPot','ON')
-              call psi_to_vlocpsi(tmb%ham_descr%npsidim_orbs,tmb%orbs,tmb%ham_descr%Lzd,&
-                   tmb%confdatarr,pot_work,tmb%ham_descr%psi,tmb%hpsi,pkernelSIC,&
-                   denspot%xc,SIC%alpha,energs%eH_KS%epot,energs%eH_KS%evsic,tmb%ham_descr%comgp,hpsi_tmp,econf)
+              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic, &
+                   vpsi_noconf = hpsi_tmp, econf = econf)
               call timing(iproc,'ApplyLocPot','OF')
 
               !!if (nproc>1) then
@@ -322,12 +329,10 @@ module get_basis
     
           else
               call timing(iproc,'ApplyLocPot','ON')
-              call psi_to_vlocpsi(tmb%ham_descr%npsidim_orbs,tmb%orbs,tmb%ham_descr%Lzd,&
-                   tmb%confdatarr,pot_work,tmb%ham_descr%psi,tmb%hpsi,pkernelSIC,&
-                   denspot%xc,SIC%alpha,energs%eH_KS%epot,energs%eH_KS%evsic,tmb%ham_descr%comgp)
+              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic)
               call timing(iproc,'ApplyLocPot','OF')
           end if
-    
+          call orbital_basis_release(ob)
     
           !!if (target_function==TARGET_FUNCTION_IS_HYBRID .and. iproc==0) then
           !!    write(*,*) 'econf, econf/tmb%orbs%norb',econf, econf/tmb%orbs%norb

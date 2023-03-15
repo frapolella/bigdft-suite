@@ -23,7 +23,6 @@ module get_kernel
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_precisions
       use module_types
-      use module_interfaces, only: psi_to_vlocpsi
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use diis_sd_optimization
       use yaml_output
@@ -51,6 +50,8 @@ module get_kernel
       use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
+      use orbitalbasis
+      use rhopotential
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
@@ -105,6 +106,8 @@ module get_kernel
       real(kind=8) :: asymm_S, asymm_H, asymm_K
       integer,dimension(:),allocatable :: row_ind, col_ptr !, n3p
       type(coulomb_operator) :: pkernelSIC
+      type(orbital_basis) :: ob
+      type(local_operator) :: lt
 
       call f_routine(id='get_coeff')
 
@@ -215,11 +218,15 @@ module get_kernel
              size_lpot_max = max(size_lpot_max,int(tmb%ham_descr%Lzd%Llr(ilr)%mesh%ndim))
           end do
           pot_work = f_malloc(size_lpot_max,id='pot_work')
+          lt = local_operator_associate(pot_work, tmb%ham_descr%comgp, denspot%xc, &
+               tmb%ham_descr%lzd, tmb%orbs, pkernelSIC, denspot%dpbox, SIC, &
+               tmb%ham_descr%psi, energs%eexctX)
+          call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = confdatarrtmp,&
+               phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
           call timing(iproc,'ApplyLocPot','ON')
-          call psi_to_vlocpsi(tmb%ham_descr%npsidim_orbs,tmb%orbs,tmb%ham_descr%Lzd,&
-               confdatarrtmp,pot_work,tmb%ham_descr%psi,tmb%hpsi,pkernelSIC,&
-               denspot%xc,SIC%alpha,energs%eH_KS%epot,energs%eH_KS%evsic,tmb%ham_descr%comgp)
+          call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evSIC)
           call timing(iproc,'ApplyLocPot','OF')
+          call orbital_basis_release(ob)
           call f_free(pot_work)
           call timing(iproc,'glsynchham1','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&

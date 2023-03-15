@@ -11,10 +11,13 @@ module orbitalbasis
   use module_precisions
   use locregs
   use f_enums
+  use Poisson_Solver, only: coulomb_operator
+  use module_xc, only: xc_info
   use module_types, only: orbitals_data,local_zone_descriptors
   use communications_base, only: comms_linear, comms_cubic
   use dictionaries, only: f_err_throw
   use locreg_operations, only: confpot_data
+  use rhopotential, only: local_operator
   use f_utils
   use f_precisions
   implicit none
@@ -109,11 +112,29 @@ module orbitalbasis
      integer :: nlrp,ilr,ilr_max,ilr_min,iorbp,ikpt,ikpt_max
   end type ket
 
-  public :: ob_ket_map,orbital_basis_iterator,ket_next_locreg,ket_next,local_hamiltonian_ket
-  public :: local_potential_ket
+  public :: ob_ket_map,orbital_basis_iterator,ket_next_locreg,ket_next
+  public :: apply_local_potential
   public :: orbital_basis_associate,orbital_basis_release,test_iterator,ket_next_kpt,ob_transpose,ob_untranspose
   public :: ob_subket_ptr,ob_ss_psi_map
   public :: subspace_next,subspace_iterator_zip,ob_ss_matrix_map,subspace_iterator
+
+  type :: local_potential_iterator
+     integer :: npot
+     real(wp), dimension(:), pointer :: pot
+     real(wp), dimension(:), pointer :: potSIC
+     real(wp), dimension(:), pointer :: potExctX
+     real(gp) :: alphaSIC
+     type(xc_info) :: xc
+     type(coulomb_operator) :: pkernel
+     real(gp) :: exctXcoeff
+
+     !> workarrays for local potential application
+     real(wp), dimension(:), pointer :: psir
+     real(wp), dimension(:), pointer :: psir_noconf
+     real(wp), dimension(:), pointer :: vsicpsir
+
+     type(local_operator), pointer :: parent
+  end type local_potential_iterator
 
 contains
 
@@ -759,186 +780,281 @@ contains
 
   end subroutine increment_subspace
 
-  subroutine local_potential_ket(psi_it, xc, psir, vpsi, npot, pot, epot, w, &
-       exctXcoeff, alphaSIC, pkernel, vsicpsir, potODP, evSIC, &
-       psir_noconf, vpsi_noconf, econf)
+  function local_potential_iter_new(lt, psi_ob, useConf) result(pot_it)
     use module_precisions
-    use locreg_operations
-    use module_xc
-    use Poisson_Solver, only: coulomb_operator
     use module_bigdft_arrays
-    use wrapper_linalg
+    use rhopotential
     implicit none
-    integer, intent(in) :: npot
+    type(local_potential_iterator) :: pot_it
+    type(local_operator), intent(in), target :: lt
+    type(orbital_basis), intent(in) :: psi_ob
+    logical, intent(in) :: useConf
+
+    type(ket) :: psi_it
+    integer(f_long) :: nsize, nspinor
+
+    pot_it%parent => lt
+
+    psi_it = orbital_basis_iterator(psi_ob)
+    ! Get the maximal size of the work array psir
+    nsize = 0_f_long
+    nspinor = 0_f_long
+    loop_lr_size: do while(ket_next_locreg(psi_it))
+       nsize = max(nsize, psi_it%lr%mesh%ndim)
+       nspinor = max(nspinor, psi_it%nspinor)
+    end do loop_lr_size
+    pot_it%psir = f_malloc_ptr(nsize * nspinor, id = 'psir')
+
+    if (useConf) then
+       pot_it%psir_noconf = f_malloc_ptr(nsize * nspinor, id = 'psir_noconf')
+    else
+       nullify(pot_it%psir_noconf)
+    end if
+
+    ! Just shallow copies
+    pot_it%xc = lt%xc
+    pot_it%pkernel = lt%pkernel
+
+    pot_it%alphaSIC = lt%alphaSIC
+    if (pot_it%alphaSIC /= 0._gp) then
+       pot_it%vsicpsir = f_malloc_ptr(nsize * nspinor, id = 'vsicpsir')
+    else
+       nullify(pot_it%vsicpsir)
+    end if
+    pot_it%exctXcoeff = lt%exctXcoeff
+  end function local_potential_iter_new
+
+  subroutine local_potential_iter_free(pot_it)
+    use module_bigdft_arrays
+    implicit none
+    type(local_potential_iterator), intent(inout) :: pot_it
+
+    call f_free_ptr(pot_it%psir)
+    if (associated(pot_it%psir_noconf)) then
+       call f_free_ptr(pot_it%psir_noconf)
+    end if
+    if (associated(pot_it%vsicpsir)) then
+       call f_free_ptr(pot_it%vsicpsir)
+    end if
+  end subroutine local_potential_iter_free
+  
+  subroutine local_potential_iter_join(pot_it, psi_it)
+    use locregs
+    use f_precisions
+    use module_precisions
+    use module_bigdft_arrays
+    implicit none
+    type(local_potential_iterator), intent(inout) :: pot_it
     type(ket), intent(in) :: psi_it
-    type(xc_info), intent(in) :: xc
-    real(wp), dimension(psi_it%lr%mesh%ndim, psi_it%nspinor), intent(inout) :: psir !to be unified with vsicpsir
-    real(wp), dimension(psi_it%lr%mesh%ndim, psi_it%nspinor), intent(inout) :: vsicpsir
-    real(wp), dimension(psi_it%lr%mesh%ndim, npot), intent(in) :: pot
-    real(wp), dimension(psi_it%lr%mesh%ndim, npot), intent(in) :: potODP
-    real(wp), dimension(psi_it%nphidim), intent(inout) :: vpsi
-    type(workarr_sumrho), intent(inout) :: w
-    type(coulomb_operator), intent(inout) :: pkernel
-    real(gp), intent(in) :: alphaSIC, exctXcoeff
-    real(gp), intent(out) :: evSIC, epot
-    real(gp), optional, intent(out) :: econf
-    real(wp), dimension(psi_it%lr%mesh%ndim, psi_it%nspinor), optional, intent(inout) :: psir_noconf
-    real(wp), dimension(psi_it%nphidim), optional, intent(inout) :: vpsi_noconf
 
-    integer :: nbox, ispinor
-    real(gp) :: eSIC_DCi, eSICi, hfac
+    integer(f_long) :: ispot
 
-    nbox=int(psi_it%lr%mesh%ndim)
-    
-    !transform the wavefunction in Daubechies basis to the wavefunction in ISF basis
-    !the psir wavefunction is given in the spinorial form
-    do ispinor=1,psi_it%nspinor
-       call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl(1+(ispinor-1) * nbox),psir(1,ispinor))
-    end do
+    pot_it%pot => f_subptr(pot_it%parent%pot(psi_it%ispot), &
+         size = psi_it%lr%mesh%ndim * psi_it%nspin)
 
-    !calculate the ODP, to be added to VPsi array
+    pot_it%npot = psi_it%nspinor
+    if (pot_it%npot == 2) pot_it%npot = 1
+    ispot = psi_it%lr%mesh%ndim * psi_it%nspin + 1
 
-    !Perdew-Zunger SIC scheme
-    eSIC_DCi=0.0_gp
-    if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then
-       !in this scheme the application of the potential is already done
-       hfac=psi_it%kwgt*psi_it%occup/psi_it%lr%mesh%volume_element
-
-       call PZ_SIC_potential(psi_it%nspin,psi_it%nspinor,hfac,psi_it%spinval,psi_it%lr,xc,&
-            pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
-
-       !NonKoopmans' correction scheme
-    else if (alphaSIC /= 0._gp) then
-       !in this scheme first we have calculated the potential then we apply it
-       call f_memcpy(src=psir,dest=vsicpsir)
-       !for the moment the ODP is supposed to be valid only with one lr
-       call psir_to_vpsi(npot,psi_it%nspinor,psi_it%lr,&
-            potODP,vsicpsir,eSICi)
+    if (pot_it%alphaSIC /= 0._gp .and. .not. associated(pot%parent%pkernel%kernel)) then
+       pot_it%potSIC => f_subptr(pot_it%parent%pot(ispot + (psi_it%iorbp-1)*psi_it%lr%mesh%ndim*pot_it%npot), &
+            size = psi_it%lr%mesh%ndim * pot_it%npot)
+    else
+       nullify(pot_it%potSIC)
     end if
-
-    !apply the potential to the psir wavefunction and calculate potential energy
-    if (present(psir_noconf)) call f_memcpy(src = psir, dest = psir_noconf)
-    call psir_to_vpsi(npot,psi_it%nspinor,psi_it%lr,&
-         pot,psir,epot,confdata=psi_it%confdata,vpsir_noconf=psir_noconf,econf=econf)
-
-    !ODP treatment (valid only for the nlr=1 case)
-    if (exctXcoeff /= 0._gp) then !Exact Exchange
-       !add to the psir function the part of the potential coming from the exact exchange
-       call axpy(nbox,exctXcoeff,potODP(1,1),1,psir(1,1),1)
-    else if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then !PZ scheme
-       !subtract the sic potential from the vpsi function
-       call axpy(nbox*psi_it%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
-       !add the SIC correction to the potential energy
-       epot=epot-alphaSIC*eSICi
-       !accumulate the Double-Counted SIC energy
-       evSIC=evSIC+alphaSIC*eSIC_DCi
-    else if (alphaSIC /= 0._gp) then !NK scheme
-       !add the sic potential from the vpsi function
-       call axpy(nbox*psi_it%nspinor,alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
-       epot=epot+alphaSIC*eSICi
-       !accumulate the Double-Counted SIC energy
-       evSIC=evSIC+alphaSIC*psi_it%kwgt*psi_it%occup*eSICi
+    if (pot_it%exctXcoeff /= 0._gp) then
+       pot_it%potExctX => f_subptr(pot_it%parent%pot(ispot + (psi_it%iorbp-1)*psi_it%lr%mesh%ndim*pot_it%npot), &
+            size = psi_it%lr%mesh%ndim * pot_it%npot)
+    else
+       nullify(pot_it%potExctX)
     end if
+  end subroutine local_potential_iter_join
 
-    do ispinor=1,psi_it%nspinor
-       call isf_to_daub(psi_it%lr,w,psir(1,ispinor),vpsi(1+nbox*(ispinor-1)))
-    end do
-    if (present(vpsi_noconf)) then
-       do ispinor=1,psi_it%nspinor
-          call isf_to_daub(psi_it%lr,w,psir_noconf(1,ispinor),vpsi_noconf(1+nbox*(ispinor-1)))
-       end do
-    end if
-  end subroutine local_potential_ket
- 
-  subroutine local_hamiltonian_ket(psi,xc,pkernel,wrk_lh,psir,vsicpsir,hpsi,npot,pot,&
-       potODP,eSIC_DCi,alphaSIC,epot,ekin)
-    use module_xc, only: xc_info, xc_exctXfac
-    use locreg_operations, only: workarr_locham,psir_to_vpsi, isf_to_daub_kinetic
-    use Poisson_Solver, only: coulomb_operator
+  subroutine local_potential_ket(psi,pot,eSIC_DCi,epot,econf)
+    use locreg_operations, only: psir_to_vpsi
     use module_bigdft_arrays, only : f_memcpy
     use wrapper_linalg, only: axpy
     implicit none
     type(ket), intent(in) :: psi
-    type(xc_info), intent(in) :: xc
-    type(workarr_locham), intent(inout) :: wrk_lh
-    integer, intent(in) :: npot
-    real(gp), intent(in) :: alphaSIC
-    real(gp), intent(out) :: eSIC_DCi, epot, ekin
-    real(wp), dimension(psi%lr%mesh%ndim,psi%nspinor), intent(inout) :: psir !to be unified with vsicpsir
-    real(wp), dimension(psi%lr%mesh%ndim, npot), intent(in) :: pot
-    real(wp), dimension(psi%lr%mesh%ndim, npot), intent(in) :: potODP
-    !> the PSolver kernel which should be associated for the SIC schemes
-    type(coulomb_operator), intent(in) :: pkernel
-    real(wp), dimension(:,:), allocatable, intent(inout) :: vsicpsir
-    real(wp), dimension(psi%nphidim), intent(inout) :: hpsi
+    type(local_potential_iterator), intent(in) :: pot
+    real(gp), intent(out) :: eSIC_DCi, epot
+    real(gp), intent(out) :: econf
     !local variables
     integer :: npoints
-    real(gp) :: eSICi, exctXcoeff,fi,hfac
+    real(gp) :: eSICi, fi,hfac
 
     if (psi%iorbp==0) call f_err_throw('Illegal iorbp for local hamiltonian ket',err_name='BIGDFT_RUNTIME_ERROR')
 
     epot=0.d0
-    ekin=0.d0
+    econf = 0._gp
 
     !aliases
     npoints=int(psi%lr%mesh%ndim)
-
-    exctXcoeff=xc_exctXfac(xc)
-    call daub_to_isf_locham(psi%nspinor,psi%lr,wrk_lh,psi%phi_wvl,psir)
+    fi=psi%kwgt*psi%occup
 
     !calculate the ODP, to be added to VPsi array
 
     !Perdew-Zunger SIC scheme
     eSIC_DCi=0.0_gp
-    if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then
+    if (pot%alphaSIC /= 0._gp .and. associated(pot%pkernel%kernel)) then
        !in this scheme the application of the potential is already done
 !!$       call PZ_SIC_potential(psi%iorb,psi%lr,psi%ob%orbs,xc,&
 !!$            hh,pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
-       fi=psi%kwgt*psi%occup
 !!$       hfac=fi/product(hh)
        hfac=fi/psi%lr%mesh%volume_element
 
-       call PZ_SIC_potential(psi%nspin,psi%nspinor,hfac,psi%spinval,psi%lr,xc,&
-            pkernel,psir,vsicpsir,eSICi,eSIC_DCi)
+       call PZ_SIC_potential(psi%nspin,psi%nspinor,hfac,psi%spinval,psi%lr,pot%xc,&
+            pot%pkernel,pot%psir,pot%vsicpsir,eSICi,eSIC_DCi)
 
        !NonKoopmans' correction scheme
-    else if (alphaSIC /= 0._gp) then
+    else if (pot%alphaSIC /= 0._gp) then
        !in this scheme first we have calculated the potential then we apply it
 !!$       call vcopy(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*orbs%nspinor,&
 !!$            psir(1,1),1,vsicpsir(1,1),1)
-       call f_memcpy(src=psir,dest=vsicpsir)
+       call f_memcpy(src=pot%psir(1),dest=pot%vsicpsir(1),n=npoints*psi%nspinor)
        !for the moment the ODP is supposed to be valid only with one lr
-       call psir_to_vpsi(npot,psi%nspinor,psi%lr,potODP,vsicpsir,eSICi)
+       call psir_to_vpsi(pot%npot,psi%nspinor,psi%lr,pot%potSIC,pot%vsicpsir,eSICi)
     end if
 
-    call psir_to_vpsi(npot,psi%nspinor,psi%lr,&
-         pot,psir,epot,confdata=psi%confdata)
+    if (associated(pot%psir_noconf)) then
+       call f_memcpy(src = pot%psir(1), dest = pot%psir_noconf(1), n = npoints*psi%nspinor)
+       call psir_to_vpsi(pot%npot,psi%nspinor,psi%lr, &
+            pot%pot,pot%psir,epot,confdata=psi%confdata, &
+            vpsir_noconf=pot%psir_noconf,econf=econf)
+    else
+       call psir_to_vpsi(pot%npot,psi%nspinor,psi%lr, &
+            pot%pot,pot%psir,epot,confdata=psi%confdata)
+    end if
 
     !ODP treatment (valid only for the nlr=1 case)
-    if (exctXcoeff /= 0._gp) then !Exact Exchange
+    if (pot%exctXcoeff /= 0._gp) then !Exact Exchange
        !add to the psir function the part of the potential coming from the exact exchange
-       call axpy(npoints,exctXcoeff,potODP(1,1),1,psir(1,1),1)
-    else if (alphaSIC /= 0._gp .and. associated(pkernel%kernel)) then !PZ scheme
+       call axpy(npoints,pot%exctXcoeff,pot%potExctX(1),1,pot%psir(1),1)
+    else if (pot%alphaSIC /= 0._gp .and. associated(pot%pkernel%kernel)) then !PZ scheme
        !subtract the sic potential from the vpsi function
-       call axpy(npoints*psi%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
+       call axpy(npoints*psi%nspinor,-pot%alphaSIC,pot%vsicpsir(1),1,pot%psir(1),1)
        !add the SIC correction to the potential energy
-       epot=epot-alphaSIC*eSICi
+       epot=epot-pot%alphaSIC*eSICi
        !accumulate the Double-Counted SIC energy
        !>>>done outside eSIC_DC=eSIC_DC+alphaSIC*eSIC_DCi
-    else if (alphaSIC /= 0._gp) then !NK scheme
+    else if (pot%alphaSIC /= 0._gp) then !NK scheme
        !add the sic potential from the vpsi function
-       call axpy(npoints*psi%nspinor,alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
-       epot=epot+alphaSIC*eSICi
+       call axpy(npoints*psi%nspinor,pot%alphaSIC,pot%vsicpsir(1),1,pot%psir(1),1)
+       epot=epot+pot%alphaSIC*eSICi
        !accumulate the Double-Counted SIC energy
-!!!!done eSIC_DC=eSIC_DC+alphaSIC*psi%kwgt*psi%occup*eSICi
-       !eSICi=psi%kwgt*psi%occup*eSICi
-       eSIC_DCi=psi%kwgt*psi%occup*eSICi
+       eSIC_DCi=fi*eSICi
     end if
-    call isf_to_daub_kinetic(psi%lr,&
-         psi%kpoint(1),psi%kpoint(2),psi%kpoint(3),psi%nspinor,wrk_lh,&
-         psir(1,1),hpsi,ekin)
+    epot = epot * fi
+    econf = econf * fi
+    eSIC_DCi = eSIC_DCi * pot%alphaSIC
 
-  end subroutine local_hamiltonian_ket
+  end subroutine local_potential_ket
+
+  subroutine apply_local_potential(ob, lt, vpsi, epot, esic, ekin, vpsi_noconf, econf)
+    use module_precisions
+    use locreg_operations
+    use rhopotential
+    implicit none
+    type(orbital_basis), intent(in) :: ob
+    type(local_operator), intent(in) :: lt
+    real(gp), intent(out) :: epot, esic
+    real(wp), dimension(:), intent(inout) :: vpsi
+    real(gp), intent(out), optional :: ekin, econf
+    real(wp), dimension(:), intent(inout), optional :: vpsi_noconf
+
+    type(workarr_sumrho) :: w
+    type(workarr_locham) :: wrk_lh
+    type(ket) :: psi_it
+    type(local_potential_iterator) :: pot_it
+    integer :: ispin, nbox, ispinor, nlr
+    real(gp) :: epot_psi, econf_psi, ekin_psi, eSIC_DCi
+    type(locreg_descriptors), dimension(:), allocatable :: llr
+    real(wp), dimension(:), pointer :: vpsi_ptr
+    real(wp), dimension(:), pointer :: vpsi_noconf_ptr
+    
+    epot = 0._gp
+    eSIC = 0._gp
+    if (present(econf)) econf = 0._gp
+    if (present(ekin)) ekin = 0._gp
+
+    if (.not. present(ekin)) then
+       nlr = 0
+       allocate(llr(ob%orbs%norbp))
+       psi_it = orbital_basis_iterator(ob)
+       loop_nlr: do while(ket_next_locreg(psi_it))
+          nlr = nlr + 1
+          llr(nlr) = psi_it%lr
+       end do loop_nlr
+       call initialize_work_arrays_sumrho(nlr, llr, .true., w)
+       deallocate(llr)
+    end if
+
+    !loop on the localisation regions (so to create one work array set per lr)
+    pot_it = local_potential_iter_new(lt, ob, present(vpsi_noconf))
+    psi_it = orbital_basis_iterator(ob)
+    loop_lr: do while(ket_next_locreg(psi_it))
+       !initialise the work arrays
+       if (present(ekin)) then
+          call initialize_work_arrays_locham(psi_it%lr,psi_it%nspinor,wrk_lh)
+       else
+          call initialize_work_arrays_sumrho(psi_it%lr,.false.,w)
+       end if
+
+       ispin = UNINITIALIZED(ispin)
+
+       loop_psi_lr: do while(ket_next(psi_it,ilr=psi_it%ilr))
+          nbox = int(psi_it%lr%mesh%ndim)
+
+          if (present(ekin)) then
+             call daub_to_isf_locham(psi_it%nspinor,psi_it%lr,wrk_lh,psi_it%phi_wvl,pot_it%psir)
+          else
+             do ispinor=1,psi_it%nspinor
+                call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl(1+(ispinor-1) * nbox), &
+                     pot_it%psir(1+(ispinor-1) * nbox))
+             end do
+          end if
+
+          if (ispin /= psi_it%ispin .and. associated(lt%comgp%recvBuf)) then
+             call extract_potential(psi_it%ispin, psi_it%lr, lt%glr, lt%pot, lt%comgp)
+             ispin = psi_it%ispin
+          end if
+          call local_potential_iter_join(pot_it, psi_it)
+          call local_potential_ket(psi_it, pot_it, eSIC_DCi, epot_psi, econf_psi)
+
+          vpsi_ptr => ob_ket_map(vpsi,psi_it)
+          if (present(ekin)) then
+             call isf_to_daub_kinetic(psi_it%lr,&
+                  psi_it%kpoint(1),psi_it%kpoint(2),psi_it%kpoint(3),psi_it%nspinor,wrk_lh,&
+                  pot_it%psir,vpsi_ptr,ekin_psi)
+          else
+             do ispinor=1,psi_it%nspinor
+                call isf_to_daub(psi_it%lr,w,pot_it%psir(1+nbox*(ispinor-1)), &
+                     vpsi_ptr(1+nbox*(ispinor-1)))
+             end do
+          end if
+          if (present(vpsi_noconf) .and. .not. present(ekin)) then
+             vpsi_noconf_ptr => ob_ket_map(vpsi_noconf,psi_it)
+             do ispinor=1,psi_it%nspinor
+                call isf_to_daub(psi_it%lr,w,pot_it%psir_noconf(1+nbox*(ispinor-1)), &
+                     vpsi_noconf_ptr(1+nbox*(ispinor-1)))
+             end do
+          end if
+
+          epot = epot + epot_psi
+          eSIC = eSIC + eSIC_DCi
+          if (present(econf)) econf = econf + econf_psi
+          if (present(ekin)) ekin = ekin + ekin_psi * psi_it%kwgt*psi_it%occup
+       enddo loop_psi_lr
+
+       if (present(ekin)) call deallocate_work_arrays_locham(wrk_lh)
+    end do loop_lr
+    call local_potential_iter_free(pot_it)
+
+    if (.not. present(ekin)) call deallocate_work_arrays_sumrho(w)
+
+    !sum the external and the BS double counting terms
+    eSIC = eSIC - lt%evSIC
+  end subroutine apply_local_potential
 
   subroutine orbital_basis_associate(ob,orbs,Lzd,Glr,comms,confdatarr,&
        nspin,phis_wvl,id)

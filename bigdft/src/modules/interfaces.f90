@@ -178,36 +178,6 @@ module module_interfaces
         END SUBROUTINE communicate_density
       end interface
 
-
-       interface
-         subroutine LocalHamiltonianApplication(iproc,nproc,orbs,&
-          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-          eH_KS,SIC,GPU,xc,pkernel,orbsocc,psirocc)
-         use module_precisions
-       use module_dpbox
-       use module_types
-       use module_xc
-         use locreg_operations, only: confpot_data
-       implicit none
-       integer, intent(in) :: iproc,nproc
-       type(orbitals_data), intent(in) :: orbs
-       type(local_zone_descriptors), intent(in) :: Lzd
-       type(SIC_data), intent(in) :: SIC
-       type(xc_info), intent(in) :: xc
-       type(denspot_distribution),intent(in) :: dpbox
-       real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
-       type(confpot_data), dimension(orbs%norbp) :: confdatarr
-       real(wp), dimension(:), intent(inout) :: pot
-       !real(wp), dimension(*) :: pot
-       type(band_structure_energies), intent(inout) :: eH_KS
-       real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout) :: hpsi
-       type(GPU_pointers), intent(inout) :: GPU
-       type(coulomb_operator), intent(inout) :: pkernel
-       type(orbitals_data), intent(in), optional :: orbsocc
-       real(wp), dimension(:), pointer, optional :: psirocc
-         END SUBROUTINE LocalHamiltonianApplication
-       end interface
-
       interface
         subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
            at,nlpsp,eproj_sum)
@@ -906,31 +876,6 @@ module module_interfaces
          type(orbitals_data),intent(out):: lorbs
          integer,dimension(0:nproc-1),intent(in),optional :: norb_par_ref, norbu_par_ref, norbd_par_ref
          END SUBROUTINE init_orbitals_data_for_linear
-       end interface
-
-       interface
-         subroutine psi_to_vlocpsi(npsidim_orbs,orbs,Lzd,&
-            confdatarr,pot,psi,vpsi,pkernel,xc,alphaSIC,epot_sum,evSIC,comgp,vpsi_noconf,econf_sum)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         use module_xc
-         use locreg_operations, only: confpot_data
-         implicit none
-         integer, intent(in) :: npsidim_orbs
-         real(gp), intent(in) :: alphaSIC
-         type(xc_info), intent(in) :: xc
-         type(orbitals_data), intent(in) :: orbs
-         type(local_zone_descriptors), intent(in) :: Lzd
-         type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
-         real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi !this dimension will be modified
-         real(wp), dimension(*) :: pot !< the potential, with the dimension compatible with the ipotmethod flag
-         real(gp), intent(out) :: epot_sum,evSIC
-         real(wp), dimension(orbs%npsidim_orbs), intent(inout) :: vpsi
-         type(coulomb_operator), intent(inout) ::  pkernel !< the PSolver kernel which should be associated for the SIC schemes
-         type(p2pcomms),intent(in) :: comgp
-         real(wp), dimension(orbs%npsidim_orbs), intent(inout),optional :: vpsi_noconf
-         real(gp),intent(out),optional :: econf_sum
-         END SUBROUTINE psi_to_vlocpsi
        end interface
 
        interface

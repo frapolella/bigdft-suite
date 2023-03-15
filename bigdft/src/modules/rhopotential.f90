@@ -10,6 +10,11 @@
 
 !> Handle operation about density (rho) and local potential
 module rhopotential
+  use module_precisions
+  use Poisson_Solver, only: coulomb_operator
+  use module_xc, only: xc_info
+  use locregs, only: locreg_descriptors
+  use communications_base, only: p2pcomms
 
   implicit none
 
@@ -22,6 +27,24 @@ module rhopotential
   public :: corrections_for_negative_charge
   public :: extract_potential
   public :: exchange_and_correlation,set_cfd_data
+
+  type, public :: local_operator
+     real(wp), dimension(:), pointer :: pot => null()
+
+!!$     !> workarrays for local potential application
+!!$     real(wp), dimension(:), pointer :: psir
+!!$     real(wp), dimension(:), pointer :: psir_noconf
+!!$     real(wp), dimension(:), pointer :: vsicpsir
+     
+     type(locreg_descriptors) :: glr
+     type(p2pcomms) :: comgp
+     real(gp) :: alphaSIC, evSIC
+     type(xc_info) :: xc
+     type(coulomb_operator) :: pkernel
+     real(gp) :: exctXcoeff = 0._gp
+  end type local_operator
+
+  public :: local_operator_associate, local_operator_release
 
   contains
 
@@ -182,7 +205,7 @@ module rhopotential
        !#############################################################################
           call timing(iproc,'Pot_commun    ','ON')
           !determine the dimension of the potential array
-          npot = dpbox%mesh%ndim * orbs%nspin
+          npot = int(dpbox%mesh%ndim) * orbs%nspin
           if (xc_exctXfac(xc) /= 0.0_gp) then
              npot=npot+&
                   &   max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp),1) !part which refers to exact exchange
@@ -205,7 +228,7 @@ module rhopotential
              do ispin = 1, orbs%nspin
                 subpot => f_subptr(pot1, from = ispot, size = int(dpbox%mesh%ndim))
                 call dpbox_gather(dpbox, subpot, potential(ispotential),mpi_env=dpbox%mpi_env)
-                ispot = ispot + dpbox%mesh%ndim
+                ispot = ispot + int(dpbox%mesh%ndim)
                 ispotential = ispotential + dpbox%ndimpot
              end do
              !continue to copy the density after the potential if required
@@ -214,7 +237,7 @@ module rhopotential
                 do ispin = 1, orbs%nspin
                    subpot => f_subptr(pot1, from = ispot, size = int(dpbox%mesh%ndim))
                    call dpbox_gather(dpbox, subpot, potential(ispotential),mpi_env=dpbox%mpi_env)
-                   ispot = ispot + dpbox%mesh%ndim
+                   ispot = ispot + int(dpbox%mesh%ndim)
                    ispotential = ispotential + dpbox%ndimpot
                 end do
              end if
@@ -316,6 +339,108 @@ module rhopotential
 
     END SUBROUTINE full_local_potential
 
+    function local_operator_associate(pot, comgp, xc, Lzd, orbs, pkernel, dpbox, SIC, psi, eexctX, psiocc, orbsocc) result(lt)
+      use f_precisions
+      use module_xc
+      use module_bigdft_mpi
+      use module_bigdft_errors
+      use module_types
+      use module_dpbox
+      use Poisson_Solver
+      use module_interfaces, only: NK_SIC_potential
+      use communications_base
+      implicit none
+      type(local_operator) :: lt
+      real(wp), dimension(:), intent(inout), target :: pot
+      type(p2pcomms), intent(in) :: comgp
+      type(xc_info), intent(in) :: xc
+      type(orbitals_data), intent(in) :: orbs
+      type(local_zone_descriptors), intent(in) :: lzd
+      type(denspot_distribution), intent(in) :: dpbox
+      type(coulomb_operator), intent(inout) :: pkernel
+      type(SIC_data), intent(in) :: SIC
+      real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
+      type(orbitals_data), intent(in), optional :: orbsocc
+      real(wp), dimension(:), intent(in), optional :: psiocc
+      real(gp), intent(inout) :: eexctX
+
+      integer(f_long) :: ispot
+
+      lt%pot => pot
+
+      lt%glr = lzd%glr
+      lt%comgp = comgp
+
+      nullify(lt%pkernel%kernel)
+
+      lt%exctXcoeff = xc_exctXfac(xc)
+      if (lt%exctXcoeff /= 0._gp) then
+         if (.not. associated(pkernel%kernel)) call f_err_throw(&
+              'ERROR(local_operator_associate): Poisson Kernel must be associated in Exct case',&
+              err_name='BIGDFT_RUNTIME_ERROR')
+         ispot = Lzd%Glr%mesh%ndim * orbs%nspin + 1
+         if (present(psiocc) .and. present(orbsocc)) then
+            !exact exchange for virtual orbitals (needs psirocc)
+            !here we have to add the round part
+            call exact_exchange_potential_virt(bigdft_mpi%iproc,bigdft_mpi%nproc, &
+                 orbs%nspin,Lzd%Glr,orbsocc,orbs,dpbox,pkernel,psiocc,psi,pot(ispot))
+            eexctX = 0._gp
+         else
+            !here the condition for the scheme should be chosen
+            if (eexctX /= UNINITIALIZED(eexctX)) then
+               call exact_exchange_potential(bigdft_mpi%iproc,bigdft_mpi%nproc, &
+                    orbs%nspin,Lzd%Glr,orbs,dpbox,pkernel,psi,pot(ispot),eexctX)
+            else
+               call exact_exchange_potential_op2p(bigdft_mpi%iproc,bigdft_mpi%nproc, &
+                    Lzd,orbs,pkernel,psi,dpbox,pot(ispot),eexctX)
+            end if
+            eexctX = -lt%exctXcoeff * eexctX
+         end if
+      else
+         eexctX = 0._gp
+      end if
+
+      lt%alphaSIC = SIC%alpha
+      lt%evSIC = 0._gp
+      if (SIC%approach == 'PZ' .and. .not. present(orbsocc) .and. SIC%alpha /= 0.0_gp) then
+         !associate the poisson kernel pointer in case of SIC
+         if (.not. associated(pkernel%kernel)) call f_err_throw(&
+              'ERROR(LocalHamiltonianApplication): Poisson Kernel must be associated in SIC case',&
+              err_name='BIGDFT_RUNTIME_ERROR')
+         ! Shallow copies
+         lt%xc = xc
+         lt%pkernel = pkernel
+      else if (SIC%approach == 'NK' .and. SIC%alpha /= 0.0_gp) then
+         ispot = Lzd%Glr%mesh%ndim * orbs%nspin + 1
+         !put fref=1/2 for the moment
+         if (present(orbsocc) .and. present(psiocc)) then
+            call NK_SIC_potential(Lzd%Glr,orbs,xc,SIC%fref,&
+                 0.5_gp*Lzd%hgrids,&
+                 pkernel,psi,pot(ispot),lt%evSIC,&
+                 potandrho=psiocc)
+         else
+            call NK_SIC_potential(Lzd%Glr,orbs,xc,SIC%fref,&
+                 0.5_gp*Lzd%hgrids,&
+                 pkernel,psi,pot(ispot),lt%evSIC)
+         end if
+         lt%evSIC = lt%evSIC * lt%alphaSIC
+      end if
+    end function local_operator_associate
+
+    subroutine local_operator_release(pot_it)
+      use module_bigdft_arrays
+      implicit none
+      type(local_operator), intent(inout) :: pot_it
+
+!!$      call f_free_ptr(pot_it%psir)
+!!$      if (associated(pot_it%psir_noconf)) then
+!!$         call f_free_ptr(pot_it%psir_noconf)
+!!$      end if
+!!$      if (associated(pot_it%vsicpsir)) then
+!!$         call f_free_ptr(pot_it%vsicpsir)
+!!$      end if
+    end subroutine local_operator_release
+    
     subroutine sumrho_for_TMBs(iproc, nproc, hx, hy, hz, collcom_sr, denskern, aux, denskern_, ndimrho, rho, &
             rho_negative, print_results)
       use module_bigdft_arrays

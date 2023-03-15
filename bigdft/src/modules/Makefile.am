@@ -303,7 +303,7 @@ io.o: types.o input_keys.o fragments.o
 postprocessing_linear.o: types.o interfaces.o communications.o transposed_operations.o rhopotential.o sort.o communications_init.o locregs_init.o multipole_base.o multipole.o io.o get_kernel.o
 rhopotential.o: types.o interfaces.o communications.o bigdft_matrices.o constrained_magnetic_field.o atoms_data.o
 multipole.o: multipole_base.o interfaces.o orthonormalization.o io.o orbital_basis.o
-orbital_basis.o:  types.o interfaces.o communications.o
+orbital_basis.o:  types.o interfaces.o communications.o rhopotential.o
 orthonormalization.o: types.o communications.o transposed_operations.o atoms_data.o
 locregs_init.o: types.o communications.o sort.o interfaces.o
 forces_linear.o: types.o psp_projectors.o transposed_operations.o orbital_basis.o
