@@ -1411,11 +1411,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      !!denspot%pot_work = f_malloc_ptr(n1i*n2i*n3i*in%nspin,id='denspot%pot_work')
      call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
           & denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
-     call PS_gather(denspot%rhov,denspot%pkernel%grid,denspot%pkernel%mpi_env,&
-          dest=denspot%pot_work,nsrc=in%nspin)
 
      call pkernel_free(denspot%pkernel)
-
      call dpbox_free(denspot%dpbox)
      call f_free_ptr(denspot%V_XC)
      if (nproc > 1) call f_free_ptr(denspot%rhov)
