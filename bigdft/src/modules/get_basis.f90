@@ -312,14 +312,13 @@ module get_basis
           end if
           ! only potential
           lt = local_operator_associate(pot_work, tmb%ham_descr%comgp, denspot%xc, &
-               tmb%ham_descr%lzd, tmb%orbs, pkernelSIC, denspot%dpbox, SIC, &
-               tmb%ham_descr%psi, energs%eexctX)
+               tmb%ham_descr%lzd%glr, pkernelSIC, SIC)
           call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = tmb%confdatarr,&
                phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
               call timing(iproc,'ApplyLocPot','ON')
-              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic, &
+              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic, energs%eH_KS%eexctX, &
                    vpsi_noconf = hpsi_tmp, econf = econf)
               call timing(iproc,'ApplyLocPot','OF')
 
@@ -329,7 +328,7 @@ module get_basis
     
           else
               call timing(iproc,'ApplyLocPot','ON')
-              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic)
+              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic, energs%eH_KS%eexctX)
               call timing(iproc,'ApplyLocPot','OF')
           end if
           call orbital_basis_release(ob)

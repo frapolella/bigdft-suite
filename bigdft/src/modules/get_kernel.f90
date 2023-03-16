@@ -219,12 +219,11 @@ module get_kernel
           end do
           pot_work = f_malloc(size_lpot_max,id='pot_work')
           lt = local_operator_associate(pot_work, tmb%ham_descr%comgp, denspot%xc, &
-               tmb%ham_descr%lzd, tmb%orbs, pkernelSIC, denspot%dpbox, SIC, &
-               tmb%ham_descr%psi, energs%eexctX)
+               tmb%ham_descr%lzd%glr, pkernelSIC, SIC)
           call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = confdatarrtmp,&
                phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
           call timing(iproc,'ApplyLocPot','ON')
-          call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evSIC)
+          call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evSIC, energs%eH_KS%eexctX)
           call timing(iproc,'ApplyLocPot','OF')
           call orbital_basis_release(ob)
           call f_free(pot_work)

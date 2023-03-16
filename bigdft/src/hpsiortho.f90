@@ -486,10 +486,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
        phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPotKin')
   lt = local_operator_associate(denspot%pot_work, p2pComms_null(), &
-       denspot%xc, wfn%lzd, wfn%orbs, denspot%pkernelseq, denspot%dpbox, wfn%SIC, wfn%psi, &
-       energs%eH_KS%eexctX)
-  if (iproc == 0 .and. energs%eexctX /= 0._gp) &
-       call yaml_map('Exact Exchange Energy',energs%eH_KS%eexctX,fmt='(1pe18.11)')
+       denspot%xc, wfn%lzd%glr, denspot%pkernelseq, wfn%SIC)
   call LocalHamiltonianApplication(psi_ob,lt,wfn%hpsi,energs%eH_KS,GPU)
   call orbital_basis_release(psi_ob)
 
@@ -610,12 +607,8 @@ subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
   !end do
 
   call orbital_basis_associate(psi_ob,orbs=orbs,confdatarr=confdatarr,&
-       phis_wvl=psi,Lzd=Lzd,id='LochamPotKin')
-  lt = local_operator_associate(pot, p2pComms_null(), &
-       xc, lzd, orbs, pkernel, dpbox, SIC, psi, &
-       energs%eH_KS%eexctX, psirocc, orbsocc)
-  if (iproc == 0 .and. energs%eexctX /= 0._gp) &
-       call yaml_map('Exact Exchange Energy',energs%eexctX,fmt='(1pe18.11)')
+       phis_wvl=psi,Lzd=Lzd,orbsocc=orbsocc,psirocc=psirocc,id='LochamPotKin')
+  lt = local_operator_associate(pot, p2pComms_null(), xc, lzd%glr, pkernel, SIC)
   call LocalHamiltonianApplication(psi_ob,lt,hpsi,energs%eH_KS,GPU)
   call orbital_basis_release(psi_ob)
 
@@ -651,7 +644,7 @@ subroutine LocalHamiltonianApplication(psi_ob,lt,hpsi,eH_KS,GPU)
   implicit none
   !logical, intent(in) :: onlypot !< if true, only the potential operator is applied
   type(orbital_basis), intent(in) :: psi_ob
-  type(local_operator), intent(in) :: lt
+  type(local_operator), intent(inout) :: lt
   type(band_structure_energies), intent(inout) :: eH_KS
   real(wp), dimension(max(1,psi_ob%orbs%npsidim_orbs)), intent(inout) :: hpsi
   type(GPU_pointers), intent(inout) :: GPU
@@ -670,8 +663,10 @@ subroutine LocalHamiltonianApplication(psi_ob,lt,hpsi,eH_KS,GPU)
   else
      call timing(bigdft_mpi%iproc,'ApplyLocPotKin','ON')
      call apply_local_potential(psi_ob, lt, hpsi, &
-          eH_KS%epot, eH_KS%evsic, ekin = eH_KS%ekin)
+          eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, ekin = eH_KS%ekin)
      call timing(bigdft_mpi%iproc,'ApplyLocPotKin','OF')
+     if (bigdft_mpi%iproc == 0 .and. energs%eexctX /= 0._gp) &
+          call yaml_map('Exact Exchange Energy',energs%eexctX,fmt='(1pe18.11)')
   end if
   
   call f_release_routine()
@@ -2516,13 +2511,12 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
   nullify(G_Helmholtz%kernel)
 
-  lt = local_operator_associate(local_potential, p2pComms_null(), xc, wfn%lzd, &
-       wfn%orbs, G_Helmholtz, dpbox, wfn%SIC, wfn%psi, &
-       energs_tmp%eexctX)
+  lt = local_operator_associate(local_potential, p2pComms_null(), xc, wfn%lzd%glr, &
+       G_Helmholtz, wfn%SIC)
   call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
        phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPot')
 
-  call apply_local_potential(psi_ob, lt, vpsi, energs_tmp%epot, energs_tmp%evSIC)
+  call apply_local_potential(psi_ob, lt, vpsi, energs_tmp%epot, energs_tmp%evSIC, energs_tmp%eexctX)
 
   call orbital_basis_release(psi_ob)
 

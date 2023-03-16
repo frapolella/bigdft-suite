@@ -15,6 +15,8 @@ module rhopotential
   use module_xc, only: xc_info
   use locregs, only: locreg_descriptors
   use communications_base, only: p2pcomms
+  use module_dpbox, only: denspot_distribution
+  use module_input_keys, only: SIC_data
 
   implicit none
 
@@ -37,8 +39,9 @@ module rhopotential
 !!$     real(wp), dimension(:), pointer :: vsicpsir
      
      type(locreg_descriptors) :: glr
+     type(denspot_distribution) :: dpbox
      type(p2pcomms) :: comgp
-     real(gp) :: alphaSIC, evSIC
+     type(SIC_data) :: SIC
      type(xc_info) :: xc
      type(coulomb_operator) :: pkernel
      real(gp) :: exctXcoeff = 0._gp
@@ -339,91 +342,39 @@ module rhopotential
 
     END SUBROUTINE full_local_potential
 
-    function local_operator_associate(pot, comgp, xc, Lzd, orbs, pkernel, dpbox, SIC, psi, eexctX, psiocc, orbsocc) result(lt)
-      use f_precisions
+    function local_operator_associate(pot, comgp, xc, glr, pkernel, SIC) result(lt)
       use module_xc
-      use module_bigdft_mpi
-      use module_bigdft_errors
       use module_types
-      use module_dpbox
       use Poisson_Solver
-      use module_interfaces, only: NK_SIC_potential
       use communications_base
+      use locregs
       implicit none
       type(local_operator) :: lt
       real(wp), dimension(:), intent(inout), target :: pot
       type(p2pcomms), intent(in) :: comgp
       type(xc_info), intent(in) :: xc
-      type(orbitals_data), intent(in) :: orbs
-      type(local_zone_descriptors), intent(in) :: lzd
-      type(denspot_distribution), intent(in) :: dpbox
+      type(locreg_descriptors), intent(in) :: glr
       type(coulomb_operator), intent(inout) :: pkernel
       type(SIC_data), intent(in) :: SIC
-      real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
-      type(orbitals_data), intent(in), optional :: orbsocc
-      real(wp), dimension(:), intent(in), optional :: psiocc
-      real(gp), intent(inout) :: eexctX
-
-      integer(f_long) :: ispot
 
       lt%pot => pot
 
-      lt%glr = lzd%glr
+      lt%glr = glr
       lt%comgp = comgp
 
       nullify(lt%pkernel%kernel)
 
       lt%exctXcoeff = xc_exctXfac(xc)
       if (lt%exctXcoeff /= 0._gp) then
-         if (.not. associated(pkernel%kernel)) call f_err_throw(&
-              'ERROR(local_operator_associate): Poisson Kernel must be associated in Exct case',&
-              err_name='BIGDFT_RUNTIME_ERROR')
-         ispot = Lzd%Glr%mesh%ndim * orbs%nspin + 1
-         if (present(psiocc) .and. present(orbsocc)) then
-            !exact exchange for virtual orbitals (needs psirocc)
-            !here we have to add the round part
-            call exact_exchange_potential_virt(bigdft_mpi%iproc,bigdft_mpi%nproc, &
-                 orbs%nspin,Lzd%Glr,orbsocc,orbs,dpbox,pkernel,psiocc,psi,pot(ispot))
-            eexctX = 0._gp
-         else
-            !here the condition for the scheme should be chosen
-            if (eexctX /= UNINITIALIZED(eexctX)) then
-               call exact_exchange_potential(bigdft_mpi%iproc,bigdft_mpi%nproc, &
-                    orbs%nspin,Lzd%Glr,orbs,dpbox,pkernel,psi,pot(ispot),eexctX)
-            else
-               call exact_exchange_potential_op2p(bigdft_mpi%iproc,bigdft_mpi%nproc, &
-                    Lzd,orbs,pkernel,psi,dpbox,pot(ispot),eexctX)
-            end if
-            eexctX = -lt%exctXcoeff * eexctX
-         end if
-      else
-         eexctX = 0._gp
+         ! Shallow copy
+         lt%pkernel = pkernel
       end if
 
-      lt%alphaSIC = SIC%alpha
-      lt%evSIC = 0._gp
-      if (SIC%approach == 'PZ' .and. .not. present(orbsocc) .and. SIC%alpha /= 0.0_gp) then
-         !associate the poisson kernel pointer in case of SIC
-         if (.not. associated(pkernel%kernel)) call f_err_throw(&
-              'ERROR(LocalHamiltonianApplication): Poisson Kernel must be associated in SIC case',&
-              err_name='BIGDFT_RUNTIME_ERROR')
+      lt%SIC = SIC
+      if (lt%SIC%alpha /= 0._gp) then
          ! Shallow copies
          lt%xc = xc
          lt%pkernel = pkernel
-      else if (SIC%approach == 'NK' .and. SIC%alpha /= 0.0_gp) then
-         ispot = Lzd%Glr%mesh%ndim * orbs%nspin + 1
-         !put fref=1/2 for the moment
-         if (present(orbsocc) .and. present(psiocc)) then
-            call NK_SIC_potential(Lzd%Glr,orbs,xc,SIC%fref,&
-                 0.5_gp*Lzd%hgrids,&
-                 pkernel,psi,pot(ispot),lt%evSIC,&
-                 potandrho=psiocc)
-         else
-            call NK_SIC_potential(Lzd%Glr,orbs,xc,SIC%fref,&
-                 0.5_gp*Lzd%hgrids,&
-                 pkernel,psi,pot(ispot),lt%evSIC)
-         end if
-         lt%evSIC = lt%evSIC * lt%alphaSIC
       end if
     end function local_operator_associate
 
