@@ -999,6 +999,26 @@ subroutine li1_ptr_free(array,cptr)
   include 'deallocate-ptr-inc.f90'
 end subroutine li1_ptr_free
 
+subroutine li2_ptr(array,m)
+  use metadata_interfaces, metadata_address => getl2ptr
+  implicit none
+  type(malloc_information_ptr), intent(in) :: m
+  integer(f_long), dimension(:,:), pointer, intent(inout) :: array
+  include 'allocate-profile-inc.f90'
+  include 'allocate-ptr-inc.f90'
+  !allocate the array
+  allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2)+ndebug),stat=ierror)
+  include 'allocate-inc.f90'
+end subroutine li2_ptr
+
+subroutine li2_ptr_free(array,cptr)
+  use metadata_interfaces, metadata_address => getl2ptr
+  implicit none
+  integer(f_long), dimension(:,:), pointer, intent(inout) :: array
+  include 'deallocate-profile-inc.f90'
+  include 'deallocate-ptr-inc.f90'
+end subroutine li2_ptr_free
+
 
 subroutine d4_ptr(array,m)
   use metadata_interfaces, metadata_address => getdp4ptr
