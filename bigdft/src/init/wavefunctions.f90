@@ -278,10 +278,6 @@ subroutine orbitals_descriptors(iproc,nproc,norb,norbu,norbd,nspin,nspinor,nkpt,
   ! default for onwhichatom (all orbitals are situated in the same locreg)
   orbs%onwhichatom = 1
 
-  !initialize the starting point of the potential for each orbital (to be removed?)
-  orbs%ispot = f_malloc_ptr(orbs%norbp,id='orbs%ispot')
-  orbs%ispot = 1
-
   !allocate the array which assign the k-point to processor in transposed version
   orbs%ikptproc = f_malloc_ptr(orbs%nkpts,id='orbs%ikptproc')
 

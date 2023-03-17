@@ -29,7 +29,7 @@ module get_kernel
       use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized, start_onesided_communication, &
-           communicate_basis_for_density_collective, synchronize_onesided_communication
+           communicate_basis_for_density_collective
       use constrained_dft
       use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, sparsematrix_malloc, &
                                    DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP
@@ -52,6 +52,7 @@ module get_kernel
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
       use orbitalbasis
       use rhopotential
+      use module_bigdft_scf_cycle
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
@@ -95,7 +96,6 @@ module get_kernel
       ! Local variables
       integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j, ilr, size_lpot_max
       real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f, eval, tmparr1, tmparr2, tmparr, ovrlp_large, ham_large, eval2
-      real(wp), dimension(:), allocatable :: pot_work
       real(kind=8),dimension(:,:),allocatable :: ovrlp_fullp, tempmat
       real(kind=8),dimension(:,:,:),allocatable :: matrixElements
       type(confpot_data),dimension(:),allocatable :: confdatarrtmp
@@ -208,25 +208,15 @@ module get_kernel
               end if
           end if
           ! only potential
-          call timing(iproc,'Pot_commun    ','ON')
-          call synchronize_onesided_communication(iproc, nproc, tmb%ham_descr%comgp)
-          call timing(iproc,'Pot_commun    ','OF')
-          size_lpot_max = 0
-          do iorb=1,tmb%orbs%norbp
-             ilr = tmb%orbs%inwhichlocreg(iorb+orbs%isorb)
-             !determine the dimension of the potential array (copied from full_local_potential)
-             size_lpot_max = max(size_lpot_max,int(tmb%ham_descr%Lzd%Llr(ilr)%mesh%ndim))
-          end do
-          pot_work = f_malloc(size_lpot_max,id='pot_work')
-          lt = local_operator_associate(pot_work, tmb%ham_descr%comgp, denspot%xc, &
-               tmb%ham_descr%lzd%glr, pkernelSIC, SIC)
+          lt = local_operator_new(tmb%ham_descr%lzd, tmb%orbs, denspot%dpbox, &
+               denspot%xc, pkernelSIC, SIC, comgp = tmb%ham_descr%comgp)
           call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = confdatarrtmp,&
                phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
           call timing(iproc,'ApplyLocPot','ON')
           call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evSIC, energs%eH_KS%eexctX)
           call timing(iproc,'ApplyLocPot','OF')
           call orbital_basis_release(ob)
-          call f_free(pot_work)
+          call local_operator_free(lt)
           call timing(iproc,'glsynchham1','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
                & tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&

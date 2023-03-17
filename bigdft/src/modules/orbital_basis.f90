@@ -102,8 +102,6 @@ end type orbital_basis
      real(gp) :: kwgt,occup,spinval
      type(confpot_data) :: confdata
      real(wp), dimension(:), pointer :: phi_wvl !<coefficient
-     !>starting address of potential
-     integer :: ispot
      !> metadata for the progress bar 
      type(f_progress_bar) :: pbar
      integer :: pbunit=NONE
@@ -200,7 +198,6 @@ contains
     k%occup=UNINITIALIZED(k%occup)
     k%spinval=UNINITIALIZED(k%spinval)
     call nullify_confpot_data(k%confdata)
-    k%ispot=-1
     nullify(k%phi_wvl)
     nullify(k%ob)
     k%ket_dims=-1
@@ -498,8 +495,6 @@ contains
     k%spinval=k%ob%orbs%spinsgn(k%iorb)
     k%ispin=merge(1,2,k%spinval==1.0_gp)
     if (associated(k%ob%confdatarr)) k%confdata=k%ob%confdatarr(k%iorbp)
-    !shifts metadata
-    k%ispot=k%ob%orbs%ispot(k%iorbp)
     !find the psi shift for the association
     k%ispsi=1
     if (associated(k%ob%dd)) then
@@ -840,12 +835,8 @@ contains
     type(local_potential_iterator), intent(inout) :: pot
     type(ket), intent(in) :: psi
 
-    integer(f_long) :: ispot
-
-    pot%npot = psi%nspinor
-    if (pot%npot == 2) pot%npot = 1
-    pot%pot => f_subptr(pot%parent%pot(psi%ispot), &
-         size = psi%lr%mesh%ndim * pot%npot)
+    pot%npot = pot%parent%npot
+    pot%pot => local_operator_get_pot_for_orbital(pot%parent, psi%iorbp)
 
     if ((pot%ilr /= psi%ilr .or. pot%ispin /= psi%ispin) .and. associated(pot%parent%comgp%recvBuf)) then
        call extract_potential(psi%ispin, psi%lr, pot%parent%glr, pot%pot, pot%parent%comgp)
@@ -853,20 +844,8 @@ contains
     pot%ispin = psi%ispin
     pot%ilr = psi%ilr
 
-    ispot = psi%lr%mesh%ndim * psi%nspin + 1
-
-    if (pot%parent%SIC%alpha /= 0._gp .and. pot%parent%SIC%approach == 'NK') then
-       pot%potSIC => f_subptr(pot%parent%pot(ispot + (psi%iorbp-1)*psi%lr%mesh%ndim*pot%npot), &
-            size = psi%lr%mesh%ndim * pot%npot)
-    else
-       nullify(pot%potSIC)
-    end if
-    if (pot%parent%exctXcoeff /= 0._gp) then
-       pot%potExctX => f_subptr(pot%parent%pot(ispot + (psi%iorbp-1)*psi%lr%mesh%ndim*pot%npot), &
-            size = psi%lr%mesh%ndim * pot%npot)
-    else
-       nullify(pot%potExctX)
-    end if
+    pot%potSIC => local_operator_get_SIC_for_orbital(pot%parent, psi%iorbp)
+    pot%potExctX => local_operator_get_exctX_for_orbital(pot%parent, psi%iorbp)
   end subroutine local_potential_iter_ensure_pot
 
   subroutine local_potential_iter_join(pot,psi,eSIC_DCi,epot,econf)
@@ -956,7 +935,6 @@ contains
     use module_precisions
     use locreg_operations
     use rhopotential
-    use f_precisions
     use module_bigdft_mpi
     use module_interfaces, only: NK_SIC_potential
     implicit none
@@ -973,7 +951,6 @@ contains
     type(ket) :: psi_it
     type(local_potential_iterator) :: pot_it
     integer :: nbox, ispinor, nlr
-    integer(f_long) :: ispot
     real(gp) :: epot_psi, econf_psi, ekin_psi, eSIC_DCi, eNKSIC
     type(locreg_descriptors), dimension(:), allocatable :: llr
     real(wp), dimension(:), pointer :: vpsi_ptr
@@ -988,22 +965,21 @@ contains
        if (.not. associated(lt%pkernel%kernel)) call f_err_throw(&
             'ERROR(apply_local_potential): Poisson Kernel must be associated in Exct case',&
             err_name='BIGDFT_RUNTIME_ERROR')
-       ispot = lt%Glr%mesh%ndim * ob%orbs%nspin + 1
        if (associated(ob%psirocc) .and. associated(ob%orbsocc)) then
           !exact exchange for virtual orbitals (needs psirocc)
           !here we have to add the round part
           call exact_exchange_potential_virt(bigdft_mpi%iproc,bigdft_mpi%nproc, &
-               ob%orbs%nspin,lt%Glr,ob%orbsocc,ob%orbs,lt%dpbox,lt%pkernel,ob%psirocc,ob%phis_wvl_t,lt%pot(ispot))
+               ob%orbs%nspin,lt%Glr,ob%orbsocc,ob%orbs,lt%dpbox,lt%pkernel,ob%psirocc,ob%phis_wvl_t,lt%odp(lt%isexctX))
           eexctX = 0._gp
        else
           !here the condition for the scheme should be chosen
           if (eexctX /= UNINITIALIZED(eexctX)) then
              call exact_exchange_potential(ob,bigdft_mpi%iproc,bigdft_mpi%nproc, &
-                  lt%Glr,lt%dpbox,lt%pkernel,lt%pot(ispot),eexctX)
+                  lt%Glr,lt%dpbox,lt%pkernel,lt%odp(lt%isexctX),eexctX)
           else
              call exact_exchange_potential_op2p(ob, &
                   bigdft_mpi%iproc,bigdft_mpi%nproc, &
-                  lt%glr,lt%pkernel,lt%pot(ispot),eexctX)
+                  lt%glr,lt%pkernel,lt%odp(lt%isexctX),eexctX)
           end if
           eexctX = -lt%exctXcoeff * eexctX
        end if
@@ -1017,17 +993,16 @@ contains
             'ERROR(apply_local_potential): Poisson Kernel must be associated in SIC case',&
             err_name='BIGDFT_RUNTIME_ERROR')
        if (lt%SIC%approach == 'NK') then
-          ispot = lt%Glr%mesh%ndim * ob%orbs%nspin + 1
           !put fref=1/2 for the moment
           if (associated(ob%orbsocc) .and. associated(ob%psirocc)) then
              call NK_SIC_potential(lt%Glr,ob%orbs,lt%xc,lt%SIC%fref,&
                   lt%glr%mesh%hgrids,&
-                  lt%pkernel,ob%phis_wvl,lt%pot(ispot),eNKSIC,&
+                  lt%pkernel,ob%phis_wvl,lt%odp(lt%issic),eNKSIC,&
                   potandrho=ob%psirocc)
           else
              call NK_SIC_potential(lt%Glr,ob%orbs,lt%xc,lt%SIC%fref,&
                   lt%glr%mesh%hgrids,&
-                  lt%pkernel,ob%phis_wvl,lt%pot(ispot),eNKSIC)
+                  lt%pkernel,ob%phis_wvl,lt%odp(lt%issic),eNKSIC)
           end if
           eNKSIC = eNKSIC * lt%SIC%alpha
        end if

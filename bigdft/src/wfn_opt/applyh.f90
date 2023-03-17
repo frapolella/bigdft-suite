@@ -141,7 +141,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       end if
    
       call psir_to_vpsi(npot,orbs%nspinor,Lzd%llr(ilr),&
-           pot(orbs%ispot(iorb)),psir(1,1),epot,confdata=confdatarr(iorb))
+           pot(1),psir(1,1),epot,confdata=confdatarr(iorb))
 
 !!$      !this ispot has to be better defined inside denspot structure
 !!$      print *,'orbs, epot',orbs%isorb+iorb,epot,orbs%ispot(iorb),&

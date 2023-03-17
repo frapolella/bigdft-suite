@@ -713,40 +713,6 @@ module module_interfaces
        END SUBROUTINE LDiagHam
      end interface
 
-     interface
-       subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
-          Lzd,nlpsp,confdatarr,dpbox,Lpot,psi,hpsi,paw,&
-          eH_KS,SIC,GPU,xc,pkernel,orbsocc,psirocc)
-       use module_precisions
-       use module_types
-       use module_xc
-       use module_dpbox
-       use gaussians, only: gaussian_basis
-       use locreg_operations, only: confpot_data
-       implicit none
-       integer, intent(in) :: iproc,nproc!,nspin
-       type(atoms_data), intent(in) :: at
-       type(orbitals_data), intent(in) :: orbs
-       type(local_zone_descriptors),intent(in) :: Lzd
-       type(DFT_PSP_projectors), intent(inout) :: nlpsp
-       type(SIC_data), intent(in) :: SIC
-       type(xc_info), intent(in) :: xc
-       type(denspot_distribution), intent(in) :: dpbox
-       real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
-       type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
-       !real(wp), dimension(lzd%ndimpotisf) :: Lpot
-       real(wp), dimension(:),pointer :: Lpot
-       type(band_structure_energies), intent(inout) :: eH_KS
-       real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(out) :: hpsi
-       type(GPU_pointers), intent(inout) :: GPU
-       type(coulomb_operator), intent(in) :: pkernel
-       type(orbitals_data), intent(in), optional :: orbsocc
-       real(wp), dimension(:), pointer, optional :: psirocc
-       !PAW variables:
-       type(paw_objects),intent(inout)::paw
-       END SUBROUTINE FullHamiltonianApplication
-     end interface
-
        interface
          subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, logrid_f)
          use module_precisions, only: gp

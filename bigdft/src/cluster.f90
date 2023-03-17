@@ -25,7 +25,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
        & XC_potential, communicate_density, copy_old_wavefunctions, &
        denspot_set_history, &
        & gaussian_pswf_basis, local_analysis, &
-       & orbitals_descriptors, sumrho, system_initialization,FullHamiltonianApplication
+       & orbitals_descriptors, sumrho, system_initialization
+  use module_bigdft_scf_cycle, only: FullHamiltonianApplication
   use gaussians, only: deallocate_gwf
   use module_fragments
   use constrained_dft
@@ -38,7 +39,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   !  use vdwcorrection
   use yaml_output
   use psp_projectors_base, only: free_dft_psp_projectors
-  use rhopotential, only: full_local_potential
+  use rhopotential
   use sparsematrix_base, only: sparse_matrix_null, matrices_null, allocate_matrices, &
                                SPARSE_TASKGROUP, sparsematrix_malloc_ptr, assignment(=), &
                                DENSE_PARALLEL, DENSE_MATMUL, SPARSE_FULL, sparse_matrix_metadata_null
@@ -47,7 +48,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
                              init_bigdft_matrices
   use sparsematrix_wrappers, only: init_sparse_matrix_wrapper, init_sparse_matrix_for_KSorbs, check_kernel_cutoff
   use sparsematrix, only: check_matrix_compression
-  use communications_base, only: comms_linear_null
+  use communications_base
   use unitary_tests, only: check_communication_potential, check_communication_sumrho, &
                            check_communications_locreg
   use multipole, only: potential_from_charge_multipoles, interaction_multipoles_ions, &
@@ -65,7 +66,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   use module_bigdft_profiling
   use module_bigdft_arrays
   use wrapper_linalg
-  use f_refcnts
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc
@@ -135,7 +135,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   real(kind=8),dimension(:),allocatable :: charge_fake
   !Variable for TDHF
   real(gp) :: exc_fac !Factor in front of the term to subtract when doing TDHF or TDDFT with hybrid functionals
-  type(f_reference_counter) :: pot_ref_count
+  type(local_operator) :: lt
 
   ! testing
   real(kind=8),dimension(:,:),pointer :: locregcenters
@@ -1152,18 +1152,17 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box
-              call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
-                   denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
-              call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
+              lt = local_operator_new(KSwfn%Lzd, KSwfn%orbs, denspot%dpbox, &
+                   denspot%xc, denspot%pkernelseq, in%SIC, potential = denspot%rhov)
+              call FullHamiltonianApplication(iproc,nproc,lt,atoms,KSwfn%orbs,&
+                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,&
                    psi_perturbed,hpsi_perturbed,&
-                   KSwfn%PAW,eH_KS_fake,in%SIC,GPU,denspot%xc,&
-                   denspot%pkernelseq)
-              call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
+                   KSwfn%PAW,eH_KS_fake,GPU)
+              call FullHamiltonianApplication(iproc,nproc,lt,atoms,KSwfn%orbs,&
+                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,&
                    hpsi_perturbed,h2psi_perturbed,&
-                   KSwfn%PAW,eH_KS_fake,in%SIC,GPU,denspot%xc,&
-                   denspot%pkernelseq)
+                   KSwfn%PAW,eH_KS_fake,GPU)
+              call local_operator_free(lt)
 
               call orbital_basis_associate(ob_occ,orbs=KSwfn%orbs,&
                    Lzd=KSwfn%Lzd,phis_wvl=KSwfn%psi,comms=KSwfn%comms)
@@ -1178,10 +1177,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
               call f_free(hpsi_perturbed)
               call f_free(psi_perturbed)
               call f_free(rxyz_tmp)
-              if (f_associated(pot_ref_count)) then
-                 call f_free_ptr(denspot%pot_work)
-                 call f_ref_free(pot_ref_count)
-              end if
               nullify(denspot%pot_work)
               call orbital_basis_release(ob_prime)
               call orbital_basis_release(ob_virt)
@@ -1409,8 +1404,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      !    Calculate energy correction due to finite size effects
      !    ---reformat potential
      !!denspot%pot_work = f_malloc_ptr(n1i*n2i*n3i*in%nspin,id='denspot%pot_work')
-     call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
-          & denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
+     lt = local_operator_new(KSwfn%Lzd, KSwfn%orbs, denspot%dpbox, &
+          denspot%xc, denspot%pkernel, in%SIC, potential = denspot%rhov)
 
      call pkernel_free(denspot%pkernel)
      call dpbox_free(denspot%dpbox)
@@ -1418,11 +1413,11 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      if (nproc > 1) call f_free_ptr(denspot%rhov)
 
      call CalculateTailCorrection(iproc,nproc,atoms,in%rbuf,KSwfn%orbs,&
-          KSwfn%Lzd%Glr,nlpsp,in%ncongt,denspot%pot_work,KSwfn%Lzd%hgrids,&
+          KSwfn%Lzd%Glr,nlpsp,in%ncongt,lt%pot,KSwfn%Lzd%hgrids,&
           rxyz,in%crmult,in%frmult,in%nspin,&
           KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%eH_KS%ekin,energs%eH_KS%epot,energs%eH_KS%eproj,KSwfn%paw)
 
-     if (f_associated(pot_ref_count)) call f_ref_free(pot_ref_count)
+     call local_operator_free(lt)
      call f_free_ptr(denspot%pot_work)
 
      energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj
@@ -2025,7 +2020,6 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use yaml_output
   use communications_base, only: deallocate_comms_linear, deallocate_p2pComms
-  use communications, only: synchronize_onesided_communication
   use sparsematrix_base, only: deallocate_matrices, deallocate_sparse_matrix
   use multipole, only: calculate_dipole_moment
   use public_enums
