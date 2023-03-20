@@ -543,7 +543,7 @@ module locreg_operations
       call locham_sizes(nw, nww, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
            (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
       call initialize_locham_sized(nspinor, nw, nww, nc, nf, nfi, &
-           domain_geocode(lr%mesh%dom) == 'F', w)
+           domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on, w)
     END SUBROUTINE initialize_work_arrays_locham_llr
 
     !> Reset work array sizes for given lr
@@ -577,7 +577,7 @@ module locreg_operations
       w%nxf2 = nfi
       w%nxf3 = nfi
 
-      if (domain_geocode(lr%mesh%dom) == 'F') then
+      if (domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on) then
          call f_zero(w%x_c)
          call f_zero(w%y_c)
          call f_zero(w%x_f)
