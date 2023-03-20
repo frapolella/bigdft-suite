@@ -106,7 +106,7 @@ class OMMSystem(System):
                               open(ofile, 'w'))
 
     def optimize(self, iters):
-        self.OMMsimulation.minimizeEnergy(maxIterations=iters)
+        return self.OMMsimulation.minimizeEnergy(maxIterations=iters)
 
     @property
     def forcegroups(self):
@@ -300,7 +300,10 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
             usually provided as the output of charmm-gui.
             The chain id is provided as the last letter of each line.
         variants (dict): dictionary of ``chain_id,res_id: name`` of the
-            variants which have to be imposed for the protonation state
+            variants which have to be imposed for the protonation state.
+            Allowed names are ASH, ASP, CYS, CYX, GLH, GLU, HID, HIE, HIP,
+            HIN, LYN, LYS, with obvious meaning of the names
+            (see OpenMM documentation).
 
     Warning:
         (From OpenMM documentation)

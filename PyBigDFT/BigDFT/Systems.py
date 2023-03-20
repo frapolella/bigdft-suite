@@ -366,6 +366,24 @@ class System(MutableMapping):
             alldist[frag] = val
         return alldist
 
+    def to_file(self, filename, **kwargs):
+        """Dump the System instance into a file.
+
+        Write the system information in the file system, according to the file extension
+
+        Args:
+            filename (str): path of the filename to write into. Automatically
+                determine the format according to the file extension
+            **kwargs: further kwyword arguments to be passed to the writing routine
+        """
+        from BigDFT import IO
+
+        extension = filename.split('.')[-1].lower()
+
+        if extension == 'pdb':
+            with open(filename, 'w') as ofile:
+                IO.write_pdb(system=self, ofile=ofile)
+
     @property
     def PointParticles(self):
         """

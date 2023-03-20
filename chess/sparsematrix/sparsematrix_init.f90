@@ -176,7 +176,7 @@ contains
     end function matrixindex_in_compressed
 
     ! Function that gives the index of the matrix element (jjorb,iiorb) in the compressed format.
-    integer function compressed_index_fn(irow, jcol, norb, sparsemat)
+    pure integer function compressed_index_fn(irow, jcol, norb, sparsemat)
       implicit none
       ! Calling arguments
       integer,intent(in) :: irow, jcol, norb

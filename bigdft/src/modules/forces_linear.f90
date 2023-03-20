@@ -796,9 +796,13 @@ module forces_linear
       type(DFT_PSP_projector_iter) :: psp_it
       integer :: jj, iispin, jjspin, iorb, idir, iat
       integer :: iiorb, ind, ispin, jorb, i, jjorb, ii
+      integer :: ithread, nthreads
+      !$ integer, external :: omp_get_max_threads, omp_get_thread_num
       real(kind=8),dimension(6) :: sab, strten_loc
+      real(wp) :: cdot_tmp
       real(gp),dimension(3) :: fxyz_orb_tmp, fab
       real(kind=8),dimension(:,:),allocatable :: fxyz_orb
+      real(wp), dimension(:,:), allocatable :: cproj
 
       call f_routine(id='calculate_forces_kernel')
 
@@ -809,6 +813,10 @@ module forces_linear
 
       !allocate the temporary array
       fxyz_orb = f_malloc0((/1.to.3,isat+1.to.isat+ntmp/),id='fxyz_orb')
+      ithread = 0
+      nthreads = 1
+      !$ nthreads = omp_get_max_threads()
+      cproj = f_malloc([scpr_dim, nthreads], id='cproj')
 
       !apply the projectors  k-point of the processor
       psi_it = orbital_basis_iterator(ob)
@@ -820,9 +828,10 @@ module forces_linear
          !$omp parallel default(none) &
          !$omp shared(denskern, ntmp, isat, supfun_per_atom, is_supfun_per_atom) &
          !$omp shared(scalprod_lookup, scpr_dim, scalprod_new, fxyz_orb, fxyz_orb_tmp, denskern_gathered) &
-         !$omp shared(strten, strten_loc, vol, Enl, psi_it, ndir,calculate_strten, nlpsp) &
+         !$omp shared(strten, strten_loc, vol, Enl, psi_it, ndir,calculate_strten, nlpsp, cproj) &
          !$omp private(ispin, iorb, ii, iiorb, jorb, jj, jjorb, ind, sab, fab) &
-         !$omp private(i, idir, iispin, jjspin, psp_it)
+         !$omp private(i, idir, iispin, jjspin, cdot_tmp, ithread, psp_it)
+         !$ ithread = omp_get_thread_num()
          spin_loop2: do ispin=1,denskern%nspin
 
             call DFT_PSP_projectors_iter_new(psp_it, nlpsp, istart = isat + 1)
@@ -856,14 +865,18 @@ module forces_linear
                      ind = matrixindex_in_compressed(denskern, jjorb, iiorb)
                      if (ind==0) cycle
                      if (denskern_gathered(ind)==0.d0) cycle
+  
+                     cdot_tmp = denskern_gathered(ind) * DFT_PSP_projectors_iter_dot( &
+                          psp_it, psi_it, scalprod_new(1,0,jj), scalprod_new(1,-1,ii), work_thread=cproj(1,ithread+1))
+                     Enl = Enl + cdot_tmp
 
-                     Enl = Enl + denskern_gathered(ind) * DFT_PSP_projectors_iter_dot( &
-                          psp_it, psi_it, scalprod_new(1,0,jj), scalprod_new(1,-1,ii))
+                     ! Enl = Enl + denskern_gathered(ind) * DFT_PSP_projectors_iter_dot( &
+                     !      psp_it, psi_it, scalprod_new(1,0,jj), scalprod_new(1,-1,ii))
 
                      do idir = 1, 3
                         fab(idir) = 2.0_gp * denskern_gathered(ind) * &
                              DFT_PSP_projectors_iter_dot(psp_it, psi_it, &
-                             scalprod_new(1,idir,jj), scalprod_new(1,-1,ii))
+                             scalprod_new(1,idir,jj), scalprod_new(1,-1,ii), work_thread=cproj(1,ithread+1))
                      end do
                      fxyz_orb_tmp = fxyz_orb_tmp + fab
 
@@ -871,7 +884,7 @@ module forces_linear
                         do idir = 4, ndir
                            sab(idir-3) = 2.0_gp * denskern_gathered(ind) * &
                                 DFT_PSP_projectors_iter_dot(psp_it, psi_it, &
-                                scalprod_new(1,idir,jj), scalprod_new(1,-1,ii))
+                                scalprod_new(1,idir,jj), scalprod_new(1,-1,ii), work_thread=cproj(1,ithread+1))
                         end do
                         strten_loc(1)=strten_loc(1)+sab(1)/vol 
                         strten_loc(2)=strten_loc(2)+sab(2)/vol 
@@ -883,6 +896,7 @@ module forces_linear
                   end do
                end do
                !$omp end do
+               !$omp barrier !redundant?
                !$omp master
                fxyz_orb(1:3,psp_it%iregion) = fxyz_orb(1:3,psp_it%iregion) + fxyz_orb_tmp(1:3)
                !$omp end master
@@ -898,6 +912,7 @@ module forces_linear
       end do loop_kpt
 
       call f_free(fxyz_orb)
+      call f_free(cproj)
     
       if (calculate_strten) then
          !Adding Enl to the diagonal components of strten after loop over kpts is finished...

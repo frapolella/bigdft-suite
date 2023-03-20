@@ -300,6 +300,7 @@ install: install-recursive
 	chmod ug+x bigdft-tool
 
 check:
+	chmod ug+x bigdft-tool
 	@if test $(MAKELEVEL) = 0 ; then python $(pythondir)/report.py ; fi
 
 #dependencies

@@ -300,6 +300,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   call nullify_local_zone_descriptors(lzd_old)
   ! We save the variables that defined the previous psi if the restart is active
   inputpsi = in%inputPsiId
+
   if (in%inputPsiId == 'INPUT_PSI_MEMORY_WVL') then
      if (associated(KSwfn%psi)) then
         call copy_local_zone_descriptors(KSwfn%Lzd, lzd_old, subname)
@@ -387,6 +388,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
          KSwfn%orbs,tmb%npsidim_orbs,tmb%npsidim_comp,tmb%orbs,KSwfn%Lzd,tmb%Lzd,nlpsp,&
          KSwfn%comms,ref_frags,denspot=denspot,locregcenters=locregcenters)
   else
+
     call system_initialization(iproc,nproc,.true.,inputpsi,input_wf_format,&
          & .false.,in,atoms,rxyz,GPU%OCLconv,&
          KSwfn%orbs,tmb%npsidim_orbs,tmb%npsidim_comp,tmb%orbs,KSwfn%Lzd,tmb%Lzd,nlpsp,&
@@ -723,7 +725,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
       call f_free_ptr(locregcenters)
 
   else
-
       call input_wf(iproc,nproc,in,GPU,atoms,rxyz,denspot,denspot0,nlpsp,KSwfn,tmb,energs,&
            inputpsi,input_wf_format,in%lin%output_mat_format,norbv,lzd_old,psi_old,&
            rxyz_old,tmb_old,ref_frags,in%cdft)

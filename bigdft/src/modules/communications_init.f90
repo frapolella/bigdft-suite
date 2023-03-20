@@ -118,7 +118,7 @@ module communications_init
       weightppp_c=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
            0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
       weightppp_f=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
-           0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_f')
 
       call get_weights(iproc, nproc, orbs, lzd, i3s, n3p, i3start, i3end, j3start, j3end, &
            weightloc_c, weightloc_f, window_c, window_f, weightppp_c, weightppp_f, &

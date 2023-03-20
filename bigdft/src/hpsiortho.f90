@@ -1120,7 +1120,7 @@ subroutine NonLocalHamiltonianApplication(iproc,at,npsidim_orbs,orbs,&
   if(paw%usepaw) call f_zero(paw%spsi)
 
   !here the localisation region should be changed, temporary only for cubic approach
-
+  
   !apply the projectors  k-point of the processor
   !iterate over the orbital_basis
   psi_it=orbital_basis_iterator(psi_ob)

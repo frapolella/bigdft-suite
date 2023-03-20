@@ -14,6 +14,8 @@ include $(srcdir)/../check.mk
 
 SUBDIRS =
 
+bin_PROGRAMS = projection
+
 check_PROGRAMS = check_wrappers
 
 AM_LDFLAGS = -L$(top_builddir)/src
@@ -33,7 +35,7 @@ hooks_FCFLAGS = -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
 hooks_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@
 
 projection_SOURCES = projection.f90 initialization.f90
-projection_FCFLAGS = -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
+projection_FCFLAGS = -I$(top_builddir)/src/helpers -I$(top_builddir)/src/modules @LIB_FUTILE_CFLAGS@
 projection_LDADD = $(bigdft_library) @LIB_FUTILE_LIBS@ @LIB_PSOLVER_LIBS@
 
 EXTRA_DIST = wrappers.out.ref.yaml posinp.ref.yaml pywrappers.out.ref.yaml check_wrappers.py.in

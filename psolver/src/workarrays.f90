@@ -495,6 +495,7 @@ contains
             call f_free(de2)
         else if (present(nat) .and. present(rxyz) .and. present(radii) .and. present(cavity)) then
             call alloc_dielectric_cavity(w, nat, rxyz, radii)
+            !this iterator in the box can be split in different parallel regions
             do i3=i3s,n3p+i3s-1
                 v(3)=cell_r(mesh,i3,dim=3)
                 do i2=1,mesh%ndims(2)

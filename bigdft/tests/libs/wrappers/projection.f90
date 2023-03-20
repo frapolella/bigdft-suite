@@ -1,6 +1,6 @@
 !> test program for the function projection in wavelets
 program projection
-  use module_defs, only: UNINITIALIZED, gp
+  !use module_defs, only: UNINITIALIZED, gp
   use futile
   use box
   use f_functions
@@ -8,9 +8,10 @@ program projection
   use gaussians
   use locreg_operations
   use f_trees
-  use BigDFT_API, only: bigdft_init_errors,bigdft_init_timing_categories
+  use module_bigdft_errors, only: bigdft_init_errors
+  use module_bigdft_profiling, only: bigdft_init_timing_categories
   use numerics
-  use compression, only: wnrm2
+  !use compression, only: wnrm2
   use multipole_preserving
   use psp_projectors_base
   implicit none
@@ -70,8 +71,8 @@ program projection
   oxyz=5.0_f_double
   kpoint=0.0_f_double
 
-  coeff=[1.0_f_double]
-  expo=[0.5_f_double/sigma**2]
+  coeff=[sqrt(sqrt(oneopi)/sigma)**3]
+  expo=[sigma] !0.5_f_double/sigma**2]
   rxyz=[5.0_f_double,5.0_f_double,5.0_f_double]
 
   call dict_free(options)
@@ -109,17 +110,17 @@ program projection
 
   call atomic_projector_iter_new(iter, aproj, lr, kpoint)
   proj = f_malloc0([iter%nc * iter%nproj], id = 'proj')
-  call atomic_projector_iter_set_destination(iter, proj, size(proj), 1)
+  call atomic_projector_iter_set_destination(iter, proj) !, size(proj), 1)
   call atomic_projector_iter_set_method(iter, PROJECTION_1D_SEPARABLE, lr)
 
   call atomic_projector_iter_new(iterRS, aproj, lr, kpoint)
   projRS = f_malloc0([iter%nc * iter%nproj], id = 'projRS')
-  call atomic_projector_iter_set_destination(iterRS, projRS, size(projRS), 1)
+  call atomic_projector_iter_set_destination(iterRS, projRS) !, size(projRS), 1)
   call atomic_projector_iter_set_method(iterRS, PROJECTION_RS_COLLOCATION)
 
   call atomic_projector_iter_new(iterMP, aproj, lr, kpoint)
   projMP = f_malloc0([iter%nc * iter%nproj], id = 'projMP')
-  call atomic_projector_iter_set_destination(iterMP, projMP, size(projMP), 1)
+  call atomic_projector_iter_set_destination(iterMP, projMP) !, size(projMP), 1)
   call atomic_projector_iter_set_method(iterMP, PROJECTION_MP_COLLOCATION)
 
   call atomic_projector_iter_start(iter)
@@ -144,16 +145,6 @@ program projection
 
      do m=1,iter%mproj
 
-        !calculate norm and difference of the two arrays
-        call f_diff(int(iter%nc, f_long), &
-             & iter%proj(iter%istart_c + iter%nc * (m - 1):iter%istart_c + iter%nc * m - 1), &
-             & iterRS%proj(iterRS%istart_c + iterRS%nc * (m - 1):iterRS%istart_c + iterRS%nc * m - 1), maxdiff_RS)
-        call f_diff(int(iter%nc, f_long), &
-             & iter%proj(iter%istart_c + iter%nc * (m - 1):iter%istart_c + iter%nc * m - 1), &
-             & iterMP%proj(iterMP%istart_c + iterMP%nc * (m - 1):iterMP%istart_c + iterMP%nc * m - 1), maxdiff_MP)
-        call f_diff(int(iterRS%nc, f_long), &
-             & iterRS%proj(iterRS%istart_c + iterRS%nc * (m - 1):iterRS%istart_c + iterRS%nc * m - 1), &
-             & iterMP%proj(iterMP%istart_c + iterMP%nc * (m - 1):iterMP%istart_c + iterMP%nc * m - 1), maxdiff_RS_MP)
 
         if (iproc==0) then
            call yaml_mapping_open('Shell projectors')
@@ -161,23 +152,20 @@ program projection
            call yaml_mapping_open('Checks')
 
            call yaml_mapping_open('Traditional separable Projection')
-           call yaml_map('Norm of the calculated projector', &
-                & atomic_projector_iter_wnrm2(iter, m))
+           call print_information(iter,m)
            call yaml_mapping_close()
 
            call yaml_mapping_open('Collocation-based separable Projection')
-           call yaml_map('Norm of the calculated projector', &
-                & atomic_projector_iter_wnrm2(iterRS, m))
-           call yaml_map('Maximum difference with Traditional',maxdiff_RS)
+           call print_information(iterRS,m)
+           call yaml_map('Maximum difference with Traditional',proj_diff(iter,iterRS,m))
            call yaml_mapping_close()
 
            call yaml_mapping_open('Multipole-preserving-based separable Projection')
-           call yaml_map('Norm of the calculated projector', &
-                & atomic_projector_iter_wnrm2(iterMP, m))
-           call yaml_map('Maximum difference with Traditional',maxdiff_MP)
+           call print_information(iterMP,m)
+           call yaml_map('Maximum difference with Traditional',proj_diff(iter,iterMP,m))
            call yaml_mapping_close()
 
-           call yaml_map('Maximum difference between C-b and M-p',maxdiff_RS_MP)
+           call yaml_map('Maximum difference between C-b and M-p',proj_diff(iterRS,iterMP,m))
 
            call yaml_mapping_close()
            call yaml_mapping_close()
@@ -250,65 +238,96 @@ program projection
 
   call f_lib_finalize()
 
+
+  contains
+
+
+    subroutine print_information(it,m)
+        implicit none
+        integer, intent(in) :: m
+        type(atomic_projector_iter), intent(in) :: it
+        call yaml_map('Norm of the calculated projector', &
+            & atomic_projector_iter_wnrm2(it, m))
+       call yaml_map('Number of components', [it%nc, array_dim(it%lr)])
+    end subroutine print_information
+
+    function proj_diff(it1, it2, m) result(maxdiff)
+        implicit none
+        integer, intent(in) :: m
+        type(atomic_projector_iter), intent(in) :: it1, it2
+        real(f_double) :: maxdiff
+        !local variables
+        integer(f_long) :: ncomp
+        real(f_double), dimension(:), pointer :: ptr1, ptr2
+
+        ptr1 => f_subptr(it1%proj, from = 1 + (m - 1) * it1%nc, size = it1%nc)
+        ptr2 => f_subptr(it2%proj, from = 1 + (m - 1) * it2%nc, size = it2%nc)
+
+        ncomp = int(it1%nc, f_long)
+        call f_assert(it1%nc == it2%nc, id='iterator components')
+        call f_diff(ncomp,ptr1,ptr2, maxdiff)
+        
+    end function proj_diff
+
 end program projection
 
-    subroutine real_space_gaussian(ncplx_g,n,l,ider,nterm_max,coeff,expo,rxyz,lr,gaussian)
-      use gaussians
-      use futile
-      use locregs
-      use box
-      use f_functions
-      implicit none
-      integer, intent(in) :: ncplx_g !< 1 or 2 if the gaussian factor is real or complex respectively
-      integer, intent(in) :: n !<principal quantum number
-      integer, intent(in) :: l !<angular momentum of the shell
-      integer, intent(in) :: ider !<direction in which to perform the derivative (0 if any)
-      integer, intent(in) :: nterm_max !if GTH nterm_max=4 (this value should go in a module)
-      real(f_double), dimension(ncplx_g), intent(in) :: coeff !<prefactor of the gaussian
-      real(f_double), dimension(ncplx_g), intent(in) :: expo
-      real(f_double), dimension(3), intent(in) :: rxyz!,oxyz
-      type(locreg_descriptors), intent(in) :: lr
-      real(f_double), dimension(lr%mesh%ndim), intent(out) :: gaussian
-      ! Local variables
-      integer, dimension(2*l-1) :: nterms
-      integer, dimension(nterm_max,3,2*l-1) :: lxyz
-      real(f_double), dimension(ncplx_g) :: sigma_and_expo
-      real(f_double), dimension(ncplx_g,nterm_max,2*l-1) :: factors
-      !integer :: m,i
-      type(box_iterator) :: bit
-      !type(f_function), dimension(3) :: funcs
-      type(gaussian_real_space) :: g
-      !real(f_double), dimension(3) :: noxyz
+!     subroutine real_space_gaussian(ncplx_g,n,l,ider,nterm_max,coeff,expo,rxyz,lr,gaussian)
+!       use gaussians
+!       use futile
+!       use locregs
+!       use box
+!       use f_functions
+!       implicit none
+!       integer, intent(in) :: ncplx_g !< 1 or 2 if the gaussian factor is real or complex respectively
+!       integer, intent(in) :: n !<principal quantum number
+!       integer, intent(in) :: l !<angular momentum of the shell
+!       integer, intent(in) :: ider !<direction in which to perform the derivative (0 if any)
+!       integer, intent(in) :: nterm_max !if GTH nterm_max=4 (this value should go in a module)
+!       real(f_double), dimension(ncplx_g), intent(in) :: coeff !<prefactor of the gaussian
+!       real(f_double), dimension(ncplx_g), intent(in) :: expo
+!       real(f_double), dimension(3), intent(in) :: rxyz!,oxyz
+!       type(locreg_descriptors), intent(in) :: lr
+!       real(f_double), dimension(lr%mesh%ndim), intent(out) :: gaussian
+!       ! Local variables
+!       integer, dimension(2*l-1) :: nterms
+!       integer, dimension(nterm_max,3,2*l-1) :: lxyz
+!       real(f_double), dimension(ncplx_g) :: sigma_and_expo
+!       real(f_double), dimension(ncplx_g,nterm_max,2*l-1) :: factors
+!       !integer :: m,i
+!       type(box_iterator) :: bit
+!       !type(f_function), dimension(3) :: funcs
+!       type(gaussian_real_space) :: g
+!       !real(f_double), dimension(3) :: noxyz
 
-      call get_projector_coeffs(ncplx_g,l,n,ider,nterm_max,coeff,expo,&
-           nterms,lxyz,sigma_and_expo,factors)
+!       call get_projector_coeffs(ncplx_g,l,n,ider,nterm_max,coeff,expo,&
+!            nterms,lxyz,sigma_and_expo,factors)
 
-      !call gaussian_real_space_set(g,sqrt(onehalf/expo(1)),1,factors,lxyz)
-      call gaussian_real_space_set(g,sigma_and_expo(1),1,factors,lxyz(1,:,1),[0],16)
-      call f_zero(gaussian)
-      bit=box_iter(lr%mesh)
-      call three_dimensional_density(bit,g,sqrt(lr%mesh%volume_element),rxyz,gaussian)
+!       !call gaussian_real_space_set(g,sqrt(onehalf/expo(1)),1,factors,lxyz)
+!       call gaussian_real_space_set(g,sigma_and_expo(1),1,factors,lxyz(1,:,1),[0],16)
+!       call f_zero(gaussian)
+!       bit=box_iter(lr%mesh)
+!       call three_dimensional_density(bit,g,sqrt(lr%mesh%volume_element),rxyz,gaussian)
 
-!!$      !for the moment only with s projectors (l=0,n=1)
-!!$      noxyz=rxyz-oxyz
-!!$
-!!$      bit=box_iter(lr%mesh,origin=noxyz) !use here the real space mesh of the projector locreg
-!!$
-!!$
-!!$
-!!$      do m=1,2*l-1
-!!$         do i=1,3
-!!$            funcs(i)=f_function_new(f_gaussian,exponent=expo(1))
-!!$         end do
-!!$
-!!$         !here we do not consider the lxyz terms yet
-!!$         !take the reference functions
-!!$         !print *,size(gaussian),'real',lr%mesh%ndims,&
-!!$         !     lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3],&
-!!$         !     lr%mesh_coarse%hgrids*[lr%ns1,lr%ns2,lr%ns3],rxyz,noxyz
-!!$         call separable_3d_function(bit,funcs,factors(1,1,m)*sqrt(lr%mesh%volume_element),gaussian)
-!!$      end do !not correctly written, it should be used to define the functions
-    end subroutine real_space_gaussian
+! !!$      !for the moment only with s projectors (l=0,n=1)
+! !!$      noxyz=rxyz-oxyz
+! !!$
+! !!$      bit=box_iter(lr%mesh,origin=noxyz) !use here the real space mesh of the projector locreg
+! !!$
+! !!$
+! !!$
+! !!$      do m=1,2*l-1
+! !!$         do i=1,3
+! !!$            funcs(i)=f_function_new(f_gaussian,exponent=expo(1))
+! !!$         end do
+! !!$
+! !!$         !here we do not consider the lxyz terms yet
+! !!$         !take the reference functions
+! !!$         !print *,size(gaussian),'real',lr%mesh%ndims,&
+! !!$         !     lr%mesh%hgrids*[lr%nsi1,lr%nsi2,lr%nsi3],&
+! !!$         !     lr%mesh_coarse%hgrids*[lr%ns1,lr%ns2,lr%ns3],rxyz,noxyz
+! !!$         call separable_3d_function(bit,funcs,factors(1,1,m)*sqrt(lr%mesh%volume_element),gaussian)
+! !!$      end do !not correctly written, it should be used to define the functions
+!     end subroutine real_space_gaussian
 
 subroutine print_vect(n01,n02,n03,uni,dir,psi)
   use futile

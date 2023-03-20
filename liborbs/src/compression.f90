@@ -664,19 +664,37 @@ contains
     integer, intent(in) :: ncplx_p !< number of complex components of the projector
     integer, intent(in) :: n_p !< number of elements of the projector
     integer, intent(in) :: ncplx_w !< number of complex components of the wavefunction
-    integer, intent(in) :: n_w !< number of complex components of the wavefunction
+    integer, intent(in) :: n_w !< number of elements of the wavefunction
     !> array of the scalar product between the projectors and the wavefunctions
     real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(in) :: scpr
-    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(inout) :: a !<cproj, conjugated in output
+    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(out) :: a !<cproj, conjugated in output
     real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(in) :: b !<cproj arrays
     real(wp), intent(out) :: eproj
-
+  
     !then create the coefficients for the evaluation of the projector energy
     !pdpsi= < psi | p_i> = conj(< p_i | psi >)
     call full_coefficients('N',ncplx_p,n_p,'C',ncplx_w,n_w,scpr,'C',a)
 
     !the energy can be calculated here
-    eproj=dot(max(ncplx_p,ncplx_w)*n_w*n_p,a(1,1,1),1,b(1,1,1),1)
+      ! eproj=dot(max(ncplx_p,ncplx_w)*n_w*n_p,a(1,1,1),1,b(1,1,1),1)
+    eproj=my_dot(max(ncplx_p,ncplx_w)*n_w*n_p,a,b)
+  
+    contains
+
+    pure function my_dot(n,x,y) result(tt)
+       implicit none
+       integer , intent(in) :: n
+       real(wp) :: tt
+       real(wp), dimension(n), intent(in) :: x,y
+       !local variables
+       integer :: i
+
+       tt=0.d0
+       do i=1,n
+          tt=tt+x(i)*y(i)
+       end do
+     end function
+
   end subroutine cproj_dot
 
   !> update of the psi
