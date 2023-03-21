@@ -369,12 +369,14 @@ class System(MutableMapping):
     def to_file(self, filename, **kwargs):
         """Dump the System instance into a file.
 
-        Write the system information in the file system, according to the file extension
+        Write the system information in the file system, according to the
+        file extension
 
         Args:
             filename (str): path of the filename to write into. Automatically
                 determine the format according to the file extension
-            **kwargs: further kwyword arguments to be passed to the writing routine
+            **kwargs: further kwyword arguments to be passed to the writing
+                routine
         """
         from BigDFT import IO
 

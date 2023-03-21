@@ -31,21 +31,21 @@ module psp_projectors_base
 
   !> Description of the atomic functions
   type, public :: atomic_projectors
-     integer :: iat !< Index of the atom this structure refers to.
-     real(gp), dimension(3) :: rxyz !< Position of the center.
-     real(gp), dimension(:), pointer :: normalized !< The normalisation value.
-     real(gp) :: radius, fine_radius
-     integer :: kind
+     integer :: iat = 0 !< Index of the atom this structure refers to.
+     real(gp), dimension(3) :: rxyz = 0.0_gp !< Position of the center.
+     real(gp), dimension(:), pointer :: normalized => null() !< The normalisation value.
+     real(gp) :: radius = 0.0_gp , fine_radius = 0.0_gp
+     integer :: kind = 0
 
      ! Gaussian specifics
      type(gaussian_basis_new) :: gbasis !< Gaussian description of the projectors.
 
      ! PSPIO specifics
-     type(pspiof_projector_t), dimension(:), pointer :: rfuncs !< Radial projectors.
+     type(pspiof_projector_t), dimension(:), pointer :: rfuncs => null() !< Radial projectors.
 
      ! libPAW specifics
-     type(pawrad_type), pointer :: pawrad !< Radial mesh.
-     type(pawtab_type), pointer :: pawtab !< Radial projector.
+     type(pawrad_type), pointer :: pawrad => null() !< Radial mesh.
+     type(pawtab_type), pointer :: pawtab => null() !< Radial projector.
   end type atomic_projectors
 
   integer, parameter :: SEPARABLE_1D=0

@@ -96,10 +96,11 @@ program projection
   ! Create the gaussians for various (n, l) tuples.
   aproj%iat = 1
   aproj%rxyz = rxyz
-  aproj%normalized = .true.
   aproj%kind = PROJ_DESCRIPTION_GAUSSIAN
   !aproj%gau_cut = UNINITIALIZED(1.0_gp)
   call init_gaussian_basis(nat, [(lend - lstart + 1) * (nend - nstart + 1)], rxyz, aproj%gbasis)
+  aproj%normalized = f_malloc_ptr(aproj%gbasis%nshltot, id='normalized')
+  aproj%normalized = 1.0_f_double
   do n=nstart,nend
      do l=lstart,lend
         call gaussian_basis_add_one(aproj%gbasis, iat, n, l, ncplx_g, coeff, expo)
@@ -231,7 +232,7 @@ program projection
   call f_free(projMP)
   call f_free(projRS)
   call f_free(proj)
-
+  call f_free_ptr(aproj%normalized)
   call gaussian_basis_free(aproj%gbasis)
 
   call finalize_real_space_conversion()
