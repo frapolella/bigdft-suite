@@ -945,7 +945,7 @@ subroutine compress_rho(rho_p,ndimgrid,nspin,rhodsc,sprho_comp,dprho_comp)
    integer :: irho,jrho,iseg,ispin
 
    do ispin=1,nspin
-      !$omp parallel default(shared) private(irho,jrho)
+      !$omp parallel default(shared) private(iseg,irho,jrho)
       !$omp do
       do iseg=1,rhodsc%n_csegs
          jrho=rhodsc%cseg_b(iseg)

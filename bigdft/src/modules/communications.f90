@@ -1881,7 +1881,6 @@ module communications
       else
          call transpose_v(iproc,nproc,orbs,array_dim(lzd%glr),comms,psi,workbuf=psi) !here psi should not be used
       end if
-
       !!if (nproc > 1) then
       !!   !control check
       !!   if (.not. present(work) .or. .not. associated(work)) then

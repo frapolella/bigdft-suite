@@ -296,6 +296,7 @@ contains
     use module_precisions
     use module_bigdft_mpi
     use module_bigdft_errors
+    use dynamic_memory
     implicit none
     type(denspot_distribution), intent(in) :: dpbox
     real(dp), dimension(dpbox%mesh%ndim), intent(out) :: full
@@ -306,12 +307,13 @@ contains
     integer :: ierr, igather
     type(mpi_environment) :: env
 
+    call f_routine(id='dpbox_gather')
+
     env = bigdft_mpi
     if (present(mpi_env)) env = mpi_env
 
     igather = GATHER_POTENTIAL
     if (present(densorpot)) igather = densorpot
-
     call MPI_ALLGATHERV(partial, dpbox%ngatherarr(env%iproc,1), &
          mpidtypw, full, dpbox%ngatherarr(0,1), &
          dpbox%ngatherarr(0,igather), mpidtypw, env%mpi_comm, ierr)
@@ -319,6 +321,9 @@ contains
        call f_err_throw("cannot gather array: " // yaml_toa(ierr), &
             err_name = "BIGDFT_RUNTIME_ERROR")
     end if
+
+    call f_release_routine()   
+
   end subroutine dpbox_gather
 
   subroutine dpbox_gather_all(dpbox, full, partial, densorpot, mpi_env)

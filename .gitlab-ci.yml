@@ -208,6 +208,15 @@ bigdft-extended-functionalities:
     - CHECK_MODE=custom make check checkonly_that="occupancy H2O-CP2K SIC H H2-spin"
   retry: 1
 
+bigdft-implicit-solvent:
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: DFT
+  script:
+    - cd cubic
+    - CHECK_MODE=custom make check checkonly_that="Cavity"
+  retry: 1
+
 bigdft-linear-multipoles:
   stage: check
   needs: [Basic]

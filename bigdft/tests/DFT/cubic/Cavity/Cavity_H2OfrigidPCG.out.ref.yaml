@@ -602,7 +602,7 @@
      MPI tasks                         :  1
      Summing up ionic density          :  Yes
      Integral of the density in the nonvacuum region:  0.1628252169315616
-     Embedded PSolver - Preconditioned Conjugate Gradient Method:
+     Embedded PSolver Preconditioned Conjugate Gradient Method:
      - Iteration quality: {iter:  1, res:  4.38510091099812965E-03}
      - Iteration quality: {iter:  2, res:  6.26814761210374091E-04}
      - Iteration quality: {iter:  3, res:  2.18710204746045203E-04}
@@ -628,7 +628,7 @@
  Poisson Solver: {BC: Free, Box:  [  147,  147,  161 ], MPI tasks:  1, 
        Summing up ionic density:  Yes, 
  Integral of the density in the nonvacuum region:  0.171469546156866, 
- Embedded PSolver - Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  6.87749394957669954E-03}, 
 Iteration quality: {iter:  2, res:  1.08580439818158504E-03}, 
 Iteration quality: {iter:  3, res:  6.67019212865371195E-04}, 
@@ -648,7 +648,7 @@ Iteration quality: {iter:  5, res:  8.34713629507803526E-05}],
  Poisson Solver: {BC: Free, Box:  [  147,  147,  161 ], MPI tasks:  1, 
        Summing up ionic density:  Yes, 
  Integral of the density in the nonvacuum region:  0.2642071878067543, 
- Embedded PSolver - Preconditioned Conjugate Gradient Method: [
+ Embedded PSolver Preconditioned Conjugate Gradient Method: [
 Iteration quality: {iter:  1, res:  2.53262731349564998E-03}, 
 Iteration quality: {iter:  2, res:  1.03821217599311803E-03}, 
 Iteration quality: {iter:  3, res:  1.71787362843632839E-04}, 
@@ -675,7 +675,7 @@ Iteration quality: {iter:  5, res:  3.99145578042558739E-05}],
    MPI tasks                           :  1
    Summing up ionic density            :  Yes
    Integral of the density in the nonvacuum region:  0.2642071878067544
-   Embedded PSolver - Preconditioned Conjugate Gradient Method:
+   Embedded PSolver Preconditioned Conjugate Gradient Method:
    - Iteration quality: {iter:  1, res:  1.29206772189599273E-04}
    - Iteration quality: {iter:  2, res:  1.75678524647114606E-05}
    - Iteration quality: {iter:  3, res:  8.46331339142293531E-06}

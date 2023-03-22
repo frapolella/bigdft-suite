@@ -65,6 +65,7 @@ module communications_init
 
       ! Split up the z dimension in disjoint pieces.
       ! note that this is not necessarily the split-up of the poisson solver
+      ! LG: I find this writing rather difficult to understand, especially in extreme cases (nproc > ndims(3)/2 => ii=1 => jjproc < ndims(3)-nproc etc..)
       tt = real(lzd%glr%mesh_coarse%ndims(3),kind=8)/real(nproc,kind=8)
       ii = floor(tt)
       n3p = ii
@@ -84,7 +85,7 @@ module communications_init
       !j3end=-1000000000
       do iorb=1,orbs%norbp
           iiorb = orbs%isorb+iorb
-          !if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals
+          !if (orbs%spinsgn(iiorb)<0.d0) cycle !consider only up orbitals (LG: why commented?)
           ilr = orbs%inwhichlocreg(iiorb)
           i3start = min(i3start,lzd%llr(ilr)%nboxc(1,3))
           i3end = max(i3end,lzd%llr(ilr)%nboxc(2,3))
