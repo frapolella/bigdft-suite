@@ -14,7 +14,7 @@ module f_arrays
   
   private
 
-  !> scalar type, to hnalde real or complex
+  !> scalar type, to handle real or complex
   type, public :: f_scalar
      real(f_double) :: r = 0._f_double, i = 0._f_double
   end type f_scalar

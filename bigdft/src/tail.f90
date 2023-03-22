@@ -238,8 +238,9 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         !calculate gradient
         call daub_to_isf_locham(1, lr, w, psib, psir)
         call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
-             lr%mesh_coarse%ndims(3)-1,1,1,1,nbuf,1,1,psir,pot,epot,&
-          lr%bounds%ibyyzz_r) !optional
+             lr%mesh_coarse%ndims(3)-1,1,1,1,nbuf,1,1,psir,pot(1,1,1,ispin),epot,&
+             lr%bounds%ibyyzz_r) !optional
+        call f_zero(hpsib)
         call isf_to_daub_kinetic(lr, 0._gp, 0._gp, 0._gp, 1, w, psir, hpsib, ekin)
         !write(*,'(a,3i3,2f12.8)') 'applylocpotkinone finished',iproc,iorb,ipt,epot,ekin
 

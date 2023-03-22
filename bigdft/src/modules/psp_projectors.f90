@@ -438,7 +438,7 @@ contains
     end if
   end subroutine DFT_PSP_projectors_iter_scpr
 
-  function DFT_PSP_projectors_iter_dot(psp_it, psi_it, scpr, hcproj_in) result(eproj)
+  function DFT_PSP_projectors_iter_dot(psp_it, psi_it, scpr, hcproj_in, work_thread) result(eproj)
     use module_atoms
     use module_types
     use orbitalbasis
@@ -450,9 +450,16 @@ contains
     real(wp) :: eproj
     real(wp), dimension(psi_it%ncplx, psi_it%n_ket, psp_it%ncplx, psp_it%mproj), intent(in) :: scpr
     real(wp), dimension(max(psi_it%ncplx, psp_it%ncplx), psi_it%n_ket, psp_it%mproj), intent(in) :: hcproj_in
+    !> cproj, conjugated in output. Useful for multi-threaded execution
+    real(wp), dimension(max(psi_it%ncplx, psp_it%ncplx), psi_it%n_ket, psp_it%mproj), intent(out), optional :: work_thread 
 
-    call cproj_dot(psp_it%ncplx, psp_it%mproj, psi_it%ncplx, psi_it%n_ket, &
-         & scpr, psp_it%parent%cproj, hcproj_in, eproj)
+    if (present(work_thread)) then
+      call cproj_dot(psp_it%ncplx, psp_it%mproj, psi_it%ncplx, psi_it%n_ket, &
+            & scpr, work_thread, hcproj_in, eproj)
+    else
+       call cproj_dot(psp_it%ncplx, psp_it%mproj, psi_it%ncplx, psi_it%n_ket, &
+            & scpr, psp_it%parent%cproj, hcproj_in, eproj)
+    end if
   end function DFT_PSP_projectors_iter_dot
 
   subroutine DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsi, paw)

@@ -86,7 +86,7 @@ subroutine comb_grow_all_hybrid(n1,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3,nw1,nw2&
   real(wp), dimension(7,nfl1:nfu1,nfl2:nfu2,nfl3:nfu3), intent(in) :: xf
   real(wp), dimension(nw1), intent(inout) :: w1 !work
   real(wp), dimension(nw2), intent(inout) :: w2 ! work
-  real(wp), dimension(0:2*n1+1,0:2*n2+1,0:2*n3+1), intent(out) :: y
+  real(wp), dimension(0:2*n1+1,0:2*n2+1,0:2*n3+1), intent(inout) :: y
 
   call comb_grow_c_simple(n1,n2,n3,w1,w2,xc,y)
 
@@ -103,7 +103,7 @@ subroutine comb_grow_c_simple(n1,n2,n3,w1,w2,x,y)
   real(wp),intent(in)::x(0:n1,0:n2,0:n3)   
   real(wp),dimension((2*n1+2)*(n2+1)*(n3+1)), intent(inout) :: w1 !work
   real(wp),dimension((n3+1)*(2*n1+2)*(2*n2+2)), intent(inout) :: w2 ! work
-  real(wp),dimension((2*n1+2)*(2*n2+2)*(2*n3+2)), intent(out) :: y
+  real(wp),dimension((2*n1+2)*(2*n2+2)*(2*n3+2)), intent(inout) :: y
 
   integer::nt
 

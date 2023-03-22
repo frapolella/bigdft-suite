@@ -64,6 +64,7 @@ module communications_init
       collcom%imethod_overlap = imethod_overlap
 
       ! Split up the z dimension in disjoint pieces.
+      ! note that this is not necessarily the split-up of the poisson solver
       tt = real(lzd%glr%mesh_coarse%ndims(3),kind=8)/real(nproc,kind=8)
       ii = floor(tt)
       n3p = ii
@@ -117,7 +118,7 @@ module communications_init
       weightppp_c=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
            0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
       weightppp_f=f_malloc0((/0.to.lzd%glr%mesh_coarse%ndims(1)-1,&
-           0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_c')
+           0.to.lzd%glr%mesh_coarse%ndims(2)-1,1.to.max(1,n3p)/),id='weightppp_f')
 
       call get_weights(iproc, nproc, orbs, lzd, i3s, n3p, i3start, i3end, j3start, j3end, &
            weightloc_c, weightloc_f, window_c, window_f, weightppp_c, weightppp_f, &
@@ -281,7 +282,7 @@ module communications_init
            0:lzd%glr%mesh_coarse%ndims(2)-1,j3start:j3end),intent(inout) :: weightloc_c, weightloc_f
       type(fmpi_win) ,intent(inout) :: window_c, window_f
       real(kind=8),dimension(0:lzd%glr%mesh_coarse%ndims(1)-1,&
-           0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),intent(out) :: weightppp_c, weightppp_f
+           0:lzd%glr%mesh_coarse%ndims(2)-1,1:max(1,n3p)),intent(inout) :: weightppp_c, weightppp_f
       real(kind=8),intent(out) :: weight_c_tot_check, weight_f_tot_check
 
       ! Local variables
@@ -298,15 +299,6 @@ module communications_init
 
       call f_routine(id='get_weights')
 
-!      orbs_it=>orbital_iterator(orbs)
-!      do while(associated(orbs_it))
-!        iorb=get_absolute_orbital(orbs_it)
-!        ilr=get_orbital_locreg(orbs_it)
-!
-!        [....]
-!
-!        orbs_it=>orbital_next(orbs_it)
-!      end do
 
       !@NEW ##################################
       isize_c = 0
@@ -4198,16 +4190,17 @@ module communications_init
 
       call f_routine(id='communicate_weights')
 
+     !Check whether there is an overlap
+     ! Start and end on task iproc, possibly out of box
+     ! The min is for cases where a task has more than the entire box
+     is=modulo(i3startend(1,iproc)-1,n3+1)+1
+     if (i3startend(2,iproc)-i3startend(1,iproc)>n3) then
+         ie=modulo(min(is-1,i3startend(2,iproc))-1,n3+1)+1
+     else
+         ie=modulo(i3startend(2,iproc)-1,n3+1)+1
+     end if
+
       do jproc=0,nproc-1
-          !Check whether there is an overlap
-          ! Start and end on task iproc, possibly out of box
-          ! The min is for cases where a task has more than the entire box
-          is=modulo(i3startend(1,iproc)-1,n3+1)+1
-          if (i3startend(2,iproc)-i3startend(1,iproc)>n3) then
-              ie=modulo(min(is-1,i3startend(2,iproc))-1,n3+1)+1
-          else
-              ie=modulo(i3startend(2,iproc)-1,n3+1)+1
-          end if
           js=i3startend(3,jproc)
           je=i3startend(4,jproc)
           if (je>=js) then
@@ -4219,6 +4212,7 @@ module communications_init
                   !else
                   !    ii=ks(k)
                   !end if
+                  if (nlen(k) <= 0) cycle !skip the call if nothing to do.
                   ii=modulo(ks(k)-i3start-1,(n3+1))+1
                   if (nproc>1) then
                      call fmpi_accumulate(origin=weightloc(0,0,ii), &

@@ -623,7 +623,8 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
         endif
      end do
 
-     !initalize to zero the work arrays, probably not needed
+     !initalize to zero the work arrays, absolutely needed
+     !because decompress_forstandard() is not puting to zero
      call f_zero(w%x_f1)
      call f_zero(w%x_f2)
      call f_zero(w%x_f3)
@@ -654,6 +655,17 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
                 w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
                 nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
         end do
+
+        !initalize to zero the work arrays, absolutely needed
+        !because decompress_forstandard() is not puting to zero
+        call f_zero(w%x_c)
+        call f_zero(w%x_f)
+        call f_zero(w%x_f1)
+        call f_zero(w%x_f2)
+        call f_zero(w%x_f3)
+        call f_zero(w%ypsig_c)
+        call f_zero(w%y_f)
+
      else
         ! Array sizes for the real-to-complex FFT: note that n1(there)=n1(here)+1
         ! and the same for lr%d%n2,n3.

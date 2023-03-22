@@ -3466,6 +3466,7 @@ subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs
   !for the inputPsi == WF_FORMAT_NONE case, check
   !if the wavefunctions are all present
   !otherwise switch to normal input guess
+  ok=.true.
   if (inputpsi == 'INPUT_PSI_DISK_WVL') then
      ok = io_files_exists(trim(dir_output), "wavefunction", orbs, input_wf_format)
   else if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
