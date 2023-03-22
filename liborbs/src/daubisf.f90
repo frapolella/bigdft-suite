@@ -43,6 +43,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
         ! hybrid case
         call wfd_decompress(lr%wfd, lr%nboxc, lr%nboxf, w%x_c, w%x_f, psi)
 
+        call f_zero(psir)
         call comb_grow_all_hybrid(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),&
              w%nw1,w%nw2,w%w1,w%w2,w%x_c,w%x_f,psir,lr%bounds%gb)
@@ -219,6 +220,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
 
      if (lr%hybrid_on) then
 
+        call f_zero(psir)
         do idx=1,nspinor
            call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, w%x_c(1,idx), w%x_f(1,idx), &
                 psi(1,idx), scal, w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
