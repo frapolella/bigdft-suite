@@ -2074,7 +2074,7 @@ module multipole
             end if
             call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,phi2r)
             call f_zero(Qlm_work)
-            oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0))
+            oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0)
 !--- Start new iterator loop ---------------------------------------------------------------------------------------
             bit=box_iter(psi_it%lr%mesh,origin=oxyz_box)
 !!$            !$omp parallel default(none) &
