@@ -328,7 +328,7 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
            call allocate_work_arrays(Lzd%Llr(ilr), ncplx, w_precond)
         end if
         call precondition_ket(ncong, confdatarr(iorb), ncplx, &
-             (/ kx,ky,kz /), Lzd%Llr(ilr), &
+             orbs%kpts(1,orbs%iokpt(iorb)), Lzd%Llr(ilr), &
              orbs%eval(orbs%isorb+iorb), eval_zero, hpsi(1+ist), scpr, &
              w_precond, w_convol)
         if(confdatarr(iorb)%prefac <= 0.0_gp .and. confdatarr(iorb)%potorder <= 0)then

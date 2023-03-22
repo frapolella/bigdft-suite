@@ -1876,7 +1876,7 @@ module multipole
       type(ket) :: psi_it
       type(workarr_sumrho) :: w
       real(wp) :: norm, rmax, tt, x, y, z
-      real(wp), dimension(3) :: lrcntr,rc,rxyz
+      real(wp), dimension(3) :: lrcntr,rc,rxyz, oxyz_box
       real(wp),dimension(:),allocatable :: phi2r, sphi2r
       real(wp), dimension(:), pointer :: sphi_ptr
       logical, dimension(3) :: peri
@@ -1926,7 +1926,8 @@ module multipole
             call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,phi2r)
 
 !--- Start new loop -------------------------------------------------------------------------------------
-            bit=box_iter(psi_it%lr%mesh,origin=-(ioffset_isf+1)*(hgrids*0.5d0))
+            oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0)
+            bit=box_iter(psi_it%lr%mesh,origin=oxyz_box)
             !$omp parallel default(none) &
             !$omp shared(psi_it, lrcntr, sphere, rmax, sphi2r, phi2r, l, m,nthread)&
             !$omp private(tt,rc,rxyz,ithread) &
@@ -2027,7 +2028,7 @@ module multipole
       type(ket) :: psi_it
       type(workarr_sumrho) :: w
       real(wp) :: norm, rmax, tt, x, y, z
-      real(wp), dimension(3) :: lrcntr,rc,rxyz
+      real(wp), dimension(3) :: lrcntr,rc,rxyz, oxyz_box
       real(wp),dimension(:),allocatable :: phi2r
       real(wp), dimension(:), pointer :: sphi_ptr
       real(wp),dimension(-lmax:lmax,0:lmax) :: Qlm_work
@@ -2073,8 +2074,9 @@ module multipole
             end if
             call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,phi2r)
             call f_zero(Qlm_work)
+            oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0))
 !--- Start new iterator loop ---------------------------------------------------------------------------------------
-            bit=box_iter(psi_it%lr%mesh,origin=-(ioffset_isf+1)*(hgrids*0.5d0))
+            bit=box_iter(psi_it%lr%mesh,origin=oxyz_box)
 !!$            !$omp parallel default(none) &
 !!$            !$omp shared(psi_it, lrcntr, sphere, rmax, Qlm_work, phi2r, lmax) &
 !!$            !$omp private(l, m,rc,rxyz)
