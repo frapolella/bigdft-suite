@@ -109,7 +109,7 @@
    Integral of the density in the nonvacuum region:  226.1329803277676
    Poisson Boltzmann solver:
    - 
-       Embedded PSolver, Preconditioned Conjugate Gradient Method:
+       Embedded PSolver Preconditioned Conjugate Gradient Method:
        - Iteration quality: {iter:  1, res:  2.19191875686533741E+01}
           #WARNING: Input guess not used due to residual norm >1.0E-002
        - Iteration quality: {iter:  1, res:  3.88944738629178985E+01}
@@ -125,7 +125,7 @@
        - Iteration quality: {iter:  11, res:  2.15281078238107207E-07}
        Iteration quality: {iter:  1, res:  5.40478821570101933E-04}
    - 
-       Embedded PSolver, Preconditioned Conjugate Gradient Method:
+       Embedded PSolver Preconditioned Conjugate Gradient Method:
        - Iteration quality: {iter:  1, res:  6.55845909774664952E-04}
        - Iteration quality: {iter:  2, res:  3.82370999085116002E-04}
        - Iteration quality: {iter:  3, res:  1.96288760233036090E-03}
@@ -134,14 +134,14 @@
        - Iteration quality: {iter:  6, res:  2.73793424271269182E-07}
        Iteration quality: {iter:  2, res:  2.04504967243653165E-05}
    - 
-       Embedded PSolver, Preconditioned Conjugate Gradient Method:
+       Embedded PSolver Preconditioned Conjugate Gradient Method:
        - Iteration quality: {iter:  1, res:  5.80586552846568574E-05}
        - Iteration quality: {iter:  2, res:  3.21396992678814986E-05}
        - Iteration quality: {iter:  3, res:  3.64332155144835327E-05}
        - Iteration quality: {iter:  4, res:  8.88998350330527956E-07}
        Iteration quality: {iter:  3, res:  1.31073580220906855E-06}
    - 
-       Embedded PSolver, Preconditioned Conjugate Gradient Method:
+       Embedded PSolver Preconditioned Conjugate Gradient Method:
        - Iteration quality: {iter:  1, res:  2.73544039819199686E-06}
        - Iteration quality: {iter:  2, res:  1.52840097064450861E-06}
        - Iteration quality: {iter:  3, res:  1.69397618664710396E-06}
@@ -264,9 +264,9 @@
          MPI task 1          :  98%
        Complete LB per task  : 1/3 LB_density + 2/3 LB_kernel
  rpoints                     :  327600.0
- Embedded PSolver, modified Poisson-Boltzmann solver:
+ Embedded PSolver modified Poisson-Boltzmann solver:
  - 
-     Embedded PSolver, Preconditioned Conjugate Gradient Method:
+     Embedded PSolver Preconditioned Conjugate Gradient Method:
      - Iteration quality: { #_________________________________________________ Iteration  1
  iter:  1, normr:  5.6017E+01, alpha:  4.6227E-01, beta:  2.0487E+08}
        Inf. Norm difference with reference:
@@ -373,7 +373,7 @@
        Some values: [ 2.560914975902051E-04,  1.881706375339576E-04, 
                       1.956206121676018E-04]
  - 
-     Embedded PSolver, Preconditioned Conjugate Gradient Method:
+     Embedded PSolver Preconditioned Conjugate Gradient Method:
      - Iteration quality: { #_________________________________________________ Iteration  1
  iter:  1, normr:  8.2845E-03, alpha:  6.5440E+00, beta: -3.2810E-02}
        Inf. Norm difference with reference:
@@ -438,7 +438,7 @@
        Some values: [ 1.857406340377565E-05,  4.098470760283135E-05, 
                       4.059957531765690E-05]
  - 
-     Embedded PSolver, Preconditioned Conjugate Gradient Method:
+     Embedded PSolver Preconditioned Conjugate Gradient Method:
      - Iteration quality: { #_________________________________________________ Iteration  1
  iter:  1, normr:  1.1985E-04, alpha: -9.2604E-01, beta: -2.0726E-04}
        Inf. Norm difference with reference:
@@ -489,7 +489,7 @@
        Some values: [-2.002497159026007E-05,  2.148349079078571E-06, 
                       1.782886517531779E-06]
  - 
-     Embedded PSolver, Preconditioned Conjugate Gradient Method:
+     Embedded PSolver Preconditioned Conjugate Gradient Method:
      - Iteration quality: { #_________________________________________________ Iteration  1
  iter:  1, normr:  6.7932E-06, alpha: -1.1284E+00, beta: -4.8039E-07}
        Inf. Norm difference with reference:

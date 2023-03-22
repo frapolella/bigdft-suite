@@ -2698,6 +2698,7 @@ QMMM:
   EKS: 1.2e-11
 
 Cavity_H2OfsccsPCG:
+ Dispersion energy: &EDispSCCS 2.894e-5 
  Atomic Forces (Ha/Bohr): 9.4e-7
  Iteration quality: 6.8e-7
  Energies: 4.01e-9
@@ -2710,12 +2711,13 @@ Cavity_H2OfsccsPCG:
  Enl: 1.49e-7
  EvXC: 3.05e-7
  Integral of the density in the nonvacuum region: 7.84e-7
+ Non-electrostatic energy: *EDispSCCS
  P vector: 1.01e-7
  Total electronic charge: 1.46e-9
  alpha: 0.397
  beta: 0.0002
- EKS: 2.44e-7
- Energy (Hartree): *energy
+ EKS: *EDispSCCS #2.44e-7
+ Energy (Hartree): *EDispSCCS #*energy
  Force Norm (Hartree/Bohr): 4.68e-6
  H: 9.94e-7
  O: 2.01e-7
@@ -2748,6 +2750,7 @@ Cavity_H2OfrigidPI:
   fnrm2: 2.19e-7
   maxval: 5.91e-7
   x: 5.0e-7
+  z: 1.001e-10
   Keys to ignore:
    - Electronic charge changed by rho compression
 
