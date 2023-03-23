@@ -178,7 +178,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
   real(wp), dimension(lr%mesh%ndim,nspinor), intent(out) :: psir
   !local variables
   integer :: idx,i_f,iseg_f
-  real(wp), dimension(0:7), parameter :: scal = (/ 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp /)
+  real(wp), dimension(0:7), parameter :: scal = 1._wp
 
   !starting point for the fine degrees, to avoid boundary problems
   i_f=min(1,lr%wfd%nvctr_f)

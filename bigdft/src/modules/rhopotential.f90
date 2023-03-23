@@ -227,7 +227,7 @@ module rhopotential
              ispotential=1
              do ispin = 1, orbs%nspin
                 subpot => f_subptr(pot1, from = ispot, size = int(dpbox%mesh%ndim))
-                call dpbox_gather(dpbox, subpot, potential(ispotential))
+                call dpbox_gather(dpbox, subpot, potential(ispotential),mpi_env=dpbox%mpi_env)
                 ispot = ispot + dpbox%mesh%ndim
                 ispotential = ispotential + dpbox%ndimpot
              end do
@@ -236,7 +236,7 @@ module rhopotential
                 ispot = ispot + dpbox%i3rho_add - 1
                 do ispin = 1, orbs%nspin
                    subpot => f_subptr(pot1, from = ispot, size = int(dpbox%mesh%ndim))
-                   call dpbox_gather(dpbox, subpot, potential(ispotential))
+                   call dpbox_gather(dpbox, subpot, potential(ispotential),mpi_env=dpbox%mpi_env)
                    ispot = ispot + dpbox%mesh%ndim
                    ispotential = ispotential + dpbox%ndimpot
                 end do

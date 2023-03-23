@@ -631,7 +631,7 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
     case('PCG')
         if (wrtmsg) then
             call yaml_newline()
-            call yaml_sequence_open('Embedded PSolver, Preconditioned Conjugate Gradient Method')
+            call yaml_sequence_open('Embedded PSolver Preconditioned Conjugate Gradient Method')
         end if
 
         normb=dot(n1*n23,w%PCG%res(1,1),1,w%PCG%res(1,1),1)

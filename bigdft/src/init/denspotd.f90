@@ -183,6 +183,7 @@ subroutine allocateRhoPot(nspin,atoms,rxyz,denspot)
   use module_interfaces, only: calculate_rhocore
   use module_bigdft_arrays
   use f_enums
+  use f_precisions, only: f_long
   implicit none
   integer, intent(in) :: nspin
   type(atoms_data), intent(in) :: atoms
@@ -217,7 +218,7 @@ subroutine allocateRhoPot(nspin,atoms,rxyz,denspot)
   end if
 
   if (denspot%dpbox%n3d >0) then
-     denspot%rhov = f_malloc_ptr(denspot%dpbox%mesh%ndims(1) * &
+     denspot%rhov = f_malloc_ptr(int(denspot%dpbox%mesh%ndims(1), f_long)* &
           & denspot%dpbox%mesh%ndims(2)*denspot%dpbox%n3d*&
           denspot%dpbox%nrhodim,id='denspot%rhov')
   else
