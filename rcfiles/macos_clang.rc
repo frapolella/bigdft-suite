@@ -21,6 +21,7 @@ def env_configuration():
     env["CFLAGS"] = "-O2 -std=c99 -g -Wno-error=implicit-function-declaration"
     env["CXXFLAGS"] = "-O2 -g -std=c++11"
     env["FCFLAGS"] = "-O2 -g -fopenmp -mtune=native"
+    env["LIBS"] = "-lstdc++"
     env["--with-ext-linalg"] = "-framework Accelerate"
 
     return " ".join([x + '=' + '"' + y + '"' for x, y in env.items()])
