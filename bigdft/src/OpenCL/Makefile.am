@@ -15,7 +15,9 @@ OCL_SOURCES = \
 	dsfft_generator.cpp       fft_generator.h \
 	Benchmark.c \
 	Benchmark_Generator.cpp   Benchmark_Generator.h
+AM_CPPFLAGS = -I@OCL_INCLUDE_PATH@ @LIB_LIBORBS_CFLAGS@
 else
+AM_CPPFLAGS = @LIB_LIBORBS_CFLAGS@
 OCL_SOURCES = fake_wrappers.c
 endif
 libOpenCL_a_SOURCES = $(OCL_SOURCES)
@@ -30,7 +32,6 @@ EXTRA_PROGRAMS = conv_check \
 	stream_check
 
 AM_FCFLAGS = -I$(top_builddir)/includes @MPI_INCLUDE@ @LIBABINIT_INCLUDE@ -I. -I$(srcdir)
-AM_CPPFLAGS = -I@OCL_INCLUDE_PATH@ @LIB_LIBORBS_CFLAGS@
 AM_CFLAGS = -Wall -Wno-deprecated-declarations
 AM_CXXFLAGS = -Wall -Wno-deprecated-declarations
 AM_LDFLAGS = -L$(top_builddir)/src
