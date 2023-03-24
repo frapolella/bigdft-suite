@@ -888,6 +888,7 @@ contains
     logical :: ladv,change_line,reset_line,pretty_print
     logical :: reset_tabbing,comma_postponed,extra_line
     integer :: evt,indent_lgt,msg_lgt,shift_lgt,prefix_lgt
+    integer :: sizeb
     integer :: towrite_lgt
     character(len=1) :: anchor
     character(len=3) :: adv
@@ -936,11 +937,12 @@ contains
     msg_lgt=0
     !a empty message is not written
     !    print *,'thisone'
+    sizeb=len(towrite)
     if (.not. present(istat)) then
        if (len_trim(message) > 0) &
-            call buffer_string(towrite,len(towrite),message,msg_lgt)
+            call buffer_string(towrite,sizeb,message,msg_lgt)
     else
-       call buffer_string(towrite,len(towrite),message,msg_lgt,istat=istat)
+       call buffer_string(towrite,sizeb,message,msg_lgt,istat=istat)
     end if
     !    print *,'not really'
     prefix_lgt=0
@@ -969,7 +971,7 @@ contains
        if (.not.stream%flowrite) then
           call open_indent_level(stream)
        else
-          call buffer_string(towrite,len(towrite),' [',msg_lgt)
+          call buffer_string(towrite,sizeb,' [',msg_lgt)
           !comma has to be written afterwards, if there is a message
           !stream%flowrite=-1
           stream%flowrite=.true.
@@ -999,7 +1001,7 @@ contains
           call open_indent_level(stream)
        else
           !write(stdout,*)'here',prefix,'there',icomma,flowrite,iflowlevel
-          call buffer_string(towrite,len(towrite),' {',msg_lgt)
+          call buffer_string(towrite,sizeb,' {',msg_lgt)
           !stream%flowrite=-1
           stream%flowrite=.true.
           reset_tabbing=.true.
