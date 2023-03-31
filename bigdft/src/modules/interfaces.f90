@@ -214,26 +214,6 @@ module module_interfaces
          END SUBROUTINE LocalHamiltonianApplication
        end interface
 
-
-      interface
-        subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,hpsi,&
-           energs,energs_work)
-        use module_precisions, only: gp,wp
-        use module_types
-        use module_xc
-        implicit none
-        integer, intent(in) :: nproc,npsidim_orbs
-        type(orbitals_data),  intent(in) :: orbs
-        type(local_zone_descriptors), intent(in) :: Lzd
-        type(GPU_pointers), intent(inout) :: GPU
-        type(xc_info), intent(in) :: xc
-        type(energy_terms), intent(inout) :: energs
-        !real(gp), intent(inout) :: ekin_sum,epot_sum,eproj_sum,eSIC_DC,eexctX
-        real(wp), dimension(orbs%npsidim_orbs), intent(inout) :: hpsi
-        type(work_mpiaccumulate),optional,intent(inout) :: energs_work
-        END SUBROUTINE SynchronizeHamiltonianApplication
-      end interface
-
       interface
         subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
            at,nlpsp,eproj_sum)

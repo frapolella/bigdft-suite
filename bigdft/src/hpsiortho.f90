@@ -19,8 +19,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_types
-  use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication, &
-       & XC_potential, communicate_density, sumrho
+  use module_interfaces, only: LocalHamiltonianApplication, XC_potential, communicate_density, sumrho
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_mixing
   use module_bigdft_output
@@ -59,7 +58,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   integer :: nthread_max,ithread,nthread,irhotot_add,irho_add,ispin,correcth,ishift
   real(gp) :: ehart_ps
   !integer :: ii,jj
-  !!$ integer :: omp_get_max_threads,omp_get_thread_num,omp_get_num_threads
+  !$ integer, external :: omp_get_max_threads,omp_get_thread_num,omp_get_num_threads
   real(gp) :: compch_sph
   type(f_reference_counter) :: pot_ref_count
   !!$ real(wp), dimension(:), allocatable :: temp,m_norm,temp2 !to be removed
@@ -85,7 +84,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   ithread=0
   nthread=1
   !control if we have the possibility of using OMP to de-synchronize communication
-  !!$ nthread_max=omp_get_max_threads()
+  !$ nthread_max=omp_get_max_threads()
 
 
   !decide the communication strategy
@@ -454,8 +453,9 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
      !!$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(1)
      call full_local_potential(iproc,nproc,wfn%orbs,wfn%Lzd,&
           denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
-     !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
+     !call fmpi_barrier(comm=bigdft_mpi%mpi_comm) !ensure that in the case of Psolver taskgroups everyone finished
   end if
+  !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
 
   if ((ithread > 0 .or. nthread==1) .and. whilepot .and. .not. GPU%OCLconv) then
      ! Only the remaining threads do computations (if active)
@@ -551,7 +551,7 @@ subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
      energs,SIC,GPU,xc,pkernel,orbsocc,psirocc)
   use module_precisions
   use module_types
-  use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
+  use module_interfaces, only: LocalHamiltonianApplication
   use module_xc
   use module_dpbox
   use public_enums, only: PSPCODE_PAW
@@ -617,8 +617,9 @@ subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
        Lzd,nlpsp,psi,hpsi,energs%eproj,paw)
 
   call SynchronizeHamiltonianApplication(nproc,orbs%npsidim_orbs,orbs,Lzd,GPU,xc,hpsi,&
-       energs)!%ekin,energs%epot,energs%eproj,energs%evsic,energs%eexctX)
+       energs)
 
+  call energies_ensure(energs)
   !to be adjusted
 !!$  if (trim(denspot%pkernel%method) /= 'VAC') then
   !     energs%eh=energs%epot-energs%eh-energs%evxc
@@ -1297,7 +1298,7 @@ end subroutine NonLocalHamiltonianApplication
 !> routine which puts a barrier to ensure that both local and nonlocal hamiltonians have been applied
 !! in the GPU case puts a barrier to end the overlapped Local and nonlocal applications
 subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,&
-     hpsi,energs,energs_work)
+     hpsi,energs)!,energs_work)
    use module_precisions
    use module_types
    use module_xc
@@ -1315,12 +1316,12 @@ subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,
    type(energy_terms), intent(inout) :: energs
    !real(gp), intent(inout) :: ekin_sum,epot_sum,eproj_sum,evsic,eexctX
    real(wp), dimension(npsidim_orbs), intent(inout) :: hpsi
-   type(work_mpiaccumulate),optional,intent(inout) :: energs_work
+   !type(work_mpiaccumulate),optional,intent(inout) :: energs_work
    !local variables
    character(len=*), parameter :: subname='SynchronizeHamiltonianApplication'
-   logical :: exctX
+   !logical :: exctX
    integer :: iorb,ispsi,ilr
-   real(gp), dimension(4) :: wrkallred
+   !real(gp), dimension(4) :: wrkallred
 
    call f_routine(id='SynchronizeHamiltonianApplication')
 
@@ -1336,89 +1337,61 @@ subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,
       call f_free_ptr(GPU%hpsi_ASYNC)
    endif
 
+   call energies_synchronization(energs,xc,nproc,bigdft_mpi%mpi_comm)
 
-
-   exctX = xc_exctXfac(xc) /= 0.0_gp
-
-   !up to this point, the value of the potential energy is
-   !only taking into account the local potential part
-   !whereas it should consider also the value coming from the
-   !exact exchange operator (twice the exact exchange energy)
-   !this operation should be done only here since the exctX energy is already reduced
-   !SM: Divide by nproc due to the reduction later on
-   if (exctX) energs%epot=energs%epot+2.0_gp*energs%eexctX/real(nproc,kind=8)
+   ! exctX = xc_exctXfac(xc) /= 0.0_gp
+   ! !up to this point, the value of the potential energy is
+   ! !only taking into account the local potential part
+   ! !whereas it should consider also the value coming from the
+   ! !exact exchange operator (twice the exact exchange energy)
+   ! !this operation should be done only here since the exctX energy is already reduced
+   ! !SM: Divide by nproc due to the reduction later on
+   ! if (exctX) energs%epot=energs%epot+2.0_gp*energs%eexctX/real(nproc,kind=8)
    !energies reduction
-   if (nproc > 1) then
-      if (present(energs_work)) then
-         energs_work%sendbuf(1) = energs%ekin
-         energs_work%sendbuf(2) = energs%epot
-         energs_work%sendbuf(3) = energs%eproj
-         energs_work%sendbuf(4) = energs%evsic
-         energs_work%receivebuf(:) = 0.d0
-         !LG: why the window is opened with only one element whereas we communicate 4?
-         !! I correct this point as it seems a bug to me
-         !energs_work%window = mpiwindow(1, energs_work%receivebuf(1), bigdft_mpi%mpi_comm)
-         call fmpi_win_create(energs_work%window,energs_work%receivebuf(1),4,comm=bigdft_mpi%mpi_comm)
-         call fmpi_win_fence(energs_work%window,FMPI_WIN_OPEN)
-         call fmpi_accumulate(energs_work%sendbuf(1),target_rank=0,count=4,op=FMPI_SUM,&
-              target_disp=int(0,fmpi_address),win=energs_work%window)
-         !call mpiaccumulate(energs_work%sendbuf(1), 4, 0, &
-         !     int(0,kind=mpi_address_kind), FMPI_SUM, energs_work%window)
-      else
-         wrkallred(1)=energs%ekin
-         wrkallred(2)=energs%epot
-         wrkallred(3)=energs%eproj
-         wrkallred(4)=energs%evsic
+   ! if (nproc > 1) then
+   !    if (present(energs_work)) then
+   !       energs_work%sendbuf(1) = energs%ekin
+   !       energs_work%sendbuf(2) = energs%epot
+   !       energs_work%sendbuf(3) = energs%eproj
+   !       energs_work%sendbuf(4) = energs%evsic
+   !       energs_work%receivebuf(:) = 0.d0
+   !       !LG: why the window is opened with only one element whereas we communicate 4?
+   !       !! I correct this point as it seems a bug to me
+   !       !energs_work%window = mpiwindow(1, energs_work%receivebuf(1), bigdft_mpi%mpi_comm)
+   !       call fmpi_win_create(energs_work%window,energs_work%receivebuf(1),4,comm=bigdft_mpi%mpi_comm)
+   !       call fmpi_win_fence(energs_work%window,FMPI_WIN_OPEN)
+   !       call fmpi_accumulate(energs_work%sendbuf(1),target_rank=0,count=4,op=FMPI_SUM,&
+   !            target_disp=int(0,fmpi_address),win=energs_work%window)
+   !       !call mpiaccumulate(energs_work%sendbuf(1), 4, 0, &
+   !       !     int(0,kind=mpi_address_kind), FMPI_SUM, energs_work%window)
+   !    else
+   !       wrkallred(1)=energs%ekin
+   !       wrkallred(2)=energs%epot
+   !       wrkallred(3)=energs%eproj
+   !       wrkallred(4)=energs%evsic
 
-         call fmpi_allreduce(wrkallred,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+   !       call fmpi_allreduce(wrkallred,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
 
-         energs%ekin=wrkallred(1)
-         energs%epot=wrkallred(2)
-         energs%eproj=wrkallred(3)
-         energs%evsic=wrkallred(4)
-      end if
-   else if (present(energs_work)) then
-       ! Do a "fake communication"
-       energs_work%receivebuf(1) = energs%ekin
-       energs_work%receivebuf(2) = energs%epot
-       energs_work%receivebuf(3) = energs%eproj
-       energs_work%receivebuf(4) = energs%evsic
-   end if
+   !       energs%ekin=wrkallred(1)
+   !       energs%epot=wrkallred(2)
+   !       energs%eproj=wrkallred(3)
+   !       energs%evsic=wrkallred(4)
+   !    end if
+   ! else if (present(energs_work)) then
+   !     ! Do a "fake communication"
+   !     energs_work%receivebuf(1) = energs%ekin
+   !     energs_work%receivebuf(2) = energs%epot
+   !     energs_work%receivebuf(3) = energs%eproj
+   !     energs_work%receivebuf(4) = energs%evsic
+   ! end if
 
-   !define the correct hartree energy in the case of electrostatic contribution
-   if (energs%eelec /= 0.0_gp) then
-      energs%eh=energs%epot-energs%eelec-energs%evxc
-   end if
+   ! !define the correct hartree energy in the case of electrostatic contribution
+   ! if (energs%eelec /= 0.0_gp) then
+   !    energs%eh=energs%epot-energs%eelec-energs%evxc
+   ! end if
    call f_release_routine()
 
 END SUBROUTINE SynchronizeHamiltonianApplication
-
-
-!> Calculate total energies from the energy terms
-subroutine total_energies(energs, iter, iproc)
-  use module_bigdft_profiling
-  use module_types
-  implicit none
-  type(energy_terms), intent(inout) :: energs
-  integer, intent(in) :: iter, iproc
-  call f_routine(id='total_energies')
-  !band structure energy calculated with occupation numbers
-  energs%ebs=energs%ekin+energs%epot+energs%eproj !the potential energy contains also exctX
-  !this is the Kohn-Sham energy
-  energs%eKS=energs%ebs-energs%eh+energs%exc-energs%evxc-&
-       energs%eexctX-energs%evsic+energs%eion+energs%edisp+&
-       energs%epawdc!-energs%excrhoc
-
-  ! Gibbs Free Energy
-  energs%energy=energs%eKS-energs%eTS+energs%ePV
-
-  if (energs%c_obj /= 0) then
-     call timing(iproc,'energs_signals','ON')
-     call energs_emit(energs%c_obj, iter, 0) ! 0 is for BIGDFT_E_KS in C.
-     call timing(iproc,'energs_signals','OF')
-  end if
-  call f_release_routine()
-end subroutine total_energies
 
 
 !> Extract the energy (the quantity which has to be minimised by the wavefunction)

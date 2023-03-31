@@ -706,10 +706,10 @@ contains
     integer, intent(out) :: ierr
 #ifdef HAVE_MPI_INIT_THREAD
     integer :: provided
-    call MPI_INIT_THREAD(MPI_THREAD_FUNNELED,provided,ierr)
+    call MPI_INIT_THREAD(MPI_THREAD_SERIALIZED,provided,ierr)
     if (ierr /= MPI_SUCCESS) then
        write(*,*)'BigDFT_mpi_INIT: Error in MPI_INIT_THREAD',ierr
-    else if (provided < MPI_THREAD_FUNNELED) then
+    else if (provided < MPI_THREAD_SERIALIZED) then
        !write(*,*)'WARNING: MPI_THREAD_FUNNELED not supported!',provided,ierr
        !call MPI_INIT(ierr)
     else

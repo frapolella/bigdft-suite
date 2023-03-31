@@ -1061,8 +1061,8 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   end if fragment_if
 
   !reduce the number of warnings
-  if (nproc >1) call fmpi_allreduce(itoo_big,1,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-  if (nproc >1) call fmpi_allreduce(max_wahba,1,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
+  if (nproc >1) call fmpi_allreduce(itoo_big,count=1,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+  if (nproc >1) call fmpi_allreduce(max_wahba,count=1,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
 
 
   if (itoo_big > 0 .and. iproc==0) call yaml_warning('Found '//itoo_big//' warning of high Wahba cost functions')
@@ -2069,7 +2069,7 @@ subroutine reformat_supportfunctions(iproc,nproc,at,rxyz_old,rxyz,add_derivative
 
   ! Get the maximal shift among all tasks
   if (nproc>1) then
-      call fmpi_allreduce(max_shift, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
+      call fmpi_allreduce(max_shift, count=1, op=FMPI_MAX, comm=bigdft_mpi%mpi_comm)
   end if
   if (iproc==0) call yaml_map('max shift of a locreg center',max_shift,fmt='(es9.2)')
 

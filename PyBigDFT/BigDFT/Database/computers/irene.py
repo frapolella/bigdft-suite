@@ -48,7 +48,7 @@ modules:
 """
 
 gnu_irene = """
-prefix: /ccc/work/cont003/drf/genovesl/binaries/bigdft-gnu-1.9.3-3/install
+prefix: /ccc/work/cont003/drf/genovesl/binaries/bigdft-gnu-1.9.4/install
 modules:
    - gnu/8.3.0
    - mpi/openmpi/4.0.2

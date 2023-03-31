@@ -6307,8 +6307,8 @@ END SUBROUTINE calculate_dipole_moment
        call fmpi_allreduce(external_volume, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
        call fmpi_allreduce(potential_error, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
        call fmpi_allreduce(potential_total, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-       call fmpi_allreduce(icnt,1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-       call fmpi_allreduce(igood,1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+       call fmpi_allreduce(icnt,count=1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+       call fmpi_allreduce(igood,count=1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
     end if
 
     call f_release_routine()

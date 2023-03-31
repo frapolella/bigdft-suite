@@ -2276,7 +2276,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   logical :: exists
   real(kind=8) :: pnrm
   integer, dimension(:,:,:), pointer :: frag_env_mapping
-  type(work_mpiaccumulate) :: energs_work
+  !type(work_mpiaccumulate) :: energs_work
   type(orbital_basis) :: ob
   !real(gp), dimension(:,:), allocatable :: ks, ksk
   !real(gp) :: nonidem
@@ -3282,9 +3282,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         order_taylor=in%lin%order_taylor ! since this is intent(inout)
         !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
 
-        energs_work = work_mpiaccumulate_null()
-        energs_work%ncount = 4
-        call allocate_work_mpiaccumulate(energs_work)
+        ! energs_work = work_mpiaccumulate_null()
+        ! energs_work%ncount = 4
+        ! call allocate_work_mpiaccumulate(energs_work)
 
         if (in%lin%diag_start) then
            scf_mode=LINEAR_MIXDENS_SIMPLE
@@ -3298,11 +3298,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              infoCoeff,energs,nlpsp,in%SIC,tmb,pnrm,.false.,.true.,.true.,.false.,&
              .true.,0,0,0,order_taylor,in%lin%max_inversion_error,&
              in%calculate_KS_residue,in%calculate_gap, &
-             energs_work,.false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
+             .false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
              in%store_overlap_matrices, cdft=cdft)
              !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
-        call deallocate_work_mpiaccumulate(energs_work)
+        ! call deallocate_work_mpiaccumulate(energs_work)
 
         !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
