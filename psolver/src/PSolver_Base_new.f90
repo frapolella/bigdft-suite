@@ -136,7 +136,8 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
                 call reset_gpu_data_interface(igpu, grid%m1*grid%n3p*grid%m3, &
                                     rho, lGPU%rho)
             end if
-
+            !lGPU%rho = f_loc(rho) !TODO: in the SYCL CPU case we do not need to allocate rho and work1 explicitly
+            !lGPU%work1 = f_loc(rho)
             call pad_data_interface(igpu, lGPU%rho, lGPU%work1, grid%m1,&
                         grid%n3p,grid%m3, grid%md1,&
                         grid%md2,grid%md3);
