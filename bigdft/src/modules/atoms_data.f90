@@ -2269,7 +2269,6 @@ contains
           paw_tot_coefficients = paw_tot_coefficients + paw_nofchannels*paw_nofgaussians*2
           paw_tot_matrices=paw_tot_matrices+paw_nofchannels**2
 
-
           do ig=1, paw_nofgaussians
              read(11,*)  paw_gimag
           enddo
@@ -2626,9 +2625,14 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
 !!$             & atoms%astruct%input_polarization, ierror)
      end if
      if (disableSym) then
+        sym(:,:,1) = reshape((/ 1, 0, 0, 0, 1, 0, 0, 0, 1 /), (/ 3 ,3/))
+        transNon(:,1) = [0.d0, 0.d0, 0.d0]
+        symAfm(1) =1
         call symmetry_set_n_sym(astruct%sym%symObj, 1, &
-          & reshape((/ 1, 0, 0, 0, 1, 0, 0, 0, 1 /), (/ 3 ,3, 1 /)), &
-          & reshape((/ 0.d0, 0.d0, 0.d0 /), (/ 3, 1/)), (/ 1 /), ierr)
+          & sym, transNon, symAfm, ierr)        
+        ! call symmetry_set_n_sym(astruct%sym%symObj, 1, &
+        !   & reshape((/ 1, 0, 0, 0, 1, 0, 0, 0, 1 /), (/ 3 ,3, 1 /)), &
+        !   & reshape((/ 0.d0, 0.d0, 0.d0 /), (/ 3, 1/)), (/ 1 /), ierr)
      end if
   else
      call deallocate_symmetry_data(astruct%sym)

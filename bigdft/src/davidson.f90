@@ -94,9 +94,11 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    GPU%full_locham=.true.
    !verify whether the calculation of the exact exchange term
    !should be performed
-   energs%eexctX=0.0_gp
-   exctX = xc_exctXfac(xc) /= 0.0_gp
-   if (in%exctxpar == 'OP2P') energs%eexctX = UNINITIALIZED(1.0_gp)
+   exctX = exct_yes(xc)
+   call set_exctx_treatment(energs%eH_KS%eexctX,in%exctxpar == 'OP2P')
+   ! energs%eH_KS%eexctX=0.0_gp
+   ! exctX = xc_exctXfac(xc) /= 0.0_gp
+   ! if (in%exctxpar == 'OP2P') energs%eH_KS%eexctX = UNINITIALIZED(1.0_gp)
    !check the size of the rhopot array related to NK SIC
    nrhodim=in%nspin
    i3rho_add=0
@@ -260,12 +262,15 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
 
       call FullHamiltonianApplication(iproc,nproc,at,VTwfn%orbs,&
            VTwfn%Lzd,nlpsp,VTwfn%confdatarr,dpcom,pot,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
-           energs,in%SIC,GPU,xc,&
+           energs%eH_KS,in%SIC,GPU,xc,&
            pkernel,KSwfn%orbs,psirocc)
 
-      energs%ebs=energs%ekin+energs%epot+energs%eproj
-      !n(c) energy_old=energy
-      energs%eKS=energs%ebs-energs%eexctX
+      ! energs%ebs=energs%ekin+energs%epot+energs%eproj
+      ! !n(c) energy_old=energy
+      ! energs%eKS=energs%ebs-energs%eexctX
+
+      !the energy values should be printed out here
+      call total_energies(energs, xc, iter, iproc)
 
       !check for convergence or whether max. numb. of iterations exceeded
       if (endloop) then
@@ -283,8 +288,6 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       endif
 
       !evaluate the functional of the wavefucntions and put it into the diis structure
-      !the energy values should be printed out here
-      call total_energies(energs, iter, iproc)
       call calculate_energy_and_gradient(iter,iproc,nproc,GPU,in%ncong,in%scf,energs,&
            VTwfn,gnrm,gnrm_zero)
 
@@ -497,11 +500,15 @@ subroutine davidson(iproc,nproc,in,at,&
    end if
 
    GPU%full_locham=.true.
+
+   call set_exctx_treatment(energs%eH_KS%eexctX,in%exctxpar == 'OP2P')
+   exctX = exct_yes(xc)
+
    !verify whether the calculation of the exact exchange term
-   !should be performed
-   energs%eexctX=0.0_gp
-   exctX = xc_exctXfac(xc) /= 0.0_gp
-   if (in%exctxpar == 'OP2P') energs%eexctX = UNINITIALIZED(1.0_gp)
+   ! !should be performed
+   ! energs%eexctX=0.0_gp
+   ! exctX = xc_exctXfac(xc) /= 0.0_gp
+   ! if (in%exctxpar == 'OP2P') energs%eexctX = UNINITIALIZED(1.0_gp)
 
    !last index of e and hamovr are for mpi_alLzd%Glreduce.
    !e (eigenvalues) is also used as 2 work arrays
@@ -639,7 +646,7 @@ subroutine davidson(iproc,nproc,in,at,&
 
    call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
         Lzd,nlpsp,confdatarr,dpcom,pot,v,hv,paw,&
-        energs,in%SIC,GPU,xc,&
+        energs%eH_KS,in%SIC,GPU,xc,&
         pkernel,orbs,psirocc)
 
    !if(iproc==0)write(*,'(1x,a)',advance="no")"done. Rayleigh quotients..."
@@ -935,7 +942,7 @@ subroutine davidson(iproc,nproc,in,at,&
 
       call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
            Lzd,nlpsp,confdatarr,dpcom,pot,g,hg,paw,&
-           energs,in%SIC,GPU,xc,&
+           energs%eH_KS,in%SIC,GPU,xc,&
            pkernel,orbs,psirocc)
 
       !transpose  g and hg
@@ -1200,7 +1207,7 @@ subroutine davidson(iproc,nproc,in,at,&
 
       call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
            Lzd,nlpsp,confdatarr,dpcom,pot,v,hv,paw,&
-           energs,in%SIC,GPU,xc,&
+           energs%eH_KS,in%SIC,GPU,xc,&
            pkernel,orbs,psirocc)
 
       !transpose  v and hv

@@ -64,7 +64,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   type(domain) :: dom
   logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
   integer, dimension(:,:,:), allocatable :: ibbyz_c,ibbyz_f,ibbxz_c,ibbxz_f,ibbxy_c,ibbxy_f
-  real(kind=8), dimension(:,:), allocatable :: wrkallred
+  ! real(kind=8), dimension(:,:), allocatable :: wrkallred
   real(kind=8), dimension(:), allocatable, target :: psib,hpsib,psir
   real(kind=8), dimension(:,:), pointer :: txyz
   integer, dimension(2, 3) :: nbox, nboxf
@@ -138,8 +138,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   txyz = f_malloc_ptr((/ 3, at%astruct%nat /),id='txyz')
   do iat=1,at%astruct%nat
      txyz(1,iat)=rxyz(1,iat)+real(nbuf,kind=8)*hgrid(1)
-     txyz(2,iat)=rxyz(2,iat)+real(nbuf,kind=8)*hgrid(1)
-     txyz(3,iat)=rxyz(3,iat)+real(nbuf,kind=8)*hgrid(1)
+     txyz(2,iat)=rxyz(2,iat)+real(nbuf,kind=8)*hgrid(2)
+     txyz(3,iat)=rxyz(3,iat)+real(nbuf,kind=8)*hgrid(3)
   enddo
 
   ! determine localization region for all orbitals, but do not yet fill the descriptor arrays
@@ -296,10 +296,10 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 !!!          'BIG: iorb,denergies,gnrm,dnorm',&
 !!!          iorb,ekin-ekin1,epot-epot1,eproj-eproj1,tt,sum_tail-1.d0
 
-     if (iproc == 0) then
-        !write(*,'(a)',advance='no') &
-        !     repeat('.',((iorb+orbs%isorb)*40)/orbs%norbp-((iorb-1)*40)/orbs%norbp)
-     end if
+     ! if (iproc == 0) then
+     !    !write(*,'(a)',advance='no') &
+     !    !     repeat('.',((iorb+orbs%isorb)*40)/orbs%norbp-((iorb-1)*40)/orbs%norbp)
+     ! end if
      ekin_sum=ekin_sum+ekin*orbs%occup(iorb+orbs%isorb)
      epot_sum=epot_sum+epot*orbs%occup(iorb+orbs%isorb)
      eproj_sum=eproj_sum+eproj*orbs%occup(iorb+orbs%isorb)
@@ -317,19 +317,20 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call deallocate_work_arrays_locham(w)
 
   if (nproc > 1) then
-     !if (iproc == 0) then
-     !   write(*,'(1x,a,f27.14)')'Tail calculation ended'
-     !endif
-     wrkallred = f_malloc((/ 3, 2 /),id='wrkallred')
-     wrkallred(1,2)=ekin_sum
-     wrkallred(2,2)=epot_sum 
-     wrkallred(3,2)=eproj_sum 
-     call MPI_ALLREDUCE(wrkallred(1,2),wrkallred(1,1),3,&
-          MPI_DOUBLE_PRECISION,MPI_SUM,bigdft_mpi%mpi_comm,ierr)
-     ekin_sum=wrkallred(1,1) 
-     epot_sum=wrkallred(2,1) 
-     eproj_sum=wrkallred(3,1)
-     call f_free(wrkallred)
+   call fmpi_allreduce(ekin_sum,epot_sum,eproj_sum,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+     ! !if (iproc == 0) then
+     ! !   write(*,'(1x,a,f27.14)')'Tail calculation ended'
+     ! !endif
+     ! wrkallred = f_malloc((/ 3, 2 /),id='wrkallred')
+     ! wrkallred(1,2)=ekin_sum
+     ! wrkallred(2,2)=epot_sum 
+     ! wrkallred(3,2)=eproj_sum 
+     ! call MPI_ALLREDUCE(wrkallred(1,2),wrkallred(1,1),3,&
+     !      MPI_DOUBLE_PRECISION,MPI_SUM,bigdft_mpi%mpi_comm,ierr)
+     ! ekin_sum=wrkallred(1,1) 
+     ! epot_sum=wrkallred(2,1) 
+     ! eproj_sum=wrkallred(3,1)
+     ! call f_free(wrkallred)
   endif
 
   call f_release_routine()

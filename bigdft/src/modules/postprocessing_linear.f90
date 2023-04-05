@@ -809,7 +809,9 @@ module postprocessing_linear
            input%calculate_KS_residue, input%calculate_gap, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices, updatekernel=.false.)
       !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
-      energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
+  
+      energy=energy_kohn_sham(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
+
       energyDiff=energy-energyold
       energyold=energy
 

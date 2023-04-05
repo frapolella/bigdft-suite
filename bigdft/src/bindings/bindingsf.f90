@@ -1362,15 +1362,15 @@ subroutine energs_copy_data(energs, eh, exc, evxc, eion, edisp, ekin, epot, &
   evxc   = energs%evxc
   eion   = energs%eion
   edisp  = energs%edisp
-  ekin   = energs%ekin
-  epot   = energs%epot
-  eproj  = energs%eproj
-  eexctX = energs%eexctX
+  ekin   = energs%eH_KS%ekin
+  epot   = energs%eH_KS%epot
+  eproj  = energs%eH_KS%eproj
+  eexctX = energs%eH_KS%eexctX
   ebs    = energs%ebs
   eKS    = energs%eKS
   trH    = energs%trH
   evsum  = energs%evsum
-  evsic  = energs%evsic
+  evsic  = energs%eH_KS%evsic
 END SUBROUTINE energs_copy_data
 
 subroutine optloop_new(self, optloop)

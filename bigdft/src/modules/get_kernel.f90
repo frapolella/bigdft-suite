@@ -178,18 +178,18 @@ module get_kernel
               if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
 
               call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
+                   tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%eproj,tmb%paw)
               ! only kinetic as waiting for communications
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                    tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
+                   & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,3,denspot%xc,&
                    & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
               if (auxiliary_arguments_present) then
                   if (tmb%ham_descr%npsidim_orbs > 0) then
                       call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                      eproj = energs%eproj
-                      ekin = energs%ekin
+                      eproj = energs%eH_KS%eproj
+                      ekin = energs%eH_KS%ekin
                   end if
               end if
               if (iproc==0) then
@@ -197,8 +197,8 @@ module get_kernel
               end if
           else
               call f_memcpy(src=hphi_pspandkin, dest=tmb%hpsi)
-              energs%eproj = eproj
-              energs%ekin = ekin
+              energs%eH_KS%eproj = eproj
+              energs%eH_KS%ekin = ekin
               if (iproc==0) then
                   call yaml_map('PSP and kinetic Hamiltonian application','from memory')
               end if
@@ -212,13 +212,13 @@ module get_kernel
                & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
+               & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,2,denspot%xc,&
                & pkernel=denspot%pkernelseq,&
                & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           call timing(iproc,'glsynchham1','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               & tmb%orbs,tmb%ham_descr%lzd,GPU,denspot%xc,tmb%hpsi,&
-               energs)
+               & tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&
+               energs%eH_KS)
           call timing(iproc,'glsynchham1','OF')
           deallocate(confdatarrtmp)
 
@@ -582,7 +582,7 @@ module get_kernel
       end if
 
       if (calculate_ham) then
-        call energies_ensure(energs)
+        call energies_ensure(energs%eH_KS)
           ! if (nproc>1) then
           !     ! Wait for the communication of energs_work on root
           !    !call mpi_fenceandfree(energs_work%window)

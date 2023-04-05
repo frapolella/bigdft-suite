@@ -682,7 +682,8 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       end if
   end if
-  if (input%exctxpar == 'OP2P') energs%eexctX = uninitialized(energs%eexctX)
+  call set_exctx_treatment(energs%eH_KS%eexctX, input%exctxpar == 'OP2P')
+  !if (input%exctxpar == 'OP2P') energs%eexctX = uninitialized(energs%eexctX)
 
 
 
@@ -868,7 +869,8 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
      call initializeDIIS(input%lin%DIIS_hist_lowaccur, tmb%lzd, tmb%orbs, ldiis)
      ldiis%alphaSD=input%lin%alphaSD
      ldiis%alphaDIIS=input%lin%alphaDIIS
-     energs%eexctX=0.d0 !temporary fix
+     call set_exctx_treatment(energs%eH_KS%eexctX,op2p_flag=.false.)
+     !energs%eexctX=0.d0 !temporary fix
      trace_old=0.d0 !initialization
      call set_confdatarr(input, at, tmb%orbs, tmb%orbs%onwhichatom, input%lin%potentialPrefac_lowaccuracy, &
           input%lin%locrad_lowaccuracy, 'Confinement prefactor for extended input guess', .false., tmb%confdatarr)

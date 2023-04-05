@@ -128,7 +128,7 @@ module f_utils
   end interface
 
   interface f_get_option
-     module procedure f_get_option_l
+     module procedure f_get_option_l, f_get_option_c
   end interface f_get_option
 
   interface assignment(=)
@@ -242,6 +242,15 @@ contains
     if (present(opt)) val=opt
   end function f_get_option_l
 
+  pure function f_get_option_c(default,length,opt) result(val)
+    implicit none
+    character(len=*), intent(in) :: default
+    integer, intent(in) :: length
+    character(len=*), intent(in), optional :: opt
+    character(len=length) :: val
+    val=default
+    if (present(opt)) val=opt
+  end function f_get_option_c
 
   pure function f_progress_bar_new(nstep) result(bar)
     implicit none

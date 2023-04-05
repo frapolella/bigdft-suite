@@ -106,7 +106,8 @@ module f_allreduce
 
     call nullify_fmpi_irecvbuf(w)
     w%ncount = size(array)
-    w%i_receivebuf = f_malloc_ptr(src=array,id='w%i_receivebuf')
+    w%i_receivebuf = f_malloc_ptr(w%ncount,id='w%i_receivebuf')
+    call f_memcpy(src=array,dest=w%i_receivebuf)
   end subroutine fmpi_irecvbuf_new_i
 
   subroutine fmpi_irecvbuf_get_data_i1(w,array)
@@ -237,7 +238,6 @@ module f_allreduce
 
     irecvbuf = val
     call fmpi_allreduce(irecvbuf, op=op, comm=comm)
-
   end subroutine fmpi_allreduce_array_d1
 
   !>useful for reducing arrays of small size (especially stack-related)
@@ -259,7 +259,6 @@ module f_allreduce
     call fmpi_allreduce(irecvbuf, op=op, comm=comm)
 
   end subroutine fmpi_allreduce_array_i1
-
 
     subroutine mpiallred_irecvbuf(irecvbuf,op,comm)
       implicit none

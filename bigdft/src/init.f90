@@ -1589,9 +1589,10 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   hpsi = f_malloc(orbs%npsidim_orbs, id = "hpsi")
   if (orbs%npsidim_orbs > 0) call f_zero(orbs%npsidim_orbs, hpsi(1))
   call NonLocalHamiltonianApplication(iproc,at,orbs%npsidim_orbs,orbs,&
-       Lzd,nlpsp,psig,hpsi,energs%eproj,paw)
+       Lzd,nlpsp,psig,hpsi,energs%eH_KS%eproj,paw)
   call f_free(hpsi)
 
+  !this is not correct as the energy should be reduced
   call write_energies(0, energs, 0._gp, 0._gp, "", only_energies=.true.)
 !!$     write(*,*) energs%exc, energs%evxc, energs%eh
 !!$     write(*,*) sum(denspot%V_XC), maxval(denspot%V_XC), minval(denspot%V_XC)
@@ -1980,12 +1981,9 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !allocate the wavefunction in the transposed way to avoid allocations/deallocations
   hpsi = f_malloc_ptr(max(1,max(orbse%npsidim_orbs,orbse%npsidim_comp)),id='hpsi')
 
-  !call vcopy(orbse%npsidim,psi,1,hpsi,1)
-  if (input%exctxpar == 'OP2P') then
-     energs%eexctX = UNINITIALIZED(1.0_gp)
-  else
-     energs%eexctX=0.0_gp
-  end if
+!call vcopy(orbse%npsidim,psi,1,hpsi,1)
+
+  call set_exctx_treatment(energs%eH_KS%eexctX,input%exctxpar == 'OP2P')
 
   !change temporarily value of Lzd%npotddim
   allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
@@ -2000,7 +1998,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
   call FullHamiltonianApplication(iproc,nproc,at,orbse,&
        Lzde,nlpsp,confdatarr,denspot%dpbox,denspot%pot_work,psi,hpsi,paw,&
-       energs,input%SIC,GPUe,denspot%xc,&
+       energs%eH_KS,input%SIC,GPUe,denspot%xc,&
        pkernel=denspot%pkernelseq)
 
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
@@ -2019,6 +2017,8 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   deallocate(confdatarr)
 
+  call total_energies(energs, denspot%xc, 0, iproc)
+
 !!!  !calculate the overlap matrix knowing that the original functions are gaussian-based
 !!!  allocate(thetaphi(2,G%nat),stat=i_stat)
 !!!  call memocc(i_stat,thetaphi,'thetaphi',subname)
@@ -2036,7 +2036,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 !!!  deallocate(thetaphi,stat=i_stat)
 !!!  call memocc(i_stat,i_all,'thetaphi',subname)
 
-  accurex=abs(eks-energs%ekin)
+  accurex=abs(eks-energs%eH_KS%ekin)
   !tolerance for comparing the eigenvalues in the case of degeneracies
   etol=accurex/real(orbse%norbu,gp)
 
@@ -2044,8 +2044,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   if (iproc == 0 .and. get_verbose_level() > 1 .and. domain_geocode(at%astruct%dom)=='F') &
        call yaml_map('Expected kinetic energy',eks,fmt='(f19.10)')
   if (iproc==0) call yaml_newline()
-
-  call total_energies(energs, 0, iproc)
 
   if (iproc==0) then
      !yaml output

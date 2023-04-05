@@ -2982,7 +2982,7 @@ contains
     character(len=*), parameter :: subname='kpt_input_analyse'
     integer :: ierror,i, nshiftk, ikpt, j, ncount, nseg, iseg_, ngranularity_,idir
     logical, dimension(3) :: peri
-    integer, dimension(3) :: ngkpt_
+    integer, dimension(3) :: ngkpt_,geobc
     real(gp), dimension(3) :: alat_
     real(gp), dimension(3,8) :: shiftk_
     real(gp) :: kptrlen_, norm
@@ -3001,7 +3001,8 @@ contains
     nullify(in%kptv, in%nkptsv_group)
     nullify(in%gen_kpt, in%gen_wkpt)
 
-    peri=bc_periodic_dims(geocode_to_bc(geocode))
+    geobc = geocode_to_bc(geocode)
+    peri=bc_periodic_dims(geobc)
 
     method = dict // KPT_METHOD
     if (trim(method) .eqv. 'auto') then

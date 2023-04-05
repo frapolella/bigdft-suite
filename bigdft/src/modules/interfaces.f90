@@ -182,7 +182,7 @@ module module_interfaces
        interface
          subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
           Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-          energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,potential,comgp,hpsi_noconf,econf)
+          eH_KS,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,potential,comgp,hpsi_noconf,econf)
          use module_precisions
        use module_dpbox
        use module_types
@@ -201,7 +201,7 @@ module module_interfaces
        type(confpot_data), dimension(orbs%norbp) :: confdatarr
        real(wp), dimension(:), pointer :: pot
        !real(wp), dimension(*) :: pot
-       type(energy_terms), intent(inout) :: energs
+       type(band_structure_energies), intent(inout) :: eH_KS
        real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout) :: hpsi
        type(GPU_pointers), intent(inout) :: GPU
        type(coulomb_operator), intent(inout), optional :: pkernel
@@ -769,7 +769,7 @@ module module_interfaces
      interface
        subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
           Lzd,nlpsp,confdatarr,dpbox,Lpot,psi,hpsi,paw,&
-          energs,SIC,GPU,xc,pkernel,orbsocc,psirocc)
+          eH_KS,SIC,GPU,xc,pkernel,orbsocc,psirocc)
        use module_precisions
        use module_types
        use module_xc
@@ -789,7 +789,7 @@ module module_interfaces
        type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
        !real(wp), dimension(lzd%ndimpotisf) :: Lpot
        real(wp), dimension(:),pointer :: Lpot
-       type(energy_terms), intent(inout) :: energs
+       type(band_structure_energies), intent(inout) :: eH_KS
        real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(out) :: hpsi
        type(GPU_pointers), intent(inout) :: GPU
        type(coulomb_operator), intent(in), optional :: pkernel

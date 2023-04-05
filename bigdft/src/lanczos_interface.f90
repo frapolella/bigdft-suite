@@ -1051,7 +1051,7 @@ contains
     paw%usepaw = .false.
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
          ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
-         ha%energs,ha%SIC,ha%GPU,ha%xc)
+         ha%energs%eH_KS,ha%SIC,ha%GPU,ha%xc)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
     call vcopy(EP_dim_tot,wrk(1,1),1,Qvect_tmp(1,1),1)
@@ -1059,7 +1059,7 @@ contains
 
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
          ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
-         ha%energs,ha%SIC,ha%GPU,ha%xc)
+         ha%energs%eH_KS,ha%SIC,ha%GPU,ha%xc)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
 
@@ -1157,7 +1157,7 @@ contains
     paw%usepaw = .false.
     call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
          ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
-         ha%energs,ha%SIC,ha%GPU,ha%xc)
+         ha%energs%eH_KS,ha%SIC,ha%GPU,ha%xc)
 
     if(  ha%iproc ==0 ) write(*,*)" done "
 

@@ -34,7 +34,7 @@ module get_basis
       use yaml_output
       use get_kernel, only: renormalize_kernel
       use module_interfaces, only: LocalHamiltonianApplication
-      use io, only: write_energies
+      use io, only: write_band_structure_energies
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, TRANSPOSE_GATHER
       use communications, only: transpose_localized, untranspose_localized, start_onesided_communication, &
                                 synchronize_onesided_communication
@@ -76,7 +76,7 @@ module get_basis
       type(localizedDIISParameters),intent(inout) :: ldiis
       type(DFT_wavefunction),target,intent(inout) :: tmb
       type(SIC_data) :: SIC !<parameters for the SIC methods
-      type(energy_terms),intent(in) :: energs_base
+      type(energy_terms),intent(inout) :: energs_base
       logical,intent(in) :: do_iterative_orthogonalization
       integer,dimension(at%astruct%ntypes),intent(in) :: sf_per_type
       integer, intent(in) :: nit_precond, target_function, correction_orthoconstraint, nit_basis
@@ -113,7 +113,7 @@ module get_basis
       logical :: energy_increased, overlap_calculated, energy_diff, energy_increased_previous, complete_reset, even
       logical :: calculate_inverse, allow_increase, recovered_old_kernel
       real(kind=8),dimension(:),pointer :: lhphiold, lphiold, hpsit_c, hpsit_f, hpsi_small
-      type(energy_terms) :: energs
+      !type(band_structure_energies) :: energs_loc
       !real(kind=8), dimension(2):: reducearr
       type(fmpi_irecvbuf) :: irecvbuf, fnrm
       real(gp) :: econf, dynamic_convcrit, kappa_mean
@@ -137,7 +137,7 @@ module get_basis
       call f_routine(id='getLocalizedBasis')
     
     
-      energs = energy_terms_null()
+      !energs_loc = energy_terms_null()
       delta_energy_arr=f_malloc(nit_basis+6,id='delta_energy_arr')
       kernel_best=sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_best')
       energy_diff=.false.
@@ -256,12 +256,14 @@ module get_basis
               !!end if
               ! Reset the DIIS history
               if (it_tot==1) then
-                  if (reset_DIIS_history) then
-                      ldiis%is = 0
-                      if (iproc==0) call yaml_map('reset DIIS history',.true.)
-                  else
-                      if (iproc==0) call yaml_map('reset DIIS history',.false.)
-                  end if
+                  if (iproc==0) call yaml_map('reset DIIS history',reset_DIIS_history)
+                  if (reset_DIIS_history) ldiis%is = 0
+                  ! if (reset_DIIS_history) then
+                  !     ldiis%is = 0
+                  !     !if (iproc==0) call yaml_map('reset DIIS history',.true.)
+                  ! !else
+                  !     !if (iproc==0) call yaml_map('reset DIIS history',.false.)
+                  ! end if
               end if
           end if
     
@@ -285,11 +287,11 @@ module get_basis
                wt_philarge)
     
           call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
+               tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS%eproj,tmb%paw)
           ! only kinetic because waiting for communications
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
+               & tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,3,denspot%xc,&
                & pkernel=denspot%pkernelseq,&
                & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           !!if (auxiliary_arguments_present .and. &
@@ -297,8 +299,8 @@ module get_basis
           if (auxiliary_arguments_present) then
               if (tmb%ham_descr%npsidim_orbs > 0) then
                   call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                  eproj = energs%eproj
-                  ekin = energs%ekin
+                  eproj = energs_base%eH_KS%eproj
+                  ekin = energs_base%eH_KS%ekin
               end if
           end if
           call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
@@ -308,7 +310,7 @@ module get_basis
               call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                    tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
+                   & tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
                    & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp,&
                    hpsi_noconf=hpsi_tmp,econf=econf)
@@ -320,7 +322,7 @@ module get_basis
           else
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                    tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,&
-                   & denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
+                   & denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
                    & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           end if
@@ -332,8 +334,8 @@ module get_basis
     
           call timing(iproc,'glsynchham2','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               tmb%orbs,tmb%ham_descr%lzd,GPU,denspot%xc,tmb%hpsi,&
-               energs)
+               tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&
+               energs_base%eH_KS)
           call timing(iproc,'glsynchham2','OF')
     
           if (iproc==0) then
@@ -371,12 +373,17 @@ module get_basis
           !     energs%evsic = energs_work%receivebuf(4)
           ! end if
     
-          call energies_ensure(energs)
+          call energies_ensure(energs_base%eH_KS)
+
+          ! write(*,'(a,i0,5es16.6)') 'ekin, eh, epot, eproj, eex', iproc,&
+          !               energs_base%eH_KS%ekin, energs_base%eh, energs_base%eH_KS%epot, energs_base%eH_KS%eproj, energs_base%eH_KS%eexctX
+
 
           ! Use this subroutine to write the energies, with some fake number
           ! to prevent it from writing too much
           if (iproc==0) then
-              call write_energies(0,energs,0.d0,0.d0,'',only_energies=.true.,label='Components')
+              !call write_energies(0,energs_loc,0.d0,0.d0,'',only_energies=.true.,label='Components')
+              call write_band_structure_energies(energs_base%eH_KS,label='Components')
           end if
           if (iproc==0) then
               call yaml_map('Orthoconstraint',.true.)
@@ -1021,7 +1028,8 @@ module get_basis
           !!else if (target_function==TARGET_FUNCTION_IS_HYBRID) then
           !!    call yaml_map('target function','HYBRID')
           !!end if
-          call write_energies(0,energs,0.d0,0.d0,'',only_energies=.true.,label='Components')
+          call write_band_structure_energies(energs_base%eH_KS,label='Components')
+          !call write_energies(0,energs_loc,0.d0,0.d0,'',only_energies=.true.,label='Components')
           call yaml_newline()
           call yaml_map('nit',it,fmt='(i5)')
           call yaml_map('fnrm',fnrm_now,fmt='(es9.2)')
@@ -1086,6 +1094,10 @@ module get_basis
     
       fnrm_tmb = fnrm_now
       call fmpi_irecvbuf_get_data(irecvbuf,ldiis%alphaSD,ldiis%alphaDIIS)
+
+      ldiis%alphaSD=ldiis%alphaSD/dble(tmb%orbs%norb)
+      ldiis%alphaDIIS=ldiis%alphaDIIS/dble(tmb%orbs%norb)
+
     
       call f_release_routine()
     
@@ -1943,12 +1955,11 @@ module get_basis
               call yaml_warning('Inconsistency in Tr(H), check your cutoff radii')
           end if
       end if
-      !!if (iproc==0) write(*,'(a,6es17.8)') 'eh, exc, evxc, eexctX, eion, edisp', &
-      !!    energs%eh,energs%exc,energs%evxc,energs%eexctX,energs%eion,energs%edisp
-      trH=trH-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
-      !!if (iproc==0) write(*,*) 'trH',trH
-    
-    
+      !if (iproc==0) write(*,'(a,i0,6es17.8)') 'eh, exc, evxc, eexctX, eion, edisp',iproc, &
+          !energs%eh,energs%exc,energs%evxc,energs%eH_KS%eexctX,energs%eion,energs%edisp
+      !here trH becomes the total KS energy
+      trH=trH + energy_double_counting(energs) !-energs%eh+energs%exc-energs%evxc-energs%eH_KS%eexctX+energs%eion+energs%edisp
+      
       ! Determine whether the target function is increasing
       !if(.not. ldiis%switchSD .and. ldiis%isx==0) then
       if(.not. ldiis%switchSD .and. .not.recovered_old_kernel) then
@@ -2060,12 +2071,18 @@ module get_basis
       end if
       !!call timing(iproc,'buildgrad_mcpy','OF')
     
+
       ! if energy has increased or we only wanted to calculate the energy, not gradient, we can return here
       ! rather than calculating the preconditioning for nothing
       ! Do this only for steepest descent
-      if ((energy_increased) .and. target_function/=TARGET_FUNCTION_IS_HYBRID .and. ldiis%isx==0) return
+      if ((energy_increased) .and. target_function/=TARGET_FUNCTION_IS_HYBRID .and. ldiis%isx==0) then
+          if (iproc==0) call yaml_map('Preconditioning',.false.)
+      else      
+          if (iproc==0) call yaml_map('Preconditioning',.true.)
+      end if
     
-    
+      call f_release_routine()
+
     
       !!@if(target_function==TARGET_FUNCTION_IS_HYBRID) then
       !!@   ist=1
@@ -2125,11 +2142,11 @@ module get_basis
       !!    end do
       !!end if
     
-      if (iproc==0) then
-          call yaml_map('Preconditioning',.true.)
-      end if
+      ! if (iproc==0) then
+      !     call yaml_map('Preconditioning',.true.)
+      ! end if
     
-      call f_release_routine()
+      ! call f_release_routine()
     
     
       contains

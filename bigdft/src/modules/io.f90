@@ -24,7 +24,7 @@ module io
   public :: find_neighbours
   public :: plot_density
   public :: plot_locreg_grids
-  public :: write_energies
+  public :: write_energies, write_band_structure_energies, energies_consistency
   public :: io_files_exists
   public :: get_sparse_matrix_format
 
@@ -1085,7 +1085,6 @@ module io
          call deallocate_atomic_structure(astruct_ghost)
          call nullify_atomic_structure(astruct_ghost)
       end if
-
 
    end subroutine find_neighbours
 
@@ -2360,6 +2359,42 @@ module io
 
     end subroutine plot_locreg_grids
 
+    !> Write the energies for a given iteration
+    subroutine write_band_structure_energies(energs,label)
+      use module_types
+      use module_bigdft_output
+      implicit none
+      !Arguments
+      type(band_structure_energies), intent(in) :: energs
+      character(len=*), intent(in):: label 
+      !local variables
+      logical :: yesen
+
+      yesen=get_verbose_level() > 0
+
+      if (yesen) then
+         call yaml_newline()
+         call yaml_mapping_open(trim(label),flow=.true.)
+         call dump_component('Ekin',energs%ekin)
+         call dump_component('Epot',energs%epot)
+         call dump_component('Enl',energs%eproj)
+         call dump_component('EexctX',energs%eexctX)
+         call dump_component('EvSIC',energs%evsic)
+         call yaml_mapping_close()
+      end if
+
+      contains
+
+      subroutine dump_component(lbl, val)
+         use module_precisions
+         implicit none
+         character(len=*), intent(in) :: lbl
+         real(gp), intent(in) :: val
+
+         if (val /= 0.0_gp) call yaml_map(trim(lbl),val,fmt='(1pe18.11)')
+
+      end subroutine
+    end subroutine write_band_structure_energies
 
     !> Write the energies for a given iteration
     subroutine write_energies(iter,energs,gnrm,gnrm_zero,comment,scf_mode,only_energies,label)
@@ -2402,36 +2437,20 @@ module io
       if (yesen) then
          call yaml_newline()
          call yaml_mapping_open(trim(label_),flow=.true.)
-      !call yaml_flow_map()
-      !call yaml_indent_map('Energies')
-         if (energs%ekin /= 0.0_gp)&
-              call yaml_map('Ekin',energs%ekin,fmt='(1pe18.11)')
-         if (energs%epot /= 0.0_gp)&
-              call yaml_map('Epot',energs%epot,fmt='(1pe18.11)')
-         if (energs%eproj /= 0.0_gp)&
-              call yaml_map('Enl',energs%eproj,fmt='(1pe18.11)')
-         if (energs%eh /= 0.0_gp)&
-              call yaml_map('EH',energs%eh,fmt='(1pe18.11)')
-         if (energs%exc /= 0.0_gp)&
-              call yaml_map('EXC',energs%exc,fmt='(1pe18.11)')
-         if (energs%evxc /= 0.0_gp)&
-              call yaml_map('EvXC',energs%evxc,fmt='(1pe18.11)')
-         if (energs%eexctX /= 0.0_gp)&
-              call yaml_map('EexctX',energs%eexctX,fmt='(1pe18.11)')
-         if (energs%evsic /= 0.0_gp)&
-              call yaml_map('EvSIC',energs%evsic,fmt='(1pe18.11)')
-         if (energs%epaw /= 0.0_gp)&
-              call yaml_map('Epaw',energs%epawdc,fmt='(1pe18.11)')
+         call dump_component('Ekin',energs%eH_KS%ekin)
+         call dump_component('Epot',energs%eH_KS%epot)
+         call dump_component('Enl',energs%eH_KS%eproj)
+         call dump_component('EH',energs%eh)
+         call dump_component('EXC',energs%exc)
+         call dump_component('EvXC',energs%evxc)
+         call dump_component('EexctX',energs%eH_KS%eexctX)
+         call dump_component('EvSIC',energs%eH_KS%evsic)
+         call dump_component('Epaw',energs%epawdc)
          if (len(trim(comment)) > 0) then
-            if (energs%eion /= 0.0_gp)&
-                 call yaml_map('Eion',energs%eion,fmt='(1pe18.11)')
-            if (energs%edisp /= 0.0_gp)&
-                 call yaml_map('Edisp',energs%edisp,fmt='(1pe18.11)')
-            if (energs%excrhoc /= 0.0_gp)&
-                 call yaml_map('Exc(rhoc)',energs%excrhoc,fmt='(1pe18.11)')
-            if (energs%eTS /= 0.0_gp)&
-                 call yaml_map('TS',energs%eTS,fmt='(1pe18.11)')
-
+            call dump_component('Eion',energs%eion)
+            call dump_component('Edisp',energs%edisp)
+            call dump_component('Exc(rhoc)',energs%excrhoc)
+            call dump_component('TS',energs%eTS)
          end if
          call yaml_mapping_close()
       end if
@@ -2448,6 +2467,16 @@ module io
 
 
       contains
+
+      subroutine dump_component(lbl, val)
+         implicit none
+         character(len=*), intent(in) :: lbl
+         real(gp), intent(in) :: val
+
+         if (val /= 0.0_gp) call yaml_map(trim(lbl),val,fmt='(1pe18.11)')
+
+      end subroutine
+
 
         subroutine write_iter()
           implicit none
@@ -2474,6 +2503,31 @@ module io
 
         end subroutine write_iter
     end subroutine write_energies
+
+
+    subroutine energies_consistency(e_BS,trH, message)
+      use f_utils, only: f_get_option
+      use yaml_output
+      use module_precisions
+      implicit none
+      real(gp), intent(in) :: e_BS,trH
+      character(len=*), intent(in), optional :: message
+      !local variables
+      character(len=*), parameter :: msg='Trace of the Hamiltonian'
+      character(len=len(msg)) :: msg_
+      real(gp) :: tt
+
+      msg_= f_get_option(msg,len(msg_),message)
+
+      tt=(e_BS-trH)/trH
+      if (abs(tt) <= 1.d-10 .or. abs(trH-e_BS) <= 1.d-8) return
+      call yaml_newline()
+      call yaml_mapping_open('Energy inconsistencies')
+         call yaml_map('Band Structure Energy',e_BS,fmt='(1pe22.14)')
+         call yaml_map(trim(msg_),trH,fmt='(1pe22.14)')
+         if (trH /= 0.0_gp) call yaml_map('Relative inconsistency',tt,fmt='(1pe9.2)')
+      call yaml_mapping_close()
+   end subroutine energies_consistency
 
 
    subroutine get_sparse_matrix_format(iformat, sparse_format)

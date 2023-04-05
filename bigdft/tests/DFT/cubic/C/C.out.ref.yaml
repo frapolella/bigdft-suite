@@ -664,7 +664,7 @@
    Wavefunction memory occupation in the extended grid (Bytes)::  723168
     #Calculating tail corrections, orbitals are processed separately
    Corrected Energies: {Ekin:  3.38031478029E+00, Epot: -5.41961184476E+00, 
-                       Eproj:  6.49654247559E-01}
+                         Enl:  6.49654247559E-01}
    Total energy with tail correction   : -5.33931896700394226E+00
   #-------------------------------- Warnings obtained during the run, check their relevance!
  WARNINGS:

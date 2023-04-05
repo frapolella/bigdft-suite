@@ -42,6 +42,15 @@ module module_types
 
   private
 
+  type, public :: band_structure_energies
+     real(gp) :: ekin    =0.0_gp!< Kinetic term
+     real(gp) :: epot    =0.0_gp!< local potential energy
+     real(gp) :: eproj   =0.0_gp!< energy of PSP projectors
+     real(gp) :: eexctX  =0.0_gp!< exact exchange energy
+     real(gp) :: evsic   =0.0_gp!< Self-Interaction-Corrected energy
+     type(fmpi_irecvbuf) :: irecv !<buffer for receiving the reduced data of the energies
+  end type band_structure_energies
+
   !> Contains all energy terms
   type, public :: energy_terms
      real(gp) :: eh      =0.0_gp!< Hartree energy
@@ -49,16 +58,11 @@ module module_types
      real(gp) :: evxc    =0.0_gp!< Energy from the exchange-correlation potential
      real(gp) :: eion    =0.0_gp!< Ion-Ion interaction
      real(gp) :: edisp   =0.0_gp!< Dispersion force energy
-     real(gp) :: ekin    =0.0_gp!< Kinetic term
-     real(gp) :: epot    =0.0_gp!< local potential energy
-     real(gp) :: eproj   =0.0_gp!< energy of PSP projectors
-     real(gp) :: eexctX  =0.0_gp!< exact exchange energy
      real(gp) :: eelec   =0.0_gp!< electrostatic energy. Replaces the hartree energy for cavities
      real(gp) :: ebs=0.0_gp
      real(gp) :: eKS=0.0_gp
      real(gp) :: trH=0.0_gp     !< Trace of Hamiltonian i.e. band structure
      real(gp) :: evsum=0.0_gp
-     real(gp) :: evsic=0.0_gp
      real(gp) :: excrhoc=0.0_gp
      real(gp) :: epaw=0.0_gp, epawdc=0.0_gp
      real(gp) :: eTS=0.0_gp
@@ -66,8 +70,8 @@ module module_types
      real(gp) :: energy=0.0_gp  !< The functional which is minimized
      real(gp) :: e_prev=0.0_gp  !< The previous value, to show the delta
      real(gp) :: trH_prev=0.0_gp!< The previous value, to show the delta
+     type(band_structure_energies) :: eH_KS !< energies related to the KS hamiltonian terms
      !real(gp), dimension(:,:), pointer :: fion,f
-     type(fmpi_irecvbuf) :: energs_irecv !<buffer for receiving the reduced data of the energies
      integer(kind = 8) :: c_obj=int(0,kind=8) !< Storage of the C wrapper object.
   end type energy_terms
 
@@ -406,10 +410,36 @@ module module_types
  public :: deallocate_linear_matrices,pkernel_seq_is_needed
  !public :: matrixindex_in_compressed_fortransposed_null
  public :: matrixindex_in_compressed_fortransposed2_null
- public :: total_energies, energies_synchronization, energies_ensure
+ public :: total_energies, energies_synchronization, energies_ensure, energies_copy_values
+ public :: energy_free_energy,energy_kohn_sham,energy_band_structure, energy_double_counting
+ public :: set_exctx_treatment, get_exctX_treatment, exctx_op2p_flag, exct_yes, nullify_band_structure_energies
 
 
 contains
+
+  pure subroutine nullify_band_structure_energies(en)
+    implicit none
+    type(band_structure_energies), intent(out) :: en
+    en%ekin    =0.0_gp
+    en%epot    =0.0_gp
+    en%eproj   =0.0_gp
+    en%eexctX  =0.0_gp
+    en%evsic   =0.0_gp
+    call nullify_fmpi_irecvbuf(en%irecv)
+  end subroutine nullify_band_structure_energies
+   
+  subroutine energies_copy_values(src,dest)
+   implicit none
+    type(band_structure_energies), intent(in) :: src
+    type(band_structure_energies), intent(inout) :: dest !preserve the status of the pointers
+
+    dest%ekin  =src%ekin
+    dest%epot  =src%epot
+    dest%eproj =src%eproj
+    dest%eexctX=src%eexctX
+    dest%evsic =src%evsic
+
+  end subroutine energies_copy_values
 
   !> Nullify all energy terms
   pure function energy_terms_null() result(en)
@@ -420,16 +450,11 @@ contains
     en%evxc    =0.0_gp
     en%eion    =0.0_gp
     en%edisp   =0.0_gp
-    en%ekin    =0.0_gp
-    en%epot    =0.0_gp
-    en%eproj   =0.0_gp
-    en%eexctX  =0.0_gp
     en%eelec   =0.0_gp
     en%ebs     =0.0_gp
     en%eKS     =0.0_gp
     en%trH     =0.0_gp
     en%evsum   =0.0_gp
-    en%evsic   =0.0_gp
     en%excrhoc =0.0_gp
     en%epaw    =0.0_gp
     en%epawdc  =0.0_gp
@@ -438,20 +463,132 @@ contains
     en%energy  =0.0_gp
     en%e_prev  =0.0_gp
     en%trH_prev=0.0_gp
-    call nullify_fmpi_irecvbuf(en%energs_irecv)
+    call nullify_band_structure_energies(en%eH_KS)
     en%c_obj   =int(0,kind=8)
   end function energy_terms_null
 
-subroutine energies_synchronization(energs,xc,nproc,comm)
-   use module_xc
+subroutine energies_synchronization(energs,nproc,comm)
    use wrapper_MPI
    implicit none
    integer, intent(in) :: nproc
    integer(fmpi_integer), intent(in) :: comm
+   type(band_structure_energies), intent(inout) :: energs
+  
+   if (.true.) then
+     if (nproc > 1) call fmpi_allreduce([energs%ekin, energs%epot, energs%eproj, energs%evsic],&
+         irecvbuf=energs%irecv,op=FMPI_SUM,comm=comm)
+   else
+     if (nproc > 1) call fmpi_allreduce(energs%ekin,energs%epot,energs%eproj,energs%evsic,&
+         op=FMPI_SUM, comm=comm)
+   end if
+end subroutine energies_synchronization
+
+subroutine energies_ensure(energs)
+   use wrapper_MPI, only: fmpi_irecvbuf_get_data
+   use module_bigdft_mpi, only: bigdft_mpi
+   implicit none
+   type(band_structure_energies), intent(inout) :: energs
+   !quick return if already assigned
+   if (.not. associated(energs%irecv%d_receivebuf)) return
+   call fmpi_irecvbuf_get_data(energs%irecv,energs%ekin,energs%epot,energs%eproj,energs%evsic)
+end subroutine energies_ensure
+
+pure subroutine set_exctx_treatment(eexctX,op2p_flag)
+   use f_precisions, only: UNINITIALIZED
+   implicit none
+   logical, intent(in) :: op2p_flag
+   real(gp), intent(out) :: eexctX
+
+   if (op2p_flag) then
+     eexctX = UNINITIALIZED(1.0_gp)
+   else
+     eexctX=0.0_gp
+   end if
+end subroutine set_exctx_treatment
+
+pure function exctx_op2p_flag(eexctX) result(op2p_flag)
+   use f_precisions, only: UNINITIALIZED
+   implicit none
+   real(gp), intent(in) :: eexctX
+   logical :: op2p_flag
+   op2p_flag = eexctX == UNINITIALIZED(1.0_gp)
+end function exctx_op2p_flag
+
+function exct_yes(xc) result(exctX)
+   use module_xc
+   implicit none
+   type(xc_info), intent(in) :: xc
+   logical :: exctX
+
+   exctX = xc_exctXfac(xc) /= 0.0_gp
+
+end function exct_yes
+
+subroutine get_exctx_treatment(xc,eexctX,op2p_flag,exctX)
+ use module_xc
+ implicit none
+ type(xc_info), intent(in) :: xc
+ real(gp), intent(inout) :: eexctX
+ logical, intent(out) :: op2p_flag, exctX
+
+ op2p_flag=exctx_op2p_flag(eexctX)
+ exctX = exct_yes(xc)
+ eexctX=0.0_gp
+
+end subroutine get_exctx_treatment
+
+pure function energy_double_counting(energs) result(e_DC)
+   implicit none
+   type(energy_terms), intent(in) :: energs
+   real(gp) :: e_DC
+
+   e_DC = -energs%eh+energs%exc-energs%evxc-&
+       energs%eH_KS%eexctX-energs%eH_KS%evsic+energs%eion+energs%edisp+&
+       energs%epawdc!-energs%excrhoc
+end function energy_double_counting
+
+pure function energy_band_structure(energs) result(e_BS)
+   implicit none
+   type(band_structure_energies), intent(in) :: energs
+   real(gp) :: e_BS
+
+   e_BS = energs%ekin+energs%epot+energs%eproj !the potential energy should contain also exctX
+end function energy_band_structure
+
+pure function energy_kohn_sham(energs) result(e_KS)
+   implicit none
+   type(energy_terms), intent(in) :: energs
+   real(gp) :: e_KS
+
+   e_KS = energs%ebs + energy_double_counting(energs)
+end function energy_kohn_sham
+
+pure function energy_free_energy(energs) result(e_G)
+   implicit none
+   type(energy_terms), intent(in) :: energs
+   real(gp) :: e_G
+
+   e_G = energy_kohn_sham(energs)-energs%eTS+energs%ePV
+end function energy_free_energy
+
+!> Calculate total energies from the energy terms
+subroutine total_energies(energs, xc, iter, iproc)
+   use module_xc
+   use module_bigdft_profiling
+   use module_bigdft_mpi, only: bigdft_mpi
+   implicit none
    type(energy_terms), intent(inout) :: energs
+   integer, intent(in) :: iter, iproc
    type(xc_info), intent(in) :: xc
    !local variables
    logical :: exctX
+
+   call f_routine(id='total_energies')
+   call energies_ensure(energs%eH_KS)
+   !define the correct hartree energy in the case of electrostatic contribution
+   if (energs%eelec /= 0.0_gp) then
+      energs%eh=energs%eH_KS%epot-energs%eelec-energs%evxc
+   end if
 
    exctX = xc_exctXfac(xc) /= 0.0_gp
    !up to this point, the value of the potential energy is
@@ -459,47 +596,17 @@ subroutine energies_synchronization(energs,xc,nproc,comm)
    !whereas it should consider also the value coming from the
    !exact exchange operator (twice the exact exchange energy)
    !this operation should be done only here since the exctX energy is already reduced
-   !SM: Divide by nproc due to the reduction later on
-   if (exctX) energs%epot=energs%epot+2.0_gp*energs%eexctX/real(nproc,kind=8)
-   if (.true.) then
-     if (nproc > 1) call fmpi_allreduce([energs%ekin, energs%epot, energs%eproj, energs%evsic],&
-         irecvbuf=energs%energs_irecv,op=FMPI_SUM,comm=comm)
-   else
-     if (nproc > 1) call fmpi_allreduce(energs%ekin,energs%epot,energs%eproj,energs%evsic,&
-         op=FMPI_SUM, comm=comm)
-   end if
-   !define the correct hartree energy in the case of electrostatic contribution
-   ! can be postponed in the total_energies
-   if (energs%eelec /= 0.0_gp) then
-      energs%eh=energs%epot-energs%eelec-energs%evxc
-   end if
-end subroutine energies_synchronization
+   if (exctX) energs%eH_KS%epot=energs%eH_KS%epot+2.0_gp*energs%eH_KS%eexctX
 
-subroutine energies_ensure(energs)
-   use wrapper_MPI, only: fmpi_irecvbuf_get_data
-   implicit none
-   type(energy_terms), intent(inout) :: energs
-   if (.not. associated(energs%energs_irecv%d_receivebuf)) return
-   call fmpi_irecvbuf_get_data(energs%energs_irecv,energs%ekin,energs%epot,energs%eproj,energs%evsic)
-end subroutine energies_ensure
+   !band structure energy calculated with occupation numbers
+   energs%ebs=energy_band_structure(energs%eH_KS) !energs%eH_KS%ekin+energs%eH_KS%epot+energs%eH_KS%eproj !the potential energy contains also exctX
+   !this is the Kohn-Sham energy
+   energs%eKS=energy_kohn_sham(energs) ! energs%ebs-energs%eh+energs%exc-energs%evxc-&
+       ! energs%eH_KS%eexctX-energs%eH_KS%evsic+energs%eion+energs%edisp+&
+       ! energs%epawdc!-energs%excrhoc
 
-!> Calculate total energies from the energy terms
-subroutine total_energies(energs, iter, iproc)
-  use module_bigdft_profiling
-  implicit none
-  type(energy_terms), intent(inout) :: energs
-  integer, intent(in) :: iter, iproc
-  call f_routine(id='total_energies')
-  call energies_ensure(energs)
-  !band structure energy calculated with occupation numbers
-  energs%ebs=energs%ekin+energs%epot+energs%eproj !the potential energy contains also exctX
-  !this is the Kohn-Sham energy
-  energs%eKS=energs%ebs-energs%eh+energs%exc-energs%evxc-&
-       energs%eexctX-energs%evsic+energs%eion+energs%edisp+&
-       energs%epawdc!-energs%excrhoc
-
-  ! Gibbs Free Energy
-  energs%energy=energs%eKS-energs%eTS+energs%ePV
+   ! Gibbs Free Energy
+   energs%energy=energy_free_energy(energs) !energs%eKS-energs%eTS+energs%ePV
 
   if (energs%c_obj /= 0) then
      call timing(iproc,'energs_signals','ON')
