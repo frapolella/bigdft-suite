@@ -1732,15 +1732,12 @@ O2spin_diag:
  Raw forces norm (Ha/Bohr): 2.51e-6
  norm(P): 3.5e-8
  Orbitals: 2.9e-7
- EBS: 5.8e-7
- EBS higher temperature: 5.8e-7
  EH: 1.9e-6
  EXC: 3.5e-7
  Ekin: 2.3e-6
  Enl: 1.4e-6
  Epot: 2.8e-6
  EvXC: 1.4e-6
- eF: 7.5e-5
  Omega: 2.8e-7
  energy: 8.e-8
  Energy (Hartree): 8.e-8
@@ -1753,23 +1750,32 @@ O2spin_diag:
  delta: 1.1e-10
  Fermi Energy: 2.2e-9
  Suggested Fermi Level: 2.2e-9
- HOMO energy: 3.9e-8
- LUMO energy: 1.5e-8
- HOMO-LUMO gap (Ha): 2.4e-8
- HOMO-LUMO gap (eV): 6.6e-7
  Asymmetry of kernel: 0.00025
- difference: 9.1e-11
  relative difference: 5.9e-11
  Tr(H): 8.1e-5
- Tr(K): 2.5e-3
  spin occupations: 2.5e-3
  trace(KH): 8.0e-7
  trace(KS): 5.8e-10
  trace(Ktilde): 3.9e-10
- P vector: 3.5e-8
  Q matrix: 2.1e-6
  Multipole coefficients: 1.1e-7
  Checking the total multipoles based on the atomic multipoles: 1.1e-10
+ EBS: 6.518e-07
+ EBS higher temperature: 6.517e-07
+ HOMO energy: 4.319e-08
+ HOMO-LUMO gap (Ha): 2.709e-08
+ HOMO-LUMO gap (eV): 7.37e-07
+ LUMO energy: 1.611e-08
+ P vector: 3.891e-08
+ Tr(K): 0.002768
+ difference: 1.021e-10
+ eF: 8.401e-05
+ norm(P): 3.886e-08
+ q1: 2.001e-07
+ spin occupations: 0.002768
+ trace(KH): 9.016e-07
+ trace(KS): 6.401000000000001e-10
+ trace(Ktilde): 4.381e-10
 
 O2spin_foe:
  Atomic Forces (Ha/Bohr): 3.e-7
@@ -1850,6 +1856,7 @@ O2spin_dirmin:
  trace(KH): 3.6e-06
  spin down - Max deviation from unity in reorthonormalize_coeff: 1.1e-07
  spin down - Mean deviation from unity in reorthonormalize_coeff: 1.1e-09
+ spin up - Max deviation from unity in reorthonormalize_coeff: 1.128e-11
 
 verysparse:
  Total charge: 2.3e-8
