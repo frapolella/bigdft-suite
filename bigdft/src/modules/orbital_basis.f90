@@ -836,7 +836,7 @@ contains
     type(ket), intent(in) :: psi
 
     pot%npot = pot%parent%npot
-    pot%pot => local_operator_get_pot_for_orbital(pot%parent, psi%iorbp)
+    pot%pot => local_operator_get_pot_for_orbital(pot%parent, psi%iorbp, psi%lr)
 
     if ((pot%ilr /= psi%ilr .or. pot%ispin /= psi%ispin) .and. associated(pot%parent%comgp%recvBuf)) then
        call extract_potential(psi%ispin, psi%lr, pot%parent%glr, pot%pot, pot%parent%comgp)
