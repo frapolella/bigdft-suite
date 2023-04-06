@@ -13,8 +13,7 @@ A standard compilation might look something like this:
     git clone https://gitlab.com/l_sim/bigdft-suite.git
     mkdir build
     cd build
-    python ../bigdft-suite/Installer.py \
-           -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc autogen
+    python ../bigdft-suite/Installer.py autogen
     python ../bigdft-suite/Installer.py \
            -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc build
 
@@ -27,9 +26,10 @@ BigDFT sources are installed. This can be useful for development.
     git clone https://gitlab.com/l_sim/bigdft-suite.git
     mkdir upstream build
     cd upstream
-    cp ../bigdft-suite/rcfiles/ubuntu_OMP.rc buildrc
     python ../bigdft-suite/Installer.py autogen
-    python ../bigdft-suite/bundler/jhbuild.py build upstream-suite
+    python ../bigdft-suite/bundler/jhbuild.py \
+           -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc \
+           build upstream-suite
 
 Then you add ``extra_prefixes=["/path/to/upstream"]`` to the rcfile you wish
 to use for building the BigDFT sources.
@@ -38,7 +38,8 @@ to use for building the BigDFT sources.
 
     cd ../build
     python ../bigdft-suite/Installer.py \
-           -f ../bigdft-suite/rcfiles/no_upstream.rc build -a no_upstream
+           -f ../bigdft-suite/rcfiles/no_upstream.rc \
+           build -a no_upstream
 
 Below we will go into detail about the installer script and the rc files
 used to configure the code for your desired platform.
