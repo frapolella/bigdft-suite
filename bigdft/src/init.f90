@@ -1589,9 +1589,10 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   hpsi = f_malloc(orbs%npsidim_orbs, id = "hpsi")
   if (orbs%npsidim_orbs > 0) call f_zero(orbs%npsidim_orbs, hpsi(1))
   call NonLocalHamiltonianApplication(iproc,at,orbs%npsidim_orbs,orbs,&
-       Lzd,nlpsp,psig,hpsi,energs%eproj,paw)
+       Lzd,nlpsp,psig,hpsi,energs%eH_KS%eproj,paw)
   call f_free(hpsi)
 
+  !this is not correct as the energy should be reduced
   call write_energies(0, energs, 0._gp, 0._gp, "", only_energies=.true.)
 !!$     write(*,*) energs%exc, energs%evxc, energs%eh
 !!$     write(*,*) sum(denspot%V_XC), maxval(denspot%V_XC), minval(denspot%V_XC)
@@ -1980,12 +1981,9 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !allocate the wavefunction in the transposed way to avoid allocations/deallocations
   hpsi = f_malloc_ptr(max(1,max(orbse%npsidim_orbs,orbse%npsidim_comp)),id='hpsi')
 
-  !call vcopy(orbse%npsidim,psi,1,hpsi,1)
-  if (input%exctxpar == 'OP2P') then
-     energs%eexctX = UNINITIALIZED(1.0_gp)
-  else
-     energs%eexctX=0.0_gp
-  end if
+!call vcopy(orbse%npsidim,psi,1,hpsi,1)
+
+  call set_exctx_treatment(energs%eH_KS%eexctX,input%exctxpar == 'OP2P')
 
   !change temporarily value of Lzd%npotddim
   allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
@@ -2000,7 +1998,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
   call FullHamiltonianApplication(iproc,nproc,at,orbse,&
        Lzde,nlpsp,confdatarr,denspot%dpbox,denspot%pot_work,psi,hpsi,paw,&
-       energs,input%SIC,GPUe,denspot%xc,&
+       energs%eH_KS,input%SIC,GPUe,denspot%xc,&
        pkernel=denspot%pkernelseq)
 
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
@@ -2019,6 +2017,8 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   deallocate(confdatarr)
 
+  call total_energies(energs, denspot%xc, 0, iproc)
+
 !!!  !calculate the overlap matrix knowing that the original functions are gaussian-based
 !!!  allocate(thetaphi(2,G%nat),stat=i_stat)
 !!!  call memocc(i_stat,thetaphi,'thetaphi',subname)
@@ -2036,7 +2036,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 !!!  deallocate(thetaphi,stat=i_stat)
 !!!  call memocc(i_stat,i_all,'thetaphi',subname)
 
-  accurex=abs(eks-energs%ekin)
+  accurex=abs(eks-energs%eH_KS%ekin)
   !tolerance for comparing the eigenvalues in the case of degeneracies
   etol=accurex/real(orbse%norbu,gp)
 
@@ -2044,8 +2044,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   if (iproc == 0 .and. get_verbose_level() > 1 .and. domain_geocode(at%astruct%dom)=='F') &
        call yaml_map('Expected kinetic energy',eks,fmt='(f19.10)')
   if (iproc==0) call yaml_newline()
-
-  call total_energies(energs, 0, iproc)
 
   if (iproc==0) then
      !yaml output
@@ -2276,7 +2274,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   logical :: exists
   real(kind=8) :: pnrm
   integer, dimension(:,:,:), pointer :: frag_env_mapping
-  type(work_mpiaccumulate) :: energs_work
+  !type(work_mpiaccumulate) :: energs_work
   type(orbital_basis) :: ob
   !real(gp), dimension(:,:), allocatable :: ks, ksk
   !real(gp) :: nonidem
@@ -3282,9 +3280,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         order_taylor=in%lin%order_taylor ! since this is intent(inout)
         !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
 
-        energs_work = work_mpiaccumulate_null()
-        energs_work%ncount = 4
-        call allocate_work_mpiaccumulate(energs_work)
+        ! energs_work = work_mpiaccumulate_null()
+        ! energs_work%ncount = 4
+        ! call allocate_work_mpiaccumulate(energs_work)
 
         if (in%lin%diag_start) then
            scf_mode=LINEAR_MIXDENS_SIMPLE
@@ -3298,11 +3296,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              infoCoeff,energs,nlpsp,in%SIC,tmb,pnrm,.false.,.true.,.true.,.false.,&
              .true.,0,0,0,order_taylor,in%lin%max_inversion_error,&
              in%calculate_KS_residue,in%calculate_gap, &
-             energs_work,.false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
+             .false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
              in%store_overlap_matrices, cdft=cdft)
              !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
-        call deallocate_work_mpiaccumulate(energs_work)
+        ! call deallocate_work_mpiaccumulate(energs_work)
 
         !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 

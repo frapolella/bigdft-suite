@@ -68,7 +68,7 @@ scalars.o: $(mpi_include)
 mpi.o: $(mpi_include) alltoall.o allreduce.o allgather.o
 test_mpi_wrappers.o: mpi.o
 onesided.o:  $(GET_INCLUDES) scalars.o
-allreduce.o: $(ALLREDUCE_INCLUDES) scalars.o
+allreduce.o: $(ALLREDUCE_INCLUDES) scalars.o sendrecv.o
 alltoall.o: $(ALLTOALL_INCLUDES) allreduce.o onesided.o
 allgather.o: $(ALLGATHER_INCLUDES) scalars.o onesided.o bcast.o
 bcast.o: $(BCAST_INCLUDES) scalars.o allreduce.o gather.o

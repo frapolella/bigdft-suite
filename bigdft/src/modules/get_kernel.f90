@@ -18,12 +18,12 @@ module get_kernel
         energs,nlpsp,SIC,tmb,fnrm,calculate_overlap_matrix,invert_overlap_matrix,&
         calculate_pspandkin,communicate_phi_for_lsumrho,&
         calculate_ham,extra_states,itout,it_scc,order_taylor,max_inversion_error,&
-        calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
+        calculate_KS_residue,calculate_gap,remove_coupling_terms,factor,tel,occopt,&
         full_coeffs, store_overlap_matrices, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_precisions
       use module_types
-      use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
+      use module_interfaces, only: LocalHamiltonianApplication
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use diis_sd_optimization
       use yaml_output
@@ -75,7 +75,7 @@ module get_kernel
       logical,intent(in):: calculate_overlap_matrix, invert_overlap_matrix, calculate_pspandkin
       logical,intent(in):: communicate_phi_for_lsumrho
       logical,intent(in) :: calculate_ham, calculate_KS_residue, calculate_gap
-      type(work_mpiaccumulate),intent(inout) :: energs_work
+      !type(work_mpiaccumulate),intent(inout) :: energs_work
       logical,intent(in) :: remove_coupling_terms
       real(kind=8), intent(in) :: factor, tel
       logical, intent(in) :: full_coeffs ! for diag - whether or not to store the full (tmb%orbs%norb) coefficients
@@ -109,10 +109,6 @@ module get_kernel
       call f_routine(id='get_coeff')
 
       if(calculate_ham) then
-          !!energs_work = work_mpiaccumulate_null()
-          !!energs_work%ncount = 4
-          !!call allocate_work_mpiaccumulate(energs_work)
-
           ! n3p = f_malloc(0.to.nproc-1,id='n3p')
           ! do jproc=0,nproc-1
           !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
@@ -182,18 +178,18 @@ module get_kernel
               if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
 
               call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
+                   tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%eproj,tmb%paw)
               ! only kinetic as waiting for communications
               call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                    tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
+                   & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,3,denspot%xc,&
                    & pkernel=denspot%pkernelseq,&
                    & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
               if (auxiliary_arguments_present) then
                   if (tmb%ham_descr%npsidim_orbs > 0) then
                       call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                      eproj = energs%eproj
-                      ekin = energs%ekin
+                      eproj = energs%eH_KS%eproj
+                      ekin = energs%eH_KS%ekin
                   end if
               end if
               if (iproc==0) then
@@ -201,8 +197,8 @@ module get_kernel
               end if
           else
               call f_memcpy(src=hphi_pspandkin, dest=tmb%hpsi)
-              energs%eproj = eproj
-              energs%ekin = ekin
+              energs%eH_KS%eproj = eproj
+              energs%eH_KS%ekin = ekin
               if (iproc==0) then
                   call yaml_map('PSP and kinetic Hamiltonian application','from memory')
               end if
@@ -216,18 +212,18 @@ module get_kernel
                & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
           call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
+               & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,2,denspot%xc,&
                & pkernel=denspot%pkernelseq,&
                & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
           call timing(iproc,'glsynchham1','ON')
           call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               & tmb%orbs,tmb%ham_descr%lzd,GPU,denspot%xc,tmb%hpsi,&
-               energs, energs_work)
+               & tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&
+               energs%eH_KS)
           call timing(iproc,'glsynchham1','OF')
           deallocate(confdatarrtmp)
 
 
-
+          !call energies_ensure(energs)
           !!if (iproc==0) write(*,'(a,5es20.12)') 'ekin, eh, epot, eproj, eex', &
           !!              energs%ekin, energs%eh, energs%epot, energs%eproj, energs%exc
 
@@ -586,21 +582,21 @@ module get_kernel
       end if
 
       if (calculate_ham) then
-          if (nproc>1) then
-              ! Wait for the communication of energs_work on root
-             !call mpi_fenceandfree(energs_work%window)
-             call fmpi_win_shut(energs_work%window)
-          end if
+        call energies_ensure(energs%eH_KS)
+          ! if (nproc>1) then
+          !     ! Wait for the communication of energs_work on root
+          !    !call mpi_fenceandfree(energs_work%window)
+          !    call fmpi_win_shut(energs_work%window)
+          ! end if
 
-          ! Copy the value, only necessary on root
-          if (iproc==0) then
-              energs%ekin = energs_work%receivebuf(1)
-              energs%epot = energs_work%receivebuf(2)
-              energs%eproj = energs_work%receivebuf(3)
-              energs%evsic = energs_work%receivebuf(4)
-          end if
+          ! ! Copy the value, only necessary on root
+          ! if (iproc==0) then
+          !     energs%ekin = energs_work%receivebuf(1)
+          !     energs%epot = energs_work%receivebuf(2)
+          !     energs%eproj = energs_work%receivebuf(3)
+          !     energs%evsic = energs_work%receivebuf(4)
+          ! end if
 
-          !!call deallocate_work_mpiaccumulate(energs_work)
       end if
 
       if (iproc==0) call yaml_mapping_close() !close kernel update

@@ -67,23 +67,28 @@ module f_sendrecv
 
     end subroutine fmpi_waitall
 
-    subroutine fmpi_wait(request)
+    subroutine fmpi_wait(request, status)
       implicit none
       ! Local variables
-      integer,intent(in) :: request
+      integer(fmpi_integer),intent(in) :: request
+      integer(fmpi_integer), dimension(FMPI_STATUS_SIZE), intent(out), optional :: status
       ! Local variables
       integer :: ierr,tcat
 
-      if (request /= FMPI_REQUEST_NULL) then
-         tcat=TCAT_WAIT
-         ! Synchronize the communication
-         call f_timer_interrupt(tcat)
+      if (request == FMPI_REQUEST_NULL) return
+
+      tcat=TCAT_WAIT
+      ! Synchronize the communication
+      call f_timer_interrupt(tcat)
+      if (present(status)) then
+         call MPI_WAIT(request, status, ierr)
+      else
          call MPI_WAIT(request, FMPI_STATUSES_IGNORE, ierr)
-         call f_timer_resume()
-         if (ierr/=0) then
-            call f_err_throw('An error in calling to MPI_WAIT occured',&
-                 err_id=ERR_MPI_WRAPPERS)
-         end if
+      end if
+      call f_timer_resume()
+      if (ierr/=0) then
+         call f_err_throw('An error in calling to MPI_WAIT occured',&
+              err_id=ERR_MPI_WRAPPERS)
       end if
     end subroutine fmpi_wait
 

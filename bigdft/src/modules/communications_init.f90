@@ -4182,7 +4182,7 @@ module communications_init
       integer,intent(in) :: iproc, nproc, i3start, j3start, j3end, n1, n2, n3, n3p
       integer,dimension(1:4,0:nproc-1),intent(in) :: i3startend
       real(kind=8),dimension(0:n1,0:n2,j3start:j3end),intent(inout) :: weightloc
-      real(kind=8),dimension(0:n1,0:n2,1:max(1,n3p)),intent(out) :: weightppp
+      real(kind=8),dimension(0:n1,0:n2,1:max(1,n3p)),intent(inout) :: weightppp
       type(fmpi_win),intent(inout) :: window
 
       ! Local variables

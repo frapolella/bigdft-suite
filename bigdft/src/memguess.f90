@@ -129,7 +129,6 @@ program memguess
    type(sparse_matrix) :: smat_s, smat_m, smat_l
    type(f_enumerator) :: inputpsi
    type(orbital_basis) :: ob
-
    call f_lib_initialize()
    !initialize errors and timings as bigdft routines are called
    call bigdft_init_errors()
@@ -1534,6 +1533,7 @@ program memguess
         & runObj%rst%KSwfn%orbs, runObj%rst%tmb%npsidim_orbs, runObj%rst%tmb%npsidim_comp, &
         & runObj%rst%tmb%orbs, runObj%rst%KSwfn%Lzd, runObj%rst%tmb%Lzd, nlpsp, runObj%rst%KSwfn%comms, &
         & ref_frags, output_grid = (output_grid > 0))
+
    call MemoryEstimator(nproc,runObj%inputs%idsx,runObj%rst%KSwfn%Lzd%Glr,&
         & runObj%rst%KSwfn%orbs%norb,runObj%rst%KSwfn%orbs%nspinor,&
         & runObj%rst%KSwfn%orbs%nkpts,nlpsp%nprojel,&

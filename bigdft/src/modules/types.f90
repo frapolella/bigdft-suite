@@ -35,40 +35,44 @@ module module_types
   use module_cfd
   use module_asd
   use diis_sd_optimization, only: diis_objects
-  use wrapper_MPI, only: fmpi_win
+  use wrapper_MPI, only: fmpi_win, fmpi_irecvbuf, nullify_fmpi_irecvbuf
   use f_enums
 
   implicit none
 
   private
 
+  type, public :: band_structure_energies
+     real(gp) :: ekin    =0.0_gp!< Kinetic term
+     real(gp) :: epot    =0.0_gp!< local potential energy
+     real(gp) :: eproj   =0.0_gp!< energy of PSP projectors
+     real(gp) :: eexctX  =0.0_gp!< exact exchange energy
+     real(gp) :: evsic   =0.0_gp!< Self-Interaction-Corrected energy
+     type(fmpi_irecvbuf) :: irecv !<buffer for receiving the reduced data of the energies
+  end type band_structure_energies
+
   !> Contains all energy terms
   type, public :: energy_terms
-     real(gp) :: eh      !< Hartree energy
-     real(gp) :: exc     !< Exchange-correlation energy
-     real(gp) :: evxc    !< Energy from the exchange-correlation potential
-     real(gp) :: eion    !< Ion-Ion interaction
-     real(gp) :: edisp   !< Dispersion force energy
-     real(gp) :: ekin    !< Kinetic term
-     real(gp) :: epot    !< local potential energy
-     real(gp) :: eproj   !< energy of PSP projectors
-     real(gp) :: eexctX  !< exact exchange energy
-     real(gp) :: eelec   !< electrostatic energy. Replaces the hartree energy for cavities
-     real(gp) :: ebs
-     real(gp) :: eKS
-     real(gp) :: trH     !< Trace of Hamiltonian i.e. band structure
-     real(gp) :: evsum
-     real(gp) :: evsic
-     real(gp) :: excrhoc
-     real(gp) :: epaw, epawdc
-     real(gp) :: eTS
-     real(gp) :: ePV     !< Pressure term
-     real(gp) :: energy  !< The functional which is minimized
-     real(gp) :: e_prev  !< The previous value, to show the delta
-     real(gp) :: trH_prev!< The previous value, to show the delta
+     real(gp) :: eh      =0.0_gp!< Hartree energy
+     real(gp) :: exc     =0.0_gp!< Exchange-correlation energy
+     real(gp) :: evxc    =0.0_gp!< Energy from the exchange-correlation potential
+     real(gp) :: eion    =0.0_gp!< Ion-Ion interaction
+     real(gp) :: edisp   =0.0_gp!< Dispersion force energy
+     real(gp) :: eelec   =0.0_gp!< electrostatic energy. Replaces the hartree energy for cavities
+     real(gp) :: ebs=0.0_gp
+     real(gp) :: eKS=0.0_gp
+     real(gp) :: trH=0.0_gp     !< Trace of Hamiltonian i.e. band structure
+     real(gp) :: evsum=0.0_gp
+     real(gp) :: excrhoc=0.0_gp
+     real(gp) :: epaw=0.0_gp, epawdc=0.0_gp
+     real(gp) :: eTS=0.0_gp
+     real(gp) :: ePV=0.0_gp     !< Pressure term
+     real(gp) :: energy=0.0_gp  !< The functional which is minimized
+     real(gp) :: e_prev=0.0_gp  !< The previous value, to show the delta
+     real(gp) :: trH_prev=0.0_gp!< The previous value, to show the delta
+     type(band_structure_energies) :: eH_KS !< energies related to the KS hamiltonian terms
      !real(gp), dimension(:,:), pointer :: fion,f
-
-     integer(kind = 8) :: c_obj !< Storage of the C wrapper object.
+     integer(kind = 8) :: c_obj=int(0,kind=8) !< Storage of the C wrapper object.
   end type energy_terms
 
 
@@ -214,14 +218,6 @@ module module_types
       type(linmat_auxiliary) :: auxm
       type(linmat_auxiliary) :: auxl
   end type linear_matrices
-
-  type,public :: work_mpiaccumulate
-    integer :: ncount
-    real(wp),dimension(:),pointer :: receivebuf
-    real(wp),dimension(:),pointer :: sendbuf
-    type(fmpi_win) :: window
-  end type work_mpiaccumulate
-
 
   !> DIIS parameters for the optimization of the localized support functions
   type, public :: localizedDIISParameters
@@ -407,18 +403,43 @@ module module_types
  public :: nullify_paw_objects
  public :: cprj_to_array,deallocate_gwf_c
  public :: local_zone_descriptors_null
- public :: energy_terms_null, work_mpiaccumulate_null
- public :: allocate_work_mpiaccumulate, deallocate_work_mpiaccumulate
+ public :: energy_terms_null
  public :: nullify_orbitals_data, nullify_DFT_wavefunctions
  public :: SIC_data,orthon_data,input_variables,evaltoocc
  public :: linear_matrices_null, linmat_auxiliary_null, deallocate_linmat_auxiliary
  public :: deallocate_linear_matrices,pkernel_seq_is_needed
  !public :: matrixindex_in_compressed_fortransposed_null
  public :: matrixindex_in_compressed_fortransposed2_null
-
+ public :: total_energies, energies_synchronization, energies_ensure, energies_copy_values
+ public :: energy_free_energy,energy_kohn_sham,energy_band_structure, energy_double_counting
+ public :: set_exctx_treatment, get_exctX_treatment, exctx_op2p_flag, exct_yes, nullify_band_structure_energies
 
 
 contains
+
+  pure subroutine nullify_band_structure_energies(en)
+    implicit none
+    type(band_structure_energies), intent(out) :: en
+    en%ekin    =0.0_gp
+    en%epot    =0.0_gp
+    en%eproj   =0.0_gp
+    en%eexctX  =0.0_gp
+    en%evsic   =0.0_gp
+    call nullify_fmpi_irecvbuf(en%irecv)
+  end subroutine nullify_band_structure_energies
+   
+  subroutine energies_copy_values(src,dest)
+   implicit none
+    type(band_structure_energies), intent(in) :: src
+    type(band_structure_energies), intent(inout) :: dest !preserve the status of the pointers
+
+    dest%ekin  =src%ekin
+    dest%epot  =src%epot
+    dest%eproj =src%eproj
+    dest%eexctX=src%eexctX
+    dest%evsic =src%evsic
+
+  end subroutine energies_copy_values
 
   !> Nullify all energy terms
   pure function energy_terms_null() result(en)
@@ -429,16 +450,11 @@ contains
     en%evxc    =0.0_gp
     en%eion    =0.0_gp
     en%edisp   =0.0_gp
-    en%ekin    =0.0_gp
-    en%epot    =0.0_gp
-    en%eproj   =0.0_gp
-    en%eexctX  =0.0_gp
     en%eelec   =0.0_gp
     en%ebs     =0.0_gp
     en%eKS     =0.0_gp
     en%trH     =0.0_gp
     en%evsum   =0.0_gp
-    en%evsic   =0.0_gp
     en%excrhoc =0.0_gp
     en%epaw    =0.0_gp
     en%epawdc  =0.0_gp
@@ -447,8 +463,158 @@ contains
     en%energy  =0.0_gp
     en%e_prev  =0.0_gp
     en%trH_prev=0.0_gp
+    call nullify_band_structure_energies(en%eH_KS)
     en%c_obj   =int(0,kind=8)
   end function energy_terms_null
+
+subroutine energies_synchronization(energs,nproc,comm)
+   use wrapper_MPI
+   implicit none
+   integer, intent(in) :: nproc
+   integer(fmpi_integer), intent(in) :: comm
+   type(band_structure_energies), intent(inout) :: energs
+  
+   if (.true.) then
+     if (nproc > 1) call fmpi_allreduce([energs%ekin, energs%epot, energs%eproj, energs%evsic],&
+         irecvbuf=energs%irecv,op=FMPI_SUM,comm=comm)
+   else
+     if (nproc > 1) call fmpi_allreduce(energs%ekin,energs%epot,energs%eproj,energs%evsic,&
+         op=FMPI_SUM, comm=comm)
+   end if
+end subroutine energies_synchronization
+
+subroutine energies_ensure(energs)
+   use wrapper_MPI, only: fmpi_irecvbuf_get_data
+   use module_bigdft_mpi, only: bigdft_mpi
+   implicit none
+   type(band_structure_energies), intent(inout) :: energs
+   !quick return if already assigned
+   if (.not. associated(energs%irecv%d_receivebuf)) return
+   call fmpi_irecvbuf_get_data(energs%irecv,energs%ekin,energs%epot,energs%eproj,energs%evsic)
+end subroutine energies_ensure
+
+pure subroutine set_exctx_treatment(eexctX,op2p_flag)
+   use f_precisions, only: UNINITIALIZED
+   implicit none
+   logical, intent(in) :: op2p_flag
+   real(gp), intent(out) :: eexctX
+
+   if (op2p_flag) then
+     eexctX = UNINITIALIZED(1.0_gp)
+   else
+     eexctX=0.0_gp
+   end if
+end subroutine set_exctx_treatment
+
+pure function exctx_op2p_flag(eexctX) result(op2p_flag)
+   use f_precisions, only: UNINITIALIZED
+   implicit none
+   real(gp), intent(in) :: eexctX
+   logical :: op2p_flag
+   op2p_flag = eexctX == UNINITIALIZED(1.0_gp)
+end function exctx_op2p_flag
+
+function exct_yes(xc) result(exctX)
+   use module_xc
+   implicit none
+   type(xc_info), intent(in) :: xc
+   logical :: exctX
+
+   exctX = xc_exctXfac(xc) /= 0.0_gp
+
+end function exct_yes
+
+subroutine get_exctx_treatment(xc,eexctX,op2p_flag,exctX)
+ use module_xc
+ implicit none
+ type(xc_info), intent(in) :: xc
+ real(gp), intent(inout) :: eexctX
+ logical, intent(out) :: op2p_flag, exctX
+
+ op2p_flag=exctx_op2p_flag(eexctX)
+ exctX = exct_yes(xc)
+ eexctX=0.0_gp
+
+end subroutine get_exctx_treatment
+
+pure function energy_double_counting(energs) result(e_DC)
+   implicit none
+   type(energy_terms), intent(in) :: energs
+   real(gp) :: e_DC
+
+   e_DC = -energs%eh+energs%exc-energs%evxc-&
+       energs%eH_KS%eexctX-energs%eH_KS%evsic+energs%eion+energs%edisp+&
+       energs%epawdc!-energs%excrhoc
+end function energy_double_counting
+
+pure function energy_band_structure(energs) result(e_BS)
+   implicit none
+   type(band_structure_energies), intent(in) :: energs
+   real(gp) :: e_BS
+
+   e_BS = energs%ekin+energs%epot+energs%eproj !the potential energy should contain also exctX
+end function energy_band_structure
+
+pure function energy_kohn_sham(energs) result(e_KS)
+   implicit none
+   type(energy_terms), intent(in) :: energs
+   real(gp) :: e_KS
+
+   e_KS = energs%ebs + energy_double_counting(energs)
+end function energy_kohn_sham
+
+pure function energy_free_energy(energs) result(e_G)
+   implicit none
+   type(energy_terms), intent(in) :: energs
+   real(gp) :: e_G
+
+   e_G = energy_kohn_sham(energs)-energs%eTS+energs%ePV
+end function energy_free_energy
+
+!> Calculate total energies from the energy terms
+subroutine total_energies(energs, xc, iter, iproc)
+   use module_xc
+   use module_bigdft_profiling
+   use module_bigdft_mpi, only: bigdft_mpi
+   implicit none
+   type(energy_terms), intent(inout) :: energs
+   integer, intent(in) :: iter, iproc
+   type(xc_info), intent(in) :: xc
+   !local variables
+   logical :: exctX
+
+   call f_routine(id='total_energies')
+   call energies_ensure(energs%eH_KS)
+   !define the correct hartree energy in the case of electrostatic contribution
+   if (energs%eelec /= 0.0_gp) then
+      energs%eh=energs%eH_KS%epot-energs%eelec-energs%evxc
+   end if
+
+   exctX = xc_exctXfac(xc) /= 0.0_gp
+   !up to this point, the value of the potential energy is
+   !only taking into account the local potential part
+   !whereas it should consider also the value coming from the
+   !exact exchange operator (twice the exact exchange energy)
+   !this operation should be done only here since the exctX energy is already reduced
+   if (exctX) energs%eH_KS%epot=energs%eH_KS%epot+2.0_gp*energs%eH_KS%eexctX
+
+   !band structure energy calculated with occupation numbers
+   energs%ebs=energy_band_structure(energs%eH_KS) !energs%eH_KS%ekin+energs%eH_KS%epot+energs%eH_KS%eproj !the potential energy contains also exctX
+   !this is the Kohn-Sham energy
+   energs%eKS=energy_kohn_sham(energs) ! energs%ebs-energs%eh+energs%exc-energs%evxc-&
+       ! energs%eH_KS%eexctX-energs%eH_KS%evsic+energs%eion+energs%edisp+&
+       ! energs%epawdc!-energs%excrhoc
+
+   ! Gibbs Free Energy
+   energs%energy=energy_free_energy(energs) !energs%eKS-energs%eTS+energs%ePV
+
+  if (energs%c_obj /= 0) then
+     call timing(iproc,'energs_signals','ON')
+     call energs_emit(energs%c_obj, iter, 0) ! 0 is for BIGDFT_E_KS in C.
+     call timing(iproc,'energs_signals','OF')
+  end if
+  call f_release_routine()
+end subroutine total_energies
 
 
   !> Nullify the data structure associated to Self-Interaction Correction (SIC)
@@ -581,134 +747,6 @@ contains
     call f_free_ptr(rhodsc%fseg_b)
   end subroutine deallocate_rho_descriptors
 
-!!!  subroutine deallocate_Lzd(Lzd)
-!!!    use module_base
-!!!    use box, only: cell_geocode
-!!!    !Arguments
-!!!    type(local_zone_descriptors) :: Lzd
-!!!    !Local variables
-!!!    integer :: ilr
-!!!
-!!!!   nullify the bounds of Glr
-!!!!!$    if ((Lzd%Glr%geocode == 'P' .and. Lzd%Glr%hybrid_on) .or. Lzd%Glr%geocode == 'F') then
-!!!    if ((cell_geocode(Lzd%Glr%mesh) == 'P' .and. Lzd%Glr%hybrid_on) .or. cell_geocode(Lzd%Glr%mesh) == 'F') then
-!!!       nullify(Lzd%Glr%bounds%kb%ibyz_f)
-!!!       nullify(Lzd%Glr%bounds%kb%ibxz_f)
-!!!       nullify(Lzd%Glr%bounds%kb%ibxy_f)
-!!!       nullify(Lzd%Glr%bounds%sb%ibxy_ff)
-!!!       nullify(Lzd%Glr%bounds%sb%ibzzx_f)
-!!!       nullify(Lzd%Glr%bounds%sb%ibyyzz_f)
-!!!       nullify(Lzd%Glr%bounds%gb%ibyz_ff)
-!!!       nullify(Lzd%Glr%bounds%gb%ibzxx_f)
-!!!       nullify(Lzd%Glr%bounds%gb%ibxxyy_f)
-!!!    end if
-!!!    !the arrays which are needed only for free BC
-!!!!!$    if (Lzd%Glr%geocode == 'F') then
-!!!    if (cell_geocode(Lzd%Glr%mesh) == 'F') then
-!!!       nullify(Lzd%Glr%bounds%kb%ibyz_c)
-!!!       nullify(Lzd%Glr%bounds%kb%ibxz_c)
-!!!       nullify(Lzd%Glr%bounds%kb%ibxy_c)
-!!!       nullify(Lzd%Glr%bounds%sb%ibzzx_c)
-!!!       nullify(Lzd%Glr%bounds%sb%ibyyzz_c)
-!!!       nullify(Lzd%Glr%bounds%gb%ibzxx_c)
-!!!       nullify(Lzd%Glr%bounds%gb%ibxxyy_c)
-!!!       nullify(Lzd%Glr%bounds%ibyyzz_r)
-!!!    end if
-!!!
-!!!! nullify the Gnlpspd
-!!!!   call deallocate_proj_descr(Lzd%Gnlpspd,subname)
-!!!!!$   nullify(Lzd%Gnlpspd%nvctr_p)
-!!!!!$   nullify(Lzd%Gnlpspd%nseg_p)
-!!!!!$   nullify(Lzd%Gnlpspd%keyv_p)
-!!!!!$   nullify(Lzd%Gnlpspd%keyg_p)
-!!!!!$   nullify(Lzd%Gnlpspd%nboxp_c)
-!!!!!$   nullify(Lzd%Gnlpspd%nboxp_f)
-!!!
-!!!!Now destroy the Llr
-!!!    do ilr = 1, Lzd%nlr
-!!!       call deallocate_locreg_descriptors(Lzd%Llr(ilr))
-!!!       !call deallocate_lr(Lzd%Llr(ilr))
-!!!!       call deallocate_Lnlpspd(Lzd%Lnlpspd(ilr),subname)
-!!!    end do
-!!!     nullify(Lzd%Llr)
-!!!!     nullify(Lzd%Lnlpspd)
-!!!
-!!!  END SUBROUTINE deallocate_Lzd
-!!!
-!!$  !> Nullify a DFT_local_fields structure
-!!$  subroutine nullify_DFT_local_fields(denspot)
-!!$    implicit none
-!!$    type(DFT_local_fields),intent(out) :: denspot
-!!$
-!!$    nullify(denspot%rhov)
-!!$    nullify(denspot%mix)
-!!$    nullify(denspot%rho_psi)
-!!$    nullify(denspot%rho_C)
-!!$    nullify(denspot%V_ext)
-!!$    nullify(denspot%V_XC)
-!!$    nullify(denspot%Vloc_KS)
-!!$    nullify(denspot%f_XC)
-!!$    nullify(denspot%rho_work)
-!!$    nullify(denspot%pot_work)
-!!$    call nullify_rho_descriptors(denspot%rhod)
-!!$    call nullify_denspot_distribution(denspot%dpbox)
-!!$    call nullify_coulomb_operator(denspot%pkernel)
-!!$    call nullify_coulomb_operator(denspot%pkernelseq)
-!!$
-!!$  end subroutine nullify_DFT_local_fields
-
-
-!!$  subroutine nullify_coulomb_operator(coul_op)
-!!$    implicit none
-!!$    type(coulomb_operator),intent(out) :: coul_op
-!!$    nullify(coul_op%kernel)
-!!$  end subroutine nullify_coulomb_operator
-!!$
-!!$
-!!$  subroutine copy_coulomb_operator(coul1,coul2)
-!!$    implicit none
-!!$    type(coulomb_operator),intent(in) :: coul1
-!!$    type(coulomb_operator),intent(inout) :: coul2
-!!$
-!!$    if(associated(coul2%kernel)) then
-!!$      call f_free_ptr(coul2%kernel)
-!!$    end if
-!!$    coul2%kernel   =>coul1%kernel
-!!$    coul2%itype_scf= coul1%itype_scf
-!!$    coul2%mu       = coul1%mu
-!!$    coul2%geocode  = coul1%geocode
-!!$    coul2%ndims    = coul1%ndims
-!!$    coul2%hgrids   = coul1%hgrids
-!!$    coul2%angrad   = coul1%angrad
-!!$    coul2%work1_GPU= coul1%work1_GPU
-!!$    coul2%work2_GPU= coul1%work2_GPU
-!!$    coul2%k_GPU    = coul1%k_GPU
-!!$    coul2%plan     = coul1%plan
-!!$    coul2%geo      = coul1%geo
-!!$    coul2%igpu     = coul1%igpu
-!!$    coul2%initCufftPlan=coul1%initCufftPlan
-!!$    coul2%keepGPUmemory=coul1%keepGPUmemory
-!!$  ! mpi_env:
-!!$    coul2%mpi_env%mpi_comm = coul1%mpi_env%mpi_comm
-!!$    coul2%mpi_env%iproc    = coul1%mpi_env%iproc
-!!$    coul2%mpi_env%nproc    = coul1%mpi_env%nproc
-!!$    coul2%mpi_env%igroup   = coul1%mpi_env%igroup
-!!$    coul2%mpi_env%ngroup   = coul1%mpi_env%ngroup
-!!$
-!!$  end subroutine copy_coulomb_operator
-!!$
-!!$
-!!$  subroutine deallocate_coulomb_operator(coul_op)
-!!$    implicit none
-!!$    type(coulomb_operator),intent(inout) :: coul_op
-!!$
-!!$    if(associated(coul_op%kernel)) then
-!!$      call f_free_ptr(coul_op%kernel)
-!!$    end if
-!!$    call nullify_coulomb_operator(coul_op)
-!!$  end subroutine deallocate_coulomb_operator
-
-
   subroutine nullify_rho_descriptors(rhod)
     implicit none
     type(rho_descriptors),intent(out) :: rhod
@@ -832,42 +870,6 @@ contains
             .or. in%SIC%alpha /= 0.0_gp
 
   end function pkernel_seq_is_needed
-
-
-
-  pure function work_mpiaccumulate_null() result(w)
-    implicit none
-    type(work_mpiaccumulate) :: w
-    call nullify_work_mpiaccumulate(w)
-  end function work_mpiaccumulate_null
-
-
-  pure subroutine nullify_work_mpiaccumulate(w)
-    implicit none
-    type(work_mpiaccumulate),intent(out) :: w
-    w%ncount = 0
-    !w%window = 0
-    nullify(w%receivebuf)
-    nullify(w%sendbuf)
-  end subroutine nullify_work_mpiaccumulate
-
-
-  subroutine allocate_work_mpiaccumulate(w)
-    use module_bigdft_arrays
-    implicit none
-    type(work_mpiaccumulate),intent(inout) :: w
-    w%receivebuf = f_malloc_ptr(w%ncount,id='w%receivebuf')
-    w%sendbuf = f_malloc_ptr(w%ncount,id='w%sendbuf')
-  end subroutine allocate_work_mpiaccumulate
-
-
-  subroutine deallocate_work_mpiaccumulate(w)
-    use module_bigdft_arrays
-    implicit none
-    type(work_mpiaccumulate),intent(inout) :: w
-    call f_free_ptr(w%receivebuf)
-    call f_free_ptr(w%sendbuf)
-  end subroutine deallocate_work_mpiaccumulate
 
 
   !> create a null Lzd. Note: this is the correct way of defining

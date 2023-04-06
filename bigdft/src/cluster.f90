@@ -13,7 +13,7 @@
 !!  Does an electronic structure calculation.
 !!  Output is the total energy and the forces
 !!   @warning psi, keyg, keyv and eval should be freed after use outside of the routine.
-subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,pressure,&
+subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      KSwfn,tmb,rxyz_old,in,GPU,infocode)
   use module_precisions
   use f_enums
@@ -55,7 +55,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   use public_enums
   use module_input_keys, only: SIC_data_null,print_dft_parameters,inputpsiid_set_policy,set_inputpsiid
   use orbitalbasis
-  use io, only: plot_density,io_files_exists, writemywaves, readmywaves
+  use io, only: plot_density,io_files_exists, writemywaves, readmywaves, write_band_structure_energies
   use PSbox, only: PS_gather
   use foe_common, only: init_foe
   use test_mpi_wrappers, only: test_mpi_alltoallv
@@ -76,7 +76,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz_old
   real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
   type(energy_terms), intent(out) :: energs
-  real(gp), intent(out) :: energy,fnoise,pressure
+  real(gp), intent(out) :: energy,pressure
   real(gp), dimension(6), intent(out) :: strten
   real(gp), dimension(3,atoms%astruct%nat), intent(out) :: fxyz
   !> Encloses some information about the status of the run
@@ -130,7 +130,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   type(f_enumerator) :: inputpsi,output_denspot
   type(dictionary), pointer :: dict_timing_info
   type(orbital_basis) :: ob,ob_occ,ob_virt,ob_prime
-  type(energy_terms) :: energs_fake
+  type(band_structure_energies) :: eH_KS_fake
   real(kind=8),dimension(:,:),allocatable :: locreg_centers
   real(kind=8),dimension(:),allocatable :: charge_fake
   !Variable for TDHF
@@ -269,7 +269,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   call f_routine(id=subname)
 
   energs = energy_terms_null()
-  energs_fake= energy_terms_null()
+  call nullify_band_structure_energies(eH_KS_fake) !energs_fake= energy_terms_null()
 
   DoLastRunThings=.false. !to avoid the implicit save attribute
 
@@ -739,7 +739,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   call timing(bigdft_mpi%mpi_comm,'INIT','PR')
 
   !start the optimization
-  energs%eexctX=0.0_gp
+  energs%eH_KS%eexctX=0.0_gp !LG: seems unnecessary here
   ! Skip the following part in the linear scaling case.
   skip_if_linear: if (inputpsi .hasattr. 'CUBIC') then
      call kswfn_optimization_loop(iproc, nproc, optLoop, &
@@ -1157,12 +1157,12 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
               call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
                    KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
                    psi_perturbed,hpsi_perturbed,&
-                   KSwfn%PAW,energs_fake,in%SIC,GPU,denspot%xc,&
+                   KSwfn%PAW,eH_KS_fake,in%SIC,GPU,denspot%xc,&
                    denspot%pkernelseq)
               call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
                    KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
                    hpsi_perturbed,h2psi_perturbed,&
-                   KSwfn%PAW,energs_fake,in%SIC,GPU,denspot%xc,&
+                   KSwfn%PAW,eH_KS_fake,in%SIC,GPU,denspot%xc,&
                    denspot%pkernelseq)
 
               call orbital_basis_associate(ob_occ,orbs=KSwfn%orbs,&
@@ -1402,7 +1402,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
   !------------------------------------------------------------------------
   if ((in%rbuf > 0.0_gp) .and. domain_geocode(atoms%astruct%dom) == 'F' .and. DoLastRunThings ) then
-     if (in%SIC%alpha /= 0.0_gp) call f_err_throw('Tail correction not admitted with SIC corrections for the moment',&
+     if (in%SIC%alpha /= 0.0_gp) call f_err_throw('Tail correction not admitted with SIC corrections',&
              err_name='BIGDFT_RUNTIME_ERROR')
 
      call timing(iproc,'Tail          ','ON')
@@ -1423,20 +1423,21 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
      call CalculateTailCorrection(iproc,nproc,atoms,in%rbuf,KSwfn%orbs,&
           KSwfn%Lzd%Glr,nlpsp,in%ncongt,denspot%pot_work,KSwfn%Lzd%hgrids,&
           rxyz,in%crmult,in%frmult,in%nspin,&
-          KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%ekin,energs%epot,energs%eproj,KSwfn%paw)
+          KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%eH_KS%ekin,energs%eH_KS%epot,energs%eH_KS%eproj,KSwfn%paw)
 
      if (f_associated(pot_ref_count)) call f_ref_free(pot_ref_count)
      call f_free_ptr(denspot%pot_work)
 
-     energs%ebs=energs%ekin+energs%epot+energs%eproj
-     energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%evsic+energs%eion+energs%edisp-energs%eTS+energs%ePV
+     energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj
+     energy=energy_kohn_sham(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%evsic+energs%eion+energs%edisp-energs%eTS+energs%ePV
 
      if (iproc == 0) then
-        call yaml_mapping_open('Corrected Energies', flow=.true.)
-        call yaml_map('Ekin', energs%ekin, fmt='(1pe18.11)')
-        call yaml_map('Epot', energs%epot, fmt='(1pe18.11)')
-        call yaml_map('Eproj',energs%eproj,fmt='(1pe18.11)')
-        call yaml_mapping_close()
+        call write_band_structure_energies(energs%eH_KS,label='Corrected Energies')
+        ! call yaml_mapping_open('Corrected Energies', flow=.true.)
+        ! call yaml_map('Ekin', energs%ekin, fmt='(1pe18.11)')
+        ! call yaml_map('Epot', energs%epot, fmt='(1pe18.11)')
+        ! call yaml_map('Eproj',energs%eproj,fmt='(1pe18.11)')
+        ! call yaml_mapping_close()
         call yaml_map('Total energy with tail correction',energy,fmt='(1pe24.17)')
         call yaml_mapping_close()
      endif
@@ -1445,7 +1446,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   else
      call pkernel_free(denspot%pkernel)
      !    No tail calculation
-     if (nproc > 1) call fmpi_barrier(comm=bigdft_mpi%mpi_comm)!,ierr)
+     if (nproc > 1) call fmpi_barrier(comm=bigdft_mpi%mpi_comm)
      call f_free_ptr(denspot%rhov)
      call f_free_ptr(denspot%V_XC)
      call dpbox_free(denspot%dpbox)
@@ -1595,7 +1596,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use f_enums
   use module_types
   use module_interfaces, only: denspot_set_history, hpsitopsi, last_orthon
-  use io, only: write_energies
+  use io, only: write_energies, energies_consistency
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
@@ -1733,14 +1734,12 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
                 .and. opt%itrep <= in%occupancy_control_nrepmax) .or. &
                 (.not. (opt%scf .hasattr. 'MIXING') .and. opt%iter <= in%occupancy_control_itermax &
                 .and. opt%itrep <= in%occupancy_control_nrepmax)
-
            !Calculates the application of the Hamiltonian on the wavefunction
            call psitohpsi(iproc,nproc,atoms,scpot,denspot,opt%itrp,opt%iter,opt%scf,alphamix,&
                 nlpsp,in%unblock_comms,GPU,KSwfn,energs,opt%rpnrm,xcstr)
-
            endlooprp= (opt%itrp > 1 .and. opt%rpnrm <= opt%rpnrm_cv) .or. opt%itrp == opt%itrpmax
 
-           call total_energies(energs, opt%iter, iproc)
+           call total_energies(energs, denspot%xc, opt%iter, iproc)
 
            !check for convergence or whether max. numb. of iterations exceeded
            if (endloop) then
@@ -1756,7 +1755,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
            !control the previous value of idsx_actual
            idsx_actual_before=KSwfn%diis%idsx
            iter_for_diis=iter_for_diis+1
-           call hpsitopsi(iproc,nproc,iter_for_diis,idsx,KSwfn,atoms,nlpsp,energs%eproj)
+           call hpsitopsi(iproc,nproc,iter_for_diis,idsx,KSwfn,atoms,nlpsp,energs%eH_KS%eproj)
 
            if (inputpsi == 'INPUT_PSI_LCAO') then !might insert the policy here
               if ((opt%gnrm > 4.d0 .and. KSwfn%orbs%norbu /= KSwfn%orbs%norbd) .or. &
@@ -1992,19 +1991,20 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
   !this warning can be deplaced in write_energies
   if (inputpsi /= 'INPUT_PSI_EMPTY') then
-     energs%ebs=energs%ekin+energs%epot+energs%eproj !the potential energy contains also exctX
+     energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj !the potential energy contains also exctX
      !write this warning only if the system is closed shell
      call check_closed_shell(KSwfn%orbs,lcs)
-     if (abs(energs%evsum-energs%ebs) > 1.d-8 .and. iproc==0 .and. lcs) then
-        call yaml_newline()
-        call yaml_mapping_open('Energy inconsistencies')
-        call yaml_map('Band Structure Energy',energs%ebs,fmt='(1pe22.14)')
-        call yaml_map('Sum of Eigenvalues',energs%evsum,fmt='(1pe22.14)')
-        if (energs%evsum /= 0.0_gp) call yaml_map('Relative inconsistency',(energs%ebs-energs%evsum)/energs%evsum,fmt='(1pe9.2)')
-        call yaml_mapping_close()
-        !write( *,'(1x,a,2(1x,1pe20.13))')&
-        !  &   'Difference:evsum,energybs',energs%evsum,energs%ebs
-     end if
+     if (lcs .and. iproc==0) call energies_consistency(e_BS=energs%ebs,trH=energs%evsum,message='Sum of Eigenvalues')
+     ! if (abs(energs%evsum-energs%ebs) > 1.d-8 .and. iproc==0 .and. lcs) then
+     !    call yaml_newline()
+     !    call yaml_mapping_open('Energy inconsistencies')
+     !    call yaml_map('Band Structure Energy',energs%ebs,fmt='(1pe22.14)')
+     !    call yaml_map('Sum of Eigenvalues',energs%evsum,fmt='(1pe22.14)')
+     !    if (energs%evsum /= 0.0_gp) call yaml_map('Relative inconsistency',(energs%ebs-energs%evsum)/energs%evsum,fmt='(1pe9.2)')
+     !    call yaml_mapping_close()
+     !    !write( *,'(1x,a,2(1x,1pe20.13))')&
+     !    !  &   'Difference:evsum,energybs',energs%evsum,energs%ebs
+     ! end if
   end if
   ! Clean KSwfn parts only needed in the SCF loop.
   call kswfn_free_scf_data(KSwfn, (nproc > 1))
