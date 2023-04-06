@@ -340,7 +340,7 @@ bigdft-coverage:
   script:
     - cd tmp/bigdft/src
     - rm -f sysprop.o
-    - make install FCFLAGS="-O0 --coverage -g -Wall -fbounds-check -I${PWD}/../../install/include"
+    - make install FCFLAGS="-O0 --coverage -g -Wall -fbounds-check -fopenmp -I${PWD}/../../install/include"
     - cd ../tests/DFT/linear
     - *test_environment_variables
     - CHECK_MODE=custom make check checkonly_that="Locreg rotatesmall spin geopt extendedfrags"

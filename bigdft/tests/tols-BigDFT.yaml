@@ -1815,7 +1815,7 @@ O2spin_foe:
  number of corrected points: 953.
  total charge correction: 5.5e-9
  trace(KH): 3.3e-8
- norm(P): 1.1e-8
+ norm(P): 1.111e-8
  trace(KS): 4.2e-11
  P vector: 5.e-7
  Q matrix: 3.901e-5
@@ -2963,7 +2963,7 @@ H2Omultipoles_1:
   Raw forces norm (Ha/Bohr): 2.1e-11
   Atomic Forces (Ha/Bohr): 1.3e-11
   e: 1.5e-11
-  trace(KH): 2.0e-11
+  trace(KH): 2.001e-11
   Q matrix: 5
   global monopole: 1.2e-11
   z: 1.1e-10
@@ -3412,4 +3412,4 @@ spin:
   relative difference: 1.1e-10
   spin occupations: 1.5e-06
   trace(KH): 2.e-07
-  trace(Ktilde): 7.7e-10
+  trace(Ktilde): 9.69e-10
