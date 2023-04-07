@@ -64,6 +64,7 @@ extern "C"
         size_t* const __restrict__ totalSize);
     void dpcpp_fft_destroy_c2c(mkl_descriptor_complex **plan);
     void dpcpp_fft_destroy_r2c(mkl_descriptor_real **plan);
+    void dpcpp_fft_destroy_dbfft(void ** plans);
     void dpcpp_pad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
         const int m1, const int m2, const int m3, const int md1, const int md2, const int md3);
     void dpcpp_unpad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
@@ -78,9 +79,16 @@ extern "C"
         Complex * const d_data, Complex * const d_data2, 
         double const * const __restrict__ d_kernel, const int switch_alg,
         const int geo[3], const double scal);
+    void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
+        void ** plan, int * const __restrict__ switch_alg, 
+        const int geo[3]);
     void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan, 
         Complex * const d_data, Complex * const d_data2, 
         double const * const __restrict__ d_kernel, const int switch_alg,
+        const int geo[3], const double scal);
+    void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
+        Complex * const d_data, Complex * const d_data2, 
+        double const * const __restrict__ d_kernel, 
         const int geo[3], const double scal);
     void dpcpp_3d_psolver_plangeneral(const int N[3], Complex * const d_data, 
         Complex * const d_data2, double * const __restrict__ d_kernel, 
@@ -145,6 +153,12 @@ void dpcpp_fft_destroy_c2c(mkl_descriptor_complex **plan)
 void dpcpp_fft_destroy_r2c(mkl_descriptor_real **plan) 
 {
     dpcpp_fft_destroy<mkl_descriptor_real>(plan);
+}
+
+void dpcpp_fft_destroy_dbfft(void ** plans)
+{
+    delete reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plans[0]);
+    plans[0] = nullptr;
 }
 
 
@@ -680,6 +694,28 @@ double2 store(global double2* out, size_t offset, double2 value, uint3 mnk) {
     return plans;
 }
 
+void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
+    void ** plan, int * const __restrict__ switch_alg, 
+    const int geo[3]) 
+{
+    *switch_alg = 0;
+
+    plan[0] = new std::array<bbfft::plan<sycl::event>, 6>;
+
+    const int NX = N[0];
+    const int NY = N[1];
+    const int NZ = N[2];
+
+    const int geo1 = geo[0];
+    const int geo2 = geo[1];
+    const int geo3 = geo[2];
+
+    const int ysize=NY/2+geo2*NY/2;
+    const int zsize=NZ/2+geo3*NZ/2;
+
+    *reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0]) = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
+}
+
 
 void plotHostVector(Complex const * const v, const int NX, const int NY, const int NZ)
 {
@@ -708,14 +744,80 @@ void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
     const int geo[3], const double scal) 
 {
     using namespace bbfft;
-    static bool initialized = false;
-    static std::array<bbfft::plan<sycl::event>, 6> loc_plans;// x_fwd, x_backw, y_fwd, y_backw, z_fwd, z_backw.
-
+    
     const int NX = N[0];
     const int NY = N[1];
     const int NZ = N[2];
 
     if (switch_alg) throw std::invalid_argument("switch alg was not implemented in sycl algorithm.");
+
+    //const int geo1 = geo[0];
+    //const int geo2 = geo[1];
+    //const int geo3 = geo[2];
+
+    //const int ysize=NY/2+geo2*NY/2;
+    //const int zsize=NZ/2+geo3*NZ/2;
+
+    Complex* dst = d_data;
+    Complex* src = d_data2;
+
+    try
+    {
+        //x transform. Note that this pads with 0 on the fly in geo1==0 case.
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(0).execute((double*)dst, (std::complex<double>*)src);
+
+        // Y transform
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(2).execute((std::complex<double>*)src, (std::complex<double>*)dst);
+
+        //z transpose
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(4).execute((std::complex<double>*)dst, (std::complex<double>*)src);
+
+
+        //multiply with kernel
+        Q->parallel_for<class psolver_general_dbfft_kernelmult>(NY*NZ*(NX/2 + 1), //maybe do this in a double for loop (NZ, NY*(NX/2+1))
+            [=](auto item_ct1)
+            {
+                const int id = item_ct1.get_id();
+
+                //scrambled version
+                // const int z_iter = id / (NY*(NX/2 + 1));
+                // const int xy_iter = id % (NY*(NX/2 + 1));
+                // src[id] *= scal*d_kernel[NZ*xy_iter+z_iter];
+                
+                //the following version requires to swap the d_kernel setup in createKernel.f90 line 752
+                src[id] *= scal*d_kernel[id];
+            });
+
+
+        // inverse transform
+        //z transpose
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(5).execute((std::complex<double>*)src, (std::complex<double>*)dst);
+
+        //y transpose
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(3).execute((std::complex<double>*)dst, (std::complex<double>*)src);
+
+        // X transform
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(1).execute((std::complex<double>*)src, (double*)dst); //the wait here is required for the GPU version. It crashes otherwise
+    }
+    catch (std::exception& e)
+    {
+        std::cout << "ERROR: in dpcpp_3d_psolver_general_bfft\n";
+        std::cout << e.what() << std::endl;
+        exit(1);
+    }
+}
+
+void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
+    Complex * const d_data, Complex * const d_data2, 
+    double const * const __restrict__ d_kernel, 
+    const int geo[3], const double scal) 
+{
+    using namespace bbfft;
+    std::array<bbfft::plan<sycl::event>, 6> loc_plans;// x_fwd, x_backw, y_fwd, y_backw, z_fwd, z_backw.
+
+    const int NX = N[0];
+    const int NY = N[1];
+    const int NZ = N[2];
 
     const int geo1 = geo[0];
     const int geo2 = geo[1];
@@ -729,13 +831,7 @@ void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
 
     try
     {
-        //x transpose
-        if (!initialized) //generate all the plans only on the first try
-        {
-            initialized = true;
-            //std::cout << "Initialize plans" << std::endl;
-            loc_plans = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
-        }
+        loc_plans = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
 
         //x transform. Note that this pads with 0 on the fly in geo1==0 case.
         loc_plans[0].execute((double*)dst, (std::complex<double>*)src);
@@ -748,18 +844,18 @@ void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
 
 
         //multiply with kernel
-        Q->parallel_for<class psolver_general_dbfft_kernelmult>(NY*NZ*(NX/2 + 1), //maybe do this in a double for loop (NZ, NY*(NX/2+1))
+        Q->parallel_for<class psolver_general_noplan_dbfft_kernelmult>(NY*NZ*(NX/2 + 1), //maybe do this in a double for loop (NZ, NY*(NX/2+1))
             [=](auto item_ct1)
             {
                 const int id = item_ct1.get_id();
 
                 //scrambled version
-                const int z_iter = id / (NY*(NX/2 + 1));
-                const int xy_iter = id % (NY*(NX/2 + 1));
-                src[id] *= scal*d_kernel[NZ*xy_iter+z_iter];
+                // const int z_iter = id / (NY*(NX/2 + 1));
+                // const int xy_iter = id % (NY*(NX/2 + 1));
+                // src[id] *= scal*d_kernel[NZ*xy_iter+z_iter];
                 
                 //the following version requires to swap the d_kernel setup in createKernel.f90 line 752
-                // src[id] *= scal*d_kernel[id];
+                src[id] *= scal*d_kernel[id];
             });
 
 
@@ -2078,6 +2174,7 @@ extern "C"
 {
     void dpcpp_fft_destroy_r2c(void **plan) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
     void dpcpp_fft_destroy_c2c(void **plan) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_fft_destroy_dbfft(void ** plans) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
     void dpcpp_pad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
         const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
     void dpcpp_unpad_data(double * const __restrict__ h_data, double * const __restrict__ d_data, 
@@ -2088,9 +2185,16 @@ extern "C"
     void dpcpp_3d_psolver_general_plan(const int N[3],
         void ** plan, int * const __restrict__ switch_alg, 
         const int geo[3]) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
+        void ** plan, int * const __restrict__ switch_alg, 
+        const int geo[3]) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
     void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan, 
         Complex * const d_data, Complex * const d_data2, 
         double const * const __restrict__ d_kernel, const int switch_alg,
+        const int geo[3], const double scal) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
+    void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
+        Complex * const d_data, Complex * const d_data2, 
+        double const * const __restrict__ d_kernel, 
         const int geo[3], const double scal) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
     void dpcpp_3d_psolver_general(const int N[3], void **plan, 
         Complex * const d_data, Complex * const d_data2, 

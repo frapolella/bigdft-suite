@@ -137,22 +137,23 @@ contains
         real(f_double) :: scal_p
 
         interface
-            subroutine dpcpp_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, &
-                    geo, scal_p) bind(C, name='dpcpp_3d_psolver_plangeneral')
+            subroutine dpcpp_3d_psolver_general_noplan_dbfft(N, d_data, d_data2, d_kernel, &
+                    geo, scal_p) bind(C, name='dpcpp_3d_psolver_general_noplan_dbfft')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
                 integer(kind=c_int), dimension(3), intent(in) :: N, geo
                 integer(f_address), intent(in), value :: d_data, d_data2, d_kernel
                 real(kind=c_double), value :: scal_p
-            end subroutine dpcpp_3d_psolver_plangeneral
+            end subroutine dpcpp_3d_psolver_general_noplan_dbfft
         end interface
 
 
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p)
         else if (igpu == 2 .or. igpu == 3) then !sycl case
-            call dpcpp_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p)
+            !call dpcpp_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p)
+            call dpcpp_3d_psolver_general_noplan_dbfft(N, d_data, d_data2, d_kernel, geo, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_plangeneral called with invalid value of igpu')
         end if
@@ -337,6 +338,14 @@ contains
             end subroutine dpcpp_fft_destroy_r2c
         end interface
 
+        interface
+            subroutine dpcpp_fft_destroy_dbfft(plans) bind(C, name='dpcpp_fft_destroy_dbfft')
+                use iso_c_binding, only: c_intptr_t
+                implicit none
+                integer(kind=c_intptr_t), dimension(5), intent(inout) :: plans
+            end subroutine dpcpp_fft_destroy_dbfft
+        end interface
+
 
         if (igpu == 1) then !cuda case
             if (plans(1) /= 0) call cufftdestroy_ptr(plans(1))
@@ -350,9 +359,10 @@ contains
             !Note that the two different destroy functions
             !are simply for the sake of ease of readability and to have the simplest
             !possible interface between C++ and Fortran
-            call dpcpp_fft_destroy_r2c(plans(1))
-            call dpcpp_fft_destroy_c2c(plans(3))
-            call dpcpp_fft_destroy_c2c(plans(4))
+            ! call dpcpp_fft_destroy_r2c(plans(1))
+            ! call dpcpp_fft_destroy_c2c(plans(3))
+            ! call dpcpp_fft_destroy_c2c(plans(4))
+            call dpcpp_fft_destroy_dbfft(plans);
         else
             call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
         end if
@@ -499,7 +509,8 @@ contains
     !> interface for the 3d plan generation
     subroutine gpu_3d_psolver_create_plan_interface(igpu, N, plan, switch_alg, geo)
         implicit none
-        integer, intent(in) :: igpu, switch_alg
+        integer, intent(in) :: igpu
+        integer, intent(inout) :: switch_alg
         integer, dimension(3), intent(in) :: N, geo
         integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
 
@@ -508,17 +519,29 @@ contains
                     geo) bind(C, name='dpcpp_3d_psolver_general_plan')
                 use iso_c_binding, only: c_int, c_intptr_t
                 implicit none
-                integer(kind=c_int), intent(in) :: switch_alg
+                integer(kind=c_int), intent(inout) :: switch_alg
                 integer(kind=c_int), dimension(3), intent(in) :: N, geo
                 integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
             end subroutine dpcpp_3d_psolver_general_plan
+        end interface
+
+        interface
+            subroutine dpcpp_3d_psolver_generate_dbfftplans(N, plan, switch_alg, &
+                    geo) bind(C, name='dpcpp_3d_psolver_generate_dbfftplans')
+                use iso_c_binding, only: c_int, c_intptr_t
+                implicit none
+                integer(kind=c_int), intent(inout) :: switch_alg
+                integer(kind=c_int), dimension(3), intent(in) :: N, geo
+                integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
+            end subroutine dpcpp_3d_psolver_generate_dbfftplans
         end interface
 
 
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_general_plan(N, plan, switch_alg, geo)
         else if (igpu == 2 .or. igpu == 3) then !sycl case
-            call dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo)
+            !call dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo)
+            call dpcpp_3d_psolver_generate_dbfftplans(N, plan, switch_alg, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
         end if
