@@ -43,7 +43,6 @@ module rhopotential
      integer(f_long) :: psirDim !< Maximum size to expand psi on mesh
 
      real(wp), dimension(:), pointer :: vpsi_noconf => null() !< Stores the result of local operator without confinement
-     real(wp), dimension(:), pointer :: hphi_pspandkin => null() !< Stores intermediate application of non PSP and kinetic operator
      real(wp), dimension(:), pointer :: distributedPotential => null() !< Typically rhov
      type(locreg_descriptors) :: glr
      type(denspot_distribution) :: dpbox
@@ -285,8 +284,7 @@ module rhopotential
     end subroutine lo_setup_for_glr
 
     function local_operator_new(glr, orbs, dpbox, &
-         xc, pkernel, SIC, potential, comgp, &
-         hphi_pspandkin, vpsi_noconf) result(lt)
+         xc, pkernel, SIC, potential, comgp, vpsi_noconf) result(lt)
       use module_precisions
       use module_xc
       use module_types
@@ -306,7 +304,6 @@ module rhopotential
       type(xc_info), intent(in) :: xc
       type(coulomb_operator), intent(in) :: pkernel
       type(SIC_data), intent(in) :: SIC
-      real(wp), dimension(:), intent(inout), optional, target :: hphi_pspandkin
       real(wp), dimension(:), intent(inout), optional, target :: vpsi_noconf
 
       integer :: ilr, iorb
@@ -344,7 +341,6 @@ module rhopotential
          lt%glr = glr
       end if
 
-      if (present(hphi_pspandkin)) lt%hphi_pspandkin => hphi_pspandkin
       if (present(vpsi_noconf)) lt%vpsi_noconf => vpsi_noconf
     end function local_operator_new
 

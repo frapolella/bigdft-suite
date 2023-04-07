@@ -488,9 +488,15 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   else
      call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
           phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPotKin')
-     call LocalHamiltonianApplication(wfn%Lzd,psi_ob,lt,wfn%hpsi,energs%eH_KS)
+     call timing(iproc,'ApplyLocPotKin','ON')
+     call apply_local_potential(psi_ob, lt, wfn%hpsi, &
+          energs%eH_KS%epot, energs%eH_KS%evsic, energs%eH_KS%eexctX, &
+          energs%eH_KS%econf, ekin = energs%eH_KS%ekin)
+     call timing(iproc,'ApplyLocPotKin','OF')
      call orbital_basis_release(psi_ob)
      call energies_synchronization(energs%eH_KS,nproc,bigdft_mpi%mpi_comm)
+     if (iproc == 0 .and. energs%eH_KS%eexctX /= 0._gp) &
+         call yaml_map('Exact Exchange Energy', energs%eH_KS%eexctX,fmt='(1pe18.11)')
   end if
 
   !here we can reduce and output the density matrix if required

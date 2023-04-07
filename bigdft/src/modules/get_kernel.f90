@@ -131,8 +131,7 @@ module get_kernel
 
          nullify(pkernelSIC%kernel)
          lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
-              denspot%xc, pkernelSIC, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
-              hphi_pspandkin = hphi_pspandkin)
+              denspot%xc, pkernelSIC, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
 
           if (iproc==0) then
               call yaml_map('Hamiltonian application required',.true.)
@@ -164,37 +163,23 @@ module get_kernel
               end if
           end if
 
-          if(calculate_pspandkin) then
-             call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
-                  confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,energs%eH_KS,GPU)
-              if (auxiliary_arguments_present) then
-                  if (tmb%ham_descr%npsidim_orbs > 0) then
-                      eproj = energs%eH_KS%eproj
-                      ekin = energs%eH_KS%ekin
-                  end if
-              end if
-              if (iproc==0) then
-                  call yaml_map('PSP and kinetic Hamiltonian application','recalculated')
-              end if
-          else
-              call f_memcpy(src=hphi_pspandkin, dest=tmb%hpsi)
-              energs%eH_KS%eproj = eproj
-              energs%eH_KS%ekin = ekin
-              if (iproc==0) then
-                  call yaml_map('PSP and kinetic Hamiltonian application','from memory')
-              end if
-              ! only potential
-              call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = confdatarrtmp,&
-                   phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
-              call local_operator_gather(lt, tmb%ham_descr%lzd, tmb%orbs)
-              call timing(iproc,'ApplyLocPot','ON')
-              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, &
-                   energs%eH_KS%evSIC, energs%eH_KS%eexctX, energs%eH_KS%econf)
-              call timing(iproc,'ApplyLocPot','OF')
-              call orbital_basis_release(ob)
-              call timing(iproc,'glsynchham1','ON')
-              call energies_synchronization(energs%eH_KS,nproc,bigdft_mpi%mpi_comm)
-              call timing(iproc,'glsynchham1','OF')
+          if (.not. calculate_pspandkin .and. tmb%ham_descr%npsidim_orbs > 0) then
+             energs%eH_KS%eproj = eproj
+             energs%eH_KS%ekin = ekin
+          end if
+          call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
+               confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,energs%eH_KS,GPU, &
+               pspandkin = hphi_pspandkin, restore = .not. calculate_pspandkin)
+          if (calculate_pspandkin .and. auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
+             eproj = energs%eH_KS%eproj
+             ekin = energs%eH_KS%ekin
+          end if
+          if (iproc==0) then
+             if (calculate_pspandkin) then
+                call yaml_map('PSP and kinetic Hamiltonian application','recalculated')
+             else
+                call yaml_map('PSP and kinetic Hamiltonian application','from memory')
+             end if
           end if
           call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
           deallocate(confdatarrtmp)

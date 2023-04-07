@@ -3,14 +3,13 @@ module module_bigdft_scf_cycle
   private
 
   public :: FullHamiltonianApplication
-  public :: LocalHamiltonianApplication
   public :: NonLocalHamiltonianApplication
 
 contains
   !> Application of the Full Hamiltonian
   subroutine FullHamiltonianApplication(iproc,nproc,lt,at,orbs,&
        Lzd,nlpsp,confdatarr,psi,hpsi,paw,&
-       eH_KS,GPU,orbsocc,psirocc)
+       eH_KS,GPU,orbsocc,psirocc,pspandkin,restore)
     use module_precisions
     use module_types
     use public_enums, only: PSPCODE_PAW
@@ -42,14 +41,14 @@ contains
     type(GPU_pointers), intent(inout) :: GPU
     type(orbitals_data), intent(in), optional :: orbsocc
     real(wp), dimension(:), pointer, optional :: psirocc
+    real(wp), dimension(:), intent(inout), optional :: pspandkin
+    logical, intent(in), optional :: restore
     !PAW variables:
     type(paw_objects),intent(inout)::paw
     type(orbital_basis) :: psi_ob
+    logical :: doRestore
 
     call f_routine(id='FullHamiltonianApplication')
-
-    !put to zero hpsi array (now important since any of the pieces of the hamiltonian is accumulating)
-    call f_zero(hpsi)
 
     !write(*,*) 'lzd%ndimpotisf', lzd%ndimpotisf
     !do i=1,lzd%ndimpotisf
@@ -57,6 +56,9 @@ contains
     !end do
 
     if (GPU%OCLconv) then
+       !put to zero hpsi array (now important since any of the pieces of the hamiltonian is accumulating)
+       call f_zero(hpsi)
+
        !pin potential
        if (.not. associated(lt%pot)) then
           call local_operator_gather(lt, lzd, orbs)
@@ -82,9 +84,48 @@ contains
     else
        call orbital_basis_associate(psi_ob,orbs=orbs,confdatarr=confdatarr,&
             phis_wvl=psi,Lzd=Lzd,orbsocc=orbsocc,psirocc=psirocc,id='LochamPotKin')
-       call NonLocalHamiltonianApplication(iproc,at,size(psi),orbs,&
-            Lzd,nlpsp,psi,hpsi,eH_KS%eproj,paw)
-       call LocalHamiltonianApplication(lzd,psi_ob,lt,hpsi,eH_KS)
+
+       doRestore = .false.
+       if (present(restore)) doRestore = restore .and. present(pspandkin)
+       if (doRestore) then
+          call f_memcpy(dest = hpsi, src = pspandkin)
+       else
+          !put to zero hpsi array (now important since any of the pieces of the hamiltonian is accumulating)
+          call f_zero(hpsi)
+
+          call NonLocalHamiltonianApplication(iproc,at,size(psi),orbs,&
+               Lzd,nlpsp,psi,hpsi,eH_KS%eproj,paw)
+
+          if (associated(lt%comgp%recvBuf)) then
+             call timing(bigdft_mpi%iproc,'ApplyLocKin','ON')
+             call apply_kinetic_operator(psi_ob, hpsi, eH_KS%ekin)
+             call timing(bigdft_mpi%iproc,'ApplyLocKin','OF')
+          end if
+
+          if (present(pspandkin)) then
+             call f_memcpy(src = hpsi, dest = pspandkin)
+          end if
+       end if
+
+       if (.not. associated(lt%pot)) then
+          call local_operator_gather(lt, lzd, psi_ob%orbs)
+       end if
+
+       if (associated(lt%comgp%recvBuf)) then
+          call timing(bigdft_mpi%iproc,'ApplyLocPot','ON')
+          call apply_local_potential(psi_ob, lt, hpsi, &
+               eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, eH_KS%econf)
+          call timing(bigdft_mpi%iproc,'ApplyLocPot','OF')
+       else
+          call timing(bigdft_mpi%iproc,'ApplyLocPotKin','ON')
+          call apply_local_potential(psi_ob, lt, hpsi, &
+               eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, eH_KS%econf, ekin = eH_KS%ekin)
+          call timing(bigdft_mpi%iproc,'ApplyLocPotKin','OF')
+       end if
+
+       if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
+            call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
+
        call orbital_basis_release(psi_ob)
 
        call energies_ensure(eH_KS)
@@ -94,64 +135,6 @@ contains
 
     call f_release_routine()
   END SUBROUTINE FullHamiltonianApplication
-
-
-  !> Application of the Local Hamiltonian
-  subroutine LocalHamiltonianApplication(lzd,psi_ob,lt,hpsi,eH_KS)
-    use module_precisions
-    use module_dpbox, only: denspot_distribution
-    use module_types
-    use module_xc
-    use module_bigdft_output
-    use locreg_operations
-    use module_bigdft_mpi
-    use module_bigdft_errors
-    use module_bigdft_arrays
-    use module_bigdft_profiling
-    use rhopotential
-    use orbitalbasis
-    use locregs
-    use communications_base
-    implicit none
-    !logical, intent(in) :: onlypot !< if true, only the potential operator is applied
-    type(local_zone_descriptors), intent(in) :: lzd
-    type(orbital_basis), intent(in) :: psi_ob
-    type(local_operator), intent(inout) :: lt
-    type(band_structure_energies), intent(inout) :: eH_KS
-    real(wp), dimension(:), intent(inout) :: hpsi
-    !local variables
-    character(len=*), parameter :: subname='LocalHamiltonianApplication'
-
-    call f_routine(id=subname)
-
-    if (associated(lt%comgp%recvBuf)) then
-       call timing(bigdft_mpi%iproc,'ApplyLocKin','ON')
-       call apply_kinetic_operator(psi_ob, hpsi, eH_KS%ekin)
-       call timing(bigdft_mpi%iproc,'ApplyLocKin','OF')
-    end if
-
-    if (.not. associated(lt%pot)) then
-       call local_operator_gather(lt, lzd, psi_ob%orbs)
-    end if
-
-    if (associated(lt%comgp%recvBuf)) then
-       call timing(bigdft_mpi%iproc,'ApplyLocPot','ON')
-       call apply_local_potential(psi_ob, lt, hpsi, &
-            eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, eH_KS%econf)
-       call timing(bigdft_mpi%iproc,'ApplyLocPot','OF')
-    else
-       call timing(bigdft_mpi%iproc,'ApplyLocPotKin','ON')
-       call apply_local_potential(psi_ob, lt, hpsi, &
-            eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, eH_KS%econf, ekin = eH_KS%ekin)
-       call timing(bigdft_mpi%iproc,'ApplyLocPotKin','OF')
-    end if
-
-    if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
-         call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
-
-    call f_release_routine()
-
-  END SUBROUTINE LocalHamiltonianApplication
 
   subroutine NonLocalHamiltonianApplication(iproc,at,npsidim_orbs,orbs,&
        Lzd,nl,psi,hpsi,eproj_sum,paw)

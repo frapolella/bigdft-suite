@@ -876,11 +876,6 @@ contains
     econf = 0._gp
     if (present(ekin)) ekin = 0._gp
 
-    ! Save vpsi before applying the local operator, if required
-    if (associated(lt%hphi_pspandkin) .and. size(lt%hphi_pspandkin) > 0) then
-       call f_memcpy(src = vpsi, dest = lt%hphi_pspandkin)
-    end if
-
     if (lt%exctXcoeff /= 0._gp) then
        if (.not. associated(lt%pkernel%kernel)) call f_err_throw(&
             'ERROR(apply_local_potential): Poisson Kernel must be associated in Exct case',&
