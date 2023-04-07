@@ -16,7 +16,6 @@
 
   <repository type="tarball" name="simgrid" href="https://framagit.org/simgrid/simgrid/uploads/b086147968e111e7b7d7e27e8c4b11c5/"/>
   <repository type="git" name="simgrid-dev" href="https://framagit.org/"/>
-  <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
   <repository type="tarball" name="openbabel" href="https://github.com/openbabel/openbabel/releases/download/openbabel-3-1-1/"/>
   <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
@@ -79,11 +78,6 @@
       </if>
     </dependencies>
   </autotools>
-
-  <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v2.5.1.tar.gz" version="2.5.1" checkoutdir="ntpoly"/>
-    <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
-  </cmake>
 
   <distutils id="sphinx-fortran">
     <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
