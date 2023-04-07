@@ -48,6 +48,7 @@ module module_types
      real(gp) :: eproj   =0.0_gp!< energy of PSP projectors
      real(gp) :: eexctX  =0.0_gp!< exact exchange energy
      real(gp) :: evsic   =0.0_gp!< Self-Interaction-Corrected energy
+     real(gp) :: econf   =0.0_gp!< confinement energy
      type(fmpi_irecvbuf) :: irecv !<buffer for receiving the reduced data of the energies
   end type band_structure_energies
 

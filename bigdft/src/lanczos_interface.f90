@@ -1054,10 +1054,10 @@ contains
 
     paw%usepaw = .false.
     nullify(pkernel%kernel)
-    lt = local_operator_new(ha%lzd, ha%orbs, ha%dpbox, ha%xc, &
+    lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
          pkernel, ha%SIC, potential = ha%potential)
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
@@ -1065,7 +1065,7 @@ contains
     !Qvect_tmp   =  wrk
 
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
 
     call local_operator_free(lt)
@@ -1169,10 +1169,10 @@ contains
 
     paw%usepaw = .false.
     nullify(pkernel%kernel)
-    lt = local_operator_new(ha%lzd, ha%orbs, ha%dpbox, ha%xc, &
+    lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
          pkernel, ha%SIC, potential = ha%potential)
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp,wrk,paw,&
+         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
     call local_operator_free(lt)
 

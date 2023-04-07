@@ -455,8 +455,9 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   ! thread 0 does mpi communication
   if (ithread == 0) then
      !!$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(1)
-     lt = local_operator_new(wfn%Lzd, wfn%orbs, denspot%dpbox, &
-          denspot%xc, denspot%pkernelseq, wfn%SIC, potential = denspot%rhov)
+     lt = local_operator_new(wfn%Lzd%glr, wfn%orbs, denspot%dpbox, &
+          denspot%xc, denspot%pkernelseq, wfn%SIC, denspot%rhov)
+     call local_operator_gather(lt, wfn%Lzd, wfn%orbs)
   end if
   !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
 
@@ -481,20 +482,16 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
 
   !here exctxpar might be passed
   !choose to just add the potential if needed
-  call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
-       phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPotKin')
-  call LocalHamiltonianApplication(psi_ob,lt,wfn%hpsi,energs%eH_KS,GPU)
-  call orbital_basis_release(psi_ob)
-
-  !in the case of OCL GPU the nonlocal hamiltonian can run after the local hamiltonian to overlap GPU-CPU computation
   if (GPU%OCLconv) then
-     call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
-          wfn%Lzd,nlpsp,wfn%psi,wfn%hpsi,energs%eH_KS%eproj,wfn%paw)
+     call FullHamiltonianApplication(iproc,nproc,lt,atoms,wfn%orbs,wfn%Lzd, &
+          nlpsp,wfn%confdatarr,wfn%psi,wfn%hpsi,wfn%paw,energs%eH_KS,GPU)
+  else
+     call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
+          phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPotKin')
+     call LocalHamiltonianApplication(wfn%Lzd,psi_ob,lt,wfn%hpsi,energs%eH_KS)
+     call orbital_basis_release(psi_ob)
+     call energies_synchronization(energs%eH_KS,nproc,bigdft_mpi%mpi_comm)
   end if
-
-  call SynchronizeHamiltonianApplication(nproc,wfn%orbs%npsidim_orbs,wfn%orbs,wfn%Lzd,&
-       & GPU,wfn%hpsi,&
-       energs%eH_KS)!%ekin,energs%epot,energs%eproj,energs%evsic,energs%eexctX)
 
   !here we can reduce and output the density matrix if required
   if (associated(nlpsp%gamma_mmp) .and. nproc > 1) &
@@ -2057,11 +2054,12 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
   nullify(G_Helmholtz%kernel)
 
-  lt = local_operator_new(wfn%Lzd, wfn%orbs, dpbox, xc, G_Helmholtz, wfn%SIC, potential = local_potential)
+  lt = local_operator_new(wfn%Lzd%glr, wfn%orbs, dpbox, xc, G_Helmholtz, wfn%SIC, local_potential)
+  call local_operator_gather(lt, wfn%Lzd, wfn%orbs)
   call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
        phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPot')
 
-  call apply_local_potential(psi_ob, lt, vpsi, energs_tmp%epot, energs_tmp%evSIC, energs_tmp%eexctX)
+  call apply_local_potential(psi_ob, lt, vpsi, energs_tmp%epot, energs_tmp%evSIC, energs_tmp%eexctX, energs_tmp%econf)
 
   call orbital_basis_release(psi_ob)
 

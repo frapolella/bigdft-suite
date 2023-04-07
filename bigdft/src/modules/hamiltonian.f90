@@ -5,7 +5,6 @@ module module_bigdft_scf_cycle
   public :: FullHamiltonianApplication
   public :: LocalHamiltonianApplication
   public :: NonLocalHamiltonianApplication
-  public :: SynchronizeHamiltonianApplication
 
 contains
   !> Application of the Full Hamiltonian
@@ -18,11 +17,13 @@ contains
     use yaml_output
     use orbitalbasis
     use rhopotential
+    use locregs
     use locreg_operations, only: confpot_data
     use module_bigdft_profiling
     use module_bigdft_arrays
     use module_bigdft_errors
-    use gpu_utils_interfaces, only: synchronize_interface
+    use module_bigdft_mpi
+    use wrapper_linalg
     implicit none
     !Arguments
     integer, intent(in) :: iproc,nproc
@@ -31,12 +32,13 @@ contains
     type(orbitals_data), intent(in) :: orbs
     type(local_zone_descriptors),intent(in) :: Lzd
     type(DFT_PSP_projectors), intent(inout) :: nlpsp
-    real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
+    real(wp), dimension(:), intent(in) :: psi
     type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
     type(band_structure_energies), intent(inout) :: eH_KS
     !Local variables
+    integer :: ilr, iorb, ispsi
     !real(gp), intent(out) :: ekin_sum,epot_sum,eexctX,eproj_sum,evsic
-    real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(out) :: hpsi
+    real(wp), target, dimension(:), intent(out) :: hpsi
     type(GPU_pointers), intent(inout) :: GPU
     type(orbitals_data), intent(in), optional :: orbsocc
     real(wp), dimension(:), pointer, optional :: psirocc
@@ -47,33 +49,55 @@ contains
     call f_routine(id='FullHamiltonianApplication')
 
     !put to zero hpsi array (now important since any of the pieces of the hamiltonian is accumulating)
-    if (orbs%npsidim_orbs > 0) call f_zero(hpsi(1),orbs%npsidim_orbs)
+    call f_zero(hpsi)
 
     !write(*,*) 'lzd%ndimpotisf', lzd%ndimpotisf
     !do i=1,lzd%ndimpotisf
     !    write(210,*) pot(i)
     !end do
 
-    call orbital_basis_associate(psi_ob,orbs=orbs,confdatarr=confdatarr,&
-         phis_wvl=psi,Lzd=Lzd,orbsocc=orbsocc,psirocc=psirocc,id='LochamPotKin')
-    call LocalHamiltonianApplication(psi_ob,lt,hpsi,eH_KS,GPU)
-    call orbital_basis_release(psi_ob)
+    if (GPU%OCLconv) then
+       !pin potential
+       if (.not. associated(lt%pot)) then
+          call local_operator_gather(lt, lzd, orbs)
+       end if
+       !call timing(iproc,'ApplyLocPotKin','ON')
+       GPU%hpsi_ASYNC = f_malloc_ptr(max(1, size(hpsi)),id='GPU%hpsi_ASYNC')
+       call local_hamiltonian_OCL(orbs,lzd%glr,&
+            orbs%nspin,lt%pot,psi,GPU%hpsi_ASYNC,eH_KS%ekin,eH_KS%epot,GPU)
+       !call timing(iproc,'ApplyLocPotKin','OF')
 
-    !these two sections have to be inverted to profit of overlapping in GPU accelerated case
-    call NonLocalHamiltonianApplication(iproc,at,orbs%npsidim_orbs,orbs,&
-         Lzd,nlpsp,psi,hpsi,eH_KS%eproj,paw)
+       call NonLocalHamiltonianApplication(iproc,at,size(psi),orbs,&
+            Lzd,nlpsp,psi,hpsi,eH_KS%eproj,paw)
 
-    call SynchronizeHamiltonianApplication(nproc,orbs%npsidim_orbs,orbs,Lzd,GPU,hpsi,&
-         eH_KS)
+       call finish_hamiltonian_OCL(orbs,eH_KS%ekin,eH_KS%epot,GPU)
+       ispsi=1
+       do iorb=1,orbs%norbp
+          ilr=orbs%inWhichLocreg(orbs%isorb+iorb)
+          call axpy(array_dim(Lzd%Llr(ilr))*orbs%nspinor,&
+               1.0_wp,GPU%hpsi_ASYNC(ispsi),1,hpsi(ispsi),1)
+          ispsi=ispsi+array_dim(Lzd%Llr(ilr))*orbs%nspinor
+       end do
+       call f_free_ptr(GPU%hpsi_ASYNC)
+    else
+       call orbital_basis_associate(psi_ob,orbs=orbs,confdatarr=confdatarr,&
+            phis_wvl=psi,Lzd=Lzd,orbsocc=orbsocc,psirocc=psirocc,id='LochamPotKin')
+       call NonLocalHamiltonianApplication(iproc,at,size(psi),orbs,&
+            Lzd,nlpsp,psi,hpsi,eH_KS%eproj,paw)
+       call LocalHamiltonianApplication(lzd,psi_ob,lt,hpsi,eH_KS)
+       call orbital_basis_release(psi_ob)
 
-    call energies_ensure(eH_KS)
+       call energies_ensure(eH_KS)
+    end if
+
+    call energies_synchronization(eH_KS,nproc,bigdft_mpi%mpi_comm)
 
     call f_release_routine()
   END SUBROUTINE FullHamiltonianApplication
 
 
   !> Application of the Local Hamiltonian
-  subroutine LocalHamiltonianApplication(psi_ob,lt,hpsi,eH_KS,GPU)
+  subroutine LocalHamiltonianApplication(lzd,psi_ob,lt,hpsi,eH_KS)
     use module_precisions
     use module_dpbox, only: denspot_distribution
     use module_types
@@ -90,31 +114,40 @@ contains
     use communications_base
     implicit none
     !logical, intent(in) :: onlypot !< if true, only the potential operator is applied
+    type(local_zone_descriptors), intent(in) :: lzd
     type(orbital_basis), intent(in) :: psi_ob
     type(local_operator), intent(inout) :: lt
     type(band_structure_energies), intent(inout) :: eH_KS
-    real(wp), dimension(max(1,psi_ob%orbs%npsidim_orbs)), intent(inout) :: hpsi
-    type(GPU_pointers), intent(inout) :: GPU
+    real(wp), dimension(:), intent(inout) :: hpsi
     !local variables
     character(len=*), parameter :: subname='LocalHamiltonianApplication'
 
     call f_routine(id=subname)
 
-    if (GPU%OCLconv) then
-       !pin potential
-       !call timing(iproc,'ApplyLocPotKin','ON')
-       GPU%hpsi_ASYNC = f_malloc_ptr(max(1, psi_ob%orbs%npsidim_orbs),id='GPU%hpsi_ASYNC')
-       call local_hamiltonian_OCL(psi_ob%orbs,psi_ob%dd(1)%lr,&
-            psi_ob%orbs%nspin,lt%pot,psi_ob%phis_wvl,GPU%hpsi_ASYNC,eH_KS%ekin,eH_KS%epot,GPU)
-       !call timing(iproc,'ApplyLocPotKin','OF')
+    if (associated(lt%comgp%recvBuf)) then
+       call timing(bigdft_mpi%iproc,'ApplyLocKin','ON')
+       call apply_kinetic_operator(psi_ob, hpsi, eH_KS%ekin)
+       call timing(bigdft_mpi%iproc,'ApplyLocKin','OF')
+    end if
+
+    if (.not. associated(lt%pot)) then
+       call local_operator_gather(lt, lzd, psi_ob%orbs)
+    end if
+
+    if (associated(lt%comgp%recvBuf)) then
+       call timing(bigdft_mpi%iproc,'ApplyLocPot','ON')
+       call apply_local_potential(psi_ob, lt, hpsi, &
+            eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, eH_KS%econf)
+       call timing(bigdft_mpi%iproc,'ApplyLocPot','OF')
     else
        call timing(bigdft_mpi%iproc,'ApplyLocPotKin','ON')
        call apply_local_potential(psi_ob, lt, hpsi, &
-            eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, ekin = eH_KS%ekin)
+            eH_KS%epot, eH_KS%evsic, eH_KS%eexctX, eH_KS%econf, ekin = eH_KS%ekin)
        call timing(bigdft_mpi%iproc,'ApplyLocPotKin','OF')
-       if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
-            call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
     end if
+
+    if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
+         call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
 
     call f_release_routine()
 
@@ -343,48 +376,4 @@ contains
 !!$  call f_release_routine()
 !!$
 !!$end subroutine NonLocalHamiltonianApplication_new
-
-
-  !> routine which puts a barrier to ensure that both local and nonlocal hamiltonians have been applied
-  !! in the GPU case puts a barrier to end the overlapped Local and nonlocal applications
-  subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,&
-       hpsi,eH_KS)
-    use module_precisions
-    use module_types
-    use module_bigdft_mpi
-    use module_bigdft_profiling
-    use module_bigdft_arrays
-    use wrapper_linalg
-    use locregs
-    implicit none
-    integer, intent(in) :: nproc,npsidim_orbs
-    type(orbitals_data), intent(in) :: orbs
-    type(local_zone_descriptors), intent(in) :: Lzd
-    type(GPU_pointers), intent(inout) :: GPU
-    type(band_structure_energies), intent(inout) :: eH_KS
-    !real(gp), intent(inout) :: ekin_sum,epot_sum,eproj_sum,evsic,eexctX
-    real(wp), dimension(npsidim_orbs), intent(inout) :: hpsi
-    !local variables
-    character(len=*), parameter :: subname='SynchronizeHamiltonianApplication'
-    integer :: iorb,ispsi,ilr
-    real(gp), dimension(4) :: wrkallred
-
-    call f_routine(id='SynchronizeHamiltonianApplication')
-
-    if(GPU%OCLconv) then! needed also in the non_ASYNC since now NlPSP is before .and. ASYNCconv)) then
-       call finish_hamiltonian_OCL(orbs,eH_KS%ekin,eH_KS%epot,GPU)
-       ispsi=1
-       do iorb=1,orbs%norbp
-          ilr=orbs%inWhichLocreg(orbs%isorb+iorb)
-          call axpy(array_dim(Lzd%Llr(ilr))*orbs%nspinor,&
-               1.0_wp,GPU%hpsi_ASYNC(ispsi),1,hpsi(ispsi),1)
-          ispsi=ispsi+array_dim(Lzd%Llr(ilr))*orbs%nspinor
-       end do
-       call f_free_ptr(GPU%hpsi_ASYNC)
-    endif
-
-    call energies_synchronization(eH_KS,nproc,bigdft_mpi%mpi_comm)
-    call f_release_routine()
-
-  END SUBROUTINE SynchronizeHamiltonianApplication
 end module module_bigdft_scf_cycle

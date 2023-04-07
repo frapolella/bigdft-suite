@@ -1990,8 +1990,9 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
-  lt = local_operator_new(Lzde, orbse, denspot%dpbox, &
-       denspot%xc, denspot%pkernelseq, input%SIC, potential = denspot%rhov)
+  lt = local_operator_new(Lzde%glr, orbse, denspot%dpbox, &
+       denspot%xc, denspot%pkernelseq, input%SIC, denspot%rhov)
+  call local_operator_gather(lt, Lzde, orbse)
   orbse%nspin=nspin_ig
 
   !update the locregs in the case of locreg for input guess

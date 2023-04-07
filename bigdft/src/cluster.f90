@@ -1152,8 +1152,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box
-              lt = local_operator_new(KSwfn%Lzd, KSwfn%orbs, denspot%dpbox, &
-                   denspot%xc, denspot%pkernelseq, in%SIC, potential = denspot%rhov)
+              lt = local_operator_new(KSwfn%Lzd%glr, KSwfn%orbs, denspot%dpbox, &
+                   denspot%xc, denspot%pkernelseq, in%SIC, denspot%rhov)
+              call local_operator_gather(lt, KSwfn%Lzd, KSwfn%orbs)
               call FullHamiltonianApplication(iproc,nproc,lt,atoms,KSwfn%orbs,&
                    KSwfn%Lzd,nlpsp,KSwfn%confdatarr,&
                    psi_perturbed,hpsi_perturbed,&
@@ -1404,8 +1405,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      !    Calculate energy correction due to finite size effects
      !    ---reformat potential
      !!denspot%pot_work = f_malloc_ptr(n1i*n2i*n3i*in%nspin,id='denspot%pot_work')
-     lt = local_operator_new(KSwfn%Lzd, KSwfn%orbs, denspot%dpbox, &
-          denspot%xc, denspot%pkernel, in%SIC, potential = denspot%rhov)
+     lt = local_operator_new(KSwfn%Lzd%glr, KSwfn%orbs, denspot%dpbox, &
+          denspot%xc, denspot%pkernel, in%SIC, denspot%rhov)
+     call local_operator_gather(lt, KSwfn%Lzd, KSwfn%orbs)
 
      call pkernel_free(denspot%pkernel)
      call dpbox_free(denspot%dpbox)
@@ -1418,7 +1420,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
           KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%eH_KS%ekin,energs%eH_KS%epot,energs%eH_KS%eproj,KSwfn%paw)
 
      call local_operator_free(lt)
-     call f_free_ptr(denspot%pot_work)
 
      energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj
      energy=energy_kohn_sham(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%evsic+energs%eion+energs%edisp-energs%eTS+energs%ePV

@@ -193,7 +193,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    end if
 
    !allocate the potential in the full box
-   lt = local_operator_new(VTwfn%lzd, VTwfn%orbs, dpcom, xc, pkernel, in%SIC, potential = rhopot)
+   lt = local_operator_new(VTwfn%lzd%glr, VTwfn%orbs, dpcom, xc, pkernel, in%SIC, rhopot)
+   call local_operator_gather(lt, VTwfn%lzd, VTwfn%orbs)
    !iproc,nproc,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,2),&
    !     Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
    !     in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,1)*nrhodim,i3rho_add,&
@@ -611,7 +612,8 @@ subroutine davidson(iproc,nproc,in,at,&
    hv = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hv')
 
    !allocate the potential in the full box
-   lt = local_operator_new(Lzd, orbsv, dpcom, xc, pkernel, in%SIC, potential = rhopot)
+   lt = local_operator_new(Lzd%glr, orbsv, dpcom, xc, pkernel, in%SIC, rhopot)
+   call local_operator_gather(lt, Lzd, orbsv)
 
    allocate(confdatarr(orbsv%norbp))
    call default_confinement_data(confdatarr,orbsv%norbp)

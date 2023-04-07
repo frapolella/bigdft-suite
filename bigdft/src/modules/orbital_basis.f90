@@ -114,24 +114,10 @@ end type orbital_basis
   end type ket
 
   public :: ob_ket_map,orbital_basis_iterator,ket_next_locreg,ket_next
-  public :: apply_local_potential
+  public :: apply_local_potential, apply_kinetic_operator
   public :: orbital_basis_associate,orbital_basis_release,test_iterator,ket_next_kpt,ob_transpose,ob_untranspose
   public :: ob_subket_ptr,ob_ss_psi_map
   public :: subspace_next,subspace_iterator_zip,ob_ss_matrix_map,subspace_iterator
-
-  type :: local_potential_iterator
-     integer :: npot, ispin, ilr
-     real(wp), dimension(:), pointer :: pot
-     real(wp), dimension(:), pointer :: potSIC
-     real(wp), dimension(:), pointer :: potExctX
-
-     !> workarrays for local potential application
-     real(wp), dimension(:), pointer :: psir
-     real(wp), dimension(:), pointer :: psir_noconf
-     real(wp), dimension(:), pointer :: vsicpsir
-
-     type(local_operator), pointer :: parent
-  end type local_potential_iterator
 
 contains
 
@@ -775,82 +761,10 @@ contains
 
   end subroutine increment_subspace
 
-  function local_potential_iter_new(lt, psi_ob, useConf) result(pot_it)
-    use module_precisions
-    use module_bigdft_arrays
-    use rhopotential
-    implicit none
-    type(local_potential_iterator) :: pot_it
-    type(local_operator), intent(in), target :: lt
-    type(orbital_basis), intent(in) :: psi_ob
-    logical, intent(in) :: useConf
-
-    type(ket) :: psi_it
-    integer(f_long) :: nsize, nspinor
-
-    pot_it%parent => lt
-
-    psi_it = orbital_basis_iterator(psi_ob)
-    ! Get the maximal size of the work array psir
-    nsize = 0_f_long
-    nspinor = 0_f_long
-    loop_lr_size: do while(ket_next_locreg(psi_it))
-       nsize = max(nsize, psi_it%lr%mesh%ndim)
-       nspinor = max(nspinor, psi_it%nspinor)
-    end do loop_lr_size
-    pot_it%psir = f_malloc_ptr(nsize * nspinor, id = 'psir')
-
-    if (useConf) then
-       pot_it%psir_noconf = f_malloc_ptr(nsize * nspinor, id = 'psir_noconf')
-    else
-       nullify(pot_it%psir_noconf)
-    end if
-
-    ! Just shallow copies
-    if (lt%SIC%alpha /= 0._gp) then
-       pot_it%vsicpsir = f_malloc_ptr(nsize * nspinor, id = 'vsicpsir')
-    else
-       nullify(pot_it%vsicpsir)
-    end if
-  end function local_potential_iter_new
-
-  subroutine local_potential_iter_free(pot_it)
-    use module_bigdft_arrays
-    implicit none
-    type(local_potential_iterator), intent(inout) :: pot_it
-
-    call f_free_ptr(pot_it%psir)
-    if (associated(pot_it%psir_noconf)) then
-       call f_free_ptr(pot_it%psir_noconf)
-    end if
-    if (associated(pot_it%vsicpsir)) then
-       call f_free_ptr(pot_it%vsicpsir)
-    end if
-  end subroutine local_potential_iter_free
-  
-  subroutine local_potential_iter_ensure_pot(pot, psi)
-    use module_bigdft_arrays
-    use rhopotential
-    implicit none
-    type(local_potential_iterator), intent(inout) :: pot
-    type(ket), intent(in) :: psi
-
-    pot%npot = pot%parent%npot
-    pot%pot => local_operator_get_pot_for_orbital(pot%parent, psi%iorbp, psi%lr)
-
-    if ((pot%ilr /= psi%ilr .or. pot%ispin /= psi%ispin) .and. associated(pot%parent%comgp%recvBuf)) then
-       call extract_potential(psi%ispin, psi%lr, pot%parent%glr, pot%pot, pot%parent%comgp)
-    end if
-    pot%ispin = psi%ispin
-    pot%ilr = psi%ilr
-
-    pot%potSIC => local_operator_get_SIC_for_orbital(pot%parent, psi%iorbp)
-    pot%potExctX => local_operator_get_exctX_for_orbital(pot%parent, psi%iorbp)
-  end subroutine local_potential_iter_ensure_pot
-
   subroutine local_potential_iter_join(pot,psi,eSIC_DCi,epot,econf)
     use locregs
     use f_precisions
+    use rhopotential
     use locreg_operations, only: psir_to_vpsi
     use module_bigdft_arrays
     use wrapper_linalg, only: axpy
@@ -931,20 +845,21 @@ contains
 
   end subroutine local_potential_iter_join
 
-  subroutine apply_local_potential(ob, lt, vpsi, epot, esic, eexctX, ekin, vpsi_noconf, econf)
+  subroutine apply_local_potential(ob, lt, vpsi, epot, esic, eexctX, econf, ekin)
     use module_precisions
     use locreg_operations
     use rhopotential
+    use module_types
     use module_bigdft_mpi
+    use module_bigdft_arrays
     use module_interfaces, only: NK_SIC_potential
     implicit none
     type(orbital_basis), intent(in) :: ob
     type(local_operator), intent(inout) :: lt
-    real(gp), intent(out) :: epot, esic
+    real(gp), intent(out) :: epot, esic, econf
     real(gp), intent(inout) :: eexctX
     real(wp), dimension(:), intent(inout) :: vpsi
-    real(gp), intent(out), optional :: ekin, econf
-    real(wp), dimension(:), intent(inout), optional :: vpsi_noconf
+    real(gp), intent(out), optional :: ekin
 
     type(workarr_sumrho) :: w
     type(workarr_locham) :: wrk_lh
@@ -958,8 +873,13 @@ contains
     
     epot = 0._gp
     eSIC = 0._gp
-    if (present(econf)) econf = 0._gp
+    econf = 0._gp
     if (present(ekin)) ekin = 0._gp
+
+    ! Save vpsi before applying the local operator, if required
+    if (associated(lt%hphi_pspandkin) .and. size(lt%hphi_pspandkin) > 0) then
+       call f_memcpy(src = vpsi, dest = lt%hphi_pspandkin)
+    end if
 
     if (lt%exctXcoeff /= 0._gp) then
        if (.not. associated(lt%pkernel%kernel)) call f_err_throw(&
@@ -973,13 +893,13 @@ contains
           eexctX = 0._gp
        else
           !here the condition for the scheme should be chosen
-          if (eexctX /= UNINITIALIZED(eexctX)) then
-             call exact_exchange_potential(ob,bigdft_mpi%iproc,bigdft_mpi%nproc, &
-                  lt%Glr,lt%dpbox,lt%pkernel,lt%odp(lt%isexctX),eexctX)
-          else
+          if (exctx_op2p_flag(eexctX)) then
              call exact_exchange_potential_op2p(ob, &
                   bigdft_mpi%iproc,bigdft_mpi%nproc, &
                   lt%glr,lt%pkernel,lt%odp(lt%isexctX),eexctX)
+          else
+             call exact_exchange_potential(ob,bigdft_mpi%iproc,bigdft_mpi%nproc, &
+                  lt%Glr,lt%dpbox,lt%pkernel,lt%odp(lt%isexctX),eexctX)
           end if
           eexctX = -lt%exctXcoeff * eexctX
        end if
@@ -1020,8 +940,9 @@ contains
        deallocate(llr)
     end if
 
+    if (associated(lt%vpsi_noconf)) call f_memcpy(dest = lt%vpsi_noconf, src = vpsi)
     !loop on the localisation regions (so to create one work array set per lr)
-    pot_it = local_potential_iter_new(lt, ob, present(vpsi_noconf))
+    pot_it = local_potential_iter_new(lt)
     psi_it = orbital_basis_iterator(ob)
     loop_lr: do while(ket_next_locreg(psi_it))
        !initialise the work arrays
@@ -1046,7 +967,8 @@ contains
              end do
           end if
 
-          call local_potential_iter_ensure_pot(pot_it, psi_it)
+          call local_potential_iter_ensure_pot(pot_it, psi_it%lr, &
+               psi_it%iorbp, psi_it%ilr, psi_it%ispin)
           call local_potential_iter_join(pot_it, psi_it, eSIC_DCi, epot_psi, econf_psi)
 
           vpsi_ptr => ob_ket_map(vpsi,psi_it)
@@ -1060,8 +982,8 @@ contains
                      vpsi_ptr(1+nbox*(ispinor-1)))
              end do
           end if
-          if (present(vpsi_noconf) .and. .not. present(ekin)) then
-             vpsi_noconf_ptr => ob_ket_map(vpsi_noconf,psi_it)
+          if (associated(lt%vpsi_noconf)) then
+             vpsi_noconf_ptr => ob_ket_map(lt%vpsi_noconf,psi_it)
              do ispinor=1,psi_it%nspinor
                 call isf_to_daub(psi_it%lr,w,pot_it%psir_noconf(1+nbox*(ispinor-1)), &
                      vpsi_noconf_ptr(1+nbox*(ispinor-1)))
@@ -1070,7 +992,7 @@ contains
 
           epot = epot + epot_psi
           eSIC = eSIC + eSIC_DCi
-          if (present(econf)) econf = econf + econf_psi
+          econf = econf + econf_psi
           if (present(ekin)) ekin = ekin + ekin_psi * psi_it%kwgt*psi_it%occup
        enddo loop_psi_lr
 
@@ -1083,6 +1005,53 @@ contains
     !sum the external and the BS double counting terms
     eSIC = eSIC - eNKSIC
   end subroutine apply_local_potential
+
+  subroutine apply_kinetic_operator(ob, vpsi, ekin)
+    use module_precisions
+    use module_types
+    use locregs
+    use locreg_operations
+    use module_bigdft_arrays
+    implicit none
+    type(orbital_basis), intent(in) :: ob
+    real(gp), intent(out) :: ekin
+    real(wp), dimension(:), intent(inout) :: vpsi
+
+    !local variables
+    type(ket) :: psi_it
+    real(gp) :: ekin_psi
+    type(workarr_locham) :: wrk_lh
+    integer :: nlr
+    type(locreg_descriptors), dimension(:), allocatable :: llr
+    real(wp), dimension(:), pointer :: vpsi_ptr
+
+    ekin = 0._gp
+
+    nlr = 0
+    allocate(llr(ob%orbs%norbp))
+    psi_it = orbital_basis_iterator(ob)
+    loop_nlr: do while(ket_next_locreg(psi_it))
+       nlr = nlr + 1
+       llr(nlr) = psi_it%lr
+    end do loop_nlr
+    call initialize_work_arrays_locham(nlr, llr, ob%orbs%nspinor, wrk_lh)  
+    deallocate(llr)
+
+    psi_it = orbital_basis_iterator(ob)
+    loop_lr: do while(ket_next_locreg(psi_it))
+       call reset_work_arrays_locham(wrk_lh, psi_it%lr)
+       loop_psi_lr: do while(ket_next(psi_it,ilr=psi_it%ilr))
+          vpsi_ptr => ob_ket_map(vpsi, psi_it)
+          call psi_to_tpsi(psi_it%kpoint, psi_it%nspinor, &
+               psi_it%lr, psi_it%phi_wvl, wrk_lh, vpsi_ptr, ekin_psi)
+
+          ekin = ekin + psi_it%kwgt*psi_it%occup * ekin_psi
+       end do loop_psi_lr
+    end do loop_lr
+
+    call deallocate_work_arrays_locham(wrk_lh)
+
+  end subroutine apply_kinetic_operator
 
   subroutine orbital_basis_associate(ob,orbs,Lzd,Glr,comms,confdatarr,&
        nspin,phis_wvl,orbsocc,psirocc,id)

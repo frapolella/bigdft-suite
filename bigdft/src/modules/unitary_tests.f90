@@ -88,7 +88,7 @@ module unitary_tests
            !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), n3p_withmax, 
            denspot%dpbox%ngatherarr, denspot%rhov, &
            tmb%ham_descr%comgp%nspin*tmb%ham_descr%comgp%nrecvbuf, tmb%ham_descr%comgp%recvbuf, &
-           tmb%ham_descr%comgp, tmb%ham_descr%lzd)
+           tmb%ham_descr%comgp, tmb%ham_descr%lzd%glr)
       ! call f_free(n3p_withmax)
 
       !check the fetching of the potential element, destroy the MPI window, results in pot_work

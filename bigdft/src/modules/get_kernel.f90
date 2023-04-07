@@ -111,27 +111,12 @@ module get_kernel
 
       call f_routine(id='get_coeff')
 
-      if(calculate_ham) then
-          ! n3p = f_malloc(0.to.nproc-1,id='n3p')
-          ! do jproc=0,nproc-1
-          !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
-          ! end do
-          call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-               !n3p, 
-               denspot%rhov, &
-               tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
-               tmb%ham_descr%lzd)
-          ! call f_free(n3p)
-      end if
-
       ! Option to only calculate the energy without updating the kernel
       if (present(updatekernel)) then
           update_kernel=updatekernel
       else
           update_kernel=.true.
       end if
-
-      nullify(pkernelSIC%kernel)
 
       ! This is simply not yet implemented
       if (.not.update_kernel .and. scf_mode==LINEAR_FOE) then
@@ -144,9 +129,10 @@ module get_kernel
       ! Calculate the Hamiltonian matrix if it is not already present.
       if(calculate_ham) then
 
-          !!call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
-          !!call start_onesided_communication(iproc, nproc, max(denspot%dpbox%ndimpot,1), denspot%rhov, &
-          !!     tmb%ham_descr%comgp%nrecvbuf, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, tmb%ham_descr%lzd)
+         nullify(pkernelSIC%kernel)
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, pkernelSIC, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
+              hphi_pspandkin = hphi_pspandkin)
 
           if (iproc==0) then
               call yaml_map('Hamiltonian application required',.true.)
@@ -179,19 +165,10 @@ module get_kernel
           end if
 
           if(calculate_pspandkin) then
-
-              if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%hpsi(1),tmb%ham_descr%npsidim_orbs)
-
-              call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%eproj,tmb%paw)
-              ! only kinetic as waiting for communications
-              call timing(iproc,'ApplyLocKin','ON')
-              call psi_to_kinpsi(iproc,tmb%ham_descr%npsidim_orbs,tmb%orbs, &
-                   tmb%ham_descr%lzd,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%ekin)
-              call timing(iproc,'ApplyLocKin','OF')
+             call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
+                  confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,energs%eH_KS,GPU)
               if (auxiliary_arguments_present) then
                   if (tmb%ham_descr%npsidim_orbs > 0) then
-                      call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
                       eproj = energs%eH_KS%eproj
                       ekin = energs%eH_KS%ekin
                   end if
@@ -206,22 +183,20 @@ module get_kernel
               if (iproc==0) then
                   call yaml_map('PSP and kinetic Hamiltonian application','from memory')
               end if
+              ! only potential
+              call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = confdatarrtmp,&
+                   phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
+              call local_operator_gather(lt, tmb%ham_descr%lzd, tmb%orbs)
+              call timing(iproc,'ApplyLocPot','ON')
+              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, &
+                   energs%eH_KS%evSIC, energs%eH_KS%eexctX, energs%eH_KS%econf)
+              call timing(iproc,'ApplyLocPot','OF')
+              call orbital_basis_release(ob)
+              call timing(iproc,'glsynchham1','ON')
+              call energies_synchronization(energs%eH_KS,nproc,bigdft_mpi%mpi_comm)
+              call timing(iproc,'glsynchham1','OF')
           end if
-          ! only potential
-          lt = local_operator_new(tmb%ham_descr%lzd, tmb%orbs, denspot%dpbox, &
-               denspot%xc, pkernelSIC, SIC, comgp = tmb%ham_descr%comgp)
-          call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = confdatarrtmp,&
-               phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
-          call timing(iproc,'ApplyLocPot','ON')
-          call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evSIC, energs%eH_KS%eexctX)
-          call timing(iproc,'ApplyLocPot','OF')
-          call orbital_basis_release(ob)
-          call local_operator_free(lt)
-          call timing(iproc,'glsynchham1','ON')
-          call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               & tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&
-               energs%eH_KS)
-          call timing(iproc,'glsynchham1','OF')
+          call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
           deallocate(confdatarrtmp)
 
 

@@ -40,11 +40,11 @@ module rhopotential
      integer(f_long) :: isexctX !< Starting index in odp for exact exchange odp
      integer(f_long) :: issic !< Starting index in odp for sic odp
 
-!!$     !> workarrays for local potential application
-!!$     real(wp), dimension(:), pointer :: psir
-!!$     real(wp), dimension(:), pointer :: psir_noconf
-!!$     real(wp), dimension(:), pointer :: vsicpsir
-     
+     integer(f_long) :: psirDim !< Maximum size to expand psi on mesh
+
+     real(wp), dimension(:), pointer :: vpsi_noconf => null() !< Stores the result of local operator without confinement
+     real(wp), dimension(:), pointer :: hphi_pspandkin => null() !< Stores intermediate application of non PSP and kinetic operator
+     real(wp), dimension(:), pointer :: distributedPotential => null() !< Typically rhov
      type(locreg_descriptors) :: glr
      type(denspot_distribution) :: dpbox
      type(p2pcomms) :: comgp
@@ -55,8 +55,24 @@ module rhopotential
   end type local_operator
 
   public :: local_operator_new, local_operator_free
-  public :: local_operator_get_pot_for_orbital
-  public :: local_operator_get_SIC_for_orbital, local_operator_get_exctX_for_orbital
+  public :: local_operator_gather
+
+  type, public :: local_potential_iterator
+     integer :: npot, ispin, ilr
+     real(wp), dimension(:), pointer :: pot => null()
+     real(wp), dimension(:), pointer :: potSIC => null()
+     real(wp), dimension(:), pointer :: potExctX => null()
+
+     !> workarrays for local potential application
+     real(wp), dimension(:), pointer :: psir => null()
+     real(wp), dimension(:), pointer :: psir_noconf => null()
+     real(wp), dimension(:), pointer :: vsicpsir => null()
+     
+     type(local_operator), pointer :: parent
+  end type local_potential_iterator
+
+  public :: local_potential_iter_new, local_potential_iter_free
+  public :: local_potential_iter_ensure_pot
 
   contains
 
@@ -268,8 +284,71 @@ module rhopotential
       end do
     end subroutine lo_setup_for_glr
 
-    function local_operator_new(lzd, orbs, dpbox, &
-         xc, pkernel, SIC, comgp, potential) result(lt)
+    function local_operator_new(glr, orbs, dpbox, &
+         xc, pkernel, SIC, potential, comgp, &
+         hphi_pspandkin, vpsi_noconf) result(lt)
+      use module_precisions
+      use module_xc
+      use module_types
+      use locregs
+      use Poisson_Solver, only: coulomb_operator
+      use module_dpbox
+      use communications_base
+      use communications
+      use module_bigdft_mpi
+      implicit none
+      type(local_operator) :: lt
+      type(locreg_descriptors), intent(in) :: glr
+      type(orbitals_data), intent(in) :: orbs
+      type(p2pcomms), intent(inout), optional :: comgp
+      type(denspot_distribution), intent(in) :: dpbox
+      real(wp), dimension(max(dpbox%ndimrhopot,dpbox%nrhodim)), intent(in), target :: potential
+      type(xc_info), intent(in) :: xc
+      type(coulomb_operator), intent(in) :: pkernel
+      type(SIC_data), intent(in) :: SIC
+      real(wp), dimension(:), intent(inout), optional, target :: hphi_pspandkin
+      real(wp), dimension(:), intent(inout), optional, target :: vpsi_noconf
+
+      integer :: ilr, iorb
+
+      lt%npot = 1
+      if (orbs%nspinor == 4) lt%npot = 4
+
+      lt%comgp = p2pComms_null()
+      if (present(comgp)) then
+         call start_onesided_communication(bigdft_mpi%iproc, bigdft_mpi%nproc, &
+              dpbox%ngatherarr, potential, comgp%nrecvbuf * comgp%nspin, &
+              comgp%recvbuf, comgp, glr)
+         lt%comgp = comgp
+         lt%glr = glr
+      else
+         lt%distributedPotential => potential
+         lt%dpbox = dpbox
+      end if
+         
+      ! Prepare orbital dependant potential and metadata.
+      nullify(lt%pkernel%kernel)
+      lt%exctXcoeff = xc_exctXfac(xc)
+      lt%SIC = SIC
+
+      if (lt%exctXcoeff /= 0._gp) then
+         ! Shallow copy of metadata used when building the exact exchange potentials
+         lt%dpbox = dpbox
+         lt%pkernel = pkernel
+         lt%glr = glr
+      end if
+      if (lt%SIC%alpha /= 0._gp) then
+         ! Shallow copies of metadata used to compute the SIC potentials
+         lt%xc = xc
+         lt%pkernel = pkernel
+         lt%glr = glr
+      end if
+
+      if (present(hphi_pspandkin)) lt%hphi_pspandkin => hphi_pspandkin
+      if (present(vpsi_noconf)) lt%vpsi_noconf => vpsi_noconf
+    end function local_operator_new
+
+    subroutine local_operator_gather(lt, lzd, orbs)
       use module_precisions
       use module_xc
       use module_types
@@ -282,43 +361,32 @@ module rhopotential
       use module_bigdft_profiling
       use wrapper_linalg
       implicit none
-      type(local_operator) :: lt
+      type(local_operator), intent(inout) :: lt
       type(local_zone_descriptors), intent(in) :: lzd
       type(orbitals_data), intent(in) :: orbs
-      type(p2pcomms), intent(inout), optional :: comgp
-      type(denspot_distribution), intent(in) :: dpbox
-      real(wp), dimension(max(dpbox%ndimrhopot,dpbox%nrhodim)), intent(in), optional, target :: potential
-      type(xc_info), intent(in) :: xc
-      type(coulomb_operator), intent(in) :: pkernel
-      type(SIC_data), intent(in) :: SIC
 
-      integer :: ispin
+      integer :: ispin, ilr, iorb
       integer(f_long) :: potdim, isfull, ispotential
-      real(wp), dimension(:), pointer :: subpot
+      real(wp), dimension(:), pointer :: subpot, subfull
       real(wp), dimension(:), pointer :: full
 
-      lt%npot = 1
-      if (orbs%nspinor == 4) lt%npot = 4
-
-      lt%comgp = p2pComms_null()
       call timing(bigdft_mpi%iproc,'Pot_commun    ','ON')
-      if (present(comgp)) then
-         call synchronize_onesided_communication(bigdft_mpi%iproc, bigdft_mpi%nproc, comgp)
-         lt%comgp = comgp
-         lt%glr = lzd%glr
-      else if (present(potential)) then
+      if (associated(lt%comgp%recvBuf)) then
+         call synchronize_onesided_communication(bigdft_mpi%iproc, bigdft_mpi%nproc, lt%comgp)
+      else if (associated(lt%distributedPotential)) then
          if (bigdft_mpi%nproc > 1) then
-            full = f_malloc_ptr(dpbox%mesh%ndim * orbs%nspin, id = "pot")
+            full = f_malloc_ptr(lt%dpbox%mesh%ndim * orbs%nspin, id = "pot")
             isfull = 1
             ispotential = 1
             do ispin = 1, orbs%nspin
-               subpot => f_subptr(full(isfull), size = dpbox%mesh%ndim)
-               call dpbox_gather(dpbox, subpot, potential(ispotential),mpi_env=dpbox%mpi_env)
-               isfull = isfull + dpbox%mesh%ndim
-               ispotential = ispotential + dpbox%ndimpot
+               subfull => f_subptr(full(isfull), size = lt%dpbox%mesh%ndim)
+               subpot => f_subptr(lt%distributedPotential(ispotential), size = lt%dpbox%ndimpot)
+               call dpbox_gather(lt%dpbox, subfull, subpot, mpi_env=lt%dpbox%mpi_env)
+               isfull = isfull + lt%dpbox%mesh%ndim
+               ispotential = ispotential + lt%dpbox%ndimpot
             end do
          else
-            full => potential
+            full => lt%distributedPotential
          end if
       end if
       call timing(bigdft_mpi%iproc,'Pot_commun    ','OF')
@@ -339,30 +407,15 @@ module rhopotential
       end if
       call timing(bigdft_mpi%iproc,'Pot_after_comm','OF')
 
-      ! Prepare orbital dependant potential and metadata.
-      nullify(lt%pkernel%kernel)
-      lt%exctXcoeff = xc_exctXfac(xc)
-      lt%SIC = SIC
-
       potdim = 0
       if (lt%exctXcoeff /= 0._gp) then
-         ! Shallow copy of metadata used when building the exact exchange potentials
-         lt%dpbox = dpbox
-         lt%pkernel = pkernel
-         lt%glr = lzd%glr
-
          lt%isexctX = potdim + 1
          ! Valid only in Glr case
-         potdim = potdim + dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp)
+         potdim = potdim + dpbox_exctx_dim(lt%dpbox, orbs%norb, orbs%norbp)
       else
          lt%isexctX = 0
       end if
       if (lt%SIC%alpha /= 0._gp) then
-         ! Shallow copies of metadata used to compute the SIC potentials
-         lt%xc = xc
-         lt%pkernel = pkernel
-         lt%glr = lzd%glr
-
          lt%issic = potdim + 1
          ! Valid only in Glr case
          potdim = potdim + lzd%glr%mesh%ndim * max(orbs%norbp, orbs%nspin)
@@ -371,42 +424,52 @@ module rhopotential
       end if
 
       lt%odp = f_malloc_ptr(potdim, id = "lt%odp")
-      if (lt%SIC%alpha /= 0._gp .and. dpbox%i3rho_add > 0) then
+      if (lt%SIC%alpha /= 0._gp .and. lt%dpbox%i3rho_add > 0) then
          ! Copy the density from the second part of potential
          call timing(bigdft_mpi%iproc,'Pot_commun    ','ON')
          if (bigdft_mpi%nproc > 1) then
-            ispotential = dpbox%mesh%ndim * orbs%nspin
+            ispotential = lt%dpbox%mesh%ndim * orbs%nspin
             isfull = lt%issic
             do ispin = 1, orbs%nspin
-               subpot => f_subptr(lt%odp(isfull), size = int(dpbox%mesh%ndim))
-               call dpbox_gather(dpbox, subpot, potential(ispotential),mpi_env=dpbox%mpi_env)
-               isfull = isfull + int(dpbox%mesh%ndim)
-               ispotential = ispotential + dpbox%ndimpot
+               subfull => f_subptr(lt%odp(isfull), size = lt%dpbox%mesh%ndim)
+               subpot => f_subptr(lt%distributedPotential(ispotential), size = lt%dpbox%ndimpot)
+               call dpbox_gather(lt%dpbox, subfull, subpot, mpi_env=lt%dpbox%mpi_env)
+               isfull = isfull + lt%dpbox%mesh%ndim
+               ispotential = ispotential + lt%dpbox%ndimpot
             end do
          else
-            potdim = dpbox%mesh%ndim * orbs%nspin
-            call vcopy(int(potdim), potential(potdim+dpbox%i3rho_add+1),1, &
+            potdim = lt%dpbox%mesh%ndim * orbs%nspin
+            call vcopy(int(potdim), lt%distributedPotential(potdim+lt%dpbox%i3rho_add+1),1, &
                  lt%odp(lt%issic),1)
          end if
          call timing(bigdft_mpi%iproc,'Pot_commun    ','OF')
       end if
-    end function local_operator_new
 
-    subroutine local_operator_free(lt)
+      nullify(lt%distributedPotential)
+
+      ! Compute work-arrays sizes used by the local operator
+      ! to expand the wavefunctions into mesh grid.
+      lt%psirDim = 0
+      do iorb = 1, orbs%norbp
+         ilr = orbs%inwhichlocreg(iorb + orbs%isorb)
+         lt%psirDim = max(lt%psirDim, lzd%Llr(ilr)%mesh%ndim)
+      end do
+      lt%psirDim = lt%psirDim * orbs%nspinor
+    end subroutine local_operator_gather
+
+    subroutine local_operator_free(lt, comgp)
       use module_bigdft_arrays
       implicit none
       type(local_operator), intent(inout) :: lt
+      type(p2pcomms), intent(inout), optional :: comgp
 
       call f_free_ptr(lt%ispot)
+      nullify(lt%ispot)
       if (lt%ownPot) call f_free_ptr(lt%pot)
+      nullify(lt%pot)
       call f_free_ptr(lt%odp)
-!!$      call f_free_ptr(pot_it%psir)
-!!$      if (associated(pot_it%psir_noconf)) then
-!!$         call f_free_ptr(pot_it%psir_noconf)
-!!$      end if
-!!$      if (associated(pot_it%vsicpsir)) then
-!!$         call f_free_ptr(pot_it%vsicpsir)
-!!$      end if
+      nullify(lt%odp)
+      if (present(comgp)) comgp = lt%comgp
     end subroutine local_operator_free
 
     function local_operator_get_pot_for_orbital(lt, iorbp, llr) result(pot)
@@ -460,6 +523,56 @@ module rhopotential
       end if
     end function local_operator_get_exctX_for_orbital
     
+    function local_potential_iter_new(lt) result(pot_it)
+      use module_bigdft_arrays
+      implicit none
+      type(local_potential_iterator) :: pot_it
+      type(local_operator), intent(in), target :: lt
+
+      pot_it%parent => lt
+      pot_it%npot = lt%npot
+
+      ! Allocate work-arrays used by the local operator
+      ! to expand the wavefunctions into mesh grid.
+      pot_it%psir = f_malloc_ptr(lt%psirDim, id = 'psir')
+      if (associated(lt%vpsi_noconf)) then
+         pot_it%psir_noconf = f_malloc_ptr(lt%psirDim, id = 'psir_noconf')
+      end if
+      if (lt%SIC%alpha /= 0._gp) then
+         pot_it%vsicpsir = f_malloc_ptr(lt%psirDim, id = 'vsicpsir')
+      end if
+    end function local_potential_iter_new
+
+    subroutine local_potential_iter_free(pot_it)
+      use module_bigdft_arrays
+      implicit none
+      type(local_potential_iterator), intent(inout) :: pot_it
+
+      if (associated(pot_it%psir)) call f_free_ptr(pot_it%psir)
+      if (associated(pot_it%psir_noconf)) call f_free_ptr(pot_it%psir_noconf)
+      if (associated(pot_it%vsicpsir)) call f_free_ptr(pot_it%vsicpsir)
+    end subroutine local_potential_iter_free
+
+    subroutine local_potential_iter_ensure_pot(pot, lr, iorbp, ilr, ispin)
+      use module_bigdft_arrays
+      use locregs
+      implicit none
+      type(local_potential_iterator), intent(inout) :: pot
+      type(locreg_descriptors), intent(in) :: lr
+      integer, intent(in) :: iorbp, ilr, ispin
+
+      pot%pot => local_operator_get_pot_for_orbital(pot%parent, iorbp, lr)
+
+      if ((pot%ilr /= ilr .or. pot%ispin /= ispin) .and. associated(pot%parent%comgp%recvBuf)) then
+         call extract_potential(ispin, lr, pot%parent%glr, pot%pot, pot%parent%comgp)
+      end if
+      pot%ispin = ispin
+      pot%ilr = ilr
+
+      pot%potSIC => local_operator_get_SIC_for_orbital(pot%parent, iorbp)
+      pot%potExctX => local_operator_get_exctX_for_orbital(pot%parent, iorbp)
+    end subroutine local_potential_iter_ensure_pot
+
     subroutine sumrho_for_TMBs(iproc, nproc, hx, hy, hz, collcom_sr, denskern, aux, denskern_, ndimrho, rho, &
             rho_negative, print_results)
       use module_bigdft_arrays

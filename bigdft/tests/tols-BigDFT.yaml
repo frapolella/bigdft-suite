@@ -1865,7 +1865,7 @@ O2spin_dirmin:
  trace(KH): 3.6e-06
  spin down - Max deviation from unity in reorthonormalize_coeff: 1.1e-07
  spin down - Mean deviation from unity in reorthonormalize_coeff: 1.1e-09
- spin up - Max deviation from unity in reorthonormalize_coeff: 1.128e-11
+ spin up - Max deviation from unity in reorthonormalize_coeff: 1.3e-11
 
 verysparse:
  Total charge: 2.3e-8

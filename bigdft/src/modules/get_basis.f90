@@ -53,7 +53,7 @@ module get_basis
       use orbitalbasis
       use rhopotential
       use module_bigdft_arrays
-      use wrapper_MPI, only: fmpi_irecvbuf_get_data
+      use wrapper_MPI
       use module_xc
       !  use Poisson_Solver
       !use allocModule
@@ -132,8 +132,6 @@ module get_basis
       real(kind=8),dimension(:,:),pointer :: weight_matrixp
       real(kind=8), dimension(:), pointer :: matrix_compr
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
-      type(coulomb_operator) :: pkernelSIC
-      type(orbital_basis) :: ob
       type(local_operator) :: lt
     
       call f_routine(id='getLocalizedBasis')
@@ -172,12 +170,16 @@ module get_basis
       ! do jproc=0,nproc-1
       !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
       ! end do
-      call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-           !n3p, 
-           denspot%rhov, &
-           tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
-           tmb%ham_descr%lzd)
       ! call f_free(n3p)
+      if (target_function == TARGET_FUNCTION_IS_HYBRID) then
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
+              hphi_pspandkin = hphi_pspandkin, vpsi_noconf = hpsi_tmp)
+      else
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
+              hphi_pspandkin = hphi_pspandkin)
+      end if
     
       delta_energy_prev=1.d100
     
@@ -191,8 +193,6 @@ module get_basis
       dynamic_convcrit=1.d-100
       kappa_satur=0
       fnrm_old = 0.d0
-
-      nullify(pkernelSIC%kernel)
     
       ! Count whether there is an even or an odd number of electrons
       charge=0.d0
@@ -279,7 +279,6 @@ module get_basis
                TRANSPOSE_POST, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd, wt_phi)
     
           ! Calculate the unconstrained gradient by applying the Hamiltonian.
-          if (tmb%ham_descr%npsidim_orbs > 0)  call f_zero(tmb%hpsi(1),tmb%ham_descr%npsidim_orbs)
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)
@@ -290,54 +289,14 @@ module get_basis
                TRANSPOSE_POST, tmb%ham_descr%psi, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, tmb%ham_descr%lzd, &
                wt_philarge)
     
-          call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS%eproj,tmb%paw)
-          ! only kinetic because waiting for communications
-          call timing(iproc,'ApplyLocKin','ON')
-          call psi_to_kinpsi(iproc,tmb%ham_descr%npsidim_orbs,tmb%orbs, &
-               tmb%ham_descr%lzd,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%ekin)
-          call timing(iproc,'ApplyLocKin','OF')
-          !!if (auxiliary_arguments_present .and. &
-          !!    (target_function==TARGET_FUNCTION_IS_ENERGY .or. target_function==TARGET_FUNCTION_IS_HYBRID)) then
-          if (auxiliary_arguments_present) then
-              if (tmb%ham_descr%npsidim_orbs > 0) then
-                  call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                  eproj = energs_base%eH_KS%eproj
-                  ekin = energs_base%eH_KS%ekin
-              end if
+          call FullHamiltonianApplication(iproc,nproc, lt, at, tmb%orbs, &
+               tmb%ham_descr%Lzd, nlpsp, tmb%confdatarr, &
+               tmb%ham_descr%psi, tmb%hpsi, tmb%paw, energs_base%eH_KS, GPU)
+          if (auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
+             eproj = energs_base%eH_KS%eproj
+             ekin = energs_base%eH_KS%ekin
           end if
-          ! only potential
-          lt = local_operator_new(tmb%ham_descr%lzd, tmb%orbs, denspot%dpbox, &
-               denspot%xc, pkernelSIC, SIC, comgp = tmb%ham_descr%comgp)
-          call orbital_basis_associate(ob, orbs = tmb%orbs, confdatarr = tmb%confdatarr,&
-               phis_wvl = tmb%ham_descr%psi, Lzd = tmb%ham_descr%Lzd, id = 'LochamPot')
-          if (target_function==TARGET_FUNCTION_IS_HYBRID) then
-              call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
-              call timing(iproc,'ApplyLocPot','ON')
-              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic, energs%eH_KS%eexctX, &
-                   vpsi_noconf = hpsi_tmp, econf = econf)
-              call timing(iproc,'ApplyLocPot','OF')
-
-              !!if (nproc>1) then
-              !!    call fmpi_allreduce(econf, 1, FMPI_SUM, bigdft_mpi%mpi_comm)
-              !!end if
-    
-          else
-              call timing(iproc,'ApplyLocPot','ON')
-              call apply_local_potential(ob, lt, tmb%hpsi, energs%eH_KS%epot, energs%eH_KS%evsic, energs%eH_KS%eexctX)
-              call timing(iproc,'ApplyLocPot','OF')
-          end if
-          call orbital_basis_release(ob)
-          call local_operator_free(lt)
-    
-          !!if (target_function==TARGET_FUNCTION_IS_HYBRID .and. iproc==0) then
-          !!    write(*,*) 'econf, econf/tmb%orbs%norb',econf, econf/tmb%orbs%norb
-          !!end if
-    
-          call timing(iproc,'glsynchham2','ON')
-          call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,energs%eH_KS)
-          call timing(iproc,'glsynchham2','OF')
+          call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
     
           if (iproc==0) then
               call yaml_map('Hamiltonian Applied',.true.)
@@ -1593,7 +1552,7 @@ module get_basis
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
       use wrapper_linalg
-      use wrapper_MPI, only: assignment(=), fmpi_irecvbuf, fmpi_irecvbuf_get_data
+      use wrapper_MPI
       implicit none
     
       ! Calling arguments
@@ -2143,6 +2102,7 @@ module get_basis
       contains
     
         subroutine calculate_trace_start()
+          use wrapper_MPI
           implicit none
     
           ! Local variables
