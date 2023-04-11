@@ -78,9 +78,9 @@ module f_utils
 
   interface f_size
      module procedure f_size_i0,f_size_i1,f_size_i2,f_size_i3,f_size_i4,f_size_i5
-     module procedure f_size_li1,f_size_li2,f_size_li3,f_size_li4,f_size_li5
+     module procedure f_size_li0,f_size_li1,f_size_li2,f_size_li3,f_size_li4,f_size_li5
      module procedure f_size_b1,f_size_b2,f_size_b3
-     module procedure f_size_l1,f_size_l2,f_size_l3,f_size_l4,f_size_l5
+     module procedure f_size_l0,f_size_l1,f_size_l2,f_size_l3,f_size_l4,f_size_l5
      module procedure f_size_r1,f_size_r2,f_size_r3,f_size_r4,f_size_r5
      module procedure f_size_d0,f_size_d1,f_size_d2,f_size_d3,f_size_d4,f_size_d5,f_size_d6,f_size_d7
      module procedure f_size_z1,f_size_z2,f_size_z3,f_size_z4,f_size_z5
@@ -1602,6 +1602,13 @@ contains
   end function f_size_i5
 
 
+  pure function f_size_li0(datatype) result(s)
+    integer(f_long), intent(in) :: datatype
+    integer(f_long) :: s
+    !local variable
+    integer :: mt; mt=kind(datatype)
+    s=int(1,f_long)
+  end function f_size_li0
   pure function f_size_li1(datatype) result(s)
     integer(f_long), dimension(:), intent(in) :: datatype
     integer(f_long) :: s; s=product(int(shape(datatype),f_long))!*int(kind(datatype),f_long)
@@ -1624,6 +1631,13 @@ contains
   end function f_size_li5
 
 
+  pure function f_size_l0(datatype) result(s)
+    logical, intent(in) :: datatype
+    integer(f_long) :: s
+    !local variable
+    integer :: mt; mt=kind(datatype)
+    s=int(1,f_long)
+  end function f_size_l0
   pure function f_size_l1(datatype) result(s)
     logical, dimension(:), intent(in) :: datatype
     integer(f_long) :: s; s=product(int(shape(datatype),f_long))!*int(kind(datatype),f_long)
