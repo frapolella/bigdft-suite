@@ -751,13 +751,6 @@ void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
 
     if (switch_alg) throw std::invalid_argument("switch alg was not implemented in sycl algorithm.");
 
-    //const int geo1 = geo[0];
-    //const int geo2 = geo[1];
-    //const int geo3 = geo[2];
-
-    //const int ysize=NY/2+geo2*NY/2;
-    //const int zsize=NZ/2+geo3*NZ/2;
-
     Complex* dst = d_data;
     Complex* src = d_data2;
 
