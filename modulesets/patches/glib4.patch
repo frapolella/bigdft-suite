@@ -1,0 +1,13 @@
+--- gio/gdbusauth.c	2023-04-12 16:57:21.726987812 +0000
++++ gio/gdbusauth.c	2023-04-12 16:58:05.726824497 +0000
+@@ -1250,9 +1250,9 @@
+         case SERVER_STATE_WAITING_FOR_DATA:
+           debug_print ("SERVER: WaitingForData");
+           line = _my_g_data_input_stream_read_line (dis, &line_length, cancellable, error);
+-          debug_print ("SERVER: WaitingForData, read '%s'", line);
+           if (line == NULL)
+             goto out;
++          debug_print ("SERVER: WaitingForData, read '%s'", line);
+           if (g_str_has_prefix (line, "DATA "))
+             {
+               gchar *encoded;
