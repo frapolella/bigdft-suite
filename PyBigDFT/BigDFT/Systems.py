@@ -1146,14 +1146,19 @@ def system_from_log(log, fragmentation=None):
         fragments.
     """
     from BigDFT.Fragments import Fragment
+    from BigDFT.UnitCells import UnitCell
     name = log.log.get('run_name', 'FULL') + ':0'
 
     full_system = System()
     posinp = log.log.get('posinp')
     if posinp is not None and not isinstance(posinp, str):
         full_system[name] = Fragment(posinp=posinp)
+        cell = UnitCell(cell=posinp.get('cell'),
+                        units=posinp.get('units','angstroem'))
     else:
         full_system[name] = Fragment(astruct=log.astruct)
+        cell = UnitCell(cell=log.astruct.get('cell'),
+                        units=log.astruct.get('units','angstroem'))
 
     full_system.set_logfile_info(log)
 
@@ -1162,6 +1167,7 @@ def system_from_log(log, fragmentation=None):
         return full_system
     elif fragmentation == 'atomic' or 'posinp' not in log.log:
         atomic_system = System()
+        atomic_system.cell = cell
         for iat, at in enumerate(full_system[name]):
             atomic_system['ATOM:' + str(iat)] = Fragment([at])
         return atomic_system
@@ -1179,6 +1185,7 @@ def system_from_log(log, fragmentation=None):
             else:
                 frag_dict[fragid].append(obj)
         frag_system = System()
+        frag_system.cell=cell
         for fragid in frag_dict:
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system
