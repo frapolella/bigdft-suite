@@ -28,6 +28,12 @@ autogenargs = env_configuration()
 os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
 os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
 os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
+os.environ['I_MPI_F90']='ifx'
+os.environ['I_MPI_CC']='icx'
+os.environ['I_MPI_CXX']='icpx'
+os.environ['FC']='mpif90'
+os.environ['CC']='mpicc'
+os.environ['CXX']='mpicxx'
 
 def get_include_dir():
     from subprocess import check_output
@@ -44,12 +50,12 @@ module_autogenargs.update({
 })
 
 module_cmakeargs.update({
-    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpif90 -fc=ifx' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' ",
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpif90' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' ",
     'rdkit': "-DPYTHON_EXECUTABLE=/opt/intel/oneapi/intelpython/latest/bin/python -DPYTHON_LIBRARY=/opt/intel/oneapi/intelpython/latest/lib -DPYTHON_INCLUDE_DIR="+get_include_dir(),
     'dbfft': "-DCMAKE_CXX_COMPILER=icpx"
 })
 
-module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER='mpicxx -cxx=icpx' -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON " # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8
+module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER='mpicxx' -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON " # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8
 module_autogenargs['gsl'] = env_configuration()
 module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no" #--disable-shared --enable-static=yes
 module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
