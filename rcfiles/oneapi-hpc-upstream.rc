@@ -33,7 +33,7 @@ def get_include_dir():
     from subprocess import check_output
     from os import environ
     py3config = environ['PYTHON']+'-config'
-    includes = check_output(['py3config,'--includes'])
+    includes = check_output([py3config,'--includes'])
     return includes.split()[0][2:].decode("utf-8")
 
 module_autogenargs.update({
