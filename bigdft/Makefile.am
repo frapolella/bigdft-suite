@@ -11,7 +11,7 @@ ACLOCAL_AMFLAGS = -I config/m4
 
 DISTCLEANFILES = config.inc bigdft.pc
 
-dist_bin_SCRIPTS = bigdftvars.sh bigdft_environment.sh
+dist_bin_SCRIPTS = bigdftvars.sh bigdft_environment.sh bigdft.sh
 
 pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = bigdft.pc
