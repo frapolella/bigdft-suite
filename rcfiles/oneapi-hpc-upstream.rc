@@ -31,7 +31,9 @@ os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
 
 def get_include_dir():
     from subprocess import check_output
-    includes = check_output(['python3-config','--includes'])
+    from os import environ
+    py3config = environ['PYTHON']+'-config'
+    includes = check_output(['py3config,'--includes'])
     return includes.split()[0][2:].decode("utf-8")
 
 module_autogenargs.update({
