@@ -591,6 +591,7 @@ std::array<bbfft::plan<sycl::event>, 6> initDbfftPlans(const unsigned long NX,
 {
     using namespace bbfft;
     std::array<bbfft::plan<sycl::event>, 6> plans;
+    constexpr bool inplace = false;
 
     //x forward
     {
@@ -605,7 +606,7 @@ double load(global double* in, size_t offset, uint3 mnk) {
     char load[1024];
     std::size_t length = snprintf(load, sizeof(load), load_template, NX/2, NX/2);
     configuration cfg = {1, {1, NX, ysize*zsize}, precision::f64, direction::forward, transform_type::r2c};
-    cfg.set_strides_default(false);
+    cfg.set_strides_default(inplace);
     if (geo1 == 0) cfg.callbacks = {load, length, "load", nullptr}; //only need load function if we have geo1 == 0, otherwise no padding
     plans[0] = make_plan(cfg, *Q);
     }
@@ -620,7 +621,7 @@ double store(global double* out, size_t offset, double value, uint3 mnk) {
     char store[1024];
     std::size_t length = snprintf(store, sizeof(store), store_template, NX/2, NX/2);
     configuration cfg = {1, {1, NX, ysize*zsize}, precision::f64, direction::backward, transform_type::c2r};
-    cfg.set_strides_default(false);
+    cfg.set_strides_default(inplace);
     if (geo1 == 0) cfg.callbacks = {store, length, nullptr, "store"}; //only need load function if we have geo1 == 0, otherwise no padding
     plans[1] = make_plan(cfg, *Q);
     }
@@ -638,7 +639,7 @@ double2 load(global double2* in, size_t offset, uint3 mnk) {
     char load[1024];
     std::size_t length = snprintf(load, sizeof(load), load_template, NY/2, (NX/2+1)*(NY/2));
     configuration cfg = {1, {NX/2+1, NY, zsize}, precision::f64, direction::forward, transform_type::c2c};
-    cfg.set_strides_default(false);
+    cfg.set_strides_default(inplace);
     if (geo2 == 0) cfg.callbacks = {load, length, "load", nullptr}; //only need load function if we have geo2 == 0, otherwise no padding
     plans[2] = make_plan(cfg, *Q);
     }
@@ -653,7 +654,7 @@ double2 store(global double2* out, size_t offset, double2 value, uint3 mnk) {
     char store[1024];
     std::size_t length = snprintf(store, sizeof(store), store_template, NY/2, (NX/2+1)*(NY/2));
     configuration cfg = {1, {NX/2+1, NY, zsize}, precision::f64, direction::backward, transform_type::c2c};
-    cfg.set_strides_default(false);
+    cfg.set_strides_default(inplace);
     if (geo2 == 0) cfg.callbacks = {store, length, nullptr, "store"}; //only need load function if we have geo2 == 0, otherwise no padding
     plans[3] = make_plan(cfg, *Q);
     }
@@ -671,7 +672,7 @@ double2 load(global double2* in, size_t offset, uint3 mnk) {
     char load[1024];
     std::size_t length = snprintf(load, sizeof(load), load_template, NZ/2, (NZ/2)*(NX/2+1)*NY);
     configuration cfg = {1, {(NX/2+1)*NY, NZ, 1}, precision::f64, direction::forward, transform_type::c2c};
-    cfg.set_strides_default(false);
+    cfg.set_strides_default(inplace);
     if (geo3 == 0) cfg.callbacks = {load, length, "load", nullptr}; //only need load function if we have geo3 == 0, otherwise no padding
     plans[4] = make_plan(cfg, *Q);
     }
@@ -686,7 +687,7 @@ double2 store(global double2* out, size_t offset, double2 value, uint3 mnk) {
     char store[1024];
     std::size_t length = snprintf(store, sizeof(store), store_template, NZ/2);
     configuration cfg = {1, {(NX/2+1)*NY, NZ, 1}, precision::f64, direction::backward, transform_type::c2c};
-    cfg.set_strides_default(false);
+    cfg.set_strides_default(inplace);
     if (geo3 == 0) cfg.callbacks = {store, length, nullptr, "store"}; //only need load function if we have geo3 == 0, otherwise no padding
     plans[5] = make_plan(cfg, *Q);
     }
@@ -757,13 +758,13 @@ void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
     try
     {
         //x transform. Note that this pads with 0 on the fly in geo1==0 case.
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(0).execute((double*)dst, (std::complex<double>*)src);
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(0).execute(dst, src);
 
         // Y transform
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(2).execute((std::complex<double>*)src, (std::complex<double>*)dst);
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(2).execute(src, dst);
 
         //z transpose
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(4).execute((std::complex<double>*)dst, (std::complex<double>*)src);
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(4).execute(dst, src);
 
 
         //multiply with kernel
@@ -784,13 +785,16 @@ void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
 
         // inverse transform
         //z transpose
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(5).execute((std::complex<double>*)src, (std::complex<double>*)dst);
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(5).execute(src,dst);
 
         //y transpose
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(3).execute((std::complex<double>*)dst, (std::complex<double>*)src);
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(3).execute(dst,src);
 
         // X transform
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(1).execute((std::complex<double>*)src, (double*)dst); //the wait here is required for the GPU version. It crashes otherwise
+        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6>*>(plan[0])->at(1).execute(src,dst); //the wait here is required for the GPU version. It crashes otherwise
+    
+        Q->wait();
+    
     }
     catch (std::exception& e)
     {
@@ -807,6 +811,7 @@ void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
 {
     using namespace bbfft;
     std::array<bbfft::plan<sycl::event>, 6> loc_plans;// x_fwd, x_backw, y_fwd, y_backw, z_fwd, z_backw.
+    std::cout << "WARNING: calling noplan dbfft\n";
 
     const int NX = N[0];
     const int NY = N[1];
