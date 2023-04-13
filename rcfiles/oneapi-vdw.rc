@@ -9,6 +9,6 @@ os.environ['CC']='icc'
 os.environ['CXX']='icpx'
 
 module_mesonargs.update({'dftd3': "-Dpython=true -Dpython_version=$PYTHON",
-                         'dftd4': "-Dlapack=mkl-rt -Dpython_version=$PYTHON",'mstore':"-Dpython_version=$PYTHON"})
+                         'dftd4': "-Dlapack=mkl-rt -Dpython_version=$PYTHON"})
 
 prefix='/opt/upstream'
