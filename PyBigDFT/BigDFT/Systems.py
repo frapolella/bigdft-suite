@@ -1154,11 +1154,11 @@ def system_from_log(log, fragmentation=None):
     if posinp is not None and not isinstance(posinp, str):
         full_system[name] = Fragment(posinp=posinp)
         cell = UnitCell(cell=posinp.get('cell'),
-                        units=posinp.get('units','angstroem'))
+                        units=posinp.get('units', 'angstroem'))
     else:
         full_system[name] = Fragment(astruct=log.astruct)
         cell = UnitCell(cell=log.astruct.get('cell'),
-                        units=log.astruct.get('units','angstroem'))
+                        units=log.astruct.get('units', 'angstroem'))
 
     full_system.set_logfile_info(log)
 
@@ -1185,7 +1185,7 @@ def system_from_log(log, fragmentation=None):
             else:
                 frag_dict[fragid].append(obj)
         frag_system = System()
-        frag_system.cell=cell
+        frag_system.cell = cell
         for fragid in frag_dict:
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system

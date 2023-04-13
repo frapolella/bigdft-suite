@@ -14,7 +14,7 @@
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="tarball" name="netlib"
               href="http://www.netlib.org/lapack/"/>
-  <repository type="tarball" name="local-upstream" href="./"/>
+  <repository type="tarball" name="local-upstream" href="https://gitlab.com/l_sim/bigdft-upstream-tarballs/-/raw/master/"/>
   <repository type="system" name="system"/>
   <repository type="tarball" name="meson" href="https://github.com/mesonbuild/meson/archive/refs/tags/"/>
   <repository type="tarball" name="ninja" href="https://github.com/ninja-build/ninja/archive/refs/tags/"/>
