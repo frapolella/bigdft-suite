@@ -145,21 +145,8 @@
 
   <metamodule id="core-upstream-suite">
     <dependencies>
-      <if condition-unset="sirius">
-        <dep package="libxc"/>
-      </if>
-      <dep package="GaIn"/>
-      <dep package="ntpoly"/>
-      <dep package="bigdft-plugins"/>
-    </dependencies>
-  </metamodule>
-
-  <metamodule id="bigdft-plugins">
-    <dependencies>
+      <dep package="fortran-upstream"/>
       <dep package="futile-plugins"/>
-      <if condition-set="sirius">
-        <dep package="sirius"/>
-      </if>
     </dependencies>
   </metamodule>
 
@@ -183,5 +170,20 @@
       <dep package="core-upstream-suite"/>
     </dependencies>
   </metamodule>
+
+  <metamodule id="fortran-upstream">
+    <dependencies>
+      <dep package="GaIn"/>
+      <dep package="ntpoly"/>
+      <if condition-set="sirius">
+        <dep package="sirius"/>
+      </if>
+      <if condition-unset="sirius">
+        <dep package="libxc"/>
+      </if>
+    </dependencies>
+  </metamodule>
+
+
 
 </moduleset>
