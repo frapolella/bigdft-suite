@@ -102,13 +102,19 @@
     </branch>
   </distutils>
 
-  <metamodule id="client-bio-plugins">
+  <metamodule id="client-bio-baseplugins">
     <dependencies>
       <dep package="biopython"/>
+      <dep package="dnaviewer"/>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="client-bio-plugins">
+    <dependencies>
+      <dep package="client-bio-baseplugins"/>
+      <dep package="openbabel"/>
       <dep package="pdbfixer"/>
       <dep package="rdkit"/>
-      <dep package="dnaviewer"/>
-      <dep package="openbabel"/>
       <dep package="openmmforcefields"/>
     </dependencies>
   </metamodule>
