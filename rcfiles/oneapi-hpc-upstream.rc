@@ -53,7 +53,7 @@ module_cmakeargs.update({
     'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpif90' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' ",
     'rdkit': "-DPYTHON_EXECUTABLE=/opt/intel/oneapi/intelpython/latest/bin/python -DPYTHON_LIBRARY=/opt/intel/oneapi/intelpython/latest/lib -DPYTHON_INCLUDE_DIR="+get_include_dir(),
     'hdf5': "-DCMAKE_CXX_COMPILER='icpx' -DCMAKE_Fortran_COMPILER='ifx' -DCMAKE_C_COMPILER='gcc'",
-    'dbfft': "-DCMAKE_CXX_COMPILER=icpx"
+    'dbfft': "-DCMAKE_CXX_COMPILER=icpx", 'openbabel': "-DCMAKE_CXX_COMPILER=g++"
 })
 
 module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER='mpicxx' -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON " # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8
