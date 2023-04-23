@@ -539,7 +539,7 @@ def IsReduced(units):
     Checks if a string or atom has reduced as its units.
 
     Args:
-      units: either a string or a (BigDFT.Atoms.Atom)
+      units(BigDFT.Atoms.Atom, str): either a string or a Atom.
     """
     if hasattr(units, 'store'):
         check = units.store.get("units")

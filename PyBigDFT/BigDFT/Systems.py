@@ -245,12 +245,13 @@ class System(MutableMapping):
         for fragid in order:
             frag = self[fragid]
             for at in frag:
-                atdict = {at.sym: at.get_position(units, self.cell)}
+                atdict = {}
                 atdict["frag"] = list(GetFragTuple(fragid))
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 atdict.update({k: v for k, v in at.store.items()
                                if k not in nokey})
+                atdict.update({at.sym: at.get_position(units, self.cell)})
                 pos.append(atdict)
 
         result = {}

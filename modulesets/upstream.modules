@@ -70,8 +70,10 @@
     <cmakeargs value="-DPYTHON_BINDINGS=Yes -DRUN_SWIG=ON"/>
     <dependencies>
       <dep package="eigen3"/>
-      <if condition-set="oldmachine">
+      <if condition-unset="no_swig">
         <dep package="swig"/>
+      </if>      
+      <if condition-set="oldmachine">
         <dep package="cmake-latest"/>
       </if>
     </dependencies>
