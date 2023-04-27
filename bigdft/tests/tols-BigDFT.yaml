@@ -236,7 +236,7 @@ Mn2:
 GPU:
  EvXC: 1.1e-10
 
-Graphene:
+kpts_Graphene:
  Input Hamiltonian: 1.1e-10
  EH: 1.1e-10
  Epot: 1.e-10
