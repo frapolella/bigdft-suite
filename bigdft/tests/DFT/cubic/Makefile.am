@@ -1,5 +1,5 @@
 # Give here the list of existing tests
-tests_cpu_only = Graphene FeHyb
+tests_cpu_only = kpts FeHyb
 tests_cpu_only_long = H Mn2 SIC H-Rydberg H-HF
 tests_ocl_only = OCL
 
@@ -18,7 +18,7 @@ if USE_OCL
   SHORT_TESTDIRS += $(tests_ocl_only)
   EXTRA_TESTDIRS += $(tests_cpu_only) $(tests_cpu_only_long)
 else
-#Add H (box too small) and Graphene (different algorithm) only if we do not use OCL (see README)
+#Add H (box too small) and kpts (different algorithm) only if we do not use OCL (see README)
 #OCL not implemented with spin=4 (Fehyb and Mn2)
   SHORT_TESTDIRS += $(tests_cpu_only)
   LONG_TESTDIRS += $(tests_cpu_only_long)
@@ -73,7 +73,6 @@ Mn2.psp: psppar.Mn
 H2O-CP2K.psp: HGH/psppar.H HGH/psppar.O
 SiBulk.psp: HGH-K/psppar.Si
 AgBulk.psp: HGH/psppar.Ag
-Graphene.psp: psppar.C
 FeHyb.psp: HGH/psppar.Fe
 GPU.psp: HGH/psppar.Si
 OCL.psp: HGH/psppar.Si
@@ -82,6 +81,7 @@ ElectField.psp: HGH-K/psppar.H HGH-K/psppar.O
 PAW-GGA.psp: C.GGA_PBE-JTH.xml
 PSPIO.psp: Li.UPF Si.pbe-hgh.UPF
 IO.psp: psppar.H psppar.C
+kpts.psp: HGH-K/psppar.Si psppar.C
 
 SIC-test.post-in:
 	if [ ! -d data-PZ ] ; then mkdir data-PZ; fi
