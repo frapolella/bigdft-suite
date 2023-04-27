@@ -301,7 +301,7 @@ subroutine apply_hp_per_k(lr, cprecr, kx, ky, kz, x, y, psifscf, ww, scal)
   ! x: input, ww:work
   ! psifscf: output
   do idx=1,2
-     call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, psifscf, x(1,idx), scal, ww(1,idx))
+     call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, psifscf(1,idx), x(1,idx), scal, ww(1,idx))
   end do
 
   if (transpose) then
@@ -322,7 +322,7 @@ subroutine apply_hp_per_k(lr, cprecr, kx, ky, kz, x, y, psifscf, ww, scal)
   ! ww:intput, psifscf: work
   ! y:output
   do idx=1,2
-     call compress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, ww(1,idx), y(1,idx), scal, psifscf)
+     call compress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, ww(1,idx), y(1,idx), scal, psifscf(1,idx))
   end do
 
 END SUBROUTINE apply_hp_per_k
