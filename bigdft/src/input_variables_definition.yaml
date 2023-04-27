@@ -2446,6 +2446,7 @@ linear:
    N:  {nbasis: 4, rloc: 5.5}
    O:  {nbasis: 4, rloc: 5.5}
    F:  {nbasis: 4, rloc: 5.5}
+   Si: {nbasis: 4, rloc: 8.0}
    P:  {nbasis: 4, rloc: 6.0}
    S:  {nbasis: 4, rloc: 6.0}
    Cl: {nbasis: 4, rloc: 6.0}
