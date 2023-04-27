@@ -39,7 +39,8 @@ SHORT_TESTDIRS += C \
         SiH4-collocation \
         ElectField \
         Li+ \
-	IO
+	IO \
+	kpts
 
 LONG_TESTDIRS += $(SHORT_TESTDIRS) \
 	  AgBulk \
@@ -82,6 +83,7 @@ ElectField.psp: HGH-K/psppar.H HGH-K/psppar.O
 PAW-GGA.psp: C.GGA_PBE-JTH.xml
 PSPIO.psp: Li.UPF Si.pbe-hgh.UPF
 IO.psp: psppar.H psppar.C
+kpts.psp: HGH-K/psppar.Si
 
 SIC-test.post-in:
 	if [ ! -d data-PZ ] ; then mkdir data-PZ; fi
