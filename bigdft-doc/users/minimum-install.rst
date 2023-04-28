@@ -20,10 +20,6 @@ worth considering such a system, if it is possible.
 Steps
 -----
 
-.. warning::
-
-    The following is outdated for the current version >=1.9.3!
-
 The following steps will prepare your system for a BigDFT install. This is a minimal list, meaning
 that several of the dependencies for these libraries are also dependencies for BigDFT.
 
@@ -31,11 +27,7 @@ that several of the dependencies for these libraries are also dependencies for B
   
 #. ``sudo apt install build-essential -y``
   
-#. ``sudo apt install libblas-dev liblapack-dev -y``
-
-#. ``sudo apt install cmake -y``
-
-#. ``sudo apt install openmpi-bin -y``
+#. ``sudo apt install -y autoconf build-essential pkg-config gfortran libblas-dev liblapack-dev cmake libopenmpi-dev curl git``
 
   
 .. note::
@@ -62,8 +54,8 @@ steps on the previous page:
     git clone https://gitlab.com/l_sim/bigdft-suite.git
     mkdir build
     cd build
-    python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
-    python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
+    python ../bigdft-suite/Installer.py autogen
+    python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/jhbuildrc build
 	
 Once the build is complete you should be able to continue with the tutorial pages, or your
 own projects!
