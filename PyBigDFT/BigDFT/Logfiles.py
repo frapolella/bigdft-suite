@@ -3,7 +3,6 @@ This module is useful to process a logfile of BigDFT run, in yaml format.
 It also provides some tools to extract typical informations about the run,
 like the energy, the eigenvalues and so on.
 """
-import yaml
 
 # to be appropriately put in a suitable module
 kcal_mev = 43.364
@@ -368,38 +367,82 @@ class Logfile():
 
     """
 
-    #def __init__(self, *args, **kwargs):
-    def __init__(self, target: [dict, None], label: str = None):
+    def __init__(self, *args, **kwargs):
         """
         Initialize the class
-
-        Args:
-            target (dict, str):
-                Target to build from. Treated as a filepath if not `dict`
-            label (str):
-                label for this logfile
-
         """
         import os
-        if isinstance(target, dict):
-            self.srcdir = ''
-            self.label = 'dict' if label is None else label
-            return self._initialize_class(target)
-
-        self.srcdir = target
-        self.label = target if label is None else label
-        fname, ftype = os.path.splitext(target)
-        if ftype in ['.yaml', '.yml']:
-            with open(target, 'r') as o:
-                data = yaml.safe_load(o)
-            return self._initialize_class(data)
-
-        # try load as archive
-        tar = tarfile.open(target)
-        f = tar.extractfile(tar.getmembers()[0])
-
-        data = YamlIO.load(stream=f.read())
-        self._initialize_class(data)
+        dicts = []
+        # Read the dictionary kwargs
+        arch = kwargs.get("archive")
+        member = kwargs.get("member")
+        label = kwargs.get("label")
+        dictionary = kwargs.get("dictionary")
+        # if arch is not None:
+        #     self.archive_path
+        if arch:
+            # An archive is detected
+            import tarfile
+            from futile import YamlIO
+            tar = tarfile.open(arch)
+            members = [tar.getmember(member)] if member else tar.getmembers()
+            # print members
+            for memb in members:
+                f = tar.extractfile(memb)
+                dicts += YamlIO.load(stream=f.read())
+                # Add the label (name of the file)
+                # dicts[-1]['label'] = memb.name
+            srcdir = os.path.dirname(arch)
+            label = label if label is not None else arch
+        elif dictionary:
+            # Read the dictionary or a list of dictionaries or from a generator
+            # Need to return a list
+            dicts = [dictionary] if isinstance(dictionary, dict) else [
+                d for d in dictionary]
+            srcdir = ''
+            label = label if label is not None else 'dict'
+        elif args:
+            # Read the list of files (member replaces load_only...)
+            dicts = get_logs(args)
+            label = label if label is not None else args[0]
+            srcdir = os.path.dirname(args[0])
+        #: Label of the Logfile instance
+        self.label = label
+        #: Absolute path of the directory of logfile
+        self.srcdir = os.path.abspath('.' if srcdir == '' else srcdir)
+        if not dicts:
+            raise ValueError("No log information provided.")
+        # So we have a list of a dictionary or a list of dictionaries
+        # Initialize the logfile with the first document
+        self._initialize_class(dicts[0])
+        #
+        if len(dicts) > 1:
+            # first initialize the instances with the previous logfile such as
+            # to provide the correct information (we should however decide what
+            # to do if some run did not converged)
+            self._instances = []
+            for i, d in enumerate(dicts):
+                # label=d.get('label','log'+str(i))
+                label = 'log'+str(i)
+                dtmp = dicts[0]
+                # Warning: recursive call!!
+                instance = Logfile(dictionary=dtmp, label=label)
+                # now update the instance with the other value
+                instance._initialize_class(d)
+                self._instances.append(instance)
+            # then we should find the best values for the dictionary
+            print('Found', len(self._instances), 'different runs')
+            import numpy
+            # Initialize the class with the dictionary corresponding to the
+            # lower value of the energy
+            ens = [(ll.energy if hasattr(ll, 'energy') else 1.e100)
+                   for ll in self._instances]
+            #: Position in the logfile items of the run associated to lower
+            #  energy
+            self.reference_log = numpy.argmin(ens)
+            # print 'Energies',ens
+            self._initialize_class(dicts[self.reference_log])
+    #
 
     def __getitem__(self, index):
         if hasattr(self, '_instances'):
