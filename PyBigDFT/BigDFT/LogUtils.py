@@ -8,8 +8,7 @@ import pprint
 import warnings
 
 
-def format_iterable(iterable,
-                    exclude=None) -> str:
+def format_iterable(iterable) -> str:
     return '|\n' + '\n'.join(['  ' + l for
                               l in pprint.pformat(iterable).split('\n')])
 
