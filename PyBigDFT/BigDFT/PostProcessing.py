@@ -1302,7 +1302,7 @@ def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
         fig, ax = plt.subplots()
         from_scratch = True
     else:
-        from_scratch = not reuse_ticks
+        from_scratch = not reuse_ticks or (not ax.lines and not ax.collections)
     keys, values = get_keys_and_values(ax, system_dict, from_scratch)
     ret = ax.violinplot(values, **kwargs)
     ax.set_xticks(range(1, len(keys)+1))

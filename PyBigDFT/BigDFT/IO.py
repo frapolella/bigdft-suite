@@ -363,7 +363,8 @@ def read_mol2(ifile, disable_warnings=False):
 
     # Just go ahead and read the whole file into a string.
     lines = [x for x in ifile]
-
+    if len(lines) == 0:
+        return sys
     # First pass, read in the number of atoms.
     for start, line in enumerate(lines):
         if ("@<TRIPOS>MOLECULE" in line):

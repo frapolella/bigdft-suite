@@ -383,9 +383,11 @@ class System(MutableMapping):
 
         extension = filename.split('.')[-1].lower()
 
-        if extension == 'pdb':
-            with open(filename, 'w') as ofile:
+        with open(filename, 'w') as ofile:
+            if extension == 'pdb':
                 IO.write_pdb(system=self, ofile=ofile)
+            if extension == 'xyz':
+                IO.write_xyz(system=self, ofile=ofile)
 
     @property
     def PointParticles(self):

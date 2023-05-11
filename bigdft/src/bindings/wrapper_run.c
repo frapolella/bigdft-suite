@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#include <Python.h>
 
 /*********************************/
 /* BigDFT_Goutput data structure */

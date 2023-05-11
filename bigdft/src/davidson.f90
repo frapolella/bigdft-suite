@@ -16,7 +16,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_dpbox
    use module_types
    use module_interfaces, only: FullHamiltonianApplication, &
-        & hpsitopsi, last_orthon, orthogonalize, write_eigen_objects
+        & hpsitopsi, last_orthon, orthogonalize
    use io, only:  write_energies
    use module_xc
    use locregs
@@ -343,9 +343,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
 
    call untranspose_v(iproc,nproc,KSwfn%orbs,array_dim(KSwfn%Lzd%Glr),KSwfn%comms,KSwfn%psi,psiw)
 
-   !!if(nproc > 1) then
-      call f_free_ptr(psiw)
-   !!end if
+   call f_free_ptr(psiw)
+
    !!!!! end point of the direct minimisation procedure
 
    !deallocate potential
@@ -361,8 +360,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    call calculate_HOMO_LUMO_gap(iproc,KSwfn%orbs,VTwfn%orbs)
 
    !the plotting should be added here (perhaps build a common routine?)
-   call write_eigen_objects(iproc,occorbs,in%nspin,nvirt,in%nplot,VTwfn%Lzd%hgrids(1),VTwfn%Lzd%hgrids(2),VTwfn%Lzd%hgrids(3),&
-        at,rxyz,KSwfn%Lzd%Glr,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)!,in%output_wf_format)
+   call write_eigen_objects(iproc,occorbs,in%nspin,KSwfn%orbs,VTwfn%orbs)
 
    call f_release_routine()
 
@@ -415,7 +413,7 @@ subroutine davidson(iproc,nproc,in,at,&
    use module_dpbox
    use module_types
    use module_interfaces, only: FullHamiltonianApplication, &
-        & orthogonalize, write_eigen_objects
+        & orthogonalize
    use module_xc
    use locregs
    use yaml_output
@@ -1289,9 +1287,7 @@ subroutine davidson(iproc,nproc,in,at,&
      call calculate_HOMO_LUMO_gap(iproc,orbs,orbsv)
 
      !write the results on the screen
-     call write_eigen_objects(iproc,occorbs,nspin,nvirt,in%nplot,&
-          Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),at,rxyz,Lzd%Glr,&
-          orbs,orbsv,psi,v)!,in%output_wf_format)
+     call write_eigen_objects(iproc,occorbs,nspin,orbs,orbsv)
    end subroutine plot_and_finalize
 
 
@@ -1802,20 +1798,15 @@ end subroutine randomize
 
 !> Write eigenvalues and related quantities
 !! @todo: must add the writing directory to the files
-subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)!,output_wf_format)
+subroutine write_eigen_objects(iproc,occorbs,nspin,orbs,orbsv)!,output_wf_format)
    use module_precisions
    use module_types
    use module_bigdft_output
    use locregs
    implicit none
    logical, intent(in) :: occorbs
-   integer, intent(in) :: iproc,nspin,nvirt,nplot!,output_wf_format
-   real(gp), intent(in) :: hx,hy,hz
-   type(atoms_data), intent(in) :: at
-   type(locreg_descriptors), intent(in) :: lr
+   integer, intent(in) :: iproc,nspin
    type(orbitals_data), intent(in) :: orbs,orbsv
-   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-   real(wp), dimension(:), pointer :: psi,psivirt
    !local variables
    character(len=10) :: comment
    integer :: iorb,ikpt,jorb,occnorb,occnorbu,occnorbd

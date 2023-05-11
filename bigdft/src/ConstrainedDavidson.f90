@@ -53,7 +53,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   use module_precisions
   use module_dpbox
   use module_types
-  use module_interfaces, only: orthogonalize, write_eigen_objects
+  use module_interfaces, only: orthogonalize
   use module_xc
   use locregs
   use yaml_output
@@ -931,7 +931,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
 
   !write the results on the screen
-  call write_eigen_objects(iproc,occorbs,nspin,nvirt,in%nplot,hx,hy,hz,at,rxyz,Lzd%Glr,orbs,orbsv,psi,v)!,in%output_wf_format)
+  call write_eigen_objects(iproc,occorbs,nspin,orbs,orbsv)!,in%output_wf_format)
 
 
   ! ******************************************************
