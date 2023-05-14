@@ -3258,9 +3258,8 @@ subroutine bind_put_to_zero_double( &
   integer, intent(in) :: n
   double precision, intent(out) :: da
 
-  call f_zero( &
-    n, &
-    da)
+  call f_zero(&
+    da, n)
 end subroutine bind_put_to_zero_double
 
 subroutine bind_put_to_zero_double_1( &

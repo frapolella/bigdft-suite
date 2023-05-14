@@ -175,7 +175,7 @@ module get_kernel
 
           if(calculate_pspandkin) then
 
-              if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
+              if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%hpsi(1),tmb%ham_descr%npsidim_orbs)
 
               call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
                    tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%eproj,tmb%paw)

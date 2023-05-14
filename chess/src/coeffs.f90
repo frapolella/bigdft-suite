@@ -371,7 +371,7 @@ module coeffs
               !!end if
               !call dgemm('n', 't', denskern%nfvctr, denskern%nfvctr, orbs%norbp, 1.d0, coeff(1,orbs%isorb+1), denskern%nfvctr, &
               !     fcoeff(1,1), denskern%nfvctr, 0.d0, denskern_%matrix(1,1,1), denskern%nfvctr)
-              call f_zero(denskern%nspin*denskern%nfvctr**2, denskern_%matrix(1,1,1))
+              call f_zero(denskern_%matrix(1,1,1), denskern%nspin*denskern%nfvctr**2)
               !!write(*,*) 'iproc, orbs%spinsgn',iproc, orbs%spinsgn
               !!write(*,*) 'iproc, orbs%norbu, orbs%norbd', iproc, orbs%norbu, orbs%norbd
               do iorb=1,norbp
@@ -387,7 +387,7 @@ module coeffs
               end do
               call f_free(fcoeff)
           else
-              call f_zero(denskern%nspin*denskern%nfvctr**2, denskern_%matrix(1,1,1))
+              call f_zero(denskern_%matrix(1,1,1), denskern%nspin*denskern%nfvctr**2)
           end if
           !call timing(iproc,'calc_kernel','OF')
           call f_timing(TCAT_HL_DGEMM,'OF')

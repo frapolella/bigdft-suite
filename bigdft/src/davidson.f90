@@ -210,7 +210,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       call vcopy(int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin,&
            pot(KSwfn%Lzd%Glr%mesh%ndim*KSwfn%orbs%nspin+1),1,&
          &   psirocc(KSwfn%Lzd%Glr%mesh%ndim*KSwfn%orbs%nspin+1),1)
-      call f_zero(int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin,psirocc(1))
+      call f_zero(psirocc(1),int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin)
    end if
 
 
@@ -629,7 +629,7 @@ subroutine davidson(iproc,nproc,in,at,&
       call vcopy(int(Lzd%Glr%mesh%ndim)*orbs%nspin,&
            pot(Lzd%Glr%mesh%ndim*orbs%nspin+1),1,&
            psirocc(Lzd%Glr%mesh%ndim*orbs%nspin+1),1)
-      call f_zero(int(Lzd%Glr%mesh%ndim)*orbs%nspin,psirocc(1))
+      call f_zero(psirocc(1),int(Lzd%Glr%mesh%ndim)*orbs%nspin)
       !!$     call NK_SIC_potential(Lzd%Glr,orbs,in%SIC%ixc,in%SIC%fref,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,pkernel,&
       !!$          psi,pot(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin+1:),eSIC_DC,wxdsave=psirocc)
    end if
@@ -754,7 +754,7 @@ subroutine davidson(iproc,nproc,in,at,&
 
       call vcopy(max(orbsv%npsidim_orbs,orbsv%npsidim_comp),hv(1),1,g(1),1)! don't overwrite hv
 
-      call f_zero(orbsv%norb*orbsv%nkpts,e(1,1,2))
+      call f_zero(e(1,1,2),orbsv%norb*orbsv%nkpts)
       !also these operations are presumably GEMMs
       !here we should add the ncomp term for non-collinear case
       ispsi=1
@@ -835,7 +835,7 @@ subroutine davidson(iproc,nproc,in,at,&
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
       if(msg) then
-         call f_zero(orbsv%norb*orbsv%nkpts,e(1,1,2))
+         call f_zero(e(1,1,2),orbsv%norb*orbsv%nkpts)
          call yaml_sequence_open('squared norm of all gradients after projection')
          !write(*,'(1x,a)')"squared norm of all gradients after projection"
          ispsi=1
@@ -951,7 +951,7 @@ subroutine davidson(iproc,nproc,in,at,&
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
       if(msg) then
-         call f_zero(orbsv%norb*orbsv%nkpts,e(1,1,2))
+         call f_zero(e(1,1,2),orbsv%norb*orbsv%nkpts)
          write(*,'(1x,a)')"Norm of all preconditioned gradients"
          ispsi=1
          do ikptp=1,orbsv%nkptsp

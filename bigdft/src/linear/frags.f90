@@ -315,7 +315,7 @@ contains
     nspin = tmb%orbs%nspin
 
     ! copy from coeff fragment to global coeffs - occupied states only
-    call f_zero(tmb%orbs%norbu*ksorbs%norbu*nspin, tmb%coeff(1,1,1))
+    call f_zero(tmb%coeff(1,1,1),tmb%orbs%norbu*ksorbs%norbu*nspin)
 
 
     ! if we have one fragment, just directly copy coeffs
@@ -387,7 +387,7 @@ contains
     nspin = tmb%orbs%nspin
 
     ! copy from coeff fragment to global coeffs - occupied states only
-    call f_zero(tmb%orbs%norbu*ksorbs%norbu*nspin, tmb%coeff(1,1,1))
+    call f_zero(tmb%coeff(1,1,1),tmb%orbs%norbu*ksorbs%norbu*nspin)
 
     ! if we have one fragment, just directly copy coeffs
     if (input%frag%nfrag == 1) then

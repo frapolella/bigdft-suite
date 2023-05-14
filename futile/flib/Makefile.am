@@ -153,7 +153,7 @@ modules = YAML_OUTPUT.@MODULE_EXT@ \
 	F_PYTHON.@MODULE_EXT@ \
 	SMPI_SHARED.@MODULE_EXT@ \
 	F_ARRAYS.@MODULE_EXT@ \
-	MODULE_RAZERO.@MODULE_EXT@ $(CUDA_MODS)
+	F_ZERO_MODULE.@MODULE_EXT@ $(CUDA_MODS)
 else
 modules = f_enums.@MODULE_EXT@ \
 	f_environment.@MODULE_EXT@ \
@@ -179,7 +179,7 @@ modules = f_enums.@MODULE_EXT@ \
 	f_jmp.@MODULE_EXT@ \
 	smpi_shared.@MODULE_EXT@ \
 	f_arrays.@MODULE_EXT@ \
-	module_razero.@MODULE_EXT@ $(CUDA_MODS)
+	f_zero_module.@MODULE_EXT@ $(CUDA_MODS)
 endif
 
 CLEANFILES = libfmalloc-1.so* *.@MODULE_EXT@ memstatus.yaml
@@ -219,7 +219,7 @@ mem_profiling.o: yaml_output.o yaml_parse.o f_environment.o
 f_lib_highlev.o: yaml_output.o dynamic_memory.o yaml_parse.o $(NVTX_DEP) $(SIMGRID_DEP) time.o f_utils.o f_input_file.o
 f_refcnts.o: yaml_output.o
 f_trees.o: f_refcnts.o yaml_output.o yaml_parse.o
-getadd.o: $(GETADD_INCLUDES) f_malloc.o
+getadd.o: $(GETADD_INCLUDES) f_malloc.o razero.o
 razero.o: randomData.o
 f_arrays.o: dynamic_memory.o f_refcnts.o
 $(flush_object): yaml_output.o

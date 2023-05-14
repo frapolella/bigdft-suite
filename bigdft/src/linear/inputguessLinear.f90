@@ -544,7 +544,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
 
   !Put the Density kernel to identity for now
   !call to_zero(tmb%linmat%denskern%nvctr, tmb%linmat%denskern%matrix_compr(1))
-  call f_zero(tmb%linmat%smat(3)%nvctrp_tg*input%nspin, tmb%linmat%kernel_%matrix_compr(1))
+  call f_zero(tmb%linmat%kernel_%matrix_compr(1),tmb%linmat%smat(3)%nvctrp_tg*input%nspin)
 
 
   do iorb=1,tmb%orbs%norb
