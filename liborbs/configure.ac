@@ -1,4 +1,4 @@
-AC_PREREQ([2.71])
+AC_PREREQ(2.59)
 
 AC_INIT([liborbs - a library for orbital treatments in DFT],[0.1],[Damien.Caliste@cea.fr],[liborbs])
 
