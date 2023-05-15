@@ -194,6 +194,7 @@ end subroutine f_zero_z0
 subroutine f_zero_i_r0(array, size)
    integer(kind=f_integer), intent(in) :: size
    real(kind=f_simple) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -202,6 +203,7 @@ end subroutine f_zero_i_r0
 subroutine f_zero_li_r0(array, size)
    integer(kind=f_long), intent(in) :: size
    real(kind=f_simple) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -210,6 +212,7 @@ end subroutine f_zero_li_r0
 subroutine f_zero_i_d0(array, size)
    integer(kind=f_integer), intent(in) :: size
    real(kind=f_double) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -218,6 +221,7 @@ end subroutine f_zero_i_d0
 subroutine f_zero_li_d0(array, size)
    integer(kind=f_long), intent(in) :: size
    real(kind=f_double) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -226,6 +230,7 @@ end subroutine f_zero_li_d0
 subroutine f_zero_i_q0(array, size)
    integer(kind=f_integer), intent(in) :: size
    real(kind=f_quadruple) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -234,6 +239,7 @@ end subroutine f_zero_i_q0
 subroutine f_zero_li_q0(array, size)
    integer(kind=f_long), intent(in) :: size
    real(kind=f_quadruple) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -242,6 +248,7 @@ end subroutine f_zero_li_q0
 subroutine f_zero_i_s0(array, size)
    integer(kind=f_integer), intent(in) :: size
    integer(kind=f_short) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -250,6 +257,7 @@ end subroutine f_zero_i_s0
 subroutine f_zero_li_s0(array, size)
    integer(kind=f_long), intent(in) :: size
    integer(kind=f_short) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -258,6 +266,7 @@ end subroutine f_zero_li_s0
 subroutine f_zero_i_i0(array, size)
    integer(kind=f_integer), intent(in) :: size
    integer(kind=f_integer) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -266,6 +275,7 @@ end subroutine f_zero_i_i0
 subroutine f_zero_li_i0(array, size)
    integer(kind=f_long), intent(in) :: size
    integer(kind=f_integer) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -274,6 +284,7 @@ end subroutine f_zero_li_i0
 subroutine f_zero_i_li0(array, size)
    integer(kind=f_integer), intent(in) :: size
    integer(kind=f_long) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -282,6 +293,7 @@ end subroutine f_zero_i_li0
 subroutine f_zero_li_li0(array, size)
    integer(kind=f_long), intent(in) :: size
    integer(kind=f_long) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -290,6 +302,7 @@ end subroutine f_zero_li_li0
 subroutine f_zero_i_b0(array, size)
    integer(kind=f_integer), intent(in) :: size
    logical(kind=f_byte) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -298,6 +311,7 @@ end subroutine f_zero_i_b0
 subroutine f_zero_li_b0(array, size)
    integer(kind=f_long), intent(in) :: size
    logical(kind=f_byte) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -306,6 +320,7 @@ end subroutine f_zero_li_b0
 subroutine f_zero_i_l0(array, size)
    integer(kind=f_integer), intent(in) :: size
    logical :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -314,6 +329,7 @@ end subroutine f_zero_i_l0
 subroutine f_zero_li_l0(array, size)
    integer(kind=f_long), intent(in) :: size
    logical :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -322,6 +338,7 @@ end subroutine f_zero_li_l0
 subroutine f_zero_i_a0(array, size)
    integer(kind=f_integer), intent(in) :: size
    character(len=*) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -330,6 +347,7 @@ end subroutine f_zero_i_a0
 subroutine f_zero_li_a0(array, size)
    integer(kind=f_long), intent(in) :: size
    character(len=*) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -338,6 +356,7 @@ end subroutine f_zero_li_a0
 subroutine f_zero_i_c0(array, size)
    integer(kind=f_integer), intent(in) :: size
    complex(kind=f_simple) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -346,6 +365,7 @@ end subroutine f_zero_i_c0
 subroutine f_zero_li_c0(array, size)
    integer(kind=f_long), intent(in) :: size
    complex(kind=f_simple) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -354,6 +374,7 @@ end subroutine f_zero_li_c0
 subroutine f_zero_i_z0(array, size)
    integer(kind=f_integer), intent(in) :: size
    complex(kind=f_double) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -362,6 +383,7 @@ end subroutine f_zero_i_z0
 subroutine f_zero_li_z0(array, size)
    integer(kind=f_long), intent(in) :: size
    complex(kind=f_double) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, int(size,kind=f_long))
    call f_timer_resume()
@@ -369,6 +391,7 @@ end subroutine f_zero_li_z0
 
 subroutine f_zero_r1(array)
    real(kind=f_simple), dimension(:), intent(out) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -376,6 +399,7 @@ end subroutine f_zero_r1
 
 subroutine f_zero_r2(array)
    real(kind=f_simple), dimension(:,:), intent(out) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -383,6 +407,7 @@ end subroutine f_zero_r2
 
 subroutine f_zero_r3(array)
    real(kind=f_simple), dimension(:,:,:), intent(out) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -390,6 +415,7 @@ end subroutine f_zero_r3
 
 subroutine f_zero_r4(array)
    real(kind=f_simple), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -397,6 +423,7 @@ end subroutine f_zero_r4
 
 subroutine f_zero_r5(array)
    real(kind=f_simple), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -404,6 +431,7 @@ end subroutine f_zero_r5
 
 subroutine f_zero_r6(array)
    real(kind=f_simple), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -411,6 +439,7 @@ end subroutine f_zero_r6
 
 subroutine f_zero_r7(array)
    real(kind=f_simple), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_r1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_r1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -418,6 +447,7 @@ end subroutine f_zero_r7
 
 subroutine f_zero_d1(array)
    real(kind=f_double), dimension(:), intent(out) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -425,6 +455,7 @@ end subroutine f_zero_d1
 
 subroutine f_zero_d2(array)
    real(kind=f_double), dimension(:,:), intent(out) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -432,6 +463,7 @@ end subroutine f_zero_d2
 
 subroutine f_zero_d3(array)
    real(kind=f_double), dimension(:,:,:), intent(out) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -439,6 +471,7 @@ end subroutine f_zero_d3
 
 subroutine f_zero_d4(array)
    real(kind=f_double), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -446,6 +479,7 @@ end subroutine f_zero_d4
 
 subroutine f_zero_d5(array)
    real(kind=f_double), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -453,6 +487,7 @@ end subroutine f_zero_d5
 
 subroutine f_zero_d6(array)
    real(kind=f_double), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -460,6 +495,7 @@ end subroutine f_zero_d6
 
 subroutine f_zero_d7(array)
    real(kind=f_double), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_d1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_d1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -467,6 +503,7 @@ end subroutine f_zero_d7
 
 subroutine f_zero_q1(array)
    real(kind=f_quadruple), dimension(:), intent(out) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -474,6 +511,7 @@ end subroutine f_zero_q1
 
 subroutine f_zero_q2(array)
    real(kind=f_quadruple), dimension(:,:), intent(out) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -481,6 +519,7 @@ end subroutine f_zero_q2
 
 subroutine f_zero_q3(array)
    real(kind=f_quadruple), dimension(:,:,:), intent(out) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -488,6 +527,7 @@ end subroutine f_zero_q3
 
 subroutine f_zero_q4(array)
    real(kind=f_quadruple), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -495,6 +535,7 @@ end subroutine f_zero_q4
 
 subroutine f_zero_q5(array)
    real(kind=f_quadruple), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -502,6 +543,7 @@ end subroutine f_zero_q5
 
 subroutine f_zero_q6(array)
    real(kind=f_quadruple), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -509,6 +551,7 @@ end subroutine f_zero_q6
 
 subroutine f_zero_q7(array)
    real(kind=f_quadruple), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_q1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_q1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -516,6 +559,7 @@ end subroutine f_zero_q7
 
 subroutine f_zero_s1(array)
    integer(kind=f_short), dimension(:), intent(out) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -523,6 +567,7 @@ end subroutine f_zero_s1
 
 subroutine f_zero_s2(array)
    integer(kind=f_short), dimension(:,:), intent(out) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -530,6 +575,7 @@ end subroutine f_zero_s2
 
 subroutine f_zero_s3(array)
    integer(kind=f_short), dimension(:,:,:), intent(out) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -537,6 +583,7 @@ end subroutine f_zero_s3
 
 subroutine f_zero_s4(array)
    integer(kind=f_short), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -544,6 +591,7 @@ end subroutine f_zero_s4
 
 subroutine f_zero_s5(array)
    integer(kind=f_short), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -551,6 +599,7 @@ end subroutine f_zero_s5
 
 subroutine f_zero_s6(array)
    integer(kind=f_short), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -558,6 +607,7 @@ end subroutine f_zero_s6
 
 subroutine f_zero_s7(array)
    integer(kind=f_short), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_s1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_s1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -565,6 +615,7 @@ end subroutine f_zero_s7
 
 subroutine f_zero_i1(array)
    integer(kind=f_integer), dimension(:), intent(out) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -572,6 +623,7 @@ end subroutine f_zero_i1
 
 subroutine f_zero_i2(array)
    integer(kind=f_integer), dimension(:,:), intent(out) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -579,6 +631,7 @@ end subroutine f_zero_i2
 
 subroutine f_zero_i3(array)
    integer(kind=f_integer), dimension(:,:,:), intent(out) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -586,6 +639,7 @@ end subroutine f_zero_i3
 
 subroutine f_zero_i4(array)
    integer(kind=f_integer), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -593,6 +647,7 @@ end subroutine f_zero_i4
 
 subroutine f_zero_i5(array)
    integer(kind=f_integer), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -600,6 +655,7 @@ end subroutine f_zero_i5
 
 subroutine f_zero_i6(array)
    integer(kind=f_integer), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -607,6 +663,7 @@ end subroutine f_zero_i6
 
 subroutine f_zero_i7(array)
    integer(kind=f_integer), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_i1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_i1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -614,6 +671,7 @@ end subroutine f_zero_i7
 
 subroutine f_zero_li1(array)
    integer(kind=f_long), dimension(:), intent(out) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -621,6 +679,7 @@ end subroutine f_zero_li1
 
 subroutine f_zero_li2(array)
    integer(kind=f_long), dimension(:,:), intent(out) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -628,6 +687,7 @@ end subroutine f_zero_li2
 
 subroutine f_zero_li3(array)
    integer(kind=f_long), dimension(:,:,:), intent(out) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -635,6 +695,7 @@ end subroutine f_zero_li3
 
 subroutine f_zero_li4(array)
    integer(kind=f_long), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -642,6 +703,7 @@ end subroutine f_zero_li4
 
 subroutine f_zero_li5(array)
    integer(kind=f_long), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -649,6 +711,7 @@ end subroutine f_zero_li5
 
 subroutine f_zero_li6(array)
    integer(kind=f_long), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -656,6 +719,7 @@ end subroutine f_zero_li6
 
 subroutine f_zero_li7(array)
    integer(kind=f_long), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_li1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_li1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -663,6 +727,7 @@ end subroutine f_zero_li7
 
 subroutine f_zero_b1(array)
    logical(kind=f_byte), dimension(:), intent(out) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -670,6 +735,7 @@ end subroutine f_zero_b1
 
 subroutine f_zero_b2(array)
    logical(kind=f_byte), dimension(:,:), intent(out) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -677,6 +743,7 @@ end subroutine f_zero_b2
 
 subroutine f_zero_b3(array)
    logical(kind=f_byte), dimension(:,:,:), intent(out) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -684,6 +751,7 @@ end subroutine f_zero_b3
 
 subroutine f_zero_b4(array)
    logical(kind=f_byte), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -691,6 +759,7 @@ end subroutine f_zero_b4
 
 subroutine f_zero_b5(array)
    logical(kind=f_byte), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -698,6 +767,7 @@ end subroutine f_zero_b5
 
 subroutine f_zero_b6(array)
    logical(kind=f_byte), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -705,6 +775,7 @@ end subroutine f_zero_b6
 
 subroutine f_zero_b7(array)
    logical(kind=f_byte), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_b1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_b1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -712,6 +783,7 @@ end subroutine f_zero_b7
 
 subroutine f_zero_l1(array)
    logical, dimension(:), intent(out) :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -719,6 +791,7 @@ end subroutine f_zero_l1
 
 subroutine f_zero_l2(array)
    logical, dimension(:,:), intent(out) :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -726,6 +799,7 @@ end subroutine f_zero_l2
 
 subroutine f_zero_l3(array)
    logical, dimension(:,:,:), intent(out) :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -733,6 +807,7 @@ end subroutine f_zero_l3
 
 subroutine f_zero_l4(array)
    logical, dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -740,6 +815,7 @@ end subroutine f_zero_l4
 
 subroutine f_zero_l5(array)
    logical, dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -747,6 +823,7 @@ end subroutine f_zero_l5
 
 subroutine f_zero_l6(array)
    logical, dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -754,6 +831,7 @@ end subroutine f_zero_l6
 
 subroutine f_zero_l7(array)
    logical, dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_l1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_l1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -761,6 +839,7 @@ end subroutine f_zero_l7
 
 subroutine f_zero_a1(array)
    character(len=*), dimension(:), intent(out) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -768,6 +847,7 @@ end subroutine f_zero_a1
 
 subroutine f_zero_a2(array)
    character(len=*), dimension(:,:), intent(out) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -775,6 +855,7 @@ end subroutine f_zero_a2
 
 subroutine f_zero_a3(array)
    character(len=*), dimension(:,:,:), intent(out) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -782,6 +863,7 @@ end subroutine f_zero_a3
 
 subroutine f_zero_a4(array)
    character(len=*), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -789,6 +871,7 @@ end subroutine f_zero_a4
 
 subroutine f_zero_a5(array)
    character(len=*), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -796,6 +879,7 @@ end subroutine f_zero_a5
 
 subroutine f_zero_a6(array)
    character(len=*), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -803,6 +887,7 @@ end subroutine f_zero_a6
 
 subroutine f_zero_a7(array)
    character(len=*), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_a1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_a1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -810,6 +895,7 @@ end subroutine f_zero_a7
 
 subroutine f_zero_c1(array)
    complex(kind=f_simple), dimension(:), intent(out) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -817,6 +903,7 @@ end subroutine f_zero_c1
 
 subroutine f_zero_c2(array)
    complex(kind=f_simple), dimension(:,:), intent(out) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -824,6 +911,7 @@ end subroutine f_zero_c2
 
 subroutine f_zero_c3(array)
    complex(kind=f_simple), dimension(:,:,:), intent(out) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -831,6 +919,7 @@ end subroutine f_zero_c3
 
 subroutine f_zero_c4(array)
    complex(kind=f_simple), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -838,6 +927,7 @@ end subroutine f_zero_c4
 
 subroutine f_zero_c5(array)
    complex(kind=f_simple), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -845,6 +935,7 @@ end subroutine f_zero_c5
 
 subroutine f_zero_c6(array)
    complex(kind=f_simple), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -852,6 +943,7 @@ end subroutine f_zero_c6
 
 subroutine f_zero_c7(array)
    complex(kind=f_simple), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_c1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_c1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -859,6 +951,7 @@ end subroutine f_zero_c7
 
 subroutine f_zero_z1(array)
    complex(kind=f_double), dimension(:), intent(out) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -866,6 +959,7 @@ end subroutine f_zero_z1
 
 subroutine f_zero_z2(array)
    complex(kind=f_double), dimension(:,:), intent(out) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -873,6 +967,7 @@ end subroutine f_zero_z2
 
 subroutine f_zero_z3(array)
    complex(kind=f_double), dimension(:,:,:), intent(out) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -880,6 +975,7 @@ end subroutine f_zero_z3
 
 subroutine f_zero_z4(array)
    complex(kind=f_double), dimension(:,:,:,:), intent(out) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -887,6 +983,7 @@ end subroutine f_zero_z4
 
 subroutine f_zero_z5(array)
    complex(kind=f_double), dimension(:,:,:,:,:), intent(out) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -894,6 +991,7 @@ end subroutine f_zero_z5
 
 subroutine f_zero_z6(array)
    complex(kind=f_double), dimension(:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
@@ -901,10 +999,13 @@ end subroutine f_zero_z6
 
 subroutine f_zero_z7(array)
    complex(kind=f_double), dimension(:,:,:,:,:,:,:), intent(out) :: array
+   external :: setzero_z1
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call setzero_z1(array, product(int(shape(array),kind=f_long)))
    call f_timer_resume()
 end subroutine f_zero_z7
+
+end module f_zero_module
 
 subroutine setzero_r1(array, size)
    integer(kind=f_long), intent(in) :: size
@@ -1093,7 +1194,6 @@ subroutine setzero_z1(array, size)
    !$omp end parallel do
 end subroutine setzero_z1
 
-end module f_zero_module
 
 !should be removed and placed in a suitable module
 !> Routine doing daxpy with dx in real(kind=4)
