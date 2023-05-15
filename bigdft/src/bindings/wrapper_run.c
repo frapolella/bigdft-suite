@@ -7,7 +7,9 @@
 #include <string.h>
 #include <stdlib.h>
 #include <stdio.h>
+#ifdef HAVE_PYTHON
 #include <Python.h>
+#endif
 
 /*********************************/
 /* BigDFT_Goutput data structure */
