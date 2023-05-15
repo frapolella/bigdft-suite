@@ -1273,7 +1273,7 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   ! Fragment structure must also be fully initialized, even if this is not a fragment calculation
 
   call f_zero(locrad)
-  call f_zero(orbs%norb,orbs%onwhichatom(1))
+  call f_zero(orbs%onwhichatom(1),orbs%norb)
 
   if (iformat == WF_FORMAT_ETSF) then
      stop 'Linear scaling with ETSF writing not implemented yet'
