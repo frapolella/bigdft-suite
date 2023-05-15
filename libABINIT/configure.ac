@@ -1,6 +1,6 @@
 
 
-AC_PREREQ(2.59)
+AC_PREREQ([2.71])
 
 dnl Init basic data for package
 dnl define following variables :
