@@ -334,7 +334,7 @@ def plot_wfn_convergence(wfn_it, gnrm_cv, label=None, ax=None):
     return ax
 
 
-class Logfile():
+class Logfile:
     """
     Import a Logfile from a filename in yaml format, a list of filenames,
     an archive (compressed tar file), a dictionary or a list of dictionaries.
@@ -442,7 +442,6 @@ class Logfile():
             self.reference_log = numpy.argmin(ens)
             # print 'Energies',ens
             self._initialize_class(dicts[self.reference_log])
-    #
 
     def __getitem__(self, index):
         if hasattr(self, '_instances'):
@@ -451,19 +450,16 @@ class Logfile():
             # print('index not available')
             raise ValueError(
                 'This instance of Logfile has no multiple instances')
-    #
 
     def __str__(self):
         """Display short information about the logfile"""
         return self._print_information()
-    #
 
     def __len__(self):
         if hasattr(self, '_instances'):
             return len(self._instances)
         else:
             return 0  # single point run
-    #
 
     def __toType(self, val, tp=None):
         from futile.Utils import floatify
@@ -548,7 +544,6 @@ class Logfile():
                 self.memory[title] = getattr(self, key)
                 if key != 'memory_peak':
                     delattr(self, key)
-    #
 
     def _fermi_level_from_evals(self, evals):
         import numpy
@@ -573,7 +568,6 @@ class Logfile():
                 break
         #: Chemical potential of the system
         self.fermi_level = fl
-    #
 
     def _sdos_line_to_orbitals_old(self, sorbs):
         from BigDFT import BZ
@@ -599,7 +593,6 @@ class Logfile():
             evals.append(BZ.BandArray(
                 ev, ikpt=i+1, kpt=kp['Rc'], kwgt=kp['Wgt']))
         return evals
-    #
 
     def _sdos_line_to_orbitals(self, sorbs):
         import numpy as np
@@ -616,7 +609,6 @@ class Logfile():
                     sdoskpt[ispin].append(val)
                 sdos[ispin].append(np.array(sdoskpt[ispin]))
         return sdos
-    #
 
     def _get_bz(self, ev, kpts):
         """Get the Brillouin Zone."""
@@ -668,7 +660,6 @@ class Logfile():
             mesh[1] = 1
         return BZ.BrillouinZone(self.astruct, mesh, self.evals,
                                 self.fermi_level)
-    #
 
     def SCF_convergence(self, ax=None):
         """
@@ -680,7 +671,6 @@ class Logfile():
         wfn_it = find_iterations(self.log)
         return plot_wfn_convergence(wfn_it, self.gnrm_cv, label=self.label,
                                     ax=ax)
-    #
 
     def geopt_plot(self, ax=None):
         """

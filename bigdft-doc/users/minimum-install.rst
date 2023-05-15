@@ -27,23 +27,25 @@ that several of the dependencies for these libraries are also dependencies for B
   
 #. ``sudo apt install build-essential -y``
   
-#. ``sudo apt install libblas-dev liblapack-dev -y``
-
-#. ``sudo apt install cmake -y``
-
-#. ``sudo apt install openmpi-bin -y``
+#. ``sudo apt install -y autoconf build-essential pkg-config gfortran libblas-dev liblapack-dev cmake libopenmpi-dev curl git``
 
   
-.. warning::
+.. note::
 	
-	Ensure that ``python`` launches python 3. This can be done via the command:	``python --version``
-	
-	If this is not the case, then python-is-python3 is the easiest way to solve the problem:
-	
-	.. code:: bash
-	
-		sudo apt install python-is-python3 -y
-	
+	Ensure that ``python`` launches python 3. 
+
+    This can be done via the command:	``python --version``
+
+	If this is not the case, it is recommended to use a virtual environment:
+
+    ``python3 -m venv venv``
+
+    ``source venv/bin/activate``
+
+    Otherwise python-is-python3 should solve the problem:
+
+	``sudo apt install python-is-python3 -y``
+    
 Once this is complete you are ready to install BigDFT. Start by following the basic install
 steps on the previous page:
 
@@ -52,8 +54,8 @@ steps on the previous page:
     git clone https://gitlab.com/l_sim/bigdft-suite.git
     mkdir build
     cd build
-    python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc autogen
-    python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/ubuntu_MPI.rc build
+    python ../bigdft-suite/Installer.py autogen
+    python ../bigdft-suite/Installer.py -f ../bigdft-suite/rcfiles/jhbuildrc build
 	
 Once the build is complete you should be able to continue with the tutorial pages, or your
 own projects!
