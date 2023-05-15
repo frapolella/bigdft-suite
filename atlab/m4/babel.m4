@@ -15,7 +15,7 @@ AC_ARG_ENABLE(openbabel, AS_HELP_STRING([--enable-openbabel], [Enable detection 
 			 ax_have_OPENBABEL_search=$enableval, ax_have_OPENBABEL_search="yes")
 if test x"$ax_have_OPENBABEL_search" = "xyes" ; then
 AX_PACKAGE([OPENBABEL],[2.0],[-lopenbabel],[],[],
-           [
+           [[
 #include <openbabel/obconversion.h>
 
 int main(int argc, char **argv)
@@ -26,7 +26,7 @@ int main(int argc, char **argv)
 
   return 0;
 }
-],
+]],
            [OpenBabel::OBConversion conv],
            [C++], [openbabel-2.0],[#include <openbabel/obconversion.h>])
 else

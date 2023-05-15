@@ -73,7 +73,7 @@ PSolver_examples_LDADD += @LIB_FUTILE_LIBS@
 Fock_LDADD += @LIB_FUTILE_LIBS@
 endif
 
-CLEANFILES = malloc.prc time.prc *.out.yaml *.report.yaml report_remarks *dat fort* log.yaml time.yaml *.CUBE
+CLEANFILES = malloc.prc time.prc *.out.yaml *.report.yaml report report_remarks *dat fort* log.yaml time.yaml *.CUBE
 
 #PS_Check.out.yaml: PS_Check Generalized_PSolver
 #	-$(run_parallel) ./PS_Check -n [57,48,63] -g F > PS_Check.out.yaml
