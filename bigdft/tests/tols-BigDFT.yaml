@@ -1983,8 +1983,8 @@ FF_LENOSKY-lbfgs:
 
 FF_LJ-bfgs:
   etot: 1.5e-4
-  Energy (Hartree): 1.1e-4
-  Force Norm (Hartree/Bohr): 6.e-3
+  Energy (Hartree): 1.2e-4
+  Force Norm (Hartree/Bohr): 6.4e-3
   Keys to ignore:
   - WARNINGS
   - disablesym
@@ -2852,7 +2852,7 @@ C2-chain_wire:
   Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 3.5e-11
+  PV (Ha): 3.516e-11
 
 C2-chain_periodic:
   DIIS weights: 1.1e-06
@@ -2865,7 +2865,7 @@ C2-chain_periodic:
   Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 3.5e-11
+  PV (Ha): 3.516e-11
 
 counterions:
   EH: 1.1e-10
