@@ -78,6 +78,7 @@ end module ${basename}$_module
 
 #:for vector in ALLRANKONE
 subroutine ${fname(internal,1)}$(array, size)
+   use f_precisions
    ${longintscalar.declaration([])}$, intent(in) :: size
    ${vector.declaration(['size'])}$, intent(out) :: array
    !local variables
