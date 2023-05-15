@@ -577,7 +577,7 @@ module locreg_operations
       w%nxf2 = nfi
       w%nxf3 = nfi
 
-      if (domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on) then
+      if (domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on .or. domain_geocode(lr%mesh%dom) == 'W') then
          call f_zero(w%x_c)
          call f_zero(w%y_c)
          call f_zero(w%x_f)
