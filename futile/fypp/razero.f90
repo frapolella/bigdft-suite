@@ -66,6 +66,7 @@ end subroutine ${fname(basename+'_'+int.letter,None)}$
 #:endfor
 #:for vector in ALLVECTORS
 subroutine ${fname(basename,None)}$(array)
+   implicit none
    ${vector.declaration()}$, intent(out) :: array
    external :: ${fname(internal,1)}$
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
@@ -79,6 +80,7 @@ end module ${basename}$_module
 #:for vector in ALLRANKONE
 subroutine ${fname(internal,1)}$(array, size)
    use f_precisions
+   implicit none
    ${longintscalar.declaration([])}$, intent(in) :: size
    ${vector.declaration(['size'])}$, intent(out) :: array
    !local variables
