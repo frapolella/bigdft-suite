@@ -132,7 +132,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
   end if
 
   !this is the array of the actions of the X potential on psi
-  call f_zero(dpbox%ndimpot*orbs%norb,psir(1))
+  call f_zero(psir(1),dpbox%ndimpot*orbs%norb)
 
   !build the partial densities for the poisson solver, calculate the partial potential
   !and accumulate the result

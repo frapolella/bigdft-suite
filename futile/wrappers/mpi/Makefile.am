@@ -57,7 +57,6 @@ mpif.h:
 	echo "integer, parameter :: MPI_ANY_SOURCE=0, MPI_MODE_CREATE=0, MPI_MODE_WRONLY=0, MPI_ANY_TAG=0" >> mpif.h &&\
 	echo "integer, parameter :: MPI_MODE_NOPUT=0, MPI_MODE_RDONLY=0, MPI_MODE_NOSTORE=0, MPI_MODE_NOCHECK=0" >> mpif.h &&\
 	echo "integer, parameter :: MPI_GROUP_NULL=0, MPI_PROC_NULL=0, MPI_WIN_NULL=0" >> mpif.h &&\
-	echo "integer, parameter :: MPI_IN_PLACE=0, MPI_BOR=0" >> mpif.h &&\
 	echo "real(kind=8), external :: mpi_wtime" >> mpif.h
 
 libfmpi_a_SOURCES = scalars.f90 allreduce.f90 alltoall.f90 onesided.f90 allgather.f90 bcast.f90 gather.f90 sendrecv.f90 \

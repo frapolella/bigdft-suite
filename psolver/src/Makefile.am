@@ -38,8 +38,10 @@ DPCPP_SOURCES = dpcppfft.cpp
 # Code source.
 if USE_CUDA_GPU
 CUDA_SOURCES = cufft.cu
+CUDA_OBJS = cufft.o
 else
 CUDA_SOURCES = cufft_fake.f90
+CUDA_OBJS = cufft_fake.o
 endif
 libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	scaling_function.f90 \
@@ -54,7 +56,7 @@ libPSolver_1_a_SOURCES = Build_Kernel.f90 \
 	PSbox.f90 \
 	PSbase.f90 \
 	exctx_calculation.f90 \
-    gpu_fft_interfaces.f90 \
+	gpu_fft_interfaces.f90 \
 	$(fdder_file) \
 	$(c_level) \
     $(DPCPP_SOURCES)
@@ -68,7 +70,7 @@ modules = POISSON_SOLVER.@MODULE_EXT@ \
 	PSBASE.@MODULE_EXT@ \
 	PSBOX.@MODULE_EXT@ \
 	WORKARRAYS.@MODULE_EXT@ \
-    GPU_FFT_INTERFACES.@MODULE_EXT@ \
+	GPU_FFT_INTERFACES.@MODULE_EXT@ \
 	FDDER.@MODULE_EXT@
 else
 modules = poisson_solver.@MODULE_EXT@ \
@@ -78,7 +80,7 @@ modules = poisson_solver.@MODULE_EXT@ \
 	psbase.@MODULE_EXT@ \
 	psbox.@MODULE_EXT@ \
 	workarrays.@MODULE_EXT@ \
-    gpu_fft_interfaces.@MODULE_EXT@\
+	gpu_fft_interfaces.@MODULE_EXT@\
 	fdder.@MODULE_EXT@
 endif
 
@@ -149,7 +151,7 @@ DPCPP_FLAGS = @CXX_FLAGS@
 
 # Dynamic library building
 $(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
-	$(FC) $(FCFLAGS) -shared $(LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS)
+	$(FC) $(FCFLAGS) -shared $(LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(FCLIBS)
 	@chmod a+x $@
 
 $(psolver_library_soname): $(psolver_dynamic_library)
@@ -173,10 +175,10 @@ PSbox.o: PStypes.o PSbase.o
 PSolver_Core.o: PSbase.o
 PSolver_Base_new.o: PSbase.o workarrays.o PStypes.o PSolver_Core.o gpu_fft_interfaces.o
 FDder.o scaling_function.o Build_Kernel.o wofz.o environment.o: PSbase.o
-conv_check_fft.o: cufft.o Poisson_Solver.o
+conv_check_fft.o: $(CUDA_OBJS) Poisson_Solver.o
 conv_check_fftw.o: fftw.o Poisson_Solver.o
 exctx_calculation.o: Poisson_Solver.o
-gpu_fft_interfaces.o: cufft.o dpcppfft.o
+gpu_fft_interfaces.o: $(CUDA_OBJS) dpcppfft.o
 
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@

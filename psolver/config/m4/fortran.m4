@@ -917,11 +917,11 @@ end program test])],
               [specify the flag to be used for OpenMP parts of the code (or autodetect if empty).]),
               ax_fc_openmp=$withval, ax_fc_openmp="auto")
   if test x"$ax_fc_openmp" == x"auto" -o x"$ax_fc_openmp" == x"yes" ; then
-    test_flag "-openmp"
+    test_flag "-fopenmp"
     if test x"$ax_fc_openmp" == x"no" ; then
       test_flag "-qsmp=omp"
       if test x"$ax_fc_openmp" == x"no" ; then
-        test_flag "-fopenmp"
+        test_flag "-openmp"
       fi
     fi
     if test x"$ax_fc_openmp" == x"no" ; then

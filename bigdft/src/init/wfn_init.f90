@@ -235,7 +235,7 @@ end if
           & orbse%eval(1), orbse%ikptproc)
 
      !clean the array of the IG occupation
-     call f_zero(orbse%norb*orbse%nkpts,orbse%occup(1))
+     call f_zero(orbse%occup(1),orbse%norb*orbse%nkpts)
         !put the actual values on it
      do ikpt=1,orbs%nkpts
         call vcopy(orbs%norbu,orbs%occup((ikpt-1)*orbs%norb+1),1, orbse%occup((ikpt-1)*orbse%norb+1),1)

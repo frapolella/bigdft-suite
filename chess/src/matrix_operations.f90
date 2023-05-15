@@ -2363,7 +2363,7 @@ module matrix_operations
       
         !inv_ovrlp_half_ = matrices_null()
         !call allocate_matrices(inv_ovrlp_half, allocate_full=.false., matname='inv_ovrlp_half_', mat=inv_ovrlp_half_)
-        call f_zero(inv_ovrlp_half%nvctrp_tg*inv_ovrlp_half%nspin, inv_ovrlp_half_%matrix_compr(1))
+        call f_zero(inv_ovrlp_half_%matrix_compr(1), inv_ovrlp_half%nvctrp_tg*inv_ovrlp_half%nspin)
       
         !DEBUG
         !if (iproc==0) then

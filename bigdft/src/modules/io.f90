@@ -1635,12 +1635,6 @@ module io
   !!$    end if
     END SUBROUTINE io_open
 
-
-
-
-
-
-
     !eventually have the same header information as write_sparse?
     !differs in behaviour though as assumes all matrices are alrady allocated 
     ! to correct size - think more about whether this is the best approach...

@@ -275,7 +275,7 @@ module get_basis
                TRANSPOSE_POST, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd, wt_phi)
     
           ! Calculate the unconstrained gradient by applying the Hamiltonian.
-          if (tmb%ham_descr%npsidim_orbs > 0)  call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
+          if (tmb%ham_descr%npsidim_orbs > 0)  call f_zero(tmb%hpsi(1),tmb%ham_descr%npsidim_orbs)
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)

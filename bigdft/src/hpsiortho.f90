@@ -107,7 +107,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   end if
 
   !zero the output wavefunction
-  if (wfn%orbs%npsidim_orbs > 0) call f_zero(wfn%orbs%npsidim_orbs,wfn%hpsi(1))
+  if (wfn%orbs%npsidim_orbs > 0) call f_zero(wfn%hpsi(1),wfn%orbs%npsidim_orbs)
 
   !calculate the self-consistent potential
   if (scf) then
@@ -314,7 +314,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
         !fill the other part, for spin, polarised
         ishift=denspot%dpbox%ndimpot
         if (wfn%orbs%nspin ==4) then
-           call f_zero(2*denspot%dpbox%ndimpot,denspot%rhov(1+ishift))
+           call f_zero(denspot%rhov(1+ishift),2*denspot%dpbox%ndimpot)
            call f_memcpy(n=denspot%dpbox%ndimpot,src=denspot%rhov(1),&
                 dest=denspot%rhov(1+3*ishift))
         else
@@ -588,7 +588,7 @@ subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
   call f_routine(id='FullHamiltonianApplication')
 
   !put to zero hpsi array (now important since any of the pieces of the hamiltonian is accumulating)
-  if (orbs%npsidim_orbs > 0) call f_zero(orbs%npsidim_orbs,hpsi(1))
+  if (orbs%npsidim_orbs > 0) call f_zero(hpsi(1),orbs%npsidim_orbs)
 
   !write(*,*) 'lzd%ndimpotisf', lzd%ndimpotisf
   !do i=1,lzd%ndimpotisf
@@ -797,7 +797,7 @@ subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
            ndim=int(Lzd%Glr%mesh%ndim)
 
            symmetric=.false.
-           call f_zero(ndim*orbs%norbp,pot(ispot))
+           call f_zero(pot(ispot),ndim*orbs%norbp)
            !if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
            !Comment because the test is not fully operational.
            !!$ call OP2P_unitary_test(bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric)
@@ -1673,7 +1673,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
 
      !Calculate  hpsi,spsi and cprj with new psi
      if (wfn%orbs%npsidim_orbs >0) then
-       call f_zero(wfn%orbs%npsidim_orbs,wfn%hpsi(1))
+       call f_zero(wfn%hpsi(1),wfn%orbs%npsidim_orbs)
        !call f_zero(wfn%orbs%npsidim_orbs,wfn%paw%spsi(1))
      end if
      call NonLocalHamiltonianApplication(iproc,at,wfn%orbs%npsidim_orbs,wfn%orbs,&

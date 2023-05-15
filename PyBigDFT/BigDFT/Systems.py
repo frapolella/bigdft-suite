@@ -245,12 +245,13 @@ class System(MutableMapping):
         for fragid in order:
             frag = self[fragid]
             for at in frag:
-                atdict = {at.sym: at.get_position(units, self.cell)}
+                atdict = {}
                 atdict["frag"] = list(GetFragTuple(fragid))
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 atdict.update({k: v for k, v in at.store.items()
                                if k not in nokey})
+                atdict.update({at.sym: at.get_position(units, self.cell)})
                 pos.append(atdict)
 
         result = {}
@@ -382,9 +383,11 @@ class System(MutableMapping):
 
         extension = filename.split('.')[-1].lower()
 
-        if extension == 'pdb':
-            with open(filename, 'w') as ofile:
+        with open(filename, 'w') as ofile:
+            if extension == 'pdb':
                 IO.write_pdb(system=self, ofile=ofile)
+            if extension == 'xyz':
+                IO.write_xyz(system=self, ofile=ofile)
 
     @property
     def PointParticles(self):
@@ -1134,7 +1137,8 @@ def system_from_log(log, fragmentation=None):
 
     Args:
        log (Logfile): the logfile of the QM run. In general the execution
-           should be performed with Linear Scaling formalism.
+           should be performed with Linear Scaling formalism, but
+           also other executions are possible (dry_run for instance).
        fragmentation (str): the scheme to be used for the fragmentation in the
            case if not provided internally by the logfile.
            The possible values are ``atomic`` and ``full``, in which case the
@@ -1145,14 +1149,19 @@ def system_from_log(log, fragmentation=None):
         fragments.
     """
     from BigDFT.Fragments import Fragment
+    from BigDFT.UnitCells import UnitCell
     name = log.log.get('run_name', 'FULL') + ':0'
 
     full_system = System()
     posinp = log.log.get('posinp')
     if posinp is not None and not isinstance(posinp, str):
         full_system[name] = Fragment(posinp=posinp)
+        cell = UnitCell(cell=posinp.get('cell'),
+                        units=posinp.get('units', 'angstroem'))
     else:
         full_system[name] = Fragment(astruct=log.astruct)
+        cell = UnitCell(cell=log.astruct.get('cell'),
+                        units=log.astruct.get('units', 'angstroem'))
 
     full_system.set_logfile_info(log)
 
@@ -1161,6 +1170,7 @@ def system_from_log(log, fragmentation=None):
         return full_system
     elif fragmentation == 'atomic' or 'posinp' not in log.log:
         atomic_system = System()
+        atomic_system.cell = cell
         for iat, at in enumerate(full_system[name]):
             atomic_system['ATOM:' + str(iat)] = Fragment([at])
         return atomic_system
@@ -1178,6 +1188,7 @@ def system_from_log(log, fragmentation=None):
             else:
                 frag_dict[fragid].append(obj)
         frag_system = System()
+        frag_system.cell = cell
         for fragid in frag_dict:
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system

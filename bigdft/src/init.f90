@@ -1587,7 +1587,7 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
 
   !@todo Change this for the calculation of spsi only, don't need hpsi here.
   hpsi = f_malloc(orbs%npsidim_orbs, id = "hpsi")
-  if (orbs%npsidim_orbs > 0) call f_zero(orbs%npsidim_orbs, hpsi(1))
+  if (orbs%npsidim_orbs > 0) call f_zero(hpsi(1),orbs%npsidim_orbs)
   call NonLocalHamiltonianApplication(iproc,at,orbs%npsidim_orbs,orbs,&
        Lzd,nlpsp,psig,hpsi,energs%eH_KS%eproj,paw)
   call f_free(hpsi)
@@ -3366,7 +3366,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! Compute |s|psi>.
      call paw_compute_dij(KSwfn%paw, atoms, denspot, denspot%V_XC(1,1,1,1), e_paw, e_pawdc, compch_sph)
 
-     if (KSwfn%orbs%npsidim_orbs > 0) call f_zero(KSwfn%orbs%npsidim_orbs,KSwfn%hpsi(1))
+     if (KSwfn%orbs%npsidim_orbs > 0) call f_zero(KSwfn%hpsi(1),KSwfn%orbs%npsidim_orbs)
      call NonLocalHamiltonianApplication(iproc,atoms,KSwfn%orbs%npsidim_orbs,KSwfn%orbs,&
           KSwfn%Lzd,nlpsp,KSwfn%psi,KSwfn%hpsi,e_nl,KSwfn%paw)
      call f_free_ptr(KSwfn%hpsi)
@@ -3558,7 +3558,7 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   psir = f_malloc0((/ int(lzd%Glr%mesh%ndim), npsir, orbs%norbp /),id='psir')
   shift = f_malloc0((/ int(lzd%glr%mesh%ndim), 5 /),id='shift')
 
-  call f_zero(max(orbs%npsidim_comp,orbs%npsidim_orbs),psi(1))
+  call f_zero(psi(1),max(orbs%npsidim_comp,orbs%npsidim_orbs))
   !call to_zero(lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*npsir*orbs%norbp,psir(1,1,1))
   !call f_zero(nbox*npsir*orbs%norbp,psir_old(1,1,1))
 

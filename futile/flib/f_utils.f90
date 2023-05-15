@@ -15,7 +15,7 @@ module f_utils
        & dictionary, dict_len, dict_iter, dict_next, dict_value, max_field_length
   use yaml_strings, only: yaml_toa
   use f_precisions
-  !use module_razero
+  use f_zero_module
   implicit none
 
   private
@@ -23,7 +23,7 @@ module f_utils
   ! This error is public
   integer, public, save :: INPUT_OUTPUT_ERROR
 
-  integer, public, save :: TCAT_INIT_TO_ZERO
+  ! integer, public, save :: TCAT_INIT_TO_ZERO
 
   character(len=*), parameter :: NULL_='nonechar'
 
@@ -78,9 +78,9 @@ module f_utils
 
   interface f_size
      module procedure f_size_i0,f_size_i1,f_size_i2,f_size_i3,f_size_i4,f_size_i5
-     module procedure f_size_li1,f_size_li2,f_size_li3,f_size_li4,f_size_li5
+     module procedure f_size_li0,f_size_li1,f_size_li2,f_size_li3,f_size_li4,f_size_li5
      module procedure f_size_b1,f_size_b2,f_size_b3
-     module procedure f_size_l1,f_size_l2,f_size_l3,f_size_l4,f_size_l5
+     module procedure f_size_l0,f_size_l1,f_size_l2,f_size_l3,f_size_l4,f_size_l5
      module procedure f_size_r1,f_size_r2,f_size_r3,f_size_r4,f_size_r5
      module procedure f_size_d0,f_size_d1,f_size_d2,f_size_d3,f_size_d4,f_size_d5,f_size_d6,f_size_d7
      module procedure f_size_z1,f_size_z2,f_size_z3,f_size_z4,f_size_z5
@@ -88,19 +88,19 @@ module f_utils
   end interface f_size
 
   !> Initialize to zero an array (should be called f_memset)
-  interface f_zero
-     module procedure zero_string
-     module procedure zero_li,zero_i,zero_r,zero_d,zero_l,zero_ll
-     !module procedure put_to_zero_simple, put_to_zero_long
-     module procedure put_to_zero_double, put_to_zero_double_1, put_to_zero_double_2
-     module procedure put_to_zero_double_3, put_to_zero_double_4, put_to_zero_double_5
-     module procedure put_to_zero_double_6, put_to_zero_double_7
-     module procedure put_to_zero_integer,put_to_zero_integer1,put_to_zero_integer2
-     module procedure put_to_zero_integer3
-     module procedure put_to_zero_long,put_to_zero_long1,put_to_zero_long2
-     module procedure put_to_zero_long3
-     module procedure put_to_zero_r1
-  end interface f_zero
+  ! interface f_zero
+  !    module procedure zero_string
+  !    module procedure zero_li,zero_i,zero_r,zero_d,zero_l,zero_ll
+  !    !module procedure put_to_zero_simple, put_to_zero_long
+  !    module procedure put_to_zero_double, put_to_zero_double_1, put_to_zero_double_2
+  !    module procedure put_to_zero_double_3, put_to_zero_double_4, put_to_zero_double_5
+  !    module procedure put_to_zero_double_6, put_to_zero_double_7
+  !    module procedure put_to_zero_integer,put_to_zero_integer1,put_to_zero_integer2
+  !    module procedure put_to_zero_integer3
+  !    module procedure put_to_zero_long,put_to_zero_long1,put_to_zero_long2
+  !    module procedure put_to_zero_long3
+  !    module procedure put_to_zero_r1
+  ! end interface f_zero
 
   interface f_increment
      module procedure f_inc_i0
@@ -139,12 +139,13 @@ module f_utils
   end interface assignment(=)
 
   public :: f_diff,f_file_unit,f_mkdir,f_savetxt
-  public :: f_utils_errors,f_utils_recl,f_file_exists,f_close,f_zero
+  public :: f_utils_errors,f_utils_recl,f_file_exists,f_close!,f_zero
   public :: f_get_free_unit,f_delete_file,f_getpid,f_rewind,f_open_file
   public :: f_increment
   public :: f_time,f_pause,f_move_file
   public :: f_progress_bar_new,update_progress_bar,f_tty,f_humantime,f_system
   public :: assignment(=),f_none,f_assert,f_sizeof,f_size,f_get_option
+  public :: f_zero
 
 contains
 
@@ -1167,227 +1168,227 @@ contains
     call diff_i(n,a,b(1),diff,idiff)
   end subroutine f_diff_i0i1
 
-  pure subroutine zero_string(str)
-    use yaml_strings, only: f_strcpy
-    implicit none
-    character(len=*), intent(out) :: str
-    call f_strcpy(src=' ',dest=str)
-  end subroutine zero_string
+!   pure subroutine zero_string(str)
+!     use yaml_strings, only: f_strcpy
+!     implicit none
+!     character(len=*), intent(out) :: str
+!     call f_strcpy(src=' ',dest=str)
+!   end subroutine zero_string
 
-  pure subroutine zero_li(val)
-    implicit none
-    integer(f_long), intent(out) :: val
-    val=int(0,f_long)
-  end subroutine zero_li
+!   pure subroutine zero_li(val)
+!     implicit none
+!     integer(f_long), intent(out) :: val
+!     val=int(0,f_long)
+!   end subroutine zero_li
 
-  pure subroutine zero_i(val)
-    implicit none
-    integer(f_integer), intent(out) :: val
-    val=0
-  end subroutine zero_i
+!   pure subroutine zero_i(val)
+!     implicit none
+!     integer(f_integer), intent(out) :: val
+!     val=0
+!   end subroutine zero_i
 
-  pure subroutine zero_r(val)
-    implicit none
-    real, intent(out) :: val
-    val=0.e0
-  end subroutine zero_r
+!   pure subroutine zero_r(val)
+!     implicit none
+!     real, intent(out) :: val
+!     val=0.e0
+!   end subroutine zero_r
 
-  pure subroutine zero_d(val)
-    implicit none
-    double precision, intent(out) :: val
-    val=0.d0
-  end subroutine zero_d
+!   pure subroutine zero_d(val)
+!     implicit none
+!     double precision, intent(out) :: val
+!     val=0.d0
+!   end subroutine zero_d
 
-  pure subroutine zero_l(val)
-    implicit none
-    logical, intent(out) :: val
-    val=.false.
-  end subroutine zero_l
+!   pure subroutine zero_l(val)
+!     implicit none
+!     logical, intent(out) :: val
+!     val=.false.
+!   end subroutine zero_l
 
-  pure subroutine zero_ll(val)
-    implicit none
-    logical(f_byte), intent(out) :: val
-    val=f_F
-  end subroutine zero_ll
+!   pure subroutine zero_ll(val)
+!     implicit none
+!     logical(f_byte), intent(out) :: val
+!     val=f_F
+!   end subroutine zero_ll
 
-!!$  subroutine put_to_zero_byte_1(da)
-!!$    implicit none
-!!$    logical(f_byte), dimension(:), intent(out) :: da
-!!$    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-!!$    !call razero(size(da),da(lbound(da,1)))
-!!$    call setzero(int(size(da),f_long)*kind(da),da)
-!!$    call f_timer_resume()
-!!$  end subroutine put_to_zero_byte_1
-
-
-  subroutine put_to_zero_simple(n,da)
-    implicit none
-    integer, intent(in) :: n
-    real :: da
-
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_simple(n,da)
-    call setzero(int(n,f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_simple
-
-  subroutine put_to_zero_r1(da)
-    implicit none
-    real(f_simple), dimension(:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_r1
+! !!$  subroutine put_to_zero_byte_1(da)
+! !!$    implicit none
+! !!$    logical(f_byte), dimension(:), intent(out) :: da
+! !!$    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+! !!$    !call razero(size(da),da(lbound(da,1)))
+! !!$    call setzero(int(size(da),f_long)*kind(da),da)
+! !!$    call f_timer_resume()
+! !!$  end subroutine put_to_zero_byte_1
 
 
-  subroutine put_to_zero_double(n,da)
-    implicit none
-    integer, intent(in) :: n
-    double precision, intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(n,da)
-    call setzero(int(n,f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double
+!   subroutine put_to_zero_simple(n,da)
+!     implicit none
+!     integer, intent(in) :: n
+!     real :: da
 
-  subroutine put_to_zero_double_1(da)
-    implicit none
-    double precision, dimension(:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double_1
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_simple(n,da)
+!     call setzero(int(n,f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_simple
 
-  subroutine put_to_zero_double_2(da)
-    implicit none
-    double precision, dimension(:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1),lbound(da,2)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double_2
-
-  subroutine put_to_zero_double_3(da)
-    implicit none
-    double precision, dimension(:,:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double_3
-
-  subroutine put_to_zero_double_4(da)
-    implicit none
-    double precision, dimension(:,:,:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double_4
-
-  subroutine put_to_zero_double_5(da)
-    implicit none
-    double precision, dimension(:,:,:,:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4),lbound(da,5)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double_5
-
-  subroutine put_to_zero_double_6(da)
-    implicit none
-    double precision, dimension(:,:,:,:,:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4),lbound(da,5),lbound(da,6)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double_6
-
-  subroutine put_to_zero_double_7(da)
-    implicit none
-    double precision, dimension(:,:,:,:,:,:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4),lbound(da,5),lbound(da,6),lbound(da,7)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_double_7
-
-  subroutine put_to_zero_integer(n,da)
-    implicit none
-    integer, intent(in) :: n
-    integer(f_integer) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integer(n,da)
-    call setzero(int(n,f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_integer
-
-  subroutine put_to_zero_integer1(da)
-    implicit none
-    integer(f_integer), dimension(:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integer(size(da),da(lbound(da,1)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_integer1
-
-  subroutine put_to_zero_integer2(da)
-    implicit none
-    integer(f_integer), dimension(:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integer(size(da),da(lbound(da,1),lbound(da,2)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_integer2
-
-  subroutine put_to_zero_integer3(da)
-    implicit none
-    integer(f_integer), dimension(:,:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integer(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_integer3
+!   subroutine put_to_zero_r1(da)
+!     implicit none
+!     real(f_simple), dimension(:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_r1
 
 
-  subroutine put_to_zero_long(n,da)
-    implicit none
-    integer, intent(in) :: n
-    integer(f_long) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integerlong(n,da)
-    call setzero(int(n,f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_long
+!   subroutine put_to_zero_double(n,da)
+!     implicit none
+!     integer, intent(in) :: n
+!     double precision, intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(n,da)
+!     call setzero(int(n,f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double
 
-  subroutine put_to_zero_long1(da)
-    implicit none
-    integer(f_long), dimension(:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integerlong(size(da),da(lbound(da,1)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_long1
+!   subroutine put_to_zero_double_1(da)
+!     implicit none
+!     double precision, dimension(:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double_1
 
-  subroutine put_to_zero_long2(da)
-    implicit none
-    integer(f_long), dimension(:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integerlong(size(da),da(lbound(da,1),lbound(da,2)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_long2
+!   subroutine put_to_zero_double_2(da)
+!     implicit none
+!     double precision, dimension(:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1),lbound(da,2)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double_2
 
-  subroutine put_to_zero_long3(da)
-    implicit none
-    integer(f_long), dimension(:,:,:), intent(out) :: da
-    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-    !call razero_integerlong(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3)))
-    call setzero(int(size(da),f_long)*kind(da),da)
-    call f_timer_resume()
-  end subroutine put_to_zero_long3
+!   subroutine put_to_zero_double_3(da)
+!     implicit none
+!     double precision, dimension(:,:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double_3
+
+!   subroutine put_to_zero_double_4(da)
+!     implicit none
+!     double precision, dimension(:,:,:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double_4
+
+!   subroutine put_to_zero_double_5(da)
+!     implicit none
+!     double precision, dimension(:,:,:,:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4),lbound(da,5)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double_5
+
+!   subroutine put_to_zero_double_6(da)
+!     implicit none
+!     double precision, dimension(:,:,:,:,:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4),lbound(da,5),lbound(da,6)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double_6
+
+!   subroutine put_to_zero_double_7(da)
+!     implicit none
+!     double precision, dimension(:,:,:,:,:,:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3),lbound(da,4),lbound(da,5),lbound(da,6),lbound(da,7)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_double_7
+
+!   subroutine put_to_zero_integer(n,da)
+!     implicit none
+!     integer, intent(in) :: n
+!     integer(f_integer) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integer(n,da)
+!     call setzero(int(n,f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_integer
+
+!   subroutine put_to_zero_integer1(da)
+!     implicit none
+!     integer(f_integer), dimension(:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integer(size(da),da(lbound(da,1)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_integer1
+
+!   subroutine put_to_zero_integer2(da)
+!     implicit none
+!     integer(f_integer), dimension(:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integer(size(da),da(lbound(da,1),lbound(da,2)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_integer2
+
+!   subroutine put_to_zero_integer3(da)
+!     implicit none
+!     integer(f_integer), dimension(:,:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integer(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_integer3
+
+
+!   subroutine put_to_zero_long(n,da)
+!     implicit none
+!     integer, intent(in) :: n
+!     integer(f_long) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integerlong(n,da)
+!     call setzero(int(n,f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_long
+
+!   subroutine put_to_zero_long1(da)
+!     implicit none
+!     integer(f_long), dimension(:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integerlong(size(da),da(lbound(da,1)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_long1
+
+!   subroutine put_to_zero_long2(da)
+!     implicit none
+!     integer(f_long), dimension(:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integerlong(size(da),da(lbound(da,1),lbound(da,2)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_long2
+
+!   subroutine put_to_zero_long3(da)
+!     implicit none
+!     integer(f_long), dimension(:,:,:), intent(out) :: da
+!     call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!     !call razero_integerlong(size(da),da(lbound(da,1),lbound(da,2),lbound(da,3)))
+!     call setzero(int(size(da),f_long)*kind(da),da)
+!     call f_timer_resume()
+!   end subroutine put_to_zero_long3
 
   pure function f_sizeof_i1(datatype) result(s)
     integer(f_integer), dimension(:), intent(in) :: datatype
@@ -1602,6 +1603,13 @@ contains
   end function f_size_i5
 
 
+  pure function f_size_li0(datatype) result(s)
+    integer(f_long), intent(in) :: datatype
+    integer(f_long) :: s
+    !local variable
+    integer :: mt; mt=kind(datatype)
+    s=int(1,f_long)
+  end function f_size_li0
   pure function f_size_li1(datatype) result(s)
     integer(f_long), dimension(:), intent(in) :: datatype
     integer(f_long) :: s; s=product(int(shape(datatype),f_long))!*int(kind(datatype),f_long)
@@ -1624,6 +1632,13 @@ contains
   end function f_size_li5
 
 
+  pure function f_size_l0(datatype) result(s)
+    logical, intent(in) :: datatype
+    integer(f_long) :: s
+    !local variable
+    integer :: mt; mt=kind(datatype)
+    s=int(1,f_long)
+  end function f_size_l0
   pure function f_size_l1(datatype) result(s)
     logical, dimension(:), intent(in) :: datatype
     integer(f_long) :: s; s=product(int(shape(datatype),f_long))!*int(kind(datatype),f_long)

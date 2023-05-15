@@ -151,3 +151,11 @@
      COMMENT: threshold for convergence of ntpoly overlap inverse calculation.
      RANGE: [0., 1.]
      default: 1.e-10
+   solver:
+     COMMENT: the density matrix solver to use.
+     default: 1
+     EXCLUSIVE:
+       1: fourth order trace resetting
+       2: second order trace resetting
+       3: dense diagonalization
+

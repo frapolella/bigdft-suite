@@ -141,7 +141,6 @@ openbabel-3-0-0.tar.gz
 simgrid-dev
 swig-*
 PyBigDFT/source/tutorials/runs
-boost
 rdkit*
 biopython*
 ase*

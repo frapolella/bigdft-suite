@@ -90,7 +90,7 @@ subroutine test_dynamic_memory()
 
    it0=f_time()
    do i=1,nt
-      call setzero(int(kind(i1_ptr)*size(i1_ptr),f_long),i1_ptr)
+      call f_zero(i1_ptr)
    end do
    it1=f_time()
    call yaml_map('Time for setzero',real(it1-it0,f_double)*1.d-9)

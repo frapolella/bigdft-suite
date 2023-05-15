@@ -149,15 +149,15 @@ class UnitCell:
 
     def to_reduced(self, pos):
         """
-        Convert a vector which is in reduced units to cartesian units.
+        Convert a vector which is in cartesian units to reduced units.
 
         Returns:
             (list): the position in reduced coordinates.
         """
-        from numpy import array
+        from numpy import array, round
         from numpy.linalg import solve
 
-        return solve(array(self.cell), pos)
+        return round(solve(array(self.cell), pos), 6)
 
     def mirror_point(self, pos):
         """

@@ -52,8 +52,8 @@ subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
              w%x_c(1,idx), w%x_f(1,idx), psi(1,idx), scal, &
              w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
 
-        call f_zero(w%nyc,w%y_c(1,idx))
-        call f_zero(w%nyf,w%y_f(1,idx))
+        call f_zero(w%y_c(1,idx),w%nyc)
+        call f_zero(w%y_f(1,idx),w%nyf)
 
         call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
              lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
@@ -113,7 +113,7 @@ subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            call uncompress_slab_scal(lr%wfd, lr%nboxc, lr%mesh_fine, &
                 w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
 
-           call f_zero(w%nyc,w%y_c(1,idx))
+           call f_zero(w%y_c(1,idx),w%nyc)
            ! compute the kinetic part and add  it to psi_out
            ! the kinetic energy is calculated at the same time
            call convolut_kinetic_slab_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
@@ -140,8 +140,8 @@ subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, w%x_c(1,idx), w%x_f(1,idx), &
                 psi(1,idx), scal, w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
 
-           call f_zero(w%nyc,w%y_c(1,idx))
-           call f_zero(w%nyf,w%y_f(1,idx))
+           call f_zero(w%y_c(1,idx),w%nyc)
+           call f_zero(w%y_f(1,idx),w%nyf)
 
            call convolut_kinetic_hyb_T(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
@@ -207,7 +207,7 @@ subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
            do idx=1,nspinor
               call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
 
-              call f_zero(w%nyc,w%y_c(1,idx))
+              call f_zero(w%y_c(1,idx),w%nyc)
               ! compute the kinetic part and add  it to psi_out
               ! the kinetic energy is calculated at the same time
               call convolut_kinetic_per_t(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
@@ -239,7 +239,7 @@ subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         !Transposition of the work arrays (use y_c as workspace)
         call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
              w%x_c,w%y_c,.true.)
-        call f_zero(nspinor*w%nyc,w%y_c(1,1))
+        call f_zero(w%y_c(1,1),nspinor*w%nyc)
 
         ! compute the kinetic part and add  it to psi_out
         ! the kinetic energy is calculated at the same time
@@ -267,7 +267,7 @@ subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
         do idx=1,nspinor
            call uncompress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
 
-           call f_zero(w%nyc,w%y_c(1,idx))
+           call f_zero(w%y_c(1,idx),w%nyc)
            ! compute the kinetic part and add  it to psi_out
            ! the kinetic energy is calculated at the same time
            call convolut_kinetic_wire_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&

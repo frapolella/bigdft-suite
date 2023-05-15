@@ -1969,7 +1969,7 @@ subroutine KStrans_p(nproc,norb,nvctrp,occup,  &
   ! dgemm can be used instead of daxpy
   if(nspinor==1) then
      do iorb=1,norb
-        call f_zero(nvctrp,psitt(1,iorb))
+        call f_zero(psitt(1,iorb),nvctrp)
         do jorb=1,norb
            alpha=hamks(jorb,iorb,1)
            call axpy(nvctrp,alpha,psit(1,jorb),1,psitt(1,iorb),1)
@@ -1977,7 +1977,7 @@ subroutine KStrans_p(nproc,norb,nvctrp,occup,  &
      enddo
   else
      do iorb=1,norb
-        call f_zero(nvctrp*nspinor,psitt(1,iorb))
+        call f_zero(psitt(1,iorb),nvctrp*nspinor)
         do jorb=1,norb
            call c_axpy(ncomp*nvctrp,hamks(2*jorb-1,iorb,1),psit(1,jorb),1,psitt(1,iorb),1)
         enddo

@@ -574,23 +574,6 @@ module module_interfaces
       end interface
 
       interface
-        subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)
-        use module_precisions, only: gp,wp
-        use module_types
-        use locregs
-         implicit none
-         logical, intent(in) :: occorbs
-         integer, intent(in) :: iproc,nspin,nvirt,nplot
-         real(gp), intent(in) :: hx,hy,hz
-         type(atoms_data), intent(in) :: at
-         type(locreg_descriptors), intent(in) :: lr
-         type(orbitals_data), intent(in) :: orbs,orbsv
-         real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-         real(wp), dimension(:), pointer :: psi,psivirt
-         END SUBROUTINE write_eigen_objects
-       end interface
-
-      interface
         subroutine orthoconstraint(iproc,nproc,orbs,comms,symm,tr_min,&
             psi,hpsi,scprsum,spsi) !n(c) wfd (arg:5)
         use module_precisions, only: gp,dp,wp

@@ -37,6 +37,8 @@
       <patch file="glib.patch"  strip="0"/>
       <!-- <patch file="glib2.patch" strip="0"/> -->
       <patch file="glib3.patch" strip="0"/>
+      <patch file="glib4.patch" strip="0"/>
+      <patch file="glib5.patch" strip="0"/>
     </branch>
     <dependencies>
       <dep package="libffi"/>

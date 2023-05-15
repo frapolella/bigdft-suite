@@ -61,7 +61,7 @@ PSolver_examples_SOURCES = PSolver_examples.f90 functions.f90
 PSolver_examples_LDADD = $(psolver_library) @LIB_FUTILE_LIBS@ @LIB_ATLAB_LIBS@ @LINALG_LIBS@
 
 Fock_SOURCES = Fock.f90 functions.f90
-Fock_LDADD = $(psolver_library) @LIB_FUTILE_LIBS@ @LIB_ATLAB_LIBS@ @LINALG_LIBS@
+Fock_LDADD = $(psolver_library) @LIB_FUTILE_LIBS@ @LIB_ATLAB_LIBS@ @LINALG_LIBS@ $(FCLIBS)
 
 if BUILD_DYNAMIC_LIBS
 PS_Check_LDADD += @LIB_FUTILE_LIBS@
@@ -73,7 +73,7 @@ PSolver_examples_LDADD += @LIB_FUTILE_LIBS@
 Fock_LDADD += @LIB_FUTILE_LIBS@
 endif
 
-CLEANFILES = malloc.prc time.prc *.out.yaml *.report.yaml report_remarks *dat fort* log.yaml time.yaml *.CUBE
+CLEANFILES = malloc.prc time.prc *.out.yaml *.report.yaml report report_remarks *dat fort* log.yaml time.yaml *.CUBE
 
 #PS_Check.out.yaml: PS_Check Generalized_PSolver
 #	-$(run_parallel) ./PS_Check -n [57,48,63] -g F > PS_Check.out.yaml

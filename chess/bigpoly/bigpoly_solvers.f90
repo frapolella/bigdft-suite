@@ -23,7 +23,7 @@
 module bigpoly_solvers
   use futile
   use datatypesmodule, only : ntreal
-  use densitymatrixsolversmodule, only : trs4
+  use densitymatrixsolversmodule, only : trs4, trs2, densedensity
   use inversesolversmodule, only : invert
   use permutationmodule, only : permutation_t, constructrandompermutation, &
      destructpermutation
@@ -152,6 +152,7 @@ module bigpoly_solvers
       type(solverparameters_t) :: param
       type(permutation_t) :: perm
       real(f_double) :: threshold, convergence
+      integer :: diag_type
 
       call f_routine(id='ntpoly_solve')
 
@@ -194,8 +195,20 @@ module bigpoly_solvers
 
       ! Actual purification
       call f_timing(TCAT_NTPOLY_PURIFY, 'ON')
-      call trs4(nt_hmat, nt_isq, nel, nt_dmat, energy_value_out = ebs, &
-                solver_parameters_in = param)
+      diag_type = bigpoly_options//'solver'
+      if (diag_type .EQ. 1) then
+         call trs4(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
+                   energy_value_out = ebs, &
+                   solver_parameters_in = param)
+      else if (diag_type .EQ. 2) then
+         call trs2(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
+                   energy_value_out = ebs, &
+                   solver_parameters_in = param)
+      else
+         call densedensity(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
+                           energy_value_out = ebs, &
+                           solver_parameters_in = param)
+      end if
       call f_timing(TCAT_NTPOLY_PURIFY, 'OFF')
       call scalematrix(nt_dmat, 2.0_ntreal)
 

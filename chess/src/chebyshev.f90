@@ -164,7 +164,7 @@ module chebyshev
           ! No need to set to zero the 3rd and 4th entry since they will be overwritten
           ! by copies of the 1st entry.
           if (kernel%smmm%nfvctrp>0) then
-              call f_zero(2*kernel%smmm%nvctrp, vectors_new(1,1))
+              call f_zero(vectors_new(1,1), 2*kernel%smmm%nvctrp)
           end if
           do i=1,kernel%smmm%nvctrp
               ii = kernel%smmm%isvctr + i
