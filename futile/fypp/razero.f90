@@ -56,6 +56,7 @@ end subroutine ${fname(basename, None)}$
 subroutine ${fname(basename+'_'+int.letter,None)}$(array, size)
    ${int.declaration([])}$, intent(in) :: size
    ${vector.declaration()}$ :: array
+   external :: ${fname(internal,1)}$
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call ${fname(internal,1)}$(array, ${longintscalar.constant('size')}$)
    call f_timer_resume()
@@ -66,12 +67,15 @@ end subroutine ${fname(basename+'_'+int.letter,None)}$
 #:for vector in ALLVECTORS
 subroutine ${fname(basename,None)}$(array)
    ${vector.declaration()}$, intent(out) :: array
+   external :: ${fname(internal,1)}$
    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
    call ${fname(internal,1)}$(array, product(${longintscalar.constant('shape(array)')}$))
    call f_timer_resume()
 end subroutine ${fname(basename,None)}$
 
 #:endfor
+end module ${basename}$_module
+
 #:for vector in ALLRANKONE
 subroutine ${fname(internal,1)}$(array, size)
    ${longintscalar.declaration([])}$, intent(in) :: size
@@ -91,7 +95,6 @@ subroutine ${fname(internal,1)}$(array, size)
 end subroutine ${fname(internal,1)}$
 
 #:endfor
-end module ${basename}$_module
 
 !should be removed and placed in a suitable module
 !> Routine doing daxpy with dx in real(kind=4)
