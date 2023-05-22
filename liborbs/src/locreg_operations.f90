@@ -1081,6 +1081,10 @@ module locreg_operations
 
          w%psifscf = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%psifscf')
          w%ww = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%ww')
+         w%kern_k3 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(3)-1),id='w%kern_k3')
+         w%x_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
+              0.to.(lr%mesh_coarse%ndims(2)-1), &
+              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%x_c')
 
       end select
 
@@ -1222,6 +1226,8 @@ module locreg_operations
 
          call f_free_ptr(w%psifscf)
          call f_free_ptr(w%ww)
+         call f_free_ptr(w%kern_k3)
+         call f_free_ptr(w%x_c)
 
       end if
 
