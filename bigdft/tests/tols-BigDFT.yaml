@@ -245,6 +245,11 @@ kpts_SiBulk:
  Clean forces norm (Ha/Bohr): 1.6e-10
  Average noise forces: 1.5e-10
 
+kpts_C2-chain:
+ Epot: 1.1e-10
+ Clean forces norm (Ha/Bohr): 1.6e-10
+ Average noise forces: 1.5e-10
+
 TiMix:
  Epsilon: 1.e-10
  Average noise forces: 1.1e-10
