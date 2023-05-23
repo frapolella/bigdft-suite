@@ -71,7 +71,7 @@ class System(MutableMapping):
         Center of mass of the system
         """
         from numpy import mean
-        return mean([frag.centroid for frag in self.values()], axis=0)
+        return mean([frag.centroid for frag in self.values()], axis=0).tolist()
 
     @property
     def central_fragment(self):

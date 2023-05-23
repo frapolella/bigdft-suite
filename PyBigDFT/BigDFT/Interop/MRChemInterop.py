@@ -44,6 +44,11 @@ class MRChemLogfile(dict):
 class MRChemCalculator(Runner):
     """
     A calculator that drives MRChem calculations through the command line.
+
+    This calculator will look in the environment for the following variables:
+    * OMP_NUM_THREADS : number of threads to use
+    * MRCHEM_MPIRUN : the mpi command you want to launch mrchem with
+    * MRCHEM_ROOT : the directoy that contains the mrchem executable.
     """
     import os
 
@@ -144,16 +149,25 @@ class MRChemCalculator(Runner):
         return self.run_options.get("name", "mrchem") + ".json"
 
     def _get_command(self):
+        from os import environ
+        from os.path import join
+
         if self._check_skip():
             return '''echo "skip"'''
 
-        iname = self.run_options.get("name", "mrchem")
-        oname = iname + ".json"
+        iname = self.run_options.get("name", "mrchem") + ".inp"
+        oname = self.run_options.get("name", "mrchem") + ".json"
 
-        cmd = "cd " + self.run_dir + "; mrchem"
-        cmd += " --json " + iname
+        cmd = "cd " + self.run_dir + "; "
+        if "MRCHEM_ROOT" in environ:
+            cmd += join(environ["MRCHEM_ROOT"], "mrchem")
+        else:
+            cmd += "mrchem"
+        cmd += " --json " + iname + " "
         if "mpi_run" in self.run_options:
-            cmd += ' --launcher "' + self.run_options["mpi_run"] + '"'
+            cmd += '--launcher="' + self.run_options["mpi_run"] + '" '
+        if "MRCHEM_ROOT" in environ:
+            cmd += "--executable=" + join(environ["MRCHEM_ROOT"], "mrchem.x")
         cmd += " > " + oname
 
         return cmd
