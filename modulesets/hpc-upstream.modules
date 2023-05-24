@@ -19,7 +19,7 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly_2.8_bigdft3.tar.gz" version="2.8.3" checkoutdir="ntpoly"/>
+    <branch repo="ntpoly" module="ntpoly-v3.0.0.tar.gz" version="3.0.0" checkoutdir="ntpoly"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
 

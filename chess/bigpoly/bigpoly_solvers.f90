@@ -32,7 +32,7 @@ module bigpoly_solvers
      fillmatrixidentity, copymatrix
   use psmatrixalgebramodule, only : scalematrix
   use solverparametersmodule, only : solverparameters_t, &
-     destructsolverparameters
+     constructsolverparameters, destructsolverparameters
   use squarerootsolversmodule, only : inversesquareroot, squareroot
   use sparsematrix_base, only : sparse_matrix, matrices
   use sparsematrix_types, only : mp
@@ -85,7 +85,7 @@ module bigpoly_solvers
       call constructrandompermutation(perm, nt_mat%logical_matrix_dimension)
 
       ! Conversion of parameters.
-      param = solverparameters_t()
+      call constructsolverparameters(param)
       threshold = bigpoly_options//'threshold_overlap'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_overlap'
@@ -166,7 +166,7 @@ module bigpoly_solvers
       call constructrandompermutation(perm, nt_hmat%logical_matrix_dimension)
 
       ! Conversion of parameters for the inverse square root.
-      param = solverparameters_t()
+      call constructsolverparameters(param)
       threshold = bigpoly_options//'threshold_overlap'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_overlap'
@@ -186,7 +186,7 @@ module bigpoly_solvers
 
       ! Conversion of parameters for purification.
       call destructsolverparameters(param)
-      param = solverparameters_t()
+      call constructsolverparameters(param)
       threshold = bigpoly_options//'threshold_density'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_density'
