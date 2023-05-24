@@ -7,7 +7,7 @@ conditions.add("testing")
 moduleset = 'bigdft'
 modules = ['bigdft',]
 
-autogenargs = "FC=mpif90 CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check -fopenmp' LIBS='-lstdc++' --with-pyyaml-path=%(prefix)s/lib/python2.7/site-packages" % globals()
+autogenargs = "FC=mpif90 CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check -fopenmp' --with-pyyaml-path=%(prefix)s/lib/python2.7/site-packages" % globals()
 # Specific configure arguments for each module
 
 module_autogenargs['libxc'] = "CC=gcc --disable-shared"

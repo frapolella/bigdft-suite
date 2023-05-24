@@ -8,7 +8,7 @@ moduleset = 'bigdft'
 modules = ['bigdft',]
 
 def env_configuration():
-    return """ FC='mpiifort -fc=ifx'  CC=icx CFLAGS='-Wall -O2' CXX=icpx CXXFLAGS='-Wall -O2 -fsycl -fsycl-device-code-split=per_kernel' FCFLAGS='-O2 -fsycl -fsycl-device-code-split=per_kernel -traceback -check bounds,uninit' LIBS='-lstdc++ '"""
+    return """ FC='mpiifort -fc=ifx'  CC=icx CFLAGS='-Wall -O2' CXX=icpx CXXFLAGS='-Wall -O2 -fsycl -fsycl-device-code-split=per_kernel' FCFLAGS='-O2 -fsycl -fsycl-device-code-split=per_kernel -traceback -check bounds,uninit'"""
     #return """ "--enable-opencl" --with-ocl-path="/usr/local/cuda/targets/x86_64-linux" "--enable-cuda-gpu" NVCC_FLAGS="-arch sm_80 -O3" """
     #return  """ "FCFLAGS=-O2 -fPIC -fopenmp -fbounds-check" "--enable-opencl" "CFLAGS=-fPIC -O2 -fopenmp" "FC=mpif90" "F77=mpif77" "--enable-dynamic-libraries"  """ 
 
