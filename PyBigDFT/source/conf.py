@@ -23,7 +23,6 @@ pybigdftpath = p.dirname(sourcepath)
 bigdftsuitepath = p.abspath(p.join(pybigdftpath, '..'))
 sys.path.insert(0, p.abspath(p.join(bigdftsuitepath, 'futile', 'python')))
 sys.path.insert(0, p.abspath(pybigdftpath))
-sys.path.insert(0, p.abspath(p.join(pybigdftpath, 'notebooks')))
 sys.path.insert(0, p.abspath(p.join(bigdftsuitepath, 'Coverage')))
 
 from Coverage import CoverageHandler
