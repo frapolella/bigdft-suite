@@ -8,7 +8,7 @@ moduleset = 'bigdft'
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
 def env_configuration():
-    return  """ "FC=mpifort" "CC=gcc" "FCFLAGS=-O2 -Wno-error -fbounds-check -fbacktrace -ffpe-trap=invalid,zero,overflow -fopenmp -m64 -g -Wl,--no-as-needed -ldl" "--with-ext-linalg=-lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -lyaml -lrt -lblacs-openmpi -lblacsF77init-openmpi -llapack -lblas -Wl,--no-as-needed -ldl" """ 
+    return  """ "FC=mpifort" "CC=gcc" "FCFLAGS=-O2 -Wno-error -fbounds-check -fbacktrace -ffpe-trap=invalid,zero,overflow -fopenmp -m64 -g -Wl,--no-as-needed" "--with-ext-linalg=-llapack -lopenblas" """
 #the following command sets the environment variable to give these settings
 #to all the modules
 import os
