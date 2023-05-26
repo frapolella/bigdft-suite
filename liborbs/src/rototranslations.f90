@@ -31,6 +31,13 @@ module rototranslations
   public :: rototranslation_identity, rototranslation_new
   public :: set_translation,frag_center
   public :: find_and_set_rotation
+
+  public :: operator(==)
+
+  interface operator(==)
+     module procedure rototranslation_equals
+  end interface operator(==)
+
 contains
 
   !> Defines an identity transformation
@@ -42,6 +49,21 @@ contains
     call set_no_translation(ft)
     call set_no_rotation(ft)
   end function rototranslation_identity
+
+  elemental pure function rototranslation_equals(ft1, ft2) result(equal)
+    implicit none
+    type(rototranslation), intent(in) :: ft1, ft2
+    logical :: equal
+
+    equal = .false.
+    if (any(ft1%rot_center_dest /= ft2%rot_center_dest)) return
+    if (any(ft1%rot_center_src /= ft2%rot_center_src)) return
+    if (any(ft1%rot_axis /= ft2%rot_axis)) return
+    if (ft1%theta /= ft2%theta) return
+    if (ft1%Werror /= ft2%Werror) return
+    if (any(ft1%Rmat /= ft2%Rmat)) return
+    equal = .true.
+  end function rototranslation_equals
 
   pure subroutine set_translation(ft,src,dest)
     implicit none

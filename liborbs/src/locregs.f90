@@ -3108,7 +3108,7 @@ contains
          call lr_reformat_scf(lr, lr_old, w_psifscf, psifscfold, shift)
          call f_free(psifscfold)
       else
-         psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
+         psifscf = f_malloc(lr%mesh_fine%ndim,id='psifscf')
          call lr_reformat_scf(lr, lr_old, psifscf, psifscfold, shift)
          call f_free(psifscfold)
       end if
@@ -3214,11 +3214,7 @@ contains
 
       reformat = .false.
       if (present(force)) reformat = force
-      reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) .or. &
-           any(lr%mesh_coarse%ndims /= lr_old%mesh_coarse%ndims) .or. &
-           lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c .or. &
-           lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f .or. &
-           reformat
+      if (.not. reformat) reformat = lr_do_reformat(lr_old, lr)
 
       if (.not. reformat) then
          call f_memcpy(src=psiold, dest=psi)
