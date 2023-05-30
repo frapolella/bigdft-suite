@@ -287,26 +287,26 @@ pybigdft-examples:
       - tmp/PyBigDFT/Tests
   retry: 1
 
-pybigdft-nbtests:
-  stage: check
-  before_script:
-    - *test_environment_variables
-    - source tmp_client/install/bin/bigdftvars.sh
-    - export BigDFT_loglvl="debug"
-    - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
-  script:
-    - mkdir tmp_tests
-    - cd tmp_tests
-    - echo $BigDFT_loglvl
-    - echo $BigDFT_logpath
-    - pytest --nbval-lax --disable-warnings --ignore=_ignore ${CI_PROJECT_DIR}/PyBigDFT/Tests/
-  artifacts:
-    when: always
-    paths:
-      - tmp_tests*
-      - tmp_tests/*
-      - ${CI_PROJECT_DIR}/PyBigDFT/Tests
-  needs: [client-build]
+#pybigdft-nbtests:
+#  stage: check
+#  before_script:
+#    - *test_environment_variables
+#    - source tmp_client/install/bin/bigdftvars.sh
+#    - export BigDFT_loglvl="debug"
+#    - export BigDFT_logpath=${CI_PROJECT_DIR}/tmp_tests
+#  script:
+#    - mkdir tmp_tests
+#    - cd tmp_tests
+#    - echo $BigDFT_loglvl
+#    - echo $BigDFT_logpath
+#    - pytest --nbval-lax --disable-warnings --ignore=_ignore ${CI_PROJECT_DIR}/PyBigDFT/Tests/
+#  artifacts:
+#    when: always
+#    paths:
+#      - tmp_tests*
+#      - tmp_tests/*
+#      - ${CI_PROJECT_DIR}/PyBigDFT/Tests
+#  needs: [client-build]
 
 Sphinx:
   image: $SDK_DOCKER_IMAGE

@@ -243,7 +243,7 @@ subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
      end if
 
   case('W')
-     call f_zero(psir)
+
      do idx=1,nspinor
         call uncompress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, psir(1,idx))
 

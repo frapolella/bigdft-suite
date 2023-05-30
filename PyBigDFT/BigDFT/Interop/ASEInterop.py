@@ -196,51 +196,6 @@ class BigASECalculator(Calculator):
                                  name=self.label, run_dir=self.rundir)
 
 
-class RemoteBigDFTASECalculator(BigASECalculator):
-    """
-    This calculator can be used by ASE to run remote BigDFT calculations.
-
-    Args:
-      parameters (BigDFT.Inputfiles.Inputfile): the input parameters to use.
-      calc (BigDFT.Calculators.SystemCalculator): the calculator to use.
-      runner_args (dict): the arguments that are passed to a remote runner
-        when it is created.
-      directory (str): the directory to run the calculation in.
-      label (str): a label for this particular calculation.
-      atoms (ase.Atoms): an ase collection of atoms to compute.
-    """
-    def __init__(self, parameters, calc, runner_args, restart=None,
-                 ignore_bad_restart_file=False, directory=".", label=None,
-                 atoms=None, **kwargs):
-        # Call the Super Method
-        BigASECalculator.__init__(self, parameters=parameters, calc=calc, restart=restart,
-                 ignore_bad_restart_file=ignore_bad_restart_file,
-                 directory=directory, label=label,
-                 atoms=atoms, **kwargs)
-
-        # Internal data.
-        self.runner_args = runner_args
-
-    def _run_calculation(self):
-        import BigDFT.RemoteRunners as R
-        from time import sleep
-
-        def single_point(sys, inp, code, label, run_dir):
-            return code.run(input=inp, posinp=sys.get_posinp(),
-                            name=label, run_dir=run_dir)
-
-        fargs = {"sys": self._create_system(), "inp": self.parameters, "code": self.code,
-                 "label": self.label, "run_dir": self.rundir}
-
-        runner = R.RemoteRunner(single_point, arguments=fargs,
-                                name=self.label, **self.runner_args)
-        runner.run(asynchronous=True, skip=False)
-
-        while not runner.is_finished(verbose=False, anyfile=False):
-            sleep(1)
-        self.log = runner.fetch_result()
-
-
 def _example():
     """Example of using ASE interoperability"""
     from BigDFT.IO import XYZReader

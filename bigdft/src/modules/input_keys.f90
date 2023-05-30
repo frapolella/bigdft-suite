@@ -2899,7 +2899,7 @@ contains
     !define whether there should be a last_run after geometry optimization
     !also the mulliken charge population should be inserted
     if (in%rbuf > 0.0_gp .or. in%output_wf /= 'NONE' .or. &
-         in%output_denspot /= 'NONE' .or. in%norbv /= 0) then
+         in%output_denspot /= 'NONE' .or. in%norbv /= 0 .or. in%nplot /= 0) then
        in%last_run=-1 !last run to be done depending of the external conditions
     else
        in%last_run=0

@@ -230,6 +230,6 @@ subroutine uncompress_wire_scal(wfd, nc, meshf, psifscf, psi, scal, psig)
   call wfd_decompress(wfd, n1, n2, n3, psig, psi, scal)
 
   ! calculate fine scaling functions  
-  call synthese_wire_self(n1,n2,n3,psig,psifscf)
+  call synthese_wire_self(n1-1,n2-1,n3-1,psig,psifscf)
 
 END SUBROUTINE uncompress_wire_scal

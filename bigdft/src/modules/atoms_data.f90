@@ -2579,7 +2579,7 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
 
   ! Calculate the symmetries, if needed (for periodic systems only)
   !if (astruct%geocode /= 'F' .and. astruct%geocode /= 'W') then
-  if (domain_geocode(astruct%dom) /= 'F' .and. domain_geocode(astruct%dom) /= 'W') then
+  if (domain_geocode(astruct%dom) /= 'F') then
      if (astruct%sym%symObj < 0) then
         call symmetry_new(astruct%sym%symObj)
      end if
@@ -2588,8 +2588,10 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
      ! New values
      rprimd(:,:) = 0.0_gp
      rprimd(1,1) = astruct%cell_dim(1)
+     if (domain_geocode(astruct%dom) == 'W') rprimd(1,1) = 1000._gp
      rprimd(2,2) = astruct%cell_dim(2)
      if (domain_geocode(astruct%dom) == 'S') rprimd(2,2) = 1000._gp
+     if (domain_geocode(astruct%dom) == 'W') rprimd(2,2) = 1000._gp
      rprimd(3,3) = astruct%cell_dim(3)
 
      ! Included by Giuseppe Fisicaro
@@ -2605,6 +2607,9 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
      if (domain_geocode(astruct%dom) == 'S') then
         call symmetry_set_periodicity(astruct%sym%symObj, &
              & (/ .true., .false., .true. /), ierr)
+     else if (domain_geocode(astruct%dom) == 'W') then
+        call symmetry_set_periodicity(astruct%sym%symObj, &
+             & (/ .false., .false., .true. /), ierr)
      else if (domain_geocode(astruct%dom) == 'F') then
         call symmetry_set_periodicity(astruct%sym%symObj, &
              & (/ .false., .false., .false. /), ierr)
