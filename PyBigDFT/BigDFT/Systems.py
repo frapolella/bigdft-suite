@@ -970,7 +970,7 @@ def _plot_systems_violinplot(cns, axs, titles):
         fig = None
     for ax, cn, title in zip(axs, cns, titles):
         ax.set_title(title)
-        system_violinplot(cn, ax, widths=1.0)
+        system_violinplot(cn, ax, reuse_ticks=True, widths=1.0)
     if fig is not None:
         fig.tight_layout()
     return axs
