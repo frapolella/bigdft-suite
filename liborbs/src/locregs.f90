@@ -2853,45 +2853,27 @@ contains
       call wfd_read_array_txt(lr%wfd, unit, arr)
     end subroutine read_array_compress_txt
 
-    subroutine dump_array_bin(lr, unit, arr, withKeys)
+    subroutine dump_array_bin(lr, unit, arr)
       use liborbs_precisions
       implicit none
       type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: unit
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
-      logical, intent(in), optional :: withKeys
 
-      logical :: full
-
-      full = .false.
-      if (present(withKeys)) full = withKeys
-      if (full) then
-         call dump_wfd_bin(lr%wfd, unit)
-      else
-         write(unit) lr%wfd%nvctr_c, lr%wfd%nvctr_f
-      end if
+      call dump_wfd_bin(lr%wfd, unit)
       call wfd_dump_array_bin(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
            arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
            lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))
     end subroutine dump_array_bin
 
-    subroutine dump_array_txt(lr, unit, arr, withKeys)
+    subroutine dump_array_txt(lr, unit, arr)
       use liborbs_precisions
       implicit none
       type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: unit
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
-      logical, intent(in), optional :: withKeys
 
-      logical :: full
-
-      full = .false.
-      if (present(withKeys)) full = withKeys
-      if (full) then
-         call dump_wfd_txt(lr%wfd, unit)
-      else
-         write(unit,*) lr%wfd%nvctr_c, lr%wfd%nvctr_f
-      end if
+      call dump_wfd_txt(lr%wfd, unit)
       call wfd_dump_array_txt(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
            arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
            lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))

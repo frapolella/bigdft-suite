@@ -1118,7 +1118,7 @@ module io
          do iat=1,nat
             write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
          enddo
-         call dump_array_txt(lr, unitwf, psi, withKeys = .true.)
+         call dump_array_txt(lr, unitwf, psi)
       else
          write(unitwf) iorb,eval
          write(unitwf) lr%mesh_coarse%hgrids
@@ -1130,7 +1130,7 @@ module io
          do iat=1,nat
             write(unitwf) (rxyz(j,iat),j=1,3)
          enddo
-         call dump_array_bin(lr, unitwf, psi, withKeys = .true.)
+         call dump_array_bin(lr, unitwf, psi)
       end if      
 
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
