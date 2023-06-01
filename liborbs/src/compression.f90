@@ -2029,7 +2029,7 @@ subroutine compress_and_accumulate_mixed(wfd, nc, arr, full)
   n1 = nc(2,1) - nc(1,1) + 1
   n12 = n1 * (nc(2,2) - nc(1,2) + 1)
   !$omp parallel default(shared) &
-  !$omp private(iseg,jj,i1,i2,i3,i0,i)
+  !$omp private(iseg,jj,i1,i2,i3,i0,i,ip)
   
   ! coarse part
   !$omp do
