@@ -351,6 +351,27 @@ bigdft-coverage:
       - tmp/bigdft/src/sysprop.f90.gcov
   coverage: '/Lines executed:(.*)/'
 
+liborbs-coverage:
+  stage: lint
+  needs: [Basic]
+  script:
+    - cd tmp/liborbs/src
+    - make clean
+    - make install FCFLAGS="-O0 --coverage -g -Wall -fbounds-check -fopenmp -I${PWD}/../../install/include"
+    - cd ../tests/unit-tests
+    - *test_environment_variables
+    - make check FCFLAGS="-O0 --coverage -g -Wall -fbounds-check -fopenmp -I${PWD}/../../../install/include"
+    - cd ../../src
+    - gcov *.gcno > glog
+    - cat glog
+    - echo "Total coverage "$(grep "Lines executed" glog | cut -d ":" -f2 | awk '{s+=$1*$3/100}{t+=$3}END{print s/t*100}')"%"
+    - mkdir gcov
+    - mv *.gcov gcov
+  artifacts:
+    paths:
+      - tmp/liborbs/src/gcov
+  coverage: '/Total coverage (.*)/'
+
 pages:
   stage: deploy
   # only:
