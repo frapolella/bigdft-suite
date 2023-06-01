@@ -2584,7 +2584,7 @@ contains
       integer, intent(inout), optional :: isize_c, isize_f
 
       integer :: n1p1, np
-      integer :: iseg, j0, j1, i0, i1, i2, i3, jj3, i
+      integer :: iseg, i0, i1, i2, i3, jj3, i
 
       if (present(isize_c)) isize_c = isize_c + lr%wfd%nvctr_c
       if (present(isize_f)) isize_f = isize_f + lr%wfd%nvctr_f
@@ -2593,7 +2593,7 @@ contains
 
       !$omp parallel do default(none) &
       !$omp shared(lr, glr, j3start, j3end, np, n1p1, i3start, weightloc_c, weightloc_f) &
-      !$omp private(iseg, j0, j1, i3, jj3, i2, i0, i1, i)
+      !$omp private(iseg, i3, jj3, i2, i0, i1, i)
       do iseg=1,lr%wfd%nseg_c + lr%wfd%nseg_f
          call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
 
