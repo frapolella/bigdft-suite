@@ -2437,6 +2437,7 @@ module locreg_operations
 
     subroutine isf_to_daub_kinetic(lr,kx,ky,kz,nspinor,w,psir,hpsi,ekin,k_strten)
       use at_domain, only: domain_geocode
+      use liborbs_errors
       implicit none
       integer, intent(in) :: nspinor
       real(gp), intent(in) :: kx,ky,kz
@@ -2478,7 +2479,8 @@ module locreg_operations
 
          !here kpoints cannot be used (for the moment, to be activated for the
          !localisation region scheme
-         if (usekpts) stop 'K points not allowed for Free BC locham'
+         if (f_err_raise(usekpts, 'K points not allowed for Free BC locham', &
+              err_id = LIBORBS_OPERATION_ERROR())) return
 
          do idx=1,nspinor
 
@@ -2564,7 +2566,8 @@ module locreg_operations
          if (lr%hybrid_on) then
 
             !here kpoints cannot be used, such BC are used in general to mimic the Free BC
-            if (usekpts) stop 'K points not allowed for hybrid BC locham'
+            if (f_err_raise(usekpts, 'K points not allowed for hybrid BC locham', &
+                 err_id = LIBORBS_OPERATION_ERROR())) return
 
             !here the grid spacing is not halved
             do idx=1,nspinor
