@@ -830,7 +830,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
 !!$
 !!$           call find_frag_trans(ref_frags(ifrag_ref)%astruct_frg%nat,rxyz_ref,rxyz_new,frag_trans_frag(ifrag))
 
-           call set_rototranslation(frag_trans_frag(ifrag),ref_frags(ifrag_ref)%astruct_frg%nat,&
+           frag_trans_frag(ifrag) = rototranslation_new(ref_frags(ifrag_ref)%astruct_frg%nat,&
                 src=rxyz_ref,dest=rxyz_new)
            call f_free(rxyz_ref)
            call f_free(rxyz_new)

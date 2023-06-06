@@ -2630,7 +2630,7 @@ subroutine output_fragment_rotations(iproc,nat,rxyz,iformat,filename,input_frag,
               rxyz_ref(:,iat)=rxyz(:,jsfat+iat)
            end do
 
-           call set_rototranslation(frag_trans,ref_frags(jfrag_ref)%astruct_frg%nat,&
+           frag_trans = rototranslation_new(ref_frags(jfrag_ref)%astruct_frg%nat,&
                 src=rxyz_ref,dest=rxyz_new)
 !!$           ! use center of fragment for now, could later change to center of symmetry
 !!$           frag_trans%rot_center=frag_center(ref_frags(jfrag_ref)%astruct_frg%nat,rxyz_ref)
