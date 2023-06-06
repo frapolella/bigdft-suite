@@ -371,8 +371,7 @@ def residue_list(structure, system, strict=True):
             if not strict:
                 found = restuple == fragtuple
             else:
-                found = np.linalg.norm(
-                    centroids_dict[frag] - np.array(centroid) < 1.e-4
+                found = np.linalg.norm(centroids_dict[frag] - np.array(centroid) < 1.e-4
             if found:
                 reslist.append(frag)
                 centroids_dict.pop(frag)
