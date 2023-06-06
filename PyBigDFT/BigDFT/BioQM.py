@@ -359,7 +359,8 @@ def residue_list(structure, system, strict=True):
     from BigDFT.Atoms import AU_to_A
     import numpy as np
     reslist = []
-    centroids_dict = {frag: system[frag].centroid * AU_to_A for frag in system}
+    centroids_dict = {frag: np.array(system[frag].centroid) * AU_to_A
+                      for frag in system}
     original_residues = []
     for residue in structure.get_residues():
         restuple = construct_res_tuple(residue)
@@ -370,7 +371,8 @@ def residue_list(structure, system, strict=True):
             if not strict:
                 found = restuple == fragtuple
             else:
-                found = np.linalg.norm(centroids_dict[frag] - centroid) < 1.e-4
+                found = np.linalg.norm(
+                    centroids_dict[frag] - np.array(centroid) < 1.e-4
             if found:
                 reslist.append(frag)
                 centroids_dict.pop(frag)
@@ -2192,6 +2194,7 @@ class BioSystem(System):
            dict: a Dictionary of the fragment that have not been recognized
         """
         from BigDFT.Atoms import AU_to_A
+        from numpy import array
         info = {'expected': {}, 'found': {}}
         expected = []
         for inum, (frag, residue) in enumerate(zip(self.frag_to_residues,
@@ -2209,7 +2212,7 @@ class BioSystem(System):
         found = System()
         for frag in self.unmatched_fragments:
             info['found'][frag] = {'centroid':
-                                   list(self[frag].centroid*AU_to_A),
+                                   list(array(self[frag].centroid)*AU_to_A),
                                    'nat': len(self[frag]),
                                    'fragment': self[frag]}
             found[frag] = self[frag]

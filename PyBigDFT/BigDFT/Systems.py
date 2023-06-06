@@ -84,7 +84,8 @@ class System(MutableMapping):
         """
         import numpy as np
         CMs = [frag.centroid for frag in self.values()]
-        idx = np.argmin([np.dot(dd, dd.T) for dd in (CMs - self.centroid)])
+        idx = np.argmin([np.dot(dd, dd.T)
+                         for dd in (CMs - np.array(self.centroid))])
         return list(self.keys())[idx], list(self.values())[idx]
 
     def get_external_potential(self, units="bohr", charge_offset=False):

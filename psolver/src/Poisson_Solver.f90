@@ -108,9 +108,6 @@ module Poisson_Solver
 !!$     !! type of cavity to be used
       type(f_enumerator) :: method
       type(cell) :: mesh !< structure which includes all cell informations
-!!$     integer, dimension(3) :: ndims   !< dimension of the box of the density
-!!$     real(gp), dimension(3) :: hgrids !<grid spacings in each direction
-!!$     real(gp), dimension(3) :: angrad !< angles in radiants between each of the axis
       type(cavity_data) :: cavity !< description of the cavity for the dielectric medium
       type(PSolver_options) :: opt !<Datatype controlling the operations of the solver
       real(dp), dimension(:), pointer :: kernel !< kernel of the Poisson Solver
