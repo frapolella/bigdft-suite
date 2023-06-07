@@ -791,7 +791,6 @@ program WaCo
        end do
 
        call initLocregs(iproc, nproc, lzd,&
-            Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
             atoms%astruct%rxyz,locrad,orbs,Lzd%Glr,'s')
 !!$       calcbounds = f_malloc(nwannCon,id='calcbounds')
 !!$       calcbounds =.false.  

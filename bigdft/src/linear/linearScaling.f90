@@ -436,7 +436,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
               keep_value = .false.
           end if
           ! Adjust the confining potential if required.
-          call adjust_locregs_and_confinement(iproc, nproc, KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
+          call adjust_locregs_and_confinement(iproc, nproc, &
                at, input, rxyz, KSwfn, tmb, denspot, nlpsp, ldiis, locreg_increased, lowaccur_converged, &
                input%cp%foe%matmul_optimize_load_balancing, locrad)
           ! if we have just started high accuracy, turn orthogonalization back on

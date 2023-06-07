@@ -58,7 +58,7 @@ module locregs_init
 
 
     ! lzd%llr already allocated, locregcenter and locrad already filled - could tidy this!
-    subroutine initLocregs(iproc, nproc, lzd, hx, hy, hz, rxyz,locrad, orbs, Glr, locregShape, lborbs)
+    subroutine initLocregs(iproc, nproc, lzd, rxyz,locrad, orbs, Glr, locregShape, lborbs)
       use module_precisions
       use module_types
       use module_bigdft_arrays
@@ -70,7 +70,6 @@ module locregs_init
       ! Calling arguments
       integer, intent(in) :: iproc, nproc
       type(local_zone_descriptors), intent(inout) :: lzd
-      real(kind=8), intent(in) :: hx, hy, hz
       real(gp), dimension(lzd%nlr), intent(in) :: locrad
       real(gp), dimension(3,lzd%nlr), intent(in) :: rxyz
       type(orbitals_data), intent(in) :: orbs
@@ -84,7 +83,6 @@ module locregs_init
       logical,dimension(:), allocatable :: calculateBounds
       integer, dimension(:,:), allocatable :: lr_par
       integer, dimension(:), allocatable :: lr_ovr
-      real(gp), dimension(3) :: hgrids
 
       call f_routine(id=subname)
 
@@ -113,10 +111,8 @@ module locregs_init
 !!$      end do
 !!$      Lzd%llr_on_all_mpi=jlr
 
-      hgrids=[hx,hy,hz]
       if(locregShape=='c') then
-         call init_llr_from_centers(lzd%nlr,rxyz,locrad,&
-              hx,hy,hz,Glr,lzd%Llr,calculateBounds)
+         call init_llr_from_centers(lzd%nlr,rxyz,locrad,Glr,lzd%Llr,calculateBounds)
          !stop 'locregShape c is deprecated'
       else if(locregShape=='s') then
          if(present(lborbs)) then
@@ -146,7 +142,7 @@ module locregs_init
             lr_ovr(i) = orbs%inWhichLocreg(orbs%isorbu + i)
          end do
 
-         call init_llr_from_spheres(iproc, nproc, Glr, hx, hy, hz, lzd%nlr, &
+         call init_llr_from_spheres(iproc, nproc, Glr, lzd%nlr, &
               lzd%Llr, Lzd%llr_on_all_mpi, calculateBounds, nlr_max, lr_par, lr_ovr, &
               bigdft_mpi%mpi_comm)
 

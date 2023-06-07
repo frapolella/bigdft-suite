@@ -12,15 +12,17 @@ program locreg_test
   use locreg_operations
   use box
   use f_trees
+  use at_domain
   implicit none
   !logical :: correct
   real(f_double) :: cutoff,crmult,frmult
   type(locreg_descriptors) :: lr,Glr
   type(f_tree) :: dict_posinp
-  character(len=max_field_length) :: cellstr
-  !integer, dimension(2,3) :: nbox
+  integer, dimension(3) :: celldims
+  integer, dimension(2,3) :: nbox, nboxf
   real(f_double), dimension(3) :: hgrids,oxyz
   real(f_double), dimension(:), allocatable :: psi
+  type(domain) :: dom
   type(dictionary), pointer :: options
   
 
@@ -38,21 +40,26 @@ program locreg_test
   frmult=10.0_f_double
   oxyz=options//'center'
   cutoff=options//'radius'
-  cellstr=options//'cell'
+  celldims=options//'cell'
   dict_posinp=f_tree_load('{positions: [{ C: '//yaml_toa(oxyz)//&
-       '}], cell: '//trim(cellstr)//'}')
+       '}], cell: '//yaml_toa(celldims)//'}')
   !call yaml_map('Dict posinp',dict_posinp%d)
 
   !define the global localization region
   !call define_lr(Glr,dict_posinp,crmult,frmult,hgrids)
+  nbox(1,:) = 0
+  nbox(2,:) = celldims
+  nboxf = 0
+  dom = domain_new(ATOMIC_UNITS, (/ FREE_BC, FREE_BC, FREE_BC /), acell = hgrids * (celldims + 1))
+  call init_lr(glr, dom, 0.5_f_double * hgrids, nbox, nboxf, .false.)
 
   call dict_free(options)
   call f_tree_free(dict_posinp)
 
   !define a internal localization region starting from glr
   lr=locreg_null()
-  call lr_box(lr,Glr,hgrids,&
-       nbox=box_nbox_from_cutoff(Glr%mesh_coarse,oxyz,cutoff))
+  !call lr_box(lr,Glr,&
+  !     nbox=box_nbox_from_cutoff(Glr%mesh_coarse,oxyz,cutoff))
 
   !let us now define a dummy wavefunction in the internal locreg
   !define also a method to retrieve the number of components of a locreg
