@@ -52,7 +52,7 @@ program locreg_test
   !define a internal localization region starting from glr
   lr=locreg_null()
   call lr_box(lr,Glr,hgrids,&
-       nbox=box_nbox_from_cutoff(Glr%mesh_coarse,oxyz,cutoff))
+       box_nbox_from_cutoff(Glr%mesh_coarse,oxyz,cutoff),.false.)
 
   !let us now define a dummy wavefunction in the internal locreg
   !define also a method to retrieve the number of components of a locreg

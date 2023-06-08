@@ -1620,7 +1620,7 @@ contains
       !character(len=1), intent(out) :: geocode
       type(domain), intent(out) :: dom
       integer, dimension(2,3), intent(out) :: nbox_lr
-      integer, dimension(2,3), intent(in), optional :: nbox
+      integer, dimension(2,3), intent(in) :: nbox
       !local variables
       logical :: xperiodic,yperiodic,zperiodic
       integer :: isx,iex,isy,iey,isz,iez
@@ -1631,22 +1631,14 @@ contains
       !initialize out of zone
       lr%outofzone (:) = 0
 
-      if (present(nbox)) then
-         ! Localization regions should have free boundary conditions by default
-         isx=nbox(1,1)
-         iex=nbox(2,1)
-         isy=nbox(1,2)
-         iey=nbox(2,2)
-         isz=nbox(1,3)
-         iez=nbox(2,3)
-      else !otherwise get box from previously initialized locreg
-         isx=lr%nboxc(1,1)
-         iex=lr%nboxc(2,1)
-         isy=lr%nboxc(1,2)
-         iey=lr%nboxc(2,2)
-         isz=lr%nboxc(1,3)
-         iez=lr%nboxc(2,3)
-      end if
+      ! Localization regions should have free boundary conditions by default
+      isx=nbox(1,1)
+      iex=nbox(2,1)
+      isy=nbox(1,2)
+      iey=nbox(2,2)
+      isz=nbox(1,3)
+      iez=nbox(2,3)
+
       ln1 = iex-isx
       ln2 = iey-isy
       ln3 = iez-isz
@@ -1822,22 +1814,18 @@ contains
       real(gp), dimension(3), intent(in) :: hgrids
       type(locreg_descriptors), intent(in) :: Glr
       type(locreg_descriptors), intent(inout) :: lr
-      integer, dimension(2,3), intent(in), optional :: nbox
-      logical, intent(in), optional :: correction
+      integer, dimension(2,3), intent(in) :: nbox
+      logical, intent(in) :: correction
       !local variables
       !character(len=1) :: geocode
-      logical :: correct
       integer, dimension(2,3) :: nbox_lr
       real(gp), dimension(3) :: hgridsh
       type(domain) :: dom
 
       call f_routine(id='lr_box')
 
-      correct=.false.
-      if (present(correction)) correct=correction
-
       !call correct_lr_extremes(lr,Glr,geocode,dom,correct,nbox_lr,nbox)
-      call correct_lr_extremes(lr,Glr,dom,correct,nbox_lr,nbox)
+      call correct_lr_extremes(lr,Glr,dom,correction,nbox_lr,nbox)
 
       hgridsh=0.5_gp*hgrids
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
