@@ -1277,6 +1277,9 @@ contains
       lr%nboxf(2,1)=min(nbox(2,1),nboxf(2,1))-nbox(1,1)
       lr%nboxf(2,2)=min(nbox(2,2),nboxf(2,2))-nbox(1,2)
       lr%nboxf(2,3)=min(nbox(2,3),nboxf(2,3))-nbox(1,3)
+      if (lr%nboxf(2,1) < lr%nboxf(1,1)) lr%nboxf(:,1) = ndims(1) / 2
+      if (lr%nboxf(2,2) < lr%nboxf(1,2)) lr%nboxf(:,2) = ndims(2) / 2
+      if (lr%nboxf(2,3) < lr%nboxf(1,3)) lr%nboxf(:,3) = ndims(3) / 2
 
       lr%nboxi(1,1)=0
       lr%nboxi(1,2)=0
