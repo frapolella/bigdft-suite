@@ -2911,7 +2911,7 @@ contains
       d = 0._gp
       if (present(displ)) d = displ
       !reformatting criterion
-      lr_do_reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) &
+      lr_do_reformat = any(abs(lr%mesh_coarse%hgrids - lr_old%mesh_coarse%hgrids) > 1.d-7) &
            .or. lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c &
            .or. lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f &
            .or. any(lr_old%mesh_coarse%ndims /= lr%mesh_coarse%ndims) &
@@ -2922,7 +2922,7 @@ contains
          else if (log .and. lr_do_reformat) then
             call yaml_map('Reformating wavefunctions',.true.)
             call yaml_mapping_open('Reformatting for')
-            if (any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids)) then
+            if (any(abs(lr%mesh_coarse%hgrids - lr_old%mesh_coarse%hgrids) > 1.d-7)) then
                call yaml_mapping_open('hgrid modified',flow=.true.)
                call yaml_map('hgrid_old', lr_old%mesh_coarse%hgrids,fmt='(1pe20.12)')
                call yaml_map('hgrid', lr%mesh_coarse%hgrids, fmt='(1pe20.12)')

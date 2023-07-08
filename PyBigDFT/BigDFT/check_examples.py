@@ -41,9 +41,13 @@ class MetaTest(type):
                 if hasattr(module, "_example"):
                     name = modname.replace(".", "_").replace("/", "")
                     # Skip some of the interop modules.
-                    if any([x in name for x in ["ASEInterop", "BabelInterop",
-                                                "DFTBInterop", "MRChemInterop",
-                                                "PSI4Interop", "XTBInterop",
+                    if any([x in name for x in ["ASEInterop",
+                                                "BabelInterop",
+                                                "DFTBInterop",
+                                                "MRChemInterop",
+                                                "NWChemInterop",
+                                                "PSI4Interop",
+                                                "XTBInterop",
                                                 "Visualization"]]):
                         continue
                     dict["test_" + name] = gen_test(name, module)
