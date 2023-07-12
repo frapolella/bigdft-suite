@@ -865,283 +865,84 @@ contains
     use dictionaries
     use bigdft_run
     use module_bigdft_arrays
-    use at_domain
-    use module_atoms
-    use module_types
-    use module_fragments
-    use public_enums
-    use f_enums
-    use module_interfaces
     use locregs
-    use yaml_output
-    use communications_base, only: deallocate_comms
-    use psp_projectors_base, only: free_DFT_PSP_projectors
-    use io
+    use module_interfaces
+    use public_enums
+    use module_input_keys
+    use f_utils
     implicit none
     character(len = *), intent(in) :: radical, filename_wfn
     integer, intent(in), optional :: iband, ikpt, ispin, ispinor
 
     type(dictionary), pointer :: run
     type(run_objects) :: runObj
-    integer :: i, input_wf_format, iorb_out, iorbp, ispinor_
-    type(orbitals_data), pointer :: orbs
-    type(system_fragment), dimension(:), pointer :: ref_frags
-    character(len=3) :: in_name
-    type(DFT_PSP_projectors) :: nlpsp
-    logical :: orbs_associated_occ
-    type(f_enumerator) :: inputpsi
-    character(len = 256) :: fileout
+    type(locreg_descriptors) :: llr
+    real(wp), dimension(:), pointer :: psi
+    integer :: iunit, iformat
+    real(gp), dimension(:,:), allocatable :: rxyz
 
     nullify(run)
     call bigdft_set_run_properties(run, run_id = radical, &
-         run_from_files = .true., log_to_disk = .false., minimal_file=radical)
+         run_from_files = .true., log_to_disk = .false.)
 
     call run_objects_init(runObj, run)
     call dict_free(run)
 
-    inputpsi = runObj%inputs%inputPsiId
-    call system_initialization(0, 1, .true.,inputpsi, input_wf_format, .true., &
-         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU%OCLconv, &
-         & runObj%rst%KSwfn%orbs, runObj%rst%tmb%npsidim_orbs, runObj%rst%tmb%npsidim_comp, &
-         & runObj%rst%tmb%orbs, runObj%rst%KSwfn%Lzd, runObj%rst%tmb%Lzd, nlpsp, runObj%rst%KSwfn%comms, &
-         & ref_frags, output_grid = .false.)
-    call free_DFT_PSP_projectors(nlpsp)
-
-    runObj%rst%KSwfn%psi = f_malloc_ptr(array_dim(runObj%rst%KSwfn%Lzd%Glr)*runObj%rst%KSwfn%orbs%nspinor,&
-         id='runObj%rst%KSwfn%psi')
-
-    ! Determine if wavefunctions are occupied or virtuals.
-    i = index(filename_wfn, "/",back=.true.)+1
-    if (filename_wfn(i:min(i+3, len(filename_wfn))) == "virt") then
-       allocate(orbs)
-       call nullify_orbitals_data(orbs)
-       !the virtual orbitals should be in agreement with the traditional k-points
-       call orbitals_descriptors(0,1,abs(runObj%inputs%norbv) * runObj%inputs%nspin, &
-            & abs(runObj%inputs%norbv), abs(runObj%inputs%norbv) * (runObj%inputs%nspin - 1), &
-            & runObj%inputs%nspin, runObj%rst%KSwfn%orbs%nspinor, &
-            & runObj%rst%KSwfn%orbs%nkpts, runObj%rst%KSwfn%orbs%kpts, &
-            & runObj%rst%KSwfn%orbs%kwgts, orbs, LINEAR_PARTITION_NONE,&
-            & basedist=runObj%rst%KSwfn%orbs%norb_par(0:,1:), &
-            & basedistu=runObj%rst%KSwfn%orbs%norbu_par(0:,1:), &
-            & basedistd=runObj%rst%KSwfn%orbs%norbd_par(0:,1:))
-       orbs_associated_occ=.false.
-    else
-       orbs => runObj%rst%KSwfn%orbs
-       orbs_associated_occ=.true.
+    rxyz = f_malloc((/ 3, runObj%atoms%astruct%nat /), id = "rxyz")
+    nullify(psi)
+    iformat = wave_format_from_filename(0, filename_wfn)
+    if (iformat == WF_FORMAT_PLAIN .or. iformat == WF_FORMAT_BINARY) then
+       iunit = 99
+       call f_open_file(iunit, file = filename_wfn, binary=(iformat == WF_FORMAT_BINARY))
+       call readWavefunction(iunit, (iformat == WF_FORMAT_PLAIN), 0, llr, psi, rxyz)
+       close(iunit)
+    else if (iformat == WF_FORMAT_ETSF) then
+       call f_err_throw("Not implemented for ETSF file format")
     end if
 
-    ! Optionally compute iorbp from arguments in case of ETSF.
-    if (f_err_raise(ikpt < 1 .or. ikpt > orbs%nkpts, &
-         'The value ikpt is not compatible with the kpt dimension',&
-         err_name='BIGDFT_RUNTIME_ERROR')) stop
-    if (f_err_raise(ispin < 1 .or. ispin > orbs%nspin, &
-         'The value ispin is not compatible with the spin dimension',&
-         err_name='BIGDFT_RUNTIME_ERROR')) stop
-    if (f_err_raise((ispin == 1 .and. &
-         & (iband < 1 .or. iband > orbs%norbu)) .or. &
-         & (ispin == 0 .and. &
-         & (iband < 1 .or. iband > orbs%norbd)), &
-         'The value iband is not compatible with the orbital dimension',&
-         err_name='BIGDFT_RUNTIME_ERROR')) stop
-    iorbp = (ikpt - 1) * orbs%norb + &
-         & (ispin - 1) * orbs%norbu + iband
+    call ensure_locreg_bounds(llr)
+    call plot_wf(.false., filename_wfn, 1, runObj%atoms, 1.0_wp, llr, &
+         & llr%mesh_coarse%hgrids, rxyz, psi)
+    call f_free(rxyz)
 
-    ! ref_frags to be allocated here
-    i = index(filename_wfn, "/",back=.true.)+1
-    read(filename_wfn(i:i+3),*) in_name ! lr408
-    if (in_name == 'min') then
-       stop 'Ref fragment not initialized, linear reading currently nonfunctional, to be fixed'
-    end if
-
-    call yaml_map("Export wavefunction from file", trim(filename_wfn))
-    ! @todo Very ugly patch for ref_frags that is nullified by system_initialization
-    ! but used as an allocated array by take_psi_from_file().
-    ! TO BE CORRECTED !!!!!
-    if (.not.associated(ref_frags)) allocate(ref_frags(runObj%inputs%frag%nfrag_ref))
-    ispinor_ = ispinor
-    call take_psi_from_file(filename_wfn,runObj%inputs%frag, &
-         & runObj%rst%KSwfn%Lzd%hgrids,runObj%rst%KSwfn%Lzd%Glr, &
-         & runObj%atoms,runObj%atoms%astruct%rxyz,orbs,runObj%rst%KSwfn%psi,&
-         & iorbp,ispinor_,ref_frags)
-    if (orbs_associated_occ) then !associated(orbs, runObj%rst%KSwfn%orbs)) then
-       call filename_of_iorb(.false.,"wavefunction",orbs,iorbp, &
-            & ispinor_,fileout,iorb_out)
-    else
-       call filename_of_iorb(.false.,"virtual",orbs,iorbp, &
-            & ispinor_,fileout,iorb_out)
-    end if
-
-    call plot_wf(.false.,trim(fileout),1,runObj%atoms,1.0_wp,runObj%rst%KSwfn%Lzd%Glr, &
-         & runObj%rst%KSwfn%Lzd%hgrids,runObj%atoms%astruct%rxyz, &
-         & runObj%rst%KSwfn%psi(array_dim(runObj%rst%KSwfn%Lzd%Glr) * (ispinor_ - 1) + 1:))
-    deallocate(ref_frags)
-    nullify(ref_frags)
-
-    if (.not. orbs_associated_occ) then !(.not. associated(orbs, runObj%rst%KSwfn%orbs)) then
-       call deallocate_orbitals_data(orbs)
-       deallocate(orbs)
-    end if
-
-    ! De-allocations
-    call deallocate_Lzd_except_Glr(runObj%rst%KSwfn%Lzd)
-    call deallocate_comms(runObj%rst%KSwfn%comms)
-    call deallocate_orbs(runObj%rst%KSwfn%orbs)
-
+    call f_free_ptr(psi)
+    call deallocate_locreg_descriptors(llr)
     call free_run_objects(runObj)
   end subroutine exportWavefunction
 
-  !> Extract the compressed wavefunction from the given file
-  subroutine take_psi_from_file(filename,in_frag,hgrids,lr,at,rxyz,orbs,psi,iorbp,ispinor,ref_frags)
+  subroutine readWavefunction(iunit, txtformat, iorb, lrf, psi, rxyz)
     use module_precisions
-    use module_types
-    use module_bigdft_arrays
-    use module_bigdft_errors
-    use module_interfaces, only: initialize_linear_from_file
-    use module_fragments
-    use locreg_operations, only: lpsi_to_global2
-    use module_input_keys, only: wave_format_from_filename
-    use public_enums
-    use locregs
-    use at_domain, only: domain_periodic_dims
     use io
+    use module_bigdft_errors
+    use module_bigdft_arrays
+    use locregs
     implicit none
-    integer, intent(inout) :: iorbp, ispinor
-    real(gp), dimension(3), intent(in) :: hgrids
-    character(len=*), intent(in) :: filename
-    type(locreg_descriptors), intent(in) :: lr
-    type(atoms_data), intent(in) :: at
-    type(orbitals_data), intent(in) :: orbs
-    type(fragmentInputParameters), intent(in) :: in_frag
-    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-    real(wp), dimension(array_dim(lr),orbs%nspinor), intent(out) :: psi
-    type(system_fragment), dimension(in_frag%nfrag_ref), intent(inout) :: ref_frags
-    !local variables
-    character(len=*), parameter :: subname='take_psi_form_file'
-    integer :: ikpt, ispin, i
-    integer :: iformat
-    real(gp) :: eval_fake
-    real(wp), dimension(:,:,:), allocatable :: psifscf
-    real(gp), dimension(:,:), allocatable :: rxyz_file
-    character(len = 1) :: code
+    integer, intent(in) :: iunit
+    logical, intent(in) :: txtformat
+    integer, intent(in) :: iorb
+    type(locreg_descriptors), intent(out) :: lrf
+    real(wp), dimension(:), pointer :: psi
+    real(gp), dimension(:,:), intent(out) :: rxyz
+    
+    integer :: iorbf
+    logical :: lstat
+    character(len =256) :: error
 
-    character(len=3) :: in_name !lr408
-    type(local_zone_descriptors) :: Lzd
-    integer, dimension(1) :: orblist
-    character(len=100) :: filename_start
-    real(wp), allocatable, dimension(:) :: lpsi
-    type(orbitals_data) :: lin_orbs
-
-    rxyz_file = f_malloc((/3, at%astruct%nat /),id='rxyz_file')
-
-    iformat = wave_format_from_filename(0, filename)
-    if (iformat == WF_FORMAT_PLAIN .or. iformat == WF_FORMAT_BINARY) then
-
-       psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
-
-       !find the value of iorbp
-       read(filename(index(filename, ".", back = .true.)+2:len(filename)),*) iorbp
-       i = index(filename, "-k", back = .true.)+2
-       read(filename(i:i+2),*) ikpt
-       i = index(filename, "-", back = .true.)+1
-       read(filename(i:i),*) code
-       if (code == "U" .or. code == "N") ispin = 1
-       if (code == "D") ispin = 2
-       read(filename(i+1:i+1),*) code
-       if (code == "R") ispinor = 1
-       if (code == "I") ispinor = 2
-
-       if (f_err_raise(iorbp > orbs%norbu, &
-            'The value iorb read from the filename is not compatible with the orbital dimension',&
-            err_name='BIGDFT_RUNTIME_ERROR')) stop
-       if (f_err_raise(ikpt > orbs%nkpts, &
-            'The value ikpt read from the filename is not compatible with the kpt dimension',&
-            err_name='BIGDFT_RUNTIME_ERROR')) stop
-       if (f_err_raise(ispin > orbs%nspin, &
-            'The value ispin read from the filename is not compatible with the spin dimension',&
-            err_name='BIGDFT_RUNTIME_ERROR')) stop
-       if (f_err_raise(ispinor > orbs%nspinor, &
-            'The value ispinor read from the filename is not compatible with the spinor dimension',&
-            err_name='BIGDFT_RUNTIME_ERROR')) stop
-
-
-       i = index(filename, "/",back=.true.)+1
-       read(filename(i:i+3),*) in_name ! lr408
-
-       if (in_name == 'min') then
-          ! Create orbs data structure.
-          call nullify_orbitals_data(lin_orbs)
-          call copy_orbitals_data(orbs, lin_orbs, subname)
-
-          lin_orbs%norb = 1
-          lin_orbs%norbp = 1
-
-          ! need to change the lr info so relates to locregs not global
-          ! need to copy Glr and hgrids into Lzd
-          Lzd%Glr = lr
-          Lzd%hgrids = hgrids
-          orblist = iorbp
-
-          i = index(filename, "-",back=.true.)+1
-          read(filename(1:i),*) filename_start
-
-          print*,'Initialize linear'
-          call initialize_linear_from_file(0,1,in_frag,at%astruct,rxyz,lin_orbs,Lzd,&
-               WF_FORMAT_BINARY,filename_start//"/","minBasis",ref_frags,orblist)
-
-          filename_start = trim(filename_start)//"/minBasis"
-
-          lpsi = f_malloc(1.to.array_dim(Lzd%llr(1)),id='lpsi')
-       end if
-
-       if (iformat == WF_FORMAT_BINARY) then
-          open(unit=99,file=trim(filename),status='unknown',form="unformatted")
-       else
-          open(unit=99,file=trim(filename),status='unknown')
-       end if
-
-       !@todo geocode should be passed in the localisation regions descriptors
-       if (in_name /= 'min') then
-          call readonewave(99, (iformat == WF_FORMAT_PLAIN),iorbp,0,lr, &
-               & at,rxyz_file,rxyz,psi(1,ispinor),eval_fake,psifscf)
-!!$         call io_read_descr(99, (iformat == WF_FORMAT_PLAIN), lstat, error, &
-!!$              iorb = iorbf, lr = lrf, rxyz = rxyz_file)
-!!$         if (.not. lstat) call io_error(trim(error))
-!!$         if (f_err_raise(iorbf /= iorbp, &
-!!$           'Inconsistency in orbital index', err_name='BIGDFT_RUNTIME_ERROR')) return
-!!$         if ((iformat == WF_FORMAT_PLAIN)) then
-!!$            call read_array_txt(lrf, 99, psi)
-!!$         else
-!!$            call read_array_bin(lrf, 99, psi)
-!!$         end if
-       else
-          !call readonewave_linear(99, (iformat == WF_FORMAT_PLAIN),iorbp,0,&
-          !     lr%d%n1,lr%d%n2,lr%d%n3,hx,hy,hz,at,Lzd%llr(1),rxyz_file,rxyz,&
-          !     locrad,locregCenter,confPotOrder,confPotPrefac,&
-          !     lpsi(1),eval_fake,psifscf)
-
-          !call f_zero(psi)
-
-          !call Lpsi_to_global2(0,array_dim(Lzd%llr(1)), &
-          !     array_dim(lr),1,1,1,lr,Lzd%Llr(1),lpsi,psi)
-
-          !call f_free(lpsi)
-
-          stop 'Error: readonewave_linear not functional, to be fixed'
-       end if
-
-       ! Update iorbp
-       iorbp = (ikpt - 1) * orbs%norb + (ispin - 1) * orbs%norbu + iorbp
-
-       close(99)
-
-       call f_free(psifscf)
-
-    else if (iformat == WF_FORMAT_ETSF) then
-       call read_one_wave_etsf(0,filename,iorbp,0,orbs%nspinor,&
-            & at,rxyz_file,rxyz,lr,psi,eval_fake)
+    call io_read_descr(iunit, txtformat, lstat, error, &
+         iorb = iorbf, lr = lrf, rxyz = rxyz)
+    if (f_err_raise(.not. lstat, &
+         trim(error), err_name = 'BIGDFT_RUNTIME_ERROR')) return
+    if (f_err_raise(iorb > 0 .and. iorbf /= iorb, &
+         'Inconsistency in orbital index', err_name='BIGDFT_RUNTIME_ERROR')) return
+    if (associated(psi) .and. f_err_raise(size(psi) >= array_dim(lrf), &
+         'Allocated size is not large enough for psi', err_name = 'BIGDFT_RUNTIME_ERROR')) return
+    if (.not. associated(psi)) psi = f_malloc_ptr(array_dim(lrf), id = "psi")
+    if (txtformat) then
+       call read_array_txt(lrf, iunit, psi)
+    else
+       call read_array_bin(lrf, iunit, psi)
     end if
-    call f_free(rxyz_file)
-  END SUBROUTINE take_psi_from_file
+  end subroutine readWavefunction
 
   subroutine exportProjector(radical, filename_proj)
     use module_precisions
