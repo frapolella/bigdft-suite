@@ -263,7 +263,7 @@ input_keys.o: multipole_base.o atoms_data.o input.o fragment_base.o vdwcorrectio
 types.o: psp_projectors_base.o atoms_data.o input_keys.o diis_module.o \
 	ab7_mixing.o multipole_base.o dpbox.o constrained_magnetic_field.o module_asd.o
 interfaces.o: types.o fragments.o diis_module.o constrained_dft.o input_keys.o
-tools.o: types.o atoms_data.o internal_coordinates.o io.o fragments.o interfaces.o communications_init.o psp_projectors_base.o dpbox.o input_keys.o
+tools.o: types.o atoms_data.o internal_coordinates.o io.o fragments.o interfaces.o communications_init.o psp_projectors_base.o dpbox.o input_keys.o orbital_basis.o
 
 BigDFT_API.o: types.o interfaces.o atoms_data.o input_dicts.o psp_projectors.o communications_init.o bigdft_run.o
 vdwcorrection.o: atoms_data.o
