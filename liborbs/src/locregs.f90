@@ -1277,6 +1277,9 @@ contains
       lr%nboxf(2,1)=min(nbox(2,1),nboxf(2,1))-nbox(1,1)
       lr%nboxf(2,2)=min(nbox(2,2),nboxf(2,2))-nbox(1,2)
       lr%nboxf(2,3)=min(nbox(2,3),nboxf(2,3))-nbox(1,3)
+      if (lr%nboxf(2,1) < lr%nboxf(1,1)) lr%nboxf(:,1) = ndims(1) / 2
+      if (lr%nboxf(2,2) < lr%nboxf(1,2)) lr%nboxf(:,2) = ndims(2) / 2
+      if (lr%nboxf(2,3) < lr%nboxf(1,3)) lr%nboxf(:,3) = ndims(3) / 2
 
       lr%nboxi(1,1)=0
       lr%nboxi(1,2)=0
@@ -1620,7 +1623,7 @@ contains
       !character(len=1), intent(out) :: geocode
       type(domain), intent(out) :: dom
       integer, dimension(2,3), intent(out) :: nbox_lr
-      integer, dimension(2,3), intent(in), optional :: nbox
+      integer, dimension(2,3), intent(in) :: nbox
       !local variables
       logical :: xperiodic,yperiodic,zperiodic
       integer :: isx,iex,isy,iey,isz,iez
@@ -1631,22 +1634,14 @@ contains
       !initialize out of zone
       lr%outofzone (:) = 0
 
-      if (present(nbox)) then
-         ! Localization regions should have free boundary conditions by default
-         isx=nbox(1,1)
-         iex=nbox(2,1)
-         isy=nbox(1,2)
-         iey=nbox(2,2)
-         isz=nbox(1,3)
-         iez=nbox(2,3)
-      else !otherwise get box from previously initialized locreg
-         isx=lr%nboxc(1,1)
-         iex=lr%nboxc(2,1)
-         isy=lr%nboxc(1,2)
-         iey=lr%nboxc(2,2)
-         isz=lr%nboxc(1,3)
-         iez=lr%nboxc(2,3)
-      end if
+      ! Localization regions should have free boundary conditions by default
+      isx=nbox(1,1)
+      iex=nbox(2,1)
+      isy=nbox(1,2)
+      iey=nbox(2,2)
+      isz=nbox(1,3)
+      iez=nbox(2,3)
+
       ln1 = iex-isx
       ln2 = iey-isy
       ln3 = iez-isz
@@ -1822,22 +1817,18 @@ contains
       real(gp), dimension(3), intent(in) :: hgrids
       type(locreg_descriptors), intent(in) :: Glr
       type(locreg_descriptors), intent(inout) :: lr
-      integer, dimension(2,3), intent(in), optional :: nbox
-      logical, intent(in), optional :: correction
+      integer, dimension(2,3), intent(in) :: nbox
+      logical, intent(in) :: correction
       !local variables
       !character(len=1) :: geocode
-      logical :: correct
       integer, dimension(2,3) :: nbox_lr
       real(gp), dimension(3) :: hgridsh
       type(domain) :: dom
 
       call f_routine(id='lr_box')
 
-      correct=.false.
-      if (present(correction)) correct=correction
-
       !call correct_lr_extremes(lr,Glr,geocode,dom,correct,nbox_lr,nbox)
-      call correct_lr_extremes(lr,Glr,dom,correct,nbox_lr,nbox)
+      call correct_lr_extremes(lr,Glr,dom,correction,nbox_lr,nbox)
 
       hgridsh=0.5_gp*hgrids
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
@@ -2584,7 +2575,7 @@ contains
       integer, intent(inout), optional :: isize_c, isize_f
 
       integer :: n1p1, np
-      integer :: iseg, j0, j1, i0, i1, i2, i3, jj3, i
+      integer :: iseg, i0, i1, i2, i3, jj3, i
 
       if (present(isize_c)) isize_c = isize_c + lr%wfd%nvctr_c
       if (present(isize_f)) isize_f = isize_f + lr%wfd%nvctr_f
@@ -2593,7 +2584,7 @@ contains
 
       !$omp parallel do default(none) &
       !$omp shared(lr, glr, j3start, j3end, np, n1p1, i3start, weightloc_c, weightloc_f) &
-      !$omp private(iseg, j0, j1, i3, jj3, i2, i0, i1, i)
+      !$omp private(iseg, i3, jj3, i2, i0, i1, i)
       do iseg=1,lr%wfd%nseg_c + lr%wfd%nseg_f
          call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
 
@@ -2853,45 +2844,27 @@ contains
       call wfd_read_array_txt(lr%wfd, unit, arr)
     end subroutine read_array_compress_txt
 
-    subroutine dump_array_bin(lr, unit, arr, withKeys)
+    subroutine dump_array_bin(lr, unit, arr)
       use liborbs_precisions
       implicit none
       type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: unit
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
-      logical, intent(in), optional :: withKeys
 
-      logical :: full
-
-      full = .false.
-      if (present(withKeys)) full = withKeys
-      if (full) then
-         call dump_wfd_bin(lr%wfd, unit)
-      else
-         write(unit) lr%wfd%nvctr_c, lr%wfd%nvctr_f
-      end if
+      call dump_wfd_bin(lr%wfd, unit)
       call wfd_dump_array_bin(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
            arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
            lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))
     end subroutine dump_array_bin
 
-    subroutine dump_array_txt(lr, unit, arr, withKeys)
+    subroutine dump_array_txt(lr, unit, arr)
       use liborbs_precisions
       implicit none
       type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: unit
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
-      logical, intent(in), optional :: withKeys
 
-      logical :: full
-
-      full = .false.
-      if (present(withKeys)) full = withKeys
-      if (full) then
-         call dump_wfd_txt(lr%wfd, unit)
-      else
-         write(unit,*) lr%wfd%nvctr_c, lr%wfd%nvctr_f
-      end if
+      call dump_wfd_txt(lr%wfd, unit)
       call wfd_dump_array_txt(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
            arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
            lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))
@@ -3135,7 +3108,7 @@ contains
          call lr_reformat_scf(lr, lr_old, w_psifscf, psifscfold, shift)
          call f_free(psifscfold)
       else
-         psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
+         psifscf = f_malloc(lr%mesh_fine%ndim,id='psifscf')
          call lr_reformat_scf(lr, lr_old, psifscf, psifscfold, shift)
          call f_free(psifscfold)
       end if
@@ -3241,11 +3214,7 @@ contains
 
       reformat = .false.
       if (present(force)) reformat = force
-      reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) .or. &
-           any(lr%mesh_coarse%ndims /= lr_old%mesh_coarse%ndims) .or. &
-           lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c .or. &
-           lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f .or. &
-           reformat
+      if (.not. reformat) reformat = lr_do_reformat(lr_old, lr)
 
       if (.not. reformat) then
          call f_memcpy(src=psiold, dest=psi)

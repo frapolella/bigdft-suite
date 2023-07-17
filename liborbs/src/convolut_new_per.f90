@@ -780,7 +780,7 @@ END SUBROUTINE convolut_kinetic_hyb_T
     implicit none
     integer, parameter :: lowfil=-14,lupfil=14
     integer, intent(in) :: n1,n2,n3
-    integer, intent(in) :: mod_arr2(lowfil:n1+lupfil)
+    integer, intent(in) :: mod_arr2(lowfil:n2+lupfil)
     real(wp), dimension(lowfil:lupfil,3), intent(in) :: a
     real(wp),intent(in):: x(0:n1,0:n2,0:n3)
     real(wp),intent(inout)::y(0:n1,0:n2,0:n3)
@@ -846,11 +846,11 @@ END SUBROUTINE convolut_kinetic_hyb_T
     implicit none
     integer, parameter :: lowfil=-14,lupfil=14
     integer, intent(in) :: n1,n2,n3
-    integer, intent(in) :: mod_arr3(lowfil:n1+lupfil)
+    integer, intent(in) :: mod_arr3(lowfil:n3+lupfil)
     real(wp), dimension(lowfil:lupfil,3), intent(in) :: a
     integer ::ndat
-    real(wp),intent(in):: x((n1+1)*(n2+1),0:n1)
-    real(wp),intent(inout)::y((n1+1)*(n2+1),0:n1)
+    real(wp),intent(in):: x((n1+1)*(n2+1),0:n3)
+    real(wp),intent(inout)::y((n1+1)*(n2+1),0:n3)
     real(gp),intent(inout)::ekin
     real(wp) tt,tt1,tt2,tt3,tt4,tt5,tt6,tt7,tt8,tt9,tt10,tt11,tt12
     integer :: i,i3,l,j
@@ -1228,7 +1228,7 @@ END SUBROUTINE convolut_kinetic_hyb_c
     implicit none
     integer, parameter :: lowfil=-14,lupfil=14
     integer, intent(in) :: n1,n2,n3
-    integer, intent(in) :: mod_arr2(lowfil:n1+lupfil)
+    integer, intent(in) :: mod_arr2(lowfil:n2+lupfil)
     real(wp), dimension(lowfil:lupfil,3), intent(in) :: a
     real(wp),intent(in):: x(0:n1,0:n2,0:n3)
     real(wp),intent(inout)::y(0:n1,0:n2,0:n3)
@@ -1367,11 +1367,11 @@ END SUBROUTINE convolut_kinetic_hyb_c
     implicit none
     integer, parameter :: lowfil=-14,lupfil=14
     integer, intent(in) :: n1,n2,n3
-    integer, intent(in) :: mod_arr3(lowfil:n1+lupfil)
+    integer, intent(in) :: mod_arr3(lowfil:n3+lupfil)
     real(wp), dimension(lowfil:lupfil,3), intent(in) :: a
     integer ::ndat
-    real(wp),intent(in):: x((n1+1)*(n2+1),0:n1)
-    real(wp),intent(inout)::y((n1+1)*(n2+1),0:n1)
+    real(wp),intent(in):: x((n1+1)*(n2+1),0:n3)
+    real(wp),intent(inout)::y((n1+1)*(n2+1),0:n3)
     real(wp) tt,tt1,tt2,tt3,tt4,tt5,tt6,tt7,tt8,tt9,tt10,tt11,tt12
     integer :: i,i3,l,j
     ndat=(n1+1)*(n2+1)

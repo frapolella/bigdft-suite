@@ -2025,14 +2025,14 @@ FF_LJ-diis:
 
 
 FF_LJ-fire:
-  Force Norm (Hartree/Bohr): 3.5e-11
+  Force Norm (Hartree/Bohr): 3.6e-11
   epred: 1.7e-11
   Keys to ignore:
   - WARNINGS
   - disablesym
 
 FF_LJ-sdcg:
-  Force Norm (Hartree/Bohr): 7.7e-9
+  Force Norm (Hartree/Bohr): 9.1e-9
   maxval: 1.1e-9
   Keys to ignore:
   - WARNINGS

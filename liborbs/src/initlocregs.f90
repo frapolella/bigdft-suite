@@ -812,16 +812,6 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
 
   call f_routine(id=subname)
 
-  ! periodicity in the three directions
-!!$  perx=(glr%geocode /= 'F')
-!!$  pery=(glr%geocode == 'P')
-!!$  perz=(glr%geocode /= 'F')
-
-  peri=domain_periodic_dims(glr%mesh%dom)
-  perx=peri(1)
-  pery=peri(2)
-  perz=peri(3)
-
   !starting point of locreg (always inside locreg)
   nbox = Llr%nboxc
   ! starting and ending point of coarse grid in Global region
@@ -903,6 +893,14 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
   Llr%nboxf(2,1) = Life(1)
   Llr%nboxf(2,2) = Life(2)
   Llr%nboxf(2,3) = Life(3)
+  if (Llr%nboxf(2,1) < Llr%nboxf(1,1)) Llr%nboxf(:,1) = Llr%mesh_coarse%ndims(1) / 2
+  if (Llr%nboxf(2,2) < Llr%nboxf(1,2)) Llr%nboxf(:,2) = Llr%mesh_coarse%ndims(2) / 2
+  if (Llr%nboxf(2,3) < Llr%nboxf(1,3)) Llr%nboxf(:,3) = Llr%mesh_coarse%ndims(3) / 2
+
+  peri=domain_periodic_dims(glr%mesh%dom)
+  perx=peri(1)
+  pery=peri(2)
+  perz=peri(3)
 
   ! define the wavefunction descriptors inside the localisation region
   call extract_from_sphere(Llr%wfd, glr%mesh_coarse%ndims(1)-1, glr%mesh_coarse%ndims(2)-1, glr%mesh_coarse%ndims(3)-1, &

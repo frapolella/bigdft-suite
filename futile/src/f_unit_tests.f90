@@ -1,12 +1,14 @@
 module f_unittests
+  use dictionaries, only: dictionary
   implicit none
   private
 
   interface compare
-     module procedure compare_l, compare_i, compare_f, compare_d, compare_s
+     module procedure compare_l, compare_i, compare_il, compare_f, compare_d, compare_s
      module procedure compare_dict, compare_dict_d
      module procedure compare_ai, compare_af, compare_ad
      module procedure compare_ai2, compare_ad2
+     module procedure compare_ad3
   end interface compare
 
   interface run
@@ -17,6 +19,8 @@ module f_unittests
 
   integer :: ERR_SKIPPED_ID = 0
   integer :: ERR_EXPECTED_ID = 0
+
+  type(dictionary), pointer :: logs_ => null()
 
 contains
   function isError(errors, id, reason)
@@ -44,14 +48,15 @@ contains
     end do
   end function isError
   
-  subroutine output(test, errors)
+  subroutine output(test, logs, errors)
     use yaml_output
     use yaml_strings
     use dictionaries
     implicit none
     character(len = *), intent(in) :: test
-    type(dictionary), pointer :: errors
+    type(dictionary), pointer :: logs, errors
 
+    type(dictionary), pointer :: iter
     character(len = max_field_length) :: reason
 
     call yaml_sequence(advance = "no")
@@ -71,6 +76,19 @@ contains
        end if
        call yaml_mapping_close()
        call dict_free(errors)
+       if (associated(logs)) call dict_free(logs)
+    else if (associated(logs)) then
+       call yaml_mapping_open(test)
+       call yaml_map("status", "succeed")
+       call yaml_mapping_open("log")
+       iter => dict_iter(logs)
+       do while (associated(iter))
+          call yaml_map(dict_key(iter), iter, flow = .true.)
+          iter => dict_next(iter)
+       end do
+       call yaml_mapping_close()
+       call yaml_mapping_close()
+       call dict_free(logs)
     else
        call yaml_map(test, "succeed")
     end if
@@ -109,7 +127,8 @@ contains
        call dict_init(errors)
        call set(errors, "MPI issue")
     end if
-    call output(test, errors)
+    call output(test, logs_, errors)
+    nullify(logs_)
   end subroutine run_parallel
 
   subroutine run_serial(func)
@@ -136,8 +155,19 @@ contains
     call f_err_open_try()
     call func(test)
     call f_err_close_try(errors)
-    call output(test, errors)
+    call output(test, logs_, errors)
+    nullify(logs_)
   end subroutine run_serial
+
+  subroutine log(label, logs)
+    use dictionaries
+    implicit none
+    character(len = *), intent(in) :: label
+    type(dictionary), pointer :: logs
+
+    if (.not. associated(logs_)) logs_ => dict_new()
+    call set(logs_ // label, logs)
+  end subroutine log
 
   subroutine skip(reason)
     use dictionaries
@@ -193,6 +223,18 @@ contains
     include 'compare-scalar-inc.f90'
   end subroutine compare_i
 
+  subroutine compare_il(val, expected, label)
+    use dictionaries
+    use f_precisions, only: f_long
+    use yaml_strings
+    implicit none
+    integer(f_long), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    logical :: ok
+    ok = val == expected
+    include 'compare-scalar-inc.f90'
+  end subroutine compare_il
+
   subroutine compare_f(val, expected, label, tol)
     use dictionaries
     use f_precisions, only: f_simple
@@ -219,8 +261,15 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_double), intent(in), optional :: tol
     logical :: ok
+    type(dictionary), pointer :: diff
     if (present(tol)) then
        ok = abs(val - expected) < tol
+       if (ok .and. present(label)) then
+          diff => dict_new()
+          call set(diff // "diff", abs(val - expected), fmt = "(1G10.4)")
+          call set(diff // "tol", tol, fmt = "(1G14.2)")
+          call log(label, diff)
+       end if
     else
        ok = val == expected
     end if
@@ -306,9 +355,16 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_double), intent(in), optional :: tol
     logical :: ok
+    type(dictionary), pointer :: diff
     include 'compare-array-inc-size.f90'
     if (present(tol)) then
        ok = all(abs(val - expected) < tol)
+       if (ok .and. present(label)) then
+          diff => dict_new()
+          call set(diff // "diff", maxval(abs(val - expected)), fmt = "(1G10.4)")
+          call set(diff // "tol", tol, fmt = "(1G14.2)")
+          call log(label, diff)
+       end if
     else
        ok = all(val == expected)
     end if
@@ -324,9 +380,16 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_double), intent(in), optional :: tol
     logical :: ok
+    type(dictionary), pointer :: diff
     include 'compare-array-inc-size.f90'
     if (present(tol)) then
        ok = all(abs(val - expected) < tol)
+       if (ok .and. present(label)) then
+          diff => dict_new()
+          call set(diff // "diff", maxval(abs(val - expected)), fmt = "(1G10.4)")
+          call set(diff // "tol", tol, fmt = "(1G14.2)")
+          call log(label, diff)
+       end if
     else
        ok = all(val == expected)
     end if
@@ -345,4 +408,29 @@ contains
     ok = all(val == expected)
     include 'compare-array-inc.f90'
   end subroutine compare_ai2
+
+  subroutine compare_ad3(val, expected, label, tol)
+    use dictionaries
+    use f_precisions, only: f_double
+    use yaml_strings
+    implicit none
+    real(f_double), dimension(:,:,:), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    real(f_double), intent(in), optional :: tol
+    logical :: ok
+    type(dictionary), pointer :: diff
+    include 'compare-array-inc-size.f90'
+    if (present(tol)) then
+       ok = all(abs(val - expected) < tol)
+       if (ok .and. present(label)) then
+          diff => dict_new()
+          call set(diff // "diff", maxval(abs(val - expected)), fmt = "(1G10.4)")
+          call set(diff // "tol", tol, fmt = "(1G14.2)")
+          call log(label, diff)
+       end if
+    else
+       ok = all(val == expected)
+    end if
+    include 'compare-array-inc.f90'
+  end subroutine compare_ad3
 end module f_unittests

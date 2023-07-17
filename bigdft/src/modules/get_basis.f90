@@ -1512,12 +1512,7 @@ module get_basis
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
           with_confpot = (confdatarr(iorb)%prefac/=0.d0)
-          call init_local_work_arrays(lzd%llr(ilr)%mesh_coarse%ndims(1)-1, &
-               lzd%llr(ilr)%mesh_coarse%ndims(2)-1, &
-               lzd%llr(ilr)%mesh_coarse%ndims(3)-1, &
-               lzd%llr(ilr)%nboxf(1,1), lzd%llr(ilr)%nboxf(2,1), &
-               lzd%llr(ilr)%nboxf(1,2), lzd%llr(ilr)%nboxf(2,2), &
-               lzd%llr(ilr)%nboxf(1,3), lzd%llr(ilr)%nboxf(2,3), &
+          call init_local_work_arrays(lzd%llr(ilr), &
                with_confpot, precond_convol_workarrays(iorb))
           kx=orbs%kpts(1,orbs%iokpt(iorb))
           ky=orbs%kpts(2,orbs%iokpt(iorb))
