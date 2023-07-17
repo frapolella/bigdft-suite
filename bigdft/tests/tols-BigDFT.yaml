@@ -2572,8 +2572,8 @@ extendedfrags_read:
  eF: 4.7e-6
  D Tr(K): 1.e-4
  Tr(K): 9.e-6
- Tr(<phi|H|phi>): 2.e-08
- Tr(S^-1<phi|SH|phi>): 2.e-08
+ Tr(<phi|H|phi>): 2.3e-08
+ Tr(S^-1<phi|SH|phi>): 2.3e-08
  D eF: 1.1e-9
  guess for new ef: 1.5e-9
  EBS: 2.2e-6

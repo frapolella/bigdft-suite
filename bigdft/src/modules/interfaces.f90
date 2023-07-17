@@ -863,30 +863,6 @@ module module_interfaces
        end interface
 
         interface
-          subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
-               iformat,imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,&
-               read_kernel,read_coeffs,max_nbasis_env,frag_env_mapping,orblist)
-          use module_precisions, only: gp,dp,wp
-          use module_types
-          use module_fragments
-          implicit none
-          integer, intent(in) :: iproc, nproc
-          integer, intent(in) :: iformat, imatformat
-          type(atoms_data), intent(in) :: at
-          type(DFT_wavefunction), intent(inout) :: tmb
-          real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-          !real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-          character(len=*), intent(in) :: dir_output, filename
-          type(fragmentInputParameters), intent(in) :: input_frag
-          type(system_fragment), dimension(:), pointer :: ref_frags
-          logical, intent(in) :: frag_calc, read_kernel, read_coeffs
-          integer, intent(in) :: max_nbasis_env
-          integer, dimension(input_frag%nfrag,max_nbasis_env,3), intent(inout) :: frag_env_mapping
-          integer, dimension(tmb%orbs%norb), intent(in), optional :: orblist
-          END SUBROUTINE readmywaves_linear_new
-        end interface
-
-        interface
           subroutine allocate_auxiliary_basis_function(npsidim, subname, lphi, lhphi)
           use module_precisions, only: gp,dp,wp
           implicit none

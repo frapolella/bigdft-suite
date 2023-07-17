@@ -1222,6 +1222,7 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   use module_fragments
   use locregs, only: locreg_null
   use io
+  use dictionaries
   use public_enums
   use module_bigdft_arrays
   use module_bigdft_mpi
@@ -1246,14 +1247,13 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   real(gp), dimension(3) :: hgrids_old
   real(kind=8) :: eval, confPotprefac
   real(gp), dimension(orbs%norb):: locrad
+  integer, dimension(orbs%norbp):: myorbs
   real(gp), dimension(3) :: locregCenter
-  real(kind=8), dimension(:), allocatable :: lrad
-  real(gp), dimension(:,:), allocatable :: cxyz
   character(len=256) :: full_filename
   type(orbitals_data) :: fake_orbs
+  type(io_descriptor) :: fragwaves
+  logical :: ok
 
-
-  unitwf=99
   ! to be fixed
   if (present(orblist)) then
      stop 'orblist no longer functional in initialize_linear_from_file due to addition of fragment calculation'
@@ -1264,80 +1264,73 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   ! This can be done from the input.lin since the number of basis functions should be fixed.
   ! Fragment structure must also be fully initialized, even if this is not a fragment calculation
 
-  call f_zero(locrad)
-  call f_zero(orbs%onwhichatom(1),orbs%norb)
+  ! Allocate the array of localisation regions
+  Lzd%nlr = orbs%norb
+  allocate(lzd%Llr(lzd%nlr))
+  do ilr=1,lzd%nlr
+     lzd%Llr(ilr)=locreg_null()
+  end do
 
   if (iformat == WF_FORMAT_ETSF) then
      stop 'Linear scaling with ETSF writing not implemented yet'
   else if (iformat == WF_FORMAT_BINARY .or. iformat == WF_FORMAT_PLAIN) then
+     unitwf=99
      ! loop over fragments in current system (will still be treated as one fragment in calculation, just separate for restart)
      isforb=0
      isfat=0
      do ifrag=1,input_frag%nfrag
         ! find reference fragment this corresponds to
         ifrag_ref=input_frag%frag_index(ifrag)
-        ! loop over orbitals of this fragment
 
+        ! if this is a fragment calculation frag%dirname will contain fragment directory, otherwise it will be empty
+        ! bit of a hack to use orbs here not forbs, but different structures so this is necessary - to clean somehow
+        full_filename = trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
+        call f_file_exists(file = trim(full_filename) // ".yaml", exists = ok)
+        if (ok) then
+           fragwaves = io_read_description(trim(full_filename) // ".yaml", bigdft_mpi)
+        else
+           do iorb = 1, orbs%norbp
+              myorbs(iorb) = orbs%isorb + iorb
+           end do
+           fragwaves = io_descr_from_old_files(trim(full_filename), &
+                astruct%nat, orbs, myorbs, lzd%glr%mesh_coarse%dom)
+        end if
+
+        ! loop over orbitals of this fragment
         if (input_frag%nfrag>1) then
-               call nullify_orbitals_data(fake_orbs)
-               call min_orbs_to_orbs_point(ref_frags(ifrag_ref)%fbasis%forbs,fake_orbs)
-               !fake_orbs%iokpt => orbs%iokpt
-               fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt') !=> lorbs%iokpt
-               fake_orbs%iokpt = 1
-               fake_orbs%isorb = 0
-               fake_orbs%norbp = fake_orbs%norb
+           call nullify_orbitals_data(fake_orbs)
+           call min_orbs_to_orbs_point(ref_frags(ifrag_ref)%fbasis%forbs,fake_orbs)
+           !fake_orbs%iokpt => orbs%iokpt
+           fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt') !=> lorbs%iokpt
+           fake_orbs%iokpt = 1
+           fake_orbs%isorb = 0
+           fake_orbs%norbp = fake_orbs%norb
+        else
+           fake_orbs = orbs
         end if
 
         loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-           loop_iorb: do iorbp=1,orbs%norbp
-              iiorb=iorbp+orbs%isorb
+           loop_iorb: do iorb = 1, fake_orbs%norb
               ! need to calculate here the correct iiorb which takes into account the different ordering due to spin+fragments
               forb = iforb+isforb
               if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
-                  forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                 forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
               end if
               ! check if this ref frag orbital corresponds to the orbital we want
-              if (iiorb/=forb) cycle
-              do ispinor=1,orbs%nspinor
+              if (iorb/=forb) cycle
 
-                 ! if this is a fragment calculation frag%dirname will contain fragment directory, otherwise it will be empty
-                 ! bit of a hack to use orbs here not forbs, but different structures so this is necessary - to clean somehow
-                 full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
-
-                 if (input_frag%nfrag==1) then
-
-                     call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),full_filename, &
-                          & orbs,iorbp,ispinor,iorb_out)
-                          !& ref_frags(ifrag_ref)%fbasis%forbs,iforb,ispinor,iorb_out)
-                 else
-                     call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),full_filename, &
-                          & fake_orbs,iforb,ispinor,iorb_out)
-                          !& ref_frags(ifrag_ref)%fbasis%forbs,iforb,ispinor,iorb_out)
-                 end if
-
-                 call io_read_descr(unitwf,(iformat == WF_FORMAT_PLAIN), lstat, error, &
-                      onwhichatom = orbs%onwhichatom(iiorb), iorb = iorb_old, locrad = locrad(iiorb))
-
-                 orbs%onwhichatom(iiorb) = orbs%onwhichatom(iiorb) + isfat
-                 if (.not. lstat) then
-                    call yaml_warning(trim(error))
-                    stop
-                 end if
-                 if (iorb_old /= iorb_out) then
-                    call yaml_warning('Initialize_linear_from_file')
-                    stop
-                 end if
-                 call f_close(unitwf)
-
-              end do
+              orbs%onwhichatom(iorb) = io_descr_onwhichatom(fragwaves, iforb) + isfat
+              locrad(iorb) = io_descr_locrad(fragwaves, iforb)
            end do loop_iorb
         end do loop_iforb
         isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
         isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
 
         if (input_frag%nfrag>1) then
-               call deallocate_orbs(fake_orbs)
+           call deallocate_orbs(fake_orbs)
         end if
+        
+        call io_deallocate_descriptor(fragwaves)
 
      end do
   else
@@ -1345,42 +1338,18 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
      stop
   end if
 
-  Lzd%nlr = orbs%norb
-
-  ! Communication of the quantities
-  if (nproc > 1)  call fmpi_allreduce(orbs%onwhichatom(1),orbs%norb,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-  if (nproc > 1)  call fmpi_allreduce(locrad,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-
-  cxyz = f_malloc((/ 3, Lzd%nlr /),id='cxyz')
-  lrad = f_malloc(Lzd%nlr,id='lrad')
-
   ! Put the llr in posinp order
   ilr=0
   do iat=1,astruct%nat
      do iorb=1,orbs%norb
         if(iat == orbs%onwhichatom(iorb)) then
            ilr = ilr + 1
-           cxyz(1,ilr) = rxyz(1,iat)
-           cxyz(2,ilr) = rxyz(2,iat)
-           cxyz(3,ilr) = rxyz(3,iat)
-           lrad(ilr) = locrad(iorb)
+           lzd%llr(ilr)%locregCenter = rxyz(:, iat)
+           lzd%llr(ilr)%locrad = locrad(iorb)
            orbs%inwhichlocreg(iorb) = ilr
         end if
      end do
   end do
-
-  ! Allocate the array of localisation regions
-  allocate(lzd%Llr(lzd%nlr))
-  do ilr=1,lzd%nlr
-     lzd%Llr(ilr)=locreg_null()
-  end do
-  do ilr=1,lzd%nlr
-      lzd%llr(ilr)%locrad=lrad(ilr)
-      lzd%llr(ilr)%locregCenter=cxyz(:,ilr)
-  end do
-
-  call f_free(cxyz)
-  call f_free(lrad)
 
 END SUBROUTINE initialize_linear_from_file
 

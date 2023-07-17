@@ -2193,7 +2193,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use module_types
   use get_kernel, only: reconstruct_kernel, reorthonormalize_coeff
   use module_interfaces, only: inputguessConfinement, &
-       & read_gaussian_information, readmywaves_linear_new, &
+       & read_gaussian_information, &
        & restart_from_gaussians, sumrho, write_orbital_density
   use module_bigdft_scf_cycle
   use get_kernel, only: get_coeff
@@ -2220,7 +2220,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use f_enums
   use coeffs, only: calculate_density_kernel
   use numerics, only: onehalf,pi
-  use io, only: read_coeff_minbasis, read_matrix_local
+  use io, only: read_coeff_minbasis, read_matrix_local, readmywaves_linear_new
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_bigdft_profiling

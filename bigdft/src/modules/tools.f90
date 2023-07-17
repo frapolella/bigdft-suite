@@ -867,9 +867,7 @@ contains
     use module_bigdft_arrays
     use locregs
     use module_interfaces
-    use public_enums
-    use module_input_keys
-    use f_utils
+    use io
     implicit none
     character(len = *), intent(in) :: radical, filename_wfn
     integer, intent(in), optional :: iband, ikpt, ispin, ispinor
@@ -878,8 +876,8 @@ contains
     type(run_objects) :: runObj
     type(locreg_descriptors) :: llr
     real(wp), dimension(:), pointer :: psi
-    integer :: iunit, iformat
-    real(gp), dimension(:,:), allocatable :: rxyz
+    real(gp), dimension(:,:), pointer :: rxyz
+    type(io_descriptor) :: descr
 
     nullify(run)
     call bigdft_set_run_properties(run, run_id = radical, &
@@ -888,61 +886,24 @@ contains
     call run_objects_init(runObj, run)
     call dict_free(run)
 
-    rxyz = f_malloc((/ 3, runObj%atoms%astruct%nat /), id = "rxyz")
-    nullify(psi)
-    iformat = wave_format_from_filename(0, filename_wfn)
-    if (iformat == WF_FORMAT_PLAIN .or. iformat == WF_FORMAT_BINARY) then
-       iunit = 99
-       call f_open_file(iunit, file = filename_wfn, binary=(iformat == WF_FORMAT_BINARY))
-       call readWavefunction(iunit, (iformat == WF_FORMAT_PLAIN), 0, llr, psi, rxyz)
-       close(iunit)
-    else if (iformat == WF_FORMAT_ETSF) then
-       call f_err_throw("Not implemented for ETSF file format")
+    if (index(filename_wfn, ".yaml", back = .true.) == (len(filename_wfn) - 4)) then
+       descr = io_read_description(filename_wfn)
+    else
+       descr = io_descr_from_old_file(filename_wfn, runObj%atoms%astruct%nat)
     end if
+    psi => io_descr_phi(descr, llr, ikpt, iband, ispin, ispinor)
+    rxyz => io_descr_rxyz(descr)
+    call io_deallocate_descriptor(descr)
 
     call ensure_locreg_bounds(llr)
     call plot_wf(.false., filename_wfn, 1, runObj%atoms, 1.0_wp, llr, &
          & llr%mesh_coarse%hgrids, rxyz, psi)
-    call f_free(rxyz)
+    call f_free_ptr(rxyz)
 
     call f_free_ptr(psi)
     call deallocate_locreg_descriptors(llr)
     call free_run_objects(runObj)
   end subroutine exportWavefunction
-
-  subroutine readWavefunction(iunit, txtformat, iorb, lrf, psi, rxyz)
-    use module_precisions
-    use io
-    use module_bigdft_errors
-    use module_bigdft_arrays
-    use locregs
-    implicit none
-    integer, intent(in) :: iunit
-    logical, intent(in) :: txtformat
-    integer, intent(in) :: iorb
-    type(locreg_descriptors), intent(out) :: lrf
-    real(wp), dimension(:), pointer :: psi
-    real(gp), dimension(:,:), intent(out) :: rxyz
-    
-    integer :: iorbf
-    logical :: lstat
-    character(len =256) :: error
-
-    call io_read_descr(iunit, txtformat, lstat, error, &
-         iorb = iorbf, lr = lrf, rxyz = rxyz)
-    if (f_err_raise(.not. lstat, &
-         trim(error), err_name = 'BIGDFT_RUNTIME_ERROR')) return
-    if (f_err_raise(iorb > 0 .and. iorbf /= iorb, &
-         'Inconsistency in orbital index', err_name='BIGDFT_RUNTIME_ERROR')) return
-    if (associated(psi) .and. f_err_raise(size(psi) >= array_dim(lrf), &
-         'Allocated size is not large enough for psi', err_name = 'BIGDFT_RUNTIME_ERROR')) return
-    if (.not. associated(psi)) psi = f_malloc_ptr(array_dim(lrf), id = "psi")
-    if (txtformat) then
-       call read_array_txt(lrf, iunit, psi)
-    else
-       call read_array_bin(lrf, iunit, psi)
-    end if
-  end subroutine readWavefunction
 
   subroutine exportProjector(radical, filename_proj)
     use module_precisions
@@ -967,12 +928,16 @@ contains
 
     type(dictionary), pointer :: run
     type(run_objects) :: runObj
-    integer :: input_wf_format, iat, icplx, ikpt, iproj
+    integer :: input_wf_format, iat, icplx, ikpt, iproj, i
     type(system_fragment), dimension(:), pointer :: ref_frags
     type(DFT_PSP_projectors) :: nlpsp
     type(f_enumerator) :: inputpsi
     character(len = 256) :: fileout
     type(orbital_basis) :: ob
+    type(io_descriptor) :: descr
+    real(wp), dimension(:), pointer :: phi
+    real(gp), dimension(:,:), pointer :: rxyz
+    type(locreg_descriptors) :: plr
 
     nullify(run)
     call bigdft_set_run_properties(run, run_id = radical, &
@@ -997,16 +962,20 @@ contains
          & runObj%inputs%projection,.false.,nlpsp,.true.)
     nlpsp%on_the_fly = .true.
     call orbital_basis_release(ob)
-    ikpt = 1
-    iat = 1
-    iproj = 1
+
+    descr = io_descr_from_old_file(filename_proj, runObj%atoms%astruct%nat)
     icplx = 1
-    call take_proj_from_file(filename_proj, &
-         & nlpsp, runObj%atoms, runObj%atoms%astruct%rxyz, &
-         & ikpt,iat,iproj,icplx)
-    call filename_of_proj(.false.,"proj2",ikpt,iat,iproj,icplx,fileout)
-    call plot_wf(.false.,trim(fileout),1,runObj%atoms,1.0_wp,nlpsp%projs(iat)%region%plr, &
-         & runObj%rst%KSwfn%Lzd%hgrids,runObj%atoms%astruct%rxyz,nlpsp%shared_proj(1:))
+    i = index(filename_proj, "-", back = .true.)+1
+    if (i > 1 .and. filename_proj(i:i) == "R") icplx = 1
+    if (i > 1 .and. filename_proj(i:i) == "I") icplx = 2
+    phi => io_descr_phi(descr, 1, plr, icplx)
+    rxyz => io_descr_rxyz(descr)
+    call plot_wf(.false.,trim(fileout),1,runObj%atoms,1.0_wp,plr, &
+         & plr%mesh_coarse%hgrids,rxyz,phi)
+    call f_free_ptr(rxyz)
+    call f_free_ptr(phi)
+    call deallocate_locreg_descriptors(plr)
+    call io_deallocate_descriptor(descr)
 
     ! De-allocations
     call deallocate_Lzd_except_Glr(runObj%rst%KSwfn%Lzd)
@@ -1015,64 +984,6 @@ contains
 
     call free_run_objects(runObj)
   end subroutine exportProjector
-
-  !> Extract the compressed projector from the given file
-  subroutine take_proj_from_file(filename, nl, at, rxyz, &
-       & ikpt, iat, iproj, icplx)
-    use module_types
-    use module_precisions
-    use module_bigdft_arrays
-    use public_enums, only: WF_FORMAT_PLAIN, WF_FORMAT_BINARY, WF_FORMAT_ETSF
-    use module_input_keys, only: wave_format_from_filename
-    use at_domain, only: domain_periodic_dims
-    use io
-    implicit none
-    integer, intent(inout) :: ikpt, iat, iproj, icplx
-    character(len=*), intent(in) :: filename
-    type(DFT_PSP_projectors), intent(inout) :: nl
-    type(atoms_data), intent(in) :: at
-    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-
-    integer :: iformat, i
-    real(wp) :: eproj
-    real(wp), dimension(:,:,:), allocatable :: psifscf
-    real(gp), dimension(:,:), allocatable :: rxyz_file
-
-    rxyz_file = f_malloc((/ at%astruct%nat, 3 /),id='rxyz_file')
-
-    iformat = wave_format_from_filename(0, filename)
-    if (iformat == WF_FORMAT_PLAIN .or. iformat == WF_FORMAT_BINARY) then
-       i = index(filename, "-k", back = .true.)+2
-       if (i > 2) read(filename(i:i+2),*) ikpt
-       i = index(filename, "-a", back = .true.)+2
-       if (i > 2) read(filename(i:i+3),*) iat
-       i = index(filename, "-", back = .true.)+1
-       if (i > 1 .and. filename(i:i) == "R") icplx = 1
-       if (i > 1 .and. filename(i:i) == "I") icplx = 2
-       i = index(filename, ".", back = .true.)+1
-       if (i > 2) read(filename(i:i+2),*) iproj
-
-       psifscf = f_malloc(nl%projs(iat)%region%plr%mesh_fine%ndims,id='psifscf')
-
-       if (iformat == WF_FORMAT_BINARY) then
-          open(unit=99,file=trim(filename),status='unknown',form="unformatted")
-       else
-          open(unit=99,file=trim(filename),status='unknown')
-       end if
-
-       call readonewave(99, (iformat == WF_FORMAT_PLAIN),iproj,0,&
-            nl%projs(iat)%region%plr,at,rxyz_file,rxyz,nl%shared_proj,eproj,psifscf)
-
-       close(99)
-
-       call f_free(psifscf)
-
-    else if (iformat == WF_FORMAT_ETSF) then
-       stop "No ETSF proj implementation"
-    end if
-
-    call f_free(rxyz_file)
-  end subroutine take_proj_from_file
 
   subroutine atomicWavefunctions(radical, ng)
     use module_precisions
