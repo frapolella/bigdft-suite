@@ -222,7 +222,7 @@ void FC_FUNC_(yaml_parser_c_get_error,
   *id = YAML_PARSER_C_ERROR;
 }
 
-void FC_FUNC_(yaml_parser_c_next, YAML_PARSER_C_NEXT)(void **pt, int *type, char *val, int *len)
+void FC_FUNC_(yaml_parser_c_next, YAML_PARSER_C_NEXT)(void **pt, int *type, char *val, int *len, char *anchor, int *alen)
 {
   FLib_Yaml_Parser *obj = (FLib_Yaml_Parser*)(*pt);
 
@@ -261,8 +261,29 @@ void FC_FUNC_(yaml_parser_c_next, YAML_PARSER_C_NEXT)(void **pt, int *type, char
               for (; i < *len; i++)
                 val[i] = ' ';
             }
+          for (i = 0; obj->event.data.scalar.anchor &&
+                   obj->event.data.scalar.anchor[i] && i < *alen; i++)
+            anchor[i] = obj->event.data.scalar.anchor[i];
+          for (; i < *alen; i++)
+            anchor[i] = ' ';
         }
-      if (obj->event.type == YAML_ALIAS_EVENT)
+      else if (obj->event.type == YAML_SEQUENCE_START_EVENT)
+        {
+          for (i = 0; obj->event.data.sequence_start.anchor &&
+                   obj->event.data.sequence_start.anchor[i] && i < *alen; i++)
+            anchor[i] = obj->event.data.sequence_start.anchor[i];
+          for (; i < *alen; i++)
+            anchor[i] = ' ';
+        }
+      else if (obj->event.type == YAML_MAPPING_START_EVENT)
+        {
+          for (i = 0; obj->event.data.mapping_start.anchor &&
+                   obj->event.data.mapping_start.anchor[i] && i < *alen; i++)
+            anchor[i] = obj->event.data.mapping_start.anchor[i];
+          for (; i < *alen; i++)
+            anchor[i] = ' ';
+        }
+      else if (obj->event.type == YAML_ALIAS_EVENT)
         {
           for (i = 0; obj->event.data.alias.anchor[i] && i < *len; i++)
             val[i] = obj->event.data.alias.anchor[i];

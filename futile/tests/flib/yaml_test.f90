@@ -236,17 +236,18 @@ subroutine yaml_parse_file_and_string()
   use yaml_output
   use f_precisions, only: cr=>f_cr
   implicit none
-  type(dictionary), pointer :: dict_parse
+  type(dictionary), pointer :: dict_parse, tags
   character(len=*), parameter ::stream=&
        "---"//cr//&
-       "Key1: field1"//cr//&
-       "Key2: "//cr//&
+       "Key1: &INITIAL field1"//cr//&
+       "Key2: &SECOND"//cr//&
        " Subkey2-1: ciao"//cr//&
        " Subkey2-2: [0, hello, 2]"//cr//&
-       "Key3:"//cr//&
+       "Key3: &REFKEY"//cr//&
        " - One"//cr//&
        " - Two"//cr//&
        " - Three"//cr//&
+       "Key4: *REFKEY"//cr//&
        "---"//cr//&
        "#example of the input variables"//cr//&
        "inputvars: #name of the variable as declared in the code"//cr//&
@@ -272,10 +273,17 @@ subroutine yaml_parse_file_and_string()
 !  call yaml_dict_dump_all(dict_parse)
 !  call dict_free(dict_parse)
 
-  call yaml_parse_from_string(dict_parse,stream)
+  call dict_init(tags)
+  call set(tags // "REFKEY", "")
+  call set(tags // "INITIAL", "")
+  call set(tags // "NONE", "")
+
+  call yaml_parse_from_string(dict_parse,stream,tags)
   call yaml_dict_dump_all(dict_parse)
   call dict_free(dict_parse)
 
+  call yaml_map("tags", tags)
+  call dict_free(tags)
   
 end subroutine yaml_parse_file_and_string
 

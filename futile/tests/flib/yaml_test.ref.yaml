@@ -1115,6 +1115,7 @@
    Subkey2-1                           : ciao
    Subkey2-2: [0, hello, 2]
  Key3: [One, Two, Three]
+ Key4: [One, Two, Three]
 ---
  inputvars:
    COMMENT:
@@ -1129,6 +1130,10 @@
    default                             : value of the default, written as a string
    profile1                            : value1
    profile2                            : value2
+ tags:
+   REFKEY: [One, Two, Three]
+   INITIAL                             : field1
+   NONE                                : null
 ---
  Atomic structure:
    Cell: [ 20.34575271606445,  20.34575271606445,  20.34575271606445]
