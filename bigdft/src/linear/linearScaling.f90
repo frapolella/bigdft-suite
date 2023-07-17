@@ -39,7 +39,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                           uncompress_matrix_distributed2
   use communications, only: transpose_localized
   use sparsematrix_init, only: matrixindex_in_compressed
-  use io, only: writemywaves_linear, writemywaves_linear_fragments, write_linear_matrices, &
+  use io, only: writemywaves, writemywaves_linear_fragments, write_linear_matrices, &
                 plot_locreg_grids, write_energies, writeonewave
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
@@ -1365,8 +1365,8 @@ end if
         nelec=nelec+at%nelpsp(ityp)
      enddo
      if (write_full_system) then
-        call writemywaves_linear(iproc,trim(input%dir_output) // 'minBasis',mod(input%lin%plotBasisFunctions,10),&
-             max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,nelec,at,rxyz,tmb%psi,tmb%linmat%smat(3)%nfvctr,tmb%coeff)
+        call writemywaves(iproc,trim(input%dir_output) // 'minBasis',mod(input%lin%plotBasisFunctions,10),&
+             tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi,nelec,tmb%linmat%smat(3)%nfvctr,tmb%coeff)
 
         if (iproc==0) then
             ! Write also the global grid... maybe a misuse of writeonewave_linear

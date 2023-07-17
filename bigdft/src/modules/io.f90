@@ -7,7 +7,7 @@ module io
   !> Public routines
   public :: read_linear_matrix_dense
   public :: writeonewave
-  public :: writemywaves_linear
+  public :: writemywaves
   public :: writemywaves_linear_fragments
   public :: read_coeff_minbasis
   public :: io_read_descr
@@ -27,8 +27,6 @@ module io
   public :: write_energies, write_band_structure_energies, energies_consistency
   public :: io_files_exists
   public :: get_sparse_matrix_format
-
-  public :: writemywaves
 
   public :: readonewave
   public :: readmywaves
@@ -85,22 +83,24 @@ module io
     end function io_files_exists
 
     !> Write all my wavefunctions in files by calling writeonewave
-    subroutine writemywaves_linear(iproc,filename,iformat,npsidim,Lzd,orbs,nelec,at,rxyz,psi,nfvctr,coeff)
+    subroutine writemywaves(iproc,filename,iformat,Lzd,orbs,at,rxyz,psi, &
+         nelec,nfvctr,coeff, paw, iorb_shift)
       use module_types
       use module_precisions
       use module_bigdft_output
       use module_bigdft_errors
       use locregs
       implicit none
-      integer, intent(in) :: iproc,iformat,npsidim,nelec,nfvctr
-      !integer, intent(in) :: norb   !< number of orbitals, not basis functions
+      integer, intent(in) :: iproc,iformat
       type(atoms_data), intent(in) :: at
       type(orbitals_data), intent(in) :: orbs         !< orbs describing the basis functions
       type(local_zone_descriptors), intent(in) :: Lzd
       real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-      real(wp), dimension(npsidim), intent(in) :: psi  ! Should be the real linear dimension and not the global
-      real(wp), dimension(nfvctr,orbs%norbu,orbs%nspin), intent(in) :: coeff
+      real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi  ! Should be the real linear dimension and not the global
       character(len=*), intent(in) :: filename
+      integer, intent(in), optional :: nelec,nfvctr,iorb_shift
+      real(wp), dimension(:,:,:), intent(in), optional :: coeff
+      type(paw_objects), intent(in), optional :: paw
       !Local variables
       logical :: binary, is_etsf
       integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,ilr,shift,ii,iat,unitwf
@@ -117,54 +117,61 @@ module io
 
       !if (binary) then
       if (is_etsf) then
-         call f_err_throw('Linear scaling with ETSF writing not implemented yet')
-    !     call write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
+         if (present(nelec) .and. present(nfvctr) .and. present(coeff)) then
+            call f_err_throw('Linear scaling with ETSF writing not implemented yet')
+         else if (present(paw)) then
+            call f_err_throw('PAW with ETSF writing not implemented yet')
+         else
+            call write_waves_etsf(iproc,filename,orbs,at,rxyz,Lzd%glr,psi)
+         end if
       else
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
 
-         ! Write the TMBs in the Plain BigDFT files.
-         ! Use same ordering as posinp and llr generation
          ii = 0
-         do iat = 1, at%astruct%nat
-            do iorb=1,orbs%norbp
-               if(iat == orbs%onwhichatom(iorb+orbs%isorb)) then
-                  shift = 1
-                  do jorb = 1, iorb-1
-                     jlr = orbs%inwhichlocreg(jorb+orbs%isorb)
-                     shift = shift + array_dim(Lzd%Llr(jlr))
-                  end do
-                  ii = ii + 1
-                  ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-                  do ispinor=1,orbs%nspinor
-                     call open_filename_of_iorb(unitwf,binary,filename, &
-                        & orbs,iorb,ispinor,iorb_out)
-                     call writeonewave(unitwf,.not. binary,iorb_out,&
-                          Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
-                        & at%astruct%nat,rxyz,&
-                        & psi(shift),orbs%eval(iorb+orbs%isorb),&
-                        & orbs%onwhichatom(iorb+orbs%isorb))
-                     call f_close(unitwf)
-                  end do
-               end if
-            enddo
+         shift = 1
+         do iorb=1,orbs%norbp
+            ii = ii + 1
+            ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
+            do ispinor=1,orbs%nspinor
+               call open_filename_of_iorb(unitwf,binary,filename, &
+                    & orbs,iorb,ispinor,iorb_out,iorb_shift)
+               call writeonewave(unitwf,.not. binary,iorb_out,&
+                    Lzd%Llr(ilr), 4, 0.0d0, &  !put here the real potentialPrefac and Order
+                    & at%astruct%nat,rxyz,&
+                    & psi(shift),orbs%eval(iorb+orbs%isorb),&
+                    & orbs%onwhichatom(iorb+orbs%isorb))
+               call f_close(unitwf)
+               shift = shift + array_dim(Lzd%Llr(ilr))
+            end do
          end do
+         
+         if(iproc == 0) then
+            if (present(nelec) .and. present(nfvctr) .and. present(coeff)) then
+               ! Now write the coefficients to file
+               ! Must be careful, the orbs%norb is the number of basis functions
+               ! while the norb is the number of orbitals.
+               call f_open_file(unitwf,file=filename//'_coeff.bin',&
+                    binary=binary)
+               call writeLinearCoefficients(unitwf,.not. binary,at%astruct%nat,rxyz,orbs%norb,&
+                    nelec,nfvctr,orbs%nspin,coeff,orbs%eval)
+               call f_close(unitwf)
+            end if
 
-        ! Now write the coefficients to file
-        ! Must be careful, the orbs%norb is the number of basis functions
-        ! while the norb is the number of orbitals.
-        if(iproc == 0) then
-           call f_open_file(unitwf,file=filename//'_coeff.bin',&
-                binary=binary)
-           !if(iformat == WF_FORMAT_PLAIN) then
-           !  open(99, file=filename//'_coeff.bin', status='unknown',form='formatted')
-           !else
-           !open(99, file=filename//'_coeff.bin', status='unknown',form='unformatted')
-           !end if
-          call writeLinearCoefficients(unitwf,.not. binary,at%astruct%nat,rxyz,orbs%norb,&
-               nelec,nfvctr,orbs%nspin,coeff,orbs%eval)
-          call f_close(unitwf)
-       end if
+            ! Additional PAW data.
+            if (present(paw)) then
+               if (paw%usepaw .and. associated(paw%pawrhoij)) then
+                  if (iformat == WF_FORMAT_BINARY) then
+                     call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
+                  else
+                     call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
+                  end if
+                  call writerhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, paw%pawrhoij)
+                  call f_close(unitwf)
+               end if
+            end if
+         end if
+
          call cpu_time(tr1)
          call system_clock(ncount2,ncount_rate,ncount_max)
          tel=dble(ncount2-ncount1)/dble(ncount_rate)
@@ -181,7 +188,7 @@ module io
          !write(*,'(a,1x,i0,a)') '- iproc',iproc,' finished writing waves'
       end if
 
-    END SUBROUTINE writemywaves_linear
+    END SUBROUTINE writemywaves
 
 
     !> Write all my wavefunctions for fragments
@@ -2647,86 +2654,6 @@ module io
      end if
    END SUBROUTINE writerhoij
 
-   !> Write all my wavefunctions in files by calling writeonewave
-   subroutine writemywaves(iproc,filename,iformat,orbs,glr,at,rxyz,psi,iorb_shift,paw)
-     use module_types
-     use module_precisions
-     use module_bigdft_output
-     use public_enums
-     use locregs
-     use f_precisions
-     implicit none
-     integer, intent(in) :: iproc,iformat
-     type(locreg_descriptors), intent(in) :: glr
-     type(atoms_data), intent(in) :: at
-     type(orbitals_data), intent(in) :: orbs
-     real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-     real(wp), dimension(array_dim(glr),orbs%nspinor,orbs%norbp), intent(in) :: psi
-     character(len=*), intent(in) :: filename
-     integer,intent(in),optional :: iorb_shift
-     type(paw_objects), intent(in), optional :: paw
-     !Local variables
-     integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,unitwf,iorb_shift_
-     real(kind=4) :: tr0,tr1
-     real(kind=8) :: tel
-
-     unitwf=99
-
-     iorb_shift_ = 0
-     if (present(iorb_shift)) iorb_shift_ = iorb_shift
-
-     if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename) // '.*')
-     !if (iproc == 0) write(*,"(1x,A,A,a)") "Write wavefunctions to file: ", trim(filename),'.*'
-     if (iformat == WF_FORMAT_ETSF) then
-        call write_waves_etsf(iproc,filename,orbs,at,rxyz,glr,psi)
-     else
-        call cpu_time(tr0)
-        call system_clock(ncount1,ncount_rate,ncount_max)
-
-        ! Plain BigDFT files.
-        do iorb=1,orbs%norbp
-           do ispinor=1,orbs%nspinor
-              call open_filename_of_iorb(unitwf,(iformat == WF_FORMAT_BINARY),filename, &
-                   & orbs,iorb,ispinor,iorb_out,iorb_shift=iorb_shift_)
-              call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,glr, &
-                   UNINITIALIZED(1), UNINITIALIZED(1._gp),at%astruct%nat,rxyz,psi(1,ispinor,iorb), &
-                   orbs%eval(iorb+orbs%isorb), UNINITIALIZED(1))
-              call f_close(unitwf)
-           end do
-        enddo
-
-        ! Additional PAW data.
-        if (iproc == 0 .and. present(paw)) then
-           if (paw%usepaw) then
-              if (iformat == WF_FORMAT_BINARY) then
-                 call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
-              else
-                 call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
-              end if
-              if (associated(paw%pawrhoij)) &
-                   call writerhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, paw%pawrhoij)
-              call f_close(unitwf)
-           end if
-        end if
-
-        call cpu_time(tr1)
-        call system_clock(ncount2,ncount_rate,ncount_max)
-        tel=dble(ncount2-ncount1)/dble(ncount_rate)
-        if (iproc == 0) then
-           call yaml_sequence_open('Write Waves Time')
-           call yaml_sequence(advance='no')
-           call yaml_mapping_open(flow=.true.)
-           call yaml_map('Process',iproc)
-           call yaml_map('Timing',(/ real(tr1-tr0,kind=8),tel /),fmt='(1pe10.3)')
-           call yaml_mapping_close()
-           call yaml_sequence_close()
-        end if
-        !write(*,'(a,i4,2(1x,1pe10.3))') '- WRITE WAVES TIME',iproc,tr1-tr0,tel
-        !write(*,'(a,1x,i0,a)') '- iproc',iproc,' finished writing waves'
-     end if
-
-   END SUBROUTINE writemywaves
-   
    subroutine readrhoij(unitf, lbin, nat, pawrhoij)
      use m_pawrhoij
      use dictionaries

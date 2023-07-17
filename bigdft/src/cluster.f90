@@ -949,7 +949,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
      else if (inputpsi .hasattr. 'CUBIC') then
         call writemywaves(iproc,trim(in%dir_output) // trim(in%outputpsiid), toi(in%output_wf), &
-             KSwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
+             KSwfn%Lzd,KSwfn%orbs,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
      end if
   end if
 
@@ -1139,7 +1139,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
         ! Write virtual wavefunctions in ETSF format
         if (in%output_wf /= ENUM_EMPTY  .and. abs(in%norbv) > 0) then
            call  writemywaves(iproc,trim(in%dir_output) // "virtuals", toi(in%output_wf), &
-                VTwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,VTwfn%psi)
+                KSwfn%Lzd,VTwfn%orbs,atoms,rxyz,VTwfn%psi)
         end if
 
         if (trim(in%dir_perturbation)/='none/') then !input variable for the Completeness relation expression
