@@ -82,6 +82,7 @@ module locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds, lr_broadcast_wfd
   public :: array_dim, grid_dim
+  public :: lr_merge_to_dict, lr_set_from_dict
   public :: print_lr_compression
   public :: wnrm
   public :: read_lr_txt, read_lr_bin
@@ -127,6 +128,16 @@ module locregs
   ! Used only in liborbs:
   public :: store_lr
   public :: lr_is_stored, lr_is_stolen
+
+  character(len = *), parameter :: KEY_HGRIDS = "hgrids"
+  character(len = *), parameter :: KEY_NDIMS = "ndims"
+  character(len = *), parameter :: KEY_OFFSET = "offset"
+  character(len = *), parameter :: KEY_NDIMS_FINE = "ndims (fine)"
+  character(len = *), parameter :: KEY_NS_FINE = "offset (fine)"
+  character(len = *), parameter :: KEY_RADIUS = "radius"
+  character(len = *), parameter :: KEY_CENTER = "center"
+  character(len = *), parameter :: KEY_KEYS = "keys"
+  character(len = *), parameter :: KEY_BINKEYS = "keys (binary)"
 
 contains
 
@@ -3519,4 +3530,107 @@ contains
          end if
       end do
     end subroutine lr_reduce_bucketing
+
+    subroutine lr_merge_to_dict(dict, lr, export, lbin)
+      use dictionaries
+      use f_utils
+      implicit none
+      type(dictionary), pointer :: dict
+      type(locreg_descriptors), intent(in) :: lr
+      character(len = *), intent(in), optional :: export
+      logical, intent(in), optional :: lbin
+      
+      integer :: iunit, islash
+      logical :: lbin_
+
+      call set(dict // KEY_HGRIDS, lr%mesh_coarse%hgrids)
+      call set(dict // KEY_NDIMS, lr%mesh_coarse%ndims)
+      if (any(lr%nboxc(1, :) /= 0)) &
+           call set(dict // KEY_OFFSET, lr%nboxc(1, :))
+      call set(dict // KEY_NDIMS_FINE, lr%nboxf(2, :) - lr%nboxf(1, :) + 1)
+      call set(dict // KEY_NS_FINE, lr%nboxf(1, :))
+      if (any(lr%locregCenter /= 0._gp)) &
+           call set(dict // KEY_CENTER, lr%locregCenter)
+      if (lr%locrad > 0._gp) &
+           call set(dict // KEY_RADIUS, lr%locrad)
+      
+      if (present(export)) then
+         lbin_ = .false.
+         if (present(lbin)) lbin_ = lbin
+
+         islash = index(export, "/", back = .true.) + 1
+         if (lbin_) then
+            call set(dict // KEY_BINKEYS, export(islash:))
+         else
+            call set(dict // KEY_KEYS, export(islash:))
+         end if
+
+         iunit = 65
+         call f_open_file(iunit, export, binary = lbin_)
+         if (lbin_) then
+            call dump_wfd_bin(lr%wfd, iunit)
+         else
+            call dump_wfd_txt(lr%wfd, iunit)
+         end if
+         call f_close(iunit)
+      end if
+    end subroutine lr_merge_to_dict
+
+    subroutine lr_set_from_dict(lr, dict, ldom, gdom, path)
+      use dictionaries
+      use at_domain
+      use f_utils
+      implicit none
+      type(dictionary), pointer :: dict
+      type(locreg_descriptors), intent(out) :: lr
+      type(domain), intent(in), optional :: ldom, gdom
+      character(len = *), intent(in), optional :: path
+
+      integer :: iunit
+      type(domain) :: dom
+      real(gp), dimension(3) :: hgrids
+      integer, dimension(3) :: ndims, ns, ndimsf, nsf
+      integer, dimension(2,3) :: nbox, nboxf
+
+      lr = locreg_null()
+      if (.not. associated(dict)) return
+
+      if ((KEY_HGRIDS .in. dict) .and. (KEY_NDIMS .in. dict)) then
+         hgrids = dict // KEY_HGRIDS
+         ndims = dict // KEY_NDIMS
+         ns = 0
+         if (KEY_OFFSET .in. dict) ns = dict // KEY_OFFSET
+         ndimsf = ndims
+         if (KEY_NDIMS_FINE .in. dict) ndimsf = dict // KEY_NDIMS_FINE
+         nsf = 0
+         if (KEY_NS_FINE .in. dict) nsf = dict // KEY_NS_FINE
+         nbox(1,:) = ns
+         nbox(2,:) = ns + ndims - 1
+         nboxf(1,:) = nsf
+         nboxf(2,:) = nsf + ndimsf - 1
+         if (present(ldom)) then
+            dom = ldom
+         else
+            call domain_set_from_dict(dict, dom)
+         end if
+         dom%acell = hgrids * ndims
+         call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nboxf, .false., global_dom = gdom)
+         if (KEY_RADIUS .in. dict) lr%locrad = dict // KEY_RADIUS
+         if (KEY_CENTER .in. dict) lr%locregCenter = dict // KEY_CENTER
+
+         if (present(path)) then
+            if (KEY_KEYS .in. dict) then
+               iunit = 65
+               call f_open_file(iunit, path // trim(dict_value(dict // KEY_KEYS)), binary = .false.)
+               call read_wfd_txt(iunit, lr%wfd)
+               call f_close(iunit)
+            else if (KEY_BINKEYS .in. dict) then
+               iunit = 65
+               call f_open_file(iunit, path // trim(dict_value(dict // KEY_KEYS)), binary = .true.)
+               call read_wfd_bin(iunit, lr%wfd)
+               call f_close(iunit)
+            end if
+         end if
+      end if
+    end subroutine lr_set_from_dict
 end module locregs
