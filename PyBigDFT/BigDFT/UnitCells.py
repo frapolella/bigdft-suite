@@ -16,6 +16,7 @@ class UnitCell:
     """
     def __init__(self, cell=None, units="bohr"):
         from BigDFT.Atoms import AU_to_A, IsAngstroem
+        from warnings import warn
 
         # Early exit for free boundary condition
         if cell is None:
@@ -41,7 +42,7 @@ class UnitCell:
         elif self[0, 1] != 0 or self[0, 2] != 0 or \
                 self[1, 0] != 0 or self[1, 2] != 0 or \
                 self[2, 0] != 0 or self[2, 1] != 0:
-            raise ValueError("Non-orthorhombic cells not supported")
+            warn("Non-orthorhombic cells not well supported")
 
         for i in range(3):
             for j in range(3):
@@ -158,6 +159,34 @@ class UnitCell:
         from numpy.linalg import solve
 
         return round(solve(array(self.cell), pos), 6)
+
+    def get_length_angle(self, units="bohr"):
+        """
+        Returns a description of the unit cell in terms of side lengths
+        and angles.
+
+        Returns:
+            (list): list of 3 sides.
+            (list): list of 3 angles.
+        """
+        from numpy.linalg import norm
+        from numpy import arccos, dot, pi
+        from BigDFT.Atoms import AU_to_A, IsAngstroem
+
+        if IsAngstroem(units):
+            conv = AU_to_A
+        else:
+            conv = 1
+
+        a = norm(self[0, :])
+        b = norm(self[1, :])
+        c = norm(self[2, :])
+
+        alpha = arccos(dot(self[1, :], self[2, :]) / (b * c)) * (180 / pi)
+        beta = arccos(dot(self[0, :], self[2, :]) / (a * c)) * (180 / pi)
+        gamma = arccos(dot(self[0, :], self[1, :]) / (a * b)) * (180 / pi)
+
+        return [a * conv, b * conv, c * conv], [alpha, beta, gamma]
 
     def mirror_point(self, pos):
         """
