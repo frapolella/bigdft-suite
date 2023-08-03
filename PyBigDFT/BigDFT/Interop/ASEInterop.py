@@ -65,6 +65,29 @@ def ase_to_bigdft(mol):
     return frag
 
 
+def ase_cell_to_bigdft(cell):
+    """
+    Given an ASE unit cell, this transforms it into a BigDFT UnitCell.
+
+    Args:
+        cell (ase.Atoms.cell): the ASE unit cell.
+
+    Returns:
+        (BigDFT.UnitCells.UnitCell): the BigDFT Unit Cell.
+    """
+    from BigDFT.UnitCells import UnitCell
+
+    if cell.orthorhombic:
+        bcell = UnitCell([cell[0, 0], cell[1, 1], cell[2, 2]],
+                         units="angstroem")
+    else:
+        bcell = UnitCell([cell[0, :].tolist(), 
+                          cell[1, :].tolist(),
+                          cell[2, :].tolist()], 
+                         units="angstroem")
+    return bcell
+
+
 def ase_potential_energy(sys, ase_calculator):
     """
     Given a ASE calculator, calculates the potential energy
