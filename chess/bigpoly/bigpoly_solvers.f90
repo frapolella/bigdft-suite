@@ -210,6 +210,7 @@ module bigpoly_solvers
       end if
       call f_timing(TCAT_NTPOLY_PURIFY, 'OFF')
       call scalematrix(nt_dmat, 2.0_ntreal)
+      ebs = ebs * 2
 
       ! Conversion of output matrix
       call ntpoly_to_chess(iproc, nproc, comm, nt_dmat, dmat, dval)
