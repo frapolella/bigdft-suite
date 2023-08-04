@@ -2019,8 +2019,8 @@ module io
                    comm, smat, mat, &
                    trim(filename//trim(matname)//'_sparse'), write_matmul)
           else
-              call bigpoly_write_matrix(smat, mat, &
-                   trim(filename//trim(matname)//'_sparse.mtx'), comm, binary)
+              call bigpoly_write_matrix(iproc, nproc, comm, smat, mat, &
+                   trim(filename//trim(matname)//'_sparse.mtx'), binary)
           end if
       end if
 

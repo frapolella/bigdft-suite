@@ -19,7 +19,7 @@
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
 !> Convert a CheSS matrix type to NTPoly type
-subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
+subroutine chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, ntpolymat)
   use futile
   use psmatrixmodule, only : matrix_ps, fillmatrixfromtripletlist, &
      constructemptymatrix
@@ -29,6 +29,8 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   use sparsematrix_base
   use sparsematrix, only : gather_matrix_from_taskgroups
   use sparsematrix_timing
+  !> Process information
+  integer, intent(in) :: iproc, nproc, comm
   !> Input CheSS sparse matrix type
   type(sparse_matrix), intent(in):: chess_mat
   !> Input CheSS matrix of data.
@@ -36,12 +38,19 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
   !> The output matrix.
   type(matrix_ps), intent(inout) :: ntpolymat
   ! Local variables
+  real(kind=mp), dimension(:), allocatable :: matrix_compr
   type(tripletlist_r) :: triplet_list
   type(triplet_r) :: trip
   integer :: ind, iseg
 
   call f_routine(id='chess_to_ntpoly')
   call f_timing(TCAT_NTPOLY_CTN, 'ON')
+
+  ! Gather from the task groups.
+  matrix_compr = sparsematrix_malloc(chess_mat, &
+       iaction = SPARSE_FULL, id = 'matrix_compr')
+  call gather_matrix_from_taskgroups(iproc, nproc, comm, &
+       chess_mat, chess_val%matrix_compr, matrix_compr)
 
   ! Initialize the empty matrix
   call constructemptymatrix(ntpolymat, chess_mat%nfvctr)
@@ -61,7 +70,7 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
        do jorb = chess_mat%keyg(1, 1, iseg), chess_mat%keyg(2, 1, iseg)
          trip%index_row = jorb
          ind = ind + 1
-         trip%point_value = chess_val%matrix_compr(ind)
+         trip%point_value = matrix_compr(ind)
          if (trip%index_row .ge. ntpolymat%start_row .and. &
              trip%index_row .lt. ntpolymat%end_row) then
            call appendtotripletList(triplet_list, trip)
@@ -76,8 +85,8 @@ subroutine chess_to_ntpoly(chess_mat, chess_val, ntpolymat)
                                  prepartitioned_in=.TRUE.)
 
   ! Cleanup
+  call f_free(matrix_compr)
   call destructtripletlist(triplet_list)
-
   call f_timing(TCAT_NTPOLY_CTN, 'OFF')
   call f_release_routine()
 

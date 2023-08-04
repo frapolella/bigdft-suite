@@ -35,16 +35,16 @@ module bigpoly_solvers
   contains
 
     !> Convert the required powers of the overlap matrix (-1/2, 1/2, -1)
-    subroutine ntpoly_overlappowers(mat, val, out_mat, comm, &
+    subroutine ntpoly_overlappowers(iproc, nproc, comm, mat, val, out_mat, &
         inv_val, sq_val, isq_val)
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
       !> The matrix to invert's sparsity pattern.
       type(sparse_matrix), intent(in):: mat
       !> The matrix values.
       type(matrices), intent(in) :: val
       !> Output matrix sparsity pattern.
       type(sparse_matrix), intent(inout):: out_mat
-      !> The communicator to distribute on.
-      integer, intent(inout) :: comm
       !> Output inverted values.
       type(matrices), intent(inout), optional :: inv_val
       !> Output square root values.
@@ -56,8 +56,10 @@ module bigpoly_solvers
     end subroutine ntpoly_overlappowers
 
     !> Solve for the density matrix using ntpoly.
-    subroutine ntpoly_solve(hmat, hval, smat, sval, dmat, dval, &
-        isq, nel, ebs, invert_overlap, comm)
+    subroutine ntpoly_solve(iproc, nproc, comm, hmat, hval, smat, sval, dmat, &
+        dval, isq, nel, ebs, invert_overlap)
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
       !> The Hamiltonian matrix.
       type(sparse_matrix), intent(in):: hmat
       !> The Hamiltonian values.
@@ -78,8 +80,6 @@ module bigpoly_solvers
       real(kind=mp),intent(out) :: ebs
       !> Whether we need to invert the overlap matrix.
       logical, intent(in) :: invert_overlap
-      !> The communicator to distribute on.
-      integer, intent(inout) :: comm
 
       call f_err_throw('Not properly linked with ntpoly')
     end subroutine ntpoly_solve
