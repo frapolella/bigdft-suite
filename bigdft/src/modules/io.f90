@@ -590,8 +590,9 @@ module io
                call constructprocessgrid(bigdft_mpi%mpi_comm)
 
                ! conversion of input matrix.
-               call chess_to_ntpoly(iproc, nproc, bigdft_mpi%mpi_comm, &
-                                    linmat%smat(3), linmat%kernel_, ntinmat)
+               call chess_to_ntpoly(iproc, bigdft_mpi%nproc, &
+                                    bigdft_mpi%mpi_comm, linmat%smat(3), &
+                                    linmat%kernel_, ntinmat)
                
                ! extract the relevant block of the kernel which corresponds to this fragment
                call GetMatrixSlice(ntinmat, ntoutmat, frag_map(1,1), frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1, &
