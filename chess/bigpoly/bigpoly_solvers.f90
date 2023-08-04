@@ -95,15 +95,15 @@ module bigpoly_solvers
       call f_timing(TCAT_NTPOLY_INV, 'ON')
       if (present(inv_val)) then
          call invert(nt_mat, nt_inv, param)
-         call ntpoly_to_chess(nt_inv, out_mat, inv_val)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_inv, out_mat, inv_val)
       end if
       if (present(sq_val)) then
          call squareroot(nt_mat, nt_sq, param)
-         call ntpoly_to_chess(nt_sq, out_mat, sq_val)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_sq, out_mat, sq_val)
       end if
       if (present(isq_val)) then
          call inversesquareroot(nt_mat, nt_isq, param)
-         call ntpoly_to_chess(nt_isq, out_mat, isq_val)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_isq, out_mat, isq_val)
       end if
       call f_timing(TCAT_NTPOLY_INV, 'OFF')
 
@@ -179,11 +179,10 @@ module bigpoly_solvers
          call f_timing(TCAT_NTPOLY_INV, 'ON')
          call inversesquareroot(nt_smat, nt_isq, param)
          call f_timing(TCAT_NTPOLY_INV, 'OFF')
-         call ntpoly_to_chess(nt_isq, dmat, isq)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_isq, dmat, isq)
       else
          call chess_to_ntpoly(iproc, nproc, comm, dmat, isq, nt_isq)
       end if
-
       ! Conversion of parameters for purification.
       call destructsolverparameters(param)
       call constructsolverparameters(param)
@@ -213,7 +212,7 @@ module bigpoly_solvers
       call scalematrix(nt_dmat, 2.0_ntreal)
 
       ! Conversion of output matrix
-      call ntpoly_to_chess(nt_dmat, dmat, dval)
+      call ntpoly_to_chess(iproc, nproc, comm, nt_dmat, dmat, dval)
 
       ! Cleanup
       call destructmatrix(nt_hmat)

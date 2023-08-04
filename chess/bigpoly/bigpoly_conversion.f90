@@ -93,7 +93,7 @@ subroutine chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, ntpolymat)
 end subroutine chess_to_ntpoly
 
 !> Convert an ntpoly matrix to CheSS.
-subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val)
+subroutine ntpoly_to_chess(iproc, nproc, comm, ntpolymat, chess_mat, chess_val)
   use futile
   use matrixconversionmodule, only : snapmatrixtosparsitypattern
   use psmatrixmodule, only : matrix_ps, gathermatrixtoprocess, copymatrix, &
@@ -101,6 +101,8 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val)
   use smatrixmodule, only : matrix_lsr, destructmatrix
   use sparsematrix_base
   use sparsematrix_timing
+  !> Process information
+  integer, intent(in) :: iproc, nproc, comm
   !> The input matrix to convert.
   type(matrix_ps), intent(inout) :: ntpolymat
   !> Output sparse matrix.
@@ -116,7 +118,7 @@ subroutine ntpoly_to_chess(ntpolymat, chess_mat, chess_val)
   call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
   ! Build the sparsity pattern.
-  call chess_to_ntpoly(chess_mat, chess_val, pattern)
+  call chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, pattern)
   call copymatrix(ntpolymat, filtered)
 
   ! Snap to the sparsity pattern.
