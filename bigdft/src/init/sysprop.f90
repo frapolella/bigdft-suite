@@ -1250,7 +1250,6 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   integer, dimension(orbs%norbp):: myorbs
   real(gp), dimension(3) :: locregCenter
   character(len=256) :: full_filename
-  type(orbitals_data) :: fake_orbs
   type(io_descriptor) :: fragwaves
   logical :: ok
 
@@ -1296,40 +1295,18 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
                 astruct%nat, orbs, myorbs, lzd%glr%mesh_coarse%dom)
         end if
 
-        ! loop over orbitals of this fragment
-        if (input_frag%nfrag>1) then
-           call nullify_orbitals_data(fake_orbs)
-           call min_orbs_to_orbs_point(ref_frags(ifrag_ref)%fbasis%forbs,fake_orbs)
-           !fake_orbs%iokpt => orbs%iokpt
-           fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt') !=> lorbs%iokpt
-           fake_orbs%iokpt = 1
-           fake_orbs%isorb = 0
-           fake_orbs%norbp = fake_orbs%norb
-        else
-           fake_orbs = orbs
-        end if
-
         loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-           loop_iorb: do iorb = 1, fake_orbs%norb
-              ! need to calculate here the correct iiorb which takes into account the different ordering due to spin+fragments
-              forb = iforb+isforb
-              if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
-                 forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
-              end if
-              ! check if this ref frag orbital corresponds to the orbital we want
-              if (iorb/=forb) cycle
-
-              orbs%onwhichatom(iorb) = io_descr_onwhichatom(fragwaves, iforb) + isfat
-              locrad(iorb) = io_descr_locrad(fragwaves, iforb)
-           end do loop_iorb
+           ! need to calculate here the correct iiorb which takes into account the different ordering due to spin+fragments
+           forb = iforb+isforb
+           if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
+              forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
+           end if
+           orbs%onwhichatom(forb) = io_descr_onwhichatom(fragwaves, iforb) + isfat
+           locrad(forb) = io_descr_locrad(fragwaves, iforb)
         end do loop_iforb
         isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
         isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
 
-        if (input_frag%nfrag>1) then
-           call deallocate_orbs(fake_orbs)
-        end if
-        
         call io_deallocate_descriptor(fragwaves)
 
      end do

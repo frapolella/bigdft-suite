@@ -46,7 +46,7 @@ module io
   public :: io_read_description, io_deallocate_descriptor
   public :: io_descr_locrad, io_descr_onwhichatom
   public :: io_descr_phi, io_descr_phig, io_descr_rxyz
-  public :: io_descr_from_old_file
+  public :: io_descr_from_old_file, io_descr_from_old_files
 
   interface io_descr_phi
      module procedure io_descr_phi_iorbp, io_descr_phi_indices
@@ -55,6 +55,7 @@ module io
   interface io_descr_phig
      module procedure io_descr_phig_iorbp
   end interface io_descr_phig
+
   character(len = *), parameter :: LOCREG = "locreg"
   character(len = *), parameter :: TAG_ASTRUCT = "ASTRUCT"
   character(len = *), parameter :: TAG_GLOBAL = "GLOBAL"
@@ -122,7 +123,95 @@ module io
       if (present(file_format)) file_format = input_wf_format
     end function io_files_exists
 
-    !> Write all my wavefunctions in files by calling writeonewave
+    subroutine dumpmywaves(filename, lbin, llr, orbs, astruct, psi, npsidim, &
+         isat, isorb, map)
+      use module_precisions
+      use module_types
+      use locregs
+      use f_utils
+      use yaml_output
+      use module_bigdft_mpi
+      use module_bigdft_output
+      implicit none
+      integer, intent(in) :: npsidim ! to be removed, but linear is not using orbs%npsidim_orbs
+      logical, intent(in) :: lbin
+      character(len=*), intent(in) :: filename
+      type(atomic_structure), intent(in) :: astruct
+      type(orbitals_data), intent(in) :: orbs
+      type(locreg_descriptors), dimension(:), intent(in) :: llr
+      real(wp), dimension(npsidim), intent(in) :: psi
+      integer, intent(in), optional :: isat, isorb
+      integer, dimension(:,:), intent(out), optional :: map
+
+      integer :: isat_
+      integer :: shift, iorbp, ilr, iat, ispinor, unitwf, iorb_out, iforb
+      character(len=500) :: filename_out
+
+      isat_ = 0
+      if (present(isat)) isat_ = isat
+      iforb = 0
+      if (present(map)) then
+         do iorbp = 1, orbs%isorb
+            iat = orbs%onwhichatom(iorbp)
+            if (iat <= isat_ .or. iat > isat_ + astruct%nat) cycle
+            iforb = iforb + 1
+         end do
+      end if
+
+      unitwf = 99
+      shift = 1
+      do iorbp = 1, orbs%norbp
+         ilr = orbs%inwhichlocreg(iorbp + orbs%isorb)
+         iat = orbs%onwhichatom(iorbp + orbs%isorb)
+         if (iat <= isat_ .or. iat > isat_ + astruct%nat) then
+            shift = shift + orbs%nspinor * array_dim(Llr(ilr))
+            cycle
+         end if
+         if (present(map)) then
+            iforb = iforb + 1
+            if (iforb <= size(map)) then
+               map(iforb, 1) = iorbp + orbs%isorb
+               map(iforb, 2) = iat - isat_
+            end if
+         end if
+         do ispinor = 1, orbs%nspinor
+            if (present(map)) then
+               call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
+                    iforb, ispinor, filename_out, iorb_out)
+            else if (present(isorb)) then
+               call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
+                    orbs%isorb + iorbp - (orbs%iokpt(iorbp)-1)*orbs%norb + isorb, &
+                    ispinor, filename_out, iorb_out)
+            else
+               call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
+                    orbs%isorb + iorbp - (orbs%iokpt(iorbp)-1)*orbs%norb, ispinor, &
+                    filename_out, iorb_out)
+            end if
+
+            call f_open_file(unitwf, file = filename_out, binary = lbin)
+            if (lbin) then
+               call dump_array_bin(Llr(ilr), unitwf, psi(shift))
+            else
+               call dump_array_txt(Llr(ilr), unitwf, psi(shift))
+            end if
+            call f_close(unitwf)
+
+            shift = shift + array_dim(Llr(ilr))
+         end do
+         if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.', iorbp + orbs%isorb)
+      end do
+
+      if (present(map)) then
+         if (bigdft_mpi%nproc > 1) &
+              call fmpi_allreduce(map, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+         
+         ! reconstruct atom frag -> atom full mapping part
+         do iforb = 1, size(map, 1)
+            map(map(iforb, 2), 3) = orbs%onwhichatom(map(iforb, 1))
+         end do
+      end if
+    end subroutine dumpmywaves
+
     subroutine writemywaves(iproc,filename,iformat,Lzd,orbs,at,rxyz,psi, &
          nelec,nfvctr,coeff, paw, iorb_shift, exportGlr)
       use module_types
@@ -137,7 +226,7 @@ module io
       type(orbitals_data), intent(in) :: orbs         !< orbs describing the basis functions
       type(local_zone_descriptors), intent(in) :: Lzd
       real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-      real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi  ! Should be the real linear dimension and not the global
+      real(wp), dimension(:), intent(in) :: psi  ! Should be the real linear dimension and not the global
       character(len=*), intent(in) :: filename
       integer, intent(in), optional :: nelec,nfvctr,iorb_shift
       real(wp), dimension(:,:,:), intent(in), optional :: coeff
@@ -145,8 +234,7 @@ module io
       character(len = *), intent(in), optional :: exportGlr
       !Local variables
       logical :: binary, is_etsf
-      integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,iorb_out,ispinor,ilr,shift,unitwf
-      integer :: islash
+      integer :: ncount1,ncount_rate,ncount_max,ncount2,unitwf
       real(kind=4) :: tr0,tr1
       real(kind=8) :: tel
 
@@ -170,18 +258,7 @@ module io
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
 
-         shift = 1
-         do iorb=1,orbs%norbp
-            ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-            do ispinor=1,orbs%nspinor
-               call open_filename_of_iorbp(unitwf,binary,filename, &
-                    & orbs,iorb,ispinor,iorb_out,iorb_shift)
-               call writeonewave(unitwf,.not. binary,iorb_out,&
-                    Lzd%Llr(ilr),psi(shift))
-               call f_close(unitwf)
-               shift = shift + array_dim(Lzd%Llr(ilr))
-            end do
-         end do
+         call dumpmywaves(filename, binary, lzd%llr, orbs, at%astruct, psi, size(psi), isorb = iorb_shift)
          
          if(iproc == 0) then
             call writeheader(binary, filename, lzd%glr, lzd%llr, orbs, at%astruct, rxyz, exportGlr)
@@ -269,9 +346,9 @@ module io
       integer, intent(in) :: num_neighbours
       real(kind=8), intent(in) :: neighbour_cutoff
       !Local variables
-      integer :: ncount1,ncount_rate,ncount_max,ncount2,iorb_out,ispinor,ilr,shift,iat
-      integer :: jorb,jlr,isforb,isfat,ifrag,ifrag_ref,iforb,iiat,iiorb,iorbp,unitwf,ityp,ispin
-      integer :: onwhichatom_frag,ifr,iatf,ntmb_frag_and_env,nelec_frag,ifr_ref,ia,ja,io,jo,unitm
+      integer :: ncount1,ncount_rate,ncount_max,ncount2,iat
+      integer :: isforb,isfat,ifrag,ifrag_ref,unitwf,ityp,ispin
+      integer :: ntmb_frag_and_env,nelec_frag,ia,ja,io,jo,unitm
       integer, allocatable, dimension(:,:) :: map_frag_and_env, frag_map
       real(kind=8), allocatable, dimension(:,:,:) :: coeff_frag
       real(kind=8), allocatable, dimension(:,:) ::  rxyz_frag
@@ -295,7 +372,8 @@ module io
 
       if (iformat == WF_FORMAT_ETSF) then
           stop 'Linear scaling with ETSF writing not implemented yet'
-      !    call write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
+
+          !    call write_waves_etsf(iproc,filename,orbs,n1,n2,n3,hx,hy,hz,at,rxyz,wfd,psi)
       else
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
@@ -321,99 +399,15 @@ module io
             end if
             fragment_written(ifrag_ref)=.true.
 
-            ! loop over orbitals of this fragment
-            !loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-
             ! always have at least 1 tmb/atom so this is safe
             frag_map=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,3/),id='frag_map')
 
-               loop_iorb: do iorbp=1,orbs%norbp
-                  iiorb=iorbp+orbs%isorb
-
-                  ! check if this ref frag orbital corresponds to the orbital we want
-                  !if (iiorb/=iforb+isforb) cycle
-                  !NO LONGER TRUE - can reactivate the above once input tmb order is guaranteed to be in fragment order
-                  !for now do more complicated atom based testing
-                  !This also means coeffs and evals are printed wrong, but we're neglecting these anyway so ignore until we tidy
-                  ilr=orbs%inwhichlocreg(iiorb)
-                  iiat=orbs%onwhichatom(iiorb)
-
-                  if (iiat<=isfat .or. iiat>isfat+ref_frags(ifrag_ref)%astruct_frg%nat) cycle
-                  ! there might be an easier way to figure this out, but in calculations from scratch there's no guarantee the tmbs are arranged by fragment order
-                  ! alternatively modify so they are in this order, but not sure there's any benefit to that approach?
-                  iat=0
-                  onwhichatom_frag=-1
-                  do ifr=1,input_frag%nfrag
-                     ifr_ref=input_frag%frag_index(ifr)
-                     do iatf=1,ref_frags(ifr_ref)%astruct_frg%nat
-                        iat=iat+1
-                        if (iat==iiat) then
-                           onwhichatom_frag=iatf
-                           ! double check
-                           if (ifr/=ifrag) stop 'Error error abort warning'
-                           exit
-                        end if
-                     end do
-                     if (onwhichatom_frag/=-1) exit
-                  end do
-
-                  iforb=0
-                  do io=1,iiorb
-                     ia=orbs%onwhichatom(io)
-                     if (ia>isfat .and. ia<=isfat+ref_frags(ifrag_ref)%astruct_frg%nat) iforb=iforb+1
-                  end do
-                  !totally arbitrary order here but at least we know we're on the right fragment!
-                  !iforb = iforb+1
-                  !tmb frag -> tmb full
-                  frag_map(iforb,1)=iiorb
-                  !tmb frag -> atom frag
-                  frag_map(iforb,2)=onwhichatom_frag
-                  !atom frag -> atom full
-                  !fill this in after allreduce otherwise might be modifying on more than one mpi
-                  !frag_map(onwhichatom_frag,3)=iiat
-
-                  !debug
-                  !print*,'iiorb,ifrag,ifrag_ref,iiat,onwhichatom_frag',iiorb,ifrag,ifrag_ref,iiat,onwhichatom_frag,iforb
-                  !write(*,'(A,7(1x,I4))') 'iproc,iiorb,ifrag,ifrag_ref,iiat,onwhichatom_frag',&
-                  !     iproc,iiorb,ifrag,ifrag_ref,iiat,onwhichatom_frag,iforb
-
-                  shift = 1
-                  do jorb = 1, iorbp-1
-                     jlr = orbs%inwhichlocreg(jorb+orbs%isorb)
-                     shift = shift + array_dim(Lzd%Llr(jlr))
-                  end do
-
-                  loop_ispinor: do ispinor=1,orbs%nspinor
-                     ! as this is a fragment calculation frag%dirname should contain fragment directory (otherwise it would be empty - should add check)
-                     ! bit of a hack to use orbs here not forbs, but different structures so this is necessary - to clean somehow
-                     full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
-
-                     call open_filename_of_iorbp(unitwf,(iformat == WF_FORMAT_BINARY),full_filename, &
-                          & orbs,iorbp,ispinor,iorb_out,iiorb=iforb)
-
-                     !also what to do with eval? - at the moment completely arbitrary
-                     call writeonewave(unitwf,(iformat == WF_FORMAT_PLAIN),iorb_out,&
-                          Lzd%Llr(ilr),psi(shift))
-
-                     close(unitwf)
-
-                  end do loop_ispinor
-               end do loop_iorb
-            !end do loop_iforb
-
-            if (bigdft_mpi%nproc > 1) then
-               call fmpi_allreduce(frag_map, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-            end if
-
-            ! reconstruct atom->atom mapping part
-            do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-               !frag_map(iforb,1)=iiorb
-               !frag_map(iforb,2)=onwhichatom_frag
-               iiorb=frag_map(iforb,1)
-               iiat=orbs%onwhichatom(iiorb)
-               onwhichatom_frag=frag_map(iforb,2)
-               frag_map(onwhichatom_frag,3)=iiat
-            end do
+            ! loop over orbitals of this fragment
+            call dumpmywaves(trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename), &
+                 (iformat == WF_FORMAT_BINARY), Lzd%Llr, &
+                 orbs, ref_frags(ifrag_ref)%astruct_frg, &
+                 psi, npsidim, isat = isfat, map = frag_map)
+            !loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
 
             !debug
             !if (iproc==0) then
@@ -506,26 +500,6 @@ module io
                kernel_orthog => linmat%kernel_%matrix
             !end if
 
-            coeff_frag=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%fbasis%forbs%norbu,&
-                 ref_frags(ifrag_ref)%fbasis%forbs%nspin/),id='coeff_frag')
-            do ispin=1,ref_frags(ifrag_ref)%fbasis%forbs%nspin
-              do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
-                 coeff_frag(io,io,ispin)=kernel_orthog(frag_map(io,1),frag_map(io,1),ispin)
-              end do
-            end do
-
-            ! want this to make sense also
-            rxyz_frag=f_malloc0((/3,ref_frags(ifrag_ref)%astruct_frg%nat/),id='rxyz_frag')
-            do ia=1,ref_frags(ifrag_ref)%astruct_frg%nat
-               rxyz_frag(:,ia)=rxyz(:,frag_map(ia,3))
-            end do
-
-            ! evals irrelevant so fill with fake value
-            eval_frag=f_malloc0(ref_frags(ifrag_ref)%fbasis%forbs%norb,id='eval_frag')
-            do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-               eval_frag(io)=-0.5d0
-            end do
-
             !kernel_frag=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%fbasis%forbs%norb/),id='kernel_frag')
             !do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
             !   do jo=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
@@ -534,9 +508,29 @@ module io
             !end do
 
             if(iproc == 0) then
+               ! want this to make sense also
+               rxyz_frag=f_malloc0((/3,ref_frags(ifrag_ref)%astruct_frg%nat/),id='rxyz_frag')
+               do ia=1,ref_frags(ifrag_ref)%astruct_frg%nat
+                  rxyz_frag(:,ia)=rxyz(:,frag_map(ia,3))
+               end do
+
                full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
                call writeheader((mat_format/=WF_FORMAT_PLAIN), trim(full_filename), &
                     lzd%glr, lzd%llr, orbs, ref_frags(ifrag_ref)%astruct_frg, rxyz_frag, isat = isfat)
+
+               coeff_frag=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,ref_frags(ifrag_ref)%fbasis%forbs%norbu,&
+                    ref_frags(ifrag_ref)%fbasis%forbs%nspin/),id='coeff_frag')
+               do ispin=1,ref_frags(ifrag_ref)%fbasis%forbs%nspin
+                  do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norbu
+                     coeff_frag(io,io,ispin)=kernel_orthog(frag_map(io,1),frag_map(io,1),ispin)
+                  end do
+               end do
+               
+               ! evals irrelevant so fill with fake value
+               eval_frag=f_malloc0(ref_frags(ifrag_ref)%fbasis%forbs%norb,id='eval_frag')
+               do io=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+                  eval_frag(io)=-0.5d0
+               end do
 
                call f_open_file(unitwf,file=trim(full_filename)//'_coeff.bin',&
                     binary=(mat_format /= WF_FORMAT_PLAIN))
@@ -560,10 +554,12 @@ module io
                !     isforb+1:isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb),&
                !     orbs%eval(isforb+1:isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb)) !-0.5d0
                call f_close(unitwf)
+
+               call f_free(rxyz_frag)
+               call f_free(eval_frag)
+               call f_free(coeff_frag)
             end if
-            call f_free(coeff_frag)
             !call f_free(kernel_frag)
-            call f_free(eval_frag)
 
 
             ! put this in a routine and reuse in write_linear_matrices
@@ -655,8 +651,6 @@ module io
                call destructprocessgrid()
                    
             end if 
-
-            call f_free(rxyz_frag)
 
             ! lr408: to also be implemented for sparse case
             ! lr408: for now not a priority as this feature is more or less deprecated
@@ -1130,28 +1124,6 @@ module io
       end if
 
    end subroutine find_neighbours
-
-
-    subroutine writeonewave(unitwf,useFormattedOutput,iorb,lr,psi)
-      use module_precisions
-      use module_bigdft_mpi
-      use module_bigdft_output
-      use locregs
-      implicit none
-      logical, intent(in) :: useFormattedOutput
-      integer, intent(in) :: unitwf, iorb
-      type(locreg_descriptors), intent(in) :: lr
-      real(wp), dimension(array_dim(lr)), intent(in) :: psi
-
-      if (useFormattedOutput) then
-         call dump_array_txt(lr, unitwf, psi)
-      else
-         call dump_array_bin(lr, unitwf, psi)
-      end if      
-
-      if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
-    END SUBROUTINE writeonewave
-
 
     subroutine read_linear_matrix_dense(iunit, ntmb, nat, matrix, rxyz, on_which_atom)
       use module_bigdft_errors
@@ -3013,7 +2985,7 @@ module io
      if (dict_isdict(tags // TAG_GLOBAL)) then
         if (TAG_ASTRUCT .in. tags) then
            call domain_set_from_dict(tags // TAG_ASTRUCT, dom)
-           call lr_set_from_dict(descr%glr, tags // TAG_GLOBAL, dom, path = trim(descr%path))
+           call lr_set_from_dict(descr%glr, tags // TAG_GLOBAL, ldom = dom, path = trim(descr%path))
         else
            call lr_set_from_dict(descr%glr, tags // TAG_GLOBAL, path = trim(descr%path))
         end if
@@ -3103,7 +3075,7 @@ module io
      onwhichatom = orb // ON_WHICH_ATOM
    end function io_descr_onwhichatom
 
-   function io_descr_locreg(descr, iorbp) result(lr)
+   function io_descr_locreg(descr, iorbp, gdom) result(lr)
      use f_precisions, only: UNINITIALIZED
      use module_precisions
      use dictionaries
@@ -3116,8 +3088,8 @@ module io
      integer, intent(in) :: iorbp
      type(locreg_descriptors) :: lr
      type(dictionary), pointer :: orb
+     type(domain), intent(in), optional :: gdom
 
-     type(domain) :: dom
      integer, dimension(2) :: nvctr
 
      lr = locreg_null()
@@ -3126,8 +3098,13 @@ module io
      if (LOCREG .notin. orb) then
         call copy_locreg_descriptors(descr%glr, lr)
      else
-        call domain_set_from_dict(orb // LOCREG, dom)
-        call lr_set_from_dict(lr, orb // LOCREG, dom, path = trim(descr%path))
+        if (present(gdom)) then
+           call lr_set_from_dict(lr, orb // LOCREG, gdom = gdom, path = trim(descr%path))
+        else if (any(descr%glr%nboxi /= 0)) then
+           call lr_set_from_dict(lr, orb // LOCREG, gdom = descr%glr%mesh%dom, path = trim(descr%path))
+        else
+           call lr_set_from_dict(lr, orb // LOCREG, path = trim(descr%path))
+        end if
 
         if (WITHOUT_KEYS .in. orb) then
            nvctr = orb // WITHOUT_KEYS
@@ -3136,19 +3113,21 @@ module io
      end if
    end function io_descr_locreg
 
-   function io_descr_phi_iorbp(descr, iorbp, lr, ispinor) result(phi)
+   function io_descr_phi_iorbp(descr, iorbp, lr, ispinor, gdom) result(phi)
      use module_precisions
      use dictionaries
      use locregs
      use f_utils
      use module_bigdft_arrays
      use yaml_strings
+     use at_domain
      implicit none
      type(io_descriptor), intent(in) :: descr
      integer, intent(in) :: iorbp
      real(wp), dimension(:), pointer :: phi
      integer, intent(in), optional :: ispinor
      type(locreg_descriptors), intent(out), optional :: lr
+     type(domain), intent(in), optional :: gdom
 
      type(dictionary), pointer :: onewave
      integer :: i, nspinor, unitwf
@@ -3199,7 +3178,7 @@ module io
         end do
      end if
 
-     lr_ = io_descr_locreg(descr, iorbp)
+     lr_ = io_descr_locreg(descr, iorbp, gdom)
      phi = f_malloc_ptr(array_dim(lr_) * nspinor, id = "phi")
      unitwf = 99
      do i = 1, nspinor
@@ -3346,7 +3325,7 @@ module io
      else
         nspinor_ = dict_len(onewave)
         do i = 1, nspinor
-           fwave(i) = onewave // i
+           fwave(i) = onewave // (i - 1)
         end do
      end if
      if (f_err_raise(nspinor /= nspinor_, "inconsistent nspinor", &
@@ -3357,7 +3336,7 @@ module io
         if (.not. lstat) return
      end do
 
-     lr = io_descr_locreg(descr, iorbp)
+     lr = io_descr_locreg(descr, iorbp, glr%mesh%dom)
 
      reformat = .false.
      unitwf = 99
@@ -3406,18 +3385,20 @@ module io
      call deallocate_locreg_descriptors(lr)
    end subroutine io_descr_phi_for_glr
    
-   function io_descr_phig_iorbp(descr, iorbp, ispinor, lr) result(phig)
+   function io_descr_phig_iorbp(descr, iorbp, ispinor, lr, gdom) result(phig)
      use module_precisions
      use dictionaries
      use locregs
      use f_utils
      use module_bigdft_arrays
      use yaml_strings
+     use at_domain
      implicit none
      type(io_descriptor), intent(in) :: descr
      integer, intent(in) :: iorbp, ispinor
      real(wp), dimension(:,:,:,:,:,:), pointer :: phig
      type(locreg_descriptors), intent(out), optional :: lr
+     type(domain), intent(in), optional :: gdom
 
      type(dictionary), pointer :: onewave
      integer :: i, nspinor, unitwf
@@ -3457,7 +3438,7 @@ module io
      call f_file_exists(file = trim(descr%path)//trim(fwave(ispinor)), exists = ok)
      if (.not. ok) return
 
-     lr_ = io_descr_locreg(descr, iorbp)
+     lr_ = io_descr_locreg(descr, iorbp, gdom)
 
      unitwf = 99
      call f_open_file(unitwf, file = trim(descr%path)//trim(fwave(ispinor)), &
@@ -3742,28 +3723,6 @@ module io
      end if
    end subroutine filename_of_iorbp
 
-   !> Associate to the absolute value of orbital a filename which depends of the k-point and
-   !! of the spin sign
-   subroutine open_filename_of_iorbp(unitfile,lbin,filename,orbs,iorbp,ispinor,iorb_out,iorb_shift,iiorb)
-     use module_types
-     use f_utils
-     implicit none
-     character(len=*), intent(in) :: filename
-     logical, intent(in) :: lbin
-     integer, intent(in) :: iorbp,ispinor
-     type(orbitals_data), intent(in) :: orbs
-     !>on entry, it suggests the opening unit. On exit, returns the first valid value to which the unit can be associated
-     integer, intent(inout) :: unitfile
-     integer, intent(out) :: iorb_out
-     integer, intent(in), optional :: iorb_shift,iiorb
-     !local variables
-     character(len=500) :: filename_out
-
-     call filename_of_iorbp(lbin,filename,orbs,iorbp,ispinor,filename_out,iorb_out,iorb_shift=iorb_shift,iiorb=iiorb)
-     call f_open_file(unitfile,file=filename_out,binary=lbin)
-
-   end subroutine open_filename_of_iorbp
-   
    !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
    !! have changed
    subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
@@ -3825,7 +3784,6 @@ module io
      integer :: ierr, imatformat_local
      integer :: stat(mpi_status_size)
 !!$ integer :: ierr
-     type(orbitals_data) :: fake_orbs
      type(io_descriptor) :: mywaves
 
      ! DEBUG
@@ -3894,52 +3852,30 @@ module io
                 at%astruct%nat, tmb%orbs, tmb%lzd%glr%mesh_coarse%dom)
         end if
 
-        if (input_frag%nfrag>1) then
-           call nullify_orbitals_data(fake_orbs)
-           call min_orbs_to_orbs_point(ref_frags(ifrag_ref)%fbasis%forbs,fake_orbs)
-           fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
-           fake_orbs%iokpt = 1
-           fake_orbs%isorb = 0
-           fake_orbs%norbp = fake_orbs%norb
-        end if
-
         ! loop over orbitals of this fragment
         loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-           loop_iorb: do iorbp=1,tmb%orbs%norbp
-              iiorb=iorbp+tmb%orbs%isorb
-              !ilr = ref_frags(ifrag)%fbasis%forbs%inwhichlocreg(iiorb)
-              ilr=tmb%orbs%inwhichlocreg(iiorb)
-              iiat=tmb%orbs%onwhichatom(iiorb)
+           forb = iforb+isforb
+           if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
+              forb = forb + tmb%orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
+           end if
+           ilr=tmb%orbs%inwhichlocreg(forb)
+           iorbp = forb - tmb%orbs%isorb
+           if (iorbp < 1 .or. iorbp > tmb%orbs%norbp) cycle
 
-              forb = iforb+isforb
-              if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
-                 forb = forb + tmb%orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
-              end if
-              ! check if this ref frag orbital corresponds to the orbital we want
-              if (iiorb/=forb) cycle
-
-              do ispinor=1,tmb%orbs%nspinor
-                 ! in general this might point to a different tmb
-                 phi_array_old(iorbp)%psig => io_descr_phig(mywaves, iforb, ispinor, &
-                      Lzd_old%Llr(ilr))
-                 call f_memcpy(rxyz_old(1, isfat+1), mywaves%astruct%rxyz(1,1), &
-                      3 * ref_frags(ifrag_ref)%astruct_frg%nat)
-              end do
-
-              !complete the initialization of the localization region
-
-
-           end do loop_iorb
+           do ispinor=1,tmb%orbs%nspinor
+              ! in general this might point to a different tmb
+              phi_array_old(iorbp)%psig => io_descr_phig(mywaves, iforb, ispinor, &
+                   Lzd_old%Llr(ilr), gdom = tmb%lzd%glr%mesh%dom)
+           end do
+           call f_memcpy(rxyz_old(1, isfat+1), mywaves%astruct%rxyz(1,1), &
+                3 * ref_frags(ifrag_ref)%astruct_frg%nat)
         end do loop_iforb
         isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
         isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
 
-        if (input_frag%nfrag>1) then
-           call deallocate_orbs(fake_orbs)
-        end if
+        call io_deallocate_descriptor(mywaves)
      end do
      Lzd_old%hgrids = Lzd_old%Llr(1)%mesh_coarse%hgrids
-     call io_deallocate_descriptor(mywaves)
      call timing(iproc,'readtmbfiles','OF')
 
      call timing(iproc,'tmbrestart','ON')
