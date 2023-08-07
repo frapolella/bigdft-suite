@@ -821,6 +821,37 @@ if __name__ == '__main__':
     os.system('rm '+fname)
 
 
+def tarfile_is_coherent(filename):
+    """Checks the coherency of the tarfile.
+    
+    Args:
+        filename(str): path of the tarfile.
+        
+    Returns:
+        bool: True if the tarfile is good to go.
+
+    Raises:
+        Exception if the tarfile is not valid.
+
+    """
+    from os.path import getsize, isfile
+    import tarfile
+
+    if not isfile(filename):
+        raise IOError('Tarfile not existing')
+
+    if getsize(filename) <= 0:
+        raise IOError('Zerosize tarfile')
+
+    tardude = tarfile.open(filename)
+    members = tardude.getmembers()
+    for member_info in members:
+        check = tardude.extractfile(member_info.name)
+    tardude.close()
+
+    return True
+
+
 def create_tarball(filename, files, objects={}):
     """
     Assemble files and objects in a tarball

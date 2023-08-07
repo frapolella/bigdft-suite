@@ -14,6 +14,7 @@ def plot_field_vals(record, ax, xlim):
         extra_range_kwargs = {k: v[xlim[0]-ist:xlim[1]-ist]
                               for k, v in fv.get('array_kwargs',
                                                  {}).items()}
+
         plot_one_field_vals(ax, range(*xlim),
                             fv['values'][xlim[0]-ist:xlim[1]-ist],
                             label=fv['label'], errors=errors,
@@ -142,7 +143,7 @@ class SequenceRecord():
         self.features.append({label: feature})
 
     def append_sequence_field(self, field_vals, label='', errors=None,
-                              **kwargs):
+                              array_kwargs={}, **kwargs):
         """Introduce a sequence field to be plot.
 
         Args:
@@ -151,6 +152,8 @@ class SequenceRecord():
             errors (array-like): errorbar on to be represented, in the order of
                 sequence residues.
             label (str): label of the values, to be put in the legend.
+            array_kwargs (dict): dictionary of kargs whose values are arrays of
+                the same length of field_vals
             **kwargs: keyword arguments to be employed in the
                 `plot_one_field_vals` function.
 
@@ -158,6 +161,7 @@ class SequenceRecord():
         self.field_vals.append({'values': field_vals,
                                 'label': label,
                                 'errors': errors,
+                                'array_kwargs': array_kwargs,
                                 'kwargs': kwargs})
 
     def define_interesting_chunks(self, chunks):
@@ -545,11 +549,15 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
                      'set_ylim': {'args': ylim},
                      'legend': {'loc': 'best'}}
             kwargs = {}  # 'label': label}
+            array_kwargs = {}
             if isinstance(fv, dict):
                 specs.update(fv.get('specs', {}))
                 kwargs.update(fv.get('kwargs', {}))
+                array_kwargs.update({k: v[lu] 
+                                     for k, v in fv.get('array_kwargs', {}).items()})
             record.append_sequence_field(field_vals=fvt, label=label,
                                          errors=fve, specs=specs,
+                                         array_kwargs=array_kwargs,
                                          **kwargs)
         records[title] = record
     return records

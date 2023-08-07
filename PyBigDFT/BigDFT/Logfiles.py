@@ -486,6 +486,8 @@ class Logfile:
 
     def _initialize_class(self, d):
         import numpy
+        import os
+        from BigDFT import BZ
         # : dictionary of the logfile (serialization of yaml format)
         self.log = d
         # here we should initialize different instances of the logfile class
@@ -510,12 +512,10 @@ class Logfile:
                 self.astruct.update({'forces': self.forces})
                 delattr(self, 'forces')
         elif hasattr(self, 'evals'):
-            from BigDFT import BZ
             #: Eigenvalues of the run, represented as a
             #  :class:`BigDFT.BZ.BandArray` class instance
             self.evals = [BZ.BandArray(self.evals), ]
         if hasattr(self, 'sdos'):
-            import os
             # load the different sdos files
             sd = []
             for f in self.sdos:
@@ -544,6 +544,8 @@ class Logfile:
                 self.memory[title] = getattr(self, key)
                 if key != 'memory_peak':
                     delattr(self, key)
+        datadir = os.path.join(self.log['outdir'], self.log['Data Writing directory'])
+        self.datadir = datadir
 
     def _fermi_level_from_evals(self, evals):
         import numpy
@@ -716,6 +718,25 @@ class Logfile:
         else:
             print('No plot necessary, less than two points found')
         return self.ax1
+
+    def to_json(self, outfile):
+        """Convert the logfile stream into a JSON file.
+
+        Args:
+           outfile (str): Path of the JSON output file.
+        """
+        import json
+        if len(self) == 0:
+            jsondict=self.log.copy()
+            jsondict['Timestamp of this run']=str(jsondict['Timestamp of this run'])
+        else:
+            jsondict = []
+            for lf in self:
+                dt = lf.log.copy()
+                dt['Timestamp of this run']=str(dt['Timestamp of this run'])
+                jsondict.append(dt)
+        with open(ofile,'w') as ofl:
+            json.dump(dt,ofl)
 
     def _print_information(self):
         """Display short information about the logfile (used by str)."""
