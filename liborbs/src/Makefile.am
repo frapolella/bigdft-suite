@@ -77,7 +77,6 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	reformatting.f90 \
 	kernel_per_optim.f90 \
 	kernel_slab_simple.f90 \
-	precond_hyb.f90 \
 	precond_slab.f90 \
 	precond_per_optim.f90 \
 	scalprod.f90 \

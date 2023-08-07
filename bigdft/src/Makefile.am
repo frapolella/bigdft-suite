@@ -182,6 +182,7 @@ libmain_a_SOURCES = \
 	$(high_level)
 
 $(libmain_a_OBJECTS): modules/libmodules.a
+memguess.o: modules/libmodules.a
 
 libabscalc_a_SOURCES = \
 	lanczos_base.f90 \

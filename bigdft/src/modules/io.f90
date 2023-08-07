@@ -1118,7 +1118,7 @@ module io
          do iat=1,nat
             write(unitwf,'(3(1x,e24.17))') (rxyz(j,iat),j=1,3)
          enddo
-         call dump_array_txt(lr, unitwf, psi, withKeys = .true.)
+         call dump_array_txt(lr, unitwf, psi)
       else
          write(unitwf) iorb,eval
          write(unitwf) lr%mesh_coarse%hgrids
@@ -1130,7 +1130,7 @@ module io
          do iat=1,nat
             write(unitwf) (rxyz(j,iat),j=1,3)
          enddo
-         call dump_array_bin(lr, unitwf, psi, withKeys = .true.)
+         call dump_array_bin(lr, unitwf, psi)
       end if      
 
       if (get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) call yaml_map('Wavefunction written No.',iorb)
@@ -1467,19 +1467,25 @@ module io
         !if (bigdft_mpi%iproc==0) print*,'formatted: ',formatted
         if (formatted) then
            read(unitwf,*,iostat=i_stat) ival, wval
+           write(error, "(A)") "cannot read orbital id and eigen value."
            if (i_stat /= 0) return
            if (present(iorb)) iorb = ival
            if (present(eval)) eval = wval
            read(unitwf,*,iostat=i_stat) hgrids(1),hgrids(2),hgrids(3)
+           write(error, "(A)") "cannot read hgrid values."
            if (i_stat /= 0) return
+           write(error, "(A)") "cannot read grid values."
            read(unitwf,*,iostat=i_stat) n1, n2, n3
            if (i_stat /= 0) return
            read(unitwf, "(A)",iostat=i_stat) line
            if (i_stat /= 0) return
+           write(error, "(A)") "cannot read grid starting offsets."
            read(line,*,iostat=i_stat) ns1,ns2,ns3
            if (i_stat == 0) then
+              write(error, "(A)") "cannot read localisation region parameters."
               read(unitwf,*,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
               if (i_stat /= 0) return
+              write(error, "(A)") "cannot read atom number."
               read(unitwf,*,iostat=i_stat) nat
               if (i_stat /= 0) return
            else
@@ -1508,6 +1514,7 @@ module io
               enddo
            else
               do iat=1,nat
+                 write(error, "(A)") "cannot read atom positions."
                  read(unitwf,*,iostat=i_stat)
                  if (i_stat /= 0) return
               enddo

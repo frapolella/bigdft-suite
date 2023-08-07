@@ -144,6 +144,7 @@ contains
     logrid_c = .false.
     logrid_f = .false.
     call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 0, "nseg_c for no points")
     call compare(wfd%nseg_f, 0, "nseg_f for no points")
     call compare(wfd%nvctr_c, 0, "nvctr_c for no points")
@@ -155,6 +156,7 @@ contains
     logrid_c(3, 8, 10) = .true.
     call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     call verify(wfd_is_global(wfd), "global grid coarse only")
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 3, "nseg_c")
     call compare(wfd%nseg_f, 0, "nseg_f")
     call compare(wfd%nvctr_c, 10, "nvctr_c")
@@ -169,6 +171,7 @@ contains
     logrid_f(5:6, 8, 9) = .true.
     call init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     call verify(wfd_is_global(wfd), "global grid")
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 3, "nseg_c")
     call compare(wfd%nseg_f, 2, "nseg_f")
     call compare(wfd%nvctr_c, 10, "nvctr_c")
@@ -201,6 +204,7 @@ contains
     logrid_c = .false.
     logrid_f = .false.
     call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f)
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 0, "nseg_c for no points")
     call compare(wfd%nseg_f, 0, "nseg_f for no points")
     call compare(wfd%nvctr_c, 0, "nvctr_c for no points")
@@ -216,6 +220,7 @@ contains
     call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
          do_allocate = .true., nbox_local = nbox_l)
     call verify(.not. wfd_is_global(wfd), "global grid coarse only")
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 2, "nseg_c")
     call compare(wfd%nseg_f, 0, "nseg_f")
     call compare(wfd%nvctr_c, 3, "nvctr_c")
@@ -236,6 +241,7 @@ contains
     call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox_c, logrid_f, nbox_f, &
          do_allocate = .true., nbox_local = nbox_l)
     call verify(.not. wfd_is_global(wfd), "global grid")
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 2, "nseg_c")
     call compare(wfd%nseg_f, 1, "nseg_f")
     call compare(wfd%nvctr_c, 3, "nvctr_c")
@@ -325,6 +331,7 @@ contains
     outofzone = 0
     call extract_from_box(wfd, n1, n2, n3, wfdG, nbox, outofzone)
     call verify(.not. wfd_is_global(wfd), "global grid")
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 2, "nseg_c")
     call compare(wfd%nseg_f, 1, "nseg_f")
     call compare(wfd%nvctr_c, 3, "nvctr_c")
@@ -367,6 +374,7 @@ contains
     call extract_from_sphere(wfd, n1, n2, n3, 0, 0, 0, .false., .false., .false., &
          hx, hy, hz, wfdG, (/ 0.4_gp, 1.4_gp, 1.8_gp /), 0.35_gp, nbox)
     call verify(.not. wfd_is_global(wfd), "global grid")
+    call verify(wfd_check(wfd), "consistency check")
     call compare(wfd%nseg_c, 2, "nseg_c")
     call compare(wfd%nseg_f, 1, "nseg_f")
     call compare(wfd%nvctr_c, 3, "nvctr_c")

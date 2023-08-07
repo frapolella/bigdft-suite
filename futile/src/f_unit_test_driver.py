@@ -54,7 +54,11 @@ if __name__ == "__main__":
           label = list(test.keys())[0]
           trs.write(":test-result: ")
           test = test[label]
+          label = "%s (%s)" % (suite, label)
           if isinstance(test, str) and test == "succeed":
+            trs.write("PASS")
+            print(PASS(options.color) + label)
+          elif isinstance(test, dict) and test["status"] == "succeed":
             trs.write("PASS")
             print(PASS(options.color) + label)
           elif isinstance(test, dict) and test["status"] == "skipped":

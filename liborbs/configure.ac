@@ -23,6 +23,7 @@ PKG_PROG_PKG_CONFIG()
 AX_DYNAMIC_LIBRARIES("no", [daub_to_isf], [])
 AX_MPI()
 AX_ATLAB()
+AX_LINALG()
 
 dnl Use the simple or the optimised convolution code.
 AC_MSG_CHECKING([for convolution optimisation])
@@ -43,7 +44,7 @@ AX_ACC_OCL()
 dnl AX_ACC_MIC()
 
 dnl Agregate all the optional libs.
-LIB_ORBS_DEPS="$LIBOCL_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS"
+LIB_ORBS_DEPS="$LIBOCL_LIBS $LIB_ATLAB_LIBS $LIB_FUTILE_LIBS $LINALG_LIBS"
 if test $ax_FUTILE_static != "yes" ; then
    LIB_ORBS_DEPS="$LIB_ORBS_DEPS $LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"
 fi
