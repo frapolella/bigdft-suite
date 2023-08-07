@@ -150,6 +150,7 @@ class BioSystemSerialization():
         analysis of the BioSystem is possible
         """
         from futile.Utils import create_tarball, serialize_objects
+        from futile.Utils import tarfile_is_coherent
         # import json
         from BigDFT import Systems
 
@@ -169,6 +170,7 @@ class BioSystemSerialization():
                     dictionaries, extra_encoder_functions=[system_encoding])
 
         create_tarball(archive, self.files, objects)
+        tarfile_is_coherent(archive)
 
 
 class Sequence():
