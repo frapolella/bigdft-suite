@@ -12,6 +12,7 @@
   <repository type="tarball" name="fftw" href="http://www.fftw.org/"/>
   <repository type="tarball" name="ntpoly" href="https://github.com/william-dawson/NTPoly/archive/"/>
   <repository type="tarball" name="dbfft" href="https://github.com/intel/double-batched-fft-library/archive/refs/tags/"/>
+  <repository type="tarball" name="levelzero" href="https://github.com/oneapi-src/level-zero/archive/refs/tags/"/>
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
     <branch repo="libxc" module="libxc-4.3.4.tar.gz" version="4.3.4" checkoutdir="libxc">
@@ -25,6 +26,15 @@
 
   <cmake id="dbfft" use-ninja="no">
      <branch repo="dbfft"  module="v0.3.6.tar.gz" version="0.3.6" checkoutdir="dbfft"/>
+     <dependencies>
+      <if condition-set="no_intel_gpu">
+         <dep package="levelzero"/>
+      </if>
+    </dependencies>
+  </cmake>
+
+  <cmake id="levelzero" use-ninja="no">
+     <branch repo="levelzero"  module="v1.13.1.tar.gz" version="1.13.1" checkoutdir="levelzero"/>
   </cmake>
 
   <cmake id="spglib-dev" use-ninja="no">

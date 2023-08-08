@@ -49,6 +49,9 @@
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
+      <if condition-set="sycl">
+         <dep package="dbfft"/>
+      </if>
     </dependencies>
   </autotools>
 
