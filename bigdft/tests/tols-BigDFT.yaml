@@ -241,6 +241,9 @@ kpts_Graphene:
  EH: 1.1e-10
  Epot: 1.e-10
 
+kpts_GrapheneRestart:
+ EH: 1.1e-10
+
 kpts_SiBulk:
  Clean forces norm (Ha/Bohr): 1.6e-10
  Average noise forces: 1.5e-10
