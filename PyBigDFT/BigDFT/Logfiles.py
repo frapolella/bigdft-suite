@@ -735,8 +735,8 @@ class Logfile:
                 dt = lf.log.copy()
                 dt['Timestamp of this run']=str(dt['Timestamp of this run'])
                 jsondict.append(dt)
-        with open(ofile,'w') as ofl:
-            json.dump(dt,ofl)
+        with open(outfile,'w') as ofl:
+            json.dump(jsondict,ofl)
 
     def _print_information(self):
         """Display short information about the logfile (used by str)."""

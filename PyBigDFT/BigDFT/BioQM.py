@@ -107,8 +107,8 @@ class BioSystemSerialization():
         from BigDFT.Logfiles import Logfile
         import tarfile
         if hasattr(biosys, 'archive'):
-            tardude = tarfile.open(filename)
-            members = tardude.getmembers()
+            tardude = tarfile.open(biosys.archive)
+            members = [m.name for m in tardude.getmembers()]
             tardude.close()
             self.files = {f: {'archive': biosys.archive, 'file': f}
                           for f in ['posinp.pdb', 'log.yaml',
