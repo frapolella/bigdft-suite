@@ -86,15 +86,16 @@ module bigpoly_io
     end subroutine bigpoly_read_to_dense
 
     !> Write a matrix to matrix market.
-    subroutine bigpoly_write_matrix(inmat, inval, filename, comm, binary)
+    subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
+        filename, binary)
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: inmat
       !> Input CheSS matrix of data.
       type(matrices), intent(in) :: inval
       !> The name of the file to write to.
       character(len=*), intent(in) :: filename
-      !> The communicator to distribute along.
-      integer, intent(in) :: comm
       !> True if it's a binary matrix.
       logical, intent(in) :: binary
       ! Local variables
@@ -106,7 +107,7 @@ module bigpoly_io
       call constructprocessgrid(comm)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(inmat, inval, ntinmat)
+      call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat)
 
       ! Write
       if (binary) then

@@ -519,12 +519,13 @@ module get_kernel
               end if
           else if (scf_mode == LINEAR_NTPOLY) then
               if (iproc==0) call yaml_map('method','NTPoly')
-              call ntpoly_solve(tmb%linmat%smat(2), tmb%linmat%ham_, &
+              call ntpoly_solve(iproc, nproc, bigdft_mpi%mpi_comm, &
+                                tmb%linmat%smat(2), tmb%linmat%ham_, &
                                 tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
                                 tmb%linmat%smat(3), tmb%linmat%kernel_, &
                                 tmb%linmat%ovrlppowers_(2), &
                                 int(sum(orbs%occup)), energs%ebs, &
-                                invert_overlap_matrix, bigdft_mpi%mpi_comm)
+                                invert_overlap_matrix)
           end if
 
           ! Eigenvalues not available, therefore take -.5d0
