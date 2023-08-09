@@ -544,7 +544,8 @@ class Logfile:
                 self.memory[title] = getattr(self, key)
                 if key != 'memory_peak':
                     delattr(self, key)
-        datadir = os.path.join(self.log['outdir'], self.log['Data Writing directory'])
+        datadir = os.path.join(self.log['outdir'],
+                               self.log['Data Writing directory'])
         self.datadir = datadir
 
     def _fermi_level_from_evals(self, evals):
@@ -727,16 +728,18 @@ class Logfile:
         """
         import json
         if len(self) == 0:
-            jsondict=self.log.copy()
-            jsondict['Timestamp of this run']=str(jsondict['Timestamp of this run'])
+            jsondict = self.log.copy()
+            timestr = str(jsondict['Timestamp of this run'])
+            jsondict['Timestamp of this run'] = timestr
         else:
             jsondict = []
             for lf in self:
                 dt = lf.log.copy()
-                dt['Timestamp of this run']=str(dt['Timestamp of this run'])
+                timestr = str(dt['Timestamp of this run'])
+                dt['Timestamp of this run'] = timestr
                 jsondict.append(dt)
-        with open(outfile,'w') as ofl:
-            json.dump(jsondict,ofl)
+        with open(outfile, 'w') as ofl:
+            json.dump(jsondict, ofl)
 
     def _print_information(self):
         """Display short information about the logfile (used by str)."""

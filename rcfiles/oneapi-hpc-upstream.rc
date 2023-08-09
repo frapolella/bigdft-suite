@@ -60,5 +60,6 @@ module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER='mpicxx' -DCMAKE_BUILD_TYPE=RE
 module_autogenargs['gsl'] = env_configuration()
 module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no" #--disable-shared --enable-static=yes
 module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
-module_cmakeargs['costa']= "-DCMAKE_CXX_FLAGS=-fPIC"
-prefix='/nfs/site/home/bauinger/bigDFT_benchmarks/upstream'
+module_cmakeargs['costa'] = "-DCMAKE_CXX_FLAGS=-fPIC"
+#prefix='/nfs/site/home/bauinger/bigDFT_benchmarks/upstream'
+module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=YES"

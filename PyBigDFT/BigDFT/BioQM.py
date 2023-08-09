@@ -30,7 +30,7 @@ def load(archive, serialization_version=None, options={}):
     jsonfile = join(tmpdir, 'log.json')
     yamlfile = join(tmpdir, 'log.yaml')
     logfile = jsonfile if isfile(jsonfile) else yamlfile
-    sys.set_qm_run(yamlfile)
+    sys.set_qm_run(logfile)
     for version, attrs in BioSystemSerialization.cached_attributes.items():
         if serialization_version is not None:
             desired = serialization_version
