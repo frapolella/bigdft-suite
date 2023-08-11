@@ -104,24 +104,18 @@ module bigpoly_io
       call f_routine(id='write_matrix_mtx')
 
       ! Create the process grid
-      call constructprocessgrid(comm)
+      call constructprocessgrid(comm, process_slices_in=1))
 
       ! Conversion of input matrix.
       call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat)
 
-
-print *,'here'
-      call fmpi_barrier()
-flush(6)
       ! Write
       if (binary) then
          call writematrixtobinary(ntinmat, filename)
       else
          call writematrixtomatrixmarket(ntinmat, filename)
       end if
-call fmpi_barrier()
-print *,'there'
-flush(6)
+
       ! Cleanup
       call destructmatrix(ntinmat)
       call destructprocessgrid()
