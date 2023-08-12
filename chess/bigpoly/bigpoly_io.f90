@@ -104,7 +104,7 @@ module bigpoly_io
       call f_routine(id='write_matrix_mtx')
 
       ! Create the process grid
-      call constructprocessgrid(comm, process_slices_in=1))
+      call constructprocessgrid(comm, process_slices_in=1)
 
       ! Conversion of input matrix.
       call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat)
