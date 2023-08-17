@@ -63,3 +63,4 @@ module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/inte
 module_cmakeargs['costa'] = "-DCMAKE_CXX_FLAGS=-fPIC"
 #prefix='/nfs/site/home/bauinger/bigDFT_benchmarks/upstream'
 module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=YES"
+prefix='/opt/upstream'
