@@ -27,8 +27,9 @@ module bigpoly_io
   use psmatrixmodule, only : matrix_ps, constructmatrixfrommatrixmarket, &
      constructmatrixfrombinary, gathermatrixtoprocess, &
      writematrixtomatrixmarket, writematrixtobinary, destructmatrix
-  use smatrixmodule, only : matrix_lsr, destructmatrix
+  use smatrixmodule, only : matrix_lsr, destructmatrix, printmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
+  use bigpoly, only : bigpoly_options
   implicit none
   private
 
@@ -100,6 +101,8 @@ module bigpoly_io
       logical, intent(in) :: binary
       ! Local variables
       type(matrix_ps) :: ntinmat
+      type(matrix_lsr) :: lmat
+      logical :: serial
 
       call f_routine(id='write_matrix_mtx')
 
@@ -110,14 +113,21 @@ module bigpoly_io
       call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat)
 
       ! Write
-      if (binary) then
-         call writematrixtobinary(ntinmat, filename)
+      serial = bigpoly_options//'serial_io'
+      if (.not. serial) then
+         if (binary) then
+            call writematrixtobinary(ntinmat, filename)
+         else
+            call writematrixtomatrixmarket(ntinmat, filename)
+         end if
       else
-         call writematrixtomatrixmarket(ntinmat, filename)
+         call gathermatrixtoprocess(ntinmat, lmat)
+         if (iproc .eq. 0) call printmatrix(lmat, filename)
       end if
 
       ! Cleanup
       call destructmatrix(ntinmat)
+      call destructmatrix(lmat)
       call destructprocessgrid()
 
       call f_release_routine()
