@@ -14,6 +14,11 @@
   <repository type="tarball" name="dbfft" href="https://github.com/intel/double-batched-fft-library/archive/refs/tags/"/>
   <repository type="tarball" name="levelzero" href="https://github.com/oneapi-src/level-zero/archive/refs/tags/"/>
   <repository type="tarball" name="intelruntime" href="https://github.com/intel/compute-runtime/archive/refs/tags/"/>
+  <repository type="tarball" name="intelgraphicscompiler" href="https://github.com/intel/intel-graphics-compiler/archive/refs/tags/"/>
+  <repository type="tarball" name="llvm" href="https://github.com/llvm/llvm-project/releases/download/llvmorg-16.0.6/"/>
+  <repository type="tarball" name="spirv" href="https://github.com/KhronosGroup/SPIRV-LLVM-Translator/archive/refs/tags/"/>
+  <repository type="tarball" name="opencl-clang" href="https://github.com/intel/opencl-clang/archive/refs/tags/"/>
+  
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
     <branch repo="libxc" module="libxc-4.3.4.tar.gz" version="4.3.4" checkoutdir="libxc">
@@ -30,7 +35,7 @@
      <dependencies>
       <if condition-set="no_intel_gpu">
          <dep package="levelzero"/>
-         <dep package="intelruntime"/>
+         <!-- <dep package="intelruntime"/> -->
       </if>
     </dependencies>
   </cmake>
@@ -41,7 +46,35 @@
 
   <cmake id="intelruntime" use-ninja="no">
      <branch repo="intelruntime"  module="23.22.26516.18.tar.gz" version="23.22.26516.18" checkoutdir="intelruntime"/>
+     <dependencies>
+       <dep package="igc"/>
+    </dependencies>          
   </cmake>
+
+  <cmake id="igc" use-ninja="no">
+     <branch repo="intelgraphicscompiler"  module="igc-1.0.14062.11.tar.gz" version="1.0.14062.11" checkoutdir="igc"/>
+     <cmakeargs value="-DIGC_OPTION__LLVM_PREFERRED_VERSION=16.0.6 -DIGC_OPTION__SPIRV_TOOLS_MODE=Prebuilds -DIGC_OPTION__USE_PREINSTALLED_SPIRV_HEADERS=ON"/>
+     <dependencies>
+       <dep package="llvm"/>
+       <dep package="spirv"/>
+       <dep package="opencl-clang"/>
+      </dependencies>               
+  </cmake>
+
+  <cmake id="llvm" use-ninja="no" cmakedir="llvm">
+     <branch repo="llvm"  module="llvm-project-16.0.6.src.tar.xz" version="16.0.6" checkoutdir="llvm"/>
+    <cmakeargs value="-DCMAKE_BUILD_TYPE=Release"/>
+  </cmake>
+
+  <cmake id="spirv" use-ninja="no">
+     <branch repo="spirv"  module="v16.0.0.tar.gz" version="16.0.0" checkoutdir="spirv"/>
+  </cmake>
+
+  <cmake id="opencl-clang" use-ninja="no">
+     <branch repo="opencl-clang"  module="v16.0.0.tar.gz" version="16.0.0" checkoutdir="opencl-clang"/>
+  </cmake>
+
+
 
   <cmake id="spglib-dev" use-ninja="no">
      <branch repo="spglib-dev"  module="v1.11.2.1.tar.gz" version="1.11.2.1" checkoutdir="spglib-dev"/>
