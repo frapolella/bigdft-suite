@@ -88,7 +88,7 @@
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
-    <branch repo="local" module="bigdft-1.9.4.tar.gz" version="1.9.4" checkoutdir="bigdft"/>
+    <branch repo="local" module="bigdft-1.9.4.*.tar.gz" version="1.9.4" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
@@ -114,7 +114,7 @@
   </autotools>
 
   <distutils id="PyBigDFT">
-    <branch repo="local" module="PyBigDFT-1.0.tar.gz" version="1.0" checkoutdir="PyBigDFT"/>
+    <branch repo="local" module="PyBigDFT-1.0.6.tar.gz" version="1.0.6" checkoutdir="PyBigDFT"/>
     <dependencies>
       <if condition-unset="no_upstream">
         <dep package="client-upstream-suite"/>

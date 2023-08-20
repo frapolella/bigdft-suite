@@ -672,6 +672,7 @@ class MetaModule(Package):
         return None
 
     def do_dist(self, buildscript):
+        from glob import glob
         buildscript.set_action(_('Creating tarball for'), self)
         # Prepare a directory for the meta tarball.
         destdir = os.path.join(self.get_builddir(buildscript), self.name)
@@ -696,9 +697,22 @@ class MetaModule(Package):
                 continue
             if (mod.branch.repository.name == "local" or buildscript.config.nonet):
                 tarfile = os.path.basename(mod.branch.module)
-                tar = os.path.join(SRCDIR, "tarballs", tarfile)
-                if not os.path.exists(tar):
-                    tar = os.path.join(mod.get_builddir(buildscript), tarfile)
+                # tar = os.path.join(SRCDIR, "tarballs", tarfile)
+                found = False
+                filelist=reversed(sorted(glob(os.path.join(SRCDIR, "tarballs", tarfile))))
+                for tar in filelist:
+                    found = os.path.exists(tar)
+                    if found:
+                        break
+                if not found:
+                    filelist=reversed(sorted(glob(os.path.join(mod.get_builddir(buildscript), tarfile))))
+                    for tar in filelist:
+                        found = os.path.exists(tar)
+                        if found:
+                            break
+                assert found, ('tar', tarfile, tar)
+                    # if not os.path.exists(tar):
+                    #     tar = os.path.join(mod.get_builddir(buildscript), tarfile)
                 shutil.copy(tar, tarballdir)
             if hasattr(mod.branch, "patches"):
                 for patch in mod.branch.patches:
