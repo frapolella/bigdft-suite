@@ -5,7 +5,7 @@
 conditions.add("testing")
 conditions.add("python")
 #List the module the this rcfile will build
-moduleset = 'bigdft'
+moduleset = 'suite'  # 'bigdft'
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
 def env_configuration():

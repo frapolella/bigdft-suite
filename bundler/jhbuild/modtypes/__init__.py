@@ -672,7 +672,16 @@ class MetaModule(Package):
         return None
 
     def do_dist(self, buildscript):
-        from glob import glob
+
+        def wildcard_occurrence(path):
+            from glob import glob
+            filename=None
+            for tar in reversed(sorted(glob(path))):
+                if os.path.exists(tar):
+                    filename = tar
+                    break
+            return filename
+
         buildscript.set_action(_('Creating tarball for'), self)
         # Prepare a directory for the meta tarball.
         destdir = os.path.join(self.get_builddir(buildscript), self.name)
@@ -698,21 +707,10 @@ class MetaModule(Package):
             if (mod.branch.repository.name == "local" or buildscript.config.nonet):
                 tarfile = os.path.basename(mod.branch.module)
                 # tar = os.path.join(SRCDIR, "tarballs", tarfile)
-                found = False
-                filelist=reversed(sorted(glob(os.path.join(SRCDIR, "tarballs", tarfile))))
-                for tar in filelist:
-                    found = os.path.exists(tar)
-                    if found:
-                        break
-                if not found:
-                    filelist=reversed(sorted(glob(os.path.join(mod.get_builddir(buildscript), tarfile))))
-                    for tar in filelist:
-                        found = os.path.exists(tar)
-                        if found:
-                            break
-                assert found, ('tar', tarfile, tar, 
-                               list(reversed(sorted(glob(os.path.join(SRCDIR, "tarballs", tarfile))))),
-                               list(reversed(sorted(glob(os.path.join(mod.get_builddir(buildscript), tarfile))))))
+                tar = wildcard_occurrence(os.path.join(SRCDIR, "tarballs", tarfile))
+                if tar is None:
+                    tar = wildcard_occurrence(os.path.join(mod.get_builddir(buildscript), tarfile))
+                assert tar is not None, ('tar', tarfile)
                     # if not os.path.exists(tar):
                     #     tar = os.path.join(mod.get_builddir(buildscript), tarfile)
                 shutil.copy(tar, tarballdir)

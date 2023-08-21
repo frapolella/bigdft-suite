@@ -29,7 +29,9 @@ class UnitCell:
         if isinstance(cell[0], list):
             self.cell = cell
         else:
-            self.cell = [[float(cell[0]), 0, 0], [0, float(cell[1]), 0], [0, 0, float(cell[2])]]
+            self.cell = [[float(cell[0]), 0, 0],
+                         [0, float(cell[1]), 0],
+                         [0, 0, float(cell[2])]]
 
         # Check that the unit cell is valid
         if self[2, 2] == float("inf") and not (self[1, 1] == float("inf") and
