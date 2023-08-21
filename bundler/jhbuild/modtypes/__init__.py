@@ -424,7 +424,12 @@ them into the prefix."""
             # also if in nonet mode extract all the dist files which are available
             domethod = self.branch.repository.name == "local" or buildscript.config.nonet
             if not domethod:
-                tar = os.path.join(SRCDIR, "tarballs", os.path.basename(self.branch.module))
+                try:
+                    self.branch._check_tarball()
+                    tar = self.branch._local_tarball
+                except Exception as e:
+                    tar = os.path.join(self.config.tarballdir, os.path.basename(self.branch.module))
+                    #tar = os.path.join(SRCDIR, "tarballs", os.path.basename(self.branch.module))
                 domethod = not os.path.exists(tar)
         if phase == 'setup' and self.branch is not None:
             domethod = self.branch.repository.name == "local"
@@ -702,18 +707,23 @@ class MetaModule(Package):
             shutil.rmtree(patchdir)
         os.mkdir(patchdir)
         for mod in module_list:
-            if mod.branch is None:
+            if mod.branch is None:  # those are metamodules
                 continue
             if (mod.branch.repository.name == "local" or buildscript.config.nonet):
                 tarfile = os.path.basename(mod.branch.module)
                 # tar = os.path.join(SRCDIR, "tarballs", tarfile)
-                tar = wildcard_occurrence(os.path.join(SRCDIR, "tarballs", tarfile))
+                # first search for most recent dist in the build
+                tar = wildcard_occurrence(os.path.join(mod.get_builddir(buildscript), tarfile))
+                # otherwise take a recently made dist if this has not been updated recently
                 if tar is None:
                     tar = wildcard_occurrence(os.path.join(mod.get_builddir(buildscript), tarfile))
+                # one of the two has to exist
                 assert tar is not None, ('tar', tarfile)
-                    # if not os.path.exists(tar):
-                    #     tar = os.path.join(mod.get_builddir(buildscript), tarfile)
-                shutil.copy(tar, tarballdir)
+            else:
+                tar = getattr(mod.branch, '_local_tarball',
+                              os.path.join(buildscript.config.tarballdir, 
+                                           os.path.basename(mod.branch.module)))
+            shutil.copy(tar, tarballdir)
             if hasattr(mod.branch, "patches"):
                 for patch in mod.branch.patches:
                     shutil.copy(os.path.join(SRCDIR, "modulesets", "patches", patch[0]), patchdir)
