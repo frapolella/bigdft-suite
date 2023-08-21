@@ -710,7 +710,7 @@ class MetaModule(Package):
                         found = os.path.exists(tar)
                         if found:
                             break
-                assert found, ('tar', tarfile, tar)
+                assert found, ('tar', tarfile, tar, reversed(sorted(glob(os.path.join(SRCDIR, "tarballs", tarfile)))), reversed(sorted(glob(os.path.join(mod.get_builddir(buildscript), tarfile)))))
                     # if not os.path.exists(tar):
                     #     tar = os.path.join(mod.get_builddir(buildscript), tarfile)
                 shutil.copy(tar, tarballdir)
