@@ -6,7 +6,7 @@ import setuptools
 files = ["things/*"]
 
 setup(name="PyBigDFT",
-      version="1.0",
+      version="1.0.6",
       description="Python module for BigDFT drivers and analysis",
       author="Luigi Genovese",
       author_email="luigi.genovese@cea.fr",
