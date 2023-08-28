@@ -1469,17 +1469,18 @@ class BioSystem(System):
         from ase.units import Hartree, kcal, mol
         factor = Hartree / (kcal/mol)
         nm = name + '_' if len(name) > 0 else ''
-        interaction = factor*self.fragment_interaction_and_feedback(
-            target, 'hamiltonian', environment, view)
-        self.set_fragment_quantities(nm+'contact_interactions', interaction)
+        interactions = {}
+        for kind, nameint in [('hamiltonian', 'contact_interactions'),
+                           ('electrostatic', 'electrostatic_interactions'),
+                           ('hartree', 'hartree_interactions'),
+                           ('ionic', 'ionic_interactions')
+                           ('longrange', 'long_range_interactions') ]:
+            interactions[kind] = factor*self.fragment_interaction_and_feedback(
+                target, kind, environment, view)
+            self.set_fragment_quantities(nm+nameint, interactions[kind])
 
-        electrostatic = factor*self.fragment_interaction_and_feedback(
-            target, 'electrostatic', environment, view)
-
-        self.set_fragment_quantities(nm+'electrostatic_interactions',
-                                     electrostatic)
-
-        total = interaction + electrostatic
+        # to be reassessed
+        total = interactions['hamiltonian'] + interactions['electrostatic']
         if include_dispersion:
             tgt, env = self.extract_target_contact_and_counter_region(
                 name, environment)
@@ -1571,7 +1572,10 @@ class BioSystem(System):
         from numpy import array, nan
         ints = {'bond_order': 'bond_orders',
                 'hamiltonian': 'interactions',
-                'electrostatic': 'electrostatic_interactions'}
+                'electrostatic': 'electrostatic_interactions',
+                'hartree': 'hartree_interactions',
+                'ionic': 'ionic_interactions',
+                'longrange': 'long_range_interactions'}
         pairwise_bo = getattr(self, ints[criteria])
         if view is None:
             fragments = self.fragment_names

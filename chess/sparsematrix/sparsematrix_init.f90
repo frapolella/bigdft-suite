@@ -4139,7 +4139,7 @@ contains
       !!    end do
       !!end if
       !call yaml_flash_document()
-      call mpi_barrier(comm,jproc)
+      call fmpi_barrier(comm)
 
 
 

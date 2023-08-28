@@ -417,16 +417,19 @@ def write_support_function_matrices(inp, format='text'):
          strings:
           * 'binary'
           * 'text'
+          * 'text_serial'
 
     Todo:
        Verify if the binary format is available and set the appropriate values
     """
     fmt = 0
-    if format == 'text':
+    if 'text' in format:
         fmt = 1
     elif format == 'binary':
         fmt = 4
     __set__(inp, 'lin_general', 'output_mat', fmt)
+    if 'serial' in format:
+        __set__(inp, 'chess', 'ntpoly', 'serial_io', True)
 
 
 def set_atomic_positions(inp, posinp=None):

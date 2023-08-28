@@ -402,6 +402,34 @@ class System(MutableMapping):
         return self._PP
 
     @property
+    def hartree_interactions(self):
+        from BigDFT.PointParticles import PointParticles
+        from numpy import array
+        ppdict=point_particle_objects(self.df)
+        ppdict['Z']=array(len(ppdict['X'])*[[0.]])
+        PP=PointParticles(**ppdict)
+        return PP.Eel_dict(self.dataframe_slicing())
+
+    @property
+    def ionic_interactions(self):
+        from BigDFT.PointParticles import PointParticles
+        from numpy import array
+        ppdict=point_particle_objects(self.df)
+        ppdict.pop('P')
+        ppdict['Q']=array(len(ppdict['X'])*[[0.]])
+        PP=PointParticles(**ppdict)
+        return PP.Eel_dict(self.dataframe_slicing())
+
+    @property
+    def long_range_interactions(self):
+        from pandas import DataFrame
+        eh = DataFrame(self.hartree_interactions)
+        ei = DataFrame(self.ionic_interactions)
+        elr = ei-eh
+        elr = 0.5*(elr + elr.T)
+        return elr.to_dict()
+
+    @property
     def electrostatic_interactions(self):
         """Dictionary of the Electrostatic interactions between fragments.
         """

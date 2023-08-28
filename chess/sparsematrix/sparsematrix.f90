@@ -2287,6 +2287,7 @@ module sparsematrix
       type(matrices),intent(in) :: mat
 
       ! Local variables
+      logical :: has_to_wait
       integer :: ncount, itg, iitg, ispin, ishift, ist_send, ist_recv
       integer,dimension(:),allocatable :: request
       real(kind=mp),dimension(:),allocatable :: recvbuf
@@ -2305,6 +2306,7 @@ module sparsematrix
               ishift = (ispin-1)*smat%nvctrp_tg
 
               ncount = 0
+              has_to_wait=.false.
               do itg=1,smat%ntaskgroupp
                   iitg = smat%taskgroupid(itg)
                   ist_send = smat%taskgroup_startend(1,1,iitg) - smat%isvctrp_tg
@@ -2315,14 +2317,19 @@ module sparsematrix
                   if (smat%mpi_groups(iitg)%nproc>1) then
                      !call mpiiallred(mat%matrix_compr(ishift+ist_send), recvbuf(ist_recv), ncount, &
                      !      mpi_sum, smat%mpi_groups(iitg)%mpi_comm, request(itg))
+                     has_to_wait=.true. 
                      call fmpi_allreduce(sendbuf=mat%matrix_compr(ishift+ist_send),&
                            recvbuf=recvbuf(ist_recv),count=ncount,op=FMPI_SUM,&
                            comm=smat%mpi_groups(iitg)%mpi_comm,request=request(itg))
                   else
+                      request(itg)=FMPI_REQUEST_NULL
                       call vcopy(ncount, mat%matrix_compr(ishift+ist_send), 1, recvbuf(ist_recv), 1)
                   end if
               end do
-              if (smat%mpi_groups(iitg)%nproc > 1) then
+              !LG: this seems an inaccurate statement as it triggers the waitall only wrt the last tarskgroup
+              !changed with the has_to_wait bool
+              !if (smat%mpi_groups(iitg)%nproc > 1) then
+              if (has_to_wait) then                
                   call fmpi_waitall(smat%ntaskgroupp, request)
               end if
               ncount = 0

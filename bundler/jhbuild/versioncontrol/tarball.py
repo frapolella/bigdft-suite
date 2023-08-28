@@ -240,7 +240,6 @@ class TarballBranch(Branch):
             self._download_tarball(buildscript, localfile)
             self._check_tarball()
 
-        # now to unpack it
         try:
             unpack_archive(buildscript, localfile, self.checkoutroot, self.checkoutdir)
         except CommandError:
