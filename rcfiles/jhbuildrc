@@ -5,7 +5,7 @@ conditions.add("testing")
 
 # List of modules to be built by default
 moduleset = 'suite'  # 'bigdft'
-modules = ['bigdft',]
+modules = ['spred',]
 
 autogenargs = "FC=mpif90 CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check -fopenmp'"
 # Specific configure arguments for each module

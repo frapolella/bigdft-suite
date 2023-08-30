@@ -405,19 +405,19 @@ class System(MutableMapping):
     def hartree_interactions(self):
         from BigDFT.PointParticles import PointParticles
         from numpy import array
-        ppdict=point_particle_objects(self.df)
-        ppdict['Z']=array(len(ppdict['X'])*[[0.]])
-        PP=PointParticles(**ppdict)
+        ppdict = point_particle_objects(self.df)
+        ppdict['Z'] = array(len(ppdict['X'])*[[0.]])
+        PP = PointParticles(**ppdict)
         return PP.Eel_dict(self.dataframe_slicing())
 
     @property
     def ionic_interactions(self):
         from BigDFT.PointParticles import PointParticles
         from numpy import array
-        ppdict=point_particle_objects(self.df)
+        ppdict = point_particle_objects(self.df)
         ppdict.pop('P')
-        ppdict['Q']=array(len(ppdict['X'])*[[0.]])
-        PP=PointParticles(**ppdict)
+        ppdict['Q'] = array(len(ppdict['X'])*[[0.]])
+        PP = PointParticles(**ppdict)
         return PP.Eel_dict(self.dataframe_slicing())
 
     @property

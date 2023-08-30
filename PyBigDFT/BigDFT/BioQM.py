@@ -1471,10 +1471,10 @@ class BioSystem(System):
         nm = name + '_' if len(name) > 0 else ''
         interactions = {}
         for kind, nameint in [('hamiltonian', 'contact_interactions'),
-                           ('electrostatic', 'electrostatic_interactions'),
-                           ('hartree', 'hartree_interactions'),
-                           ('ionic', 'ionic_interactions')
-                           ('longrange', 'long_range_interactions') ]:
+                              ('electrostatic', 'electrostatic_interactions'),
+                              ('hartree', 'hartree_interactions'),
+                              ('ionic', 'ionic_interactions')
+                              ('longrange', 'long_range_interactions')]:
             interactions[kind] = factor*self.fragment_interaction_and_feedback(
                 target, kind, environment, view)
             self.set_fragment_quantities(nm+nameint, interactions[kind])
