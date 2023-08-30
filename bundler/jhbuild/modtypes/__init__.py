@@ -726,7 +726,7 @@ class MetaModule(Package):
                 if tar is None:
                     tar = wildcard_occurrence(os.path.join(mod.get_builddir(buildscript), tarfile))
                 # one of the two has to exist
-                assert tar is not None, ('tar', tarfile)
+                assert tar is not None, ('tar', tarfile, mod.get_builddir(buildscript))
             else:
                 tar = getattr(mod.branch, '_local_tarball',
                               os.path.join(buildscript.config.tarballdir, 
