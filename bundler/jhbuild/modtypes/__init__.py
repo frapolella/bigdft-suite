@@ -687,25 +687,33 @@ class MetaModule(Package):
                     break
             return filename
 
+        def recreate_dir(path):
+            if os.path.exists(path):
+                shutil.rmtree(path)
+            os.mkdir(path)
+
         buildscript.set_action(_('Creating tarball for'), self)
         # Prepare a directory for the meta tarball.
         destdir = os.path.join(self.get_builddir(buildscript), self.name)
-        if os.path.exists(destdir):
-            shutil.rmtree(destdir)
-        os.mkdir(destdir)
+        recreate_dir(destdir)
+        # if os.path.exists(destdir):
+        #     shutil.rmtree(destdir)
+        # os.mkdir(destdir)
 
         # We get the full dependencies of this meta-module.
         module_list = buildscript.moduleset.get_module_list((self.name, ), buildscript.config.skip)
 
         # Scan all available tars to add to the tarballs dir.
         tarballdir = os.path.join(destdir, "tarballs")
-        if os.path.exists(tarballdir):
-            shutil.rmtree(tarballdir)
-        os.mkdir(tarballdir)
+        recreate_dir(tarballdir)
+        # if os.path.exists(tarballdir):
+        #     shutil.rmtree(tarballdir)
+        # os.mkdir(tarballdir)
         patchdir = os.path.join(destdir, "patches")
-        if os.path.exists(patchdir):
-            shutil.rmtree(patchdir)
-        os.mkdir(patchdir)
+        recreate_dir(patchdir)
+        # if os.path.exists(patchdir):
+        #     shutil.rmtree(patchdir)
+        # os.mkdir(patchdir)
         for mod in module_list:
             if mod.branch is None:  # those are metamodules
                 continue

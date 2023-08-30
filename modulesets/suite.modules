@@ -33,7 +33,7 @@
 
   <distutils id="pyfutile">
     <branch repo="local" module="pyFutile-1.9.3.tar.gz" version="1.9.3"
-       checkoutdir="./futile/python"/>
+       checkoutdir="futile" source-subdir='python'/>
     <dependencies>
       <if condition-unset="no_upstream">
         <dep package="PyYAML"/>
