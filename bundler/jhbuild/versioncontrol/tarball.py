@@ -143,7 +143,9 @@ class TarballBranch(Branch):
         localfile = os.path.join(self.config.tarballdir, basename)
         # Enable wildcard specification for local repo (to avoid automatic minor version changes)
         if self.repository.name == 'local':
-            localfile = wildcard_occurrence(localfile)
+            wc_localfile = wildcard_occurrence(localfile)
+            if wc_localfile is not None:
+                localfile = wc_localfile
         return localfile
 
     @property
