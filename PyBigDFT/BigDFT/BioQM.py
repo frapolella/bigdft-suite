@@ -1473,7 +1473,7 @@ class BioSystem(System):
         for kind, nameint in [('hamiltonian', 'contact_interactions'),
                               ('electrostatic', 'electrostatic_interactions'),
                               ('hartree', 'hartree_interactions'),
-                              ('ionic', 'ionic_interactions')
+                              ('ionic', 'ionic_interactions'),
                               ('longrange', 'long_range_interactions')]:
             interactions[kind] = factor*self.fragment_interaction_and_feedback(
                 target, kind, environment, view)
