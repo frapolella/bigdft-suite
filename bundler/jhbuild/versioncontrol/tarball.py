@@ -125,12 +125,25 @@ class TarballBranch(Branch):
 
     @property
     def _local_tarball(self):
+
+        def wildcard_occurrence(path):
+            from glob import glob
+            filename=None
+            for tar in reversed(sorted(glob(path))):
+                if os.path.exists(tar):
+                    filename = tar
+                    break
+            return filename
+
         if self.tarball_name:
             return os.path.join(self.config.tarballdir, self.tarball_name)
         basename = os.path.basename(self.module)
         if not basename:
             raise FatalError(_('URL has no filename component: %s') % self.module)
         localfile = os.path.join(self.config.tarballdir, basename)
+        # Enable wildcard specification for local repo (to avoid automatic minor version changes)
+        if self.repository.name == 'local':
+            localfile = wildcard_occurrence(localfile)
         return localfile
 
     @property
