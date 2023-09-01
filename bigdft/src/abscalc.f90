@@ -1832,8 +1832,7 @@ subroutine create_LzdLIG(iproc,nproc,nspin,linearmode,hx,hy,hz,Glr,atoms,orbs,rx
 !!$             orbs,calculateBounds)
 !!$        call f_free(calculateBounds)
 
-        call initLocregs(iproc, nproc, lzd, hx, hy, hz, &
-             rxyz,locrad, orbs, Glr,'c') 
+        call initLocregs(iproc, nproc, lzd, rxyz,locrad, orbs, Glr,'c') 
 
         call f_free(locrad)
 

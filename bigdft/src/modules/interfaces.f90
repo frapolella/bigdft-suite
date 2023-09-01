@@ -801,7 +801,7 @@ module module_interfaces
 
        interface
          subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, locregCenter, glr_tmp, &
-                  useDerivativeBasisFunctions, nscatterarr, hx, hy, hz, astruct, input, &
+                  useDerivativeBasisFunctions, nscatterarr, astruct, input, &
                   orbs_KS, orbs, lzd, npsidim_orbs, npsidim_comp, lbcomgp, lbcollcom, lfoe, lice, lbcollcom_sr)
          use module_precisions, only: gp,dp,wp
          use module_types
@@ -813,7 +813,6 @@ module module_interfaces
          integer,intent(out) :: npsidim_orbs, npsidim_comp
          logical,intent(in):: useDerivativeBasisFunctions
          integer,dimension(0:nproc-1,4),intent(in):: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
-         real(8),intent(in):: hx, hy, hz
          type(atomic_structure),intent(in) :: astruct
          type(input_variables),intent(in) :: input
          real(8),dimension(nlr),intent(in):: locrad, locrad_kernel, locrad_mult

@@ -523,8 +523,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
        if (.not. dry_run) then
           locrads = f_malloc(lzd_lin%nlr)
           locrads = lzd_lin%llr(:)%locrad
-          call initLocregs(iproc, nproc, lzd_lin, Lzd_lin%hgrids(1), Lzd_lin%hgrids(2),Lzd_lin%hgrids(3), &
-               atoms%astruct%rxyz,locrads, lorbs, Lzd_lin%Glr, 's')
+          call initLocregs(iproc, nproc, lzd_lin, atoms%astruct%rxyz,locrads, lorbs, Lzd_lin%Glr, 's')
           call update_wavefunctions_size(lzd_lin,lnpsidim_orbs,lnpsidim_comp,lorbs,iproc,nproc)
           call f_free(locrads)
        else
@@ -944,9 +943,7 @@ subroutine check_linear_and_create_Lzd(iproc,nproc,linType,Lzd,atoms,orbs,nspin,
      ! calculateBounds indicate whether the arrays with the bounds (for convolutions...) shall also
      ! be allocated and calculated. In principle this is only necessary if the current process has orbitals
      ! in this localization region.
-     call initLocregs(iproc, nproc, lzd,&
-          Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-          rxyz,locrad, orbs,Lzd%Glr,'c')
+     call initLocregs(iproc, nproc, lzd, rxyz,locrad, orbs,Lzd%Glr,'c')
 !!$        calculateBounds = f_malloc(lzd%nlr,id='calculateBounds')
 !!$        calculateBounds=.true.
 !!$!        call determine_locreg_periodic(iproc,Lzd%nlr,rxyz,locrad,hx,hy,hz,Lzd%Glr,Lzd%Llr,calculateBounds)
