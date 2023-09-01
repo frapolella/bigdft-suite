@@ -212,9 +212,9 @@ contains
        data%llr(i)%locregCenter = data%lr%mesh_coarse%hgrids * data%lr%mesh_coarse%ndims &
             * (i - 0.5_gp) / nlr
     end do
-    call init_llr_from_spheres(iproc, nproc, data%lr, data%lr%mesh_coarse%hgrids(1), &
-         data%lr%mesh_coarse%hgrids(2), data%lr%mesh_coarse%hgrids(3), &
-         nlr, data%llr, 0, bounds, size(lr_par, 1), lr_par, lr_ovr, env%mpi_comm)
+    
+    call init_llr_from_spheres(iproc, nproc, data%lr, nlr, data%llr,&
+         0, bounds, size(lr_par, 1), lr_par, lr_ovr, env%mpi_comm)
     call f_free(lr_ovr)
     call f_free(lr_par)
   end subroutine setup_llr
