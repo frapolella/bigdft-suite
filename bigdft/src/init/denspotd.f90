@@ -218,9 +218,7 @@ subroutine allocateRhoPot(nspin,atoms,rxyz,denspot)
   end if
 
   if (denspot%dpbox%n3d >0) then
-     denspot%rhov = f_malloc_ptr(int(denspot%dpbox%mesh%ndims(1), f_long)* &
-          & denspot%dpbox%mesh%ndims(2)*denspot%dpbox%n3d*&
-          denspot%dpbox%nrhodim,id='denspot%rhov')
+     denspot%rhov = f_malloc_ptr(denspot%dpbox%ndimrhopot,id='denspot%rhov')
   else
      denspot%rhov = f_malloc0_ptr(denspot%dpbox%nrhodim,id='denspot%rhov')
   end if

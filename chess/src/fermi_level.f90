@@ -318,6 +318,7 @@ module fermi_level
                   end if
               else
                   cubicinterpol_possible = .false.
+                  interpolation_nonsense = .true.
               end if
           end if
         

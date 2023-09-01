@@ -48,6 +48,7 @@ module module_types
      real(gp) :: eproj   =0.0_gp!< energy of PSP projectors
      real(gp) :: eexctX  =0.0_gp!< exact exchange energy
      real(gp) :: evsic   =0.0_gp!< Self-Interaction-Corrected energy
+     real(gp) :: econf   =0.0_gp!< confinement energy
      type(fmpi_irecvbuf) :: irecv !<buffer for receiving the reduced data of the energies
   end type band_structure_energies
 
@@ -121,7 +122,7 @@ module module_types
      integer :: norbu,norbd,nspin,nspinor,isorb,isorbu,isorbd
      integer :: nkpts,nkptsp,iskpts
      real(gp) :: efermi,HLgap,eTS
-     integer, dimension(:), pointer :: iokpt,ikptproc,isorb_par,ispot
+     integer, dimension(:), pointer :: iokpt,ikptproc,isorb_par
      integer, dimension(:), pointer :: inwhichlocreg,onwhichatom
      integer, dimension(:,:), pointer :: norb_par, norbu_par, norbd_par
      real(wp), dimension(:), pointer :: eval
@@ -731,7 +732,6 @@ end subroutine total_energies
     call f_free_ptr(orbs%inwhichlocreg)
     call f_free_ptr(orbs%onwhichatom)
     call f_free_ptr(orbs%isorb_par)
-    call f_free_ptr(orbs%ispot)
 
   END SUBROUTINE deallocate_orbs
 
@@ -956,7 +956,6 @@ end subroutine total_energies
     nullify(orbs%spinsgn)
     nullify(orbs%kwgts)
     nullify(orbs%kpts)
-    nullify(orbs%ispot)
     orbs%npsidim_orbs=1
     orbs%npsidim_comp=1
 

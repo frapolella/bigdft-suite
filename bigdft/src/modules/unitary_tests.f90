@@ -29,11 +29,10 @@ module unitary_tests
       use module_types
       use yaml_output
       use module_bigdft_errors
-      use communications, only: start_onesided_communication
-      use rhopotential, only: full_local_potential, extract_potential
+      use communications, only: start_onesided_communication, synchronize_onesided_communication
+      use rhopotential, only: extract_potential
       use module_bigdft_arrays
       use module_bigdft_mpi
-      use f_refcnts
       implicit none
       integer,intent(in) :: iproc,nproc
       type(DFT_wavefunction), intent(inout) :: tmb
@@ -46,9 +45,9 @@ module unitary_tests
       real(dp) :: maxdiff,sumdiff,testval
       real(dp),parameter :: tol_calculation_mean=1.d-12
       real(dp),parameter :: tol_calculation_max=1.d-10
+      real(wp), dimension(:), allocatable :: pot_work
       character(len=200), parameter :: subname='check_communication_potential'
       !integer,dimension(:),allocatable :: n3p_withmax
-      type(f_reference_counter) :: pot_ref_count
 
       call timing(bigdft_mpi%iproc,'check_pot','ON')
 
@@ -84,17 +83,18 @@ module unitary_tests
       ! do jproc=0,nproc-1
       !     n3p_withmax(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
       ! end do
+      call timing(iproc,'Pot_commun    ','ON')
       call start_onesided_communication(bigdft_mpi%iproc, bigdft_mpi%nproc, &
            !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), n3p_withmax, 
            denspot%dpbox%ngatherarr, denspot%rhov, &
            tmb%ham_descr%comgp%nspin*tmb%ham_descr%comgp%nrecvbuf, tmb%ham_descr%comgp%recvbuf, &
-           tmb%ham_descr%comgp, tmb%ham_descr%lzd)
+           tmb%ham_descr%comgp, tmb%ham_descr%lzd%glr)
       ! call f_free(n3p_withmax)
 
       !check the fetching of the potential element, destroy the MPI window, results in pot_work
       !!write(*,*) 'kind(2)',kind(2)
-      call full_local_potential(bigdft_mpi%iproc,bigdft_mpi%nproc,tmb%orbs,tmb%ham_descr%lzd,&
-           denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
+      call synchronize_onesided_communication(bigdft_mpi%iproc, bigdft_mpi%nproc, tmb%ham_descr%comgp)
+      call timing(iproc,'Pot_commun    ','OF')
 
       !!do ind=1,tmb%ham_descr%comgp%nspin*tmb%ham_descr%comgp%nrecvbuf
       !!    write(5200+iproc,'(a,i10,es16.7)') 'ind, val', ind, tmb%ham_descr%comgp%recvbuf(ind)
@@ -123,7 +123,9 @@ module unitary_tests
             if (ilr_orb /= ilr) cycle loop_orbs
 
             size_Lpot = int(tmb%ham_descr%lzd%Llr(ilr_orb)%mesh%ndim)
-            call extract_potential(ispin, ilr_orb, size_lpot, tmb%ham_descr%lzd, denspot%pot_work, tmb%ham_descr%comgp)
+            pot_work = f_malloc(size_Lpot, id='pot_work')
+            call extract_potential(ispin, tmb%ham_descr%lzd%Llr(ilr_orb), &
+                 tmb%ham_descr%lzd%glr, pot_work, tmb%ham_descr%comgp)
 
 
             !ind=tmb%orbs%ispot(iorb)-1
@@ -154,13 +156,15 @@ module unitary_tests
                      !if (iproc==0) write(*,'(a,5i8,2es14.3)') 'ispin, i1, i2, i3, ind, val, ref', ispin, i1, i2, i3, ind, denspot%pot_work(ind), testval
                      !write(2000+iproc,'(a,6i8,2es14.3)') 'ispin, ilr, i1, i2, i3, ind, val, ref', &
                      !    ispin, ilr, i1, i2, i3, ind, denspot%pot_work(ind), testval
-                     testval=abs(denspot%pot_work(ind)-testval)
+                     testval=abs(pot_work(ind)-testval)
                      maxdiff=max(maxdiff,testval)
                      sumdiff=sumdiff+testval
                      numtot=numtot+1
                   end do
                end do
             end do
+
+            call f_free(pot_work)
 
          end do loop_orbs
 
@@ -204,12 +208,6 @@ module unitary_tests
           !!        err_name='BIGDFT_MPI_ERROR')
       end if
       if (abort) call MPI_ABORT(bigdft_mpi%mpi_comm,10,ierr)
-
-      if (f_associated(pot_ref_count)) then
-         call f_free_ptr(denspot%pot_work)
-         call f_ref_free(pot_ref_count)
-      end if
-      nullify(denspot%pot_work)
 
       call timing(bigdft_mpi%iproc,'check_pot','OF')
 

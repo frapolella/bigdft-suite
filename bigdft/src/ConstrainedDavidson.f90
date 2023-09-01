@@ -191,7 +191,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
 
   ! allocate the potential in the full box
-   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+!!$   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
 
 
   ! **********************************************
@@ -941,10 +941,10 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
   call f_free(g)
 
-  if (f_associated(pot_ref_count)) then
-     call f_free_ptr(pot)
-     call f_ref_free(pot_ref_count)
-  end if
+!!$  if (f_associated(pot_ref_count)) then
+!!$     call f_free_ptr(pot)
+!!$     call f_ref_free(pot_ref_count)
+!!$  end if
 
   call f_free(ndimovrlp)
 

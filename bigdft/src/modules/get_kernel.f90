@@ -23,15 +23,14 @@ module get_kernel
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_precisions
       use module_types
-      use module_interfaces, only: LocalHamiltonianApplication
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use diis_sd_optimization
       use yaml_output
       use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
-      use communications, only: transpose_localized, start_onesided_communication, communicate_basis_for_density_collective
+      use communications, only: transpose_localized, start_onesided_communication, &
+           communicate_basis_for_density_collective
       use constrained_dft
-      use rhopotential, only: full_local_potential
       use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, sparsematrix_malloc, &
                                    DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP
       use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, &
@@ -51,10 +50,12 @@ module get_kernel
       use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
+      use orbitalbasis
+      use rhopotential
+      use module_bigdft_scf_cycle
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
-      use f_refcnts
       implicit none
 
       ! Calling arguments
@@ -93,7 +94,7 @@ module get_kernel
       real(kind=8),intent(inout),optional :: eproj, ekin
 
       ! Local variables
-      integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j
+      integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j, ilr, size_lpot_max
       real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f, eval, tmparr1, tmparr2, tmparr, ovrlp_large, ham_large, eval2
       real(kind=8),dimension(:,:),allocatable :: ovrlp_fullp, tempmat
       real(kind=8),dimension(:,:,:),allocatable :: matrixElements
@@ -104,22 +105,11 @@ module get_kernel
       real(kind=8) :: max_deviation, mean_deviation, KSres, max_deviation_p,  mean_deviation_p, maxdiff, tt
       real(kind=8) :: asymm_S, asymm_H, asymm_K
       integer,dimension(:),allocatable :: row_ind, col_ptr !, n3p
-      type(f_reference_counter) :: pot_ref_count
+      type(coulomb_operator) :: pkernelSIC
+      type(orbital_basis) :: ob
+      type(local_operator) :: lt
 
       call f_routine(id='get_coeff')
-
-      if(calculate_ham) then
-          ! n3p = f_malloc(0.to.nproc-1,id='n3p')
-          ! do jproc=0,nproc-1
-          !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
-          ! end do
-          call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-               !n3p, 
-               denspot%rhov, &
-               tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
-               tmb%ham_descr%lzd)
-          ! call f_free(n3p)
-      end if
 
       ! Option to only calculate the energy without updating the kernel
       if (present(updatekernel)) then
@@ -139,9 +129,9 @@ module get_kernel
       ! Calculate the Hamiltonian matrix if it is not already present.
       if(calculate_ham) then
 
-          !!call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
-          !!call start_onesided_communication(iproc, nproc, max(denspot%dpbox%ndimpot,1), denspot%rhov, &
-          !!     tmb%ham_descr%comgp%nrecvbuf, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, tmb%ham_descr%lzd)
+         nullify(pkernelSIC%kernel)
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, pkernelSIC, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
 
           if (iproc==0) then
               call yaml_map('Hamiltonian application required',.true.)
@@ -173,53 +163,25 @@ module get_kernel
               end if
           end if
 
-          if(calculate_pspandkin) then
-
-              if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%hpsi(1),tmb%ham_descr%npsidim_orbs)
-
-              call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS%eproj,tmb%paw)
-              ! only kinetic as waiting for communications
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,3,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-              if (auxiliary_arguments_present) then
-                  if (tmb%ham_descr%npsidim_orbs > 0) then
-                      call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                      eproj = energs%eH_KS%eproj
-                      ekin = energs%eH_KS%ekin
-                  end if
-              end if
-              if (iproc==0) then
-                  call yaml_map('PSP and kinetic Hamiltonian application','recalculated')
-              end if
-          else
-              call f_memcpy(src=hphi_pspandkin, dest=tmb%hpsi)
-              energs%eH_KS%eproj = eproj
-              energs%eH_KS%ekin = ekin
-              if (iproc==0) then
-                  call yaml_map('PSP and kinetic Hamiltonian application','from memory')
-              end if
+          if (.not. calculate_pspandkin .and. tmb%ham_descr%npsidim_orbs > 0) then
+             energs%eH_KS%eproj = eproj
+             energs%eH_KS%ekin = ekin
           end if
-          !!do i=1,tmb%ham_descr%comgp%nrecvbuf
-          !!    write(8000+iproc,'(a,i8,es16.6)') 'i, recvbuf(i)', i, tmb%ham_descr%comgp%recvbuf(i)
-          !!end do
-          !call wait_p2p_communication(iproc, nproc, tmb%ham_descr%comgp)
-          ! only potential
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
-          call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs%eH_KS,SIC,GPU,2,denspot%xc,&
-               & pkernel=denspot%pkernelseq,&
-               & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-          call timing(iproc,'glsynchham1','ON')
-          call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               & tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&
-               energs%eH_KS)
-          call timing(iproc,'glsynchham1','OF')
+          call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
+               confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,energs%eH_KS,GPU, &
+               pspandkin = hphi_pspandkin, restore = .not. calculate_pspandkin)
+          if (calculate_pspandkin .and. auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
+             eproj = energs%eH_KS%eproj
+             ekin = energs%eH_KS%ekin
+          end if
+          if (iproc==0) then
+             if (calculate_pspandkin) then
+                call yaml_map('PSP and kinetic Hamiltonian application','recalculated')
+             else
+                call yaml_map('PSP and kinetic Hamiltonian application','from memory')
+             end if
+          end if
+          call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
           deallocate(confdatarrtmp)
 
 
@@ -233,10 +195,6 @@ module get_kernel
           !end if
           !END DEBUG
 
-          if (f_associated(pot_ref_count)) then
-             call f_free_ptr(denspot%pot_work)
-             call f_ref_free(pot_ref_count)
-          end if
           nullify(denspot%pot_work)
 
           ! Calculate the matrix elements <phi|H|phi>.

@@ -33,12 +33,10 @@ module get_basis
       use module_bigdft_errors
       use yaml_output
       use get_kernel, only: renormalize_kernel
-      use module_interfaces, only: LocalHamiltonianApplication
       use io, only: write_band_structure_energies
+      use module_bigdft_scf_cycle
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, TRANSPOSE_GATHER
-      use communications, only: transpose_localized, untranspose_localized, start_onesided_communication, &
-                                synchronize_onesided_communication
-      use rhopotential, only: full_local_potential
+      use communications, only: transpose_localized, untranspose_localized, start_onesided_communication
       use sparsematrix_base, only: assignment(=), sparsematrix_malloc, sparsematrix_malloc_ptr, SPARSE_FULL, &
                                    SPARSE_TASKGROUP, DENSE_FULL
       use constrained_dft, only: cdft_data
@@ -52,9 +50,11 @@ module get_basis
       use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
+      use orbitalbasis
+      use rhopotential
       use module_bigdft_arrays
-      use f_refcnts
-      use wrapper_MPI, only: fmpi_irecvbuf_get_data
+      use wrapper_MPI
+      use module_xc
       !  use Poisson_Solver
       !use allocModule
       implicit none
@@ -132,19 +132,23 @@ module get_basis
       real(kind=8),dimension(:,:),pointer :: weight_matrixp
       real(kind=8), dimension(:), pointer :: matrix_compr
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
-      type(f_reference_counter) :: pot_ref_count
+      type(local_operator) :: lt
     
       call f_routine(id='getLocalizedBasis')
     
     
       !energs_loc = energy_terms_null()
+    
+      if (xc_exctXfac(denspot%xc) /= 0.0_gp) then
+         stop 'exctX not yet implemented!'
+      end if
+
       delta_energy_arr=f_malloc(nit_basis+6,id='delta_energy_arr')
       kernel_best=sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_best')
       energy_diff=.false.
     
       ! Allocate all local arrays.
       call allocateLocalArrays()
-    
     
       call timing(iproc,'getlocbasinit','ON')
       tmb%can_use_transposed=.false.
@@ -166,12 +170,15 @@ module get_basis
       ! do jproc=0,nproc-1
       !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
       ! end do
-      call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-           !n3p, 
-           denspot%rhov, &
-           tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
-           tmb%ham_descr%lzd)
       ! call f_free(n3p)
+      if (target_function == TARGET_FUNCTION_IS_HYBRID) then
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
+              vpsi_noconf = hpsi_tmp)
+      else
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
+      end if
     
       delta_energy_prev=1.d100
     
@@ -185,7 +192,6 @@ module get_basis
       dynamic_convcrit=1.d-100
       kappa_satur=0
       fnrm_old = 0.d0
-    
     
       ! Count whether there is an even or an odd number of electrons
       charge=0.d0
@@ -267,15 +273,11 @@ module get_basis
               end if
           end if
     
-          ! Synchronize the mpi_get before starting a new communication
-          call synchronize_onesided_communication(iproc, nproc, tmb%ham_descr%comgp)
-    
           ! Start the communication
           call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
                TRANSPOSE_POST, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd, wt_phi)
     
           ! Calculate the unconstrained gradient by applying the Hamiltonian.
-          if (tmb%ham_descr%npsidim_orbs > 0)  call f_zero(tmb%hpsi(1),tmb%ham_descr%npsidim_orbs)
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)
@@ -286,57 +288,15 @@ module get_basis
                TRANSPOSE_POST, tmb%ham_descr%psi, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, tmb%ham_descr%lzd, &
                wt_philarge)
     
-          call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS%eproj,tmb%paw)
-          ! only kinetic because waiting for communications
-          call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,3,denspot%xc,&
-               & pkernel=denspot%pkernelseq,&
-               & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-          !!if (auxiliary_arguments_present .and. &
-          !!    (target_function==TARGET_FUNCTION_IS_ENERGY .or. target_function==TARGET_FUNCTION_IS_HYBRID)) then
-          if (auxiliary_arguments_present) then
-              if (tmb%ham_descr%npsidim_orbs > 0) then
-                  call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                  eproj = energs_base%eH_KS%eproj
-                  ekin = energs_base%eH_KS%ekin
-              end if
+          call FullHamiltonianApplication(iproc,nproc, lt, at, tmb%orbs, &
+               tmb%ham_descr%Lzd, nlpsp, tmb%confdatarr, &
+               tmb%ham_descr%psi, tmb%hpsi, tmb%paw, energs_base%eH_KS, GPU, &
+               pspandkin = hphi_pspandkin)
+          if (auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
+             eproj = energs_base%eH_KS%eproj
+             ekin = energs_base%eH_KS%ekin
           end if
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
-          ! only potential
-          if (target_function==TARGET_FUNCTION_IS_HYBRID) then
-              call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp,&
-                   hpsi_noconf=hpsi_tmp,econf=econf)
-    
-              !!if (nproc>1) then
-              !!    call fmpi_allreduce(econf, 1, FMPI_SUM, bigdft_mpi%mpi_comm)
-              !!end if
-    
-          else
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,&
-                   & denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,energs_base%eH_KS,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-          end if
-    
-    
-          !!if (target_function==TARGET_FUNCTION_IS_HYBRID .and. iproc==0) then
-          !!    write(*,*) 'econf, econf/tmb%orbs%norb',econf, econf/tmb%orbs%norb
-          !!end if
-    
-          call timing(iproc,'glsynchham2','ON')
-          call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               tmb%orbs,tmb%ham_descr%lzd,GPU,tmb%hpsi,&
-               energs_base%eH_KS)
-          call timing(iproc,'glsynchham2','OF')
+          call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
     
           if (iproc==0) then
               call yaml_map('Hamiltonian Applied',.true.)
@@ -1061,11 +1021,6 @@ module get_basis
       !!end if
     
     
-      ! Deallocate potential
-      if (f_associated(pot_ref_count)) then
-         call f_free_ptr(denspot%pot_work)
-         call f_ref_free(pot_ref_count)
-      end if
       nullify(denspot%pot_work)
       
       ! ! Keep the values for the next iteration
@@ -1085,7 +1040,6 @@ module get_basis
     
       ! ldiis%alphaSD=reducearr(1)
       ! ldiis%alphaDIIS=reducearr(2)
-    
     
       ! Deallocate all local arrays.
       call deallocateLocalArrays()
@@ -1111,7 +1065,7 @@ module get_basis
         !   This subroutine allocates all local arrays.
         !
         logical :: with_confpot
-        integer :: iiorb, ilr, ncplx
+        integer :: iiorb, ilr, ncplx, iorb
         real(gp) :: kx, ky, kz
     
           alpha = f_malloc(tmb%orbs%norbp,id='alpha')
@@ -1134,6 +1088,7 @@ module get_basis
              nullify(lhphiold)
           end if
           !hpsi_noprecond = f_malloc(tmb%npsidim_orbs,id='hpsi_noprecond')
+
     
     
           !!allocate(precond_convol_workarrays(tmb%orbs%norbp))
@@ -1597,7 +1552,7 @@ module get_basis
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
       use wrapper_linalg
-      use wrapper_MPI, only: assignment(=), fmpi_irecvbuf, fmpi_irecvbuf_get_data
+      use wrapper_MPI
       implicit none
     
       ! Calling arguments
@@ -2147,6 +2102,7 @@ module get_basis
       contains
     
         subroutine calculate_trace_start()
+          use wrapper_MPI
           implicit none
     
           ! Local variables
