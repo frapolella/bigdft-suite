@@ -453,14 +453,16 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
      call create_large_tmbs(iproc, nproc, KSwfn, tmb, denspot,nlpsp,in, atoms, rxyz, .false.)
 
-     if (iproc==0) then
-         call yaml_mapping_open('Workarray memory requirements for transposed communication')
-     end if
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs', tmb%collcom)
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs sumrho', tmb%collcom_sr)
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Large locregs', tmb%ham_descr%collcom)
-     if (iproc==0) then
-         call yaml_mapping_close()
+     if (get_verbose_level() > 2) then
+        if (iproc==0) then
+            call yaml_mapping_open('Workarray memory requirements for transposed communication')
+        end if
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs', tmb%collcom)
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs sumrho', tmb%collcom_sr)
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Large locregs', tmb%ham_descr%collcom)
+        if (iproc==0) then
+            call yaml_mapping_close()
+        end if
      end if
 
      call init_bigdft_matrices(iproc, nproc, atoms, tmb%orbs, &

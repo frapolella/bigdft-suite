@@ -3,7 +3,7 @@
  
 #List the module the this rcfile will build
 moduleset = 'suite'  # 'bigdft'
-modules = ['bigdft',]
+modules = ['spred',]
 #example of the potentialities of the python syntax in this file
 def env_configuration():
     return  """ "FCFLAGS=-O2 -fPIC -fopenmp -fbounds-check" "--enable-opencl" "CFLAGS=-fPIC -O2 -fopenmp" "FC=mpif90" "F77=mpif77" "--enable-dynamic-libraries"  """ 

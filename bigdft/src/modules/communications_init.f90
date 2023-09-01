@@ -4250,8 +4250,15 @@ module communications_init
       integer(kind=8) :: nsize_grid, nsize_grid_min, nsize_grid_max, nsize_grid_all
       real(kind=8) :: size_grid_all
 
-      nsize_direct = size(comms%irecvbuf_c)*kind(comms%irecvbuf_c) + &
-                     size(comms%isendbuf_c)*kind(comms%isendbuf_c)
+      if (associated(comms%irecvbuf_c)) then
+        nsize_direct = size(comms%irecvbuf_c)*kind(comms%irecvbuf_c) + &
+                       size(comms%isendbuf_c)*kind(comms%isendbuf_c)
+      else
+        nsize_direct = size(comms%isendbuf_c)*kind(comms%isendbuf_c)
+      end if
+
+      ! nsize_direct = size(comms%irecvbuf_c)*kind(comms%irecvbuf_c) + &
+      !                size(comms%isendbuf_c)*kind(comms%isendbuf_c)
       nsize_transposed = size(comms%indexrecvorbital_c)*kind(comms%indexrecvorbital_c) + &
                          size(comms%iextract_c)*kind(comms%iextract_c) + &
                          size(comms%iexpand_c)*kind(comms%iexpand_c)
