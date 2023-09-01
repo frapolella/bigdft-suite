@@ -124,6 +124,7 @@
 
   <metamodule id="bigdft-suite">
     <dependencies>
+      <dep package="spred"/>
       <dep package="bigdft"/>
     </dependencies>
   </metamodule>
