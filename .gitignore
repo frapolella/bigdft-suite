@@ -187,6 +187,8 @@ bigdft/config/depcomp
 bigdft/config/install-sh
 bigdft/config/missing
 bigdft/config/py-compile
+bigdft/.version
+bigdft/.tarball-version
 dftd3/
 dnaviewer/
 f2py/

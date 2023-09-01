@@ -4,7 +4,7 @@
 #Add the condition testing to run tests and includes PyYaml
 conditions.add("testing")
 
-moduleset = 'bigdft'
+moduleset = 'suite'  # 'bigdft'
 modules = ['bigdft',]
 
 module_autogenargs['libyaml']='''FC=mpif90 FCFLAGS="-O2 -qopenmp"'''

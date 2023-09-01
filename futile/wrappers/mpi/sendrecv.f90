@@ -36,9 +36,9 @@ module f_sendrecv
       implicit none
       ! Local variables
       integer, intent(in) :: ncount
-      integer, dimension(ncount),intent(in) :: array_of_requests
+      integer(fmpi_integer), dimension(ncount),intent(in) :: array_of_requests
       logical, intent(in), optional :: simulate
-      integer, dimension(FMPI_STATUS_SIZE,ncount), intent(out), optional :: array_of_statuses
+      integer(fmpi_integer), dimension(FMPI_STATUS_SIZE,ncount), intent(out), optional :: array_of_statuses
       ! Local variables
       logical :: sim
       integer :: ierr,tcat

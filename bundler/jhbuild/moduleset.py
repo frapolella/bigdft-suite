@@ -289,7 +289,7 @@ class ModuleSet:
             try:
                 mod = self.modules[modname]
             except KeyError:
-                logging.warning(_('Unknown module:') + ' '+ modname)
+                logging.warning(_('Unknown module:') + ' '+ str(modname))
                 del modules[0]
                 continue
             if isinstance(mod, MetaModule):

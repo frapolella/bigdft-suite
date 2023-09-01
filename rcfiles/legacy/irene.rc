@@ -4,7 +4,7 @@
 conditions.add("testing")
 
 # List of modules to be built by default
-moduleset = 'bigdft'
+moduleset = 'suite'  # 'bigdft'
 modules = ['bigdft',]
 
 # Specific configure arguments for each module

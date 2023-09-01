@@ -23,7 +23,7 @@ OpenCL:
     - cd tmp/
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
-    - python3 ../Installer.py -y -f jhbuildrc build
+    - python3 ../Installer.py -y -f jhbuildrc build spred
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
     - tar -xf bigdft-suite.tar.gz
@@ -411,6 +411,8 @@ client-build:
     - cd tmp_client/
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only pyfutile
+    - ls *
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
   artifacts:
     expire_in: 2 hour

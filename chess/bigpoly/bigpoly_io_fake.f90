@@ -47,7 +47,10 @@ module bigpoly_io
     end subroutine bigpoly_read_to_dense
 
     !> Write a matrix to matrix market.
-    subroutine bigpoly_write_matrix(inmat, inval, filename, comm, binary)
+    subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
+        filename, comm, binary)
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
       !> Input CheSS sparse matrix type
       type(sparse_matrix), intent(in):: inmat
       !> Input CheSS matrix of data.

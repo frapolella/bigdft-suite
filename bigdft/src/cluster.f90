@@ -453,14 +453,16 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
      call create_large_tmbs(iproc, nproc, KSwfn, tmb, denspot,nlpsp,in, atoms, rxyz, .false.)
 
-     if (iproc==0) then
-         call yaml_mapping_open('Workarray memory requirements for transposed communication')
-     end if
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs', tmb%collcom)
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs sumrho', tmb%collcom_sr)
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Large locregs', tmb%ham_descr%collcom)
-     if (iproc==0) then
-         call yaml_mapping_close()
+     if (get_verbose_level() > 2) then
+        if (iproc==0) then
+            call yaml_mapping_open('Workarray memory requirements for transposed communication')
+        end if
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs', tmb%collcom)
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs sumrho', tmb%collcom_sr)
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Large locregs', tmb%ham_descr%collcom)
+        if (iproc==0) then
+            call yaml_mapping_close()
+        end if
      end if
 
      call init_bigdft_matrices(iproc, nproc, atoms, tmb%orbs, &
@@ -1409,6 +1411,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      !    Calculate energy correction due to finite size effects
      !    ---reformat potential
      !!denspot%pot_work = f_malloc_ptr(n1i*n2i*n3i*in%nspin,id='denspot%pot_work')
+
      call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
           & denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
      call PS_gather(denspot%rhov,denspot%pkernel%grid,denspot%pkernel%mpi_env,&
@@ -1425,8 +1428,13 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
           rxyz,in%crmult,in%frmult,in%nspin,&
           KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%eH_KS%ekin,energs%eH_KS%epot,energs%eH_KS%eproj,KSwfn%paw)
 
-     if (f_associated(pot_ref_count)) call f_ref_free(pot_ref_count)
-     call f_free_ptr(denspot%pot_work)
+     if (f_associated(pot_ref_count)) then
+         call f_ref_free(pot_ref_count)
+         call f_free_ptr(denspot%pot_work)
+      else
+         nullify(denspot%pot_work)
+         call f_free_ptr(denspot%rhov)
+      end if
 
      energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj
      energy=energy_kohn_sham(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%evsic+energs%eion+energs%edisp-energs%eTS+energs%ePV

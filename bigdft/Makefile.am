@@ -22,6 +22,12 @@ if BUILD_DYNAMIC_LIBS
 SUBDIRS += plugins
 endif
 
+BUILT_SOURCES = $(top_srcdir)/.version
+$(top_srcdir)/.version:
+	echo $(VERSION) > $@-t && mv $@-t $@
+dist-hook:
+	echo $(VERSION) > $(distdir)/.tarball-version
+
 # Tests subdir is included only if binaries are compiled.
 if BUILD_BINARIES
 if HAVE_PYYAML

@@ -21,13 +21,16 @@ def load(archive, serialization_version=None, options={}):
     """
     from futile.Utils import unpack_tarball
     from shutil import rmtree
-    from os.path import join
+    from os.path import join, isfile
     import json
     tmpdir, files = unpack_tarball(archive, tmpdir_prefix='tmp_BioQM_archive_')
     # load the data
     sys = BioSystem(join(tmpdir, 'posinp.pdb'), **options)
     sys.set_archive_name(archive)
-    sys.set_qm_run(join(tmpdir, 'log.yaml'))
+    jsonfile = join(tmpdir, 'log.json')
+    yamlfile = join(tmpdir, 'log.yaml')
+    logfile = jsonfile if isfile(jsonfile) else yamlfile
+    sys.set_qm_run(logfile)
     for version, attrs in BioSystemSerialization.cached_attributes.items():
         if serialization_version is not None:
             desired = serialization_version
@@ -100,12 +103,37 @@ class BioSystemSerialization():
                                  'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys, version=None):
+        from os.path import isfile, basename, join
+        from BigDFT.Logfiles import Logfile
+        import tarfile
         if hasattr(biosys, 'archive'):
+            tardude = tarfile.open(biosys.archive)
+            members = [m.name for m in tardude.getmembers()]
+            tardude.close()
             self.files = {f: {'archive': biosys.archive, 'file': f}
-                          for f in ['posinp.pdb', 'log.yaml']}
+                          for f in ['posinp.pdb', 'log.yaml',
+                                    'log.json', 'time.yaml']
+                          if f in members}
         else:
+            logfile = biosys.logfile_path
+            if logfile.endswith('.json'):
+                jsonfile = logfile
+                yamlfile = logfile.replace('.json', '.yaml')
+            else:
+                yamlfile = logfile
+                jsonfile = yamlfile.replace('.yaml', '.json')
+            assert isfile(yamlfile), 'YAML Logfile: "'+yamlfile+'" not present'
+            log = Logfile(yamlfile)
+            if not isfile(jsonfile):
+                log.to_json(jsonfile)
             self.files = {'posinp.pdb': biosys.structure_file_path,
-                          'log.yaml': biosys.logfile_path}
+                          'log.yaml': yamlfile,
+                          'log.json': jsonfile}
+            timeyaml = basename(yamlfile).replace('log-', 'time-')
+            ld = log if len(log) == 0 else log[0]
+            timefile = join(ld.datadir, timeyaml)
+            if isfile(timefile):
+                self.files['time.yaml'] = timefile
 
         self.true_version = version if version is not None else self.version
 
@@ -122,6 +150,7 @@ class BioSystemSerialization():
         analysis of the BioSystem is possible
         """
         from futile.Utils import create_tarball, serialize_objects
+        from futile.Utils import tarfile_is_coherent
         # import json
         from BigDFT import Systems
 
@@ -141,6 +170,7 @@ class BioSystemSerialization():
                     dictionaries, extra_encoder_functions=[system_encoding])
 
         create_tarball(archive, self.files, objects)
+        tarfile_is_coherent(archive)
 
 
 class Sequence():
@@ -916,7 +946,7 @@ class BioSystem(System):
         with the PDB
 
         Args:
-           log (Logfiles.Logfile): A Logfile of the BigDFT run
+           log (str): A path to the Logfile of the BigDFT run
         """
         import numpy as np
         from os import path
@@ -1439,17 +1469,18 @@ class BioSystem(System):
         from ase.units import Hartree, kcal, mol
         factor = Hartree / (kcal/mol)
         nm = name + '_' if len(name) > 0 else ''
-        interaction = factor*self.fragment_interaction_and_feedback(
-            target, 'hamiltonian', environment, view)
-        self.set_fragment_quantities(nm+'contact_interactions', interaction)
+        interactions = {}
+        for kind, nameint in [('hamiltonian', 'contact_interactions'),
+                              ('electrostatic', 'electrostatic_interactions'),
+                              ('hartree', 'hartree_interactions'),
+                              ('ionic', 'ionic_interactions'),
+                              ('longrange', 'long_range_interactions')]:
+            interactions[kind] = factor*self.fragment_interaction_and_feedback(
+                target, kind, environment, view)
+            self.set_fragment_quantities(nm+nameint, interactions[kind])
 
-        electrostatic = factor*self.fragment_interaction_and_feedback(
-            target, 'electrostatic', environment, view)
-
-        self.set_fragment_quantities(nm+'electrostatic_interactions',
-                                     electrostatic)
-
-        total = interaction + electrostatic
+        # to be reassessed
+        total = interactions['hamiltonian'] + interactions['electrostatic']
         if include_dispersion:
             tgt, env = self.extract_target_contact_and_counter_region(
                 name, environment)
@@ -1541,7 +1572,10 @@ class BioSystem(System):
         from numpy import array, nan
         ints = {'bond_order': 'bond_orders',
                 'hamiltonian': 'interactions',
-                'electrostatic': 'electrostatic_interactions'}
+                'electrostatic': 'electrostatic_interactions',
+                'hartree': 'hartree_interactions',
+                'ionic': 'ionic_interactions',
+                'longrange': 'long_range_interactions'}
         pairwise_bo = getattr(self, ints[criteria])
         if view is None:
             fragments = self.fragment_names
