@@ -614,6 +614,37 @@ def _process_atom(line, include_chain=False):
     return at, atid, fragid
 
 
+def read_yaml(ifile):
+    """
+    Read a system from a yaml file. This assumes that we're getting something
+    in the posinp format: i.e. we have a position and unit key.
+
+    Args:
+      ifile (TextIOBase): the file to read from.
+
+    Returns:
+      (BigDFT.Systems.System): the system file.
+    """
+    from yaml import load, SafeLoader
+    from BigDFT.Systems import system_from_dict_positions
+
+    data = load(ifile, Loader=SafeLoader)
+    return system_from_dict_positions(data["positions"],
+                                      data.get("units", "angstroem"))
+
+
+def write_yaml(sys, ofile):
+    """
+    Write a system to a yaml file with the posinp format.
+
+    Args:
+      sys (BigDFT.Systems.System): the system to write.
+      ofile (TextIOBase): the file to write to.
+    """
+    from yaml import dump
+    dump(sys.get_posinp(), ofile)
+
+
 class XYZReader():
     """
     A class which can be used to read from xyz files.
