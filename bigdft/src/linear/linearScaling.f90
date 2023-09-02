@@ -37,7 +37,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace, uncompress_matrix2, &
                           delete_coupling_terms, transform_sparse_matrix, matrix_matrix_mult_wrapper, &
                           uncompress_matrix_distributed2
-  use communications, only: transpose_localized, start_onesided_communication
+  use communications, only: transpose_localized
   use sparsematrix_init, only: matrixindex_in_compressed
   use io, only: writemywaves_linear, writemywaves_linear_fragments, write_linear_matrices, &
                 plot_locreg_grids, write_energies, writeonewave
@@ -436,7 +436,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
               keep_value = .false.
           end if
           ! Adjust the confining potential if required.
-          call adjust_locregs_and_confinement(iproc, nproc, KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
+          call adjust_locregs_and_confinement(iproc, nproc, &
                at, input, rxyz, KSwfn, tmb, denspot, nlpsp, ldiis, locreg_increased, lowaccur_converged, &
                input%cp%foe%matmul_optimize_load_balancing, locrad)
           ! if we have just started high accuracy, turn orthogonalization back on

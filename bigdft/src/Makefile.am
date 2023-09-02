@@ -309,6 +309,8 @@ convolutions_aux.o linear/convolutions_aux.o: linear/filterModule.f90 filterModu
 
 lanczos_interface.o: abscalc_module.o lanczos_base.o
 
+abscalc_module.o: modules/libmodules.a
+
 abscalc_init.o abscalc.o: esatto.o lanczos_interface.o
 
 lanczos.o : lanczos_interface.o

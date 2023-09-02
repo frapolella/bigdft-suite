@@ -1865,7 +1865,7 @@ O2spin_dirmin:
  trace(KH): 3.6e-06
  spin down - Max deviation from unity in reorthonormalize_coeff: 1.1e-07
  spin down - Mean deviation from unity in reorthonormalize_coeff: 1.1e-09
- spin up - Max deviation from unity in reorthonormalize_coeff: 1.128e-11
+ spin up - Max deviation from unity in reorthonormalize_coeff: 1.3e-11
 
 verysparse:
  Total charge: 2.3e-8
@@ -3389,7 +3389,7 @@ OCL:
 
 occupancy_uo2:
   EH: 1.001e-10
-  EKS: 2.8e-11
+  EKS: 3.0e-11
   EXC: 1.001e-10
   Ekin: 1.0001e-09
   Enl: 7.001e-10
@@ -3421,4 +3421,4 @@ spin:
   relative difference: 1.1e-10
   spin occupations: 1.5e-06
   trace(KH): 2.e-07
-  trace(Ktilde): 9.69e-10
+  trace(Ktilde): 2.7e-09

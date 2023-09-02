@@ -77,7 +77,6 @@ subroutine deallocate_orbitals_data(orbs)
   call f_free_ptr(orbs%spinsgn)
   call f_free_ptr(orbs%kwgts)
   call f_free_ptr(orbs%kpts)
-  call f_free_ptr(orbs%ispot)
   
 end subroutine deallocate_orbitals_data
 

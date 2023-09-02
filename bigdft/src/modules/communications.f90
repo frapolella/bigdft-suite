@@ -1063,7 +1063,7 @@ module communications
     end subroutine transpose_unswitch_psirt
 
 
-    subroutine start_onesided_communication(iproc, nproc, npotarr, sendbuf, nrecvbuf, recvbuf, comm, lzd)
+    subroutine start_onesided_communication(iproc, nproc, npotarr, sendbuf, nrecvbuf, recvbuf, comm, glr)
       use module_precisions, only: dp
       use module_bigdft_mpi
       use module_bigdft_errors
@@ -1072,6 +1072,7 @@ module communications
       use communications_base, only: p2pComms, bgq, RMA_SYNC_ACTIVE, RMA_SYNC_PASSIVE, rma_sync, &
                                      TYPES_NESTED, TYPES_SIMPLE, type_strategy
       use module_bigdft_arrays
+      use locregs
       implicit none
 
       ! Calling arguments
@@ -1082,7 +1083,7 @@ module communications
       !real(kind=8), dimension(n1*n2*n3p(iproc)*comm%nspin), intent(in):: sendbuf
       real(dp), dimension(max(npotarr(iproc)*comm%nspin,1)), intent(in):: sendbuf
       real(kind=8), dimension(nrecvbuf), intent(out):: recvbuf
-      type(local_zone_descriptors), intent(in) :: lzd
+      type(locreg_descriptors), intent(in) :: glr
 
       ! Local variables
       !character(len=*), parameter :: subname='start_onesided_communication'
@@ -1258,9 +1259,9 @@ module communications
                                end if
                            end if
                        else
-                           call mpi_get(recvbuf(ispin_shift+istdest), nit*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2), &
+                           call mpi_get(recvbuf(ispin_shift+istdest), nit*glr%mesh%ndims(1)*glr%mesh%ndims(2), &
                                 mpi_double_precision, mpisource, int((isend_shift+istsource-1),kind=mpi_address_kind), &
-                                nit*lzd%glr%mesh%ndims(1)*lzd%glr%mesh%ndims(2), mpi_double_precision, comm%window%handle, ierr)
+                                nit*glr%mesh%ndims(1)*glr%mesh%ndims(2), mpi_double_precision, comm%window%handle, ierr)
                        end if
                        !!else
                        !!    call mpi_type_size(comm%mpi_datatypes(joverlap), nsize, ierr)
@@ -1286,7 +1287,7 @@ module communications
                        !!                         int(ish2,kind=mpi_address_kind), &
                        !!                         comm%ise(2)-comm%ise(1)+1, mpi_double_precision, comm%window,ierr)
                        !!                    ist2=ist2+comm%ise(2)-comm%ise(1)+1
-                       !!                    ish2=ish2+lzd%glr%d%n1i
+                       !!                    ish2=ish2+glr%d%n1i
                        !!                end do
                        !!            end if
                        !!            ist1=ist1+nsize
@@ -1307,9 +1308,9 @@ module communications
 
       !else nproc_if
 
-      !    !call vcopy(lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i, sendbuf(1), 1, recvbuf(1), 1)
-      !    !write(*,*) 'lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i*comm%nspin', lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i*comm%nspin
-      !    call f_memcpy(n=lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i*comm%nspin, src=sendbuf(1), dest=recvbuf(1))
+      !    !call vcopy(glr%d%n1i*glr%d%n2i*glr%d%n3i, sendbuf(1), 1, recvbuf(1), 1)
+      !    !write(*,*) 'glr%d%n1i*glr%d%n2i*glr%d%n3i*comm%nspin', glr%d%n1i*glr%d%n2i*glr%d%n3i*comm%nspin
+      !    call f_memcpy(n=glr%d%n1i*glr%d%n2i*glr%d%n3i*comm%nspin, src=sendbuf(1), dest=recvbuf(1))
       !    comm%communication_complete=.true.
 
       !end if nproc_if

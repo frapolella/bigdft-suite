@@ -108,7 +108,6 @@ orbsout%occup = f_malloc_ptr(src_ptr=orbsin%occup,id='orbsout%occup')
 orbsout%spinsgn = f_malloc_ptr(src_ptr=orbsin%spinsgn,id='orbsout%spinsgn')
 orbsout%kwgts = f_malloc_ptr(src_ptr=orbsin%kwgts,id='orbsout%kwgts')
 orbsout%kpts = f_malloc_ptr(src_ptr=orbsin%kpts,id='orbsout%kpts')
-orbsout%ispot = f_malloc_ptr(src_ptr=orbsin%ispot,id='orbsout%ispot')
 
 end subroutine copy_orbitals_data
 

@@ -19,12 +19,14 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_types
-  use module_interfaces, only: LocalHamiltonianApplication, XC_potential, communicate_density, sumrho
+  use module_bigdft_scf_cycle
+  use module_interfaces, only: XC_potential, communicate_density, sumrho
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_mixing
   use module_bigdft_output
   use rhopotential
   use public_enums
+  use orbitalbasis
   use rhopotential, only: updatePotential,exchange_and_correlation
   use module_cfd, only: cfd_dump_info, cfd_field, cfd_is_converged
   use module_asd, only: asd_data, asd_wrapper, asd
@@ -33,7 +35,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   use module_bigdft_arrays
   use wrapper_linalg
   use module_bigdft_profiling
-  use f_refcnts
+  use communications_base
   !
   implicit none
   !Arguments
@@ -60,7 +62,8 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   !integer :: ii,jj
   !$ integer, external :: omp_get_max_threads,omp_get_thread_num,omp_get_num_threads
   real(gp) :: compch_sph
-  type(f_reference_counter) :: pot_ref_count
+  type(orbital_basis) :: psi_ob
+  type(local_operator) :: lt
   !!$ real(wp), dimension(:), allocatable :: temp,m_norm,temp2 !to be removed
   !!! Temporary asd data type. To be moved..
   !!type(asd_data) :: asd
@@ -202,13 +205,13 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
      !copy the density contiguously since the GGA is calculated inside the NK routines
      !with the savefield scheme, this can be avoided in the future
      if (wfn%SIC%approach=='NK') then !here the density should be copied somewhere else
-        irhotot_add=denspot%dpbox%mesh%ndims(1)*denspot%dpbox%mesh%ndims(2)*denspot%dpbox%i3xcsh+1
-        irho_add=denspot%dpbox%mesh%ndims(1)*denspot%dpbox%mesh%ndims(2)*denspot%dpbox%n3d*wfn%orbs%nspin+1
+        irhotot_add=denspot%dpbox%i3rho_add
+        irho_add=denspot%dpbox%ndimrho*wfn%orbs%nspin+1
         do ispin=1,wfn%orbs%nspin
            call vcopy(denspot%dpbox%ndimpot,&
                 denspot%rhov(irhotot_add),1,denspot%rhov(irho_add),1)
-           irhotot_add=irhotot_add+denspot%dpbox%mesh%ndims(1)*denspot%dpbox%mesh%ndims(2)*denspot%dpbox%n3d
-           irho_add=irho_add+denspot%dpbox%mesh%ndims(1)*denspot%dpbox%mesh%ndims(2)*denspot%dpbox%n3p
+           irhotot_add=irhotot_add+denspot%dpbox%ndimrho
+           irho_add=irho_add+denspot%dpbox%ndimpot
         end do
      end if
 
@@ -452,9 +455,9 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   ! thread 0 does mpi communication
   if (ithread == 0) then
      !!$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(1)
-     call full_local_potential(iproc,nproc,wfn%orbs,wfn%Lzd,&
-          denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
-     !call fmpi_barrier(comm=bigdft_mpi%mpi_comm) !ensure that in the case of Psolver taskgroups everyone finished
+     lt = local_operator_new(wfn%Lzd%glr, wfn%orbs, denspot%dpbox, &
+          denspot%xc, denspot%pkernelseq, wfn%SIC, denspot%rhov)
+     call local_operator_gather(lt, wfn%Lzd, wfn%orbs)
   end if
   !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
 
@@ -479,19 +482,22 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
 
   !here exctxpar might be passed
   !choose to just add the potential if needed
-  call LocalHamiltonianApplication(iproc,nproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
-       wfn%Lzd,wfn%confdatarr,denspot%dpbox,denspot%pot_work,wfn%psi,wfn%hpsi,&
-       energs%eH_KS,wfn%SIC,GPU,correcth,denspot%xc,pkernel=denspot%pkernelseq)
-
-  !in the case of OCL GPU the nonlocal hamiltonian can run after the local hamiltonian to overlap GPU-CPU computation
   if (GPU%OCLconv) then
-     call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
-          wfn%Lzd,nlpsp,wfn%psi,wfn%hpsi,energs%eH_KS%eproj,wfn%paw)
+     call FullHamiltonianApplication(iproc,nproc,lt,atoms,wfn%orbs,wfn%Lzd, &
+          nlpsp,wfn%confdatarr,wfn%psi,wfn%hpsi,wfn%paw,energs%eH_KS,GPU)
+  else
+     call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
+          phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPotKin')
+     call timing(iproc,'ApplyLocPotKin','ON')
+     call apply_local_potential(psi_ob, lt, wfn%hpsi, &
+          energs%eH_KS%epot, energs%eH_KS%evsic, energs%eH_KS%eexctX, &
+          energs%eH_KS%econf, ekin = energs%eH_KS%ekin)
+     call timing(iproc,'ApplyLocPotKin','OF')
+     call orbital_basis_release(psi_ob)
+     call energies_synchronization(energs%eH_KS,nproc,bigdft_mpi%mpi_comm)
+     if (iproc == 0 .and. energs%eH_KS%eexctX /= 0._gp) &
+         call yaml_map('Exact Exchange Energy', energs%eH_KS%eexctX,fmt='(1pe18.11)')
   end if
-
-  call SynchronizeHamiltonianApplication(nproc,wfn%orbs%npsidim_orbs,wfn%orbs,wfn%Lzd,&
-       & GPU,wfn%hpsi,&
-       energs%eH_KS)!%ekin,energs%epot,energs%eproj,energs%evsic,energs%eexctX)
 
   !here we can reduce and output the density matrix if required
   if (associated(nlpsp%gamma_mmp) .and. nproc > 1) &
@@ -524,10 +530,7 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
 
 
   !deallocate potential
-  if (f_associated(pot_ref_count)) then
-     call f_free_ptr(denspot%pot_work)
-     call f_ref_free(pot_ref_count)
-  end if
+  call local_operator_free(lt)
   nullify(denspot%pot_work)
 
   !----
@@ -542,855 +545,6 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
 
   call f_release_routine()
 end subroutine psitohpsi
-
-
-!> Application of the Full Hamiltonian
-subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
-     Lzd,nlpsp,confdatarr,dpbox,pot,psi,hpsi,paw,&
-     eH_KS,SIC,GPU,xc,pkernel,orbsocc,psirocc)
-  use module_precisions
-  use module_types
-  use module_interfaces, only: LocalHamiltonianApplication
-  use module_xc
-  use module_dpbox
-  use public_enums, only: PSPCODE_PAW
-  use yaml_output
-  use locreg_operations, only: confpot_data
-  use module_bigdft_profiling
-  use module_bigdft_arrays
-  use module_bigdft_errors
-  use gpu_utils_interfaces, only: synchronize_interface
-  implicit none
-  !Arguments
-  integer, intent(in) :: iproc,nproc
-  type(atoms_data), intent(in) :: at
-  type(orbitals_data), intent(in) :: orbs
-  type(local_zone_descriptors),intent(in) :: Lzd
-  type(DFT_PSP_projectors), intent(inout) :: nlpsp
-  type(SIC_data), intent(in) :: SIC
-  type(xc_info), intent(in) :: xc
-  type(denspot_distribution), intent(in) :: dpbox
-  real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
-  type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
-  !Local variables
-  !real(wp), dimension(lzd%ndimpotisf) :: pot
-  real(wp), dimension(:),pointer :: pot
-  type(band_structure_energies), intent(inout) :: eH_KS
-  !real(gp), intent(out) :: ekin_sum,epot_sum,eexctX,eproj_sum,evsic
-  real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(out) :: hpsi
-  type(GPU_pointers), intent(inout) :: GPU
-  type(coulomb_operator), intent(inout), optional :: pkernel
-  type(orbitals_data), intent(in), optional :: orbsocc
-  real(wp), dimension(:), pointer, optional :: psirocc
-  !PAW variables:
-  type(paw_objects),intent(inout)::paw
-
-  call f_routine(id='FullHamiltonianApplication')
-
-  !put to zero hpsi array (now important since any of the pieces of the hamiltonian is accumulating)
-  if (orbs%npsidim_orbs > 0) call f_zero(hpsi(1),orbs%npsidim_orbs)
-
-  !write(*,*) 'lzd%ndimpotisf', lzd%ndimpotisf
-  !do i=1,lzd%ndimpotisf
-  !    write(210,*) pot(i)
-  !end do
-
-  if (.not. present(pkernel)) then
-     call LocalHamiltonianApplication(iproc,nproc,at,orbs%npsidim_orbs,orbs,&
-          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-          eH_KS,SIC,GPU,1,xc)
-  else if (present(pkernel) .and. .not. present(orbsocc)) then
-     call LocalHamiltonianApplication(iproc,nproc,at,orbs%npsidim_orbs,orbs,&
-          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-          eH_KS,SIC,GPU,1,xc,pkernel=pkernel)
-  else if (present(pkernel) .and. present(orbsocc) .and. present(psirocc)) then
-     call LocalHamiltonianApplication(iproc,nproc,at,orbs%npsidim_orbs,orbs,&
-          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-          eH_KS,SIC,GPU,1,xc,pkernel,orbsocc,psirocc)
-  else
-     call f_err_throw('HamiltonianApplication, argument error')
-  end if
-
-  !these two sections have to be inverted to profit of overlapping in GPU accelerated case
-  call NonLocalHamiltonianApplication(iproc,at,orbs%npsidim_orbs,orbs,&
-       Lzd,nlpsp,psi,hpsi,eH_KS%eproj,paw)
-
-  call SynchronizeHamiltonianApplication(nproc,orbs%npsidim_orbs,orbs,Lzd,GPU,hpsi,&
-       eH_KS)
-
-  call energies_ensure(eH_KS)
-
-  call f_release_routine()
-END SUBROUTINE FullHamiltonianApplication
-
-
-!> Application of the Local Hamiltonian
-subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
-     Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-     eH_KS,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,potential,comgp,hpsi_noconf,econf)
-  use module_precisions
-  use module_dpbox, only: denspot_distribution
-  use module_types
-  use module_xc
-  use module_interfaces, only: NK_SIC_potential, psi_to_vlocpsi
-  use orbitalbasis
-  use module_bigdft_output
-  use communications_base, only: p2pComms
-  use locreg_operations
-  use overlap_point_to_point
-  use Poisson_Solver, only: PS_get_GPU_setup
-  use f_precisions, only: f_double, UNINITIALIZED
-  use module_bigdft_mpi
-  use module_bigdft_errors
-  use module_bigdft_arrays
-  use module_bigdft_profiling
-  use f_enums
-  use locregs
-  use gpu_utils_interfaces
-  implicit none
-  !logical, intent(in) :: onlypot !< if true, only the potential operator is applied
-  integer, intent(in) :: PotOrKin
-  integer, intent(in) :: iproc,nproc,npsidim_orbs
-  type(atoms_data), intent(in) :: at
-  type(orbitals_data), intent(in) :: orbs
-  type(local_zone_descriptors), intent(in) :: Lzd
-  type(SIC_data), intent(in) :: SIC
-  type(xc_info), intent(in) :: xc
-  type(denspot_distribution),intent(in) :: dpbox
-  real(wp), dimension(npsidim_orbs), intent(in) :: psi
-  type(confpot_data), dimension(orbs%norbp) :: confdatarr
-  real(wp), dimension(:), pointer :: pot
-  !real(wp), dimension(*) :: pot
-  type(band_structure_energies), intent(inout) :: eH_KS
-  real(wp), target, dimension(max(1,npsidim_orbs)), intent(inout) :: hpsi
-  type(GPU_pointers), intent(inout) :: GPU
-  type(coulomb_operator), intent(inout), optional :: pkernel
-  type(orbitals_data), intent(in), optional :: orbsocc
-  real(wp), dimension(:), pointer, optional :: psirocc
-  !!real(wp), dimension(max(dpbox%ndimrhopot,orbs%nspin)), intent(in), optional, target :: potential !< Distributed potential. Might contain the density for the SIC treatments
-  real(wp), dimension(*), intent(in), optional, target :: potential !< Distributed potential. Might contain the density for the SIC treatments
-  type(p2pComms),intent(inout), optional:: comgp
-  real(wp), target, dimension(max(1,npsidim_orbs)), intent(inout),optional :: hpsi_noconf
-  real(gp),intent(out),optional :: econf
-  !local variables
-  character(len=*), parameter :: subname='LocalHamiltonianApplication'
-  logical :: exctX,op2p_flag, symmetric
-  integer :: n3p,ispot,ipotmethod,ngroup,prc,isorb,jproc,ndim,norbp
-  integer :: igpu,gpudirect,i_stat,nsize,nspinor
-  real(gp) :: evsic_tmp, ekin, epot,sfac
-  real(f_double) :: tel,trm
-  type(coulomb_operator) :: pkernelSIC
-  type(ket) :: psi_it
-  type(orbital_basis) :: psi_ob
-  type(workarr_locham) :: wrk_lh
-  type(workarr_sumrho) :: w
-  type(OP2P_data) :: OP2P
-  type(OP2P_iterator) :: iter
-  integer, dimension(:,:), allocatable :: nobj_par
-  real(wp), dimension(:,:), allocatable :: vsicpsir
-  real(wp), dimension(:,:), allocatable :: psir
-  !real(wp), dimension(:,:), allocatable :: vpsi_tmp
-  real(wp), dimension(:), allocatable :: rp_ij
-  real(wp), dimension(:), pointer :: hpsi_ptr
-  real(gp) :: eSIC_DCi,fi
-
-  call f_routine(id=subname)
-
-  ! local potential and kinetic energy for all orbitals belonging to iproc
-  !if (iproc==0 .and. get_verbose_level() > 1) then
-  !call yaml_comment('Hamiltonian application, ',advance='no')
-  !write(*,'(1x,a)',advance='no')&
-  !     'Hamiltonian application...'
-  !end if
-
-
-  !initialise exact exchange energy
-  call get_exctX_treatment(xc,eH_KS%eexctX,op2p_flag,exctX)
-
-  eH_KS%evsic=0.0_gp
-  evsic_tmp=0.0_gp
-
-  ! op2p_flag=(eH_KS%eexctX == UNINITIALIZED(1.0_gp))
-  ! exctX = xc_exctXfac(xc) /= 0.0_gp
-  ! eH_KS%eexctX=0.0_gp
-
-  ispot=int(Lzd%Glr%mesh%ndim)*orbs%nspin+1
-
-  !potential method
-  !traditional case
-  ipotmethod=0
-  if (exctX) ipotmethod=1
-
-  !the PZ-SIC correction does not makes sense for virtual orbitals procedure
-  !if alphaSIC is zero no SIC correction
-  if (SIC%approach == 'PZ' .and. .not. present(orbsocc) .and. SIC%alpha /= 0.0_gp ) ipotmethod=2
-  if (SIC%approach == 'NK' .and. SIC%alpha /= 0.0_gp) ipotmethod=3
-
-  !the poisson kernel should be present and associated in the case of SIC
-  if ((ipotmethod /= 0) .and. present(pkernel)) then
-     if (.not. associated(pkernel%kernel)) call f_err_throw(&
-             'ERROR(LocalHamiltonianApplication): Poisson Kernel must be associated in SIC / Exct case',&
-             err_name='BIGDFT_RUNTIME_ERROR')
-  end if
-
-  !associate the poisson kernel pointer in case of SIC
-  if (ipotmethod == 2 .or. ipotmethod == 3) then
-     pkernelSIC = pkernel
-  else
-     nullify(pkernelSIC%kernel)
-  end if
-
-
-  !fill the rest of the potential with the exact-exchange terms
-  if (ipotmethod==1) then
-     !exact exchange for virtual orbitals (needs psirocc)
-
-     !here we have to add the round part
-     if (present(psirocc) .and. present(orbsocc)) then
-!!$        call exact_exchange_potential_virt(iproc,nproc,at%astruct%geocode,orbs%nspin,&
-        call exact_exchange_potential_virt(iproc,nproc,orbs%nspin,&
-             Lzd%Glr,orbsocc,orbs,dpbox,pkernel,psirocc,psi,pot(ispot))
-        eH_KS%eexctX = 0._gp
-     else
-        !here the condition for the scheme should be chosen
-        if (.not. op2p_flag) then
-!!$           call exact_exchange_potential(iproc,nproc,at%astruct%geocode,xc,orbs%nspin,&
-           call exact_exchange_potential(iproc,nproc,xc,orbs%nspin,&
-                Lzd%Glr,orbs,dpbox,pkernel,psi,pot(ispot),eH_KS%eexctX)
-        else
-
-!!$            call exact_exchange_potential_round(iproc,nproc,xc,orbs%nspin,Lzd%Glr,orbs,&
-!!$                0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
-!!$                pkernel,psi,pot(ispot),eH_KS%eexctX)
-
-           !the psi should be transformed in real space, do it within the orbital basis iterators
-           psir = f_malloc0([int(Lzd%Glr%mesh%ndim), orbs%norbp],id='psir')
-           !initialize the orbital basis object, for psi and hpsi
-           call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=psi,Lzd=Lzd,id='LocalHamiltonianApplication')
-           !iterate over the orbital_basis
-           psi_it=orbital_basis_iterator(psi_ob)
-           do while(ket_next_locreg(psi_it))
-              call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
-              do while(ket_next(psi_it,ilr=psi_it%ilr))
-                 call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,psir(1,psi_it%iorbp))
-              end do
-              !deallocations of work arrays
-              call deallocate_work_arrays_sumrho(w)
-           end do
-           call orbital_basis_release(psi_ob)
-
-           !starting new approach for the exact exchange
-           !vpsi_tmp = f_malloc0([Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i, orbs%norbp],id='vpsi_tmp')
-           if (orbs%nspin==2) then
-              sfac=1.0_gp
-              ngroup=2
-           else
-              sfac=0.5_gp
-              ngroup=1
-           end if
-           !construct the OP2P scheme and test it
-           !use temporaryly tyhe nvrct_par array
-           nobj_par = f_malloc0((/ 0.to.nproc-1, 1.to.ngroup /),id='nobj_par')
-
-           call fill_nobj_par_for_OP2P(nproc,ngroup,orbs,nobj_par)
-
-           ndim=int(Lzd%Glr%mesh%ndim)
-
-           symmetric=.false.
-           call f_zero(pot(ispot),ndim*orbs%norbp)
-           !if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
-           !Comment because the test is not fully operational.
-           !!$ call OP2P_unitary_test(bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric)
-           call PS_get_GPU_setup(pkernel,igpu,gpudirect)
-           ! if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
-           !    igpu=0
-           !    if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
-           ! else
-           !    igpu=pkernel%igpu
-           ! end if
-           ! gpudirect=0
-           ! !check that we did not deactivate gpudirect manually
-           ! if(igpu==1 .and. pkernel%use_gpu_direct) gpudirect=1
-
-           if (pkernel%igpu > 0 .and. igpu == 0 .and. iproc==0) then
-             call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
-           end if
-           call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
-
-           !initialization deactivates gpudirect if not enough memory (these parts should go via accessors in the PS_set_options somehow)
-           if(gpudirect==1 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
-
-           !allocate work array for the internal exctx calculation
-           rp_ij = f_malloc(ndim,id='rp_ij')
-           eH_KS%eexctX=0.0_gp
-           !initialize the OP2P descriptor for the communication
-           call set_OP2P_iterator(pkernel%igpu, iproc,OP2P,iter,orbs%norbp,psir,pot(ispot:ispot+OP2P%ndim*orbs%norbp-1))!vpsi_tmp)
-           !main loop
-           if (iproc == 0) call yaml_newline()
-           OP2P_exctx_loop: do
-              call OP2P_communication_step(pkernel%igpu, iproc,OP2P,iter)
-
-              if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu)
-
-              if (iter%event == OP2P_EXIT) exit OP2P_exctx_loop
-              call internal_calculation_exctx(iter%istep,sfac,pkernel,orbs%norb,orbs%occup,orbs%spinsgn,&
-                   iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
-                   iter%phi_i,iter%phi_j,eH_KS%eexctX,rp_ij)
-
-              if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !sync for correct timing on host side. Not required for correctness
-
-              if (iproc == 0) then
-                 call OP2P_info(iter,OP2P,prc,tel,trm)
-                 call yaml_comment('Exact exchange calculation: '+prc**'(i3)'+&
-                      '%; Time (s): Elapsed='+tel**'(1pg12.2)'&
-                      +', Remaining='+trm**'(1pg12.2)')
-              end if
-           end do OP2P_exctx_loop
-
-           !we need to get the result back from the card (and synchronize with it, finally)
-           if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
-              !call get_gpu_data(1, eH_KS%eexctX, pkernel%GPU%eexctX )
-              !call synchronize()
-              !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
-              !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
-              !              pkernel%stay_on_gpu=0
-              call get_gpu_data_interface(pkernel%igpu, 1, eH_KS%eexctX, pkernel%GPU%eexctX)
-              call synchronize_interface(pkernel%igpu)
-              call gpumemset_interface(pkernel%igpu, pkernel%GPU%eexctX,0,1)
-           end if
-           call free_OP2P_data(pkernel%igpu, OP2P)
-           if (nproc>1) call fmpi_allreduce(eH_KS%eexctX,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-           !the exact exchange energy is half the Hartree energy (which already has another half)
-           eH_KS%eexctX=-xc_exctXfac(xc)*eH_KS%eexctX
-           if (iproc == 0) call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
-           !call f_memcpy(n=ndim*orbs%norbp,src=vpsi_tmp(1,1),dest=pot(ispot))
-           call f_free(nobj_par)
-           call f_free(rp_ij)
-           !call f_free(vpsi_tmp)
-
-
-!!$            call exact_exchange_potential_round_clean(iproc,nproc,xc,orbs%nspin,&
-!!$                 Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,orbs,&
-!!$                 !0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
-!!$                 pkernel,psir,pot(ispot),eH_KS%eexctX)
-
-           call f_free(psir)
-
-
-           !call exact_exchange_potential_op2p(iproc,nproc,xc,Lzd%Glr,orbs,pkernel,psi,pot(ispot),eH_KS%eexctX)
-
-        end if
-     end if
-     !print *,'iproc,eexctX',iproc,eexctX
-  else if (ipotmethod==3) then
-     !put fref=1/2 for the moment
-     if (present(orbsocc) .and. present(psirocc)) then
-        call NK_SIC_potential(Lzd%Glr,orbs,xc,SIC%fref,&
-             0.5_gp*Lzd%hgrids,&
-             pkernelSIC,psi,pot(ispot),evsic_tmp,&
-             potandrho=psirocc)
-     else
-        call NK_SIC_potential(Lzd%Glr,orbs,xc,SIC%fref,&
-             0.5_gp*Lzd%hgrids,&
-             pkernelSIC,psi,pot(ispot),evsic_tmp)
-     end if
-  end if
-
-  !GPU are supported only for ipotmethod=0
-  if (GPU%OCLconv .and. ipotmethod /=0) then
-     call f_err_throw('ERROR(HamiltonianApplication): '//&
-          'Accelerated hamiltonian are possible only with ipotmethod==0)',&
-          err_name='BIGDFT_RUNTIME_ERROR')
-  end if
-
-!!!
-
-  !apply the local hamiltonian for each of the orbitals
-  !given to each processor
-  !pot=0.d0
-  !psi=1.d0
-  !switch between GPU/CPU treatment
-  !  do i=1,array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp
-  !       call random_number(psi(i))
-  !  end do
-  if(GPU%OCLconv) then! needed also in the non_ASYNC since now NlPSP is before .and. ASYNCconv)) then
-     GPU%hpsi_ASYNC = f_malloc_ptr(max(1, array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp),id='GPU%hpsi_ASYNC')
-     !      call f_zero(array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp,GPU%hpsi_ASYNC(1))!hpsi(1))
-     !else if (GPU%OCLconv) then
-     !   GPU%hpsi_ASYNC => hpsi
-  end if
-  if (GPU%OCLconv) then
-     !pin potential
-     !call timing(iproc,'ApplyLocPotKin','ON')
-     call local_hamiltonian_OCL(orbs,Lzd%Glr,&
-          orbs%nspin,pot,psi,GPU%hpsi_ASYNC,eH_KS%ekin,eH_KS%epot,GPU)
-     !call timing(iproc,'ApplyLocPotKin','OF')
-  else
-
-     !local hamiltonian application for different methods
-     !print *,'here',ipotmethod,associated(pkernelSIC)
-     if (PotOrKin==1) then ! both
-        call timing(iproc,'ApplyLocPotKin','ON')
-!!!here we can branch into the new ket-based application of the hamiltonian
-        !initialize the orbital basis object, for psi and hpsi
-        call orbital_basis_associate(psi_ob,orbs=orbs,confdatarr=confdatarr,&
-             phis_wvl=psi,Lzd=Lzd,id='LochamPotKin')
-
-        eH_KS%ekin=0.0_gp
-        eH_KS%epot=0.0_gp
-
-
-!!$         call test_iterator(psi_ob)
-!!$!         stop
-
-        !iterate over the orbital_basis
-        psi_it=orbital_basis_iterator(psi_ob)
-        ! Get the maximal size of the work array psir
-        nsize = 0
-        nspinor = 0
-        loop_lr_size: do while(ket_next_locreg(psi_it))
-           nsize = max(nsize,int(psi_it%lr%mesh%ndim))
-           nspinor = max(nspinor,psi_it%nspinor)
-        end do loop_lr_size
-        psir = f_malloc([nsize,nspinor],id='psir')
-        psi_it=orbital_basis_iterator(psi_ob)
-        ! print *,'orbs0',psi_it%iorb,psi_it%ilr
-        loop_lr: do while(ket_next_locreg(psi_it))
-           ! print *,'orbs1',psi_it%iorb,psi_it%ilr,psi_it%nspinor,associated(psi_it%lr)
-           !psir = f_malloc0([psi_it%lr%d%n1i*psi_it%lr%d%n2i*psi_it%lr%d%n3i,psi_it%nspinor],id='psir')
-           call f_zero(psir)
-           call initialize_work_arrays_locham(psi_it%lr,psi_it%nspinor,wrk_lh)
-           ! wavefunction after application of the self-interaction potential
-           if (ipotmethod == 2 .or. ipotmethod == 3) then
-              vsicpsir = f_malloc([int(psi_it%lr%mesh%ndim),psi_it%nspinor],id='vsicpsir')
-           end if
-           !print *,'orbs',psi_it%iorb,psi_it%ilr
-
-           loop_psi_lr: do while(ket_next(psi_it,ilr=psi_it%ilr))
-              fi=psi_it%kwgt*psi_it%occup
-              hpsi_ptr => ob_ket_map(hpsi,psi_it)
-              call local_hamiltonian_ket(psi_it,ipotmethod,xc,&
-                   pkernelSIC,wrk_lh,psir,vsicpsir,hpsi_ptr,pot,eSIC_DCi,SIC%alpha,epot,ekin)
-              eH_KS%ekin=eH_KS%ekin+fi*ekin
-!!if(iproc==0)then
-!!write(*,'(a,3(x,es14.7))')'Ekin per orbital',fi,ekin,fi*ekin
-!!endif
-              eH_KS%epot=eH_KS%epot+fi*epot
-              eH_KS%evsic=eH_KS%evsic+SIC%alpha*eSIC_DCi
-              !print *,'test',psi_it%iorb,sum(hpsi_ptr)
-              !  print *,'orbs2',psi_it%iorbp,psi_it%iorb,psi_it%ikpt,psi_it%kwgt,psi_it%occup,epot,ekin,psi_it%ispsi,psi_it%nspinor
-           end do loop_psi_lr
-           !deallocations of work arrays
-           !call f_free(psir)
-           if (ipotmethod == 2 .or. ipotmethod ==3) then
-              call f_free(vsicpsir)
-           end if
-           call deallocate_work_arrays_locham(wrk_lh)
-        end do loop_lr
-        call f_free(psir)
-        !call fmpi_barrier()
-        !stop
-        call orbital_basis_release(psi_ob)
-
-!!$         if(present(dpbox) .and. present(potential) .and. present(comgp)) then
-!!$            call local_hamiltonian(iproc,nproc,npsidim_orbs,orbs,Lzd,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-!!$                 ipotmethod,confdatarr,pot,psi,hpsi,pkernelSIC,&
-!!$                 xc,SIC%alpha,eH_KS%ekin,eH_KS%epot,eH_KS%evsic,&
-!!$                 dpbox,potential,comgp)
-!!$         else
-!!$            call local_hamiltonian(iproc,nproc,npsidim_orbs,orbs,Lzd,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),&
-!!$                 ipotmethod,confdatarr,pot,psi,hpsi,pkernelSIC,&
-!!$                 xc,SIC%alpha,eH_KS%ekin,eH_KS%epot,eH_KS%evsic)
-!!$         end if
-        call timing(iproc,'ApplyLocPotKin','OF')
-
-     else if (PotOrKin==2) then !only pot
-        call timing(iproc,'ApplyLocPot','ON')
-        if (.not.present(comgp)) then
-            call f_err_throw('comgp not present')
-        end if
-        if (present(hpsi_noconf)) then
-           if (.not.present(econf)) then
-              call f_err_throw('econf must be present when hpsi_noconf is present')
-           end if
-           call psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
-                ipotmethod,confdatarr,pot,psi,hpsi,pkernelSIC,&
-                xc,SIC%alpha,eH_KS%epot,eH_KS%evsic,comgp,hpsi_noconf,econf)
-        else
-           call psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
-                ipotmethod,confdatarr,pot,psi,hpsi,pkernelSIC,&
-                xc,SIC%alpha,eH_KS%epot,eH_KS%evsic,comgp)
-        end if
-        call timing(iproc,'ApplyLocPot','OF')
-     else if (PotOrKin==3) then !only kin
-        call timing(iproc,'ApplyLocKin','ON')
-        call psi_to_kinpsi(iproc,npsidim_orbs,orbs,lzd,psi,hpsi,eH_KS%ekin)
-        call timing(iproc,'ApplyLocKin','OF')
-     end if
-
-     !sum the external and the BS double counting terms
-     eH_KS%evsic=eH_KS%evsic-SIC%alpha*evsic_tmp
-  end if
-
-  if (ipotmethod == 2 .or. ipotmethod==3) then
-     nullify(pkernelSIC%kernel)
-  end if
-
-  call f_release_routine()
-
-END SUBROUTINE LocalHamiltonianApplication
-
-subroutine fill_nobj_par_for_OP2P(nproc,ngroup,orbs,nobj_par)
-  use module_types, only: orbitals_data
-  implicit none
-  integer, intent(in) :: nproc,ngroup
-  type(orbitals_data), intent(in) :: orbs
-  integer, dimension(0:nproc-1,ngroup), intent(out) :: nobj_par
-  !local variables
-  integer :: isorb,jproc,norbp
-
-  isorb=0
-  do jproc=0,nproc-1
-     norbp=orbs%norb_par(jproc,0)
-     !transition region
-     if (isorb+norbp > orbs%norbu .and. isorb < orbs%norbu) then
-        nobj_par(jproc,1)=orbs%norbu-isorb
-        if (ngroup==2) nobj_par(jproc,2)=isorb+norbp-orbs%norbu
-     else if (isorb >= orbs%norbu .and. ngroup==2) then
-        nobj_par(jproc,2)=norbp
-     else
-        nobj_par(jproc,1)=norbp
-     end if
-     isorb=isorb+norbp
-  end do
-end subroutine fill_nobj_par_for_OP2P
-
-subroutine NonLocalHamiltonianApplication(iproc,at,npsidim_orbs,orbs,&
-     Lzd,nl,psi,hpsi,eproj_sum,paw)
-  use module_precisions
-  use module_types
-  use yaml_output
-  use psp_projectors
-  use module_atoms
-  use orbitalbasis
-  use ao_inguess, only: lmax_ao
-  use module_bigdft_profiling
-  use module_bigdft_arrays
-  implicit none
-  integer, intent(in) :: iproc, npsidim_orbs
-  type(atoms_data), intent(in) :: at
-  type(orbitals_data),  intent(in) :: orbs
-  type(local_zone_descriptors), intent(in) :: Lzd
-  type(DFT_PSP_projectors), intent(inout) :: nl
-  real(wp), dimension(npsidim_orbs), intent(in) :: psi
-  real(wp), dimension(npsidim_orbs), intent(inout) :: hpsi
-  type(paw_objects),intent(inout)::paw
-  real(gp), intent(out) :: eproj_sum
-  !local variables
-  character(len=*), parameter :: subname='NonLocalHamiltonianApplication'
-  integer :: nwarnings
-  type(ket) :: psi_it
-  type(orbital_basis) :: psi_ob
-  type(DFT_PSP_projector_iter) :: psp_it
-  real(wp) :: eproj
-  real(wp), dimension(:), pointer :: hpsi_ptr,spsi_ptr
-
-  !integer :: ierr
-  !real(kind=4) :: tr0, tr1, t0, t1
-  !real(kind=8) :: time0, time1, time2, time3, time4, time5, ttime
-  !real(kind=8), dimension(0:4) :: times
-
-  call f_routine(id=subname)
-
-  eproj_sum=0.0_gp
-
-  ! apply all PSP projectors for all orbitals belonging to iproc
-  call timing(iproc,'ApplyProj     ','ON')
-
-  !initialize the orbital basis object, for psi and hpsi
-  call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=psi,Lzd=Lzd,id='nonlocalham')
-  !should we calculate the density matrix we have to zero it
-  if (associated(nl%iagamma)) call f_zero(nl%gamma_mmp)
-  !here we might rework the value of gamma in case we would like to apply some extra
-
-  nwarnings=0
-  !if(paw%usepaw) call f_zero(orbs%npsidim_orbs, paw%spsi(1))
-  if(paw%usepaw) call f_zero(paw%spsi)
-
-  !here the localisation region should be changed, temporary only for cubic approach
-  
-  !apply the projectors  k-point of the processor
-  !iterate over the orbital_basis
-  psi_it=orbital_basis_iterator(psi_ob)
-  loop_kpt: do while(ket_next_kpt(psi_it))
-     loop_lr: do while(ket_next_locreg(psi_it,ikpt=psi_it%ikpt))
-        call DFT_PSP_projectors_iter_new(psp_it, nl)
-        loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it, ilr = psi_it%ilr, &
-             & lr = psi_it%lr, glr = lzd%glr))
-           call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, nwarnings, Lzd%Glr)
-           loop_psi_kpt: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
-              call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsi, paw)
-              eproj_sum = eproj_sum + psi_it%kwgt * psi_it%occup * eproj
-           end do loop_psi_kpt
-        end do loop_proj
-     end do loop_lr
-  end do loop_kpt
-
-  call orbital_basis_release(psi_ob)
-
-  !used on the on-the-fly projector creation
-  if (nwarnings /= 0 .and. iproc == 0) then
-     call yaml_map('Calculating wavelets expansion of projectors. Found warnings',nwarnings,fmt='(i0)')
-     call yaml_newline()
-     call yaml_warning('Projectors too rough: Consider modifying hgrid and/or the localisation radii.')
-  end if
-
-  call timing(iproc,'ApplyProj     ','OF')
-
-  call f_release_routine()
-end subroutine NonLocalHamiltonianApplication
-
-
-!!$subroutine NonLocalHamiltonianApplication_new(iproc,at,npsidim_orbs,orbs,&
-!!$     Lzd,nl,psi,hpsi,eproj_sum,paw)
-!!$  use module_base
-!!$  use module_types
-!!$  use yaml_output
-!!$  !  use module_interfaces
-!!$  use psp_projectors_base, only: PSP_APPLY_SKIP
-!!$  use psp_projectors, only: projector_has_overlap,get_proj_locreg
-!!$  use public_enums, only: PSPCODE_PAW
-!!$  use module_atoms
-!!$  use orbitalbasis
-!!$  implicit none
-!!$  integer, intent(in) :: iproc, npsidim_orbs
-!!$  type(atoms_data), intent(in) :: at
-!!$  type(orbitals_data),  intent(in) :: orbs
-!!$  type(local_zone_descriptors), intent(in) :: Lzd
-!!$  type(DFT_PSP_projectors), intent(inout) :: nl
-!!$  real(wp), dimension(npsidim_orbs), intent(in) :: psi
-!!$  real(wp), dimension(npsidim_orbs), intent(inout) :: hpsi
-!!$  type(paw_objects),intent(inout)::paw
-!!$  real(gp), intent(out) :: eproj_sum
-!!$  !local variables
-!!$  character(len=*), parameter :: subname='NonLocalHamiltonianApplication'
-!!$  logical :: overlap
-!!$  integer :: istart_ck,nwarnings
-!!$  integer :: iproj,istart_c,mproj,iilr
-!!$  type(ket) :: psi_it
-!!$  type(orbital_basis) :: psi_ob
-!!$  type(atoms_iterator) :: atit
-!!$  real(wp), dimension(:), pointer :: hpsi_ptr,spsi_ptr
-!!$
-!!$  !integer :: ierr
-!!$  !real(kind=4) :: tr0, tr1, t0, t1
-!!$  !real(kind=8) :: time0, time1, time2, time3, time4, time5, ttime
-!!$  !real(kind=8), dimension(0:4) :: times
-!!$
-!!$  call f_routine(id='NonLocalHamiltonianApplication')
-!!$
-!!$  eproj_sum=0.0_gp
-!!$
-!!$  ! apply all PSP projectors for all orbitals belonging to iproc
-!!$  call timing(iproc,'ApplyProj     ','ON')
-!!$
-!!$  !initialize the orbital basis object, for psi and hpsi
-!!$  call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=psi,Lzd=Lzd)
-!!$
-!!$  nwarnings=0
-!!$  if(paw%usepaw) call f_zero(orbs%npsidim_orbs, paw%spsi(1))
-!!$
-!!$  !here the localisation region should be changed, temporary only for cubic approach
-!!$
-!!$  !apply the projectors following the strategy (On-the-fly calculation or not)
-!!$
-!!$  !apply the projectors  k-point of the processor
-!!$  !iterate over the orbital_basis
-!!$  psi_it=orbital_basis_iterator(psi_ob)
-!!$
-!!$  !iterate over the projectors
-!!$  prit=projector_iterator(nl)
-!!$
-!!$  loop_kpt: do while(ket_next_kpt(psi_it))
-!!$     loop_lr: do while(ket_next_locreg(psi_it,ikpt=psi_it%ikpt))
-!!$        if (nl%on_the_fly) then
-!!$           loop_proj: do while(projector_next(prit,ilr=psi_it%ilr,lr=psi_it%lr))
-!!$              loop_psi_kpt: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
-!!$                 hpsi_ptr => ob_ket_map(hpsi,psi_it)
-!!$                 if (paw%usepaw) then
-!!$                    spsi_ptr => ob_ket_map(paw%spsi,psi_it)
-!!$                    call apply_atproj_iorb_paw(prit%iat,psi_it%iorbp,prit%istart_c,&
-!!$                         at,psi_it%ob%orbs,psi_it%lr,nl,&
-!!$                         psi_it%phi_wvl,hpsi_ptr,spsi_ptr,eproj_sum,&
-!!$                         paw)
-!!$                 else
-!!$                    if (psi_it%nspinor > 1) then !which means 2 or 4
-!!$                       ncplx_w=2
-!!$                       n_w=psi_it%nspinor/2
-!!$                    else
-!!$                       ncplx_w=1
-!!$                       n_w=1
-!!$                    end if
-!!$                    call NL_HGH_application(prit%hij,&
-!!$                         prit%ncplx,prit%mproj,prit%lr,prit%proj,&
-!!$                         ncplx_w,n_w,psi_it%lr,prit%tolr,prit%nl%wpack,prit%nl%scpr,prit%nl%cproj,prit%nl%hcproj,&
-!!$                         psi_it%phi_wvl,hpsi_ptr,eproj)
-!!$                    eproj_sum=eproj_sum+psi_it%kwgt*psi_it%occup*eproj
-!!$                 end if
-!!$              end do loop_psi_kpt
-!!$           end do loop_proj
-!!$        else
-!!$           loop_psi_kpt2: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
-!!$              loop_proj_2: do while(projector_next(prit,ilr=psi_it%ilr,lr=psi_it%lr))
-!!$                 hpsi_ptr => ob_ket_map(hpsi,psi_it)
-!!$                 if (paw%usepaw) then
-!!$                    spsi_ptr => ob_ket_map(paw%spsi,psi_it)
-!!$                    call apply_atproj_iorb_paw(prit%iat,psi_it%iorbp,prit%istart_c,&
-!!$                         at,psi_it%ob%orbs,psi_it%lr,nl,&
-!!$                         psi_it%phi_wvl,hpsi_ptr,spsi_ptr,eproj_sum,&
-!!$                         paw)
-!!$                 else
-!!$                    if (psi_it%nspinor > 1) then !which means 2 or 4
-!!$                       ncplx_w=2
-!!$                       n_w=psi_it%nspinor/2
-!!$                    else
-!!$                       ncplx_w=1
-!!$                       n_w=1
-!!$                    end if
-!!$                    call NL_HGH_application(prit%hij,&
-!!$                         prit%ncplx,prit%mproj,prit%lr,prit%proj,&
-!!$                         ncplx_w,n_w,psi_it%lr,prit%tolr,prit%nl%wpack,prit%nl%scpr,prit%nl%cproj,prit%nl%hcproj,&
-!!$                         psi_it%phi_wvl,hpsi_ptr,eproj)
-!!$                    eproj_sum=eproj_sum+psi_it%kwgt*psi_it%occup*eproj
-!!$                 end if
-!!$              end do loop_proj_2
-!!$           end do loop_psi_kpt2
-!!$        end if
-!!$     end do loop_lr
-!!$  end do loop_kpt
-!!$
-!!$  call orbital_basis_release(psi_ob)
-!!$
-!!$  if (.not. nl%on_the_fly .and. Lzd%nlr==1) then !TO BE REMOVED WITH NEW PROJECTOR APPLICATION
-!!$     if (prit%istart_ck-1 /= nl%nprojel .and. orbs%norbp>0) then
-!!$        call f_err_throw('Incorrect once-and-for-all psp application, istart_ck, nprojel= '+&
-!!$             yaml_toa([prit%istart_ck,nl%nprojel]),err_name='BIGDFT_RUNTIME_ERROR')
-!!$     end if
-!!$  end if
-!!$
-!!$  !used on the on-the-fly projector creation
-!!$  if (prit%nwarnings /= 0 .and. iproc == 0) then
-!!$     call yaml_map('Calculating wavelets expansion of projectors. Found warnings',nwarnings,fmt='(i0)')
-!!$     call yaml_newline()
-!!$     call yaml_warning('Projectors too rough: Consider modifying hgrid and/or the localisation radii.')
-!!$  end if
-!!$
-!!$  call timing(iproc,'ApplyProj     ','OF')
-!!$
-!!$  call f_release_routine()
-!!$
-!!$end subroutine NonLocalHamiltonianApplication_new
-
-
-!> routine which puts a barrier to ensure that both local and nonlocal hamiltonians have been applied
-!! in the GPU case puts a barrier to end the overlapped Local and nonlocal applications
-subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,&
-     hpsi,eH_KS)!,energs_work)
-   use module_precisions
-   use module_types
-   !use module_xc
-   use module_bigdft_mpi
-   use module_bigdft_profiling
-   use module_bigdft_arrays
-   use wrapper_linalg
-   use locregs
-
-   implicit none
-   integer, intent(in) :: nproc,npsidim_orbs
-   type(orbitals_data), intent(in) :: orbs
-   type(local_zone_descriptors), intent(in) :: Lzd
-   type(GPU_pointers), intent(inout) :: GPU
-   !type(xc_info), intent(in) :: xc
-   type(band_structure_energies), intent(inout) :: eH_KS
-   !real(gp), intent(inout) :: ekin_sum,epot_sum,eproj_sum,evsic,eexctX
-   real(wp), dimension(npsidim_orbs), intent(inout) :: hpsi
-   !type(work_mpiaccumulate),optional,intent(inout) :: energs_work
-   !local variables
-   character(len=*), parameter :: subname='SynchronizeHamiltonianApplication'
-   !logical :: exctX
-   integer :: iorb,ispsi,ilr
-   !real(gp), dimension(4) :: wrkallred
-
-   call f_routine(id='SynchronizeHamiltonianApplication')
-
-   if(GPU%OCLconv) then! needed also in the non_ASYNC since now NlPSP is before .and. ASYNCconv)) then
-      call finish_hamiltonian_OCL(orbs,eH_KS%ekin,eH_KS%epot,GPU)
-      ispsi=1
-      do iorb=1,orbs%norbp
-         ilr=orbs%inWhichLocreg(orbs%isorb+iorb)
-         call axpy(array_dim(Lzd%Llr(ilr))*orbs%nspinor,&
-              1.0_wp,GPU%hpsi_ASYNC(ispsi),1,hpsi(ispsi),1)
-         ispsi=ispsi+array_dim(Lzd%Llr(ilr))*orbs%nspinor
-      end do
-      call f_free_ptr(GPU%hpsi_ASYNC)
-   endif
-
-   call energies_synchronization(eH_KS,nproc,bigdft_mpi%mpi_comm)
-
-   ! exctX = xc_exctXfac(xc) /= 0.0_gp
-   ! !up to this point, the value of the potential energy is
-   ! !only taking into account the local potential part
-   ! !whereas it should consider also the value coming from the
-   ! !exact exchange operator (twice the exact exchange energy)
-   ! !this operation should be done only here since the exctX energy is already reduced
-   ! !SM: Divide by nproc due to the reduction later on
-   ! if (exctX) energs%epot=energs%epot+2.0_gp*energs%eexctX/real(nproc,kind=8)
-   !energies reduction
-   ! if (nproc > 1) then
-   !    if (present(energs_work)) then
-   !       energs_work%sendbuf(1) = energs%ekin
-   !       energs_work%sendbuf(2) = energs%epot
-   !       energs_work%sendbuf(3) = energs%eproj
-   !       energs_work%sendbuf(4) = energs%evsic
-   !       energs_work%receivebuf(:) = 0.d0
-   !       !LG: why the window is opened with only one element whereas we communicate 4?
-   !       !! I correct this point as it seems a bug to me
-   !       !energs_work%window = mpiwindow(1, energs_work%receivebuf(1), bigdft_mpi%mpi_comm)
-   !       call fmpi_win_create(energs_work%window,energs_work%receivebuf(1),4,comm=bigdft_mpi%mpi_comm)
-   !       call fmpi_win_fence(energs_work%window,FMPI_WIN_OPEN)
-   !       call fmpi_accumulate(energs_work%sendbuf(1),target_rank=0,count=4,op=FMPI_SUM,&
-   !            target_disp=int(0,fmpi_address),win=energs_work%window)
-   !       !call mpiaccumulate(energs_work%sendbuf(1), 4, 0, &
-   !       !     int(0,kind=mpi_address_kind), FMPI_SUM, energs_work%window)
-   !    else
-   !       wrkallred(1)=energs%ekin
-   !       wrkallred(2)=energs%epot
-   !       wrkallred(3)=energs%eproj
-   !       wrkallred(4)=energs%evsic
-
-   !       call fmpi_allreduce(wrkallred,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
-
-   !       energs%ekin=wrkallred(1)
-   !       energs%epot=wrkallred(2)
-   !       energs%eproj=wrkallred(3)
-   !       energs%evsic=wrkallred(4)
-   !    end if
-   ! else if (present(energs_work)) then
-   !     ! Do a "fake communication"
-   !     energs_work%receivebuf(1) = energs%ekin
-   !     energs_work%receivebuf(2) = energs%epot
-   !     energs_work%receivebuf(3) = energs%eproj
-   !     energs_work%receivebuf(4) = energs%evsic
-   ! end if
-
-   ! !define the correct hartree energy in the case of electrostatic contribution
-   ! if (energs%eelec /= 0.0_gp) then
-   !    energs%eh=energs%epot-energs%eelec-energs%evxc
-   ! end if
-   call f_release_routine()
-
-END SUBROUTINE SynchronizeHamiltonianApplication
-
 
 !> Extract the energy (the quantity which has to be minimised by the wavefunction)
 !! and calculate the corresponding gradient.
@@ -1420,7 +574,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   !local variables
   character(len=*), parameter :: subname='calculate_energy_and_gradient'
   logical :: lcs,tr_min
-  integer :: ikpt,iorb,k
+  integer :: ikpt,iorb
   real(gp) :: rzeroorbs,tt,garray(2)
   real(wp), dimension(:,:,:), pointer :: mom_vec
 
@@ -1606,6 +760,7 @@ subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
    use module_bigdft_errors
    use module_bigdft_profiling
    use module_bigdft_arrays
+   use module_bigdft_scf_cycle
    use module_types
    use module_interfaces, only: orthogonalize
    use module_bigdft_output
@@ -2861,17 +2016,21 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   use module_types
   use module_xc
   use module_dpbox
-  use module_interfaces, only: LocalHamiltonianApplication, plot_wf
+  use module_interfaces, only: plot_wf
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
   use yaml_parse, only: yaml_load
   use locregs
   use locreg_operations
+  use orbitalbasis
+  use rhopotential
   use at_domain, only: domain_geocode
   use wrapper_linalg
   use module_bigdft_arrays
   use numerics
   use module_bigdft_profiling
+  use module_bigdft_scf_cycle
+  use communications_base, only: p2pComms_null
   implicit none
   integer, intent(in) :: iproc,nproc
   type(atoms_data), intent(in) :: atoms
@@ -2890,6 +2049,8 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   type(coulomb_operator) :: G_Helmholtz
   type(dictionary), pointer :: dict
   type(workarr_sumrho) :: w
+  type(orbital_basis) :: psi_ob
+  type(local_operator) :: lt
   real(wp), dimension(:), allocatable :: vpsi,vpsir
 
   call f_routine(id='helmholtz_equation')
@@ -2897,9 +2058,16 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   !first, apply the potential operator to the wavefunction
   vpsi=f_malloc0(wfn%orbs%npsidim_orbs,id='vpsi')
 
-  call LocalHamiltonianApplication(iproc,nproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
-       wfn%Lzd,wfn%confdatarr,dpbox,local_potential,wfn%psi,vpsi,&
-       energs_tmp,wfn%SIC,GPU,2,xc) !potential only
+  nullify(G_Helmholtz%kernel)
+
+  lt = local_operator_new(wfn%Lzd%glr, wfn%orbs, dpbox, xc, G_Helmholtz, wfn%SIC, local_potential)
+  call local_operator_gather(lt, wfn%Lzd, wfn%orbs)
+  call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
+       phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPot')
+
+  call apply_local_potential(psi_ob, lt, vpsi, energs_tmp%epot, energs_tmp%evSIC, energs_tmp%eexctX, energs_tmp%econf)
+
+  call orbital_basis_release(psi_ob)
 
   call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
        wfn%Lzd,nlpsp,wfn%psi,vpsi,energs_tmp%eproj,paw)
@@ -2965,6 +2133,8 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
   end do
   call deallocate_work_arrays_sumrho(w)
+
+  call local_operator_free(lt)
 
   call f_free(vpsi)
   call f_free(vpsir)

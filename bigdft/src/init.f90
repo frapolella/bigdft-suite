@@ -1549,6 +1549,7 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   use m_pawrhoij, only: pawrhoij_type, pawrhoij_init_unpacked, pawrhoij_free_unpacked, pawrhoij_unpack
   use module_bigdft_arrays
   use module_interfaces, only: communicate_density, sumrho
+  use module_bigdft_scf_cycle
   use rhopotential, only: updatePotential
   use f_utils, only: f_zero
   use io, only: write_energies
@@ -1560,7 +1561,7 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   type(orbitals_data), intent(in) :: orbs
   real(wp), dimension(orbs%npsidim_orbs / orbs%norbp, orbs%norbp), intent(in) :: psig
   type(paw_objects), intent(inout) :: paw
-  type(DFT_PSP_projectors), intent(in) :: nlpsp
+  type(DFT_PSP_projectors), intent(inout) :: nlpsp
   type(DFT_local_fields), intent(inout) :: denspot
 
   real(wp), dimension(:), allocatable :: hpsi
@@ -1610,15 +1611,16 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   ! The files are then read by readwave
   ! @todo pass GPU to be a local variable of this routine (initialized and freed here)
   use module_precisions
-  use module_interfaces, only: FullHamiltonianApplication, LDiagHam, &
+  use module_interfaces, only: LDiagHam, &
        & communicate_density, inputguess_gaussian_orbitals, sumrho
+  use module_bigdft_scf_cycle, only: FullHamiltonianApplication
   use io, only: write_energies
   use module_types
   use module_xc, only: XC_NO_HARTREE
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
   use gaussians
-  use communications_base, only: comms_cubic
+  use communications_base
   use communications_init, only: orbitals_communicators
   use communications, only: toglobal_and_transpose
   use rhopotential
@@ -1629,9 +1631,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use f_enums
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
-  use gpu_utils_interfaces, only: synchronize_interface
   use locregs
-  use f_refcnts
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -1667,7 +1667,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   type(local_zone_descriptors) :: Lzde
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
-  type(f_reference_counter) :: pot_ref_count
+  type(local_operator) :: lt
 
   type(paw_objects) :: paw
 
@@ -1990,16 +1990,15 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
-  call full_local_potential(iproc,nproc,orbse,Lzde,denspot%dpbox,&
-       & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
+  lt = local_operator_new(Lzde%glr, orbse, denspot%dpbox, &
+       denspot%xc, denspot%pkernelseq, input%SIC, denspot%rhov)
+  call local_operator_gather(lt, Lzde, orbse)
   orbse%nspin=nspin_ig
 
   !update the locregs in the case of locreg for input guess
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
-  call FullHamiltonianApplication(iproc,nproc,at,orbse,&
-       Lzde,nlpsp,confdatarr,denspot%dpbox,denspot%pot_work,psi,hpsi,paw,&
-       energs%eH_KS,input%SIC,GPUe,denspot%xc,&
-       pkernel=denspot%pkernelseq)
+  call FullHamiltonianApplication(iproc,nproc,lt,at,orbse,&
+       Lzde,nlpsp,confdatarr,psi,hpsi,paw,energs%eH_KS,GPUe)
 
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
 !!$   call  LocalHamiltonianApplication(iproc,nproc,at,orbse,&
@@ -2008,12 +2007,8 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
 
   !deallocate potential
-  if (f_associated(pot_ref_count)) then
-     call f_free_ptr(denspot%pot_work)
-     call f_ref_free(pot_ref_count)
-  end if
+  call local_operator_free(lt)
   nullify(denspot%pot_work)
-  call f_free_ptr(orbse%ispot)
 
   deallocate(confdatarr)
 
@@ -2200,6 +2195,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use module_interfaces, only: inputguessConfinement, &
        & read_gaussian_information, readmywaves_linear_new, &
        & restart_from_gaussians, sumrho, write_orbital_density
+  use module_bigdft_scf_cycle
   use get_kernel, only: get_coeff
   use module_xc, only: XC_NO_HARTREE
   use module_fragments

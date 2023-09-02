@@ -15,8 +15,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: FullHamiltonianApplication, &
-        & hpsitopsi, last_orthon, orthogonalize
+   use module_interfaces, only: hpsitopsi, last_orthon, orthogonalize
+   use module_bigdft_scf_cycle, only: FullHamiltonianApplication
    use io, only:  write_energies
    use module_xc
    use locregs
@@ -29,7 +29,6 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_bigdft_arrays
    use module_bigdft_profiling
    use f_precisions, only: UNINITIALIZED
-   use f_refcnts
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,nvirt
@@ -51,7 +50,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    real(gp) :: gnrm,gnrm_zero
    type(energy_terms) :: energs
    real(wp), dimension(:), pointer :: psiw,psirocc,pot
-   type(f_reference_counter) :: pot_ref_count
+   type(local_operator) :: lt
 
    call f_routine(id='direct_minimization')
 
@@ -194,7 +193,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    end if
 
    !allocate the potential in the full box
-   call full_local_potential(iproc,nproc,VTwfn%orbs,VTwfn%Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+   lt = local_operator_new(VTwfn%lzd%glr, VTwfn%orbs, dpcom, xc, pkernel, in%SIC, rhopot)
+   call local_operator_gather(lt, VTwfn%lzd, VTwfn%orbs)
    !iproc,nproc,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,2),&
    !     Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
    !     in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,1)*nrhodim,i3rho_add,&
@@ -260,10 +260,9 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       !terminate SCF loop if forced to switch more than once from DIIS to SD
       !endloop=endloop .or. ndiis_sd_sw > 2
 
-      call FullHamiltonianApplication(iproc,nproc,at,VTwfn%orbs,&
-           VTwfn%Lzd,nlpsp,VTwfn%confdatarr,dpcom,pot,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
-           energs%eH_KS,in%SIC,GPU,xc,&
-           pkernel,KSwfn%orbs,psirocc)
+      call FullHamiltonianApplication(iproc,nproc,lt,at,VTwfn%orbs,&
+           VTwfn%Lzd,nlpsp,VTwfn%confdatarr,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
+           energs%eH_KS,GPU,KSwfn%orbs,psirocc)
 
       ! energs%ebs=energs%ekin+energs%epot+energs%eproj
       ! !n(c) energy_old=energy
@@ -348,10 +347,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    !!!!! end point of the direct minimisation procedure
 
    !deallocate potential
-   if (f_associated(pot_ref_count)) then
-      call f_free_ptr(pot)
-      call f_ref_free(pot_ref_count)
-   end if
+   call local_operator_free(lt)   
 
    if (GPU%OCLconv) then
       call free_gpu_OCL(GPU,VTwfn%orbs,in%nspin)
@@ -412,12 +408,12 @@ subroutine davidson(iproc,nproc,in,at,&
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: FullHamiltonianApplication, &
-        & orthogonalize
+   use module_interfaces, only: orthogonalize
+   use module_bigdft_scf_cycle, only: FullHamiltonianApplication
    use module_xc
    use locregs
    use yaml_output
-   use communications_base, only: comms_cubic
+   use communications_base
    use communications, only: transpose_v, untranspose_v
    use rhopotential
    use locreg_operations, only: confpot_data
@@ -426,7 +422,6 @@ subroutine davidson(iproc,nproc,in,at,&
    use wrapper_linalg
    use module_bigdft_output
    use f_precisions, only: UNINITIALIZED
-   use f_refcnts
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc
@@ -461,7 +456,7 @@ subroutine davidson(iproc,nproc,in,at,&
    type(confpot_data), dimension(:), allocatable :: confdatarr
    type(energy_terms) :: energs
    type(paw_objects) :: paw
-   type(f_reference_counter) :: pot_ref_count
+   type(local_operator) :: lt
 
    paw%usepaw = .false.
 
@@ -617,7 +612,8 @@ subroutine davidson(iproc,nproc,in,at,&
    hv = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hv')
 
    !allocate the potential in the full box
-   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+   lt = local_operator_new(Lzd%glr, orbsv, dpcom, xc, pkernel, in%SIC, rhopot)
+   call local_operator_gather(lt, Lzd, orbsv)
 
    allocate(confdatarr(orbsv%norbp))
    call default_confinement_data(confdatarr,orbsv%norbp)
@@ -642,10 +638,8 @@ subroutine davidson(iproc,nproc,in,at,&
    !experimental: add parabolic potential to the hamiltonian ! It is below and has been commented.
    !call add_parabolic_potential(at%astruct%geocode,at%astruct%nat,Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,Lzd%Glr%d%n3i,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,12.0_gp,rxyz,pot)
 
-   call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
-        Lzd,nlpsp,confdatarr,dpcom,pot,v,hv,paw,&
-        energs%eH_KS,in%SIC,GPU,xc,&
-        pkernel,orbs,psirocc)
+   call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
+        Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
    !if(iproc==0)write(*,'(1x,a)',advance="no")"done. Rayleigh quotients..."
 
@@ -938,10 +932,8 @@ subroutine davidson(iproc,nproc,in,at,&
 
       hg = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hg')
 
-      call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
-           Lzd,nlpsp,confdatarr,dpcom,pot,g,hg,paw,&
-           energs%eH_KS,in%SIC,GPU,xc,&
-           pkernel,orbs,psirocc)
+      call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
+           Lzd,nlpsp,confdatarr,g,hg,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  g and hg
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
@@ -1203,10 +1195,8 @@ subroutine davidson(iproc,nproc,in,at,&
       ! Hamilton application on v
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
-      call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
-           Lzd,nlpsp,confdatarr,dpcom,pot,v,hv,paw,&
-           energs%eH_KS,in%SIC,GPU,xc,&
-           pkernel,orbs,psirocc)
+      call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
+           Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  v and hv
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
@@ -1224,10 +1214,7 @@ subroutine davidson(iproc,nproc,in,at,&
    end do davidson_loop
 
    !deallocate potential
-   if (f_associated(pot_ref_count)) then
-      call f_free_ptr(pot)
-      call f_ref_free(pot_ref_count)
-   end if
+   call local_operator_free(lt)
 
    call f_free(ndimovrlp)
    call f_free(hamovr)

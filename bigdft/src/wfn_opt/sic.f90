@@ -234,6 +234,7 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
   use locregs
   use at_domain, only: domain_geocode
   use module_bigdft_mpi
+  use module_bigdft_errors
   use wrapper_linalg
   use module_bigdft_arrays
   implicit none
@@ -262,6 +263,10 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
  
   !stop for non-collinear case (lacking of unified XC routine)
   if (orbs%nspinor==4) stop 'SIC not available for non-collinear case'
+
+  if (.not. associated(pkernel%kernel)) call f_err_throw(&
+       'ERROR(NK_SIC_potential): Poisson Kernel must be associated in SIC case',&
+       err_name='BIGDFT_RUNTIME_ERROR')
 
   virtual=present(potandrho)
 
