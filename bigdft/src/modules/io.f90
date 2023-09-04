@@ -88,7 +88,7 @@ module io
       !local variables
       character(len=500) :: filename
       logical :: onefile,allfiles
-      integer :: input_wf_format,iorb,ispinor,iorb_out,ifmt
+      integer :: input_wf_format,iorb,ispinor,ifmt
       integer, dimension(2), parameter :: fmts = (/ WF_FORMAT_PLAIN, WF_FORMAT_BINARY /)
 
       ! Test ETSF file.
@@ -102,7 +102,7 @@ module io
             loop_plain: do iorb=1,orbs%norbp
                do ispinor=1,orbs%nspinor
                   call filename_of_iorbp(fmts(ifmt) == WF_FORMAT_BINARY, &
-                       directory+radical,orbs,iorb,ispinor,filename,iorb_out)
+                       directory+radical,orbs,iorb,ispinor,filename)
                   inquire(file=filename,exist=onefile)
                   allfiles=allfiles .and. onefile
                   if (.not. allfiles) then
@@ -144,7 +144,7 @@ module io
       integer, dimension(:,:), intent(out), optional :: map
 
       integer :: isat_
-      integer :: shift, iorbp, ilr, iat, ispinor, unitwf, iorb_out, iforb
+      integer :: shift, iorbp, ilr, iat, ispinor, unitwf, iforb
       character(len=500) :: filename_out
 
       isat_ = 0
@@ -177,15 +177,15 @@ module io
          do ispinor = 1, orbs%nspinor
             if (present(map)) then
                call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
-                    iforb, ispinor, filename_out, iorb_out)
+                    iforb, ispinor, filename_out)
             else if (present(isorb)) then
                call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
                     orbs%isorb + iorbp - (orbs%iokpt(iorbp)-1)*orbs%norb + isorb, &
-                    ispinor, filename_out, iorb_out)
+                    ispinor, filename_out)
             else
                call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
                     orbs%isorb + iorbp - (orbs%iokpt(iorbp)-1)*orbs%norb, ispinor, &
-                    filename_out, iorb_out)
+                    filename_out)
             end if
 
             call f_open_file(unitwf, file = filename_out, binary = lbin)
@@ -2633,7 +2633,7 @@ module io
 
      logical :: withLocregs, withKpts
      integer :: iunit, ierr, idefault, isat_, iat
-     integer :: ilr, iorb, iout, ispinor, islash, ikpt, jlr, jorb
+     integer :: ilr, iorb, ispinor, islash, ikpt, jlr, jorb
      character(len = 256), dimension(4) :: fwave
      integer, dimension(:), allocatable :: ilr_map
      type(dictionary), pointer :: at
@@ -2721,7 +2721,7 @@ module io
            end if
            do ispinor = 1, orbs%nspinor
               call filename_of_iorb(lbin, filename(islash:), orbs, ikpt, jorb, ispinor, &
-                   fwave(ispinor), iout)
+                   fwave(ispinor))
            end do
            if (orbs%nspinor == 1) then
               if (lbin) then
@@ -2881,7 +2881,7 @@ module io
      type(domain), intent(in) :: gdom
 
      logical :: lbin
-     integer :: islash, iorb, ispinor, iband
+     integer :: islash, iorb, ispinor
      character(max_field_length), dimension(4) :: filenames
 
      descr%astruct = atomic_structure_null()
@@ -2898,12 +2898,12 @@ module io
      if (orbs%norbp == 0) return
 
      call filename_of_iorbp(.true., filename(islash+1:), &
-             orbs, 1, 1, filenames(1), iband, iiorb = myorbs(1))
+             orbs, 1, 1, filenames(1), iiorb = myorbs(1))
      call f_file_exists(file = trim(filenames(1)), exists = lbin)
      do iorb = 1, orbs%norbp
         do ispinor = 1, orbs%nspinor
            call filename_of_iorbp(lbin, filename(islash+1:), &
-                orbs, iorb, ispinor, filenames(ispinor), iband, iiorb = myorbs(iorb))
+                orbs, iorb, ispinor, filenames(ispinor), iiorb = myorbs(iorb))
         end do
         call io_descr_add_from_old_files(descr, filenames(1:orbs%nspinor), lbin, gdom)
      end do
@@ -3641,7 +3641,7 @@ module io
 
    !> Associate to the absolute value of orbital a filename which depends of the k-point and
    !! of the spin sign
-   subroutine filename_of_iorb(lbin,filename,orbs,ikpt,iorb,ispinor,filename_out,iband)
+   subroutine filename_of_iorb(lbin,filename,orbs,ikpt,iorb,ispinor,filename_out)
      use module_precisions
      use module_types
      implicit none
@@ -3651,13 +3651,13 @@ module io
      integer, intent(in) :: ikpt,iorb,ispinor
      type(orbitals_data), intent(in) :: orbs
      character(len=*), intent(out) :: filename_out
-     integer, intent(out) :: iband
      !local variables
      character(len=1) :: spintype,realimag
      character(len=4) :: f3
      character(len=7) :: f6
      character(len=8) :: completename
      real(gp) :: spins
+     integer :: iband
 
      !see if the wavefunction is real or imaginary
      realimag=merge('I','R',modulo(ispinor,2)==0)
@@ -3696,7 +3696,7 @@ module io
    
    !> Associate to the absolute value of orbital a filename which depends of the k-point and
    !! of the spin sign
-   subroutine filename_of_iorbp(lbin,filename,orbs,iorbp,ispinor,filename_out,iorb_out,iorb_shift,iiorb)
+   subroutine filename_of_iorbp(lbin,filename,orbs,iorbp,ispinor,filename_out,iorb_shift,iiorb)
      use module_precisions
      use module_types
      implicit none
@@ -3706,20 +3706,19 @@ module io
      integer, intent(in) :: iorbp,ispinor
      type(orbitals_data), intent(in) :: orbs
      character(len=*), intent(out) :: filename_out
-     integer, intent(out) :: iorb_out
      integer, intent(in), optional :: iorb_shift,iiorb
 
      if (present(iiorb)) then
         call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
-             iiorb, ispinor, filename_out, iorb_out)
+             iiorb, ispinor, filename_out)
      else if (present(iorb_shift)) then
         call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
              orbs%isorb + iorbp - (orbs%iokpt(iorbp)-1)*orbs%norb + iorb_shift, &
-             ispinor, filename_out, iorb_out)
+             ispinor, filename_out)
      else
         call filename_of_iorb(lbin, filename, orbs, orbs%iokpt(iorbp), &
              orbs%isorb + iorbp - (orbs%iokpt(iorbp)-1)*orbs%norb, ispinor, &
-             filename_out, iorb_out)
+             filename_out)
      end if
    end subroutine filename_of_iorbp
 

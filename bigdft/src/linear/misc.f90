@@ -170,7 +170,7 @@ subroutine plot_one_orbdens(lr, at, orbs, rxyz, hgrids, filename, iorb, iorb_shi
   logical,intent(in) :: dens !< density of wavefunction or just wavefunction
 
   ! Local variables
-  integer :: iunit0, iunitx, iunity, iunitz, iorb_out0, iorb_outx, iorb_outy, iorb_outz
+  integer :: iunit0, iunitx, iunity, iunitz
   character(len=500) :: filebase0, filebasex, filebasey, filebasez
   character(len=500) :: file0, filex, filey, filez
 
@@ -178,10 +178,10 @@ subroutine plot_one_orbdens(lr, at, orbs, rxyz, hgrids, filename, iorb, iorb_shi
   iunitx = 102
   iunity = 103
   iunitz = 104
-  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebase0, iorb_out0, iorb_shift=iorb_shift)
-  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebasex, iorb_outx, iorb_shift=iorb_shift)
-  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebasey, iorb_outy, iorb_shift=iorb_shift)
-  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebasez, iorb_outz, iorb_shift=iorb_shift)
+  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebase0, iorb_shift=iorb_shift)
+  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebasex, iorb_shift=iorb_shift)
+  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebasey, iorb_shift=iorb_shift)
+  call filename_of_iorbp(binary, filename, orbs, iorb, ispinor, filebasez, iorb_shift=iorb_shift)
   file0 = trim(filebase0)//'.cube'
   filex = trim(filebasex)//'_x'
   filey = trim(filebasey)//'_y'
