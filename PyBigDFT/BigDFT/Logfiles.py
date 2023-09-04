@@ -818,13 +818,24 @@ class Logfile:
                         vals.append(opt["FKS"])
         return vals
 
-    def check_convergence(self, cdft=False, cdft_thresh=0.01):
+    def check_convergence(self):
         """
         Check if a calculation has converged.
+
+        Returns:
+            (logical): True if converged.
+        """
+        return self.log['BigDFT infocode'] == 0
+
+
+    def check_convergence_cdft(self, cdft=False, cdft_thresh=0.01):
+        """
+        Check if a calculation has converged when doing CDFT.
         
         Args:
             cdft (logical): if CDFT is used a separate check is activated.
-            cdft_thresh (float): the threshold for the deviation of Tr(KW) from 1.0
+            cdft_thresh (float): the threshold for the deviation of Tr(KW)
+            from 1.0.
             
         Returns:
             (logical): True if converged.
@@ -833,26 +844,12 @@ class Logfile:
 
         converged = True
         gso = self.log['Ground State Optimization'][-1]
-        if self.get_is_linear():
-            target = self.log["lin_kernel"]["rpnrm_cv"]
-            if isinstance(target, list):
-                target = target[0]
-            comp = gso['kernel optimization'][-1]['summary']['delta']
-        else:
-            target = self.log["dft"]["gnrm_cv"]
-            comp = gso["Hamiltonian Optimization"][0]["Subspace Optimization"]\
-                      ["Wavefunctions Iterations"][-1]["gnrm"]
 
-        if comp > target:
+        kw = gso['kernel optimization'][-1]['summary']\
+                    ['Constraint 1']['Tr(KW)']
+        if abs(1.0 - kw) > cdft_thresh:
             converged = False
-            warn("SCF Not Converged")
-
-        if cdft:
-            kw = gso['kernel optimization'][-1]['summary']\
-                        ['Constraint 1']['Tr(KW)']
-            if abs(1.0 - kw) > cdft_thresh:
-                converged = False
-                warn("WARNING, Tr(KW) != 1.0, " + str(kw))
+            warn("WARNING, Tr(KW) != 1.0, " + str(kw))
 
         return converged
 

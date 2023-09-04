@@ -376,7 +376,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
   ! Add one iteration if no low accuracy is desired since we need then a first fake iteration, with istart=0
   istart = min(1,nit_lowaccuracy)
-  infocode=0 !default value
+  infocode=1 !default value
   ! This is the main outer loop. Each iteration of this loop consists of a first loop in which the basis functions
   ! are optimized and a consecutive loop in which the density is mixed.
   if (iproc==0) then
@@ -2183,21 +2183,23 @@ end if
       if (input%lin%nlevel_accuracy==2) then
           if(lowaccur_converged) then
               !cur_it_highaccuracy=cur_it_highaccuracy+1
-              if (cur_it_highaccuracy==nit_highaccuracy) then
+              if (input%lin%alpha_mix_highaccuracy /= 0.0d0 .and. &
+                  & pnrm_out<input%lin%highaccuracy_conv_crit) then
                   exit_outer_loop=.true.
-              else if (input%lin%alpha_mix_highaccuracy /= 0.0d0) then
-                  if (pnrm_out<input%lin%highaccuracy_conv_crit) then
-                      exit_outer_loop=.true.
-                  end if
-              else
-                  ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
-                  if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
-                      exit_outer_loop=.true.
-                  end if
+                  infocode = 0
+              ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
+              else if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
+                  exit_outer_loop=.true.
+                  infocode = 0
+              else if (cur_it_highaccuracy==nit_highaccuracy) then
+                  exit_outer_loop=.true.
               end if
           end if
       else if (input%lin%nlevel_accuracy==1) then
-          if (itout==nit_lowaccuracy .or. pnrm_out<input%lin%highaccuracy_conv_crit) then
+          if (pnrm_out<input%lin%highaccuracy_conv_crit) then
+             infocode = 0
+             exit_outer_loop=.true.
+          else if (itout==nit_lowaccuracy) then
               exit_outer_loop=.true.
           end if
       end if
