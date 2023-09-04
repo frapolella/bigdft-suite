@@ -1247,7 +1247,6 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   real(gp), dimension(3) :: hgrids_old
   real(kind=8) :: eval, confPotprefac
   real(gp), dimension(orbs%norb):: locrad
-  integer, dimension(orbs%norbp):: myorbs
   real(gp), dimension(3) :: locregCenter
   character(len=256) :: full_filename
   type(io_descriptor) :: fragwaves
@@ -1288,11 +1287,8 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
         if (ok) then
            fragwaves = io_read_description(trim(full_filename) // ".yaml", bigdft_mpi)
         else
-           do iorb = 1, orbs%norbp
-              myorbs(iorb) = orbs%isorb + iorb
-           end do
            fragwaves = io_descr_from_old_files(trim(full_filename), &
-                astruct%nat, orbs, myorbs, lzd%glr%mesh_coarse%dom)
+                astruct%nat, orbs, lzd%glr%mesh_coarse%dom)
         end if
 
         loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb

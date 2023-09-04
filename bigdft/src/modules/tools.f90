@@ -188,6 +188,58 @@ contains
     call f_free(rxyz_int)
   end subroutine transformCoordinates
 
+  subroutine read_linear_matrix_dense(iunit, ntmb, nat, matrix, rxyz, on_which_atom)
+    use module_bigdft_errors
+    implicit none
+
+    ! Calling arguments
+    integer,intent(in) :: iunit, ntmb, nat
+    real(kind=8),dimension(ntmb,ntmb),intent(out) :: matrix
+    real(kind=8),dimension(3,nat),intent(out),optional :: rxyz
+    integer,dimension(ntmb),intent(out),optional :: on_which_atom
+
+    ! Local variables
+    integer :: itmb, jtmb, ii, jj, iat, ntmb_check, nat_check
+    logical :: read_rxyz, read_on_which_atom
+    real(kind=8),dimension(3) :: dummy
+    character(len=128) :: dummy_char
+
+    read_on_which_atom = present(on_which_atom)
+    read_rxyz = present(rxyz)
+
+    read(iunit,*) dummy_char, ntmb_check, nat_check
+    if (ntmb/=ntmb_check) then
+       call f_err_throw('number of basis function specified ('//trim(yaml_toa(ntmb,fmt='(i0)'))//&
+            &') does not agree with the number indicated in the file ('//trim(yaml_toa(ntmb_check,fmt='(i0)'))//')',&
+            err_name='BIGDFT_RUNTIME_ERROR')
+    end if
+    if (nat/=nat_check) then
+       call f_err_throw('number of atoms specified ('//trim(yaml_toa(nat,fmt='(i0)'))//&
+            &') does not agree with the number indicated in the file ('//trim(yaml_toa(nat_check))//')',&
+            err_name='BIGDFT_RUNTIME_ERROR')
+    end if
+    do iat=1,nat
+       if (read_rxyz) then
+          read(iunit,*) dummy_char, rxyz(1:3,iat)
+       else
+          read(iunit,*) dummy_char, dummy(1:3)
+       end if
+    end do
+
+    do itmb=1,ntmb
+       do jtmb=1,ntmb
+          if(read_on_which_atom .and. jtmb==1) then
+             read(iunit,*) ii, jj, matrix(ii,jj), on_which_atom(itmb)
+          else
+             read(iunit,*) ii, jj, matrix(ii,jj)
+          end if
+          if (ii/=itmb) call f_err_throw('ii/=itmb',err_name='BIGDFT_RUNTIME_ERROR')
+          if (jj/=jtmb) call f_err_throw('jj/=jtmb',err_name='BIGDFT_RUNTIME_ERROR')
+       end do
+    end do
+
+  end subroutine read_linear_matrix_dense
+
   subroutine kernelAnalysis(coeff_file, ntmb, norbks, nat, kernel_file)
     use module_precisions
     use module_bigdft_arrays

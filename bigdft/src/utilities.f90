@@ -132,7 +132,6 @@ program utilities
    logical :: perx, pery, perz
    type(domain) :: dom
    type(io_descriptor) :: waves
-   integer, dimension(:), allocatable :: myorbs
    real(wp), dimension(:), pointer :: onephi
    ! Presumably well suited colorschemes from colorbrewer2.org
    character(len=20),dimension(ncolors),parameter :: colors=(/'#a6cee3', &
@@ -516,26 +515,21 @@ program utilities
        !filename='minBasis'
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(basis_file)//'*',hfill='~')
        
-       myorbs = f_malloc(orbs%norbp, id = "myorbs")
-       do ii = 1, orbs%norbp
-          myorbs(ii) = orbs%isorb + ii
-       end do
-       waves = io_read_description(trim(basis_file), bigdft_mpi, myorbs)
+       waves = io_read_description(trim(basis_file), bigdft_mpi)
        call copy_locreg_descriptors(lzd%glr, waves%glr)
        lzd%hgrids = lzd%glr%mesh_coarse%hgrids
-       call f_free(myorbs)
 
        npsidim_orbs = 0
        phi = f_malloc(npsidim_orbs,id='phi')
        !do iat = 1,smmd%nat
-          do iorb=1,orbs%norbp
+          do iorb=orbs%isorb+1,orbs%isorb+orbs%norbp
              !if(iat == smmd%on_which_atom(iorb+orbs%isorb)) then
              !shift = 1
              !do jorb = 1, iorb-1
              !   jlr = smmd%on_which_atom(jorb+isorb)
              !   shift = shift + array_dim(Lzd%Llr(jlr))
              !end do
-             ilr = in_which_locreg(iorb+orbs%isorb)
+             ilr = in_which_locreg(iorb)
              onephi => io_descr_phi(waves, iorb, lzd%llr(ilr))
 
              phi_tmp = f_malloc(phi, id='phi_tmp')
