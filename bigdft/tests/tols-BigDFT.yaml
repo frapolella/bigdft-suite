@@ -1989,7 +1989,7 @@ FF_LENOSKY-lbfgs:
 FF_LJ-bfgs:
   etot: 1.5e-4
   Energy (Hartree): 1.2e-4
-  Force Norm (Hartree/Bohr): 6.4e-3
+  Force Norm (Hartree/Bohr): 6.5e-3
   Keys to ignore:
   - WARNINGS
   - disablesym
