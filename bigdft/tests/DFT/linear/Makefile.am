@@ -73,10 +73,19 @@ deltascf_write_neut.out.post-out:
 	rm -rf data-read_charge
 	mv -f data-write_neut data-read_charge
 
+rotatesmall_old.out.out : rotatesmall_write.out.out
 rotatesmall_read1.out.out : rotatesmall_write.out.out
 rotatesmall_read2.out.out : rotatesmall_write.out.out
 
 rotatesmall_write.out.post-out:
+	rm -rf data-old/data-sih3
+	mkdir -p data-old
+	cp -rf data-write data-old/data-sih3
+	cp -f write.xyz data-old/sih3.xyz
+	cd data-old/data-sih3
+	rm -f minBasis.yaml
+	tar -xf $(abs_srcdir)/rotatesmall/minBasis.tar.gz
+	cd -
 	rm -rf data-read1/data-sih3
 	mkdir -p data-read1
 	cp -rf data-write data-read1/data-sih3
