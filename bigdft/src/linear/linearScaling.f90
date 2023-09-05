@@ -1349,7 +1349,7 @@ end if
       do iorb=1,tmb%orbs%norbp
           iiorb = tmb%orbs%isorb + iorb
           ilr = tmb%orbs%inwhichlocreg(iiorb)
-          call plot_locreg_grids(iproc, KSwfn%orbs%nspinor, input%nspin, iiorb, &
+          call plot_locreg_grids(iproc, input%nspin, iiorb, &
                tmb%lzd%llr(ilr), tmb%lzd%glr, at, rxyz, &
                tmb%Lzd%hgrids(1),tmb%Lzd%hgrids(2),tmb%Lzd%hgrids(3))
       end do
@@ -1388,9 +1388,8 @@ end if
      !(now kernel is done internally in writemywaves)
      if (write_fragments .and. input%lin%fragment_calculation) then
         call writemywaves_linear_fragments(iproc,'minBasis',mod(input%lin%plotBasisFunctions,10),input%lin%output_mat_format,&
-             max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,nelec,at,rxyz,tmb%psi,tmb%coeff, &
-             trim(input%dir_output),input%frag,ref_frags,tmb%linmat,norder_taylor,input%lin%max_inversion_error,&
-             tmb%orthpar,input%lin%frag_num_neighbours,input%lin%frag_neighbour_cutoff)
+             max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi, &
+             trim(input%dir_output),input%frag,ref_frags,tmb%linmat,input%lin%frag_num_neighbours,input%lin%frag_neighbour_cutoff)
 
 !      call orthonormalizeLocalized(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb%npsidim_orbs, tmb%orbs, tmb%lzd, &
 !           tmb%linmat%smat(1), tmb%linmat%smat(3), tmb%collcom, tmb%orthpar, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%can_use_transposed)

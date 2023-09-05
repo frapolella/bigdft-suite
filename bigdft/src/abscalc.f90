@@ -746,7 +746,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
             if (iproc == 0) write(*,*) 'writing local_potential'
             !call plot_density(iproc,nproc,'local_potentialb2B' // gridformat,&
             !     atoms,rxyz,dpcom,in%nspin,rhopot(1,1,1,1))
-            call plot_density(iproc,nproc,'local_potentialb2B' // gridformat,&
+            call plot_density(iproc,'local_potentialb2B' // gridformat,&
                  atoms,rxyz,pkernel,in%nspin,rhopot(1,1,1,1))
          else
             call plot_density_cube_old('local_potentialb2B',iproc,nproc,&

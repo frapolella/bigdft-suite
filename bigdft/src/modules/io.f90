@@ -301,8 +301,8 @@ module io
 
     !> Write all my wavefunctions for fragments
     ! NB spin needs fixing!
-    subroutine writemywaves_linear_fragments(iproc,filename,iformat,mat_format,npsidim,Lzd,orbs,nelec,at,rxyz,psi,coeff,&
-         dir_output,input_frag,ref_frags,linmat,methTransformOverlap,max_inversion_error,orthpar,&
+    subroutine writemywaves_linear_fragments(iproc,filename,iformat,mat_format,npsidim,Lzd,orbs,at,rxyz,psi,&
+         dir_output,input_frag,ref_frags,linmat,&
          num_neighbours,neighbour_cutoff)
       use module_types
       use module_atoms, only: astruct_dump_to_file, deallocate_atomic_structure, nullify_atomic_structure
@@ -320,21 +320,17 @@ module io
       use locregs
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
-      integer, intent(in) :: iproc,iformat,npsidim,nelec,mat_format
+      integer, intent(in) :: iproc,iformat,npsidim,mat_format
       !integer, intent(in) :: norb   !< number of orbitals, not basis functions
       type(atoms_data), intent(in) :: at
       type(orbitals_data), intent(in) :: orbs         !< orbs describing the basis functions
       type(local_zone_descriptors), intent(in) :: Lzd
       real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
       real(wp), dimension(npsidim), intent(in) :: psi  ! Should be the real linear dimension and not the global
-      real(wp), dimension(orbs%norb,orbs%norb), intent(in) :: coeff !SM: IS this correcy even with spin?
       character(len=*), intent(in) :: dir_output, filename
       type(fragmentInputParameters), intent(in) :: input_frag
       type(system_fragment), dimension(input_frag%nfrag_ref), intent(inout) :: ref_frags
       type(linear_matrices), intent(inout) :: linmat
-      integer,intent(inout) :: methTransformOverlap
-      real(kind=8),intent(in) :: max_inversion_error
-      type(orthon_data),intent(in) :: orthpar
       integer, intent(in) :: num_neighbours
       real(kind=8), intent(in) :: neighbour_cutoff
       !Local variables
@@ -2193,7 +2189,7 @@ module io
     end subroutine write_partial_charges
 
 
-    subroutine plot_density(iproc,nproc,filename,at,rxyz,kernel,nspin,rho,ixyz0)
+    subroutine plot_density(iproc,filename,at,rxyz,kernel,nspin,rho,ixyz0)
       use module_precisions
       use Poisson_Solver, only: coulomb_operator
       use IObox, only: dump_field
@@ -2202,7 +2198,7 @@ module io
       use module_bigdft_arrays
       use module_bigdft_profiling
       implicit none
-      integer, intent(in) :: iproc,nproc,nspin
+      integer, intent(in) :: iproc,nspin
       type(atoms_data), intent(in) :: at
       type(coulomb_operator), intent(in) :: kernel
       character(len=*), intent(in) :: filename
@@ -2232,7 +2228,7 @@ module io
     END SUBROUTINE plot_density
 
 
-    subroutine plot_locreg_grids(iproc, nspinor, nspin, orbitalNumber, llr, glr, atoms, rxyz, hx, hy, hz)
+    subroutine plot_locreg_grids(iproc, nspin, orbitalNumber, llr, glr, atoms, rxyz, hx, hy, hz)
       use module_types
       use module_precisions
       use locregs
@@ -2246,7 +2242,7 @@ module io
       implicit none
 
       ! Calling arguments
-      integer, intent(in) :: iproc, nspinor, nspin, orbitalNumber
+      integer, intent(in) :: iproc, nspin, orbitalNumber
       type(locreg_descriptors), intent(in) :: llr, glr
       type(atoms_data), intent(in) ::atoms
       real(kind=8), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
