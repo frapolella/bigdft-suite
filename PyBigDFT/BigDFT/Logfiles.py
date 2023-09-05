@@ -778,21 +778,21 @@ class Logfile:
         Returns True if this calculation was done in the linear scaling mode.
 
         Todo: there should be a more intentional way to do this.
-        
+
         Returns:
             (logical): True if linear scaling calculation mode.
         """
         return self.log["dft"]["inputpsiid"] >= 100 and \
-               self.log["dft"]["inputpsiid"] < 1000
+            self.log["dft"]["inputpsiid"] < 1000
 
     def get_intermediate_energies(self):
         """
         Gathers all the intermediary energy values and puts them in a list.
-        
+
         For the case of mixing, this is the FKS values. 
         For linear scaling, it is the energies computed during kernel 
         optimization.
-        
+
         Returns:
             (list): list of intermediary energy values.
         """
@@ -808,9 +808,8 @@ class Logfile:
             for step in gso:
                 if "Hamiltonian Optimization" not in step:
                     continue
-                wfit = step["Hamiltonian Optimization"][0]\
-                           ["Subspace Optimization"]\
-                           ["Wavefunctions Iterations"]
+                hmo = step["Hamiltonian Optimization"][0]
+                wfit = hmo["Subspace Optimization"]["Wavefunctions Iterations"]
                 for opt in wfit:
                     if "EKS" in opt:
                         vals.append(opt["EKS"])
@@ -827,16 +826,15 @@ class Logfile:
         """
         return self.log['BigDFT infocode'] == 0
 
-
     def check_convergence_cdft(self, cdft=False, cdft_thresh=0.01):
         """
         Check if a calculation has converged when doing CDFT.
-        
+
         Args:
             cdft (logical): if CDFT is used a separate check is activated.
             cdft_thresh (float): the threshold for the deviation of Tr(KW)
             from 1.0.
-            
+
         Returns:
             (logical): True if converged.
         """
@@ -845,8 +843,8 @@ class Logfile:
         converged = True
         gso = self.log['Ground State Optimization'][-1]
 
-        kw = gso['kernel optimization'][-1]['summary']\
-                    ['Constraint 1']['Tr(KW)']
+        summary = gso['kernel optimization'][-1]['summary']
+        kw = summary['summary']['Constraint 1']['Tr(KW)']
         if abs(1.0 - kw) > cdft_thresh:
             converged = False
             warn("WARNING, Tr(KW) != 1.0, " + str(kw))
