@@ -45,7 +45,7 @@ module f_alltoall
     !>choose the correct algorithm to be applied as a function of the sendrecv arrays
     function alltoall_algorithm(nproc,sizets,sizetr,&
          sendcount,sendcounts,sdispls,&
-         recvcount,recvcounts,rdispls,algorithm,comm) result(algo)
+         recvcount,recvcounts,rdispls,algorithm,request,comm) result(algo)
       use yaml_strings
       implicit none
       integer, intent(in) :: nproc
@@ -54,6 +54,7 @@ module f_alltoall
       integer, dimension(0:), intent(in), optional :: sendcounts,sdispls
       integer, dimension(0:), intent(in), optional :: recvcounts,rdispls
       type(f_enumerator), intent(in), optional :: algorithm
+      integer(fmpi_integer), intent(in), optional :: request
       integer, intent(in), optional :: comm
       integer :: algo
       !local variables
@@ -119,12 +120,12 @@ module f_alltoall
          end select
       end if
 
-      if (algo==VARIABLE_ALGO) then !here we are in the automatic case
+      if (algo==VARIABLE_ALGO .and. .not. present(request)) then !here we are in the automatic case
          ! Check whether we are having a "big" case. If so, use the hand-made
          ! version using mpi_get, otherwise the standard function.
          !large = (sizets>max_size .or. sizetr>max_size) .and. associated(sdispls_) .and. associated(rdispls_)
          large = (sizecommr>max_size .or. sizecomms>max_size)
-         call fmpi_allreduce(large, 1,FMPI_LOR, comm=comm)
+         call fmpi_allreduce(large, count=1, op=FMPI_LOR, comm=comm)
          if (large) algo=VARIABLE_ONE_SIDED_GET_ALGO
       end if
 

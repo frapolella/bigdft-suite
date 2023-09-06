@@ -44,7 +44,7 @@ OCL_SOURCES = liborbs_utils.h utils.c liborbs_ocl.h \
 	Preconditioner.c Preconditioner.h \
 	Hamiltonian.c Hamiltonian.h \
 	Density.c Density.h
-OCL_CPPFLAGS = -I@OCL_INCLUDE_PATH@
+OCL_CPPFLAGS = @OCL_INCLUDE@
 else
 OCL_SOURCES = utils_fake.c
 endif

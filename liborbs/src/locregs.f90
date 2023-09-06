@@ -125,7 +125,7 @@ module locregs
   public :: lr_loc_weights, lr_n_c_points, lr_n_f_points
   
   ! Used only in liborbs:
-  public :: store_lr
+  public :: store_lr, lr_box
   public :: lr_is_stored, lr_is_stolen
 
 contains
@@ -1416,7 +1416,7 @@ contains
       lr%wfd%nvctr_f = nvctr_f
     end subroutine init_sized
 
-    subroutine init_llr_from_spheres(iproc, nproc, glr, nlr, llr, &
+    subroutine init_llr_from_spheres(iproc, nproc, glr, hx, hy, hz, nlr, llr, &
          llr_on_all_mpi, calculateBounds, nlr_max, lr_par, lr_ovr, comm)
       use at_domain, only: domain_geocode,domain_periodic_dims
       use liborbs_precisions
@@ -1425,6 +1425,7 @@ contains
       use at_domain
       implicit none
       type(locreg_descriptors), intent(in) :: Glr
+      real(gp), intent(in) :: hx,hy,hz
       integer, intent(in) :: nlr, iproc, nproc, nlr_max
       type(locreg_descriptors), dimension(nlr), intent(inout) :: Llr
       integer, intent(in) :: llr_on_all_mpi
@@ -1432,12 +1433,14 @@ contains
       integer, dimension(nlr_max, nproc), intent(in) :: lr_par
       integer, dimension(:), intent(in) :: lr_ovr
       integer, intent(in) :: comm
-
+      !local variables
+      integer, parameter :: X_=1,Y_=2,Z_=3
       logical, dimension(3) :: peri
-      logical :: Gperx,Gpery,Gperz
+      !logical :: Gperx,Gpery,Gperz
       logical :: warningx,warningy,warningz
       integer :: ilr
       integer, dimension(2,3) :: nbox 
+      real(gp), dimension(3) :: hgrids
       integer, dimension(:), allocatable :: rootarr
 
       !determine the limits of the different localisation regions
@@ -1449,9 +1452,9 @@ contains
 !!$      Gpery=(Glr%geocode == 'P')
 !!$      Gperz=(Glr%geocode /= 'F')
       peri=domain_periodic_dims(Glr%mesh%dom)
-      Gperx=peri(1) 
-      Gpery=peri(2)
-      Gperz=peri(3)
+      ! Gperx=peri(1) 
+      ! Gpery=peri(2)
+      ! Gperz=peri(3)
 
       call f_timing(WFD_CREATION_CAT(),'ON')  
       do ilr=1,nlr
@@ -1468,24 +1471,24 @@ contains
             ! This makes sure that each locreg is only handled once by one specific processor.
 
             ! Determine the extrema of this localization regions (using only the coarse part, since this is always larger or equal than the fine part).
-            call determine_boxbounds_sphere(gperx, gpery, gperz, glr%nboxc, &
-                 glr%mesh_coarse%hgrids(1), glr%mesh_coarse%hgrids(2), glr%mesh_coarse%hgrids(3), &
-                 llr(ilr)%locrad, llr(ilr)%locregCenter, &
+            call determine_boxbounds_sphere(peri(X_), peri(Y_), peri(Z_), glr%nboxc, &
+                 hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
                  glr%wfd%nseg_c, glr%wfd%keygloc, &
                  nbox(1,1),nbox(1,2),nbox(1,3),nbox(2,1),nbox(2,2),nbox(2,3))
 !!!>isx, isy, isz, iex, iey, iez)
             !write(*,'(a,3i7)') 'ilr, isx, iex', ilr, isx, iex
-            call lr_box(llr(ilr),glr,nbox,.false.)
+            hgrids = [hx,hy,hz]
+            call lr_box(llr(ilr),Glr,hgrids,nbox,.false.)
             ! construct the wavefunction descriptors (wfd)
             if (calculateBounds(ilr)) rootarr(ilr)=iproc
-            call determine_wfdSphere(glr,Llr(ilr))
+            call determine_wfdSphere(Glr,hx,hy,hz,Llr(ilr))
          end if
       end do !on ilr
       call f_timing(WFD_CREATION_CAT(),'OF')
 
       if (nproc > 1) then
          call f_timing(WFD_COMM_CAT(), 'ON')
-         call fmpi_allreduce(rootarr(1), nlr, FMPI_MIN, comm=comm)
+         call fmpi_allreduce(rootarr, op=FMPI_MIN, comm=comm)
          ! Communicate those parts of the locregs that all processes need.
          call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, calculateBounds, llr, comm)
          call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
@@ -1507,12 +1510,13 @@ contains
     
     !> Determine a set of localisation regions from the centers and the radii.
     !! cut in cubes the global reference system
-    subroutine init_llr_from_centers(nlr,cxyz,locrad,Glr,Llr,calculateLlr)
+    subroutine init_llr_from_centers(nlr,cxyz,locrad,hx,hy,hz,Glr,Llr,calculateLlr)
       use liborbs_precisions
       use box
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: nlr
+      real(gp), intent(in) :: hx,hy,hz
       type(locreg_descriptors), intent(in) :: Glr
       real(gp), dimension(nlr), intent(in) :: locrad
       real(gp), dimension(3,nlr), intent(in) :: cxyz
@@ -1558,7 +1562,7 @@ contains
 !!$         nbox(2,2)=ceiling((ry+cutoff)/hy)
 !!$         nbox(2,3)=ceiling((rz+cutoff)/hz)
 
-         call lr_box(Llr(ilr),Glr,nbox,.true.)
+         call lr_box(Llr(ilr),Glr,[hx,hy,hz],nbox,.true.)
 
          ! construct the wavefunction descriptors (wfd)
          call determine_wfd_periodicity(Glr,Llr(ilr))
@@ -1805,12 +1809,13 @@ contains
     end subroutine correct_lr_extremes
 
     !> initalize the box-related components of the localization regions
-    subroutine lr_box(lr,Glr,nbox,correction)
+    subroutine lr_box(lr,Glr,hgrids,nbox,correction)
       use liborbs_errors
       use at_domain
       implicit none
       !> Sub-box to iterate over the points (ex. around atoms)
       !! start and end points for each direction
+      real(gp), dimension(3), intent(in) :: hgrids
       type(locreg_descriptors), intent(in) :: Glr
       type(locreg_descriptors), intent(inout) :: lr
       integer, dimension(2,3), intent(in) :: nbox
@@ -1818,6 +1823,7 @@ contains
       !local variables
       !character(len=1) :: geocode
       integer, dimension(2,3) :: nbox_lr
+      real(gp), dimension(3) :: hgridsh
       type(domain) :: dom
 
       call f_routine(id='lr_box')
@@ -1825,8 +1831,9 @@ contains
       !call correct_lr_extremes(lr,Glr,geocode,dom,correct,nbox_lr,nbox)
       call correct_lr_extremes(lr,Glr,dom,correction,nbox_lr,nbox)
 
+      hgridsh=0.5_gp*hgrids
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-      call init_lr(lr,dom,Glr%mesh%hgrids,nbox_lr,Glr%nboxf,.false.,Glr%mesh%dom)
+      call init_lr(lr,dom,hgridsh,nbox_lr,Glr%nboxf,.false.,Glr%mesh%dom)
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.

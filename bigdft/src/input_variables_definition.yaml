@@ -2415,7 +2415,7 @@ linear:
    calc_dipole: True
  lin_basis:
    nit: 8
-   idsx: 8 #LG: wouldn't be better to put, say, 4?
+   idsx: 4 #LG: wouldn't be better to put, say, 4 (was 8 before)?
    gnrm_cv: 2.0e-3
    deltae_cv: 1.0e-4
    min_gnrm_for_dynamic: 4.0e-3
@@ -2458,6 +2458,7 @@ linear:
    W:  {nbasis: 9, rloc: 7.5}
    Zn: {nbasis: 6, rloc: 8.0}
    Ca: {nbasis: 5, rloc: 7.5}
+   Ni: {nbasis: 10, rloc: 8.0}
  ig_occupation:
    Fe:
      3s: 2.0
