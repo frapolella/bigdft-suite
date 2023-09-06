@@ -226,7 +226,7 @@
    consider_entropy                    : False #  Indicate whether the entropy contribution to the total energy shall be considered
  lin_basis:
    nit                                 : 8 #      Maximal number of iterations in the optimization of the support functions
-   idsx                                : 8 #      DIIS history for optimization of the support functions (low/high accuracy); 0 -> SD
+   idsx                                : 4 #      DIIS history for optimization of the support functions (low/high accuracy); 0 -> SD
    gnrm_cv                             : 2.0e-3 # Convergence criterion for the optimization of the support functions (low/high accuracy)
    deltae_cv                           : 1.0e-4 # Total relative energy difference to stop the optimization ('experimental_mode' only)
    min_gnrm_for_dynamic                : 4.0e-3 # Minimal gnrm to active the dynamic gnrm criterion
@@ -904,7 +904,7 @@
                 rel diff:  9.47E-15}, Preconditioning:  Yes, rel D: -0.00E+00, 
  iter:  1, fnrm:  1.01E-01, Omega: {HYBRID: -1.776065579107695E+01}, D: -1.78E+01, 
                                     D best: -1.78E+01, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -1278,7 +1278,7 @@
                 rel diff:  4.19E-15}, Preconditioning:  Yes, rel D: -0.00E+00, 
  iter:  1, fnrm:  2.32E-01, Omega: {HYBRID: -1.876090940143681E+01}, D: -1.00E+00, 
                                     D best: -1.00E+00, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -1669,7 +1669,7 @@
                 rel diff:  7.86E-16}, Preconditioning:  Yes, rel D: -0.00E+00, 
  iter:  1, fnrm:  1.29E-01, Omega: {HYBRID: -1.909904560857606E+01}, D: -3.38E-01, 
                                     D best: -3.38E-01, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -1983,7 +1983,7 @@
               mean kappa:  3.688E-01,            dynamic conv crit:  2.71E-04, 
  iter:  1, fnrm:  8.25E-02, Omega: {HYBRID: -1.920082652338481E+01}, D: -1.02E-01, 
                                     D best: -1.02E-01, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -2371,7 +2371,7 @@
               mean kappa:  4.063E-01,            dynamic conv crit:  2.46E-04, 
  iter:  1, fnrm:  5.70E-02, Omega: {HYBRID: -1.924141206384818E+01}, D: -4.06E-02, 
                                     D best: -4.06E-02, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -2755,7 +2755,7 @@
               mean kappa:  4.298E-01,            dynamic conv crit:  2.33E-04, 
  iter:  1, fnrm:  3.96E-02, Omega: {HYBRID: -1.925960814474968E+01}, D: -1.82E-02, 
                                     D best: -1.82E-02, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -3139,7 +3139,7 @@
               mean kappa:  4.344E-01,            dynamic conv crit:  2.30E-04, 
  iter:  1, fnrm:  2.74E-02, Omega: {HYBRID: -1.926785775455620E+01}, D: -8.25E-03, 
                                     D best: -8.25E-03, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -3512,7 +3512,7 @@
               mean kappa:  4.328E-01,            dynamic conv crit:  2.31E-04, 
  iter:  1, fnrm:  1.90E-02, Omega: {HYBRID: -1.927160178744404E+01}, D: -3.74E-03, 
                                     D best: -3.74E-03, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -3533,7 +3533,7 @@
               mean kappa:  4.319E-01,            dynamic conv crit:  2.32E-04, 
  iter:  2, fnrm:  1.41E-02, Omega: {HYBRID: -1.927334228902957E+01}, D: -1.74E-03, 
                                     D best: -1.74E-03, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 3
@@ -3863,7 +3863,7 @@
               mean kappa:  3.866E-01,            dynamic conv crit:  2.59E-04, 
  iter:  1, fnrm:  8.90E-03, Omega: {HYBRID: -1.927453478235599E+01}, D: -1.19E-03, 
                                     D best: -1.19E-03, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -3884,7 +3884,7 @@
               mean kappa:  3.525E-01,            dynamic conv crit:  2.84E-04, 
  iter:  2, fnrm:  4.54E-03, Omega: {HYBRID: -1.927473554222825E+01}, D: -2.01E-04, 
                                     D best: -2.01E-04, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 3
@@ -3917,7 +3917,7 @@
               mean kappa:  3.374E-01,            dynamic conv crit:  2.96E-04, 
  iter:  3, fnrm:  2.36E-03, Omega: {HYBRID: -1.927479536636821E+01}, D: -5.98E-05, 
                                     D best: -5.98E-05, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 4
@@ -4223,7 +4223,7 @@
               mean kappa:  3.474E-01,            dynamic conv crit:  2.88E-04, 
  iter:  1, fnrm:  5.13E-03, Omega: {HYBRID: -1.927465179369253E+01}, D:  1.44E-04, 
                                     D best:  1.44E-04, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 2
@@ -4244,7 +4244,7 @@
               mean kappa:  3.517E-01,            dynamic conv crit:  2.84E-04, 
  iter:  2, fnrm:  3.11E-03, Omega: {HYBRID: -1.927472200930304E+01}, D: -7.02E-05, 
                                     D best: -7.02E-05, 
- Optimization: {algorithm: DIIS, history length:  8, consecutive failures:  0, 
+ Optimization: {algorithm: DIIS, history length:  4, consecutive failures:  0, 
            total failures:  0}, 
  Orthogonalization:  No, Normalization:  Yes}
    -  { #-------------------------------------------------------------------------- iter: 3
