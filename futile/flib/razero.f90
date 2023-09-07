@@ -22,7 +22,7 @@ module f_zero_module
    interface f_zero
       module procedure f_zero_r0
       module procedure f_zero_d0
-      module procedure f_zero_q0
+      ! module procedure f_zero_q0
       module procedure f_zero_s0
       module procedure f_zero_i0
       module procedure f_zero_li0
@@ -45,14 +45,14 @@ module f_zero_module
       module procedure f_zero_d5
       module procedure f_zero_d6
       module procedure f_zero_d7
-      module procedure f_zero_q1
-      module procedure f_zero_q2
-      module procedure f_zero_q3
-      module procedure f_zero_q4
-      module procedure f_zero_q5
-      module procedure f_zero_q6
-      module procedure f_zero_q7
-      module procedure f_zero_s1
+      ! module procedure f_zero_q1
+      ! module procedure f_zero_q2
+      ! module procedure f_zero_q3
+      ! module procedure f_zero_q4
+      ! module procedure f_zero_q5
+      ! module procedure f_zero_q6
+      ! module procedure f_zero_q7
+      ! module procedure f_zero_s1
       module procedure f_zero_s2
       module procedure f_zero_s3
       module procedure f_zero_s4
@@ -112,8 +112,8 @@ module f_zero_module
       module procedure f_zero_li_r0
       module procedure f_zero_i_d0
       module procedure f_zero_li_d0
-      module procedure f_zero_i_q0
-      module procedure f_zero_li_q0
+      ! module procedure f_zero_i_q0
+      ! module procedure f_zero_li_q0
       module procedure f_zero_i_s0
       module procedure f_zero_li_s0
       module procedure f_zero_i_i0
@@ -146,10 +146,10 @@ pure subroutine f_zero_d0(array)
    array = real(0,kind=f_double)
 end subroutine f_zero_d0
 
-pure subroutine f_zero_q0(array)
-   real(kind=f_quadruple), intent(out) :: array
-   array = real(0,kind=f_quadruple)
-end subroutine f_zero_q0
+! pure subroutine f_zero_q0(array)
+!    real(kind=f_quadruple), intent(out) :: array
+!    array = real(0,kind=f_quadruple)
+! end subroutine f_zero_q0
 
 pure subroutine f_zero_s0(array)
    integer(kind=f_short), intent(out) :: array
@@ -227,23 +227,23 @@ subroutine f_zero_li_d0(array, size)
    call f_timer_resume()
 end subroutine f_zero_li_d0
 
-subroutine f_zero_i_q0(array, size)
-   integer(kind=f_integer), intent(in) :: size
-   real(kind=f_quadruple) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, int(size,kind=f_long))
-   call f_timer_resume()
-end subroutine f_zero_i_q0
+! subroutine f_zero_i_q0(array, size)
+!    integer(kind=f_integer), intent(in) :: size
+!    real(kind=f_quadruple) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, int(size,kind=f_long))
+!    call f_timer_resume()
+! end subroutine f_zero_i_q0
 
-subroutine f_zero_li_q0(array, size)
-   integer(kind=f_long), intent(in) :: size
-   real(kind=f_quadruple) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, int(size,kind=f_long))
-   call f_timer_resume()
-end subroutine f_zero_li_q0
+! subroutine f_zero_li_q0(array, size)
+!    integer(kind=f_long), intent(in) :: size
+!    real(kind=f_quadruple) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, int(size,kind=f_long))
+!    call f_timer_resume()
+! end subroutine f_zero_li_q0
 
 subroutine f_zero_i_s0(array, size)
    integer(kind=f_integer), intent(in) :: size
@@ -515,68 +515,68 @@ subroutine f_zero_d7(array)
    call f_timer_resume()
 end subroutine f_zero_d7
 
-subroutine f_zero_q1(array)
-   implicit none
-   real(kind=f_quadruple), dimension(:), intent(out) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, product(int(shape(array),kind=f_long)))
-   call f_timer_resume()
-end subroutine f_zero_q1
+! subroutine f_zero_q1(array)
+!    implicit none
+!    real(kind=f_quadruple), dimension(:), intent(out) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, product(int(shape(array),kind=f_long)))
+!    call f_timer_resume()
+! end subroutine f_zero_q1
 
-subroutine f_zero_q2(array)
-   implicit none
-   real(kind=f_quadruple), dimension(:,:), intent(out) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, product(int(shape(array),kind=f_long)))
-   call f_timer_resume()
-end subroutine f_zero_q2
+! subroutine f_zero_q2(array)
+!    implicit none
+!    real(kind=f_quadruple), dimension(:,:), intent(out) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, product(int(shape(array),kind=f_long)))
+!    call f_timer_resume()
+! end subroutine f_zero_q2
 
-subroutine f_zero_q3(array)
-   implicit none
-   real(kind=f_quadruple), dimension(:,:,:), intent(out) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, product(int(shape(array),kind=f_long)))
-   call f_timer_resume()
-end subroutine f_zero_q3
+! subroutine f_zero_q3(array)
+!    implicit none
+!    real(kind=f_quadruple), dimension(:,:,:), intent(out) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, product(int(shape(array),kind=f_long)))
+!    call f_timer_resume()
+! end subroutine f_zero_q3
 
-subroutine f_zero_q4(array)
-   implicit none
-   real(kind=f_quadruple), dimension(:,:,:,:), intent(out) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, product(int(shape(array),kind=f_long)))
-   call f_timer_resume()
-end subroutine f_zero_q4
+! subroutine f_zero_q4(array)
+!    implicit none
+!    real(kind=f_quadruple), dimension(:,:,:,:), intent(out) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, product(int(shape(array),kind=f_long)))
+!    call f_timer_resume()
+! end subroutine f_zero_q4
 
-subroutine f_zero_q5(array)
-   implicit none
-   real(kind=f_quadruple), dimension(:,:,:,:,:), intent(out) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, product(int(shape(array),kind=f_long)))
-   call f_timer_resume()
-end subroutine f_zero_q5
+! subroutine f_zero_q5(array)
+!    implicit none
+!    real(kind=f_quadruple), dimension(:,:,:,:,:), intent(out) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, product(int(shape(array),kind=f_long)))
+!    call f_timer_resume()
+! end subroutine f_zero_q5
 
-subroutine f_zero_q6(array)
-   implicit none
-   real(kind=f_quadruple), dimension(:,:,:,:,:,:), intent(out) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, product(int(shape(array),kind=f_long)))
-   call f_timer_resume()
-end subroutine f_zero_q6
+! subroutine f_zero_q6(array)
+!    implicit none
+!    real(kind=f_quadruple), dimension(:,:,:,:,:,:), intent(out) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, product(int(shape(array),kind=f_long)))
+!    call f_timer_resume()
+! end subroutine f_zero_q6
 
-subroutine f_zero_q7(array)
-   implicit none
-   real(kind=f_quadruple), dimension(:,:,:,:,:,:,:), intent(out) :: array
-   external :: setzero_q1
-   call f_timer_interrupt(TCAT_INIT_TO_ZERO)
-   call setzero_q1(array, product(int(shape(array),kind=f_long)))
-   call f_timer_resume()
-end subroutine f_zero_q7
+! subroutine f_zero_q7(array)
+!    implicit none
+!    real(kind=f_quadruple), dimension(:,:,:,:,:,:,:), intent(out) :: array
+!    external :: setzero_q1
+!    call f_timer_interrupt(TCAT_INIT_TO_ZERO)
+!    call setzero_q1(array, product(int(shape(array),kind=f_long)))
+!    call f_timer_resume()
+! end subroutine f_zero_q7
 
 subroutine f_zero_s1(array)
    implicit none
@@ -1122,24 +1122,24 @@ subroutine setzero_d1(array, size)
    !$omp end parallel do
 end subroutine setzero_d1
 
-subroutine setzero_q1(array, size)
-   use f_precisions
-   implicit none
-   integer(kind=f_long), intent(in) :: size
-   real(kind=f_quadruple), dimension(size), intent(out) :: array
-   !local variables
-   integer(kind=f_long) :: i
-   !$ logical :: do_omp
-   !$ logical, external :: omp_in_parallel
+! subroutine setzero_q1(array, size)
+!    use f_precisions
+!    implicit none
+!    integer(kind=f_long), intent(in) :: size
+!    real(kind=f_quadruple), dimension(size), intent(out) :: array
+!    !local variables
+!    integer(kind=f_long) :: i
+!    !$ logical :: do_omp
+!    !$ logical, external :: omp_in_parallel
 
-   !$ do_omp = size > int(1024,kind=f_long)
-   !$ if (do_omp) do_omp= .not. omp_in_parallel()
-   !$omp parallel do if (do_omp) default(none) shared(array,size) private(i)
-   do i = 1, size
-     array(i) = real(0,kind=f_quadruple)
-   end do
-   !$omp end parallel do
-end subroutine setzero_q1
+!    !$ do_omp = size > int(1024,kind=f_long)
+!    !$ if (do_omp) do_omp= .not. omp_in_parallel()
+!    !$omp parallel do if (do_omp) default(none) shared(array,size) private(i)
+!    do i = 1, size
+!      array(i) = real(0,kind=f_quadruple)
+!    end do
+!    !$omp end parallel do
+! end subroutine setzero_q1
 
 subroutine setzero_s1(array, size)
    use f_precisions

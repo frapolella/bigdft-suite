@@ -36,12 +36,16 @@
           'The provided array has not a size which is a multiple of the number of processes',&
           err_id=ERR_MPI_WRAPPERS)
   end if
-  !otherwise determine algorithm
-  algo=alltoall_algorithm(nproc,sizets,sizetr,&
-       cnt,sendcounts,sdispls,&
-       cnt,recvcounts,rdispls,algorithm,comm)
+
   if (present(request)) request=FMPI_REQUEST_NULL
-  if (present(win)) algo=VARIABLE_ONE_SIDED_GET_ALGO
+  if (present(win)) then
+   algo=VARIABLE_ONE_SIDED_GET_ALGO
+  else
+   !otherwise determine algorithm
+   algo=alltoall_algorithm(nproc,sizets,sizetr,&
+       cnt,sendcounts,sdispls,&
+       cnt,recvcounts,rdispls,algorithm,request,comm)
+  end if
   select case(algo)
   case(NOT_VARIABLE_ALGO)
      call MPI_ALLTOALL(sendbuf,cnt,mpitype(sendbuf), &

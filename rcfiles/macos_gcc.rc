@@ -7,7 +7,7 @@ You can install GCC using homebrew.
 conditions.add("testing")
 
 # List the module the this rcfile will build
-moduleset = 'bigdft'
+moduleset = 'suite'  # 'bigdft'
 modules = ['spred', ]
 
 def get_gnu():

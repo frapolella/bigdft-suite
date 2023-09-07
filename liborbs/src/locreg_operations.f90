@@ -496,10 +496,12 @@ module locreg_operations
       type(locreg_descriptors), dimension(nlr), intent(in) :: lr
       type(workarr_locham), intent(out) :: w
       !local variables
-      integer :: ilr
-      integer, dimension(3) :: coarse,interp
-      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
       logical :: hyb
+      integer :: ilr
+      integer, dimension(3) :: coarse,interp, nfine
+      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
+      character(len=1) :: geocode
+
 
       ! Determine the maximum array sizes for all locregs 1,..,nlr
       ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
@@ -509,7 +511,15 @@ module locreg_operations
       n1f=0
       n2f=0
       n3f=0
-      hyb=lr(1)%hybrid_on
+
+      if (nlr > 0) then
+         geocode = domain_geocode(lr(1)%mesh%dom)
+         hyb=lr(1)%hybrid_on
+      else
+         geocode = 'F'
+         hyb = .false.
+      end if
+
       do ilr=1,nlr
          coarse = max(coarse, lr(ilr)%mesh_coarse%ndims)
          interp = max(interp ,lr(ilr)%mesh%ndims)
@@ -522,8 +532,9 @@ module locreg_operations
              call f_err_throw('lr(ilr)%hybrid_on .neqv. hyb', err_id = LIBORBS_LOCREG_ERROR())
       end do
 
+      nfine = (/ n1f, n2f, n3f /)
       call locham_sizes(nw, nww, nc, nf, nfi, coarse, interp, &
-           (/ n1f, n2f, n3f /), domain_geocode(lr(1)%mesh%dom), hyb)
+           nfine, geocode, hyb)
       call initialize_locham_sized(nspinor, nw, nww, nc, nf, nfi, .false., w)
     END SUBROUTINE initialize_work_arrays_locham_nlr
 
@@ -637,7 +648,7 @@ module locreg_operations
       character(len=*), parameter :: subname='initialize_work_arrays_sumrho'
       integer :: n1,n2,n3,n1i,n2i,n3i,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3!n(c) n1i,n2i,n3i
       integer :: ilr
-!!$      character(len=1) :: geo
+      character(len=1) :: geo
       logical :: hyb
 
       call f_routine(id='initialize_work_arrays_sumrho')
@@ -658,8 +669,14 @@ module locreg_operations
       nfu1=0
       nfu2=0
       nfu3=0
+      if (nlr > 0) then
+         geo=domain_geocode(lr(1)%mesh%dom)
 !!$      geo=lr(1)%geocode
-      hyb=lr(1)%hybrid_on
+         hyb=lr(1)%hybrid_on
+      else
+         geo='F'
+         hyb=.false.
+      end if
       do ilr=1,nlr
          n1=max(n1,lr(ilr)%mesh_coarse%ndims(1))
          n2=max(n2,lr(ilr)%mesh_coarse%ndims(2))
@@ -673,10 +690,6 @@ module locreg_operations
          nfu1=max(nfu1,lr(ilr)%nboxf(2,1))
          nfu2=max(nfu2,lr(ilr)%nboxf(2,2))
          nfu3=max(nfu3,lr(ilr)%nboxf(2,3))
-!!$         if (lr(ilr)%geocode /= geo) then
-!!$            write(*,*) 'lr(ilr)%geocode, geo', lr(ilr)%geocode, geo
-!!$            stop 'lr(ilr)%geocode/=geo'
-!!$         end if
          if (any(domain_periodic_dims(lr(ilr)%mesh%dom) .neqv. domain_periodic_dims(lr(1)%mesh%dom))) &
              call f_err_throw('The lrs do not have same BC',err_name='BIGDFT_RUNTIME_ERROR')
          if (lr(ilr)%hybrid_on .neqv. hyb) stop 'lr(ilr)%hybrid_on .neqv. hyb'
@@ -690,7 +703,7 @@ module locreg_operations
       end if
 
 !!$      select case(geo)
-      select case(domain_geocode(lr(1)%mesh%dom))
+      select case(geo)
       case('F')
          !dimension of the work arrays
          ! shrink convention: nw1>nw2
@@ -746,7 +759,7 @@ module locreg_operations
       end if
 
 
-      if (domain_geocode(lr(1)%mesh%dom) == 'F') then
+      if (geo == 'F') then
          call f_zero(w%x_c)
          call f_zero(w%x_f)
       end if

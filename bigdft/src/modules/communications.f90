@@ -219,15 +219,6 @@ module communications
           !write(*,'(a,i4,4x,100i8)') 'iproc, nrecvcounts', iproc, nrecvcounts
           !write(*,'(a,i4,4x,100i8)') 'iproc, nrecvdspls', iproc, nrecvdspls
 
-          !!! coarse part
-          !!call mpi_alltoallv(psiwork_c, collcom%nsendcounts_c, collcom%nsenddspls_c, mpi_double_precision, psitwork_c, &
-          !!     collcom%nrecvcounts_c, collcom%nrecvdspls_c, mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
-          !!
-          !!! fine part
-          !!call mpi_alltoallv(psiwork_f, 7*collcom%nsendcounts_f, 7*collcom%nsenddspls_f, mpi_double_precision, psitwork_f, &
-          !!     7*collcom%nrecvcounts_f, 7*collcom%nrecvdspls_f, mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
-          !!call mpi_alltoallv(wt%psiwork, wt%nsendcounts, wt%nsenddspls, mpi_double_precision, wt%psitwork, &
-          !!     wt%nrecvcounts, wt%nrecvdspls, mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
           if (nproc>1) then
              !call mpiialltoallv(wt%psiwork(1), wt%nsendcounts(0), wt%nsenddspls(0), mpi_double_precision, wt%psitwork(1), &
              !wt%nrecvcounts(0), wt%nrecvdspls(0), mpi_double_precision, bigdft_mpi%mpi_comm, wt%request)
@@ -236,7 +227,7 @@ module communications
                   comm=bigdft_mpi%mpi_comm,request=wt%request)
           else
               call vcopy(wt%nsendcounts(0), wt%psiwork(1), 1, wt%psitwork(1), 1)
-              wt%request = MPI_REQUEST_NULL
+              wt%request = FMPI_REQUEST_NULL
           end if
       end if
 
@@ -504,7 +495,7 @@ module communications
           transpose_action == TRANSPOSE_GATHER) then
 
           if (nproc>1) then
-              call fmpi_wait(wt%request)
+              call fmpi_wait(wt%request) !this wait has to be issued somewhere else in the case of transpose_post
           end if
 
           ist=1

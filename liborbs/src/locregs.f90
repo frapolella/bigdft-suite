@@ -1432,9 +1432,10 @@ contains
       integer, dimension(nlr_max, nproc), intent(in) :: lr_par
       integer, dimension(:), intent(in) :: lr_ovr
       integer, intent(in) :: comm
-
+      !local variables
+      integer, parameter :: X_=1,Y_=2,Z_=3
       logical, dimension(3) :: peri
-      logical :: Gperx,Gpery,Gperz
+      !logical :: Gperx,Gpery,Gperz
       logical :: warningx,warningy,warningz
       integer :: ilr
       integer, dimension(2,3) :: nbox 
@@ -1449,9 +1450,9 @@ contains
 !!$      Gpery=(Glr%geocode == 'P')
 !!$      Gperz=(Glr%geocode /= 'F')
       peri=domain_periodic_dims(Glr%mesh%dom)
-      Gperx=peri(1) 
-      Gpery=peri(2)
-      Gperz=peri(3)
+      ! Gperx=peri(1) 
+      ! Gpery=peri(2)
+      ! Gperz=peri(3)
 
       call f_timing(WFD_CREATION_CAT(),'ON')  
       do ilr=1,nlr
@@ -1468,24 +1469,25 @@ contains
             ! This makes sure that each locreg is only handled once by one specific processor.
 
             ! Determine the extrema of this localization regions (using only the coarse part, since this is always larger or equal than the fine part).
-            call determine_boxbounds_sphere(gperx, gpery, gperz, glr%nboxc, &
+            call determine_boxbounds_sphere(peri(X_), peri(Y_), peri(Z_), glr%nboxc, &
                  glr%mesh_coarse%hgrids(1), glr%mesh_coarse%hgrids(2), glr%mesh_coarse%hgrids(3), &
                  llr(ilr)%locrad, llr(ilr)%locregCenter, &
                  glr%wfd%nseg_c, glr%wfd%keygloc, &
                  nbox(1,1),nbox(1,2),nbox(1,3),nbox(2,1),nbox(2,2),nbox(2,3))
 !!!>isx, isy, isz, iex, iey, iez)
             !write(*,'(a,3i7)') 'ilr, isx, iex', ilr, isx, iex
-            call lr_box(llr(ilr),glr,nbox,.false.)
+            !hgrids = [hx,hy,hz]
+            call lr_box(llr(ilr),Glr,nbox,.false.)
             ! construct the wavefunction descriptors (wfd)
             if (calculateBounds(ilr)) rootarr(ilr)=iproc
-            call determine_wfdSphere(glr,Llr(ilr))
+            call determine_wfdSphere(Glr,Llr(ilr))
          end if
       end do !on ilr
       call f_timing(WFD_CREATION_CAT(),'OF')
 
       if (nproc > 1) then
          call f_timing(WFD_COMM_CAT(), 'ON')
-         call fmpi_allreduce(rootarr(1), nlr, FMPI_MIN, comm=comm)
+         call fmpi_allreduce(rootarr, op=FMPI_MIN, comm=comm)
          ! Communicate those parts of the locregs that all processes need.
          call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, calculateBounds, llr, comm)
          call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
@@ -1825,6 +1827,7 @@ contains
       !call correct_lr_extremes(lr,Glr,geocode,dom,correct,nbox_lr,nbox)
       call correct_lr_extremes(lr,Glr,dom,correction,nbox_lr,nbox)
 
+      !hgridsh=0.5_gp*hgrids
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
       call init_lr(lr,dom,Glr%mesh%hgrids,nbox_lr,Glr%nboxf,.false.,Glr%mesh%dom)
 

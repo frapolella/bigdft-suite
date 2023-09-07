@@ -4,7 +4,7 @@ conditions.add("testing")
 #build_policy = "all"
 
 # List of modules to be built by default
-moduleset = 'bigdft'
+moduleset = 'suite'  # 'bigdft'
 modules = ['bigdft',]
 
 def env_configuration():

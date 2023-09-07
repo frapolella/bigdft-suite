@@ -10,7 +10,7 @@
 
 !> Module defining structures and routines related to basic communications
 module communications_base
-  use wrapper_MPI, only: fmpi_win
+  use wrapper_MPI, only: fmpi_win, FMPI_REQUEST_NULL
   implicit none
 
   private
@@ -227,7 +227,7 @@ contains
     implicit none
     type(work_transpose) :: wt
     call nullify_work_transpose(wt)
-    wt%request = UNINITIALIZED(1)
+    wt%request = FMPI_REQUEST_NULL
   end function work_transpose_null
 
 
