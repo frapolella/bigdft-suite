@@ -56,7 +56,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   use public_enums
   use module_input_keys, only: SIC_data_null,print_dft_parameters,inputpsiid_set_policy,set_inputpsiid
   use orbitalbasis
-  use io, only: plot_density,io_files_exists, writemywaves, readmywaves
+  use io
   use module_bigdft_scf_cycle, only: write_band_structure_energies
   use PSbox, only: PS_gather
   use foe_common, only: init_foe
@@ -137,6 +137,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   !Variable for TDHF
   real(gp) :: exc_fac !Factor in front of the term to subtract when doing TDHF or TDDFT with hybrid functionals
   type(local_operator) :: lt
+  type(io_descriptor) :: allwaves
 
   ! testing
   real(kind=8),dimension(:,:),pointer :: locregcenters
@@ -1144,13 +1145,14 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
         end if
 
         if (trim(in%dir_perturbation)/='none/') then !input variable for the Completeness relation expression
-           if (io_files_exists(in%dir_perturbation,'wavefunction',&
-                Kswfn%orbs)) then
+           allwaves = io_read_description(trim(in%dir_perturbation)// "wavefunction", &
+                atoms%astruct%nat, KSwfn%orbs, KSwfn%Lzd%glr%mesh_coarse%dom, bigdft_mpi)
+           if (io_descr_files_exist(allwaves, bigdft_mpi)) then
               rxyz_tmp=f_malloc([3,atoms%astruct%nat],id='rxyz_old')
               psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='psi_perturbed')
               hpsi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               h2psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
-              call readmywaves(iproc,trim(in%dir_perturbation)// "wavefunction",input_wf_format,KSwfn%orbs,&
+              call readmywaves(trim(in%dir_perturbation)// "wavefunction",KSwfn%orbs,&
                    KSwfn%Lzd%Glr,atoms,rxyz_tmp,rxyz,psi_perturbed)
 
               !apply the hamiltonian to the perturbed wavefunctions
@@ -1190,6 +1192,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
                    call yaml_warning('Files for perturbation expansion "'&
                    +in%dir_perturbation+'" do not exist')
            end if
+           call io_deallocate_descriptor(allwaves)
         end if
 
         !start the Casida's treatment

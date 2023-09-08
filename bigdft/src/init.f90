@@ -1429,7 +1429,7 @@ END SUBROUTINE input_memory_linear
 
 !> Input wavefunctions from disk
 !! Read the wavefunctions from the directory dir_output (<outdir>/data-<name>)
-subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+subroutine input_wf_disk(iproc, nproc, &
      in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   use module_precisions
   use module_types
@@ -1442,7 +1442,7 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, &
   use module_bigdft_arrays
   implicit none
 
-  integer, intent(in) :: iproc, nproc, input_wf_format
+  integer, intent(in) :: iproc, nproc
   type(input_variables), intent(in) :: in
   type(atoms_data), intent(in) :: atoms
   type(GPU_pointers), intent(inout) :: GPU
@@ -1465,11 +1465,11 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, &
   call f_zero(orbs%eval)
 
   if (paw%usepaw) then
-     call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
+     call readmywaves(trim(in%dir_output) // "wavefunction", &
           & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi,pawrhoij=paw%pawrhoij)
      call input_wf_disk_paw(iproc, nproc, atoms, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   else
-     call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
+     call readmywaves(trim(in%dir_output) // "wavefunction", &
           & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi)
   end if
 
@@ -2345,14 +2345,14 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      END SUBROUTINE input_wf_cp2k
   end interface
   interface
-     subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+     subroutine input_wf_disk(iproc, nproc, &
           in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
        use module_precisions
        use module_types
        use compression
        use locregs
        implicit none
-       integer, intent(in) :: iproc, nproc, input_wf_format
+       integer, intent(in) :: iproc, nproc
        type(input_variables), intent(in) :: in
        type(atoms_data), intent(in) :: atoms
        type(GPU_pointers), intent(inout) :: GPU
@@ -2680,7 +2680,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_mapping_open('Input Hamiltonian')
         call yaml_map('Policy','Reading Wavefunctions from disk')
      end if
-     call input_wf_disk(iproc, nproc, input_wf_format,&
+     call input_wf_disk(iproc, nproc,&
           in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
      if (KSwfn%paw%usepaw) &
           & KSwfn%hpsi = f_malloc_ptr(max(KSwfn%orbs%npsidim_comp, &
@@ -2837,7 +2837,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         read_coeffs = .true.
      end if
      call readmywaves_linear_new(iproc,nproc,trim(in%dir_output),'minBasis',&
-          input_wf_format,input_mat_format,atoms,tmb,rxyz,ref_frags,&
+          input_mat_format,atoms,tmb,rxyz,ref_frags,&
           in%frag,in%lin%fragment_calculation,&
           read_kernel,read_coeffs,&
           max_nbasis_env,frag_env_mapping)
@@ -3419,73 +3419,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   call f_release_routine()
 
 END SUBROUTINE input_wf
-
-
-!> Check for the input psi (wavefunctions)
-subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs, iproc, nproc, nfrag, &
-                              & frag_calc, frag_dir, ref_frags)
-  use module_precisions
-  use module_types
-  use yaml_output
-  use module_fragments
-  use io
-  use dictionaries, only: f_err_throw
-  use public_enums
-  use f_enums
-  use module_input_keys, only: inputpsiid_set_policy
-  use module_bigdft_arrays
-  implicit none
-  integer, intent(out) :: input_wf_format         !< (out) Format of WF
-  type(f_enumerator), intent(inout) :: inputpsi   !< (in) indicate how check input psi, (out) give how to build psi
-                                                  !! INPUT_PSI_DISK_WVL: psi on the disk (wavelets), check if the wavefunctions are all present
-                                                  !!                     otherwise switch to normal input guess
-                                                  !! INPUT_PSI_DISK_LINEAR: psi on memory (linear version)
-                                                  !! INPUT_PSI_LCAO: Use normal input guess (Linear Combination of Atomic Orbitals)
-  integer, intent(in) :: iproc                    !< (in)  id proc
-  integer, intent(in) :: nproc                    !< (in)  #proc
-  integer, intent(in) :: nfrag                    !< number of fragment directories which need checking
-  logical, intent(in) :: frag_calc                !< whether or not it's a fragment calculation
-  type(system_fragment), dimension(:), pointer :: ref_frags  !< number of orbitals for each fragment
-  character(len=100), dimension(nfrag), intent(in) :: frag_dir !< label for fragment subdirectories (blank if not a fragment calculation)
-  character(len = *), intent(in) :: dir_output
-  type(orbitals_data), intent(in) :: orbs, lorbs
-
-  logical :: onefile, ok
-  integer :: ifrag
-  type(orbitals_data) :: fake_orbs
-
-  input_wf_format=WF_FORMAT_NONE !default value
-  !for the inputPsi == WF_FORMAT_NONE case, check
-  !if the wavefunctions are all present
-  !otherwise switch to normal input guess
-  ok=.true.
-  if (inputpsi == 'INPUT_PSI_DISK_WVL') then
-     ok = io_files_exists(trim(dir_output), "wavefunction", orbs, input_wf_format)
-  else if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
-     do ifrag=1,nfrag
-        if (.not. frag_calc) then
-           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
-                lorbs, input_wf_format)
-        else
-           ! there might be a better way of doing this rather than making the fake_orbs, but this seems easiest for now
-           call nullify_orbitals_data(fake_orbs)
-           call min_orbs_to_orbs_point(ref_frags(ifrag)%fbasis%forbs,fake_orbs)
-           ! only at the gamma point
-           fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
-           fake_orbs%iokpt = 1
-           fake_orbs%isorb = 0
-           fake_orbs%norbp = fake_orbs%norb
-           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
-                fake_orbs, input_wf_format)
-           call deallocate_orbs(fake_orbs)
-        end if
-     end do
-  end if
-  if (.not. ok) then
-     if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
-     call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
-  end if
-END SUBROUTINE input_check_psi_id
 
 
 subroutine input_wf_memory_new(nproc, iproc, atoms, &

@@ -12,7 +12,8 @@ module io
   public :: writemywaves_linear_fragments
   public :: readmywaves
   public :: readmywaves_linear_new
-  public :: io_files_exists
+
+  public :: input_check_psi_id
 
   public :: write_linear_matrices
   public :: write_partial_charges
@@ -35,9 +36,9 @@ module io
 
   public :: io_descriptor
   public :: io_read_description, io_deallocate_descriptor
+  public :: io_descr_files_exist
   public :: io_descr_locrad, io_descr_onwhichatom
   public :: io_descr_phi, io_descr_phig, io_descr_rxyz
-  public :: io_descr_from_old_file, io_descr_from_old_files
 
   interface io_descr_phi
      module procedure io_descr_phi_iorbp, io_descr_phi_indices
@@ -65,54 +66,73 @@ module io
   character(len = *), parameter :: WITH_HEADER = "legacy (header)"
   character(len = *), parameter :: WITHOUT_KEYS = "legacy (nvctr_[c,f])"
 
-  contains
+contains
 
-    function io_files_exists(directory,radical,orbs,file_format) result(yes)
-      use module_bigdft_output
-      use module_bigdft_mpi
-      use module_types, only: orbitals_data
-      implicit none
-      character(len=*), intent(in) :: directory,radical
-      type(orbitals_data), intent(in) :: orbs
-      integer, intent(out), optional :: file_format
-      logical :: yes
-      !local variables
-      character(len=500) :: filename
-      logical :: onefile,allfiles
-      integer :: input_wf_format,iorb,ispinor,ifmt
-      integer, dimension(2), parameter :: fmts = (/ WF_FORMAT_PLAIN, WF_FORMAT_BINARY /)
+  !> Check for the input psi (wavefunctions)
+  subroutine input_check_psi_id(inputpsi, dir_output, orbs, lorbs, nfrag, &
+       & frag_calc, frag_dir, ref_frags)
+    use module_precisions
+    use module_types
+    use yaml_output
+    use module_fragments
+    use dictionaries, only: f_err_throw
+    use public_enums
+    use f_enums
+    use module_input_keys, only: inputpsiid_set_policy
+    use module_bigdft_arrays
+    use module_bigdft_mpi
+    implicit none
+    type(f_enumerator), intent(inout) :: inputpsi   !< (in) indicate how check input psi, (out) give how to build psi
+    integer, intent(in) :: nfrag                    !< number of fragment directories which need checking
+    logical, intent(in) :: frag_calc                !< whether or not it's a fragment calculation
+    type(system_fragment), dimension(nfrag), intent(in) :: ref_frags  !< number of orbitals for each fragment
+    character(len=100), dimension(nfrag), intent(in) :: frag_dir !< label for fragment subdirectories (blank if not a fragment calculation)
+    character(len = *), intent(in) :: dir_output
+    type(orbitals_data), intent(in) :: orbs, lorbs
 
-      ! Test ETSF file.
-      call f_file_exists(file=directory+radical+".etsf",exists=onefile)
-      if (onefile) then
-         input_wf_format = WF_FORMAT_ETSF
-      else
-         input_wf_format = WF_FORMAT_NONE
-         do ifmt = 1, size(fmts)
-            allfiles=.true.
-            loop_plain: do iorb=1,orbs%norbp
-               do ispinor=1,orbs%nspinor
-                  call filename_of_iorbp(fmts(ifmt) == WF_FORMAT_BINARY, &
-                       directory+radical,orbs,iorb,ispinor,filename)
-                  inquire(file=filename,exist=onefile)
-                  allfiles=allfiles .and. onefile
-                  if (.not. allfiles) then
-                     exit loop_plain
-                  end if
-               end do
-            end do loop_plain
-            !reduce the result among the other processors
-            if (bigdft_mpi%nproc > 1) call fmpi_allreduce(allfiles,1,FMPI_LAND,comm=bigdft_mpi%mpi_comm)
+    logical :: ok
+    integer :: ifrag
+    type(orbitals_data) :: fake_orbs
+    type(io_descriptor) :: allwaves
 
-            if (allfiles) then
-               input_wf_format=fmts(ifmt)
-               exit
-            end if
-         end do
-      end if
-      yes=input_wf_format /= WF_FORMAT_NONE
-      if (present(file_format)) file_format = input_wf_format
-    end function io_files_exists
+    !for the inputPsi == WF_FORMAT_NONE case, check
+    !if the wavefunctions are all present
+    !otherwise switch to normal input guess
+    ok=.true.
+    if (inputpsi == 'INPUT_PSI_DISK_WVL') then
+       allwaves = io_read_description(trim(dir_output) // "wavefunction", &
+            orbs = orbs, mpi_env = bigdft_mpi)
+       ok = io_descr_files_exist(allwaves, bigdft_mpi)
+       call io_deallocate_descriptor(allwaves)
+    else if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
+       do ifrag=1,nfrag
+          if (.not. frag_calc) then
+             allwaves = io_read_description(trim(dir_output) // trim(frag_dir(ifrag)) // "minBasis", &
+                  orbs = lorbs, mpi_env = bigdft_mpi)
+             ok = io_descr_files_exist(allwaves, bigdft_mpi)
+             call io_deallocate_descriptor(allwaves)
+          else
+             ! there might be a better way of doing this rather than making the fake_orbs, but this seems easiest for now
+             call nullify_orbitals_data(fake_orbs)
+             call min_orbs_to_orbs_point(ref_frags(ifrag)%fbasis%forbs,fake_orbs)
+             ! only at the gamma point
+             fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
+             fake_orbs%iokpt = 1
+             fake_orbs%isorb = 0
+             fake_orbs%norbp = fake_orbs%norb
+             allwaves = io_read_description(trim(dir_output) // trim(frag_dir(ifrag)) // "minBasis", &
+                  orbs = fake_orbs, mpi_env = bigdft_mpi)
+             ok = io_descr_files_exist(allwaves, bigdft_mpi)
+             call io_deallocate_descriptor(allwaves)
+             call deallocate_orbs(fake_orbs)
+          end if
+       end do
+    end if
+    if (.not. ok) then
+       if (bigdft_mpi%iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
+       call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
+    end if
+  END SUBROUTINE input_check_psi_id
 
     subroutine dumpmywaves(filename, lbin, llr, orbs, astruct, psi, npsidim, &
          isat, isorb, map)
@@ -258,8 +278,13 @@ module io
                ! Now write the coefficients to file
                ! Must be careful, the orbs%norb is the number of basis functions
                ! while the norb is the number of orbitals.
-               call f_open_file(unitwf,file=filename//'_coeff.bin',&
-                    binary=binary)
+               if (binary) then
+                  call f_open_file(unitwf,file=filename//'_coeff.bin',&
+                       binary=.true.)
+               else
+                  call f_open_file(unitwf,file=filename//'_coeff',&
+                       binary=.false.)
+               end if
                call writeLinearCoefficients(unitwf,.not. binary,at%astruct%nat,rxyz,orbs%norb,&
                     nelec,nfvctr,orbs%nspin,coeff,orbs%eval)
                call f_close(unitwf)
@@ -519,8 +544,13 @@ module io
                   eval_frag(io)=-0.5d0
                end do
 
-               call f_open_file(unitwf,file=trim(full_filename)//'_coeff.bin',&
-                    binary=(mat_format /= WF_FORMAT_PLAIN))
+               if (mat_format /= WF_FORMAT_PLAIN) then
+                  call f_open_file(unitwf,file=trim(full_filename)//'_coeff.bin',&
+                       binary=.true.)
+               else
+                  call f_open_file(unitwf,file=trim(full_filename)//'_coeff',&
+                       binary=.false.)
+               end if
                !if(iformat == WF_FORMAT_PLAIN) then
                !   open(unitwf, file=trim(full_filename)//'_coeff.bin', status='unknown',form='formatted')
                !else
@@ -2588,80 +2618,60 @@ module io
      call add(descr%descr, onewave)
    end subroutine io_descr_add_from_old_files
 
-   function io_descr_from_old_file(filename, nat) result(descr)
+   function io_descr_from_old_file(lbin, filename, nat) result(descr)
      use module_precisions
      use module_bigdft_arrays
      use module_input_keys, only: wave_format_from_filename
      use locregs
      use f_utils
-     use module_atoms
      use dictionaries
      use at_domain
      implicit none
+     logical, intent(in) :: lbin
      character(len = *), intent(in) :: filename
      integer, intent(in) :: nat
      type(io_descriptor) :: descr
 
-     integer :: iformat, islash
      character(max_field_length), dimension(1) :: filenames
 
-     descr%astruct = atomic_structure_null()
-     descr%glr = locreg_null()
-
-     islash = index(filename, "/", back = .true.)
-     descr%path = "./"
-     if (islash > 0) descr%path = filename(1:islash)
+     descr = io_null_description(filename)
 
      ! Backward compatibility with one old wavefunction file.
-     iformat = wave_format_from_filename(1, filename)
-     if (iformat == WF_FORMAT_PLAIN .or. iformat == WF_FORMAT_BINARY) then
-        descr%astruct%nat = nat
-        descr%astruct%rxyz = f_malloc_ptr((/ 3, nat /), id = "rxyz")
+     descr%astruct%nat = nat
+     descr%astruct%rxyz = f_malloc_ptr((/ 3, nat /), id = "rxyz")
 
-        filenames(1) = filename
-        call dict_init(descr%descr)
-        call io_descr_add_from_old_files(descr, filenames, (iformat == WF_FORMAT_BINARY), .true.)
-     else if (iformat == WF_FORMAT_ETSF) then
-        call f_err_throw("backward compability with ETSF not implemented", &
-             err_name = "BIGDFT_RUNTIME_ERROR")
-        return
-     end if
+     filenames(1) = filename
+     call io_descr_add_from_old_files(descr, filenames, lbin, .true.)
    end function io_descr_from_old_file
 
-   function io_descr_from_old_files(filename, nat, orbs, gdom) result(descr)
+   function io_descr_from_old_files(lbin, filename, orbs, nat, gdom) result(descr)
      use module_precisions
      use module_bigdft_arrays
      use locregs
      use f_utils
      use at_domain
-     use module_atoms
      use dictionaries
      use module_types
      implicit none
+     logical, intent(in) :: lbin
      character(len = *), intent(in) :: filename
-     integer, intent(in) :: nat
      type(io_descriptor) :: descr
      type(orbitals_data), intent(in) :: orbs
-     type(domain), intent(in) :: gdom
+     integer, intent(in), optional :: nat
+     type(domain), intent(in), optional :: gdom
 
-     logical :: lbin, parse
+     logical :: parse
      integer :: islash, ikpt, iorb, ispinor
      character(max_field_length), dimension(4) :: filenames
 
-     descr%astruct = atomic_structure_null()
-     descr%glr = locreg_null()
+     descr = io_null_description(filename)
+
+     if (present(nat)) then
+        descr%astruct%nat = nat
+        descr%astruct%rxyz = f_malloc_ptr((/ 3, nat /), id = "rxyz")
+     end if
 
      islash = index(filename, "/", back = .true.)
-     descr%path = "./"
-     if (islash > 0) descr%path = filename(1:islash)
-
-     descr%astruct%nat = nat
-     descr%astruct%rxyz = f_malloc_ptr((/ 3, nat /), id = "rxyz")
-
-     call dict_init(descr%descr)
-
-     call filename_of_iorb(.true., filename(islash+1:), orbs, 1, 1, 1, filenames(1))
-     call f_file_exists(file = trim(filenames(1)), exists = lbin)
      do ikpt = 1, orbs%nkpts
         do iorb = 1, orbs%norb
            do ispinor = 1, orbs%nspinor
@@ -2676,15 +2686,115 @@ module io
      end do
    end function io_descr_from_old_files
 
-   function io_read_description(filename, mpi_env) result(descr)
+   function io_read_description(filename, nat, orbs, gdom, mpi_env) result(descr)
+     use module_bigdft_mpi
+     use module_types
+     use at_domain
+     use f_utils
+     use public_enums
+     use dictionaries
+     implicit none
+     character(len = *), intent(in) :: filename
+     integer, intent(in), optional :: nat
+     type(orbitals_data), intent(in), optional :: orbs
+     type(domain), intent(in), optional :: gdom
+     type(mpi_environment), intent(in), optional :: mpi_env
+     type(io_descriptor) :: descr
+
+     logical :: ok, test
+     integer :: iformat
+     character(max_field_length) :: out, ftest
+
+     iformat = WF_FORMAT_NONE
+     out = filename
+     test = .true.
+     if (present(mpi_env)) test = mpi_env%iproc == 0
+     if (test) then
+        if (index(filename, ".yaml", back = .true.) == (len(filename) - 4)) then
+           call f_file_exists(file = filename, exists = ok)
+        else
+           call f_file_exists(file = filename // ".yaml", exists = ok)
+           if (ok) out = filename // ".yaml"
+        end if
+        if (ok) then
+           iformat = WF_FORMAT_YAML
+        else
+           if (index(filename, ".etsf", back = .true.) == (len(filename) - 4)) then
+              call f_file_exists(file = filename, exists = ok)
+           else
+              call f_file_exists(file = filename // ".etsf", exists = ok)
+              if (ok) out = filename // ".etsf"
+           end if
+           if (ok) then
+              iformat = WF_FORMAT_ETSF
+           else
+              call f_file_exists(file = filename, exists = ok)
+              if (ok) then
+                 if (index(filename, ".bin") > 0) then
+                    iformat = WF_FORMAT_BINARY
+                 else
+                    iformat = WF_FORMAT_PLAIN
+                 end if
+              else if (present(orbs)) then
+                 call filename_of_iorb(.true., filename, orbs, 1, 1, 1, ftest)
+                 call f_file_exists(file = trim(ftest), exists = ok)
+                 if (ok) then
+                    iformat = WF_FORMAT_BINARY
+                 else
+                    call filename_of_iorb(.false., filename, orbs, 1, 1, 1, ftest)
+                    call f_file_exists(file = trim(ftest), exists = ok)
+                    if (ok) iformat = WF_FORMAT_PLAIN
+                 end if
+              end if
+           end if
+        end if
+     end if
+     if (present(mpi_env)) call fmpi_bcast(iformat, 1, 0, mpi_env%mpi_comm)
+     select case (iformat)
+     case (WF_FORMAT_YAML)
+        descr = io_yaml_description(trim(out), bigdft_mpi)
+     case (WF_FORMAT_ETSF)
+        descr = io_etsf_description(trim(out))
+     case (WF_FORMAT_NONE)
+        descr = io_null_description(trim(out))
+     case default
+        if (present(orbs)) then
+           descr = io_descr_from_old_files(iformat == WF_FORMAT_BINARY, trim(out), &
+                orbs, nat, gdom)
+        else if (present(nat)) then
+           descr = io_descr_from_old_file(iformat == WF_FORMAT_BINARY, filename, nat)
+        end if
+     end select
+   end function io_read_description
+
+   function io_null_description(filename) result(descr)
+     use module_atoms
+     use locregs
+     use dictionaries
+     implicit none
+     character(len = *), intent(in) :: filename
+     type(io_descriptor) :: descr
+
+     integer :: islash
+
+     islash = index(filename, "/", back = .true.)
+     descr%path = "./"
+     if (islash > 0) descr%path = filename(1:islash)
+
+     descr%astruct = atomic_structure_null()
+     descr%glr = locreg_null()
+     call dict_init(descr%descr)
+   end function io_null_description
+
+   function io_yaml_description(filename, mpi_env) result(descr)
      use f_precisions, only: UNINITIALIZED
      use module_precisions
      use yaml_parse
      use dictionaries
      use module_bigdft_arrays
      use module_bigdft_mpi
-     use at_domain
      use module_atoms
+     use at_domain
      use locregs
      use f_enums
      implicit none
@@ -2693,18 +2803,12 @@ module io
      type(io_descriptor) :: descr
 
      type(dictionary), pointer :: allwaves, tags
-     integer :: islash
      integer(kind = 8) :: cbuf, cbuf_len
      character, dimension(:), allocatable :: fbuf
      type(domain) :: dom
      external :: getFileContent,copyCBuffer,freeCBuffer
 
-     islash = index(filename, "/", back = .true.)
-     descr%path = "./"
-     if (islash > 0) descr%path = filename(1:islash)
-
-     descr%astruct = atomic_structure_null()
-     descr%glr = locreg_null()
+     descr = io_null_description(filename)
 
      call dict_init(tags)
      call set(tags // TAG_GLOBAL, "")
@@ -2730,9 +2834,8 @@ module io
         call yaml_parse_from_file(allwaves, filename, tags)
      end if
      if (FUNCS .in. allwaves // 0) then
+        call dict_free(descr%descr)
         descr%descr => allwaves // 0 .pop. FUNCS
-     else
-        call dict_init(descr%descr)
      end if
      if (ATOM_STRUCT .in. allwaves // 0) then
         call astruct_set_from_dict(allwaves // 0 // ATOM_STRUCT, descr%astruct)
@@ -2747,7 +2850,24 @@ module io
         end if
      end if
      call dict_free(tags)
-   end function io_read_description
+   end function io_yaml_description
+
+   function io_etsf_description(filename) result(descr)
+     use module_precisions
+     use module_bigdft_arrays
+     use module_bigdft_mpi
+     use at_domain
+     use module_atoms
+     use locregs
+     use f_enums
+     use dictionaries
+     implicit none
+     character(len = *), intent(in) :: filename
+     type(io_descriptor) :: descr
+
+     descr = io_null_description(filename)
+     ! TODO: implement ETSF mapping to our internal dictionary
+   end function io_etsf_description
 
    subroutine io_deallocate_descriptor(descr)
      use dictionaries
@@ -2761,6 +2881,46 @@ module io
      call deallocate_atomic_structure(descr%astruct)
      call deallocate_locreg_descriptors(descr%glr)
    end subroutine io_deallocate_descriptor
+
+   function io_descr_files_exist(descr, mpi_env) result(ok)
+     use dictionaries
+     use f_utils
+     use module_bigdft_mpi
+     implicit none
+     type(io_descriptor), intent(in) :: descr
+     type(mpi_environment), intent(in), optional :: mpi_env
+     logical :: ok, test
+
+     type(dictionary), pointer :: onewave
+     integer :: iorb, iok, nspinor, i
+     character(len = max_field_length), dimension(4) :: fwaves
+     logical :: lbin
+
+     test = .true.
+     if (present(mpi_env)) test = mpi_env%iproc == 0
+
+     ok = .false.
+     if (test .and. associated(descr%descr)) then
+        iorb = 1
+        onewave => io_descr_get_filenames(descr, iorb, fwaves, nspinor, lbin)
+        loop_wave: do while (associated(onewave))
+           do i = 1, nspinor
+              call f_file_exists(trim(descr%path) // fwaves(i), exists = ok)
+              if (.not. ok) exit loop_wave
+           end do
+           iorb = iorb + 1
+           onewave => io_descr_get_filenames(descr, iorb, fwaves, nspinor, lbin)
+        end do loop_wave
+     end if
+
+     if (present(mpi_env)) then
+        iok = 0
+        if (ok) iok = 1
+        call fmpi_bcast(iok, 1, 0, mpi_env%mpi_comm)
+        ok = .true.
+        if (iok == 0) ok = .false.
+     end if
+   end function io_descr_files_exist
 
    function io_descr_rxyz(descr) result(rxyz)
      use module_precisions
@@ -3267,8 +3427,8 @@ module io
 
    !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
    !!  have changed
-   subroutine readmywaves(iproc,filename,iformat,orbs,glr,at,rxyz_old,rxyz,  &
-        psi,pawrhoij,mask)
+   subroutine readmywaves(filename,orbs,glr,at,rxyz_old,rxyz,  &
+        psi,pawrhoij,mask,log)
      use module_precisions
      use module_types
      use yaml_output
@@ -3282,19 +3442,19 @@ module io
      use module_bigdft_mpi
      use at_domain
      implicit none
-     integer, intent(in) :: iproc, iformat
+     character(len = *), intent(in) :: filename
      type(locreg_descriptors), intent(in) :: glr
      type(orbitals_data), intent(inout) :: orbs
      type(atoms_data), intent(in) :: at
      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
      real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
      real(wp), dimension(orbs%npsidim_orbs), intent(out) :: psi
-     character(len=*), intent(in) :: filename
      type(pawrhoij_type), dimension(at%astruct%nat), intent(inout), optional :: pawrhoij
      logical, dimension(orbs%norbp), intent(out), optional :: mask
+     logical, intent(in), optional :: log
      !Local variables
      character(len=*), parameter :: subname='readmywaves'
-     logical :: ok
+     logical :: ok, do_log
      integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,unitwf
      integer :: ishift, iat
      real(kind=4) :: tr0,tr1
@@ -3308,72 +3468,60 @@ module io
      call cpu_time(tr0)
      call system_clock(ncount1,ncount_rate,ncount_max)
 
-     unitwf=99
+     mywaves = io_read_description(filename, &
+          at%astruct%nat, orbs, glr%mesh_coarse%dom, bigdft_mpi)
 
-     if (iformat == WF_FORMAT_ETSF) then
-        call read_waves_etsf(iproc,filename // ".etsf",orbs, &
-             at,rxyz_old,rxyz,glr,psi)
-     else if (iformat == WF_FORMAT_BINARY .or. iformat == WF_FORMAT_PLAIN) then
-        call f_file_exists(file = filename // ".yaml", exists = ok)
+     frxyz => io_descr_rxyz(mywaves)
+     if (f_err_raise(size(frxyz, 2) /= at%astruct%nat, &
+          "not the same number of atoms", err_name = "BIGDFT_RUNTIME_ERROR")) return
+     call f_memcpy(dest = rxyz_old, src = frxyz)
+     call f_free_ptr(frxyz)
+     displ= 0._gp
+     dxyz = 0._gp
+     do iat=1,at%astruct%nat
+        displ=displ+distance(at%astruct%dom,rxyz(:,iat),rxyz_old(:,iat))**2
+        dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
+     enddo
+     displ=sqrt(displ)
+     dxyz=dxyz/real(at%astruct%nat,gp)
+
+     psifscf = f_malloc(glr%mesh_fine%ndims,id='psifscf')
+     ishift = 1
+     do iorb = 1, orbs%norbp
+        call io_descr_phi_for_glr(mywaves, orbs%isorb + iorb, psi(ishift), orbs%nspinor, &
+             glr, ok, displ, dxyz, psifscf)
+        if (present(mask)) mask(iorb) = ok
+        if (EIGEN .in. mywaves%descr // (orbs%isorb + iorb - 1)) &
+             orbs%eval(orbs%isorb + iorb) = mywaves%descr // (orbs%isorb + iorb - 1) // EIGEN
+        ishift = ishift + array_dim(glr) * orbs%nspinor
+     end do
+     call f_free(psifscf)
+
+     call io_deallocate_descriptor(mywaves)
+
+     if (present(pawrhoij)) then
+        call f_file_exists(filename // "-rhoij.bin", exists = ok)
+        unitwf=99
         if (ok) then
-           mywaves = io_read_description(filename // ".yaml", bigdft_mpi)
+           call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
         else
-           mywaves = io_descr_from_old_files(filename, &
-                at%astruct%nat, orbs, glr%mesh_coarse%dom)
+           call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
         end if
-
-        frxyz => io_descr_rxyz(mywaves)
-        if (f_err_raise(size(frxyz, 2) /= at%astruct%nat, &
-             "not the same number of atoms", err_name = "BIGDFT_RUNTIME_ERROR")) return
-        call f_memcpy(dest = rxyz_old, src = frxyz)
-        call f_free_ptr(frxyz)
-        displ= 0._gp
-        dxyz = 0._gp
-        do iat=1,at%astruct%nat
-           displ=displ+distance(at%astruct%dom,rxyz(:,iat),rxyz_old(:,iat))**2
-           dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
-        enddo
-        displ=sqrt(displ)
-        dxyz=dxyz/real(at%astruct%nat,gp)
-
-        psifscf = f_malloc(glr%mesh_fine%ndims,id='psifscf')
-        ishift = 1
-        do iorb = 1, orbs%norbp
-           call io_descr_phi_for_glr(mywaves, orbs%isorb + iorb, psi(ishift), orbs%nspinor, &
-                glr, ok, displ, dxyz, psifscf)
-           if (present(mask)) mask(iorb) = ok
-           if (EIGEN .in. mywaves%descr // (orbs%isorb + iorb - 1)) &
-                orbs%eval(orbs%isorb + iorb) = mywaves%descr // (orbs%isorb + iorb - 1) // EIGEN
-           ishift = ishift + array_dim(glr) * orbs%nspinor
-        end do
-        call f_free(psifscf)
-
-        call io_deallocate_descriptor(mywaves)
-
-        if (present(pawrhoij)) then
-           if (iformat == WF_FORMAT_BINARY) then
-              call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
-           else
-              call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
-           end if
-           call readrhoij(unitwf, (iformat == WF_FORMAT_BINARY), at%astruct%nat, pawrhoij)
-           call f_close(unitwf)
-        end if
-     else
-        call yaml_warning('Unknown wavefunction file format from filename.')
-        stop
+        call readrhoij(unitwf, ok, at%astruct%nat, pawrhoij)
+        call f_close(unitwf)
      end if
 
      call cpu_time(tr1)
      call system_clock(ncount2,ncount_rate,ncount_max)
      tel=dble(ncount2-ncount1)/dble(ncount_rate)
 
-
-     if (iproc == 0) then
+     do_log = bigdft_mpi%iproc == 0
+     if (present(log)) do_log = log
+     if (do_log) then
         call yaml_sequence_open('Reading Waves Time')
         call yaml_sequence(advance='no')
         call yaml_mapping_open(flow=.true.)
-        call yaml_map('Process',iproc)
+        call yaml_map('Process',bigdft_mpi%iproc)
         call yaml_map('Timing',(/ real(tr1-tr0,kind=8),tel /),fmt='(1pe10.3)')
         call yaml_mapping_close()
         call yaml_sequence_close()
@@ -3461,7 +3609,7 @@ module io
 
    !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
    !! have changed
-   subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
+   subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
         imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,read_kernel,read_coeffs,&
         max_nbasis_env,frag_env_mapping,orblist)
      use module_precisions
@@ -3481,7 +3629,7 @@ module io
      use module_bigdft_arrays
      implicit none
      integer, intent(in) :: iproc, nproc
-     integer, intent(in) :: iformat, imatformat
+     integer, intent(in) :: imatformat
      type(atoms_data), intent(in) :: at
      type(DFT_wavefunction), intent(inout) :: tmb
      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
@@ -3516,10 +3664,11 @@ module io
      real(gp) :: max_shift, max_wahba, av_wahba
      logical :: output_wahba !< output all information relating to rototranslations, only relevant if nfrag>1
      logical, dimension(:,:), allocatable :: mpi_has_frag
-     logical :: skip, ok
+     logical :: skip
      integer :: ierr, imatformat_local
      integer :: stat(mpi_status_size)
 !!$ integer :: ierr
+     logical :: plain
      type(io_descriptor) :: mywaves
 
      ! DEBUG
@@ -3531,13 +3680,6 @@ module io
 
      ! this should probably be an input variable.,,
      output_wahba = .true.
-
-     ! check file format
-     if (iformat == WF_FORMAT_ETSF) then
-        call f_err_throw('Linear scaling with ETSF writing not implemented yet')
-     else if (iformat /= WF_FORMAT_BINARY .and. iformat /= WF_FORMAT_PLAIN) then
-        call f_err_throw('Unknown wavefunction file format from filename.')
-     end if
 
      rxyz_old=f_malloc([3,at%astruct%nat],id='rxyz_old')
 
@@ -3580,13 +3722,8 @@ module io
         ifrag_ref=input_frag%frag_index(ifrag)
 
         full_filename = trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
-        call f_file_exists(file = trim(full_filename) // ".yaml", exists = ok)
-        if (ok) then
-           mywaves = io_read_description(trim(full_filename) // ".yaml", bigdft_mpi)
-        else
-           mywaves = io_descr_from_old_files(trim(full_filename), &
-                at%astruct%nat, tmb%orbs, tmb%lzd%glr%mesh_coarse%dom)
-        end if
+        mywaves = io_read_description(trim(full_filename), &
+             at%astruct%nat, tmb%orbs, tmb%lzd%glr%mesh_coarse%dom, bigdft_mpi)
 
         ! loop over orbitals of this fragment
         loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
@@ -4035,10 +4172,15 @@ module io
         if (read_coeffs) then 
            ! should eventually switch this to using the sparsematrix routines
            ! but need the number of electrons of the fragment which isn't stored in that case
-           full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)//'_coeff.bin'
+           full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)//'_coeff'
+           call f_file_exists(trim(full_filename), exists = plain)
+           if (plain) then
            !full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'KS_coeffs.bin'
-           call f_open_file(unitwf,file=trim(full_filename),binary=iformat == WF_FORMAT_BINARY)
-           call read_coeff_minbasis(unitwf,(iformat == WF_FORMAT_PLAIN),iproc,ref_frags(ifrag_ref)%fbasis%forbs%norb,&
+              call f_open_file(unitwf,file=trim(full_filename),binary=.false.)
+           else
+              call f_open_file(unitwf,file=trim(full_filename)//".bin",binary=.true.)
+           end if
+           call read_coeff_minbasis(unitwf,plain,iproc,ref_frags(ifrag_ref)%fbasis%forbs%norb,&
                 ref_frags(ifrag_ref)%nelec,ref_frags(ifrag_ref)%fbasis%forbs%norbu,ref_frags(ifrag_ref)%fbasis%forbs%nspin,&
                 ref_frags(ifrag_ref)%coeff,ref_frags(ifrag_ref)%eval)
            !call read_linear_coefficients(mode, bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm,&

@@ -515,7 +515,7 @@ program utilities
        !filename='minBasis'
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(basis_file)//'*',hfill='~')
        
-       waves = io_read_description(trim(basis_file), bigdft_mpi)
+       waves = io_read_description(trim(basis_file), mpi_env = bigdft_mpi)
        call copy_locreg_descriptors(lzd%glr, waves%glr)
        lzd%hgrids = lzd%glr%mesh_coarse%hgrids
 

@@ -1503,7 +1503,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    rxyz_old=f_malloc([3,at%astruct%nat],id='rxyz_old')
    mask = f_malloc(orbs%norbp,id='mask')
 
-   call readmywaves(iproc, filerad, WF_FORMAT_BINARY, orbs, lzd%glr, &
+   call readmywaves(filerad, orbs, lzd%glr, &
         at, rxyz_old, rxyz, psivirt, mask = mask)
    mask = .not. mask
 

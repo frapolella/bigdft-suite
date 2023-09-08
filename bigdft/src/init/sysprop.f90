@@ -499,7 +499,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
        else
           call initialize_linear_from_file(iproc,nproc,in%frag,atoms%astruct,rxyz,lorbs,lzd_lin,&
-               input_wf_format,in%dir_output,'minBasis',ref_frags)
+               in%dir_output,'minBasis',ref_frags)
           !what to do with derivatives?
           ! These values are not read from file, not very nice this way
           do ilr=1,lzd_lin%nlr
@@ -784,7 +784,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
 
      subroutine fragment_stuff()
-       use module_interfaces, only: input_check_psi_id
+       use io, only: input_check_psi_id
        implicit none
        integer :: iorbn
        integer, allocatable, dimension(:) :: inwhichlocreg_tmp, onwhichatom_tmp
@@ -802,8 +802,8 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
          frag_allocated=.false.
        end if
 
-       call input_check_psi_id(inputpsi, input_wf_format, in%dir_output, &
-            orbs, lorbs, iproc, nproc, in%frag%nfrag_ref, in%lin%fragment_calculation, in%frag%dirname, ref_frags)
+       call input_check_psi_id(inputpsi, in%dir_output, &
+            orbs, lorbs, in%frag%nfrag_ref, in%lin%fragment_calculation, in%frag%dirname, ref_frags)
 
        ! we need to deallocate the fragment arrays we just allocated as not a restart calculation so this is no longer needed
        if (frag_allocated .and. (.not. in%lin%fragment_calculation) .and. inputpsi /= 'INPUT_PSI_DISK_LINEAR') then
@@ -1213,7 +1213,7 @@ subroutine lzd_init_llr(iproc, nproc, input, astruct, rxyz, orbs, lzd)
 end subroutine lzd_init_llr
 
 !> Initializes onwhichatom, inwhichlocreg, locrad and locregcenter from file
-subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,Lzd,iformat,&
+subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,Lzd,&
      dir_output,filename,ref_frags,orblist)
   use module_precisions
   use module_types
@@ -1227,7 +1227,7 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   use module_bigdft_arrays
   use module_bigdft_mpi
   implicit none
-  integer, intent(in) :: iproc, nproc, iformat
+  integer, intent(in) :: iproc, nproc
   type(fragmentInputParameters),intent(in) :: input_frag
   type(atomic_structure), intent(in) :: astruct
   real(gp), dimension(3,astruct%nat), intent(in) :: rxyz
@@ -1269,47 +1269,36 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
      lzd%Llr(ilr)=locreg_null()
   end do
 
-  if (iformat == WF_FORMAT_ETSF) then
-     stop 'Linear scaling with ETSF writing not implemented yet'
-  else if (iformat == WF_FORMAT_BINARY .or. iformat == WF_FORMAT_PLAIN) then
-     unitwf=99
-     ! loop over fragments in current system (will still be treated as one fragment in calculation, just separate for restart)
-     isforb=0
-     isfat=0
-     do ifrag=1,input_frag%nfrag
-        ! find reference fragment this corresponds to
-        ifrag_ref=input_frag%frag_index(ifrag)
+  unitwf=99
+  ! loop over fragments in current system (will still be treated as one fragment in calculation, just separate for restart)
+  isforb=0
+  isfat=0
+  do ifrag=1,input_frag%nfrag
+     ! find reference fragment this corresponds to
+     ifrag_ref=input_frag%frag_index(ifrag)
 
-        ! if this is a fragment calculation frag%dirname will contain fragment directory, otherwise it will be empty
-        ! bit of a hack to use orbs here not forbs, but different structures so this is necessary - to clean somehow
-        full_filename = trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
-        call f_file_exists(file = trim(full_filename) // ".yaml", exists = ok)
-        if (ok) then
-           fragwaves = io_read_description(trim(full_filename) // ".yaml", bigdft_mpi)
-        else
-           fragwaves = io_descr_from_old_files(trim(full_filename), &
-                astruct%nat, orbs, lzd%glr%mesh_coarse%dom)
+     ! if this is a fragment calculation frag%dirname will contain fragment directory, otherwise it will be empty
+     ! bit of a hack to use orbs here not forbs, but different structures so this is necessary - to clean somehow
+     full_filename = trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
+
+     fragwaves = io_read_description(trim(full_filename), &
+          astruct%nat, orbs, lzd%glr%mesh_coarse%dom, bigdft_mpi)
+
+     loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
+        ! need to calculate here the correct iiorb which takes into account the different ordering due to spin+fragments
+        forb = iforb+isforb
+        if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
+           forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
         end if
+        orbs%onwhichatom(forb) = io_descr_onwhichatom(fragwaves, iforb) + isfat
+        locrad(forb) = io_descr_locrad(fragwaves, iforb)
+     end do loop_iforb
+     isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
+     isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
 
-        loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
-           ! need to calculate here the correct iiorb which takes into account the different ordering due to spin+fragments
-           forb = iforb+isforb
-           if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
-              forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
-           end if
-           orbs%onwhichatom(forb) = io_descr_onwhichatom(fragwaves, iforb) + isfat
-           locrad(forb) = io_descr_locrad(fragwaves, iforb)
-        end do loop_iforb
-        isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
-        isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat
+     call io_deallocate_descriptor(fragwaves)
 
-        call io_deallocate_descriptor(fragwaves)
-
-     end do
-  else
-     call yaml_warning('Unknown wavefunction file format from filename.')
-     stop
-  end if
+  end do
 
   ! Put the llr in posinp order
   ilr=0

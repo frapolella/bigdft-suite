@@ -684,7 +684,7 @@ END SUBROUTINE inputs_get_linear
 subroutine inputs_check_psi_id(inputpsi, input_wf_format, dir_output, ln, orbs, lorbs, iproc, nproc)
   use module_types
   use module_fragments
-  use module_interfaces, only: input_check_psi_id
+  use io, only: input_check_psi_id
   use f_enums
   implicit none
   integer, intent(out) :: input_wf_format
@@ -699,7 +699,7 @@ subroutine inputs_check_psi_id(inputpsi, input_wf_format, dir_output, ln, orbs, 
   nullify(ref_frags)
   frag_dir(1:len(frag_dir))=' '
   
-  call input_check_psi_id(inputpsi, input_wf_format, trim(dir_output), orbs, lorbs, iproc, nproc,0, .false., frag_dir, ref_frags)
+  call input_check_psi_id(inputpsi, trim(dir_output), orbs, lorbs,0, .false., frag_dir, ref_frags)
 END SUBROUTINE inputs_check_psi_id
 
 

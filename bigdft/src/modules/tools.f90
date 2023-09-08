@@ -938,11 +938,7 @@ contains
     call run_objects_init(runObj, run)
     call dict_free(run)
 
-    if (index(filename_wfn, ".yaml", back = .true.) == (len(filename_wfn) - 4)) then
-       descr = io_read_description(filename_wfn)
-    else
-       descr = io_descr_from_old_file(filename_wfn, runObj%atoms%astruct%nat)
-    end if
+    descr = io_read_description(filename_wfn, runObj%atoms%astruct%nat)
     psi => io_descr_phi(descr, llr, ikpt, iband, ispin, ispinor)
     rxyz => io_descr_rxyz(descr)
     call io_deallocate_descriptor(descr)
@@ -1015,7 +1011,7 @@ contains
     nlpsp%on_the_fly = .true.
     call orbital_basis_release(ob)
 
-    descr = io_descr_from_old_file(filename_proj, runObj%atoms%astruct%nat)
+    descr = io_read_description(filename_proj, runObj%atoms%astruct%nat)
     icplx = 1
     i = index(filename_proj, "-", back = .true.)+1
     if (i > 1 .and. filename_proj(i:i) == "R") icplx = 1
