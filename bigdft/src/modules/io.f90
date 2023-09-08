@@ -2920,6 +2920,47 @@ module io
      call f_close(unitwf)
    end subroutine read_grid
 
+   function io_descr_get_filenames(descr, iorb, filenames, nspinor, lbin) result(orb)
+     use dictionaries
+     use module_bigdft_errors
+     implicit none
+     type(io_descriptor), intent(in) :: descr
+     integer, intent(in) :: iorb
+     character(len = max_field_length), dimension(4), intent(out) :: filenames
+     integer, intent(out) :: nspinor
+     logical, intent(out) :: lbin
+     type(dictionary), pointer :: orb
+
+     type(dictionary), pointer :: onewave
+     integer :: i
+
+     orb => io_descr_get_orb(descr, iorb)
+     if (.not. associated(orb)) return
+
+     lbin = .false.
+     if (FUNC .in. orb) then
+        onewave => orb // FUNC
+     else if (BINFUNC .in. orb) then
+        onewave => orb // BINFUNC
+        lbin = .true.
+     else
+        call f_err_throw(FUNC // " key not in description for iorbp = " // yaml_toa(iorb), &
+             err_name = "BIGDFT_RUNTIME_ERROR")
+        nullify(orb)
+        return
+     end if
+     
+     if (.not. dict_islist(onewave)) then
+        nspinor = 1
+        filenames(1) = onewave
+     else
+        nspinor = dict_len(onewave)
+        do i = 1, nspinor
+           filenames(i) = onewave // (i - 1)
+        end do
+     end if
+   end function io_descr_get_filenames
+
    function io_descr_phi_iorbp(descr, iorbp, lr, ispinor, gdom) result(phi)
      use module_precisions
      use dictionaries
@@ -2936,7 +2977,6 @@ module io
      type(locreg_descriptors), intent(out), optional :: lr
      type(domain), intent(in), optional :: gdom
 
-     type(dictionary), pointer :: onewave
      integer :: i, nspinor
      real(wp), dimension(:), pointer :: subphi
      character(len = max_field_length), dimension(4) :: fwave
@@ -2945,30 +2985,10 @@ module io
      type(dictionary), pointer :: orb
 
      nullify(phi)
-     orb => io_descr_get_orb(descr, iorbp)
-     if (.not. associated(orb)) return
+     orb => io_descr_get_filenames(descr, iorbp, fwave, nspinor, lbin)
+     if (f_err_raise(.not. associated(orb), "orbital not found, iorb = " // yaml_toa(iorbp), &
+          err_name = "BIGDFT_RUNTIME_ERROR")) return
 
-     lbin = .false.
-     if (FUNC .in. orb) then
-        onewave => orb // FUNC
-     else if (BINFUNC .in. orb) then
-        onewave => orb // BINFUNC
-        lbin = .true.
-     else
-        call f_err_throw(FUNC // " key not in description for iorbp = " // yaml_toa(iorbp), &
-             err_name = "BIGDFT_RUNTIME_ERROR")
-        return
-     end if
-     
-     if (.not. dict_islist(onewave)) then
-        nspinor = 1
-        fwave(1) = onewave
-     else
-        nspinor = dict_len(onewave)
-        do i = 1, nspinor
-           fwave(i) = onewave // i
-        end do
-     end if
      if (present(ispinor)) then
         if (f_err_raise(ispinor < 1 .or. ispinor > nspinor, "inconsistent ispinor", &
              err_name = "BIGDFT_RUNTIME_ERROR")) return
@@ -3089,7 +3109,6 @@ module io
      real(gp), dimension(3), intent(in), optional :: dxyz
      real(wp), dimension(glr%mesh_fine%ndim), intent(out), optional :: psifscf
 
-     type(dictionary), pointer :: onewave
      integer :: i, nspinor_, unitwf
      character(max_field_length), dimension(4) :: fwave
      real(wp), dimension(:), pointer :: subphi
@@ -3098,31 +3117,10 @@ module io
      real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
      type(dictionary), pointer :: orb
 
-     orb => io_descr_get_orb(descr, iorbp)
+     orb => io_descr_get_filenames(descr, iorbp, fwave, nspinor_, lbin)
      if (f_err_raise(.not. associated(orb), "orbital not found, iorb = " // yaml_toa(iorbp), &
           err_name = "BIGDFT_RUNTIME_ERROR")) return
 
-     lbin = .false.
-     if (FUNC .in. orb) then
-        onewave => orb // FUNC
-     else if (BINFUNC .in. orb) then
-        onewave => orb // BINFUNC
-        lbin = .true.
-     else
-        call f_err_throw(FUNC // " key not in description iorbp = " // yaml_toa(iorbp), &
-             err_name = "BIGDFT_RUNTIME_ERROR")
-        return
-     end if
-     
-     if (.not. dict_islist(onewave)) then
-        nspinor_ = 1
-        fwave(1) = onewave
-     else
-        nspinor_ = dict_len(onewave)
-        do i = 1, nspinor
-           fwave(i) = onewave // (i - 1)
-        end do
-     end if
      if (f_err_raise(nspinor /= nspinor_, "inconsistent nspinor", &
           err_name = "BIGDFT_RUNTIME_ERROR")) return
 
@@ -3195,38 +3193,17 @@ module io
      type(locreg_descriptors), intent(out), optional :: lr
      type(domain), intent(in), optional :: gdom
 
-     type(dictionary), pointer :: onewave
-     integer :: i, nspinor
+     integer :: nspinor
      character(len = max_field_length), dimension(4) :: fwave
      type(locreg_descriptors) :: lr_
      logical :: lbin, ok
      type(dictionary), pointer :: orb
 
      nullify(phig)
-     orb => io_descr_get_orb(descr, iorbp)
-     if (.not. associated(orb)) return
+     orb => io_descr_get_filenames(descr, iorbp, fwave, nspinor, lbin)
+     if (f_err_raise(.not. associated(orb), "orbital not found, iorb = " // yaml_toa(iorbp), &
+          err_name = "BIGDFT_RUNTIME_ERROR")) return
 
-     lbin = .false.
-     if (FUNC .in. orb) then
-        onewave => orb // FUNC
-     else if (BINFUNC .in. orb) then
-        onewave => orb // BINFUNC
-        lbin = .true.
-     else
-        call f_err_throw(FUNC // " key not in description for iorbp = " // yaml_toa(iorbp), &
-             err_name = "BIGDFT_RUNTIME_ERROR")
-        return
-     end if
-     
-     if (.not. dict_islist(onewave)) then
-        nspinor = 1
-        fwave(1) = onewave
-     else
-        nspinor = dict_len(onewave)
-        do i = 1, nspinor
-           fwave(i) = onewave // i
-        end do
-     end if
      if (f_err_raise(ispinor < 1 .or. ispinor > nspinor, "inconsistent ispinor", &
           err_name = "BIGDFT_RUNTIME_ERROR")) return
 
