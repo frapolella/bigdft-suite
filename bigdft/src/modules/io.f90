@@ -2868,6 +2868,58 @@ module io
      end if
    end function io_descr_locreg
 
+   subroutine read_compressed(lbin, filename, lr, phi, has_lr_keys, has_old_header)
+     use module_precisions
+     use locregs
+     use f_utils
+     implicit none
+     logical, intent(in) :: lbin
+     character(len = *), intent(in) :: filename
+     logical, intent(in) :: has_lr_keys, has_old_header
+     type(locreg_descriptors), intent(inout) :: lr
+     real(wp), dimension(array_dim(lr)), intent(out) :: phi
+
+     integer :: unitwf
+
+     unitwf = 99
+     call f_open_file(unitwf, file = filename, binary = lbin)
+     if (has_old_header) call skip_old_header(unitwf, .not. lbin)
+     if (lbin) then
+        if (has_lr_keys) call read_lr_bin(unitwf, lr)
+        call read_array_bin(lr, unitwf, phi)
+     else
+        if (has_lr_keys) call read_lr_txt(unitwf, lr)
+        call read_array_txt(lr, unitwf, phi)
+     end if
+     call f_close(unitwf)
+   end subroutine read_compressed
+
+   subroutine read_grid(lbin, filename, lr, phi, has_lr_keys, has_old_header)
+     use module_precisions
+     use locregs
+     use f_utils
+     implicit none
+     logical, intent(in) :: lbin
+     character(len = *), intent(in) :: filename
+     logical, intent(in) :: has_lr_keys, has_old_header
+     type(locreg_descriptors), intent(inout) :: lr
+     real(wp), dimension(:,:,:,:,:,:), intent(out) :: phi
+
+     integer :: unitwf
+
+     unitwf = 99
+     call f_open_file(unitwf, file = filename, binary = lbin)
+     if (has_old_header) call skip_old_header(unitwf, .not. lbin)
+     if (lbin) then
+        if (has_lr_keys) call read_lr_bin(unitwf, lr)
+        call read_array_bin(lr, unitwf, phi)
+     else
+        if (has_lr_keys) call read_lr_txt(unitwf, lr)
+        call read_array_txt(lr, unitwf, phi)
+     end if
+     call f_close(unitwf)
+   end subroutine read_grid
+
    function io_descr_phi_iorbp(descr, iorbp, lr, ispinor, gdom) result(phi)
      use module_precisions
      use dictionaries
@@ -2885,7 +2937,7 @@ module io
      type(domain), intent(in), optional :: gdom
 
      type(dictionary), pointer :: onewave
-     integer :: i, nspinor, unitwf
+     integer :: i, nspinor
      real(wp), dimension(:), pointer :: subphi
      character(len = max_field_length), dimension(4) :: fwave
      type(locreg_descriptors) :: lr_
@@ -2920,7 +2972,6 @@ module io
      if (present(ispinor)) then
         if (f_err_raise(ispinor < 1 .or. ispinor > nspinor, "inconsistent ispinor", &
              err_name = "BIGDFT_RUNTIME_ERROR")) return
-        nspinor = 1
      end if
 
      if (present(ispinor)) then
@@ -2934,29 +2985,18 @@ module io
      end if
 
      lr_ = io_descr_locreg(descr, iorbp, gdom)
-     phi = f_malloc_ptr(array_dim(lr_) * nspinor, id = "phi")
-     unitwf = 99
-     do i = 1, nspinor
-        if (present(ispinor)) then
-           call f_open_file(unitwf, file = trim(descr%path)//trim(fwave(ispinor)), &
-                binary = lbin)
-        else
-           call f_open_file(unitwf, file = trim(descr%path)//trim(fwave(i)), &
-                binary = lbin)
-        end if
-        if (WITH_HEADER .in. orb) then
-           call skip_old_header(unitwf, .not. lbin)
-        end if
-        subphi => f_subptr(phi((i-1) * array_dim(lr_) + 1), size = array_dim(lr_))
-        if (.not. lbin) then
-           call read_lr_txt(unitwf, lr_)
-           call read_array_txt(lr_, unitwf, subphi)
-        else
-           call read_lr_bin(unitwf, lr_)
-           call read_array_bin(lr_, unitwf, subphi)
-        end if
-        call f_close(unitwf)
-     end do
+     if (present(ispinor)) then
+        phi = f_malloc_ptr(array_dim(lr_), id = "phi")
+        call read_compressed(lbin, trim(descr%path)//trim(fwave(ispinor)), &
+             lr_, phi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
+     else
+        phi = f_malloc_ptr(array_dim(lr_) * nspinor, id = "phi")
+        do i = 1, nspinor
+           subphi => f_subptr(phi((i-1) * array_dim(lr_) + 1), size = array_dim(lr_))
+           call read_compressed(lbin, trim(descr%path)//trim(fwave(i)), &
+                lr_, subphi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
+        end do
+     end if
      if (present(lr)) then
         lr = lr_
      else
@@ -3156,7 +3196,7 @@ module io
      type(domain), intent(in), optional :: gdom
 
      type(dictionary), pointer :: onewave
-     integer :: i, nspinor, unitwf
+     integer :: i, nspinor
      character(len = max_field_length), dimension(4) :: fwave
      type(locreg_descriptors) :: lr_
      logical :: lbin, ok
@@ -3195,26 +3235,9 @@ module io
 
      lr_ = io_descr_locreg(descr, iorbp, gdom)
 
-     unitwf = 99
-     call f_open_file(unitwf, file = trim(descr%path)//trim(fwave(ispinor)), &
-          binary = lbin)
-     if (WITH_HEADER .in. orb) then
-        call skip_old_header(unitwf, .not. lbin)
-     end if
-     if (WITHOUT_KEYS .notin. orb) then
-        if (lbin) then
-           call read_lr_bin(unitwf, lr_)
-        else
-           call read_lr_txt(unitwf, lr_)
-        end if
-     end if
      phig = f_malloc_ptr(grid_dim(lr_), id = 'phig')
-     if (lbin) then
-        call read_array_bin(lr_, unitwf, phig)
-     else
-        call read_array_txt(lr_, unitwf, phig)
-     end if
-     call f_close(unitwf)
+     call read_grid(lbin, trim(descr%path)//trim(fwave(ispinor)), &
+          lr_, phig, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
 
      if (present(lr)) then
         lr = lr_
