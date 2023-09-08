@@ -1552,7 +1552,6 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   use module_bigdft_scf_cycle
   use rhopotential, only: updatePotential
   use f_utils, only: f_zero
-  use io, only: write_energies
   implicit none
   integer, intent(in) :: iproc, nproc
   type(atoms_data), intent(in) :: at
@@ -1613,8 +1612,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use module_precisions
   use module_interfaces, only: LDiagHam, &
        & communicate_density, inputguess_gaussian_orbitals, sumrho
-  use module_bigdft_scf_cycle, only: FullHamiltonianApplication
-  use io, only: write_energies
+  use module_bigdft_scf_cycle, only: FullHamiltonianApplication, write_energies
   use module_types
   use module_xc, only: XC_NO_HARTREE
   use Poisson_Solver, except_dp => dp, except_gp => gp

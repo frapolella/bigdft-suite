@@ -16,8 +16,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_dpbox
    use module_types
    use module_interfaces, only: hpsitopsi, last_orthon, orthogonalize
-   use module_bigdft_scf_cycle, only: FullHamiltonianApplication
-   use io, only:  write_energies
+   use module_bigdft_scf_cycle, only: FullHamiltonianApplication, write_energies
    use module_xc
    use locregs
    use yaml_output

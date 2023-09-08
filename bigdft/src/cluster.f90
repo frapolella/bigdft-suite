@@ -56,7 +56,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   use public_enums
   use module_input_keys, only: SIC_data_null,print_dft_parameters,inputpsiid_set_policy,set_inputpsiid
   use orbitalbasis
-  use io, only: plot_density,io_files_exists, writemywaves, readmywaves, write_band_structure_energies
+  use io, only: plot_density,io_files_exists, writemywaves, readmywaves
+  use module_bigdft_scf_cycle, only: write_band_structure_energies
   use PSbox, only: PS_gather
   use foe_common, only: init_foe
   use test_mpi_wrappers, only: test_mpi_alltoallv
@@ -1591,7 +1592,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use f_enums
   use module_types
   use module_interfaces, only: denspot_set_history, hpsitopsi, last_orthon
-  use io, only: write_energies, energies_consistency
+  use module_bigdft_scf_cycle, only: write_energies, energies_consistency
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums

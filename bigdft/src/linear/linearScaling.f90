@@ -40,7 +40,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use communications, only: transpose_localized
   use sparsematrix_init, only: matrixindex_in_compressed
   use io, only: writemywaves, writemywaves_linear_fragments, write_linear_matrices, &
-                plot_locreg_grids, write_energies
+       plot_locreg_grids
+  use module_bigdft_scf_cycle, only: write_energies
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
