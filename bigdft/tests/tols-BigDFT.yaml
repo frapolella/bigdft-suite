@@ -87,6 +87,7 @@ Keys to ignore:
  - cdft_spin
  - cdft_type
  - BigDFT infocode
+ - Wavefunction Optimization Finished, exit signal
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)
