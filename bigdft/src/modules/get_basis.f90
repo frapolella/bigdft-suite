@@ -33,7 +33,6 @@ module get_basis
       use module_bigdft_errors
       use yaml_output
       use get_kernel, only: renormalize_kernel
-      use io, only: write_band_structure_energies
       use module_bigdft_scf_cycle
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, TRANSPOSE_GATHER
       use communications, only: transpose_localized, untranspose_localized, start_onesided_communication

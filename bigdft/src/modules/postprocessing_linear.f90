@@ -738,7 +738,7 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr, at, rxyz, phiwork_global)
+           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
 
 !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
 !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
@@ -968,7 +968,7 @@ module postprocessing_linear
 !!           orbs_ks, lzd%glr, &
 !!           at, rxyz, phiwork_global, iorb_shift=istart_ks-1)
       call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
-           orbs_ks, lzd%glr, at, rxyz, psi_global_local, iorb_shift=istart_ks-1)
+           lzd, orbs_ks, at, rxyz, psi_global_local, iorb_shift=istart_ks-1)
 
       !!lzd_global = local_zone_descriptors_null()
       !!allocate(lzd_global%llr(orbs%norb),stat=istat)
@@ -1156,7 +1156,7 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr, at, rxyz, phiwork_global)
+           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
 
     !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
     !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &

@@ -56,7 +56,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   use public_enums
   use module_input_keys, only: SIC_data_null,print_dft_parameters,inputpsiid_set_policy,set_inputpsiid
   use orbitalbasis
-  use io, only: plot_density,io_files_exists, writemywaves, readmywaves, write_band_structure_energies
+  use io
+  use module_bigdft_scf_cycle, only: write_band_structure_energies
   use PSbox, only: PS_gather
   use foe_common, only: init_foe
   use test_mpi_wrappers, only: test_mpi_alltoallv
@@ -136,6 +137,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   !Variable for TDHF
   real(gp) :: exc_fac !Factor in front of the term to subtract when doing TDHF or TDDFT with hybrid functionals
   type(local_operator) :: lt
+  type(io_descriptor) :: allwaves
 
   ! testing
   real(kind=8),dimension(:,:),pointer :: locregcenters
@@ -949,7 +951,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
      else if (inputpsi .hasattr. 'CUBIC') then
         call writemywaves(iproc,trim(in%dir_output) // trim(in%outputpsiid), toi(in%output_wf), &
-             KSwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
+             KSwfn%Lzd,KSwfn%orbs,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
      end if
   end if
 
@@ -964,20 +966,20 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   if (in%output_denspot == 'DENSPOT' .and. DoLastRunThings) then
      if (all(in%plot_pot_axes>=0)) then
         if (iproc == 0) call yaml_map('Writing external potential in file', 'external_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'external_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'external_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,denspot%V_ext,ixyz0=in%plot_pot_axes)
         if (iproc == 0) call yaml_map('Writing local potential in file','local_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'local_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'local_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,in%nspin,denspot%rhov,ixyz0=in%plot_pot_axes)
      else if (any(in%plot_pot_axes>=0)) then
         call f_err_throw('The coordinates of the point through which '//&
              'the potential shall be plotted must all be non-zero')
      else
         if (iproc == 0) call yaml_map('Writing external potential in file', 'external_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'external_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'external_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,denspot%V_ext)
         if (iproc == 0) call yaml_map('Writing local potential in file','local_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'local_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'local_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,in%nspin,denspot%rhov)
      end if
   end if
@@ -1139,17 +1141,18 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
         ! Write virtual wavefunctions in ETSF format
         if (in%output_wf /= ENUM_EMPTY  .and. abs(in%norbv) > 0) then
            call  writemywaves(iproc,trim(in%dir_output) // "virtuals", toi(in%output_wf), &
-                VTwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,VTwfn%psi)
+                KSwfn%Lzd,VTwfn%orbs,atoms,rxyz,VTwfn%psi)
         end if
 
         if (trim(in%dir_perturbation)/='none/') then !input variable for the Completeness relation expression
-           if (io_files_exists(in%dir_perturbation,'wavefunction',&
-                Kswfn%orbs)) then
+           allwaves = io_read_description(trim(in%dir_perturbation)// "wavefunction", &
+                atoms%astruct%nat, KSwfn%orbs, KSwfn%Lzd%glr%mesh_coarse%dom, bigdft_mpi)
+           if (io_descr_files_exist(allwaves, bigdft_mpi)) then
               rxyz_tmp=f_malloc([3,atoms%astruct%nat],id='rxyz_old')
               psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='psi_perturbed')
               hpsi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               h2psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
-              call readmywaves(iproc,trim(in%dir_perturbation)// "wavefunction",input_wf_format,KSwfn%orbs,&
+              call readmywaves(trim(in%dir_perturbation)// "wavefunction",KSwfn%orbs,&
                    KSwfn%Lzd%Glr,atoms,rxyz_tmp,rxyz,psi_perturbed)
 
               !apply the hamiltonian to the perturbed wavefunctions
@@ -1189,6 +1192,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
                    call yaml_warning('Files for perturbation expansion "'&
                    +in%dir_perturbation+'" do not exist')
            end if
+           call io_deallocate_descriptor(allwaves)
         end if
 
         !start the Casida's treatment
@@ -1591,7 +1595,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use f_enums
   use module_types
   use module_interfaces, only: denspot_set_history, hpsitopsi, last_orthon
-  use io, only: write_energies, energies_consistency
+  use module_bigdft_scf_cycle, only: write_energies, energies_consistency
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
@@ -2187,7 +2191,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      if (iproc == 0) call yaml_map('Writing electronic density in file','electronic_density'//gridformat)
 
      if (all(plot_pot_axes>=0)) then
-        call plot_density(iproc,nproc,trim(dir_output)//'electronic_density' // gridformat,&
+        call plot_density(iproc,trim(dir_output)//'electronic_density' // gridformat,&
              atoms,rxyz,denspot%pkernel,denspot%dpbox%nrhodim,denspot%rho_work, &
              ixyz0=plot_pot_axes)
      else if (any(plot_pot_axes>=0)) then
@@ -2195,7 +2199,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
              'the density shall be plotted must all be non-zero',&
              err_name='BIGDFT_RUNTIME_ERROR')
      else
-         call plot_density(iproc,nproc,trim(dir_output)//'electronic_density' // gridformat,&
+         call plot_density(iproc,trim(dir_output)//'electronic_density' // gridformat,&
               atoms,rxyz,denspot%pkernel,denspot%dpbox%nrhodim,denspot%rho_work)
       end if
 
@@ -2209,13 +2213,13 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
         !create a temporary array in which to copy the core density
         rhocore_ptr => f_subptr(denspot%rho_C(1,1,i3xcsh_old+1,1),size=denspot%dpbox%ndimpot)
         if (iproc == 0) call yaml_map('Writing core density in file','core_density'//gridformat)
-        call plot_density(iproc,nproc,trim(dir_output)//'core_density' // gridformat,&
+        call plot_density(iproc,trim(dir_output)//'core_density' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,rhocore_ptr)
      end if
 
      if (associated(denspot%rhohat)) then
         if (iproc == 0) call yaml_map('Writing compensation density in file', 'hat_density'//gridformat)
-        call plot_density(iproc,nproc,trim(dir_output)//'hat_density' // gridformat,&
+        call plot_density(iproc,trim(dir_output)//'hat_density' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,denspot%rhohat)
      end if
   end if
@@ -2223,7 +2227,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   if (output_denspot == 'DENSPOT') then
      if (iproc == 0) call yaml_map('Writing Hartree potential in file','hartree_potential'//gridformat)
      if (all(plot_pot_axes>=0)) then
-        call plot_density(iproc,nproc,trim(dir_output)//'hartree_potential' // gridformat, &
+        call plot_density(iproc,trim(dir_output)//'hartree_potential' // gridformat, &
              atoms,rxyz,denspot%pkernel,1,denspot%pot_work, &
              ixyz0=plot_pot_axes)
      else if (any(plot_pot_axes>=0)) then
@@ -2231,7 +2235,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
              'the potential shall be plotted must all be non-zero',&
              err_name='BIGDFT_RUNTIME_ERROR')
      else
-        call plot_density(iproc,nproc,trim(dir_output)//'hartree_potential' // gridformat, &
+        call plot_density(iproc,trim(dir_output)//'hartree_potential' // gridformat, &
              atoms,rxyz,denspot%pkernel,1,denspot%pot_work)
      end if
   end if

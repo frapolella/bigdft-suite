@@ -35,6 +35,8 @@ module yaml_parse
   character(len=*), parameter :: OPTHELP    = 'help'
   character(len=*), parameter :: OPTCONFL    = 'conflicts'
 
+  integer, parameter :: anchor_length = 32
+
   type, public :: yaml_cl_parse
      !> command line parser to determine options
      !>default value of the key for the first command line options
@@ -611,16 +613,17 @@ contains
 
 
   !> Create a dict from a file (fname is the buffer containing all the file)
-  subroutine yaml_parse_from_file(dict, fname)
+  subroutine yaml_parse_from_file(dict, fname, tags)
     use dictionaries
     implicit none
     type(dictionary), pointer :: dict
     character(len = *), intent(in) :: fname
+    type(dictionary), pointer, optional :: tags
 
     integer(kind = 8) :: parser
 
     call yaml_parser_c_init(parser, fname, len(fname))
-    dict => yaml_parse_(parser)
+    dict => yaml_parse_(parser, tags)
   end subroutine yaml_parse_from_file
 
 
@@ -649,43 +652,47 @@ contains
   end subroutine yaml_parse_database
 
 
-  subroutine yaml_parse_from_char_array(dict, carr)
+  subroutine yaml_parse_from_char_array(dict, carr, tags)
     use dictionaries
     implicit none
     type(dictionary), pointer :: dict
     character, dimension(:), intent(in) :: carr
+    type(dictionary), pointer, optional :: tags
 
     integer(kind = 8) :: parser
 
     call yaml_parser_c_init_from_buf(parser, carr(1), size(carr))
-    dict => yaml_parse_(parser)
+    dict => yaml_parse_(parser, tags)
   end subroutine yaml_parse_from_char_array
 
 
-  subroutine yaml_parse_from_string(dict, str)
+  subroutine yaml_parse_from_string(dict, str, tags)
     use dictionaries
     implicit none
     type(dictionary), pointer :: dict
     character(len = *), intent(in) :: str
+    type(dictionary), pointer, optional :: tags
 
     integer(kind = 8) :: parser
 
     if (len_trim(str) > 0) then
        call yaml_parser_c_init_from_buf(parser, str, len_trim(str))
-       dict => yaml_parse_(parser)
+       dict => yaml_parse_(parser, tags)
     else
        nullify(dict)
     end if
   end subroutine yaml_parse_from_string
 
-  function yaml_parse_(parser) result(output)
+  function yaml_parse_(parser, tags) result(output)
     use dictionaries
     implicit none
     integer(kind = 8), intent(in) :: parser
+    type(dictionary), pointer, optional :: tags
 
-    type(dictionary), pointer :: dict, doc, output
+    type(dictionary), pointer :: dict, doc, output, anchors, it
     integer :: event, errid
     character(max_field_length) :: val
+    character(anchor_length) :: anchor
 
     ! Get event values from C.
     call yaml_parser_c_get_stream_start(STREAM_START)
@@ -716,11 +723,12 @@ contains
 
     call f_err_open_try()
     call dict_init(dict)
+    call dict_init(anchors)
     event = 0
     nullify(doc)
     val=repeat(' ',len(val))
     do while (event /= STREAM_END)
-       call yaml_parser_c_next(parser, event, val, max_field_length)
+       call yaml_parser_c_next(parser, event, val, max_field_length, anchor, anchor_length)
        !print *,'event',event_toa(event),event,trim(val),'end'
        if (event == ERROR) then
           !search
@@ -729,20 +737,29 @@ contains
        end if
 
        if (event == DOCUMENT_END) then
-          if (.not.associated(doc)) call dict_init(doc) ! empty document case
+          if (.not.associated(doc)) call dict_init(doc)   ! empty document case
           call add(dict, doc)
           nullify(doc)
        else if (event == MAPPING_START) then
-          doc => build_map(parser)                      ! dictionary document case
+          doc => build_map(parser, anchors, trim(anchor)) ! dictionary document case
        else if (event == SEQUENCE_START) then
-          doc => build_seq(parser)                      ! list document case
+          doc => build_seq(parser, anchors, trim(anchor)) ! list document case
        else if (event == SCALAR) then
-          call dict_init(doc)                           ! scalar document case
+          call dict_init(doc)                             ! scalar document case
           call set(doc, val)
        end if
 
        if (f_err_check(YAML_PARSE_ERROR)) exit
     end do
+    if (present(tags)) then
+       it => dict_iter(tags)
+       do while (associated(it))
+          if (dict_key(it) .in. anchors) &
+               call dict_copy(it, anchors // dict_key(it))
+          it => dict_next(it)
+       end do
+    end if
+    call dict_free(anchors)
     errid = f_get_last_error(val)
     if (f_err_check(YAML_PARSE_ERROR)) then
        if (associated(doc)) call add(dict, doc)
@@ -756,52 +773,21 @@ contains
     !if (errid == YAML_PARSE_ERROR) call f_err_throw(err_id = errid, err_msg = trim(val))
     if (errid == YAML_PARSE_ERROR) call yaml_parse_error_throw(val)
 
-  contains
-
-    !> Determine which is the event that has been recognized, to be used mostly for debugging purposes
-    function event_toa(event) result(toa)
-      implicit none
-      integer, intent(in) :: event
-      character(len=32) :: toa
-      if(event==STREAM_START) then
-         toa(1:len(toa))='STREAM_START'
-      else if(event==STREAM_END) then
-         toa(1:len(toa))='STREAM_END'
-      else if(event==DOCUMENT_START) then
-         toa(1:len(toa))='DOCUMENT_START'
-      else if(event==DOCUMENT_END) then
-         toa(1:len(toa))='DOCUMENT_END'
-      else if(event==SEQUENCE_START) then
-         toa(1:len(toa))='SEQUENCE_START'
-      else if(event==SEQUENCE_END) then
-         toa(1:len(toa))='SEQUENCE_END'
-      else if(event==MAPPING_START) then
-         toa(1:len(toa))='MAPPING_START'
-      else if(event==MAPPING_END) then
-         toa(1:len(toa))='MAPPING_END'
-      else if(event==ALIAS) then
-         toa(1:len(toa))='ALIAS'
-      else if(event==SCALAR) then
-         toa(1:len(toa))='SCALAR'
-      else if(event==ERROR) then
-         toa(1:len(toa))='ERROR'
-      else
-         toa(1:len(toa))='UNKNOWN'
-      end if
-    end function event_toa
-
   end function yaml_parse_
 
 
-  recursive function build_map(parser) result(map)
+  recursive function build_map(parser, anchors, anchor) result(map)
     use dictionaries
     !use yaml_output
     implicit none
     integer(kind = 8), intent(in) :: parser
+    type(dictionary), pointer :: anchors
+    character(len = *), intent(in) :: anchor
 
     type(dictionary), pointer :: m, sub, map
     integer :: event
     character(max_field_length) :: val, key
+    character(anchor_length) :: anch
 
     call dict_init(m)
     map => m
@@ -809,7 +795,7 @@ contains
     event = 0
     key(1:max_field_length) = " "
     do while (event /= STREAM_END)
-       call yaml_parser_c_next(parser, event, val, max_field_length)
+       call yaml_parser_c_next(parser, event, val, max_field_length, anch, anchor_length)
        !write(*,*) "map", event
 
        if (event == ERROR) then
@@ -821,17 +807,19 @@ contains
        if (event == MAPPING_END) then
           exit
        else if (event == MAPPING_START) then
-          sub => build_map(parser)
+          sub => build_map(parser, anchors, trim(anch))
           if (len_trim(key) == 0) stop "no key"
           call set(m // key, sub)
           key(1:max_field_length) = " "
        else if (event == SEQUENCE_START) then
-          sub => build_seq(parser)
+          sub => build_seq(parser, anchors, trim(anch))
           if (len_trim(key) == 0) stop "no key"
           call set(m // key, sub)
           key(1:max_field_length) = " "
        else if (event == SCALAR) then
           if (len_trim(key) > 0) then
+             if (len_trim(anch) > 0) call set(anchors // anch, val)
+
              ! This is a simple key / val entry.
              call set(m // key, val)
              key(1:max_field_length) = " "
@@ -841,28 +829,33 @@ contains
              !write(*,*) "set ", key
           end if
        else if (event == ALIAS) then
-          call f_err_throw(err_id = YAML_PARSE_UNSUPPORTED, &
-               & err_msg = "unsupported alias to " // trim(val))
-          ! Fallback to stringified alias.
-          if (len_trim(key) == 0) stop "no key"
-          call set(m // key, "*" // trim(val))
+          if (f_err_raise(val .notin. anchors, &
+               err_msg = "unseen anchor " // trim(val), err_id = YAML_PARSE_ERROR)) return
+          call dict_copy(m // key, anchors // val)
           key(1:max_field_length) = " "
        end if
 
        if (f_err_check(YAML_PARSE_ERROR)) return
 
     end do
+
+    if (len(anchor) > 0) then
+       call dict_copy(anchors // anchor, map)
+    end if
   end function build_map
 
 
-  recursive function build_seq(parser) result(seq)
+  recursive function build_seq(parser, anchors, anchor) result(seq)
     use dictionaries
     implicit none
     integer(kind = 8), intent(in) :: parser
+    type(dictionary), pointer :: anchors
+    character(len = *), intent(in) :: anchor
 
-    type(dictionary), pointer :: s, sub, seq
+    type(dictionary), pointer :: s, sub, seq, dup
     integer :: event
     character(max_field_length) :: val
+    character(anchor_length) :: anch
 
     call dict_init(s)
     seq => s
@@ -870,7 +863,7 @@ contains
 
     event = 0
     do while (event /= STREAM_END)
-       call yaml_parser_c_next(parser, event, val, max_field_length)
+       call yaml_parser_c_next(parser, event, val, max_field_length, anch, anchor_length)
        !write(*,*) "seq", event
 
        if (event == ERROR) then
@@ -882,24 +875,29 @@ contains
        if (event == SEQUENCE_END) then
           exit
        else if (event == MAPPING_START) then
-          sub => build_map(parser)
+          sub => build_map(parser, anchors, trim(anch))
           call add(seq, sub, s)
        else if (event == SEQUENCE_START) then
-          sub => build_seq(parser)
+          sub => build_seq(parser, anchors, trim(anch))
           call add(seq, sub, s)
        else if (event == SCALAR) then
+          if (len_trim(anch) > 0) call set(anchors // anch, val)
           call add(seq, val, s)
        else if (event == ALIAS) then
-          call f_err_throw(err_id = YAML_PARSE_UNSUPPORTED, &
-               & err_msg = "unsupported alias to " // trim(val))
-          ! Fallback to stringified alias.
-          call add(seq, "*" // trim(val), s)
+          if (f_err_raise(val .notin. anchors, &
+               err_msg = "unseen anchor " // trim(val), err_id = YAML_PARSE_ERROR)) return
+          call dict_init(dup)
+          call dict_copy(dup, anchors // val)
+          call add(seq, dup, s)
        end if
 
        if (f_err_check(YAML_PARSE_ERROR)) return
 
     end do
 
+    if (len(anchor) > 0) then
+       call dict_copy(anchors // anchor, seq)
+    end if
   end function build_seq
 
   function yaml_load(string,key) result(dict)

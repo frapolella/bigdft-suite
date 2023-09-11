@@ -234,6 +234,11 @@ void FC_FUNC(getfilecontent, GETFILECONTENT)(void **pt, long *pt_len, const char
   fname_ = strndup(fname, (size_t)*ln);
   f = fopen(fname_, "rb");
   free(fname_);
+  if (!f)
+    {
+      *pt_len = 0;
+      return;
+    }
 
   fseek(f, 0L, SEEK_END);
   s = ftell(f);

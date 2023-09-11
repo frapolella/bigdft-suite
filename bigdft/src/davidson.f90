@@ -16,8 +16,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_dpbox
    use module_types
    use module_interfaces, only: hpsitopsi, last_orthon, orthogonalize
-   use module_bigdft_scf_cycle, only: FullHamiltonianApplication
-   use io, only:  write_energies
+   use module_bigdft_scf_cycle, only: FullHamiltonianApplication, write_energies
    use module_xc
    use locregs
    use yaml_output
@@ -1471,6 +1470,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use wrapper_linalg
    use f_utils
    use io
+   use public_enums
    implicit none
    character(len=*), intent(in) :: filerad
    integer, intent(in) :: iproc,nproc,nspin,npsidim
@@ -1487,7 +1487,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    integer :: iseg,i0,i1,i2,i3,jj,ispinor,i,ind_c,ind_f,jcoeff,unitwf,iorb_out
    real(wp) :: rfreq,gnrm_fake, psi_fake,evalmax,eval_zero,totnorm,scpr
    logical, dimension(:), allocatable :: mask
-   real(wp), dimension(:,:,:), allocatable :: gaucoeffs,psifscf
+   real(wp), dimension(:,:,:), allocatable :: gaucoeffs
    real(gp), dimension(:), allocatable :: work,ev
    real(gp), dimension(:,:), allocatable :: ovrlp,rxyz_old
    type(gaussian_basis) :: G
@@ -1501,50 +1501,11 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    !type(cell) :: mesh
 
    rxyz_old=f_malloc([3,at%astruct%nat],id='rxyz_old')
+   mask = f_malloc(orbs%norbp,id='mask')
 
-   !mesh=cell_new(at%astruct%geocode,&
-   !     [Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3],Lzd%hgrids)
-
-   psifscf=f_malloc(lzd%Glr%mesh_fine%ndims,id='psifscf')
-
-   call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psivirt)
-   mask=f_malloc(ob%orbs%norbp,id='mask')
-   chosen=.false.
-   binary=.false.
-   it=orbital_basis_iterator(ob,progress_bar=bigdft_mpi%iproc==0,&
-        id='Orbital restart')
-   read_loop: do while(ket_next(it))
-      mask(it%iorbp)=.false.
-      !first check if the file of the virtual wavefunction is present
-      check_file: do ispinor=1,orbs%nspinor
-         call filename_of_iorb(binary,trim(filerad),it%ob%orbs,it%iorbp,ispinor,filename,iorb_out)
-         call f_file_exists(file=filename,exists=ok)
-         if (.not. chosen .and. .not. ok) then
-            binary=.not. binary
-            call filename_of_iorb(binary,trim(filerad),it%ob%orbs,it%iorbp,ispinor,filename,iorb_out)
-            call f_file_exists(file=filename,exists=ok)
-         end if
-         if (.not. ok) then
-            mask(it%iorbp)=.true.
-            cycle read_loop
-         else if (.not. chosen) then
-            chosen=.true.
-         end if
-      end do check_file
-      !if so read it
-      do ispinor=1,orbs%nspinor
-         psi_ptr=>ob_subket_ptr(it,ispinor)
-         unitwf=f_get_free_unit(99)
-         call open_filename_of_iorb(unitwf,binary,trim(filerad), &
-              it%ob%orbs,it%iorbp,ispinor,iorb_out)
-         call readonewave(unitwf,.not. binary,iorb_out,-1,&!bigdft_mpi%iproc,&
-              it%lr,at,rxyz_old,rxyz,psi_ptr,ob%orbs%eval(it%iorb),psifscf)
-         call f_close(unitwf)
-      end do
-   end do read_loop
-
-   call f_free(rxyz_old)
-   call f_free(psifscf)
+   call readmywaves(filerad, orbs, lzd%glr, &
+        at, rxyz_old, rxyz, psivirt, mask = mask)
+   mask = .not. mask
 
    !initialise some coefficients in the gaussian basis
    !nullify the G%rxyz pointer
@@ -1686,6 +1647,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
 
    !call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psivirt)
 
+   call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psivirt)
    call gaussians_to_wavelets_mask(ob,lzd%hgrids,G,gaucoeffs,mask)
 
    !deallocate gaussian array

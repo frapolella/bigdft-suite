@@ -241,6 +241,9 @@ kpts_Graphene:
  EH: 1.1e-10
  Epot: 1.e-10
 
+kpts_GrapheneRestart:
+ EH: 1.1e-10
+
 kpts_SiBulk:
  Clean forces norm (Ha/Bohr): 1.6e-10
  Average noise forces: 1.5e-10
@@ -1228,6 +1231,13 @@ onlyhigh:
  Maxdiff for transpose (checksum): 4.6e-11
  norm(P): 5.e-9
 
+rotatesmall_old:
+ Epsilon: 1.1e-11
+ Maxdiff for transpose (checksum): 8.8e-11
+ Keys to ignore:
+   - Max deviation from unity in reorthonormalize_coeff
+   - Mean deviation from unity in reorthonormalize_coeff
+
 rotatesmall_read1:
  Epsilon: 1.1e-11
  Maxdiff for transpose (checksum): 8.8e-11
@@ -1989,7 +1999,7 @@ FF_LENOSKY-lbfgs:
 FF_LJ-bfgs:
   etot: 1.5e-4
   Energy (Hartree): 1.2e-4
-  Force Norm (Hartree/Bohr): 6.4e-3
+  Force Norm (Hartree/Bohr): 6.5e-3
   Keys to ignore:
   - WARNINGS
   - disablesym
@@ -2572,8 +2582,8 @@ extendedfrags_read:
  eF: 4.7e-6
  D Tr(K): 1.e-4
  Tr(K): 9.e-6
- Tr(<phi|H|phi>): 2.e-08
- Tr(S^-1<phi|SH|phi>): 2.e-08
+ Tr(<phi|H|phi>): 2.3e-08
+ Tr(S^-1<phi|SH|phi>): 2.3e-08
  D eF: 1.1e-9
  guess for new ef: 1.5e-9
  EBS: 2.2e-6

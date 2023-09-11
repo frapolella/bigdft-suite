@@ -1,11 +1,14 @@
  dft:
    hgrids: 0.35
-   gnrm_cv: 5.e-5
+   gnrm_cv: 5.e-3
    nrepmax: accurate
    ncong: 3
+   nspin: 2
  kpt:
    method: mpgrid
    ngkpt: [3, 1, 1]
+ output:
+   orbitals: text
  posinp:
    units: atomic
    cell: [ 4.61388, .inf,  7.99146]

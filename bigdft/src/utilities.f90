@@ -131,6 +131,8 @@ program utilities
    real(kind=8),dimension(3) :: fragment_center
    logical :: perx, pery, perz
    type(domain) :: dom
+   type(io_descriptor) :: waves
+   real(wp), dimension(:), pointer :: onephi
    ! Presumably well suited colorschemes from colorbrewer2.org
    character(len=20),dimension(ncolors),parameter :: colors=(/'#a6cee3', &
                                                               '#1f78b4', &
@@ -510,53 +512,41 @@ program utilities
            call nullify_locreg_descriptors(lzd%llr(iorb))
        end do
 
-       ! Read the global grid
-       !KSgrid_file = 'KSgrid.dat'
-       if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(KSgrid_file),hfill='~')
-       call f_open_file(iunit, file=trim(KSgrid_file), binary=.false.)
-       call io_read_descr(iunit, .true., lstat, error, lr = lzd%glr)
-       call f_close(iunit)
-       lzd%hgrids = lzd%glr%mesh_coarse%hgrids
-
        !filename='minBasis'
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(basis_file)//'*',hfill='~')
+       
+       waves = io_read_description(trim(basis_file), mpi_env = bigdft_mpi)
+       call copy_locreg_descriptors(lzd%glr, waves%glr)
+       lzd%hgrids = lzd%glr%mesh_coarse%hgrids
 
        npsidim_orbs = 0
        phi = f_malloc(npsidim_orbs,id='phi')
        !do iat = 1,smmd%nat
-          do iorb=1,orbs%norbp
+          do iorb=orbs%isorb+1,orbs%isorb+orbs%norbp
              !if(iat == smmd%on_which_atom(iorb+orbs%isorb)) then
-                !shift = 1
-                !do jorb = 1, iorb-1
-                !   jlr = smmd%on_which_atom(jorb+isorb)
-                !   shift = shift + array_dim(Lzd%Llr(jlr))
-                !end do
-                ilr = in_which_locreg(iorb+orbs%isorb)
-                do ispinor=1,nspinor
-                   call open_filename_of_iorb(iunit, .false., trim(basis_file), &
-                        orbs, iorb, ispinor, iiorb_out)
+             !shift = 1
+             !do jorb = 1, iorb-1
+             !   jlr = smmd%on_which_atom(jorb+isorb)
+             !   shift = shift + array_dim(Lzd%Llr(jlr))
+             !end do
+             ilr = in_which_locreg(iorb)
+             onephi => io_descr_phi(waves, iorb, lzd%llr(ilr))
 
-                   call io_read_descr(iunit, .true., lstat, error, &
-                        lr = lzd%llr(ilr))
-
-                   phi_tmp = f_malloc(npsidim_orbs,id='phi_tmp')
-                   call f_memcpy(src=phi, dest=phi_tmp)
-                   call f_free(phi)
-                   nsize = array_dim(lzd%llr(ilr))
-                   phi = f_malloc(npsidim_orbs+nsize,id='phi')
-                   call f_memcpy(src=phi_tmp, dest=phi)
-                   call f_free(phi_tmp)
-
-                   call read_array_txt(lzd%llr(ilr), iunit, &
-                        phi(npsidim_orbs+1:npsidim_orbs+nsize))
-
-                   npsidim_orbs = npsidim_orbs + nsize
-
-                   call f_close(iunit)
-                end do
+             phi_tmp = f_malloc(phi, id='phi_tmp')
+             call f_free(phi)
+             
+             nsize = array_dim(lzd%llr(ilr)) * nspinor
+             phi = f_malloc(npsidim_orbs+nsize,id='phi')
+             call f_memcpy(src=phi_tmp, dest=phi)
+             call f_free(phi_tmp)
+             call f_memcpy(src=onephi(1), dest = phi(npsidim_orbs + 1), n = nsize)
+             call f_free_ptr(onephi)
+             npsidim_orbs = npsidim_orbs + nsize
              !end if
           enddo
        !end do
+
+       call io_deallocate_descriptor(waves)
 
 
 

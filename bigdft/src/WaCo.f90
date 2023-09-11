@@ -958,7 +958,7 @@ program WaCo
                  call yaml_map('iokpt', (/ orbsw%iokpt(iiwann),orbsw%iokpt(iwann) /))
                  call yaml_mapping_close()
                  !write(*,*) 'iokpt',iiwann,orbsw%iokpt(iiwann),iwann,orbsw%iokpt(iwann)
-                 call open_filename_of_iorb(ifile,.not.outformat,'minBasis',orbsw,iiwann,1,iwann_out)
+                 call open_filename_of_iorbp(ifile,.not.outformat,'minBasis',orbsw,iiwann,1,iwann_out)
                  ldim = array_dim(Lzd%Llr(iiwann))
                  gdim = array_dim(Lzd%Glr)
                  lwann = f_malloc(ldim,id='lwann')
@@ -970,7 +970,7 @@ program WaCo
                   call f_free(lwann)
               else if(hamilana) then
                 ! open(ifile, file=trim(seedname)//'_'//num//'.bin', status='unknown',form='formatted')
-                 call open_filename_of_iorb(ifile,.not.outformat,trim(seedname),orbsw,iwann,1,iwann_out)
+                 call open_filename_of_iorbp(ifile,.not.outformat,trim(seedname),orbsw,iwann,1,iwann_out)
                  call writeonewave(ifile,outformat,iiwann,Glr,&
                    atoms%astruct%nat,atoms%astruct%rxyz, & 
                    wann, ham(1,iwann,iwann))
@@ -3516,10 +3516,10 @@ END SUBROUTINE read_spread_file
 !        ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
 !        do ispinor=1,orbs%nspinor
 !           if(present(orblist)) then
-!              call open_filename_of_iorb(99,(iformat == WF_FORMAT_BINARY),filename, &
+!              call open_filename_of_iorbp(99,(iformat == WF_FORMAT_BINARY),filename, &
 !                   & orbs,iorb,ispinor,iorb_out, orblist(iorb+orbs%isorb))
 !           else
-!              call open_filename_of_iorb(99,(iformat == WF_FORMAT_BINARY),filename, &
+!              call open_filename_of_iorbp(99,(iformat == WF_FORMAT_BINARY),filename, &
 !                   & orbs,iorb,ispinor,iorb_out)
 !           end if           
 !           call readonewave_linear(99, (iformat == WF_FORMAT_PLAIN),iorb_out,iproc,&
@@ -3607,10 +3607,10 @@ END SUBROUTINE read_spread_file
 !     do iorb=1,orbs%norbp!*orbs%nspinor
 !        do ispinor=1,orbs%nspinor
 !           if(present(orblist)) then
-!              call open_filename_of_iorb(99,(iformat == WF_FORMAT_BINARY),filename, &
+!              call open_filename_of_iorbp(99,(iformat == WF_FORMAT_BINARY),filename, &
 !                   & orbs,iorb,ispinor,iorb_out, orblist(iorb+orbs%isorb))
 !           else
-!              call open_filename_of_iorb(99,(iformat == WF_FORMAT_BINARY),filename, &
+!              call open_filename_of_iorbp(99,(iformat == WF_FORMAT_BINARY),filename, &
 !                   & orbs,iorb,ispinor,iorb_out)
 !           end if          
 !           call io_read_descr_linear(99,(iformat == WF_FORMAT_PLAIN), iorb_old, eval, n1_old, n2_old, n3_old, &
