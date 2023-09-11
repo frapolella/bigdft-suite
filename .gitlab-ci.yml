@@ -92,7 +92,7 @@ Basic:
     - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" >> ~/.ssh/config'
     - chmod 644 ~/.ssh/config
     - echo $CI_RUNNER_ID
-    - case $CI_RUNNER_ID in 18341170 | 18340166 | 24184344) echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config;; *) echo "Normal Runner";; esac    
+    - case $CI_RUNNER_ID in 18341170 | 18340166 | 24184344 | 18342447) echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config;; *) echo "Normal Runner";; esac    
     - git config --global user.email "bigdft.project@gmail.com"
     - git config --global user.name "BigDFT Gitlab Runner"
     - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
@@ -115,7 +115,7 @@ Basic:
   # Delete remote arget if non empty
   - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
   # Fetch the subrepo into the lib directory (prepare for pushing)
-  - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
+  - git subrepo fetch -d -v ${LIB_DIRECTORY} --branch=${REMOTE_BRANCH} || true
   # then use subrepo for pushing in the target
   - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
 

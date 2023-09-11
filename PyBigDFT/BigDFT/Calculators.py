@@ -567,6 +567,7 @@ class SystemCalculator(Runner):
         dry_run = self.run_options['dry_run']
         run_names = self.run_options.get('run_names', '')
         outdir = self.run_options.get('outdir', '')
+        dry_mpi = self.run_options.get('dry_mpi')
         taskgroup_size = self.run_options.get('taskgroup_size', '')
         # Check if it is a dry run
         if dry_run:
@@ -577,6 +578,8 @@ class SystemCalculator(Runner):
                 ' -a memory-estimation -l'
             if name != '':
                 command += ' --name=' + name
+            if dry_mpi is not None:
+                command += ' -n '+str(dry_mpi)
         else:
             # Adjust the command line with options
             command = self.command
@@ -640,6 +643,8 @@ class SystemCalculator(Runner):
           posinp (str, dict): path of the posinp file. Might be relative or
           absolute. Copied into `run_dir` if not existing. If it is a
           dictionary, it is a representation of the atomic position.
+          For extensions which are supported externally of the bigdft executable,
+          the system is read by the Io module and converted into a posinp class.
 
         Returns:
           str,dict: the value of the key ``posinp`` of the input file, if
@@ -647,6 +652,7 @@ class SystemCalculator(Runner):
         """
         import os
         from futile.Utils import ensure_copy, make_dict
+        from BigDFT.IO import read_pdb, read_mol2
         if isinstance(posinp, dict):
             return make_dict(posinp)
         # Check if the file does exist
@@ -654,6 +660,14 @@ class SystemCalculator(Runner):
             raise ValueError(
                 "posinp: The atomic position file '%s' does not exist"
                 % posinp)
+        if posinp.endswith('.pdb'):
+            with open(posinp) as ifile:
+                sys = read_pdb(ifile)
+            return make_dict(sys.get_posinp())
+        elif posinp.endswith('.mol2'):
+            with open(posinp) as ifile:
+                sys = read_mol2(ifile)
+            return make_dict(sys.get_posinp())
         posinpdict = posinp
         posinpfile = os.path.basename(posinp)
         # Copy the posinp if not identical
