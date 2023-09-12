@@ -643,8 +643,9 @@ class SystemCalculator(Runner):
           posinp (str, dict): path of the posinp file. Might be relative or
           absolute. Copied into `run_dir` if not existing. If it is a
           dictionary, it is a representation of the atomic position.
-          For extensions which are supported externally of the bigdft executable,
-          the system is read by the Io module and converted into a posinp class.
+          For extensions which are supported externally of the bigdft
+          executable, the system is read by the Io module and converted 
+          into a posinp class.
 
         Returns:
           str,dict: the value of the key ``posinp`` of the input file, if
