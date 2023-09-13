@@ -2187,10 +2187,11 @@ end if
                   if (pnrm_out<input%lin%highaccuracy_conv_crit) then
                      exit_outer_loop=.true.
                      infocode = 0
+                  else if (cur_it_highaccuracy==nit_highaccuracy) then
+                      exit_outer_loop=.true.
                   end if
               ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
               else if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
-                  write(*, *) abs(energyDiff), input%lin%highaccuracy_conv_crit
                   exit_outer_loop=.true.
                   infocode = 0
               else if (cur_it_highaccuracy==nit_highaccuracy) then
