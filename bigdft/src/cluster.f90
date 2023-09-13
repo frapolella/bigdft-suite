@@ -894,9 +894,11 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   !last run things has to be done:
   !if it is the last run and the infocode is zero or one
   !if infocode is not zero but the last run has been done for nrepmax times
-
-  DoLastRunThings= (in%last_run == 1 .and. &
-      & (infocode == 0 .or. infocode == 1)) .or. DoLastRunThings
+  if ((in%last_run == 1 .and. infocode == 1) .or. DoLastRunThings) then
+    call yaml_warning("DoLastRunThings triggered without convergence")
+    DoLastRunThings = .true.
+  end if
+  DoLastRunThings= (in%last_run == 1 .and. infocode == 0) .or. DoLastRunThings
 
   !analyse the possibility to calculate Davidson treatment
   !(nvirt > 0 .and. in%inputPsiId == 0)
