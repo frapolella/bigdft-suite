@@ -88,6 +88,7 @@ Keys to ignore:
  - cdft_type
  - BigDFT infocode
  - Wavefunction Optimization Finished, exit signal
+ - DoLastRunThings triggered without convergence
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)
