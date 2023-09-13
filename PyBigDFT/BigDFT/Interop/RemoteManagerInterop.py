@@ -3,9 +3,22 @@ This module contains the definition of parser for computers which
 guarantee full interoperability with remotemanager API and
 commodity functions which are used on the context of PyBigDFT.
 """
-
+import yaml 
 
 def computerparser(resources):
+    """Function to define a generic computer as a resource_parser.
+
+    This function uses the resources dictionary by identifying three
+    main blocks for the parser script: the prologue, the module
+    and the epilogue. The prologue is defines by the pragma for the submitter
+    and the options (flag and value) in the usual remotemanager way.
+    The other two sections are based on the ``load`` and the
+    ``export`` operations, which load modules and export environment
+    variables. Both these section have a ``pre_`` and a ``post_``
+    field, which define the list of the commands which require
+    to be performed before and after the sections.
+
+    """
     heuristics_opt = ['cores_per_node', 'mpi', 'nodes']
 
 
@@ -15,24 +28,48 @@ def computerparser(resources):
         else:
             return ' '.join([pragma, flag, value])
 
-    def submission_nodes(kwargs):
-        # create the information required for the compute nodes
-        ncores = kwargs['cores_per_node'].value
-        allval = [k in kwargs for k in ['omp', 'mpi', 'nodes']]
-        if not all(allval):
-            return []
-        nomp = kwargs['omp'].value
-        nmpi = kwargs['mpi'].value
-        nnodes = kwargs['nodes'].value
-        mpif = kwargs['mpi'].flag
-        nodesf = kwargs['nodes'].flag
-        if nmpi is None:
-            nmpi = int(ncores/nomp)*nnodes
-        if nnodes is None:
-            nnodes = int((nmpi*nomp-1) / ncores)+1
-        assert nnodes*ncores >= nomp*nmpi, 'Overpopulated nodes are not allowed in computerparser, check omp and mpi'
-        options = [pragma_line(pg, mpif, str(nmpi)),
-                   pragma_line(pg, nodesf, str(nnodes))]
+    def get_from_resources(kwargs, key):
+        if key in kwargs:
+            return kwargs[key].value
+        else:
+            return '__absent__'
+
+    def submission_nodes(pg, kwargs):
+        ncores = get_from_resources(kwargs, 'cores_per_node')
+        nomp = get_from_resources(kwargs, 'omp')
+        nmpi = get_from_resources(kwargs, 'mpi')
+        nnodes = get_from_resources(kwargs, 'nodes')
+        if ncores != '__absent__':            
+            if nmpi is None:
+                nmpi = int(ncores/nomp)*nnodes
+            if nnodes is None:
+                nnodes = int((nmpi*nomp-1) / ncores)+1
+            assert nnodes*ncores >= nomp*nmpi, 'Overpopulated nodes are not allowed in computerparser, check omp and mpi'
+        options = []
+        if nmpi != '__absent__':
+            options.append(pragma_line(pg, kwargs['mpi'].flag, str(nmpi)))
+        if nnodes != '__absent__':
+            options.append(pragma_line(pg, kwargs['nodes'].flag, str(nnodes)))
+        return options
+
+        # # create the information required for the compute nodes
+        # allval = [k in kwargs for k in ['omp', 'mpi', 'nodes']]
+        # if not all(allval):
+        #     return []
+        # assert 'cores_per_node' in kwargs, 'The variable "cores_per_node" should be fixed and set for a computerparser'
+        # ncores = kwargs['cores_per_node'].value
+        # nomp = kwargs['omp'].value
+        # nmpi = kwargs['mpi'].value
+        # nnodes = kwargs['nodes'].value
+        # mpif = kwargs['mpi'].flag
+        # nodesf = kwargs['nodes'].flag
+        # if nmpi is None:
+        #     nmpi = int(ncores/nomp)*nnodes
+        # if nnodes is None:
+        #     nnodes = int((nmpi*nomp-1) / ncores)+1
+        # assert nnodes*ncores >= nomp*nmpi, 'Overpopulated nodes are not allowed in computerparser, check omp and mpi'
+        # options = [pragma_line(pg, mpif, str(nmpi)),
+        #            pragma_line(pg, nodesf, str(nnodes))]
 
 
     def prologue(header=None, pragma=None, **kwargs):
@@ -40,8 +77,7 @@ def computerparser(resources):
         if pg == '':  #no pragma, it means no prologue
             return [str(header.value)] if header else []
 
-        assert 'cores_per_node' in kwargs, 'The variable "cores_per_node" should be fixed and set for a computerparser'
-        options = submission_nodes(kwargs)
+        options = submission_nodes(pg, kwargs)
 
         # then create the remaining part of script body
         for opt, value in kwargs.items():
@@ -93,21 +129,44 @@ def computerparser(resources):
     return prologue(**resources) + modules(**body) + epilogue(**body)
 
 
-def computer_spec_load(computer_spec,spc):
-    import yaml
-    dt = yaml.load(spc, Loader=yaml.Loader)
-    if dt is None:
-        return
-    for k,v in dt.items():
+def computer_spec_update(computer_spec, dt):
+    for k, v in dt.items():
         if isinstance(v, dict):
             computer_spec.setdefault(k,{}).update(v)
         elif isinstance(v,list):
             computer_spec.setdefault(k,[]).extend(v)
         else:
-            computer_spec[k] = v
+            computer_spec[k] = v    
+
+
+def computer_spec_load(computer_spec,spc):
+    import yaml
+    dt = yaml.load(spc, Loader=yaml.Loader)
+    if dt is None:
+        return
+    computer_spec_update(computer_spec, dt)
     return computer_spec
 
+
 def computer_from_specs(specs, **kwargs):
+    """Provide a `py:remotemanager:BaseComputer` instantiation.
+
+    This function associate the spec list provided as argument
+    to the spec of a `py:remotemanager:BaseComputer:from_dict`
+    method.
+
+
+    Args: 
+        spec (list): list of yaml compliant strings defining 
+            the computer according to the computerparser approach
+        **kwargs: any other arguments which can be employed to 
+            update the spec dictionary. Overrides specs data.
+
+    Returns:
+        function: the classmethod `py:remotemanager:BaseComputer:from_dict`
+            ready to be calles by other arguments (eg. passfile) to
+            instantiate the computer class.
+    """
     from remotemanager.connection.computers.base import BaseComputer
     from functools import partial
     computer_spec={"resource_parser": computerparser}
@@ -125,9 +184,9 @@ optional_resources:
 """
     for spc in [base_spec] + specs:
         computer_spec_load(computer_spec, spc)
-    computer_spec.update(**kwargs)
-
+    computer_spec_update(computer_spec, kwargs)
     return partial(BaseComputer.from_dict,spec=computer_spec)
+
 
 compilation_frontend="""
  resources:
@@ -148,12 +207,58 @@ compilation_frontend="""
      - $PYTHON $BUILDER -f $RCFILE $ACTION 1>compile_stdout 2>compile_stderr
 """
 
+
 def code_compiler(url, **kwargs):
+    """A Dataset to compile the code remotely.
+
+    This function creates a dataset that can be used to compile the
+    code on a remote url. In a nutshell it executes
+
+    ``$PYTHON $BUILDER -f $RCFILE $ACTION 1>compile_stdout 2>compile_stderr``
+
+    Args:
+
+        url(~py:remotemanager:URL): a url class used to the Dataset creation.
+           Such class should be created with the `get_computer` function,
+           or a minima from the `computer_from_specs` inner function,
+           as its parser function should be `computerparser`.
+        **kwargs: extra arguments to the append_run, including some specific
+            keywords, like:
+
+            * prefix: the remote prefix directory. The dataset will be executed
+                in the parent directory.
+
+            * sourcedir: the source directory in the remote computer from which
+                to issue the remote installation.
+
+            * rcfile: the file which will be used for the compilation.
+
+            * builder: the command to be ran for building the code. Defaults to
+                ``$SOURCEDIR/bundler/jhbuild.py``, but it can also be, for instance
+                ``$SOURCEDIR/Installer.py -y``.
+
+            * action: the build action, defaults to ``buildone -f PyBigDFT``.
+
+            * python: the python interpreter, defaults to ``python3``.
+
+    Returns:
+        py:remotemanager:Dataset : the Dataset instance containing one 
+           single runner which issue the compilation.
+           The `fetch_results()` command on such dataset retrieved in the
+           `compile` directory, two files, the `compile_stdout` and `compile_stderr`
+           which can be inspected for potential problems.
+           The results of this single runner contains the last lines of the stdout file.
+
+
+    """
     from remotemanager import Dataset
     from os.path import basename
 
     def compile():
-        return 0
+        with open('compile_stdout') as ofile:
+            lines = list(ofile.readlines())
+        tail=min(5, len(lines))
+        return lines[-tail:]
 
     if 'rcfile' in kwargs:
         rcfile = kwargs.pop('rcfile')
@@ -163,121 +268,201 @@ def code_compiler(url, **kwargs):
         extra_send = {}
         extra_rcfile = {}
 
-    ds=Dataset(compile, url=url, name='compile_code_rm',
-               local_dir='compile',  
+    remote_dir = kwargs['prefix'] + '/../'
+
+    ds=Dataset(compile, url=url, name='compile_code_rm', skip=False,
+               local_dir='compile', 
+               remote_dir=remote_dir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
                **extra_send)
 
-    remote_dir = kwargs['prefix'] + '/../'
-    ds.append_run(remote_dir=remote_dir, **extra_rcfile, **kwargs)
+    ds.append_run(**extra_rcfile, **kwargs)
 
     return ds
 
 
 #### Computer specifications
 
+
+
 ### Irene TGCC
 
-ccrt_options="""
- resources:
-   omp: -c
-   time: -t
-   project: -A
- required_or:
-    - mpi: -n
-      nodes: -N
- optional_resources:
-   jobname: -r
-   queue: -q
-   filesystem: -m
-   output: -o
-   error: -e
- optional_defaults:
-   jobname: job
-   output: <jobname>.o
-   error: <jobname>.e
-   filesystem: work,scratch
-   pragma: "#MSUB"
-   pre_export:
-    - "set -x" 
-    - "cd $BRIDGE_MSUB_PWD"
- submitter: ccc_msub
+computers_database="""
+localhost:
+  specs:
+    base:
+      host: localhost
+    scheduler:
+      resources:
+        mpi: MPI=
+        omp: OMP=
+      optional_defaults:
+        pragma: export  
+  environments:
+    container_oneapi:
+      export:
+          - I_MPI_FABRICS=shm
+          - BIGDFT_MPIRUN="mpirun -np $MPI"
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_NUM_THREADS=$OMP
+irene:
+  specs:
+    base:
+      optional_resources:
+          cores_per_node: cores_per_node
+      optional_defaults:
+          cores_per_node: 128
+      host: irene
+    scheduler:
+      resources:
+        omp: -c
+        time: -t
+        project: -A
+      required_or:
+         - mpi: -n
+           nodes: -N
+      optional_resources:
+        jobname: -r
+        queue: -q
+        filesystem: -m
+        output: -o
+        error: -e
+      optional_defaults:
+        jobname: job
+        output: <jobname>.o
+        error: <jobname>.e
+        filesystem: work,scratch
+        pragma: "#MSUB"
+        pre_export:
+         - "set -x" 
+         - "cd $BRIDGE_MSUB_PWD"
+      submitter: ccc_msub
+  flavours:
+    gnu:
+      pre_load:
+         - module purge
+      load:
+         - gnu/8.3.0
+         - mpi/openmpi/4.0.5
+         - mkl
+         - python3
+         - cmake
+         - hdf5/1.8.20
+    oneapi:
+      pre_load:
+          - module purge
+      load:
+          - inteloneapi/23.1.0
+          - mpi/intelmpi/23.1.0 
+          - python3
+          - cmake
+          - mkl/23.1.0
+  environments:
+    1.9.4-gnu:
+      queue: rome
+      post_export:
+          - "source $PREFIX/bin/bigdftvars.sh"
+      export:
+          - PREFIX=/ccc/work/cont003/drf/genovesl/binaries/bigdft-gnu-1.9.4-2/install
+          - OMPI_MCA_orte_base_help_aggregate=0
+          - OMPI_MCA_coll="^ghc,tuned"
+          - MKL_DEBUG_CPU_TYPE=5
+          - BIGDFT_MPIRUN=ccc_mprun
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+    1.9.4-intel:
+      queue: rome
+      post_export:
+          - "source $PREFIX/bin/bigdftvars.sh"
+      export:
+          - PREFIX=/ccc/work/cont003/drf/genovesl/binaries/1.9.4-oneapi2/install
+          - MKL_DEBUG_CPU_TYPE=5
+          - BIGDFT_MPIRUN=ccc_mprun
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 """
 
-irene_spec="""
- optional_resources:
-   cores_per_node: cores_per_node
- optional_defaults:
-   cores_per_node: 128
- host: irene
-"""
+def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **kwargs):
+    """Retrieve a instance of a BaseComputer to be used as URL.
 
-##### Environment commands
+    The dictionary of ``computers`` is employed as a database to
+    create the instance.
 
-oneapi_modules = """
-pre_load:
-    - module purge
-load:
-    - inteloneapi/23.1.0
-    - mpi/intelmpi/23.1.0 
-    - python3
-    - cmake
-    - mkl/23.1.0
-"""
+    Args:
+        host(str): the name of the computer from the database. 
+            Could be None if ``computer_spec`` is specified.
+        flavour(str): the set of modulefiles to be loaded expressed by the
+            key of the ``flavours`` field. Could be None if not necessary.
+            Ignored when `host` is None.
+        environment(str): the set of export variables to be loaded expressed by the
+            key of the ``environments`` field. 
+            If set to None, the frontend computer is returned.
+        computer_spec (dict): Extra specifications which can override the
+            previous data. 
+        **kwargs: other arguments for the Basecomputer instantiation.
 
-gnu_modules = """
-pre_load:
-    - module purge
-load:
-   - gnu/8.3.0
-   - mpi/openmpi/4.0.5
-   - mkl
-   - python3
-   - cmake
-   - hdf5/1.8.20
-"""
+    Returns:
+        BaseComputer: The class instance, ready for usage.
 
-irene_oneapi="""
-queue: rome
-post_export:
-    - "source $PREFIX/bin/bigdftvars.sh"
-export:
-    - PREFIX=/ccc/work/cont003/drf/genovesl/binaries/1.9.4-oneapi2/install
-    - MKL_DEBUG_CPU_TYPE=5
-    - BIGDFT_MPIRUN=ccc_mprun
-    - FUTILE_PROFILING_DEPTH=0
-    - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
-""" + oneapi_modules
+    """
+    import yaml
 
-irene_gnu = """
-queue: rome
-post_export:
-    - "source $PREFIX/bin/bigdftvars.sh"
-export:
-    - PREFIX=/ccc/work/cont003/drf/genovesl/binaries/bigdft-gnu-1.9.4-2/install
-    - OMPI_MCA_orte_base_help_aggregate=0
-    - OMPI_MCA_coll="^ghc,tuned"
-    - MKL_DEBUG_CPU_TYPE=5
-    - BIGDFT_MPIRUN=ccc_mprun
-    - FUTILE_PROFILING_DEPTH=0
-    - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
-""" + gnu_modules
+    if host is None and len(computer_spec) == 0:
+        raise ValueError('Host or computer_spec should be present')
 
-import yaml 
-code_compilation = yaml.load(compile_code,Loader=yaml.Loader)
-gnu_env = yaml.load(gnu_modules,Loader=yaml.Loader)
-oneapi_env = yaml.load(oneapi_modules,Loader=yaml.Loader)
+    computers = yaml.load(computers_database, Loader=yaml.Loader)
 
-irene = computer_from_specs([ccrt_options, irene_spec])
-irene_frontend = computer_from_specs([compilation_frontend, irene_spec],**code_compilation)
+    if environment is None:
+        specs = [compilation_frontend]
+    else:
+        specs = []
+
+    spec_dict = {}
+    resources_dict = {}
+    if host is not None:
+        computer = computers[host]
+        if environment is not None:
+            computer_spec_update(spec_dict, computer['specs']['scheduler'])
+        computer_spec_update(spec_dict, computer['specs']['base'])
+
+        if flavour is not None:
+            resources_dict.update(computer['flavours'][flavour])
+
+        if environment is not None:
+            resources_dict.update(computer['environments'][environment])
+
+    computer_spec_update(spec_dict, computer_spec)
+    
+    cp = computer_from_specs(specs, **spec_dict)(**kwargs)
+    cp.update_resources(**resources_dict)
+
+    return cp
 
 
-gnu_compilation = yaml.load(irene_gnu,Loader=yaml.Loader)
-intel_compilation = yaml.load(irene_oneapi,Loader=yaml.Loader)
+def recompile_locally(asynchronous=False, **kwargs):
+    """Commodity function to recompile locally.
 
+    Useful for systems where the code is installed in `$BIGDFT_ROOT`
+    and the sources are in `$BIGDFT_SUITE_SOURCES`
 
+    Args:
+        asynchronous (bool): wait for the compilation to finish
+        **kwargs: the args of code_compiler
 
+    Returns:
+        str, Dataset: the last lines of output of the compilation or the compilation Dataset,
+           if `asynchronous` is False or True respectively.
 
-#irene.update_resources(project='spe00042',**intel_compilation)
-
-
+    """
+    from os import environ, path
+    lh=get_computer('localhost')
+    ds=code_compiler(url=lh,prefix=path.abspath(path.join(environ['BIGDFT_ROOT'],'../')),
+                     sourcedir=path.abspath(environ['BIGDFT_SUITE_SOURCES']))
+    ds.run(asynchronous=asynchronous)
+    if not asynchronous:
+        ds.fetch_results()
+        output = ds.results[0]
+        ds.hard_reset()
+        return output
+    else:
+        return ds
