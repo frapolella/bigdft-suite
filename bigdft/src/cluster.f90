@@ -895,9 +895,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   !if it is the last run and the infocode is zero or one
   !if infocode is not zero but the last run has been done for nrepmax times
   if ((in%last_run == 1 .and. infocode == 1) .or. DoLastRunThings) then
-    if (iproc == 0) then
-       call yaml_warning("DoLastRunThings triggered without convergence")
-    end if
+    ! if (iproc == 0) then
+    !    call yaml_warning("DoLastRunThings triggered without convergence")
+    ! end if
     DoLastRunThings = .true.
   end if
   DoLastRunThings= (in%last_run == 1 .and. infocode == 0) .or. DoLastRunThings
