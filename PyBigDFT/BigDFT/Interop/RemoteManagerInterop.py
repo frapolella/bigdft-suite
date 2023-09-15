@@ -380,6 +380,17 @@ irene:
           - BIGDFT_MPIRUN=ccc_mprun
           - FUTILE_PROFILING_DEPTH=0
           - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+
+leonardo:
+
+  flavours:
+    nvhpc:
+      load:
+         - nvhpc/23.1 
+         - openmpi/4.1.4--nvhpc--23.1-cuda-11.8
+         - python/3.10.8--gcc--8.5.0
+         - cuda/11.8
+
 """
 
 def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **kwargs):
