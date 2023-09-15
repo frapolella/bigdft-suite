@@ -442,7 +442,7 @@ class DoS():
         self.ax1.set_xlabel('Energy [eV]', fontsize=18)
         self.ax1.set_ylabel('DoS', fontsize=18)
         if self.ef is not None:
-            plt.axvline(self.ef, color='k', linestyle='--')
+            self.ax1.axvline(self.ef, color='k', linestyle='--')
         if smearing_slider:
             axcolor = 'lightgoldenrodyellow'
             try:
