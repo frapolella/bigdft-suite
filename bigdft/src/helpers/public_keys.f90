@@ -312,6 +312,7 @@ module public_keys
   !> Parameters to avoid typos in dictionary keys
   character(len=*), parameter :: ASTRUCT_UNITS = 'units'
   character(len=*), parameter :: ASTRUCT_CELL = 'cell'
+  character(len=*), parameter :: ASTRUCT_ATT_FXYZ = 'force'
   character(len=*), parameter :: ASTRUCT_POSITIONS = 'positions'
   character(len=*), parameter :: ASTRUCT_OFFSET = 'position offset'
   character(len=*), parameter :: ASTRUCT_PROPERTIES = 'properties'
