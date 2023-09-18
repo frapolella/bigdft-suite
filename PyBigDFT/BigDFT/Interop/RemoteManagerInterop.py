@@ -29,26 +29,29 @@ def computerparser(resources):
             return ' '.join([pragma, flag, value])
 
     def get_from_resources(kwargs, key):
+        from numpy import nan
         if key in kwargs:
             return kwargs[key].value
         else:
-            return '__absent__'
+            return nan
 
     def submission_nodes(pg, kwargs):
+        from numpy import isnan
         ncores = get_from_resources(kwargs, 'cores_per_node')
         nomp = get_from_resources(kwargs, 'omp')
         nmpi = get_from_resources(kwargs, 'mpi')
         nnodes = get_from_resources(kwargs, 'nodes')
-        if ncores != '__absent__':            
+        if not isnan(ncores):
             if nmpi is None:
                 nmpi = int(ncores/nomp)*nnodes
             if nnodes is None:
                 nnodes = int((nmpi*nomp-1) / ncores)+1
+        if not isnan(nnodes*ncores*nomp*nmpi):
             assert nnodes*ncores >= nomp*nmpi, 'Overpopulated nodes are not allowed in computerparser, check omp and mpi'
         options = []
-        if nmpi != '__absent__':
+        if not isnan(nmpi):
             options.append(pragma_line(pg, kwargs['mpi'].flag, str(nmpi)))
-        if nnodes != '__absent__':
+        if not isnan(nnodes):
             options.append(pragma_line(pg, kwargs['nodes'].flag, str(nnodes)))
         return options
 
@@ -258,7 +261,7 @@ def code_compiler(url, **kwargs):
         with open('compile_stdout') as ofile:
             lines = list(ofile.readlines())
         tail=min(5, len(lines))
-        return lines[-tail:]
+        return lines[-tail:] if len(lines) > 0 else ['No Output']
 
     if 'rcfile' in kwargs:
         rcfile = kwargs.pop('rcfile')
@@ -393,6 +396,52 @@ leonardo:
 
 """
 
+
+def get_host_specs(host):
+    """Retrieve the dictionary of the spec and resources of a computer."""
+    import yaml
+    computers = yaml.load(computers_database, Loader=yaml.Loader)
+    return computers[host]
+
+
+def get_computer_resources(host=None, computer_spec=None, flavour=None, environment=None):
+    """Retrieve the dictionary of the computer resources.
+
+    This function is usefut to retrieve the arguments to be employed
+    to update the resources on a computer which is related to the same host.
+
+    Args:
+        host(str): the name of the computer from the database. 
+            Could be None if ``computer_spec`` is specified.
+
+        flavour(str): the set of modulefiles to be loaded expressed by the
+            key of the ``flavours`` field. Could be None if not necessary.
+            Ignored when `host` is None.
+        environment(str): the set of export variables to be loaded expressed by the
+            key of the ``environments`` field. 
+            If set to None, the frontend computer is returned.
+        computer_spec (dict): Specifications that can be provided in alternative to `host`.
+
+    Returns:
+        dict: the dictionary of kwargs that can be passed to `update_resources`.
+
+    """
+    computer = {}
+    if host is not None:
+        computer = get_host_specs(host)
+    
+    if computer_spec is not None:
+        computer.update(computer_spec)
+
+    resources_dict = {}
+    if flavour is not None:
+        resources_dict.update(computer['flavours'][flavour])
+    if environment is not None:
+        resources_dict.update(computer['environments'][environment])
+
+    return resources_dict
+
+
 def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **kwargs):
     """Retrieve a instance of a BaseComputer to be used as URL.
 
@@ -416,12 +465,9 @@ def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **
         BaseComputer: The class instance, ready for usage.
 
     """
-    import yaml
 
     if host is None and len(computer_spec) == 0:
         raise ValueError('Host or computer_spec should be present')
-
-    computers = yaml.load(computers_database, Loader=yaml.Loader)
 
     if environment is None:
         specs = [compilation_frontend]
@@ -429,22 +475,16 @@ def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **
         specs = []
 
     spec_dict = {}
-    resources_dict = {}
     if host is not None:
-        computer = computers[host]
+        computer = get_host_specs(host)
         if environment is not None:
             computer_spec_update(spec_dict, computer['specs']['scheduler'])
         computer_spec_update(spec_dict, computer['specs']['base'])
-
-        if flavour is not None:
-            resources_dict.update(computer['flavours'][flavour])
-
-        if environment is not None:
-            resources_dict.update(computer['environments'][environment])
-
     computer_spec_update(spec_dict, computer_spec)
-    
     cp = computer_from_specs(specs, **spec_dict)(**kwargs)
+
+    resources_dict = get_computer_resources(host=host,computer_spec=computer_spec,
+                                            flavour=flavour, environment=environment)
     cp.update_resources(**resources_dict)
 
     return cp
