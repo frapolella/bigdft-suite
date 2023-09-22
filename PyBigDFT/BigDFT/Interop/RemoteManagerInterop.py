@@ -19,11 +19,11 @@ def computerparser(resources):
     to be performed before and after the sections.
 
     """
-    heuristics_opt = ['cores_per_node', 'mpi', 'nodes']
+    heuristics_opt = ['cores_per_node', 'mpi', 'nodes', 'gpus_per_node']
 
 
     def pragma_line(pragma, flag, value):
-        if flag.endswith('='):
+        if flag.endswith('=') or flag.endswith(':'):
             return ' '.join([pragma, flag + value])
         else:
             return ' '.join([pragma, flag, value])
@@ -41,6 +41,7 @@ def computerparser(resources):
         nomp = get_from_resources(kwargs, 'omp')
         nmpi = get_from_resources(kwargs, 'mpi')
         nnodes = get_from_resources(kwargs, 'nodes')
+        ngpus = get_from_resources(kwargs, 'gpus_per_node')
         if not isnan(ncores):
             if nmpi is None:
                 nmpi = int(ncores/nomp)*nnodes
@@ -53,6 +54,9 @@ def computerparser(resources):
             options.append(pragma_line(pg, kwargs['mpi'].flag, str(nmpi)))
         if not isnan(nnodes):
             options.append(pragma_line(pg, kwargs['nodes'].flag, str(nnodes)))
+        if not isnan(ngpus) and ngpus is not None:
+            gpus = min(ngpus*nnodes, nmpi)
+            options.append(pragma_line(pg, kwargs['gpus_per_node'].flag, str(gpus)))
         return options
 
         # # create the information required for the compute nodes
@@ -231,6 +235,8 @@ def code_compiler(url, **kwargs):
             * prefix: the remote prefix directory. The dataset will be executed
                 in the parent directory.
 
+            * remote_dir: the directory in which the compilation will be issued.
+
             * sourcedir: the source directory in the remote computer from which
                 to issue the remote installation.
 
@@ -255,7 +261,8 @@ def code_compiler(url, **kwargs):
 
     """
     from remotemanager import Dataset
-    from os.path import basename
+    from os.path import basename, dirname, join
+    from futile.Utils import kw_pop
 
     def compile():
         with open('compile_stdout') as ofile:
@@ -271,15 +278,18 @@ def code_compiler(url, **kwargs):
         extra_send = {}
         extra_rcfile = {}
 
-    remote_dir = kwargs['prefix'] + '/../'
+    kwargs_tmp, remote_dir = kw_pop('remote_dir', 
+                                    dirname(kwargs.get('prefix',
+                                                       join("$HOME",'bigdft','install'))),
+                                    **kwargs)
 
     ds=Dataset(compile, url=url, name='compile_code_rm', skip=False,
                local_dir='compile', 
-               remote_dir=remote_dir,
+               remote_dir= remote_dir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
                **extra_send)
 
-    ds.append_run(**extra_rcfile, **kwargs)
+    ds.append_run(**extra_rcfile, **kwargs_tmp)
 
     return ds
 
@@ -385,7 +395,34 @@ irene:
           - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 
 leonardo:
-
+  specs:
+    base:
+      optional_resources:
+          cores_per_node: cores_per_node
+          gpus_per_node: gpus_per_node
+      optional_defaults:
+          cores_per_node: 32
+          gpus_per_node: 4
+      host: leonardo
+    scheduler:
+      resources:
+        omp: -c
+        time: -t
+      required_or:
+         - mpi: -n
+           nodes: -N
+      optional_resources:
+        jobname: -J
+        queue: -q
+        output: -o
+        error: -e
+        gpu: "--gres=gpu:"
+      optional_defaults:
+        jobname: job
+        output: <jobname>.o
+        error: <jobname>.e
+        pragma: "#SBATCH"
+      submitter: srun
   flavours:
     nvhpc:
       load:
@@ -393,6 +430,18 @@ leonardo:
          - openmpi/4.1.4--nvhpc--23.1-cuda-11.8
          - python/3.10.8--gcc--8.5.0
          - cuda/11.8
+  environments:
+    1.9.4-nvhpc:
+      post_export:
+          - "source $PREFIX/bin/bigdftvars.sh"
+      export:
+          - PREFIX=/leonardo/home/userexternal/lgenoves/1.9.4.1/install
+          - BIGDFT_MPIRUN=srun
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_PLACES=cores 
+          - OMP_PROC_BIND=true
+          - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK      
 
 """
 
@@ -505,9 +554,9 @@ def recompile_locally(asynchronous=False, **kwargs):
            if `asynchronous` is False or True respectively.
 
     """
-    from os import environ, path
+    from os import environ, path, pardir
     lh=get_computer('localhost')
-    ds=code_compiler(url=lh,prefix=path.abspath(path.join(environ['BIGDFT_ROOT'],'../')),
+    ds=code_compiler(url=lh,prefix=path.abspath(path.join(environ['BIGDFT_ROOT'],pardir)),
                      sourcedir=path.abspath(environ['BIGDFT_SUITE_SOURCES']))
     ds.run(asynchronous=asynchronous)
     if not asynchronous:

@@ -1245,6 +1245,97 @@ contains
     !$omp end parallel
   end subroutine decompress
   
+  ! subroutine decompress_test_iter(wfd, n1, n2, n3, full, arr, scal)
+  !   use liborbs_precisions
+  !   use f_utils
+  !   implicit none
+  !   type(wavefunctions_descriptors), intent(in) :: wfd
+  !   integer, intent(in) :: n1, n2, n3
+  !   real(wp), dimension(:, :, :, :, :, :), intent(out) :: full
+  !   real(wp), dimension(wfd%nvctr_c + 7 * wfd%nvctr_f), intent(in) :: arr
+  !   real(wp), dimension(0:7), optional :: scal
+
+  !   integer :: iseg, n12, i0, i1, i2, i3, jj, i, nd1, nd2, nd3, ic
+  !   real(wp), dimension(0:7) :: s
+
+  !   call f_zero(full)
+  !   n12 = n1 * n2
+  !   nd1 = (size(full, 1) - n1) / 2 + 1
+  !   nd2 = (size(full, 3) - n2) / 2 + 1
+  !   nd3 = (size(full, 5) - n3) / 2 + 1
+  !   s = 1._wp
+  !   if (present(scal)) s = scal
+    
+    ! nthreads=1
+    ! !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3,s)
+    ! !$omp firstprivate(it)
+    ! !$ nthreads = omp_get_num_threads()
+    ! it = wfd_iterator(wfd)
+    ! do while(iterating(on=it, group_by=['resolution']))
+    !   call f_iter_getattr('resolution', res)
+    !   select case(res)
+    !   case(COARSE_)
+    !     do while(iterating(on=it, keeping='resolution', equal_to=res))
+    !       call f_iter_getattr('i2i3', iyz)
+    !       call f_iter_getattr('starting_point_in_compressed', i0)
+    !       call f_iter_getattr('local_point_in _compressed', jj)
+    !       do i=i0+nd1,i1+nd1
+    !           full(i,1,iyz(1)+nd2,1,iyz(2)+nd3,1) = arr(i-i0-nd1+jj) * s(0)
+    !       enddo
+    !     end do
+    !   case(FINE_)
+    !     do while(iterating(on=it, keeping='resolution', equal_to=res))
+    !       call f_iter_getattr('i2i3', iyz)
+    !       call f_iter_getattr('starting_point_in_compressed', i0)
+    !       call f_iter_getattr('local_point_in _compressed', jj)
+    !     do i=i0+nd1,i1+nd1
+    !         full(i,2,i2,1,i3,1) = arr(ic + 7*i + 1) * s(1)
+    !         full(i,1,i2,2,i3,1) = arr(ic + 7*i + 2) * s(2)
+    !         full(i,2,i2,2,i3,1) = arr(ic + 7*i + 3) * s(3)
+    !         full(i,1,i2,1,i3,2) = arr(ic + 7*i + 4) * s(4)
+    !         full(i,2,i2,1,i3,2) = arr(ic + 7*i + 5) * s(5)
+    !         full(i,1,i2,2,i3,2) = arr(ic + 7*i + 6) * s(6)
+    !         full(i,2,i2,2,i3,2) = arr(ic + 7*i + 7) * s(7)
+    !      enddo          
+    !     end do
+
+    !   end select
+    ! end do
+    ! !$omp end parallel
+
+  !   !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3,s)
+  !   !$omp do
+  !   do iseg=1,wfd%nseg_c
+  !      call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+  !      i2 = i2 + nd2
+  !      i3 = i3 + nd3
+  !      do i=i0+nd1,i1+nd1
+  !         full(i,1,i2,1,i3,1) = arr(i-i0-nd1+jj) * s(0)
+  !      enddo
+  !   enddo
+  !   !$omp enddo
+
+  !   !$omp do
+  !   do iseg=wfd%nseg_c+1,wfd%nseg_c+wfd%nseg_f
+  !      call local_segment_to_grid(wfd, iseg, n1, n12, i0, i1, i2, i3, jj)
+  !      i2 = i2 + nd2
+  !      i3 = i3 + nd3
+  !      ic = wfd%nvctr_c + 7*(jj-i0-nd1-1)
+  !      do i=i0+nd1,i1+nd1
+  !         full(i,2,i2,1,i3,1) = arr(ic + 7*i + 1) * s(1)
+  !         full(i,1,i2,2,i3,1) = arr(ic + 7*i + 2) * s(2)
+  !         full(i,2,i2,2,i3,1) = arr(ic + 7*i + 3) * s(3)
+  !         full(i,1,i2,1,i3,2) = arr(ic + 7*i + 4) * s(4)
+  !         full(i,2,i2,1,i3,2) = arr(ic + 7*i + 5) * s(5)
+  !         full(i,1,i2,2,i3,2) = arr(ic + 7*i + 6) * s(6)
+  !         full(i,2,i2,2,i3,2) = arr(ic + 7*i + 7) * s(7)
+  !      enddo
+  !   enddo
+  !   !$omp enddo
+  !   !$omp end parallel
+  ! end subroutine decompress
+
+
   subroutine decompress_1d(wfd, n1, n2, n3, full, arr)
     use liborbs_precisions
     use f_utils

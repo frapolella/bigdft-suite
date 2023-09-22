@@ -123,7 +123,10 @@ class BioSystemSerialization():
                 yamlfile = logfile
                 jsonfile = yamlfile.replace('.yaml', '.json')
             assert isfile(yamlfile), 'YAML Logfile: "'+yamlfile+'" not present'
-            log = Logfile(yamlfile)
+            if not hasattr(biosys, 'logfile'):
+                log = Logfile(yamlfile)  # this may be very costly on large systems
+            else:
+                log = biosys.logfile
             if not isfile(jsonfile):
                 log.to_json(jsonfile)
             self.files = {'posinp.pdb': biosys.structure_file_path,

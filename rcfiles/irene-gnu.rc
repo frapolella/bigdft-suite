@@ -19,5 +19,6 @@ os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 
 #build_policy = "all"
 # Specific configure arguments for each module
-module_autogenargs['futile'] = conf_line() + " CFLAGS='-O2 -g -fPIC' "
+autogenargs = env_configuration()
+
 extra_prefixes=[os.path.abspath('../upstream-gnu-1.9.4/install')]
