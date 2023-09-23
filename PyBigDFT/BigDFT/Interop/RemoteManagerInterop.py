@@ -59,25 +59,16 @@ def computerparser(resources):
             options.append(pragma_line(pg, kwargs['gpus_per_node'].flag, str(gpus)))
         return options
 
-        # # create the information required for the compute nodes
-        # allval = [k in kwargs for k in ['omp', 'mpi', 'nodes']]
-        # if not all(allval):
-        #     return []
-        # assert 'cores_per_node' in kwargs, 'The variable "cores_per_node" should be fixed and set for a computerparser'
-        # ncores = kwargs['cores_per_node'].value
-        # nomp = kwargs['omp'].value
-        # nmpi = kwargs['mpi'].value
-        # nnodes = kwargs['nodes'].value
-        # mpif = kwargs['mpi'].flag
-        # nodesf = kwargs['nodes'].flag
-        # if nmpi is None:
-        #     nmpi = int(ncores/nomp)*nnodes
-        # if nnodes is None:
-        #     nnodes = int((nmpi*nomp-1) / ncores)+1
-        # assert nnodes*ncores >= nomp*nmpi, 'Overpopulated nodes are not allowed in computerparser, check omp and mpi'
-        # options = [pragma_line(pg, mpif, str(nmpi)),
-        #            pragma_line(pg, nodesf, str(nnodes))]
-
+    def substitute_carets(strvalue, kwargs):
+        start = strvalue.find("<")
+        end = strvalue.find(">")
+        if start != -1 and end != -1:
+          key = strvalue[start+1:end]
+          val = kwargs[key].value  #should be present
+          strvalue = strvalue.replace('<'+key+'>',val)
+          return substitute_carets(strvalue)
+        else:
+          return strvalue
 
     def prologue(header=None, pragma=None, **kwargs):
         pg = '#SBATCH' if pragma is None else str(pragma.value)
@@ -90,13 +81,7 @@ def computerparser(resources):
         for opt, value in kwargs.items():
             if not value or (opt in heuristics_opt):
                 continue
-            strvalue = str(value.value)
-            start = strvalue.find("<")
-            end = strvalue.find(">")
-            if start != -1 and end != -1:
-              key = strvalue[start+1:end]
-              val = kwargs[key].value  #should be present
-              strvalue = strvalue.replace('<'+key+'>',val)
+            strvalue = substitute_carets(str(value.value), kwargs)
             options.append(pragma_line(pg, value.flag, strvalue))
 
         return ([str(header.value)] if header else []) + options
@@ -194,12 +179,21 @@ optional_resources:
     computer_spec_update(computer_spec, kwargs)
     return partial(BaseComputer.from_dict,spec=computer_spec)
 
-
-compilation_frontend="""
+frontend_environment="""
  resources:
-   prefix: PREFIX=
    sourcedir: SOURCEDIR=
+ optional_defaults:
+   pragma: export
+"""
+
+compilation="""
+ resources:
+   builddir: BUILDDIR=
  optional_resources:
+   modulesets_dir: BIGDFT_SUITE_MODULESETS_DIR=
+   checkoutroot: BIGDFT_SUITE_CHECKOUTROOT=
+   prefix: BIGDFT_SUITE_PREFIX=
+   tarballdir: BIGDFT_SUITE_TARBALLDIR=
    builder: BUILDER=
    python: PYTHON=
    rcfile: RCFILE=
@@ -209,10 +203,128 @@ compilation_frontend="""
    action: '"buildone -f PyBigDFT"'
    builder: $SOURCEDIR/bundler/jhbuild.py
    python: python3
-   pragma: export
    post_export:
      - $PYTHON $BUILDER -f $RCFILE $ACTION 1>compile_stdout 2>compile_stderr
 """
+
+git_remote_branch="""
+ optional_resources:
+   remote_branch: REMOTE_BRANCH=
+ optional_defaults:
+   remote_branch: tmp_update
+"""
+
+git_push_localhost="""
+ resources:
+   branch: BRANCH=
+   remote: REMOTE=
+   remote_sourcedir: REMOTE_SOURCEDIR=
+ optional_defaults:   
+   export:
+      - REMOTE_URL=${REMOTE}/${REMOTE_SOURCEDIR}
+   post_export:
+      - echo "Including $REMOTE_URL as $REMOTE"
+      - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi      
+      - echo "Delete remote target if non empty"
+      - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
+      - echo "Pushing external repo"
+      - git push ${REMOTE} ${BRANCH}:${REMOTE_BRANCH}
+"""
+
+git_update="""
+ resources:
+   branch: BRANCH=
+ optional_defaults:
+   post_export:
+      - echo "Pulling external repo into build"
+      - git checkout ${REMOTE_BRANCH}
+      - git checkout -f
+      - git checkout ${BRANCH}
+      - git merge ${REMOTE_BRANCH}
+"""
+
+
+def execute_cmd_list(url, remote_dir, cmds, stdout, stderr):
+    """Executes a list of commands on a remote dir and dump their results on remote stdout/err"""
+
+    for cmd in commands:
+        print('Executing: "'+cmd+'"...')
+        print(url.cmd(remote_dir+' && '+cmd+'1 >>'+stdout+' 2>>'+stderr))
+
+
+def compile_sdtout_tail():
+    import codecs
+    with codecs.open('compile_sdtout', 'r', encoding='unicode_escape') as ofile:
+        lines = list(ofile.readlines())
+    tail=min(5, len(lines))
+    return lines[-tail:] if len(lines) > 0 else ['No Output']
+
+
+
+def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
+                 intermediate_branch='tmp_update', host=None, computer_spec={}, **kwargs):
+    """A Dataset to update the code remotely.
+
+    This function creates a dataset that can be used to update the code
+    in a remote machine prior to compilation.
+    A remote computer is created from the `get_computer_specs` function with
+    the provided arguments, and the action ``update``
+
+    Args:
+
+        sourcedir (str): path of the local sourcedir
+        remote_sourcedir (str): the remote directory        
+        branch (str): the local branch to be remotely pushed
+        remote_branch (str): the remote branch in which the source tree will end
+        host (str): host name of the computer database to update the computer
+        computer_spec (dict): extra spec to complement the host.
+        **kwargs: to be used for the creation of the remote url.
+
+    Returns:
+        str: the output of the update procedure.
+
+    """
+
+    lhs, lhsd = get_computer_specs('localhost', action='push_to_remote')
+    lh = computer_from_specs(lhs, **lhsd)()
+
+    ds_push=Dataset(compile_sdtout_tail, url=lh, name='push_to_remote', skip=False,
+               local_dir='compile', 
+               remote_dir= sourcedir,
+               extra_files_recv=['compile_stdout', 'compile_stderr'],
+               verbose=True)
+
+    ds_push.append_run(sourcedir=sourcedir, remote_sourcedir=remote_sourcedir,
+                       branch=branch, remote_branch=intermediate_branch)
+
+    ds_push.run(asynchronous=False)
+
+    ds_push.fetch_results()
+    assert all(ds_push.is_finished), 'Push dataset not correctly ended'
+    print(ds_push.results[0])
+    ds_push.hard_reset()
+
+    # then we can execute the git update remotely
+    rs, rsd = get_computer_specs(host=host, computer_spec=computer_spec, action='update')
+    url = computer_from_specs(rs, **rsd)(**kwargs)
+
+    ds_update=Dataset(compile_sdtout_tail, url=url, name='update', skip=False,
+               local_dir='compile', 
+               remote_dir= remote_sourcedir,
+               extra_files_recv=['compile_stdout', 'compile_stderr'],
+               verbose=True)
+
+    ds_update.append_run(sourcedir=remote_sourcedir,
+                         branch=remote_branch, remote_branch=intermediate_branch)
+
+    ds_update.run(asynchronous=False)
+    ds_update.fetch_results()
+    assert all(ds_update.is_finished), 'Update dataset not correctly ended'
+    tail = ds_update.results[0]
+    ds_update.hard_reset()
+
+    return tail
+
 
 
 def code_compiler(url, **kwargs):
@@ -232,10 +344,7 @@ def code_compiler(url, **kwargs):
         **kwargs: extra arguments to the append_run, including some specific
             keywords, like:
 
-            * prefix: the remote prefix directory. The dataset will be executed
-                in the parent directory.
-
-            * remote_dir: the directory in which the compilation will be issued.
+            * builddir: the remote build directory. Dataset will be executed there.
 
             * sourcedir: the source directory in the remote computer from which
                 to issue the remote installation.
@@ -264,12 +373,6 @@ def code_compiler(url, **kwargs):
     from os.path import basename, dirname, join
     from futile.Utils import kw_pop
 
-    def compile():
-        with open('compile_stdout') as ofile:
-            lines = list(ofile.readlines())
-        tail=min(5, len(lines))
-        return lines[-tail:] if len(lines) > 0 else ['No Output']
-
     if 'rcfile' in kwargs:
         rcfile = kwargs.pop('rcfile')
         extra_send = {'extra_files_send': [rcfile]}
@@ -278,12 +381,9 @@ def code_compiler(url, **kwargs):
         extra_send = {}
         extra_rcfile = {}
 
-    kwargs_tmp, remote_dir = kw_pop('remote_dir', 
-                                    dirname(kwargs.get('prefix',
-                                                       join("$HOME",'bigdft','install'))),
-                                    **kwargs)
+    kwargs_tmp, remote_dir = kw_pop('builddir', '$HOME/binaries', **kwargs)
 
-    ds=Dataset(compile, url=url, name='compile_code_rm', skip=False,
+    ds=Dataset(compile_sdtout_tail, url=url, name='compile_code_rm', skip=False,
                local_dir='compile', 
                remote_dir= remote_dir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
@@ -297,7 +397,6 @@ def code_compiler(url, **kwargs):
 #### Computer specifications
 
 
-
 ### Irene TGCC
 
 computers_database="""
@@ -309,13 +408,16 @@ localhost:
       resources:
         mpi: MPI=
         omp: OMP=
+      optional_resources:
+        mpirun: MPIRUN=
       optional_defaults:
+        mpirun: "mpirun -np"
         pragma: export  
   environments:
     container_oneapi:
       export:
           - I_MPI_FABRICS=shm
-          - BIGDFT_MPIRUN="mpirun -np $MPI"
+          - BIGDFT_MPIRUN="$MPIRUN $MPI"
           - FUTILE_PROFILING_DEPTH=0
           - OMP_NUM_THREADS=$OMP
 irene:
@@ -491,6 +593,50 @@ def get_computer_resources(host=None, computer_spec=None, flavour=None, environm
     return resources_dict
 
 
+def get_computer_specs(host=None, action='submit', computer_spec={}):
+    """Retrieve a instance of a BaseComputer to be used as URL.
+
+    The dictionary of ``computers`` is employed as a database to
+    create the instance.
+
+    Args:
+        host(str): the name of the computer from the database. 
+            Could be None if ``computer_spec`` is specified.
+        computer_spec (dict): Extra specifications which can override the
+            previous data. 
+        action (str): can be 'compile', 'submit', 'push_to_remote', 'update'.
+        **kwargs: other arguments for the Basecomputer instantiation.
+
+    Returns:
+        tuple: the specs, kwargs arguments that can be passed to the 
+            ``computer_from_specs```function.
+
+    """
+
+    specs = [] if action == 'submit' else [frontend_environment]
+
+    if action == 'compile':
+        specs.append(compilation)
+    if action == 'push_to_remote':
+        specs.append(git_remote_branch)
+        specs.append(git_push_localhost)
+    if action == 'update':
+        specs.append(git_remote_branch)
+        specs.append(git_update)
+
+    spec_dict = {}
+    if host is not None:
+        computer = get_host_specs(host)
+
+        if action == 'submit':
+            computer_spec_update(spec_dict, computer['specs']['scheduler'])
+
+        computer_spec_update(spec_dict, computer['specs']['base'])
+
+    computer_spec_update(spec_dict, computer_spec)
+    return specs, spec_dict
+
+
 def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **kwargs):
     """Retrieve a instance of a BaseComputer to be used as URL.
 
@@ -505,7 +651,7 @@ def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **
             Ignored when `host` is None.
         environment(str): the set of export variables to be loaded expressed by the
             key of the ``environments`` field. 
-            If set to None, the frontend computer is returned.
+            If set to None, the frontend computer for compilation is returned.
         computer_spec (dict): Extra specifications which can override the
             previous data. 
         **kwargs: other arguments for the Basecomputer instantiation.
@@ -518,21 +664,13 @@ def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **
     if host is None and len(computer_spec) == 0:
         raise ValueError('Host or computer_spec should be present')
 
-    if environment is None:
-        specs = [compilation_frontend]
-    else:
-        specs = []
+    action = 'submit' if environment is not None else 'compile'
+    specs, spec_dict = get_computer_specs(host=host, action=action,
+                                          computer_spec=computer_spec)
 
-    spec_dict = {}
-    if host is not None:
-        computer = get_host_specs(host)
-        if environment is not None:
-            computer_spec_update(spec_dict, computer['specs']['scheduler'])
-        computer_spec_update(spec_dict, computer['specs']['base'])
-    computer_spec_update(spec_dict, computer_spec)
     cp = computer_from_specs(specs, **spec_dict)(**kwargs)
 
-    resources_dict = get_computer_resources(host=host,computer_spec=computer_spec,
+    resources_dict = get_computer_resources(host=host, computer_spec=computer_spec,
                                             flavour=flavour, environment=environment)
     cp.update_resources(**resources_dict)
 
@@ -556,7 +694,7 @@ def recompile_locally(asynchronous=False, **kwargs):
     """
     from os import environ, path, pardir
     lh=get_computer('localhost')
-    ds=code_compiler(url=lh,prefix=path.abspath(path.join(environ['BIGDFT_ROOT'],pardir)),
+    ds=code_compiler(url=lh,builddir=path.abspath(path.join(environ['BIGDFT_ROOT'],pardir, pardir)),
                      sourcedir=path.abspath(environ['BIGDFT_SUITE_SOURCES']))
     ds.run(asynchronous=asynchronous)
     if not asynchronous:

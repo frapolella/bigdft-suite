@@ -10,7 +10,8 @@ if 'GTK_PATH' in os.environ.keys():
     del os.environ['GTK_PATH']
 
 # module directory
-modulesets_dir = os.path.join(SRCDIR, 'modulesets')
+modulesets_dir = os.environ.get('BIGDFT_SUITE_MODULESETS_DIR',
+                                os.path.join(SRCDIR, 'modulesets'))
 
 # what modules to build?
 moduleset = 'suite'
@@ -37,12 +38,7 @@ skip = []
 tags = []
 
 # directories
-if os.path.exists('/opt/gnome'):
-    # /opt/gnome has been the default for a long time, and we keep on using it
-    # if it exists
-    prefix = '/opt/gnome'
-else:
-    prefix = os.path.join(os.getcwd(), "install")
+prefix = os.environ.get("BIGDFT_SUITE_PREFIX", os.path.join(os.getcwd(), "install"))
 
 top_builddir = '_jhbuild'  # If a relative path, prefix will be prepended
 

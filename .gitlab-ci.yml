@@ -112,7 +112,7 @@ Basic:
   # Identify target for pushing
   - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi
   - git remote -v
-  # Delete remote arget if non empty
+  # Delete remote target if non empty
   - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
   # Fetch the subrepo into the lib directory (prepare for pushing)
   - git subrepo fetch -d -v ${LIB_DIRECTORY} --branch=${REMOTE_BRANCH} || true

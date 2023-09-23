@@ -40,7 +40,8 @@ if sys.platform.startswith('win'):
 
 __all__ = [ 'Config' ]
 
-_defaults_file = os.path.join(os.getenv("JHBUILD_CUSTOM_PATH", SRCDIR), 'defaults.jhbuildrc')
+_defaults_file = os.path.join(os.getenv("JHBUILD_CUSTOM_PATH", SRCDIR),
+                              os.getenv("JHBUILD_DEFAULTS_JHBUILDRC", 'defaults.jhbuildrc'))
 if not os.path.exists(_defaults_file):
     _defaults_file = os.path.join(os.path.dirname(__file__), 'defaults.jhbuildrc')
 
