@@ -3,7 +3,21 @@ This module contains the definition of parser for computers which
 guarantee full interoperability with remotemanager API and
 commodity functions which are used on the context of PyBigDFT.
 """
-import yaml 
+from remotemanager import Dataset
+
+class RemoteFunction(Dataset):
+    """A function which is executed remotely.
+
+    This class subclasses `Dataset` and provides facilities to run
+    a single function. The approach is useful for functions which
+    have to be executed once.
+
+    """
+
+    def run(self, *args, **kwargs):
+        super().run(*args, **kwargs)
+
+
 
 def computerparser(resources):
     """Function to define a generic computer as a resource_parser.
@@ -41,7 +55,8 @@ def computerparser(resources):
         nomp = get_from_resources(kwargs, 'omp')
         nmpi = get_from_resources(kwargs, 'mpi')
         nnodes = get_from_resources(kwargs, 'nodes')
-        ngpus = get_from_resources(kwargs, 'gpus_per_node')
+        ngpus_nodes = get_from_resources(kwargs, 'gpus_per_node')
+        ngpus = get_from_resources(kwargs, 'gpus')
         if not isnan(ncores):
             if nmpi is None:
                 nmpi = int(ncores/nomp)*nnodes
@@ -54,9 +69,9 @@ def computerparser(resources):
             options.append(pragma_line(pg, kwargs['mpi'].flag, str(nmpi)))
         if not isnan(nnodes):
             options.append(pragma_line(pg, kwargs['nodes'].flag, str(nnodes)))
-        if not isnan(ngpus) and ngpus is not None:
-            gpus = min(ngpus*nnodes, nmpi)
-            options.append(pragma_line(pg, kwargs['gpus_per_node'].flag, str(gpus)))
+        if not isnan(ngpus) and ngpus is not None and not isnan(nmpi) and not isnan(nnodes):
+            gpus = min(ngpus_nodes*nnodes, nmpi)
+            options.append(pragma_line(pg, kwargs['gpus'].flag, str(gpus)))
         return options
 
     def substitute_carets(strvalue, kwargs):
@@ -66,7 +81,7 @@ def computerparser(resources):
           key = strvalue[start+1:end]
           val = kwargs[key].value  #should be present
           strvalue = strvalue.replace('<'+key+'>',val)
-          return substitute_carets(strvalue)
+          return substitute_carets(strvalue, kwargs)
         else:
           return strvalue
 
@@ -219,16 +234,19 @@ git_push_localhost="""
    branch: BRANCH=
    remote: REMOTE=
    remote_sourcedir: REMOTE_SOURCEDIR=
- optional_defaults:   
+ optional_resources:
+   git: GIT=
+ optional_defaults:
+   git: git   
    export:
-      - REMOTE_URL=${REMOTE}/${REMOTE_SOURCEDIR}
+      - REMOTE_URL=git+ssh://${REMOTE}/${REMOTE_SOURCEDIR}
    post_export:
-      - echo "Including $REMOTE_URL as $REMOTE"
-      - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi      
-      - echo "Delete remote target if non empty"
-      - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
-      - echo "Pushing external repo"
-      - git push ${REMOTE} ${BRANCH}:${REMOTE_BRANCH}
+      - echo "Including $REMOTE_URL as $REMOTE" 1>compile_stdout 2>compile_stderr
+      - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi 1>>compile_stdout 2>>compile_stout
+      - echo "Delete remote target if non empty" 1>>compile_stdout 2>>compile_stderr
+      - ${GIT} push ${REMOTE} --delete ${REMOTE_BRANCH} || true 1>>compile_stdout 2>>compile_stdout
+      - echo "Pushing external repo" 1>>compile_stdout 2>>compile_stderr
+      - ${GIT} push ${REMOTE} ${BRANCH}:${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stdout
 """
 
 git_update="""
@@ -236,11 +254,11 @@ git_update="""
    branch: BRANCH=
  optional_defaults:
    post_export:
-      - echo "Pulling external repo into build"
-      - git checkout ${REMOTE_BRANCH}
-      - git checkout -f
-      - git checkout ${BRANCH}
-      - git merge ${REMOTE_BRANCH}
+      - echo "Pulling external repo into build" 1>compile_stdout 2>compile_stderr
+      - git checkout ${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stdout
+      - git checkout -f 1>>compile_stdout 2>>compile_stdout
+      - git checkout ${BRANCH} 1>>compile_stdout 2>>compile_stdout
+      - git merge ${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stdout
 """
 
 
@@ -252,17 +270,17 @@ def execute_cmd_list(url, remote_dir, cmds, stdout, stderr):
         print(url.cmd(remote_dir+' && '+cmd+'1 >>'+stdout+' 2>>'+stderr))
 
 
-def compile_sdtout_tail():
+def file_tail(filename):
     import codecs
-    with codecs.open('compile_sdtout', 'r', encoding='unicode_escape') as ofile:
+    with codecs.open(filename, 'r', encoding='unicode_escape') as ofile:
         lines = list(ofile.readlines())
     tail=min(5, len(lines))
-    return lines[-tail:] if len(lines) > 0 else ['No Output']
-
+    return '\n'.join(lines[-tail:]) if len(lines) > 0 else 'No Output'
 
 
 def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
-                 intermediate_branch='tmp_update', host=None, computer_spec={}, **kwargs):
+                 intermediate_branch='tmp_update', git='git', url=None,
+                 host=None, computer_spec={}, **kwargs):
     """A Dataset to update the code remotely.
 
     This function creates a dataset that can be used to update the code
@@ -276,26 +294,40 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
         remote_sourcedir (str): the remote directory        
         branch (str): the local branch to be remotely pushed
         remote_branch (str): the remote branch in which the source tree will end
-        host (str): host name of the computer database to update the computer
+        intermediate_branch (str): the intermediate branchi which will be used for the update
+        git (std): the git command which will be used for the transfer, useful for the sshpass case.
+        url(~py:remotemanager:URL): a url class used to the Dataset creation.
+           Such class should be created with the `get_computer` function,
+           or a minima from the `computer_from_specs` inner function,
+           as its parser function should be `computerparser`.        
+        host (str): host name of the computer database to update the computer.
+           Can be useful only if `url` is not provided.
         computer_spec (dict): extra spec to complement the host.
+           Can be useful only if `url` is not provided.
         **kwargs: to be used for the creation of the remote url.
 
     Returns:
-        str: the output of the update procedure.
+        py:remotemanager:Dataset : the Dataset instance containing one 
+           single runner which issue the compilation. Ready to run.
+           The `fetch_results()` command on such dataset retrieved in the
+           `compile` directory, two files, the `compile_stdout` and `compile_stderr`
+           which can be inspected for potential problems.
+           The results of this single runner contains the last lines of the stdout file.
 
     """
-
+    from remotemanager import Dataset
     lhs, lhsd = get_computer_specs('localhost', action='push_to_remote')
     lh = computer_from_specs(lhs, **lhsd)()
 
-    ds_push=Dataset(compile_sdtout_tail, url=lh, name='push_to_remote', skip=False,
+    ds_push=Dataset(file_tail, url=lh, name='push_to_remote', skip=False,
                local_dir='compile', 
                remote_dir= sourcedir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
-               verbose=True)
+               verbose=False)
 
     ds_push.append_run(sourcedir=sourcedir, remote_sourcedir=remote_sourcedir,
-                       branch=branch, remote_branch=intermediate_branch)
+                       branch=branch, remote_branch=intermediate_branch,
+                       remote=url.host, git=git, args={'filename': 'compile_stdout'})
 
     ds_push.run(asynchronous=False)
 
@@ -304,26 +336,22 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
     print(ds_push.results[0])
     ds_push.hard_reset()
 
-    # then we can execute the git update remotely
-    rs, rsd = get_computer_specs(host=host, computer_spec=computer_spec, action='update')
-    url = computer_from_specs(rs, **rsd)(**kwargs)
+    if url is None:
+        # then we can execute the git update remotely
+        rs, rsd = get_computer_specs(host=host, computer_spec=computer_spec, action='update')
+        url = computer_from_specs(rs, **rsd)(**kwargs)
 
-    ds_update=Dataset(compile_sdtout_tail, url=url, name='update', skip=False,
+    ds_update=Dataset(file_tail, url=url, name='update', skip=False,
                local_dir='compile', 
                remote_dir= remote_sourcedir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
                verbose=True)
 
     ds_update.append_run(sourcedir=remote_sourcedir,
-                         branch=remote_branch, remote_branch=intermediate_branch)
+                         branch=remote_branch, remote_branch=intermediate_branch,
+                         args={'filename': 'compile_stdout'})
 
-    ds_update.run(asynchronous=False)
-    ds_update.fetch_results()
-    assert all(ds_update.is_finished), 'Update dataset not correctly ended'
-    tail = ds_update.results[0]
-    ds_update.hard_reset()
-
-    return tail
+    return ds_update
 
 
 
@@ -371,7 +399,6 @@ def code_compiler(url, **kwargs):
     """
     from remotemanager import Dataset
     from os.path import basename, dirname, join
-    from futile.Utils import kw_pop
 
     if 'rcfile' in kwargs:
         rcfile = kwargs.pop('rcfile')
@@ -381,15 +408,15 @@ def code_compiler(url, **kwargs):
         extra_send = {}
         extra_rcfile = {}
 
-    kwargs_tmp, remote_dir = kw_pop('builddir', '$HOME/binaries', **kwargs)
+    remote_dir = kwargs.get('builddir', '$HOME/binaries')
 
-    ds=Dataset(compile_sdtout_tail, url=url, name='compile_code_rm', skip=False,
+    ds=Dataset(file_tail, url=url, name='compile_code_rm', skip=False,
                local_dir='compile', 
                remote_dir= remote_dir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
                **extra_send)
 
-    ds.append_run(**extra_rcfile, **kwargs_tmp)
+    ds.append_run(args={'filename': 'compile_stdout'},**extra_rcfile, **kwargs)
 
     return ds
 
@@ -524,8 +551,11 @@ leonardo:
         output: <jobname>.o
         error: <jobname>.e
         pragma: "#SBATCH"
-      submitter: srun
+      submitter: sbatch
   flavours:
+    frontend:
+      load:
+         - python/3.10.8--gcc--8.5.0
     nvhpc:
       load:
          - nvhpc/23.1 
