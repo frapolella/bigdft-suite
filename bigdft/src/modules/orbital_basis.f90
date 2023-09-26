@@ -1112,7 +1112,7 @@ contains
     character(len=*), intent(in), optional :: id !<id of the calling routine
     real(wp), dimension(:), target, optional :: phis_wvl
     type(orbitals_data), intent(in), optional, target :: orbsocc
-    real(wp), dimension(:), target, optional :: psirocc
+    real(wp), dimension(:), pointer, optional :: psirocc
     !other elements have to be added (comms etc)
     !local variables
     integer :: ilr,iorb

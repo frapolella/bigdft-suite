@@ -991,7 +991,7 @@ def df_fragment_forces(df):
 
 def _plot_systems_violinplot(cns, axs, titles):
     from matplotlib import pyplot as plt
-    from BigDFT.PostProcessing import system_violinplot
+    from BigDFT.PostProcessing import dict_distplot
     nsubplots = len(cns)
     if axs is None:
         fig, axs = plt.subplots(1, nsubplots)
@@ -999,7 +999,7 @@ def _plot_systems_violinplot(cns, axs, titles):
         fig = None
     for ax, cn, title in zip(axs, cns, titles):
         ax.set_title(title)
-        system_violinplot(cn, ax, reuse_ticks=True, widths=1.0)
+        dict_distplot(cn, ax, reuse_ticks=True, widths=1.0)
     if fig is not None:
         fig.tight_layout()
     return axs

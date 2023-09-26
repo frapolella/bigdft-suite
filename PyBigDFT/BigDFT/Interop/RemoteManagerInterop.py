@@ -723,9 +723,16 @@ def recompile_locally(asynchronous=False, **kwargs):
 
     """
     from os import environ, path, pardir
+    from futile.Utils import kw_pop
     lh=get_computer('localhost')
-    ds=code_compiler(url=lh,builddir=path.abspath(path.join(environ['BIGDFT_ROOT'],pardir, pardir)),
-                     sourcedir=path.abspath(environ['BIGDFT_SUITE_SOURCES']))
+    kwargs_tmp, builddir = kw_pop('builddir', 
+                                  path.abspath(path.join(environ['BIGDFT_ROOT'],pardir, pardir)),
+                                  **kwargs)
+    kwargs_tmp, sourcedir = kw_pop('sourcedir',
+                                    path.abspath(environ['BIGDFT_SUITE_SOURCES']),
+                                    **kwargs_tmp)
+    ds=code_compiler(url=lh,builddir=builddir,
+                     sourcedir=sourcedir, **kwargs_tmp)
     ds.run(asynchronous=asynchronous)
     if not asynchronous:
         ds.fetch_results()

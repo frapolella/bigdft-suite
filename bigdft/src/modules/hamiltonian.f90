@@ -34,17 +34,17 @@ contains
     real(wp), dimension(:), intent(in) :: psi
     type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
     type(band_structure_energies), intent(inout) :: eH_KS
-    !Local variables
-    integer :: ilr, iorb, ispsi
-    !real(gp), intent(out) :: ekin_sum,epot_sum,eexctX,eproj_sum,evsic
     real(wp), target, dimension(:), intent(out) :: hpsi
     type(GPU_pointers), intent(inout) :: GPU
-    type(orbitals_data), intent(in), optional :: orbsocc
+    !PAW variables:
+    type(paw_objects),intent(inout)::paw
+    type(orbitals_data), intent(in), optional, target :: orbsocc
     real(wp), dimension(:), pointer, optional :: psirocc
     real(wp), dimension(:), intent(inout), optional :: pspandkin
     logical, intent(in), optional :: restore
-    !PAW variables:
-    type(paw_objects),intent(inout)::paw
+    !Local variables
+    integer :: ilr, iorb, ispsi
+    !real(gp), intent(out) :: ekin_sum,epot_sum,eexctX,eproj_sum,evsic
     type(orbital_basis) :: psi_ob
     logical :: doRestore
 
@@ -82,9 +82,15 @@ contains
        end do
        call f_free_ptr(GPU%hpsi_ASYNC)
     else
-       call orbital_basis_associate(psi_ob,orbs=orbs,confdatarr=confdatarr,&
-            phis_wvl=psi,Lzd=Lzd,orbsocc=orbsocc,psirocc=psirocc,id='LochamPotKin')
-
+       call orbital_basis_associate(&
+            psi_ob,&
+            orbs=orbs,&
+            confdatarr=confdatarr,&
+            phis_wvl=psi,&
+            Lzd=Lzd,&
+            orbsocc=orbsocc,&
+            psirocc=psirocc,&
+            id='LochamPotKin')
        doRestore = .false.
        if (present(restore)) doRestore = restore .and. present(pspandkin)
        if (doRestore) then
