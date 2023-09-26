@@ -124,7 +124,7 @@ class BioSystemSerialization():
                 jsonfile = yamlfile.replace('.yaml', '.json')
             assert isfile(yamlfile), 'YAML Logfile: "'+yamlfile+'" not present'
             if not hasattr(biosys, 'logfile'):
-                log = Logfile(yamlfile)  # this may be very costly on large systems
+                log = Logfile(yamlfile)  # this may become very costly
             else:
                 log = biosys.logfile
             if not isfile(jsonfile):

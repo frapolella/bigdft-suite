@@ -1271,7 +1271,8 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
     return im
 
 
-def dict_distplot(system_dict, ax=None, reuse_ticks=False, kind='violin' **kwargs):
+def dict_distplot(system_dict, ax=None, reuse_ticks=False, kind='violin',
+                  **kwargs):
     """Represent a violinplot from a dictionary of values.
 
     Args:
