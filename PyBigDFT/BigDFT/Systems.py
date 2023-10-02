@@ -904,9 +904,9 @@ def point_particle_objects(df):
         P = None
     if 'qel_0' not in df and 'q0_0' in df:
         from BigDFT.Atoms import _nzion_default_psp as nzion
-        from numpy import array
+        from numpy import array, nan
         # The line below is potentially not needed
-        df['zion'] = array([nzion[s] for s in df['sym']])
+        df['zion'] = array([nzion.get(s, nan) for s in df['sym']])
         # we assume net monopole definition
         nzion = df['nel'] if 'nel' in df else df.get('nzion', df.get('zion'))
         df['qel_0'] = df['q0_0'] - nzion

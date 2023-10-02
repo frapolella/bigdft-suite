@@ -275,7 +275,7 @@ def file_tail(filename):
     with codecs.open(filename, 'r', encoding='unicode_escape') as ofile:
         lines = list(ofile.readlines())
     tail=min(5, len(lines))
-    return '\n'.join(lines[-tail:]) if len(lines) > 0 else 'No Output'
+    return ('\n'.join(lines[-tail:])).decode('unicode_escape') if len(lines) > 0 else 'No Output'
 
 
 def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
@@ -447,6 +447,59 @@ localhost:
           - BIGDFT_MPIRUN="$MPIRUN $MPI"
           - FUTILE_PROFILING_DEPTH=0
           - OMP_NUM_THREADS=$OMP
+archer2:
+  specs:
+    base:
+      optional_resources:
+          cores_per_node: cores_per_node
+      optional_defaults:
+          cores_per_node: 128
+      host: archer2
+    scheduler:
+      resources:
+        omp: --cpus-per-task=
+        time: --time=
+      required_or:
+         - mpi: --ntasks=
+           nodes: --nodes=
+      optional_resources:
+        qos: --qos=
+        partition: --partition=
+        jobname: --job-name=
+        queue: -q
+        output: -o
+        error: -e
+        export_flag: --export=
+      optional_defaults:
+        qos: standard
+        partition: <qos>
+        jobname: job
+        output: <jobname>.o
+        error: <jobname>.e
+        pragma: "#SBATCH"
+        export_flag: none
+      submitter: sbatch
+  flavours:
+    gnu:
+      pre_load:
+         - module swap PrgEnv-cray PrgEnv-gnu
+      load:
+         - cray-python
+         - mpi/openmpi/4.0.5
+         - mkl
+         - cmake
+  environments:
+    1.9.4-gnu-sep2023:
+      post_export:
+          - "source $PREFIX/bin/bigdftvars.sh"
+      export:
+          - PREFIX=/work/e572/e572/shared/bigdft_luigi/Build/install/
+          - BIGDFT_MPIRUN='srun --hint=nomultithread --distribution=block:block'
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_PLACES=cores 
+          - OMP_PROC_BIND=true
+          - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK      
 irene:
   specs:
     base:
