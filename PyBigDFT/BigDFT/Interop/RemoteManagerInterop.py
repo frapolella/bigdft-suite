@@ -275,7 +275,11 @@ def file_tail(filename):
     with codecs.open(filename, 'r', encoding='unicode_escape') as ofile:
         lines = list(ofile.readlines())
     tail=min(5, len(lines))
-    return ('\n'.join(lines[-tail:])).decode('unicode_escape') if len(lines) > 0 else 'No Output'
+    if len(lines) > 0:
+        tailout = (('\n'.join(lines[-tail:])).encode('unicode_escape')).decode('utf-8')
+    else:
+        tailout = 'No Output'
+    return tailout
 
 
 def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
@@ -496,10 +500,10 @@ archer2:
           - PREFIX=/work/e572/e572/shared/bigdft_luigi/Build/install/
           - BIGDFT_MPIRUN='srun --hint=nomultithread --distribution=block:block'
           - FUTILE_PROFILING_DEPTH=0
-          - OMP_PLACES=cores 
+          - OMP_PLACES=cores
           - OMP_PROC_BIND=true
           - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
-          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK      
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
 irene:
   specs:
     base:
@@ -594,12 +598,18 @@ leonardo:
          - mpi: -n
            nodes: -N
       optional_resources:
+        account: --account=
+        partition: -p
         jobname: -J
         queue: -q
         output: -o
         error: -e
         gpu: "--gres=gpu:"
+        memory: --mem=
       optional_defaults:
+        account: Max3_devel_2
+        partition: boost_usr_prod
+        memory: 300000
         jobname: job
         output: <jobname>.o
         error: <jobname>.e
@@ -620,7 +630,7 @@ leonardo:
       post_export:
           - "source $PREFIX/bin/bigdftvars.sh"
       export:
-          - PREFIX=/leonardo/home/userexternal/lgenoves/1.9.4.1/install
+          - PREFIX=/leonardo/home/userexternal/lgenoves/1.9.4-2/install
           - BIGDFT_MPIRUN=srun
           - FUTILE_PROFILING_DEPTH=0
           - OMP_PLACES=cores 
