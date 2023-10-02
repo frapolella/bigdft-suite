@@ -145,13 +145,15 @@ module rhopotential
             denspot%dpbox%mesh%hgrids,&
             denspot%rhov,energs%exc,energs%evxc,nspin,denspot%rho_C,denspot%rhohat,denspot%V_XC,xcstr)
 
-       call H_potential('D',denspot%pkernel,denspot%rhov,denspot%V_ext,ehart_ps,0.0_dp,.true.,&
-            quiet=denspot%PSquiet,rho_ion=denspot%rho_ion) !optional argument
 
        if (denspot%pkernel%method /= 'VAC') then
+         call H_potential('D',denspot%pkernel,denspot%rhov,denspot%V_ext,ehart_ps,0.0_dp,.true.,&
+            quiet=denspot%PSquiet,rho_ion=denspot%rho_ion) !optional argument
           energs%eelec=ehart_ps
           energs%eh=0.0_gp
        else
+         call H_potential('D',denspot%pkernel,denspot%rhov,denspot%V_ext,ehart_ps,0.0_dp,.true.,&
+            quiet=denspot%PSquiet)
           energs%eelec=0.0_gp
           energs%eh=ehart_ps
        end if
