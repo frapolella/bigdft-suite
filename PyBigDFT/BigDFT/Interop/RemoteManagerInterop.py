@@ -349,7 +349,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
                local_dir='compile', 
                remote_dir= remote_sourcedir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
-               verbose=True)
+               verbose=False)
 
     ds_update.append_run(sourcedir=remote_sourcedir,
                          branch=remote_branch, remote_branch=intermediate_branch,
@@ -625,12 +625,29 @@ leonardo:
          - openmpi/4.1.4--nvhpc--23.1-cuda-11.8
          - python/3.10.8--gcc--8.5.0
          - cuda/11.8
+    gnu:
+      load:
+         - openmpi/4.1.4--gcc--11.3.0-cuda-11.8
+         - python/3.10.8--gcc--11.3.0
+         - cuda/11.8
+         - intel-oneapi-mkl/2022.2.1
   environments:
     1.9.4-nvhpc:
       post_export:
           - "source $PREFIX/bin/bigdftvars.sh"
       export:
-          - PREFIX=/leonardo/home/userexternal/lgenoves/1.9.4-2/install
+          - PREFIX=/leonardo_work/Max3_devel_2/bigdft/1.9.4-nvhpc
+          - BIGDFT_MPIRUN=srun
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_PLACES=cores 
+          - OMP_PROC_BIND=true
+          - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+    1.9.4-gnu:
+      post_export:
+          - "source $PREFIX/bin/bigdftvars.sh"
+      export:
+          - PREFIX=/leonardo_work/Max3_devel_2/bigdft/1.9.4-gnu
           - BIGDFT_MPIRUN=srun
           - FUTILE_PROFILING_DEPTH=0
           - OMP_PLACES=cores 

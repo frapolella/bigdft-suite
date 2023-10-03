@@ -12,7 +12,7 @@ def lapack():
    return ' ' # ' --with-ext-linalg="-L${MKLROOT}/lib/intel64 -Wl,--no-as-needed -lmkl_gf_lp64 -lmkl_gnu_thread -lmkl_core -lgomp -lpthread -lm -ldl" '
 
 def conf_line():
-  return " FC=mpif90 FCFLAGS='-O2 -g -fPIC -fopenmp -fno-omit-frame-pointer' --enable-dynamic-libraries LIBS=-lstdc++  CFLAGS='-O2 -g -fPIC' " + lapack() + cuda()
+  return " FC=mpif90 FCFLAGS='-O2 -g -fPIC -fopenmp ' --enable-dynamic-libraries LIBS=-lstdc++  CFLAGS='-O2 -g -fPIC' " + lapack() + cuda()
 
 def cuda():
   return " --enable-cuda-gpu --enable-opencl 'NVCC_FLAGS=--compiler-options -fPIC' "
