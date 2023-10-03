@@ -546,13 +546,14 @@ module locreg_operations
       type(locreg_descriptors), intent(in) :: lr
       type(workarr_locham), intent(out) :: w
       !local variables
-      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
+      integer :: nw,nww,nf,nc, nfi
+      integer, dimension(3) :: nfs
 
-      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
-      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
-      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
+      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
+      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
+      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
       call locham_sizes(nw, nww, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
       call initialize_locham_sized(nspinor, nw, nww, nc, nf, nfi, &
            domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on, w)
     END SUBROUTINE initialize_work_arrays_locham_llr
