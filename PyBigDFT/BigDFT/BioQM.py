@@ -1152,13 +1152,13 @@ class BioSystem(System):
         if not hasattr(self, '_atomic_purities') and \
            not hasattr(self, '_purities'):
            if self.atomic_granularity:
-             self._atomic_purities = self.bigdft_tool.run_compute_purity(
+               self._atomic_purities = self.bigdft_tool.run_compute_purity(
                              self.atomic_system, self.logfile,
                              kxs=self.ks_matrix,
                              frag_indices=self.atomic_frag_indices)
            else:
-             self._atomic_purities = None
-             self._purities = self.bigdft_tool.run_compute_purity(
+               self._atomic_purities = None
+               self._purities = self.bigdft_tool.run_compute_purity(
                                 self, self.logfile,
                                 kxs=self.ks_matrix,
                                 frag_indices=self.frag_indices)

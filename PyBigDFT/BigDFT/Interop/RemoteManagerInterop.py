@@ -639,8 +639,8 @@ leonardo:
           - PREFIX=/leonardo_work/Max3_devel_2/bigdft/1.9.4-nvhpc
           - BIGDFT_MPIRUN=srun
           - FUTILE_PROFILING_DEPTH=0
-          - OMP_PLACES=cores 
-          - OMP_PROC_BIND=true
+          # - OMP_PLACES=cores 
+          # - OMP_PROC_BIND=true
           - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
           - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
     1.9.4-gnu:
@@ -650,10 +650,11 @@ leonardo:
           - PREFIX=/leonardo_work/Max3_devel_2/bigdft/1.9.4-gnu
           - BIGDFT_MPIRUN=srun
           - FUTILE_PROFILING_DEPTH=0
-          - OMP_PLACES=cores 
-          - OMP_PROC_BIND=true
+          # - OMP_PLACES=cores 
+          # - OMP_PROC_BIND=true
           - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
-          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK      
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+          - MKL_NUM_THREADS=$OMP_NUM_THREADS
 
 """
 
