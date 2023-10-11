@@ -207,21 +207,23 @@ class TimeData:
   def __init__(self, *filenames, **kwargs):
     """
     Class to analyze the timing from a Futile run
-    ------
-    Arguments
-    filenames: list of the files which have to be treated
-    plottype: Decide the default yscale for the plotting
-              May be "Percent" or "Seconds"
-    static: Show the plot statically for screenshot use
-    fontsize: Determine fontsize of the bar chart plot
-    nokey: Remove the visualization of the key from the main plot
-    counter: retrieve as reference value the counter provided
-    only_last: retrieve only the last document in the time.yaml
+
+    Arguments:
+      filenames: list of the files which have to be treated.
+      plottype: Decide the default yscale for the plotting.
+                May be "Percent" or "Seconds".
+      static: Show the plot statically for screenshot use.
+      fontsize: Determine fontsize of the bar chart plot.
+      nokey: Remove the visualization of the key from the main plot.
+      counter: retrieve as reference value the counter provided.
+      only_last: retrieve only the last document in the time.yaml.
+      widgets (bool): if True employ the widgets from matplotlib.
     """
     #here a try-catch section should be added for multiple documents
     #if (len(filename) > 1
     from futile import Figures as Fig
     only_last = kwargs.get('only_last',False)
+    self.widget_figures = kwargs.get('widgets', True)
     self.log=[]
     for filename in filenames:
       from futile import YamlIO as Yaml
@@ -235,7 +237,8 @@ class TimeData:
       #except:
       #  self.log+=yaml.load_all(open(filename, "r").read(), Loader = yaml.CLoader)
     #create the figure environemnt
-    self.figures=Fig.FigureSet(title='Profiling',QuitButton=True,twinaxes=True)
+    if self.widget_figures:
+      self.figures=Fig.FigureSet(title='Profiling',QuitButton=True,twinaxes=True)
     #self.barfig = None
     #self.axbars = None
     #self.newfigs =[]
@@ -307,12 +310,17 @@ class TimeData:
     self._refill_classes(counter)
     #here we might add the policy to add new figures or delete previous ones
     data=self.collect_categories(self.scf,self.vals)
-    fig,axis=self.figures[0]
-    axis.cla()
-    self.draw_barfigure(fig,axis,data,title="Counter "+counter)
+    self.actual_data = data
+    if self.widget_figures:
+      fig,axis=self.figures[0]
+      axis.cla()
+      self.draw_barfigure(fig,axis,data,title="Counter "+counter)
 
   def inspect_category(self,cat):
     data=self.find_items(cat,self.scf)
+    self.actual_data = data
+    if not self.widget_figures:
+      return
     if self.figures.exists(cat):
       newfig,newax=self.figures[cat]
       #erase the plot in case it is already available

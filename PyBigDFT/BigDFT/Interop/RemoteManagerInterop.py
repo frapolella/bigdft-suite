@@ -70,7 +70,7 @@ def computerparser(resources):
         if not isnan(nnodes):
             options.append(pragma_line(pg, kwargs['nodes'].flag, str(nnodes)))
         if not isnan(ngpus) and ngpus is not None and not isnan(nmpi) and not isnan(nnodes):
-            gpus = min(ngpus_nodes*nnodes, nmpi)
+            gpus = min(ngpus, nmpi/nnodes)
             options.append(pragma_line(pg, kwargs['gpus'].flag, str(gpus)))
         return options
 
