@@ -429,6 +429,8 @@ class Logfile:
                 instance = Logfile(dictionary=dtmp, label=label)
                 # now update the instance with the other value
                 instance._initialize_class(d)
+                if (instance.datadir is None):
+                    instance.datadir = self.datadir
                 self._instances.append(instance)
             # then we should find the best values for the dictionary
             print('Found', len(self._instances), 'different runs')
@@ -544,9 +546,12 @@ class Logfile:
                 self.memory[title] = getattr(self, key)
                 if key != 'memory_peak':
                     delattr(self, key)
-        datadir = os.path.join(self.log['outdir'],
-                               self.log['Data Writing directory'])
-        self.datadir = datadir
+        if ('outdir' in self.log):
+            datadir = os.path.join(self.log['outdir'],
+                                   self.log['Data Writing directory'])
+            self.datadir = datadir
+        else:
+            self.datadir = None
 
     def _fermi_level_from_evals(self, evals):
         import numpy
