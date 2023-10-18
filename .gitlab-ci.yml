@@ -274,8 +274,8 @@ pybigdft-examples:
     - micromamba activate bigdft_client
     - micromamba install -c conda-forge pip
     - pip install scipy future py3Dmol
-    - micromamba install -c conda-forge dftd4
-    - micromamba install -c conda-forge dftd4-python
+    # - micromamba install -c conda-forge dftd4
+    # - micromamba install -c conda-forge dftd4-python
     - micromamba install -c conda-forge simple-dftd3
     - micromamba install -c conda-forge dftd3-python
     - micromamba install -c conda-forge matplotlib
