@@ -282,7 +282,7 @@ contains
             err_id=ERR_MPI_WRAPPERS)
     end if
 
-    name = nodename_local(1:namelen)
+    call f_strcpy(src=nodename_local(1:namelen),dest=name%msg)
   end function fmpi_get_processor_name
 
   function mpitypesize_d0(foo) result(sizeof)
