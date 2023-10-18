@@ -14,6 +14,7 @@ subroutine G_PoissonSolver(iproc,nproc,planes_comm,iproc_inplane,inplane_comm,nc
      n1,n2,n3,nd1,nd2,nd3,md1,md2,md3,pot,zf,scal,mu0_square,mesh,offset,strten)
   use PSbase
   use wrapper_mpi
+  use mpif_module, only: MPI_DOUBLE_PRECISION
   !use memory_profiling
   use time_profiling, only: f_timing
   use dynamic_memory
@@ -408,7 +409,7 @@ subroutine G_PoissonSolver(iproc,nproc,planes_comm,iproc_inplane,inplane_comm,nc
           !LG: I am not convinced that putting MPI_ALLTOALL inside a loop
           !!   is a good idea: this will break OMP parallelization, moreover
           !!   the granularity of the external loop will impose too many communications
-          if (n3pr1 > 1 .and. inplane_comm/=MPI_COMM_NULL) then
+          if (n3pr1 > 1 .and. inplane_comm/=FMPI_COMM_NULL) then
             call f_timing(TCAT_PSOLV_COMPUT,'OF')
             call f_timing(TCAT_PSOLV_COMMUN,'ON')
 
@@ -480,7 +481,7 @@ subroutine G_PoissonSolver(iproc,nproc,planes_comm,iproc_inplane,inplane_comm,nc
           !input: I2,i1,j3,(jp3)
 
         !LG: this MPI_ALLTOALL is inside a loop. I think that it will rapidly become unoptimal
-        if (n3pr1 > 1 .and. inplane_comm/=MPI_COMM_NULL) then
+        if (n3pr1 > 1 .and. inplane_comm/=FMPI_COMM_NULL) then
             call f_timing(TCAT_PSOLV_COMPUT,'OF')
             call f_timing(TCAT_PSOLV_COMMUN,'ON')
 

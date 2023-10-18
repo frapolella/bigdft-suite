@@ -58,7 +58,8 @@
 module Poisson_Solver
    use f_enums, only: f_enumerator
    use dictionaries_base, only: dictionary
-   use wrapper_MPI, only: mpi_environment, MPI_DOUBLE_PRECISION
+   use wrapper_MPI, only: mpi_environment!, MPI_DOUBLE_PRECISION
+   use mpif_module, only: MPI_DOUBLE_PRECISION
    use box, only: cell
    use PSbase
    use psolver_environment, only: cavity_data
@@ -70,9 +71,9 @@ module Poisson_Solver
    private
 
    ! Associated MPI precisions.
-   integer, parameter :: mpidtypg=MPI_DOUBLE_PRECISION
-   integer, parameter :: mpidtypd=MPI_DOUBLE_PRECISION
-   integer, parameter :: mpidtypw=MPI_DOUBLE_PRECISION
+   ! integer, parameter :: mpidtypg=MPI_DOUBLE_PRECISION
+   ! integer, parameter :: mpidtypd=MPI_DOUBLE_PRECISION
+   ! integer, parameter :: mpidtypw=MPI_DOUBLE_PRECISION
 
    include 'configure.inc'
 

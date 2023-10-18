@@ -906,6 +906,7 @@ contains
 
   subroutine images_collect_results(imgs, igroup, nimages, mpi_env)
     use module_bigdft_mpi
+    use mpif_module, only: MPI_DOUBLE_PRECISION
     implicit none
     integer, intent(in) :: nimages
     type(run_image), dimension(nimages), intent(inout) :: imgs

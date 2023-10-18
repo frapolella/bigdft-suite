@@ -280,6 +280,7 @@ subroutine Surfaces_Kernel(iproc,nproc,mpi_comm,inplane_comm,n1,n2,n3,m3,nker1,n
      mesh,itype_scf,karray,mu0_screening)!,alpha)!,beta,gamma)!,n3pr2,n3pr1)
   use PSbase
   use wrapper_mpi
+  use mpif_module, only: MPI_DOUBLE_PRECISION
   use dynamic_memory
   use f_utils, only: f_zero
   use module_fft_sg, only: p_index
@@ -705,7 +706,7 @@ subroutine Surfaces_Kernel(iproc,nproc,mpi_comm,inplane_comm,n1,n2,n3,m3,nker1,n
      !! actually the result can be scattered since only a section of the
      !! kernel should be multiplied
      !if (iproc < n3pr1*n3pr2) then
-     if (inplane_comm /= MPI_COMM_NULL) then
+     if (inplane_comm /= FMPI_COMM_NULL) then
         call MPI_Bcast(karray,nker1*nker2*nker3/nproc,MPI_double_precision,&
              0,inplane_comm,ierr)
         !exception should be added

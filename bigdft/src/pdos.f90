@@ -580,8 +580,8 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (
       end do
 
       !define the result with a call to a wrapper
-      call MPI_GATHERV(work(1),(G%ncoeff+1)*orbs%norb_par(iproc,0),mpidtypw,&
-         &   pdos(1,1),(G%ncoeff+1)*orbs%norb_par(:,0),(G%ncoeff+1)*norb_displ,mpidtypw,&
+      call MPI_GATHERV(work(1),(G%ncoeff+1)*orbs%norb_par(iproc,0),mpitype(work),&
+         &   pdos(1,1),(G%ncoeff+1)*orbs%norb_par(:,0),(G%ncoeff+1)*norb_displ,mpitype(pdos),&
          &   0,bigdft_mpi%mpi_comm,ierr)
 
       call f_free(work)

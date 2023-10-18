@@ -6218,6 +6218,7 @@ contains
    subroutine sparsemm_new_timing(iproc, ncol_proc, col_proc, smat, a_seq, b, c, times_col)
      use yaml_output
      use dynamic_memory
+     use mpif_module, only: mpi_wtime
      implicit none
    
      !Calling Arguments

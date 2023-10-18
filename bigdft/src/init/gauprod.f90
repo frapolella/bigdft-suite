@@ -159,8 +159,12 @@ subroutine write_gaussian_information(iproc,nproc,orbs,G,coeffs,filename)
         gatherarr(jproc,2)=G%ncoeff*norb_tot*orbs%nspinor
      end do
 
-     call MPI_GATHERV(coeffs,gatherarr(iproc,1),mpidtypw,gaupsi,gatherarr(0,1),gatherarr(0,2),&
-          mpidtypw,0,bigdft_mpi%mpi_comm,ierr)
+     ! !LG: tentative MPI for gather function 
+     ! counts = fmpi_counts(gatherarr)
+     ! gaupsi = f_malloc_gather(src=coeffs, counts=counts, comm=bigdft_mpi%mpi_comm)
+
+     call MPI_GATHERV(coeffs,gatherarr(iproc,1),mpitype(coeffs),gaupsi,gatherarr(0,1),gatherarr(0,2),&
+          mpitype(gaupsi),0,bigdft_mpi%mpi_comm,ierr)
 
      call f_free(gatherarr)
   else

@@ -18,6 +18,7 @@ subroutine conjgrad(runObj,outs,nproc,iproc,ncount_bigdft)
   use module_bigdft_mpi
   use wrapper_linalg
   use module_bigdft_arrays
+  use mpif_module, only: MPI_DOUBLE_PRECISION
   implicit none
   integer, intent(in) :: nproc,iproc
   integer, intent(inout) :: ncount_bigdft
@@ -571,6 +572,7 @@ subroutine vstepsd(runObj,outs,nproc,iproc,ncount_bigdft)
   use minpar
   use module_bigdft_output
   use module_bigdft_mpi
+  use mpif_module, only: MPI_DOUBLE_PRECISION
   use f_trees
   implicit none
   !Arguments

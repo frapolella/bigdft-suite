@@ -1200,7 +1200,8 @@ subroutine analyze_kernel(ntmb, norb, nat, coeff, kernel, rxyz, on_which_atom)
   ! Check that this is a monoproc run
   call mpi_initialized(mpi_initd, ierr)
   if (mpi_initd) then
-      call mpi_comm_size(mpi_comm_world, nproc, ierr)
+      nproc = mpisize()
+      !call mpi_comm_size(mpi_comm_world, nproc, ierr)
   else
       nproc = 1
   end if

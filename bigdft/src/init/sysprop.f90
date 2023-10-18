@@ -535,6 +535,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      !this routine should go in the locreg_operation module
      subroutine test_preconditioning()
        use locregs
+       use mpif_module, only: mpi_wtime
        implicit none
 
        !Local variables
@@ -1145,6 +1146,7 @@ subroutine lzd_init_llr(iproc, nproc, input, astruct, rxyz, orbs, lzd)
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
+  use mpif_module, only: mpi_wtime
   implicit none
 
   ! Calling arguments

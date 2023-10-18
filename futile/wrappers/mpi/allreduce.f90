@@ -36,6 +36,11 @@ module f_allreduce
      module procedure fmpi_allreduce_array_d1, fmpi_allreduce_array_i1
   end interface fmpi_allreduce
 
+
+  interface fmpi_reduce
+     module procedure fmpi_reduce_d0
+  end interface fmpi_reduce
+
   !> Receive datatype for nonblocking receive
   type, public :: fmpi_irecvbuf
     integer :: ncount = 0 !< number of dimension
@@ -53,7 +58,7 @@ module f_allreduce
     module procedure fmpi_irecvbuf_get_data_i0,fmpi_irecvbuf_get_data_i1      
   end interface
 
-  public :: fmpi_allreduce, assignment(=), fmpi_irecvbuf_get_data, nullify_fmpi_irecvbuf
+  public :: fmpi_allreduce, assignment(=), fmpi_irecvbuf_get_data, nullify_fmpi_irecvbuf, fmpi_reduce
 
   logical, parameter :: have_mpi2=.true.
 
@@ -220,6 +225,31 @@ module f_allreduce
     call f_free_ptr(w%i_receivebuf)
     call nullify_fmpi_irecvbuf(w)
   end subroutine deallocate_fmpi_irecvbuf
+
+  function fmpi_reduce_d0(sendbuf,op,comm,root) result(recvbuf)
+      use f_utils, only: f_get_option
+      implicit none
+      real(f_double) :: sendbuf
+      type(f_enumerator), intent(in), optional :: op
+      integer(fmpi_integer), intent(in), optional :: comm
+      integer(fmpi_integer), intent(in), optional :: root
+      real(f_double) :: recvbuf
+      !local variables
+      integer(fmpi_integer) :: root_, comm_, ierr
+
+      root_ = f_get_option(opt=root, default=0)
+      comm_ = fmpi_comm(comm)
+      call MPI_REDUCE(sendbuf,recvbuf,1,mpitype(sendbuf),&
+          int(toi(op),fmpi_integer),root_,comm_,ierr)
+
+      if (ierr /= FMPI_SUCCESS) then
+       call f_err_throw('An error in calling to MPI_REDUCE occured',&
+            err_id=ERR_MPI_WRAPPERS)
+       return
+      end if
+
+  end function fmpi_reduce_d0
+
 
   !>useful for reducing arrays of small size (especially stack-related)
   subroutine fmpi_allreduce_array_d1(val,irecvbuf,op,comm)

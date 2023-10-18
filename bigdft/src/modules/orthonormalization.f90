@@ -923,6 +923,7 @@ module orthonormalization
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
+      use mpif_module, only: mpi_double_precision
       implicit none
     
       integer, intent(in) :: iproc, nproc, norbu, norb

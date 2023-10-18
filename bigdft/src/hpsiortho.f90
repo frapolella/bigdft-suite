@@ -1311,8 +1311,8 @@ subroutine calc_moments(iproc,nproc,norb,norb_par,nvctr,nspinor,psi,mom_vec)
          end do
          norb_displ=4*norb_displ
 
-         call MPI_GATHERV(mom_vec(1,1,2),4*norb_par(iproc),mpidtypw,&
-            &   mom_vec(1,1,1),4*norb_par,norb_displ,mpidtypw,&
+         call MPI_GATHERV(mom_vec(1,1,2),4*norb_par(iproc),mpitype(mom_vec),&
+            &   mom_vec(1,1,1),4*norb_par,norb_displ,mpitype(mom_vec),&
          0,bigdft_mpi%mpi_comm,ierr)
 
          call f_free(norb_displ)

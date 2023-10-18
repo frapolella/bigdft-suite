@@ -9,8 +9,8 @@ module module_bigdft_mpi
   public
 
   type(mpi_environment), save :: bigdft_mpi !< Contains all data needed for MPI processes
-  integer, parameter :: mpidtypd = MPI_DOUBLE_PRECISION
-  integer, parameter :: mpidtypw = MPI_DOUBLE_PRECISION
+  ! integer, parameter :: mpidtypd = MPI_DOUBLE_PRECISION
+  ! integer, parameter :: mpidtypw = MPI_DOUBLE_PRECISION
 
 contains
 
@@ -24,12 +24,14 @@ contains
     integer :: iproc,nproc,ngroup_size
 
     call wmpi_init_thread(ierr)
-    if (ierr /= MPI_SUCCESS) return
+    if (ierr /= FMPI_SUCCESS) return
 
     !here wrappers for MPI should be used
-    call MPI_COMM_RANK(MPI_COMM_WORLD,iproc,ierr)
-    call MPI_COMM_SIZE(MPI_COMM_WORLD,nproc,ierr)
-    if (ierr /= MPI_SUCCESS) return
+    iproc = mpirank()
+    nproc = mpisize()
+    ! call MPI_COMM_RANK(MPI_COMM_WORLD,iproc,ierr)
+    ! call MPI_COMM_SIZE(MPI_COMM_WORLD,nproc,ierr)
+    ! if (ierr /= MPI_SUCCESS) return
 
     !if the taskgroup size is not a divisor of nproc do not create taskgroups
     ngroup_size=nproc
@@ -40,7 +42,7 @@ contains
        end if
     end if
 
-    call mpi_environment_set(bigdft_mpi,iproc,nproc,MPI_COMM_WORLD,ngroup_size)
+    call mpi_environment_set(bigdft_mpi,iproc,nproc,FMPI_COMM_WORLD,ngroup_size)
 
     !final values
     mpi_info(1)=bigdft_mpi%iproc

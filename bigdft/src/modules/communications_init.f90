@@ -1309,6 +1309,7 @@ module communications_init
       use module_bigdft_errors
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use mpif_module, only : mpi_double_precision
       use locregs
       implicit none
 
@@ -2307,6 +2308,7 @@ module communications_init
       use bounds, only: check_whether_bounds_overlap
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use mpif_module, only: mpi_integer8
       implicit none
 
       ! Calling arguments
@@ -2580,9 +2582,9 @@ module communications_init
                nrecvdspls, ndimpsi)
       use module_bigdft_arrays
       use dictionaries
-      use wrapper_mpi
+      !use wrapper_mpi
       use f_utils
-      use module_bigdft_mpi
+      use module_bigdft_mpi, only: fmpi_alltoall, bigdft_mpi
       use yaml_strings, only: yaml_toa
       use module_types
       implicit none
@@ -3290,6 +3292,7 @@ module communications_init
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_bigdft_arrays
+      use mpif_module, only : mpi_double_precision
       implicit none
 
       ! Calling arguments
@@ -3309,8 +3312,8 @@ module communications_init
       character(len=*),parameter:: subname='initialize_communication_potential'
       !integer,dimension(6) :: ise
       integer,dimension(2) :: blocklengthsx, blocklengthsy, types, xyblock_type, nblocksy
-      integer(kind=mpi_address_kind),dimension(2) :: displacementsx, displacementsy
-      integer(kind=mpi_address_kind) :: lb, extent
+      integer(kind=fmpi_address),dimension(2) :: displacementsx, displacementsy
+      integer(kind=fmpi_address) :: lb, extent
       integer :: nsegx, nsegy, xline_type, size_of_double, size_datatype, n1, n2, n3, i
       integer,dimension(2) :: iis3, iie3, iis2, iie2, iis1, iie1, nlen1, nlen2, nlen3
       !integer,dimension(:),allocatable :: derived_types
@@ -3580,14 +3583,14 @@ module communications_init
                           !!displacementsx(2)=int(ii-1,kind=mpi_address_kind)
                           blocklengthsx(1)=ii-is1+1
                           blocklengthsx(2)=ie1-comgp%ise(1)+1
-                          displacementsx(1)=int(0*size_of_double,kind=mpi_address_kind)
-                          displacementsx(2)=int((comgp%ise(1)-1)*size_of_double,kind=mpi_address_kind)
+                          displacementsx(1)=int(0*size_of_double,kind=fmpi_address)
+                          displacementsx(2)=int((comgp%ise(1)-1)*size_of_double,kind=fmpi_address)
                       else
                           nsegx=1
                           blocklengthsx(1)=comgp%ise(2)-comgp%ise(1)+1
                           blocklengthsx(2)=0
-                          displacementsx(1)=int(0*size_of_double,kind=mpi_address_kind)
-                          displacementsx(2)=int(comgp%ise(2)*size_of_double,kind=mpi_address_kind)
+                          displacementsx(1)=int(0*size_of_double,kind=fmpi_address)
+                          displacementsx(2)=int(comgp%ise(2)*size_of_double,kind=fmpi_address)
                       end if
                       if (comgp%ise(4)>lzd%glr%mesh%ndims(2)) then
                           ! Take modulo and make sure that it stays smaller than the beginning
@@ -3607,14 +3610,14 @@ module communications_init
                           !!displacementsy(2)=int(ii-1,kind=mpi_address_kind)
                           blocklengthsy(1)=ii-is2+1
                           blocklengthsy(2)=ie2-comgp%ise(3)+1
-                          displacementsy(1)=int(0*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
-                          displacementsy(2)=int((comgp%ise(3)-1)*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
+                          displacementsy(1)=int(0*lzd%glr%mesh%ndims(1)*size_of_double,kind=fmpi_address)
+                          displacementsy(2)=int((comgp%ise(3)-1)*lzd%glr%mesh%ndims(1)*size_of_double,kind=fmpi_address)
                       else
                           nsegy=1
                           blocklengthsy(1)=comgp%ise(4)-comgp%ise(3)+1
                           blocklengthsy(2)=0
-                          displacementsy(1)=int(0*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
-                          displacementsy(2)=int(comgp%ise(4)*lzd%glr%mesh%ndims(1)*size_of_double,kind=mpi_address_kind)
+                          displacementsy(1)=int(0*lzd%glr%mesh%ndims(1)*size_of_double,kind=fmpi_address)
+                          displacementsy(2)=int(comgp%ise(4)*lzd%glr%mesh%ndims(1)*size_of_double,kind=fmpi_address)
                       end if
 
                       !!!if(is3<is3min .or. ioverlap==1) then
@@ -3665,7 +3668,7 @@ module communications_init
                               !!write(*,*) 'iproc, iseg, blocklengthsy(iseg)', iproc, iseg, blocklengthsy(iseg)
                               if (nproc>1) then
                                   call mpi_type_create_hvector(blocklengthsy(iseg), 1, &
-                                       int(size_of_double*lzd%glr%mesh%ndims(1),kind=mpi_address_kind), &
+                                       int(size_of_double*lzd%glr%mesh%ndims(1),kind=fmpi_address), &
                                        xline_type, xyblock_type(iseg), ierr)
                                   call mpi_type_commit(xyblock_type(iseg), ierr)
                                   call mpi_type_size(xyblock_type(iseg), ii, ierr)

@@ -300,7 +300,7 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      scal=-2.0_dp*hgrids(1)*hgrids(2)/real(n1*n2*n3,dp)
   end if
   !here the case ncplx/= 1 should be added
-  call G_PoissonSolver(iproc,nproc,bigdft_mpi%mpi_comm,0,MPI_COMM_NULL,1,n1,n2,n3,nd1,nd2,nd3,md1,md2,md3,karray,zf(1,1,1),&
+  call G_PoissonSolver(iproc,nproc,bigdft_mpi%mpi_comm,0,FMPI_COMM_NULL,1,n1,n2,n3,nd1,nd2,nd3,md1,md2,md3,karray,zf(1,1,1),&
        scal,0.0_dp,mesh,offset,strten)
 
   !the value of the shift depends on the distributed i/o or not
@@ -418,7 +418,8 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      energies_mpi(1)=ehartreeLOC
      energies_mpi(2)=eexcuLOC
      energies_mpi(3)=vexcuLOC
-     call MPI_ALLREDUCE(energies_mpi(1),energies_mpi(4),3,mpidtypd,MPI_SUM,bigdft_mpi%mpi_comm,ierr)
+     call fmpi_allreduce(sendbuf=energies_mpi(1),recvbuf=energies_mpi(4),count=3,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+     !call MPI_ALLREDUCE(energies_mpi(1),energies_mpi(4),3,mpidtypd,MPI_SUM,bigdft_mpi%mpi_comm,ierr)
      eh=energies_mpi(4)
      exc=energies_mpi(5)
      vxc=energies_mpi(6)
@@ -447,15 +448,24 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
               istden=istden+n01*n02*n03
               istglo=istglo+n01*n02*n03
            end if
-           call MPI_ALLGATHERV(MPI_IN_PLACE,gather_arr(iproc,1),mpidtypw,&
-                rhopot(istglo),gather_arr(0,1),gather_arr(0,2),mpidtypw,&
-                bigdft_mpi%mpi_comm,ierr)
+
+           call fmpi_allgather(rhopot(istglo),sendcount=gather_arr(iproc,1),&
+              recvcounts=gather_arr(:,1),displs=gather_arr(:,2),&
+              comm=bigdft_mpi%mpi_comm)
+           
+           ! call MPI_ALLGATHERV(MPI_IN_PLACE,gather_arr(iproc,1),mpidtypw,&
+           !      rhopot(istglo),gather_arr(0,1),gather_arr(0,2),mpidtypw,&
+           !      bigdft_mpi%mpi_comm,ierr)
 
            !if it is the case gather also the results of the XC potential
            if (xc%ixc /=0 .and. .not. sumpion) then
-              call MPI_ALLGATHERV(MPI_IN_PLACE,gather_arr(iproc,1),&
-                   mpidtypw,pot_ion(istglo),gather_arr(0,1),gather_arr(0,2),&
-                   mpidtypw,bigdft_mpi%mpi_comm,ierr)
+             call fmpi_allgather(pot_ion(istglo),sendcount=gather_arr(iproc,1),&
+                recvcounts=gather_arr(:,1),displs=gather_arr(:,2),&
+                comm=bigdft_mpi%mpi_comm)
+
+              ! call MPI_ALLGATHERV(MPI_IN_PLACE,gather_arr(iproc,1),&
+              !      mpidtypw,pot_ion(istglo),gather_arr(0,1),gather_arr(0,2),&
+              !      mpidtypw,bigdft_mpi%mpi_comm,ierr)
 
            end if
         end do

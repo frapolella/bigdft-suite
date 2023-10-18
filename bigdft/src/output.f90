@@ -16,8 +16,8 @@ subroutine print_logo()
   use module_bigdft_mpi
   use module_bigdft_config
   implicit none
-  integer :: namelen,ierr
-  character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
+  ! integer :: namelen,ierr
+  ! character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
   integer :: nthreads
   !integer, parameter :: ln = 1024
 !$ integer :: omp_get_max_threads
@@ -91,8 +91,9 @@ subroutine print_logo()
   call yaml_map('Version Number',package_version)
   call yaml_map('Timestamp of this run',yaml_date_and_time_toa())
 
-  call MPI_GET_PROCESSOR_NAME(nodename_local,namelen,ierr)
-  if (ierr ==0) call yaml_map('Root process Hostname',trim(nodename_local))
+  ! call MPI_GET_PROCESSOR_NAME(nodename_local,namelen,ierr)
+  ! if (ierr ==0) call yaml_map('Root process Hostname',trim(nodename_local))
+  call yaml_map('Root process Hostname',fmpi_get_processor_name())
   call yaml_map('Number of MPI tasks',bigdft_mpi%nproc)
 
   nthreads = 0

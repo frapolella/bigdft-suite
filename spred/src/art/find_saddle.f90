@@ -12,6 +12,7 @@
 !> Module saddles used by ART
 module saddles
   use wrapper_MPI
+  use mpif_module, only: MPI_REAL8, MPI_COMM_WORLD, MPI_INTEGER
   implicit none
   
   integer :: natom_displaced    ! # of local atoms displaced
@@ -80,6 +81,7 @@ subroutine find_saddle( success, saddle_energy )
   use saddles, only : type_events
   use bigdft_forces, only : in_system
   use wrapper_MPI
+  use mpif_module, only: MPI_REAL8, MPI_COMM_WORLD, MPI_INTEGER
   implicit none
 
   !Arguments
@@ -234,7 +236,7 @@ subroutine local_move( )
      end if 
   end if
 
-  call MPI_Bcast(that, 1,MPI_INTEGER,0,MPI_COMM_WORLD,ierror)
+  call MPI_Bcast(that, 1,MPI_INTEGER,0,FMPI_COMM_WORLD,ierror)
 
   ! for dual_search:
   if ( dual_search ) then
@@ -528,7 +530,7 @@ subroutine list_and_local ()
        if ( constr(that) == 0 ) exit 
      end do
   end if
-  call MPI_Bcast(that, 1,MPI_INTEGER,0,MPI_COMM_WORLD,ierror)
+  call MPI_Bcast(that, 1,MPI_INTEGER,0,FMPI_COMM_WORLD,ierror)
 
   ! for dual_search:
   if ( dual_search ) then
@@ -708,7 +710,7 @@ subroutine center_and_norm ( step )
   end if
                                       ! Redistribute the information.
   nat = 3*NATOMS
-  call MPI_Bcast(dr,nat,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
+  call MPI_Bcast(dr,nat,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
                                       ! Update the position using this random displacement
   pos = pos + dr  
                                       ! Now, we normalize dr to get the initial_direction
@@ -843,7 +845,7 @@ subroutine coord_based_move( )
 
   end do
 
-  call MPI_Barrier(MPI_COMM_WORLD,ierror) 
+  call MPI_Barrier(FMPI_COMM_WORLD,ierror) 
   if (iproc==0) then
                                            ! Only between totally free atoms 
      do 
@@ -871,7 +873,7 @@ subroutine coord_based_move( )
      end if
   end if
 
-  call MPI_Bcast(that, 1,MPI_INTEGER,0,MPI_COMM_WORLD,ierror)
+  call MPI_Bcast(that, 1,MPI_INTEGER,0,FMPI_COMM_WORLD,ierror)
 
   call symmetry_break( )              !Breaks the initial symmetry.
 
@@ -995,7 +997,7 @@ subroutine guess_direction ( )
   yb => posb(NATOMS+1:2*NATOMS)
   zb => posb(2*NATOMS+1:3*NATOMS)
 
-  call MPI_Barrier(MPI_COMM_WORLD,ierror)
+  call MPI_Barrier(FMPI_COMM_WORLD,ierror)
   ! a small noise helps if we fail in the attempt
   if (iproc == 0 ) then
   do i = 1, NATOMS

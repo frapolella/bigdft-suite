@@ -543,6 +543,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   use at_domain, only: domain,change_domain_BC,domain_geocode
   use f_utils
   use module_bigdft_arrays
+  use mpif_module, only: mpi_double_precision
   implicit none
   integer, intent(in) :: iproc, nproc
   integer, intent(in) :: iformat, imatformat
@@ -585,7 +586,7 @@ subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,iformat,&
   logical, dimension(:,:), allocatable :: mpi_has_frag
   logical :: skip, binary
   integer :: itmb, jtmb, jat, ierr, imatformat_local, n1, n2, n3
-  integer :: stat(mpi_status_size)
+  integer :: stat(fmpi_status_size)
   integer, dimension(2,3) :: nbox, nboxf
   type(domain) :: dom
   !!$ integer :: ierr

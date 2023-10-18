@@ -865,6 +865,7 @@ module overlap_point_to_point
 
     subroutine P2P_data(iproc,OP2P,phi)!,psiw)
         use wrapper_MPI
+        use mpif_module, only: MPI_DOUBLE_PRECISION
         implicit none
         integer, intent(in) :: iproc
 
@@ -938,6 +939,7 @@ module overlap_point_to_point
     subroutine P2P_res(igpu, iproc,OP2P,phi)!,dpsiw)
         use wrapper_MPI
         use dynamic_memory
+        use mpif_module, only: MPI_DOUBLE_PRECISION
         use wrapper_linalg
         use gpu_utils_interfaces, only: copy_gpu_data_interface, synchronize_interface, poisson_daxpy_interface
         implicit none
