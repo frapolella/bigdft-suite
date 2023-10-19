@@ -272,7 +272,7 @@ pybigdft-examples:
     - eval "$(./bin/micromamba shell hook -s posix)"
     - micromamba create --name bigdft_client
     - micromamba activate bigdft_client
-    - micromamba install -c conda-forge pip
+    - micromamba install -c conda-forge python==3.11 pip
     - pip install scipy future py3Dmol
     - micromamba install -c conda-forge dftd4
     - micromamba install -c conda-forge dftd4-python
