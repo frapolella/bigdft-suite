@@ -24,8 +24,9 @@ module bigpoly_io
   use futile
   use dmatrixmodule, only : matrix_ldr, constructmatrixdfroms, destructmatrix
   use processgridmodule, only : constructprocessgrid, destructprocessgrid
+  use psmatrixalgebramodule, only : incrementmatrix
   use psmatrixmodule, only : matrix_ps, constructmatrixfrommatrixmarket, &
-     constructmatrixfrombinary, gathermatrixtoprocess, &
+     constructmatrixfrombinary, gathermatrixtoprocess, copymatrix, &
      writematrixtomatrixmarket, writematrixtobinary, destructmatrix
   use smatrixmodule, only : matrix_lsr, destructmatrix, printmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
@@ -88,7 +89,7 @@ module bigpoly_io
 
     !> Write a matrix to matrix market.
     subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
-        filename, binary, ispin)
+        filename, binary, nspin)
       !> Process information
       integer, intent(in) :: iproc, nproc, comm
       !> Input CheSS sparse matrix type
@@ -99,40 +100,76 @@ module bigpoly_io
       character(len=*), intent(in) :: filename
       !> True if it's a binary matrix.
       logical, intent(in) :: binary
-      !> Spin of the matrix
-      integer, intent(in) :: ispin
+      !> The spin of the system. We need to pass this explicitly because
+      !! the overlap matrix internally thinks it is spin=2
+      integer, intent(in) :: nspin
       ! Local variables
-      type(matrix_ps) :: ntinmat
-      type(matrix_lsr) :: lmat
+      type(matrix_ps) :: ntinmat, summat
       logical :: serial
+      integer :: ispin
+      character(len=100) :: sname
 
       call f_routine(id='write_matrix_mtx')
 
       ! Create the process grid
       call constructprocessgrid(comm, process_slices_in=1)
 
-      ! Conversion of input matrix.
-      call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, ispin)
-
-      ! Write
-      serial = bigpoly_options//'serial_io'
-      if (.not. serial) then
-         if (binary) then
-            call writematrixtobinary(ntinmat, filename)
-         else
-            call writematrixtomatrixmarket(ntinmat, filename)
-         end if
+      serial = bigpoly_options//'serial_io' 
+      if (nspin .eq. 1) then
+        sname = trim(trim(filename) // ".mtx")
+        call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, 1)
+        call bigpoly_write_helper(ntinmat, sname, iproc, serial, binary)
       else
-         call gathermatrixtoprocess(ntinmat, lmat)
-         if (iproc .eq. 0) call printmatrix(lmat, filename)
+        do ispin = 1, nspin
+          call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, &
+                               ispin)
+          if (ispin .eq. 1) then
+            sname = trim(trim(filename) // "_alpha.mtx")
+            call copymatrix(ntinmat, summat)
+          else
+            sname = trim(trim(filename) // "_beta.mtx")
+            call incrementmatrix(ntinmat, summat)
+          end if
+          call bigpoly_write_helper(ntinmat, sname, iproc, serial, binary)
+        end do
+        ! Write the sum
+        sname = trim(trim(filename) // ".mtx")
+        call bigpoly_write_helper(summat, sname, iproc, serial, binary)
       end if
 
       ! Cleanup
       call destructmatrix(ntinmat)
-      call destructmatrix(lmat)
+      call destructmatrix(summat)
       call destructprocessgrid()
 
       call f_release_routine()
     end subroutine bigpoly_write_matrix
+
+    subroutine bigpoly_write_helper(mat, filename, iproc, serial, binary)
+      !> The matrix to write
+      type(matrix_ps) :: mat
+      !> The filename to write
+      character(len=*), intent(in) :: filename
+      !> Process information
+      integer, intent(in) :: iproc
+      !> Whether to write in parallel or serial
+      logical, intent(in) :: serial
+      !> True if it's a binary matrix.
+      logical, intent(in) :: binary
+      type(matrix_lsr) :: lmat
+
+      if (.not. serial) then
+         if (binary) then
+            call writematrixtobinary(mat, filename)
+         else
+            call writematrixtomatrixmarket(mat, filename)
+         end if
+      else
+         call gathermatrixtoprocess(mat, lmat)
+         if (iproc .eq. 0) call printmatrix(lmat, filename)
+      end if
+
+      call destructmatrix(lmat)
+    end subroutine
 
 end module bigpoly_io

@@ -121,7 +121,7 @@ module bigpoly_solvers
 
     !> Solve for the density matrix using ntpoly.
     subroutine ntpoly_solve(iproc, nproc, comm, hmat, hval, smat, sval, &
-        dmat, dval, isq, nel, ebs, invert_overlap, ispin)
+        dmat, dval, isq, nel, ebs, invert_overlap)
       !> Process information
       integer, intent(in) :: iproc, nproc, comm
       !> The Hamiltonian matrix.
@@ -142,8 +142,6 @@ module bigpoly_solvers
       integer, intent(in) :: nel
       !> The energy value
       real(kind=mp),intent(out) :: ebs
-      !> The spin of the matrix
-      integer, intent(in) :: ispin
       !> Whether we need to invert the overlap matrix.
       logical, intent(in) :: invert_overlap
       ! Local variables
@@ -162,7 +160,7 @@ module bigpoly_solvers
       call constructprocessgrid(comm)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(iproc, nproc, comm, hmat, hval, nt_hmat, ispin)
+      call chess_to_ntpoly(iproc, nproc, comm, hmat, hval, nt_hmat, 1)
 
       ! Load Balancing.
       call constructrandompermutation(perm, nt_hmat%logical_matrix_dimension)
@@ -215,7 +213,7 @@ module bigpoly_solvers
       ebs = ebs * 2
 
       ! Conversion of output matrix
-      call ntpoly_to_chess(iproc, nproc, comm, nt_dmat, dmat, dval, ispin)
+      call ntpoly_to_chess(iproc, nproc, comm, nt_dmat, dmat, dval, 1)
 
       ! Cleanup
       call destructmatrix(nt_hmat)
