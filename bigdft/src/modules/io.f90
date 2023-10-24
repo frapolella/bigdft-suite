@@ -647,7 +647,7 @@ contains
                ! conversion of input matrix.
                call chess_to_ntpoly(iproc, bigdft_mpi%nproc, &
                                     bigdft_mpi%mpi_comm, linmat%smat(3), &
-                                    linmat%kernel_, ntinmat)
+                                    linmat%kernel_, ntinmat, 1)
                
                ! extract the relevant block of the kernel which corresponds to this fragment
                call GetMatrixSlice(ntinmat, ntoutmat, frag_map(1,1), frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1, &
@@ -1676,15 +1676,16 @@ contains
                (21<=iformat .and. iformat<=29)
       binary= (mod(iformat,10) /= WF_FORMAT_PLAIN)
 
-      ! William: Nspin=2 appears to have been broken some time ago.       
-      if (nspin == 2) then
-         call f_err_throw("nspin=2 does not work", &
-             err_name='BIGDFT_RUNTIME_ERROR')
-      end if
-
       if (has_ntpoly .and. sparse) then
-         call bigpoly_read_to_dense(mat(:,:,1), &
-             trim(filename)//'_sparse.mtx', comm, binary)
+         if (nspin == 1) then
+            call bigpoly_read_to_dense(mat(:,:,1), &
+                trim(filename)//'_sparse.mtx', comm, binary)
+         else
+            call bigpoly_read_to_dense(mat(:,:,1), &
+                trim(filename)//'_alpha_sparse.mtx', comm, binary)
+            call bigpoly_read_to_dense(mat(:,:,2), &
+                trim(filename)//'_beta_sparse.mtx', comm, binary)
+         end if
       else if (.not. sparse) then ! built in read
          iunit = 99
          call f_open_file(iunit, file=trim(filename)//'.bin', binary=binary)
@@ -1794,17 +1795,35 @@ contains
                trim(filename//'sparsematrix_metadata.dat'))
       end if
 
-      call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
-               write_sparse, write_matmul, iformat, tmb%linmat%smat(2), &
-               tmb%linmat%ham_, filename, "hamiltonian")
+      if (tmb%linmat%smat(3)%nspin == 2) then
+        call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+                 write_sparse, write_matmul, iformat, tmb%linmat%smat(2), &
+                 tmb%linmat%ham_, filename, "hamiltonian_alpha", 1)
+        call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+                 write_sparse, write_matmul, iformat, tmb%linmat%smat(2), &
+                 tmb%linmat%ham_, filename, "hamiltonian_beta", 2)
+      else
+        call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+                 write_sparse, write_matmul, iformat, tmb%linmat%smat(2), &
+                 tmb%linmat%ham_, filename, "hamiltonian")
+      end if
 
       call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(1), &
                tmb%linmat%ovrlp_, filename, "overlap")
 
-      call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
-               write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
-               tmb%linmat%kernel_, filename, "density_kernel")
+      if (tmb%linmat%smat(3)%nspin == 2) then
+        call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+                 write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+                 tmb%linmat%kernel_, filename, "density_kernel_alpha", 1)
+        call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+                 write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+                 tmb%linmat%kernel_, filename, "density_kernel_beta", 2)
+      else
+        call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
+                 write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
+                 tmb%linmat%kernel_, filename, "density_kernel")
+      end if
 
 
       ! write the matrices which are useful for complexity reduction analysis
@@ -1990,7 +2009,7 @@ contains
     ! This wraps up the selection of matrix format for writing out to disk.
     subroutine write_linear_selector(iproc, nproc, comm, binary, &
                write_dense, write_sparse, write_matmul, iformat, &
-               smat, mat, filename, matname)
+               smat, mat, filename, matname, ispin_in)
       use sparsematrix_base, only : matrices, sparse_matrix
       use sparsematrix_io, only: write_dense_matrix, write_sparse_matrix
       use bigpoly_io, only : bigpoly_write_matrix
@@ -2004,9 +2023,17 @@ contains
       type(sparse_matrix), intent(inout) :: smat
       type(matrices), intent(inout) :: mat
       character(len=*), intent(in) :: filename, matname
+      integer, intent(in), optional :: ispin_in
       character(len=128) :: sparse_format
+      integer :: ispin
 
       call f_routine(id='write_linear_selector')
+
+      if (present(ispin_in)) then
+        ispin = ispin_in
+      else
+        ispin = 1
+      end if
 
       if (write_dense) then
          call write_dense_matrix(iproc, nproc, comm, smat, mat, &
@@ -2023,7 +2050,8 @@ contains
                    trim(filename//trim(matname)//'_sparse'), write_matmul)
           else
               call bigpoly_write_matrix(iproc, nproc, comm, smat, mat, &
-                   trim(filename//trim(matname)//'_sparse.mtx'), binary)
+                   trim(filename//trim(matname)//'_sparse.mtx'), binary, &
+                   ispin)
           end if
       end if
 

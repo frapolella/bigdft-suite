@@ -88,7 +88,7 @@ module bigpoly_io
 
     !> Write a matrix to matrix market.
     subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
-        filename, binary)
+        filename, binary, ispin)
       !> Process information
       integer, intent(in) :: iproc, nproc, comm
       !> Input CheSS sparse matrix type
@@ -99,6 +99,8 @@ module bigpoly_io
       character(len=*), intent(in) :: filename
       !> True if it's a binary matrix.
       logical, intent(in) :: binary
+      !> Spin of the matrix
+      integer, intent(in) :: ispin
       ! Local variables
       type(matrix_ps) :: ntinmat
       type(matrix_lsr) :: lmat
@@ -110,7 +112,7 @@ module bigpoly_io
       call constructprocessgrid(comm, process_slices_in=1)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat)
+      call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, ispin)
 
       ! Write
       serial = bigpoly_options//'serial_io'
