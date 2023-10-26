@@ -17,6 +17,7 @@ program mpi_check
   use f_enums
   use test_mpi_wrappers
   use dynamic_memory
+  use mpif_module, only: MPI_DOUBLE_PRECISION, MPI_SUM, MPI_COMM_WORLD
   implicit none
 
   logical :: failed
@@ -98,6 +99,9 @@ contains
 subroutine f_open_file_mpi(unit,file,status,position,action,binary,comm)
   use yaml_strings, only: f_strcpy
   use dictionaries, only: f_err_throw
+  use mpif_module, only: MPI_COMM_SELF, MPI_MODE_RDWR, MPI_MODE_RDONLY, &
+      MPI_MODE_WRONLY, MPI_MODE_CREATE, MPI_MODE_EXCL, MPI_MODE_DELETE_ON_CLOSE, &
+      MPI_MODE_APPEND, MPI_MODE_SEQUENTIAL, MPI_INFO_NULL, MPI_SUCCESS
   implicit none
   !> integer of the unit. On entry, it indicates the
   !! suggested unit number. On exit, it indicates the free unit

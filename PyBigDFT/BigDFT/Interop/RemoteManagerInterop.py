@@ -579,6 +579,17 @@ irene:
           - BIGDFT_MPIRUN=ccc_mprun
           - FUTILE_PROFILING_DEPTH=0
           - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+    1.9.5-intel:
+      queue: rome
+      post_export:
+          - "source $PREFIX/bin/bigdftvars.sh"
+      export:
+          - PREFIX=/ccc/work/cont003/drf/genovesl/binaries/1.9.4-oneapi3/install
+          - MKL_DEBUG_CPU_TYPE=5
+          - BIGDFT_MPIRUN=ccc_mprun
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+
 
 leonardo:
   specs:

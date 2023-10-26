@@ -196,6 +196,30 @@ class polar_axis():
     return data
 
 
+def aggregate_names(data,list_agg):
+    """
+    Aggregate the names of the plot in some different categories
+    the structure of dict_agg should ba a list of tuples
+    (newkey ,[list of oldkeys])
+    between the original keys and the desired keys
+    """
+    newdata={newkey: 0.0 for newkey,oldkeys in list_agg}
+    for cat,dat in data:
+      found=False
+      for newkey,oldkeys in list_agg:
+        if cat in oldkeys:
+          newdata[newkey]+=dat
+          found=True
+          break
+      if not found: newdata[cat]=dat
+    result=[]
+    for newkeys,oldkeys in list_agg:
+      result.append((newkeys,newdata.pop(newkeys)))
+    for newkeys in newdata:
+      result.append((newkeys,newdata[newkeys]))
+    return result
+
+
 class TimeData:
   barwidth = 0.9  # 0.35
   ignored_counters = ['CPU parallelism',
@@ -288,7 +312,7 @@ class TimeData:
         if mpit is not None:
             mpi=mpit.get('MPI tasks')
             omp=mpit.get('OMP threads')
-            if title is "Unknown":
+            if title == "Unknown":
               title=str(mpi) if omp is None else str(mpi)+'-'+str(omp)
             ncores=mpi
             if omp is not None: ncores*=omp
@@ -506,29 +530,6 @@ class TimeData:
       names=[ids[i] for i in lup]
       return gpdata,names
 
-  def _aggregate_names(self,data,list_agg):
-    """
-    Aggregate the names of the plot in some different categories
-    the structure of dict_agg should ba a list of tuples
-    (newkey ,[list of oldkeys])
-    between the original keys and the desired keys
-    """
-    newdata={newkey: 0.0 for newkey,oldkeys in list_agg}
-    for cat,dat in data:
-      found=False
-      for newkey,oldkeys in list_agg:
-        if cat in oldkeys:
-          newdata[newkey]+=dat
-          found=True
-          break
-      if not found: newdata[cat]=dat
-    result=[]
-    for newkeys,oldkeys in list_agg:
-      result.append((newkeys,newdata.pop(newkeys)))
-    for newkeys in newdata:
-      result.append((newkeys,newdata[newkeys]))
-    return result
-
   def gnuplot_figure(self,lookup=None,epsfile=None,aggregate=None,select_category=None):
       """Create a figure to be plotted with gnuplot
 
@@ -543,7 +544,7 @@ class TimeData:
       """
       import Gnuplot,numpy as np
       data=self.collect_categories(self.scf,self.vals)
-      dataplot=data[0] if aggregate is None else self._aggregate_names(data[0],aggregate)
+      dataplot=data[0] if aggregate is None else aggregate_names(data[0],aggregate)
       gpdata,names=self._barplot_gnuplot(dataplot,self.ids,lookup,select_category)
       gp=Gnuplot.Gnuplot()
       gp("""
