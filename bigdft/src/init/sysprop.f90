@@ -797,16 +797,17 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
           end do
           call init_fragments(in,lorbs,atoms%astruct,ref_frags)
          frag_allocated=.true.
+         call input_check_psi_id(inputpsi, in%dir_output, &
+              orbs, lorbs, in%frag%nfrag_ref, in%lin%fragment_calculation, &
+              in%frag%dirname, ref_frags)
        else
           nullify(ref_frags)
          frag_allocated=.false.
        end if
 
-       call input_check_psi_id(inputpsi, in%dir_output, &
-            orbs, lorbs, in%frag%nfrag_ref, in%lin%fragment_calculation, in%frag%dirname, ref_frags)
-
        ! we need to deallocate the fragment arrays we just allocated as not a restart calculation so this is no longer needed
        if (frag_allocated .and. (.not. in%lin%fragment_calculation) .and. inputpsi /= 'INPUT_PSI_DISK_LINEAR') then
+
            do ifrag=1,in%frag%nfrag_ref
               call fragment_free(ref_frags(ifrag))
               ref_frags(ifrag)%astruct_frg%nat=-1
