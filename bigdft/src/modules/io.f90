@@ -51,7 +51,7 @@ module io
   character(len = *), parameter :: LOCREG = "locreg"
   character(len = *), parameter :: TAG_ASTRUCT = "ASTRUCT"
   character(len = *), parameter :: TAG_GLOBAL = "GLOBAL"
-  character(len = *), parameter :: LOCREGS = "locregs"
+  character(len = *), parameter :: LREGS = "locregs"
   character(len = *), parameter :: DESCRIPTORS = "descriptors"
   character(len = *), parameter :: KPTS = "kpts"
   character(len = *), parameter :: KPT = "kpt"
@@ -2451,7 +2451,7 @@ contains
      call yaml_map(ATOM_STRUCT, at, label = TAG_ASTRUCT, unit = iunit)
      call dict_free(at)
 
-     call yaml_sequence_open(LOCREGS, unit = iunit)
+     call yaml_sequence_open(LREGS, unit = iunit)
      call yaml_sequence_lr(glr, label = TAG_GLOBAL, unit = iunit, &
           export = exportGlr, lbin = lbin)
      withLocregs = any(orbs%inwhichlocreg > 1)
