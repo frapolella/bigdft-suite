@@ -242,6 +242,18 @@ class BrillouinZone():
             raise ValueError('Unrecognized units ('+units+')')
         return fac
 
+    def dump(self, path=None, npts=50, units='eV'):
+        if path is None:
+            ppath = BZPath(
+                self.lattice, self.special_paths[0], self.special_points, npts)
+        else:
+            ppath = path
+        toto = self.interpolator(ppath.path)
+        for b in toto.transpose():
+            for x, y in zip(ppath.xaxis, b):
+                print(x, y)
+            print()
+
     def plot(self, path=None, npts=50, units='eV', ax=None):
         import matplotlib.pyplot as plt
         if path is None:
