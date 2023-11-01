@@ -1149,8 +1149,8 @@ class BioSystem(System):
     @property
     def purities(self):
         from BigDFT.PostProcessing import superunits_purities
-        if (not hasattr(self, '_atomic_purities')
-            and not hasattr(self, '_purities')):
+        if not hasattr(self, '_atomic_purities') and
+           not hasattr(self, '_purities'):
             if self.atomic_granularity:
                 self._atomic_purities = self.bigdft_tool.run_compute_purity(
                              self.atomic_system, self.logfile,
