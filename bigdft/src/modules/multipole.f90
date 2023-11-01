@@ -1058,7 +1058,7 @@ module multipole
          !LG: attention to stack overflow here !
          !pot = pot + density
          call daxpy(size(density),1.0_gp,density,1,pot,1)
-        call plot_density(0,1,'full_pot.cube',&
+        call plot_density(0,'full_pot.cube',&
              at,at%astruct%rxyz,denspot%pkernel,1,pot)
 !!$
 !!$         !what if this API for axpy? Maybe complicated to understand
@@ -1132,7 +1132,7 @@ module multipole
          else
             filename = 'mppot.cube'
          end if
-         call plot_density(iproc,nproc,trim(filename),at,rxyz_noshift,denspot%pkernel,nspin=1,rho=density, &
+         call plot_density(iproc,trim(filename),at,rxyz_noshift,denspot%pkernel,nspin=1,rho=density, &
               ixyz0=ixyz0_)
          call f_free(rxyz_noshift)
       end if

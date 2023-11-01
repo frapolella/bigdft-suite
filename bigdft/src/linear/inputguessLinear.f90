@@ -20,7 +20,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
        & write_eigenvalues_data
   use get_basis, only: getLocalizedBasis, allocate_precond_arrays, deallocate_precond_arrays
   use get_kernel, only: get_coeff
-  use io, only: write_energies
+  use module_bigdft_scf_cycle, only: write_energies
   use module_types
   use gaussians, only: gaussian_basis, deallocate_gwf, nullify_gaussian_basis
   use Poisson_Solver, except_dp => dp, except_gp => gp

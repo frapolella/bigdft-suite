@@ -764,26 +764,6 @@ module module_interfaces
        end interface
 
        interface
-         subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs, iproc, nproc, nfrag, &
-                                       & frag_calc, frag_dir, ref_frags)
-         use module_types
-         use f_enums
-         use module_fragments
-         implicit none
-         integer, intent(out) :: input_wf_format         !< (out) Format of WF
-         type(f_enumerator), intent(inout) :: inputpsi   !< (in) indicate how check input psi, (out) give how to build psi
-         integer, intent(in) :: iproc                    !< (in)  id proc
-         integer, intent(in) :: nproc                    !< (in)  #proc
-         integer, intent(in) :: nfrag                    !< number of fragment directories which need checking
-         logical, intent(in) :: frag_calc
-         type(system_fragment), dimension(:), pointer :: ref_frags  !< number of orbitals for each fragment
-         character(len=100), dimension(nfrag), intent(in) :: frag_dir !< label for fragment subdirectories (blank if not a fragment calculation)
-         character(len = *), intent(in) :: dir_output
-         type(orbitals_data), intent(in) :: orbs, lorbs
-         END SUBROUTINE input_check_psi_id
-       end interface
-
-       interface
          subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nspden,hx,hy,hz,&
             gradient,rhocore)
          use module_precisions, only: gp,dp,wp
@@ -845,12 +825,12 @@ module module_interfaces
 
        interface
          subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,Lzd,&
-              iformat,dir_output,filename,ref_frags,orblist)
+              dir_output,filename,ref_frags,orblist)
          use module_precisions, only: gp,dp,wp
          use module_types
          use module_fragments
          implicit none
-         integer, intent(in) :: iproc, nproc, iformat
+         integer, intent(in) :: iproc, nproc
          type(orbitals_data), intent(inout) :: orbs  !< orbs related to the basis functions, inwhichlocreg generated in this routine
          type(atomic_structure), intent(in) :: astruct
          real(gp), dimension(3,astruct%nat), intent(in) :: rxyz
@@ -861,30 +841,6 @@ module module_interfaces
          integer, dimension(orbs%norb), optional :: orblist
          END SUBROUTINE initialize_linear_from_file
        end interface
-
-        interface
-          subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
-               iformat,imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,&
-               read_kernel,read_coeffs,max_nbasis_env,frag_env_mapping,orblist)
-          use module_precisions, only: gp,dp,wp
-          use module_types
-          use module_fragments
-          implicit none
-          integer, intent(in) :: iproc, nproc
-          integer, intent(in) :: iformat, imatformat
-          type(atoms_data), intent(in) :: at
-          type(DFT_wavefunction), intent(inout) :: tmb
-          real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-          !real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-          character(len=*), intent(in) :: dir_output, filename
-          type(fragmentInputParameters), intent(in) :: input_frag
-          type(system_fragment), dimension(:), pointer :: ref_frags
-          logical, intent(in) :: frag_calc, read_kernel, read_coeffs
-          integer, intent(in) :: max_nbasis_env
-          integer, dimension(input_frag%nfrag,max_nbasis_env,3), intent(inout) :: frag_env_mapping
-          integer, dimension(tmb%orbs%norb), intent(in), optional :: orblist
-          END SUBROUTINE readmywaves_linear_new
-        end interface
 
         interface
           subroutine allocate_auxiliary_basis_function(npsidim, subname, lphi, lhphi)

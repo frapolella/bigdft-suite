@@ -21,7 +21,7 @@ class NWChemCalculator(Runner):
         Runner.__init__(self, omp=str(omp), dry_run=dry_run, skip=skip,
                         mpi_run=mpi_run, verbose=verbose)
 
-        self.command = self._global_options['mpi_run'] + " mrchem"
+        self.command = self._global_options['mpi_run'] + " nwchem"
 
         if verbose:
             safe_print(
@@ -43,7 +43,7 @@ class NWChemCalculator(Runner):
         self._ensure_run_directory()
         sys = self.run_options["sys"]
         inp = self.run_options.get("input", {})
-        name = self.run_options.get("name", "mrchem")
+        name = self.run_options.get("name", "nwchem")
 
         inp = [NWBlock("start", name)] + [nwchem_geometry(sys)] + inp
 
@@ -98,7 +98,7 @@ class NWChemCalculator(Runner):
             else:
                 return "true"
 
-        iname = self.run_options.get("name", "mrchem")
+        iname = self.run_options.get("name", "nwchem")
         oname = self._get_logname()
 
         cmd = "cd " + self.run_dir + "; "
@@ -167,46 +167,76 @@ class NWChemLogfile():
             if "Beta electrons" in line:
                 self.noccb = int(line.split()[-1])
 
-    def get_tddft_root(self, idx, singlet_or_triplet="singlet"):
+    def get_tddft_roots(self):
         """
         If you run a tddft calculation, this will extract information
-        about a computed root.
-
-        Arguments:
-            idx (int): the index of the root (1-based index)
-            singlet_or_triplet (str): singlet or triplet root.
-
+        about the roots.
+    
         Returns:
-            (dict): dictionary of information.
+            (dict): dictionary mapping singlets / triplets lists of roots.
         """
-        if singlet_or_triplet == "singlet":
-            singlet = True
-        elif singlet_or_triplet == "triplet":
-            singlet = False
-        else:
-            raise ValueError("Must be singlet or triplet")
-        for off, line in enumerate(self.data):
-            if "Root" in line and int(line.split()[1]) == idx:
-                if line.split()[2] == "singlet" and singlet:
-                    break
-                elif line.split()[2] == "triplet" and not singlet:
-                    break
-
-        data = {}
-        data["Energy"] = float(line.split()[4])
-        data["Components"] = []
-        data["ETC"] = []
-        for line in self.data[off+2:]:
-            if "---------------------------------------" in line:
-                break
-            if "Occ" in line:
-                comp = {}
-                comp["Occ"] = int(line.split()[1])
-                comp["Virt"] = int(line.split()[5])
-                comp["Comp"] = float(line.split()[7])
-                data["Components"].append(comp)
+        def get_key():
+            key = ""
+            if line.split()[2] == "singlet":
+                key = "singlet"
+            elif line.split()[2] == "triplet":
+                key = "triplet"
+            else:  # spin unrestricted
+                spin_line = self.data[off + 1]
+                spin_exp = float(spin_line.split()[-1])
+                if abs(0.0 - spin_exp) < 1e-3:
+                    key = "singlet"
+                elif abs(0.75 - spin_exp) < 1e-3:
+                    key = "doublet"
+                elif abs(2.0 - spin_exp) < 1e-3:
+                    key = "triplet"
+            return key
+        def process_root():
+            root = {}
+            line = self.data[off]
+            if "S2" in self.data[off + 1]:
+                unrestricted = True
+                skip = 3
             else:
-                data["ETC"].append(line.strip())
+                unrestricted = False
+                skip = 2
+
+            if unrestricted:
+                root["Energy"] = float(line.split()[3])
+            else:
+                root["Energy"] = float(line.split()[4])
+            root["Components"] = []
+            root["ETC"] = []
+
+            for line in self.data[off+skip:]:
+                if "---------------------------------------" in line:
+                    break
+                if "Occ" in line:
+                    comp = {}
+                    comp["Occ"] = int(line.split()[1])
+                    if unrestricted:
+                        comp["Virt"] = int(line.split()[6])
+                        comp["Spin_Occ"] = line.split()[2] 
+                        comp["Comp"] = float(line.split()[9])
+                        comp["Spin_Virt"] = line.split()[7]
+                    else:
+                        comp["Virt"] = int(line.split()[5])
+                        comp["Comp"] = float(line.split()[7])
+                    root["Components"].append(comp)
+                else:
+                    root["ETC"].append(line.strip())
+            return root
+
+        # Iterate over roots
+        data = {}
+        for off, line in enumerate(self.data):
+            if "Root" in line:
+                # Singlet / Triplet / ETC
+                key = get_key()
+                if key not in data:
+                    data[key] = []
+                # Get the data
+                data[key].append(process_root())
 
         return data
 

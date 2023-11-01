@@ -684,7 +684,7 @@ END SUBROUTINE inputs_get_linear
 subroutine inputs_check_psi_id(inputpsi, input_wf_format, dir_output, ln, orbs, lorbs, iproc, nproc)
   use module_types
   use module_fragments
-  use module_interfaces, only: input_check_psi_id
+  use io, only: input_check_psi_id
   use f_enums
   implicit none
   integer, intent(out) :: input_wf_format
@@ -699,7 +699,7 @@ subroutine inputs_check_psi_id(inputpsi, input_wf_format, dir_output, ln, orbs, 
   nullify(ref_frags)
   frag_dir(1:len(frag_dir))=' '
   
-  call input_check_psi_id(inputpsi, input_wf_format, trim(dir_output), orbs, lorbs, iproc, nproc,0, .false., frag_dir, ref_frags)
+  call input_check_psi_id(inputpsi, trim(dir_output), orbs, lorbs,0, .false., frag_dir, ref_frags)
 END SUBROUTINE inputs_check_psi_id
 
 
@@ -877,7 +877,8 @@ END SUBROUTINE orbs_get_onwhichatom
 subroutine orbs_open_file(orbs, unitwf, name, ln, iformat, iorbp, ispinor)
   use module_types
   use public_enums
-  use io, only: open_filename_of_iorb
+  use io, only: filename_of_iorbp
+  use f_utils
   implicit none
   type(orbitals_data), intent(in) :: orbs
   integer, intent(in) :: ln, iformat, iorbp, ispinor
@@ -885,14 +886,16 @@ subroutine orbs_open_file(orbs, unitwf, name, ln, iformat, iorbp, ispinor)
   integer, intent(inout) :: unitwf
 
   character(len = ln) :: filename
+  character(len=500) :: filename_out
   integer :: i, iorb_out
   
   write(filename, *)
   do i = 1, ln, 1
      filename(i:i) = name(i)(1:1)
   end do
-  call open_filename_of_iorb(unitwf, (iformat == WF_FORMAT_BINARY), trim(filename), &
-       & orbs, iorbp, ispinor, iorb_out)
+  call filename_of_iorbp((iformat == WF_FORMAT_BINARY),trim(filename),orbs,iorbp, &
+       ispinor,filename_out,iorb_out)
+  call f_open_file(unitwf,file=filename_out,binary=(iformat == WF_FORMAT_BINARY))
 END SUBROUTINE orbs_open_file
 
 subroutine proj_new(nlpspd)

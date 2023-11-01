@@ -556,7 +556,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   use module_precisions
   use module_types
   use module_interfaces, only: orthoconstraint, preconditionall2
-  use io, only: write_energies, energies_consistency
+  use module_bigdft_scf_cycle, only: write_energies, energies_consistency
   use module_bigdft_output
   use communications, only: transpose_v, untranspose_v, toglobal_and_transpose
   use f_enums

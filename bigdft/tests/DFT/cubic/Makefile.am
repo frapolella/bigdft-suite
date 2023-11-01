@@ -94,6 +94,11 @@ IO_write.out.post-out:
 	rm -rf data-read
 	mv -f data-write data-read
 
+kpts_GrapheneRestart.out.out: kpts_GrapheneRestart.out.out
+kpts_Graphene.out.post-out:
+	rm -rf data-GrapheneRestart
+	mv -f data-Graphene data-GrapheneRestart
+
 # Define the precision for specific directories.
 %.report: %.ref
 	@case $< in \

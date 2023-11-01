@@ -2,10 +2,181 @@ module module_bigdft_scf_cycle
   implicit none
   private
 
+  public :: write_energies, write_band_structure_energies, energies_consistency
   public :: FullHamiltonianApplication
   public :: NonLocalHamiltonianApplication
-
+  
 contains
+
+  !> Write the energies for a given iteration
+  subroutine write_band_structure_energies(energs,label)
+    use module_types
+    use module_bigdft_output
+    implicit none
+    !Arguments
+    type(band_structure_energies), intent(in) :: energs
+    character(len=*), intent(in):: label 
+    !local variables
+    logical :: yesen
+
+    yesen=get_verbose_level() > 0
+
+    if (yesen) then
+       call yaml_newline()
+       call yaml_mapping_open(trim(label),flow=.true.)
+       call dump_component('Ekin',energs%ekin)
+       call dump_component('Epot',energs%epot)
+       call dump_component('Enl',energs%eproj)
+       call dump_component('EexctX',energs%eexctX)
+       call dump_component('EvSIC',energs%evsic)
+       call yaml_mapping_close()
+    end if
+
+  contains
+
+    subroutine dump_component(lbl, val)
+      use module_precisions
+      implicit none
+      character(len=*), intent(in) :: lbl
+      real(gp), intent(in) :: val
+
+      if (val /= 0.0_gp) call yaml_map(trim(lbl),val,fmt='(1pe18.11)')
+
+    end subroutine dump_component
+  end subroutine write_band_structure_energies
+
+  !> Write the energies for a given iteration
+  subroutine write_energies(iter,energs,gnrm,gnrm_zero,comment,scf_mode,only_energies,label)
+    use module_precisions
+    use module_types
+    use module_bigdft_output
+    use f_enums
+    implicit none
+    !Arguments
+    integer, intent(in) :: iter !< Iteration Id
+    type(energy_terms), intent(in) :: energs
+    real(gp), intent(in) :: gnrm,gnrm_zero
+    character(len=*), intent(in) :: comment
+    logical,intent(in),optional :: only_energies
+    type(f_enumerator), intent(in), optional :: scf_mode
+    character(len=*), intent(in), optional :: label !< label of the mapping (usually 'Energies', but can also be different)
+    !local variables
+    logical :: write_only_energies,yesen,noen
+    character(len=128) :: label_
+
+    if (present(only_energies)) then
+       write_only_energies=only_energies
+    else
+       write_only_energies=.false.
+    end if
+    noen=.false.
+    if (present(scf_mode)) noen=scf_mode .hasattr. 'MIXING'
+    label_ = 'Energies'
+    if (present(label)) label_ = trim(label)
+
+    if (len(trim(comment)) > 0 .and. .not.write_only_energies) then
+       if (get_verbose_level() >0) call yaml_newline()
+       call write_iter()
+       if (get_verbose_level() >0) call yaml_comment(trim(comment))
+    end if
+
+    yesen=get_verbose_level() > 0
+    if (present(scf_mode)) yesen=yesen .and. .not. (scf_mode .hasattr. 'MIXING')
+
+    if (yesen) then
+       call yaml_newline()
+       call yaml_mapping_open(trim(label_),flow=.true.)
+       call dump_component('Ekin',energs%eH_KS%ekin)
+       call dump_component('Epot',energs%eH_KS%epot)
+       call dump_component('Enl',energs%eH_KS%eproj)
+       call dump_component('EH',energs%eh)
+       call dump_component('EXC',energs%exc)
+       call dump_component('EvXC',energs%evxc)
+       call dump_component('EexctX',energs%eH_KS%eexctX)
+       call dump_component('EvSIC',energs%eH_KS%evsic)
+       call dump_component('Epaw',energs%epawdc)
+       if (len(trim(comment)) > 0) then
+          call dump_component('Eion',energs%eion)
+          call dump_component('Edisp',energs%edisp)
+          call dump_component('Exc(rhoc)',energs%excrhoc)
+          call dump_component('TS',energs%eTS)
+       end if
+       call yaml_mapping_close()
+    end if
+
+    if (.not.write_only_energies) then
+       call yaml_newline()
+       if (len(trim(comment)) == 0) then
+          call write_iter()
+          if (get_verbose_level() >0) call yaml_newline()
+       else if (get_verbose_level() > 1 .and. present(scf_mode)) then
+          call yaml_map('SCF criterion',scf_mode)
+       end if
+    end if
+
+
+  contains
+
+    subroutine dump_component(lbl, val)
+      implicit none
+      character(len=*), intent(in) :: lbl
+      real(gp), intent(in) :: val
+
+      if (val /= 0.0_gp) call yaml_map(trim(lbl),val,fmt='(1pe18.11)')
+
+    end subroutine dump_component
+
+
+    subroutine write_iter()
+      implicit none
+      if (iter > 0) call yaml_map('iter',iter,fmt='(i6)')
+      if (noen) then
+         call yaml_map('tr(H)',energs%trH,fmt='(1pe24.17)')
+      else
+         if (energs%eTS==0.0_gp) then
+            call yaml_map('EKS',energs%energy,fmt='(1pe24.17)')
+         else
+            call yaml_map('FKS',energs%energy,fmt='(1pe24.17)')
+         end if
+      end if
+      if (gnrm > 0.0_gp) call yaml_map('gnrm',gnrm,fmt='(1pe9.2)')
+      if (gnrm_zero > 0.0_gp) &
+           call yaml_map('gnrm0',gnrm_zero,fmt='(1pe8.1)')
+      if (noen) then
+         if (energs%trH_prev /=0.0_gp) &
+              call yaml_map('D',energs%trH-energs%trH_prev,fmt='(1pe9.2)')
+      else
+         if (energs%e_prev /=0.0_gp) &
+              call yaml_map('D',energs%energy-energs%e_prev,fmt='(1pe9.2)')
+      end if
+
+    end subroutine write_iter
+  end subroutine write_energies
+
+  subroutine energies_consistency(e_BS,trH, message)
+    use f_utils, only: f_get_option
+    use yaml_output
+    use module_precisions
+    implicit none
+    real(gp), intent(in) :: e_BS,trH
+    character(len=*), intent(in), optional :: message
+    !local variables
+    character(len=*), parameter :: msg='Trace of the Hamiltonian'
+    character(len=len(msg)) :: msg_
+    real(gp) :: tt
+
+    msg_= f_get_option(msg,len(msg_),message)
+
+    tt=(e_BS-trH)/trH
+    if (abs(tt) <= 1.d-10 .or. abs(trH-e_BS) <= 1.d-8) return
+    call yaml_newline()
+    call yaml_mapping_open('Energy inconsistencies')
+    call yaml_map('Band Structure Energy',e_BS,fmt='(1pe22.14)')
+    call yaml_map(trim(msg_),trH,fmt='(1pe22.14)')
+    if (trH /= 0.0_gp) call yaml_map('Relative inconsistency',tt,fmt='(1pe9.2)')
+    call yaml_mapping_close()
+  end subroutine energies_consistency
+
   !> Application of the Full Hamiltonian
   subroutine FullHamiltonianApplication(iproc,nproc,lt,at,orbs,&
        Lzd,nlpsp,confdatarr,psi,hpsi,paw,&

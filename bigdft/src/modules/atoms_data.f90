@@ -23,7 +23,7 @@ module module_atoms
        & ASTRUCT_ATT_IXYZ_2, ASTRUCT_ATT_IXYZ_3, &
        & ASTRUCT_ATT_RXYZ_INT_1, ASTRUCT_ATT_RXYZ_INT_2, &
        & ASTRUCT_ATT_RXYZ_INT_3, ASTRUCT_ATT_MODE, ASTRUCT_ATT_CAVRAD, &
-       & ASTRUCT_REDUCED
+       & ASTRUCT_REDUCED, ASTRUCT_ATT_FXYZ
   use dictionaries, only: dictionary
   use f_trees, only: f_tree
   use f_arrays
@@ -1335,13 +1335,13 @@ contains
     case('yaml')
        call yaml_new_document(unit = iunit)
        call dict_init(dict)
-       call astruct_merge_to_dict(dict, astruct, rxyz_, comment)
+       call astruct_merge_to_dict(dict, astruct, rxyz_, comment, forces)
        call yaml_dict_dump(dict, unit = iunit)
        call dict_free(dict)
     case default
        !construct back the astruct dictionary from the datatype
        call dict_init(dict)
-       call astruct_merge_to_dict(dict, astruct,rxyz_, comment)
+       call astruct_merge_to_dict(dict, astruct,rxyz_, comment, forces)
        !get the dictionary of the types of the atoms employed
        call astruct_dict_get_types(dict, types)
        nullify(iter)
@@ -1378,9 +1378,8 @@ contains
 
   END SUBROUTINE astruct_dump_to_file
 
-
   !> Convert astruct to dictionary for later dump.
-  subroutine astruct_merge_to_dict(dict, astruct, rxyz, comment)
+  subroutine astruct_merge_to_dict(dict, astruct, rxyz, comment, fxyz)
     use module_bigdft_arrays
     use numerics, only: Bohr_Ang
     use dictionaries
@@ -1394,6 +1393,7 @@ contains
     type(atomic_structure), intent(in) :: astruct
     real(gp), dimension(3, astruct%nat), intent(in) :: rxyz
     character(len=*), intent(in), optional :: comment
+    real(gp), dimension(3, astruct%nat), intent(in), optional :: fxyz
     !local variables
     type(dictionary), pointer :: pos, at, last, tmp
     integer :: iat,ichg,ispol,i
@@ -1480,6 +1480,11 @@ contains
           call set(at // ASTRUCT_ATT_RXYZ_INT_1, astruct%rxyz_int(1,iat))
           call set(at // ASTRUCT_ATT_RXYZ_INT_2, astruct%rxyz_int(2,iat))
           call set(at // ASTRUCT_ATT_RXYZ_INT_3, astruct%rxyz_int(3,iat))
+       end if
+       if (present(fxyz)) then
+          call add(at // ASTRUCT_ATT_FXYZ, fxyz(1,iat) / factor(1))
+          call add(at // ASTRUCT_ATT_FXYZ, fxyz(2,iat) / factor(2))
+          call add(at // ASTRUCT_ATT_FXYZ, fxyz(3,iat) / factor(3))
        end if
        call dict_update(at, astruct%attributes(iat)%d)
        call add(pos, at, last)
