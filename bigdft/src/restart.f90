@@ -521,8 +521,6 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
 
 END SUBROUTINE tmb_overlap_onsite
 
-  use mpif_module, only: mpi_double_precision
-
 !> Copy old support functions from phi to phi_old
 subroutine copy_old_supportfunctions(iproc,orbs,lzd,phi,lzd_old,phi_old)
   use module_precisions

@@ -3670,7 +3670,7 @@ contains
      logical, dimension(:,:), allocatable :: mpi_has_frag
      logical :: skip
      integer :: ierr, imatformat_local
-     integer :: stat(mpi_status_size)
+     integer :: stat(fmpi_status_size)
 !!$ integer :: ierr
      logical :: plain
      type(io_descriptor) :: mywaves
@@ -3861,7 +3861,8 @@ contains
         if (output_wahba) then
            ! need to fetch quantities from other procs
            if (bigdft_mpi%nproc > 1) then
-              call fmpi_allreduce(mpi_has_frag(0,1),bigdft_mpi%nproc*input_frag%nfrag,op=FMPI_LOR,comm=bigdft_mpi%mpi_comm)
+              !call fmpi_allreduce(mpi_has_frag(0,1),bigdft_mpi%nproc*input_frag%nfrag,op=FMPI_LOR,comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(mpi_has_frag,op=FMPI_LOR,comm=bigdft_mpi%mpi_comm)
 
               do ifrag=1,input_frag%nfrag
                  ! if iproc=0 already has frag, no need to do anything, otherwise need to look for it
@@ -3870,18 +3871,31 @@ contains
                     if (mpi_has_frag(i,ifrag)) then
                        ! send from proc i to proc 0
                        !if (iproc==0) print*,'need to send from ',i
-                       if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, 0, 10*ifrag, &
-                            bigdft_mpi%mpi_comm, ierr)
-                       if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, i, 10*ifrag, &
-                            bigdft_mpi%mpi_comm, stat, ierr)
-                       if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, 0, 10*ifrag+1, &
-                            bigdft_mpi%mpi_comm, ierr)
-                       if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, i, 10*ifrag+1, &
-                            bigdft_mpi%mpi_comm, stat, ierr)
-                       if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, 0, 10*ifrag+2, &
-                            bigdft_mpi%mpi_comm, ierr)
-                       if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, i, 10*ifrag+2, &
-                            bigdft_mpi%mpi_comm, stat, ierr)
+                       if(iproc==i) call fmpi_send(frag_trans_frag(ifrag)%theta, count=1, dest=0, tag=10*ifrag, &
+                            comm=bigdft_mpi%mpi_comm)
+                       if(iproc==0) call fmpi_recv(frag_trans_frag(ifrag)%theta, count=1, source=i, tag=10*ifrag, &
+                            comm=bigdft_mpi%mpi_comm, status=stat)
+                       if(iproc==i) call fmpi_send(frag_trans_frag(ifrag)%rot_axis(1), count=3, dest=0, tag=10*ifrag+1, &
+                            comm=bigdft_mpi%mpi_comm)
+                       if(iproc==0) call fmpi_recv(frag_trans_frag(ifrag)%rot_axis(1), count=3, source=i, tag=10*ifrag+1, &
+                            comm=bigdft_mpi%mpi_comm, status=stat)
+                       if(iproc==i) call fmpi_send(frag_trans_frag(ifrag)%Werror, count=1, dest=0, tag=10*ifrag+2, &
+                            comm=bigdft_mpi%mpi_comm)
+                       if(iproc==0) call fmpi_recv(frag_trans_frag(ifrag)%Werror, count=1, source=i, tag=10*ifrag+2, &
+                            comm=bigdft_mpi%mpi_comm, status=stat)
+                       ! if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, 0, 10*ifrag, &
+                       !      bigdft_mpi%mpi_comm, ierr)
+                       ! if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, i, 10*ifrag, &
+                       !      bigdft_mpi%mpi_comm, stat, ierr)
+                       ! if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, 0, 10*ifrag+1, &
+                       !      bigdft_mpi%mpi_comm, ierr)
+                       ! if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, i, 10*ifrag+1, &
+                       !      bigdft_mpi%mpi_comm, stat, ierr)
+                       ! if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, 0, 10*ifrag+2, &
+                       !      bigdft_mpi%mpi_comm, ierr)
+                       ! if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, i, 10*ifrag+2, &
+                       !      bigdft_mpi%mpi_comm, stat, ierr)
+
                        exit
                     end if
                  end do
