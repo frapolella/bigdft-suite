@@ -566,13 +566,15 @@ module locreg_operations
       type(locreg_descriptors), intent(in) :: lr
       type(workarr_locham), intent(inout) :: w
       !local variables
-      integer :: n1f,n2f,n3f,nw,nww,nf,nc, nfi
+      integer :: nw,nww,nf,nc, nfi
+      integer, dimension(3) :: nfs
 
-      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
-      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
-      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
+      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
+      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
+      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
+
       call locham_sizes(nw, nww, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
       if (f_err_raise(nw > size(w%w1), "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
            f_err_raise(nww > size(w%w2), "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
            f_err_raise(nc > size(w%x_c), "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &

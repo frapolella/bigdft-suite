@@ -1666,7 +1666,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
   type(local_operator) :: lt
-  !real(gp), dimension(:), pointer :: basedist
+  real(gp), dimension(:), pointer :: basedist
 
   type(paw_objects) :: paw
 
@@ -1698,10 +1698,11 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   !allocate communications arrays for inputguess orbitals
   !call allocate_comms(nproc,orbse,commse,subname)
-  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=comms%nvctr_par(0:,1:))
+
+  !call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=comms%nvctr_par(0:,1:))
   ! LG: Solution to avoid the array copy
-  ! basedist=>f_subptr(comms%nvctr_par(0,1),size=nproc*orbse%nkpts)
-  ! call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=basedist) 
+  basedist=>f_subptr(comms%nvctr_par(0,1),size=nproc*orbse%nkpts)
+  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=basedist) 
 
 
   !use the eval array of orbse structure to save the original values
