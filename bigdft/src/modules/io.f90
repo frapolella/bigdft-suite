@@ -3476,6 +3476,7 @@ contains
           at%astruct%nat, orbs, glr%mesh_coarse%dom, bigdft_mpi)
 
      frxyz => io_descr_rxyz(mywaves)
+
      if (f_err_raise(size(frxyz, 2) /= at%astruct%nat, &
           "not the same number of atoms", err_name = "BIGDFT_RUNTIME_ERROR")) return
      call f_memcpy(dest = rxyz_old, src = frxyz)

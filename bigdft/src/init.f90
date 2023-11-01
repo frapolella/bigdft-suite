@@ -1666,7 +1666,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
   type(local_operator) :: lt
-  real(gp), dimension(:), pointer :: basedist
+  integer, dimension(:), pointer :: basedist
 
   type(paw_objects) :: paw
 

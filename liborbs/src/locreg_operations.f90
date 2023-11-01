@@ -608,15 +608,15 @@ module locreg_operations
       type(locreg_descriptors), intent(in) :: lr
       integer(kind=8), intent(out) :: memwork
       !local variables
-      integer :: n1f,n2f,n3f
       integer :: nw1,nw2,nc,nf,nfi
+      integer, dimenison(3) :: nfs
 
-      n1f = lr%nboxf(2,1) - lr%nboxf(1,1)
-      n2f = lr%nboxf(2,2) - lr%nboxf(1,2)
-      n3f = lr%nboxf(2,3) - lr%nboxf(1,3)
+      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
+      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
+      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
 
       call locham_sizes(nw1, nw2, nc, nf, nfi, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           (/ n1f, n2f, n3f /), domain_geocode(lr%mesh%dom), lr%hybrid_on)
+           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
       memwork=nw1+nw2+nc+nf+nc+nf+3*nfi
     END SUBROUTINE memspace_work_arrays_locham
 
