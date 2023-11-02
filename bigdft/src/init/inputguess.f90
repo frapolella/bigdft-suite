@@ -400,6 +400,9 @@ subroutine AtomicOrbitals(iproc,at,rxyz,norbe,orbse,norbsc,&
          ngv=0
          ngc=0
          psppar(0:4,0:6) = at%psppar(0:4,0:6,ity)
+         ! real(gp), dimension(0:4,max((ngv*(ngv+1)/2)+(ngc*(ngc+1)/2),1)), intent(in) :: nlccpar
+         ! real(gp), dimension(:), pointer :: nlccpar
+         ! nlccpar => f_subptr(at%nlccpar(0,max(islcc,1)),size=5*max((ngv*(ngv+1)/2)+(ngc*(ngc+1)/2),1))
          if(present(quartic_prefactor)) then
              call iguess_generator(at%nzatom(ity),at%nelpsp(ity),&
                   real(at%nelpsp(ity),gp),nspin_print,at%aoig(iat)%aocc,psppar,&

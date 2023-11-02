@@ -609,7 +609,7 @@ module locreg_operations
       integer(kind=8), intent(out) :: memwork
       !local variables
       integer :: nw1,nw2,nc,nf,nfi
-      integer, dimenison(3) :: nfs
+      integer, dimension(3) :: nfs
 
       nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
       nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
