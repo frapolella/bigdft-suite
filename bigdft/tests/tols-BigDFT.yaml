@@ -175,6 +175,10 @@ AgBulk:
   - Residues per orbital
   - Calculating wavelets expansion of projectors
 
+C:
+  Keys to ignore:
+    - inputpsiid
+
 SiBulk:
  Wavefunctions Iterations: 4.4e-8 # 1.1e-10
  Residues per orbital: 8.e-10
