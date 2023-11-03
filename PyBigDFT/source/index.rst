@@ -87,6 +87,10 @@ Interoperability with other chemistry programs
 
 .. toctree:: BigDFT.Interop.XTBInterop
 
+.. toctree:: BigDFT.Interop.OpenMMInterop
+
+.. toctree:: BigDFT.Interop.RemoteManagerInterop
+
 Index of the Package
 ====================
 

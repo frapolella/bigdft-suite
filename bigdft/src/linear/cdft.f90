@@ -237,9 +237,12 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
 
   weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix_%matrix')
   if (bigdft_mpi%nproc>1) then
-     call mpi_allgatherv(weight_matrixp, tmb%orbs%norbu*tmb%orbs%norbp, mpi_double_precision, &
-          weight_matrix_%matrix, tmb%orbs%norbu*tmb%orbs%norb_par(:,0), tmb%orbs%norbu*tmb%orbs%isorb_par, &
-          mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
+     call fmpi_allgather(sendbuf=weight_matrixp, recvbuf=weight_matrix_%matrix,&
+            sendcount=tmb%orbs%norbu*tmb%orbs%norbp, recvcounts=tmb%orbs%norbu*tmb%orbs%norb_par(:,0),&
+            displs=tmb%orbs%norbu*tmb%orbs%isorb_par, comm=bigdft_mpi%mpi_comm)
+     ! call mpi_allgatherv(weight_matrixp, tmb%orbs%norbu*tmb%orbs%norbp, mpi_double_precision, &
+     !      weight_matrix_%matrix, tmb%orbs%norbu*tmb%orbs%norb_par(:,0), tmb%orbs%norbu*tmb%orbs%isorb_par, &
+     !      mpi_double_precision, bigdft_mpi%mpi_comm, ierr)
   else
      call vcopy(tmb%orbs%norbu*tmb%orbs%norbu*weight_matrix%nspin,weight_matrixp(1,1),1,weight_matrix_%matrix(1,1,1),1)
   end if

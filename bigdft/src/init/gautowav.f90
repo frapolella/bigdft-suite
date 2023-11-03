@@ -50,7 +50,8 @@ subroutine check_gaussian_expansion(iproc,nproc,orbs,Lzd,psi,G,coeffs)
 
   !! @todo MPI_REDUCE call not safe for serial version
   if (nproc > 1) then
-     call MPI_REDUCE(maxdiffp,maxdiff,1,mpidtypw,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
+     maxdiff = fmpi_reduce(maxdiffp,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
+     !call MPI_REDUCE(maxdiffp,maxdiff,1,mpidtypw,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
   else
      maxdiff=maxdiffp
   end if
@@ -464,7 +465,8 @@ subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
   !renormalize the orbitals
   !calculate the deviation from 1 of the orbital norm
   if (nproc > 1) then
-     call MPI_REDUCE(tt,normdev,1,mpidtypd,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
+     normdev = fmpi_reduce(tt,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
+     !call MPI_REDUCE(tt,normdev,1,mpidtypd,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
      !call mpireduce(sendbuf=tt,recvbuf=normdev,count=1,op=MPI_MAX,comm=bigdft_mpi%mpi_comm)
   else
      normdev=tt
@@ -538,7 +540,8 @@ subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
   !renormalize the orbitals
   !calculate the deviation from 1 of the orbital norm
   if (bigdft_mpi%nproc > 1) then
-     call MPI_REDUCE(tt,normdev,1,mpidtypd,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
+     normdev = fmpi_reduce(tt,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
+     !call MPI_REDUCE(tt,normdev,1,mpidtypd,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
   else
      normdev=tt
   end if

@@ -660,6 +660,7 @@ module get_kernel
       use matrix_operations, only: overlapPowerGeneral, overlap_minus_one_half_serial, deviation_from_unity_parallel
       use orthonormalization, only: gramschmidt_coeff_trans
       use module_bigdft_arrays
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       ! Calling arguments
@@ -1710,6 +1711,7 @@ module get_kernel
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_profiling
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       ! Calling arguments
@@ -2403,6 +2405,7 @@ module get_kernel
       use module_bigdft_mpi
       use module_bigdft_output
       use module_bigdft_arrays
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       ! Calling arguments
@@ -2717,6 +2720,7 @@ module get_kernel
       use module_types
       use module_bigdft_profiling
       use module_bigdft_mpi
+      use mpif_module, only: mpi_double_precision
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
@@ -2810,6 +2814,7 @@ module get_kernel
       use module_bigdft_profiling
       use module_bigdft_mpi
       use module_bigdft_arrays
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       integer, intent(in) :: iproc, nproc

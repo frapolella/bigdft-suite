@@ -812,9 +812,15 @@ subroutine XC_potential(geocode,datacode,iproc,nproc,mpi_comm,n01,n02,n03,xcObj,
               istden=istden+n01*n02*n03
               istglo=istglo+n01*n02*n03
            end if
-           call MPI_ALLGATHERV(vxci(1,1,nxcl,ispin),gather_arr(iproc,1),mpidtypw,&
-                potxc(istglo),gather_arr(0,1),gather_arr(0,2),mpidtypw,&
-                mpi_comm,ierr)
+           call fmpi_allgather(vxci(1,1,nxcl,ispin),&
+              recvbuf=potxc(istglo),&
+              sendcount=gather_arr(iproc,1),&
+              recvcounts=gather_arr(:,1),displs=gather_arr(:,2),&
+              comm=mpi_comm)
+           
+           ! call MPI_ALLGATHERV(vxci(1,1,nxcl,ispin),gather_arr(iproc,1),mpidtypw,&
+           !      potxc(istglo),gather_arr(0,1),gather_arr(0,2),mpidtypw,&
+           !      mpi_comm,ierr)
         end do
 
         call f_free(gather_arr)

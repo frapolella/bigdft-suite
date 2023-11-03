@@ -42,7 +42,8 @@ endif
 
 CLEANFILES = *.@MODULE_EXT@
 
-AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@ @LIB_FUTILE_CFLAGS@
+# Not putting -I$(top_builddir)/includes as this is the first occurrence
+AM_FCFLAGS = -I. -I$(srcdir) @LIBABINIT_INCLUDE@ @LIB_XC_CFLAGS@ @LIB_FUTILE_CFLAGS@
 
 $(modules): $(libhelpers_a_OBJECTS)
 xc.o: bigdft_mpi.o bigdft_arrays.o bigdft_profiling.o bigdft_errors.o precs.o

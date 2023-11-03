@@ -121,6 +121,53 @@ end type orbital_basis
 
 contains
 
+
+! function f_iterating(on, group_by, keep, equal_to)
+!     implicit none
+!     type(f_iterator), intent(inout) :: on
+!     character(len=*), dimension(:), intent(in) :: group_by
+!     character(len=*), intent(in) , optional :: keep
+!     <generic>, intent(in) , optional :: equal_to
+
+!     !generic case, plain iteration
+!     call f_iter_validate
+
+! end function f_iterating
+
+!  it=orbital_basis_iterator(ob)
+!   do while(f_iterating(on=it, group_by=['kpt']))
+!      call f_iter_getattr('kpt', ikpt)
+!      call f_iter_getattr('lr', lr)
+!      call f_iter_getattr('nspinor', nspinor)
+!      call f_iter_getattr('kpoint', kpoint)
+!      call allocate_work_arrays(lr, nspinor, lin_prec_work)
+!      evalmax=ob%orbs%eval((ikpt-1)*orbs%norb+1)
+!      do jorb=2,ob%orbs%norb
+!         evalmax=max(ob%orbs%eval((ikpt-1)*orbs%norb+jorb),evalmax)
+!      enddo
+!      eval_zero=evalmax
+!      do while(f_iterating(on=it, keep='kpt', equal_to=ikpt))
+!         call f_iter_getattr('iorbp', iorbp)
+!         call f_iter_getattr('iorb', iorb)
+!         call f_iter_getattr('confdata',confdata)
+!         if (.not. mask(iorbp) .or. iorb <= G%ncoeff) cycle
+!         ncplx= merge(2,1,any(kpoint /= 0.0_gp) .or. nspinor==2)
+!         !normalize wfn
+!         do inds=1,nspinor,ncplx
+!            psi_ptr=>ob_subket_ptr(it,inds,ncplx=ncplx)
+!            call randomize(ncplx,iorb,ob%orbs%norb*ob%orbs%nkpts,lr,psi_ptr)
+!            call precondition_ket(10,confdata,ncplx,kpoint,lr,&
+!                 ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake, &
+!                 lin_prec_work,lin_prec_conv_work)
+!         end do
+!         psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
+!         totnorm = wnrm(lr, nspinor, psi_ptr)
+!         call vscal(array_dim(lr) * nspinor, 1.0_wp / totnorm, psi_ptr(1), 1)
+!      end do
+!      call deallocate_work_arrays(lr%mesh,lr%hybrid_on,nspinor,lin_prec_work)
+!   end do
+
+
   pure subroutine nullify_transposed_descriptor(td)
     implicit none
     type(transposed_descriptor), intent(out) :: td
@@ -1065,7 +1112,7 @@ contains
     character(len=*), intent(in), optional :: id !<id of the calling routine
     real(wp), dimension(:), target, optional :: phis_wvl
     type(orbitals_data), intent(in), optional, target :: orbsocc
-    real(wp), dimension(:), target, optional :: psirocc
+    real(wp), dimension(:), pointer, optional :: psirocc
     !other elements have to be added (comms etc)
     !local variables
     integer :: ilr,iorb

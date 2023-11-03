@@ -19,7 +19,8 @@
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
 !> Convert a CheSS matrix type to NTPoly type
-subroutine chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, ntpolymat)
+subroutine chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, &
+    & ntpolymat, ispin)
   use futile
   use psmatrixmodule, only : matrix_ps, fillmatrixfromtripletlist, &
      constructemptymatrix
@@ -37,6 +38,8 @@ subroutine chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, ntpolymat)
   type(matrices), intent(in) :: chess_val
   !> The output matrix.
   type(matrix_ps), intent(inout) :: ntpolymat
+  !> The spin to convert
+  integer, intent(in) :: ispin
   ! Local variables
   real(kind=mp), dimension(:), allocatable :: matrix_compr
   type(tripletlist_r) :: triplet_list
@@ -59,7 +62,8 @@ subroutine chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, ntpolymat)
   call constructtripletlist(triplet_list)
 
   ! Loop over the segments
-  ind = 0
+  ind = (ispin - 1) * chess_mat%nvctr
+  !ind = 0
   do iseg = 1, chess_mat%nseg
     trip%index_column = chess_mat%keyg(1, 2, iseg)
     ! If out of column range, fast forward
@@ -93,7 +97,8 @@ subroutine chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, ntpolymat)
 end subroutine chess_to_ntpoly
 
 !> Convert an ntpoly matrix to CheSS.
-subroutine ntpoly_to_chess(iproc, nproc, comm, ntpolymat, chess_mat, chess_val)
+subroutine ntpoly_to_chess(iproc, nproc, comm, ntpolymat, chess_mat, &
+   chess_val, ispin)
   use futile
   use matrixconversionmodule, only : snapmatrixtosparsitypattern
   use psmatrixmodule, only : matrix_ps, gathermatrixtoprocess, copymatrix, &
@@ -109,16 +114,20 @@ subroutine ntpoly_to_chess(iproc, nproc, comm, ntpolymat, chess_mat, chess_val)
   type(sparse_matrix), intent(inout):: chess_mat
   !> Output matrix of values.
   type(matrices), intent(inout) :: chess_val
+  !> The spin of the matrix
+  integer, intent(in) :: ispin
   ! Local variables
   type(matrix_ps) :: pattern, filtered
   type(matrix_lsr) :: ntlocal
   integer :: nnz
+  integer :: shift
 
   call f_routine(id='ntpoly_to_chess')
   call f_timing(TCAT_NTPOLY_NTC, 'ON')
 
   ! Build the sparsity pattern.
-  call chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, pattern)
+  call chess_to_ntpoly(iproc, nproc, comm, chess_mat, chess_val, pattern,&
+       & ispin)
   call copymatrix(ntpolymat, filtered)
 
   ! Snap to the sparsity pattern.
@@ -128,8 +137,9 @@ subroutine ntpoly_to_chess(iproc, nproc, comm, ntpolymat, chess_mat, chess_val)
   call gathermatrixtoprocess(filtered, ntlocal)
 
   ! Copy the values.
+  shift = (ispin - 1) * chess_mat%nvctr 
   nnz = size(ntlocal%values)
-  chess_val%matrix_compr(:nnz) = ntlocal%values(:)
+  chess_val%matrix_compr(shift:shift + nnz) = ntlocal%values(:)
 
   ! Cleanup
   call destructmatrix(ntlocal)

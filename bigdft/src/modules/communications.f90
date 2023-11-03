@@ -487,7 +487,7 @@ module communications
                   comm=bigdft_mpi%mpi_comm,request=wt%request)
           else
               call vcopy(wt%nrecvcounts(0), wt%psitwork(1), 1, wt%psiwork(1), 1)
-              wt%request = MPI_REQUEST_NULL
+              wt%request = FMPI_REQUEST_NULL
           end if
       end if
 
@@ -1063,6 +1063,7 @@ module communications
       use communications_base, only: p2pComms, bgq, RMA_SYNC_ACTIVE, RMA_SYNC_PASSIVE, rma_sync, &
                                      TYPES_NESTED, TYPES_SIMPLE, type_strategy
       use module_bigdft_arrays
+      use mpif_module, only: MPI_LOCK_EXCLUSIVE, mpi_double_precision
       use locregs
       implicit none
 
@@ -1083,8 +1084,8 @@ module communications
       integer :: i,iel,ii,ind,it,ncount
       !integer :: islices, ilines, ist1, ish1, ish2
       integer,dimension(:),allocatable :: blocklengths, types
-      integer(kind=mpi_address_kind),dimension(:),allocatable :: displacements
-      integer(kind=mpi_address_kind) :: lb, extent
+      integer(kind=fmpi_address),dimension(:),allocatable :: displacements
+      integer(kind=fmpi_address) :: lb, extent
 
 
 !!integer :: itemsize
@@ -1172,7 +1173,7 @@ module communications
                   ! only create the derived data types in the first iteration, otherwise simply reuse them
                   if (ispin==1) then
                       if (nproc>1 .and. type_strategy==TYPES_NESTED) then
-                          call mpi_type_create_hvector(nit, 1, int(size_of_double*ioffset_send,kind=mpi_address_kind), &
+                          call mpi_type_create_hvector(nit, 1, int(size_of_double*ioffset_send,kind=fmpi_address), &
                                comm%mpi_datatypes(0), comm%mpi_datatypes(joverlap), ierr)
                           call mpi_type_commit(comm%mpi_datatypes(joverlap), ierr)
                       end if
@@ -1184,7 +1185,7 @@ module communications
                               iel = iel + 1
                               displacements(iel) = int(((it-1)*ioffset_send+comm%onedtypearr(1,i))*&
                                                        size_of_double, &
-                                                       kind=mpi_address_kind)
+                                                       kind=fmpi_address)
                               blocklengths(iel) = comm%onedtypearr(2,i)
                               !nsize = nsize + blocklengths(iel)
                               !if (iproc==0) write(*,*) 'ist, ncount, ind', &
@@ -1230,7 +1231,7 @@ module communications
                                end if
                                if (nproc>1) then
                                    call mpi_get(recvbuf(ispin_shift+istdest), nsize, &
-                                        mpi_double_precision, mpisource, int((isend_shift+istsource-1),kind=mpi_address_kind), &
+                                        mpi_double_precision, mpisource, int((isend_shift+istsource-1),kind=fmpi_address), &
                                         1, comm%mpi_datatypes(joverlap), comm%window%handle, ierr)
                                else
                                    ind = 0
@@ -1251,7 +1252,7 @@ module communications
                            end if
                        else
                            call mpi_get(recvbuf(ispin_shift+istdest), nit*glr%mesh%ndims(1)*glr%mesh%ndims(2), &
-                                mpi_double_precision, mpisource, int((isend_shift+istsource-1),kind=mpi_address_kind), &
+                                mpi_double_precision, mpisource, int((isend_shift+istsource-1),kind=fmpi_address), &
                                 nit*glr%mesh%ndims(1)*glr%mesh%ndims(2), mpi_double_precision, comm%window%handle, ierr)
                        end if
                        !!else

@@ -1312,6 +1312,7 @@ module sparsematrix
    subroutine sparsemm_new(iproc, smat, a_seq, b, c)
      use yaml_output
      use dynamic_memory
+     use mpif_module, only: mpi_wtime
      implicit none
 
      !Calling Arguments

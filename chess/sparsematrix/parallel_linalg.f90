@@ -366,6 +366,7 @@ module parallel_linalg
     subroutine dsyev_parallel(iproc, nproc, blocksize, comm, jobz, uplo, n, a, lda, w, info, quiet, algorithm)
       use dynamic_memory
       use f_utils, only: f_pause
+      use mpif_module, only: MPI_DOUBLE_PRECISION, MPI_INTEGER
       implicit none
       
       ! Calling arguments
@@ -639,6 +640,7 @@ module parallel_linalg
     
     subroutine dsygv_parallel(iproc, nproc, comm, blocksize, nprocMax, itype, jobz, uplo, n, a, lda, b, ldb, w, info, quiet)
       use dynamic_memory
+      use mpif_module, only: MPI_DOUBLE_PRECISION, MPI_INTEGER
       implicit none
       
       ! Calling arguments

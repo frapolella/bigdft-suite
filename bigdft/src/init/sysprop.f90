@@ -535,6 +535,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      !this routine should go in the locreg_operation module
      subroutine test_preconditioning()
        use locregs
+       use mpif_module, only: mpi_wtime
        implicit none
 
        !Local variables
@@ -797,13 +798,13 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
           end do
           call init_fragments(in,lorbs,atoms%astruct,ref_frags)
          frag_allocated=.true.
+         call input_check_psi_id(inputpsi, in%dir_output, &
+              orbs, lorbs, in%frag%nfrag_ref, in%lin%fragment_calculation, &
+              in%frag%dirname, ref_frags)
        else
           nullify(ref_frags)
          frag_allocated=.false.
        end if
-
-       call input_check_psi_id(inputpsi, in%dir_output, &
-            orbs, lorbs, in%frag%nfrag_ref, in%lin%fragment_calculation, in%frag%dirname, ref_frags)
 
        ! we need to deallocate the fragment arrays we just allocated as not a restart calculation so this is no longer needed
        if (frag_allocated .and. (.not. in%lin%fragment_calculation) .and. inputpsi /= 'INPUT_PSI_DISK_LINEAR') then
@@ -1145,6 +1146,7 @@ subroutine lzd_init_llr(iproc, nproc, input, astruct, rxyz, orbs, lzd)
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
+  use mpif_module, only: mpi_wtime
   implicit none
 
   ! Calling arguments

@@ -5,7 +5,7 @@
 ;
 [subrepo]
 	remote = futile
-	branch = test
+	branch = upstream
 	commit = 4314fe004d6f2c9b4a08d0b671185a5c0e7c39fd
 	method = merge
 	cmdver = 0.4.0

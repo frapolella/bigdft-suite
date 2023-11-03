@@ -1271,7 +1271,8 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
     return im
 
 
-def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
+def dict_distplot(system_dict, ax=None, reuse_ticks=False, kind='violin',
+                  **kwargs):
     """Represent a violinplot from a dictionary of values.
 
     Args:
@@ -1280,7 +1281,8 @@ def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
         ax (matplotlib.pyplot.axis): the axis to plot on.
         reuse_ticks (bool): Employ the existing xticks of the axes
              to plot the data
-        **kwargs: any other argument to be passed to the violinplot
+        kind (str): 'violin' for violinplot, 'box' for boxplot.
+        **kwargs: any other argument to be passed to the violin/boxplot
     Returns:
         tuple: the axis of the plot and the object returned from
             the violinplot.
@@ -1304,7 +1306,10 @@ def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
     else:
         from_scratch = not reuse_ticks or (not ax.lines and not ax.collections)
     keys, values = get_keys_and_values(ax, system_dict, from_scratch)
-    ret = ax.violinplot(values, **kwargs)
+    if kind == 'violin':
+        ret = ax.violinplot(values, **kwargs)
+    elif kind == 'box':
+        ret = ax.boxplot(values, **kwargs)
     ax.set_xticks(range(1, len(keys)+1))
     ax.set_xticklabels(keys, rotation=90)
     return ax, ret

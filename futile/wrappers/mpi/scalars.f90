@@ -23,7 +23,7 @@ module fmpi_types
        FMPI_MODE_NOSUCCEED=>MPI_MODE_NOSUCCEED,FMPI_MODE_NOSTORE=>MPI_MODE_NOSTORE,&
        FMPI_MODE_NOPUT=>MPI_MODE_NOPUT,FMPI_STATUSES_IGNORE=>MPI_STATUSES_IGNORE,&
        FMPI_STATUS_IGNORE=>MPI_STATUS_IGNORE,FMPI_STATUS_SIZE => MPI_STATUS_SIZE,&
-       FMPI_ANY_SOURCE=>MPI_ANY_SOURCE,FMPI_ANY_TAG=>MPI_ANY_TAG
+       FMPI_ANY_SOURCE=>MPI_ANY_SOURCE,FMPI_ANY_TAG=>MPI_ANY_TAG, FMPI_COMM_WORLD => MPI_COMM_WORLD
   use f_precisions
   use f_enums
   use dictionaries, only: f_err_throw
@@ -90,10 +90,10 @@ module fmpi_types
   public :: FMPI_IN_PLACE,FMPI_REQUEST_NULL,FMPI_SUCCESS,FMPI_INFO_NULL,FMPI_WIN_NULL,FMPI_COMM_NULL
   public :: FMPI_MODE_NOPUT,FMPI_MODE_NOPRECEDE,FMPI_MODE_NOSTORE,FMPI_MODE_NOSUCCEED,FMPI_GROUP_NULL
   public :: FMPI_STATUSES_IGNORE,FMPI_STATUS_IGNORE,FMPI_STATUS_SIZE
-  public :: FMPI_ANY_TAG,FMPI_ANY_SOURCE,FMPI_BOTTOM
+  public :: FMPI_ANY_TAG,FMPI_ANY_SOURCE,FMPI_BOTTOM,FMPI_COMM_WORLD
 
   public :: mpitype,mpirank,mpisize,fmpi_comm,mpitypesize,fmpi_barrier
-  public :: fmpi_maxtag,mpirank_null,mpicomm_null
+  public :: fmpi_maxtag,mpirank_null,mpicomm_null,fmpi_get_processor_name,fmpi_abort
 
 contains
 
@@ -116,6 +116,21 @@ contains
 
   end function mpiinitialized
 
+  subroutine fmpi_abort(error,comm)
+    implicit none
+    integer(fmpi_integer), intent(in) :: error
+    integer(fmpi_integer), intent(in), optional :: comm
+    !local variables
+    integer(fmpi_integer) :: ierr, comm_
+
+    comm_=fmpi_comm(comm)
+
+    call MPI_ABORT(comm_,error,ierr)
+
+    if (ierr/=0) stop 'Problem in MPI_ABORT'
+
+  end subroutine fmpi_abort
+
   !> Such function may be useful to define the default communicator
   pure function fmpi_comm(comm) result(mpi_comm)
     implicit none
@@ -125,7 +140,7 @@ contains
     if (present(comm)) then
        mpi_comm=comm
     else
-       mpi_comm=MPI_COMM_WORLD
+       mpi_comm=FMPI_COMM_WORLD
     end if
 
   end function fmpi_comm
@@ -174,6 +189,7 @@ contains
     integer :: mpirank
     !local variables
     integer(fmpi_integer) :: iproc,ierr,mpi_comm
+    external :: MPI_COMM_RANK
 
     if (mpiinitialized()) then
        mpi_comm=fmpi_comm(comm)
@@ -200,6 +216,7 @@ contains
     integer :: mpisize
     !local variables
     integer(fmpi_integer) :: nproc,ierr,mpi_comm
+    external :: MPI_COMM_SIZE
 
     if (mpiinitialized()) then
        mpi_comm=fmpi_comm(comm)
@@ -250,6 +267,23 @@ contains
 
   end function fmpi_maxtag
 
+  function fmpi_get_processor_name() result(name)
+    use yaml_strings
+    type(f_string) :: name
+    integer(fmpi_integer) :: namelen,ierr
+    character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
+    external :: MPI_GET_PROCESSOR_NAME
+
+    call MPI_GET_PROCESSOR_NAME(nodename_local,namelen,ierr)
+
+    !error check
+    if (ierr /= FMPI_SUCCESS) then
+       call f_err_throw('An error in calling to mpimaxtag occured',&
+            err_id=ERR_MPI_WRAPPERS)
+    end if
+
+    call f_strcpy(src=nodename_local(1:namelen),dest=name%msg)
+  end function fmpi_get_processor_name
 
   function mpitypesize_d0(foo) result(sizeof)
     use dictionaries, only: f_err_throw,f_err_define

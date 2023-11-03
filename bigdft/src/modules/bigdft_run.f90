@@ -1515,7 +1515,7 @@ contains
 
     !initialize the bigdft_mpi environment
     call bigdft_mpi_init(mpi_info, mpi_groupsize, ierr)
-    if (ierr == MPI_SUCCESS) then
+    if (ierr == FMPI_SUCCESS) then
        !set the memory limit for the allocation library
        call f_malloc_set_status(iproc=bigdft_mpi%iproc)
     end if

@@ -550,7 +550,7 @@ contains
     integer, dimension(:), pointer :: buffer
     integer,dimension(:),allocatable :: cover_id, ncount_par, iscount_par
     integer,dimension(:,:),allocatable :: blocklengths
-    integer(kind=mpi_address_kind),dimension(:,:),allocatable :: displacements
+    integer(kind=fmpi_address),dimension(:,:),allocatable :: displacements
     logical,dimension(:),allocatable :: covered
     logical,dimension(:,:),allocatable :: mask
     type(fmpi_win) :: window
@@ -653,7 +653,7 @@ contains
     !!     info, bigdft_mpi%mpi_comm, window, ierr)
     !!call mpi_info_free(info, ierr)
     !!call mpi_win_fence(mpi_mode_noprecede, window, ierr)
-    call mpi_type_size(mpi_integer, size_of_int, ierr)
+    call mpi_type_size(mpitype(worksend), size_of_int, ierr)
     !window =  mpiwindow(maxsenddim, worksend(1),  bigdft_mpi%mpi_comm)
     call fmpi_win_create(window,worksend(1),maxsenddim,comm)
     call fmpi_win_fence(window,FMPI_WIN_OPEN)
@@ -706,7 +706,7 @@ contains
              ist_source=ist_source+6*(llr(jlr)%wfd%nseg_c+llr(jlr)%wfd%nseg_f)
           end do
           blocklengths(ncomm(root),root) = ncount
-          displacements(ncomm(root),root) = int(ist_source*size_of_int,kind=mpi_address_kind)
+          displacements(ncomm(root),root) = int(ist_source*size_of_int,kind=fmpi_address)
           nrecvcounts(root) = nrecvcounts(root) + ncount
        end if
     end do
@@ -737,7 +737,7 @@ contains
 
     derived_types = f_malloc(0.to.nproc-1,id='derived_types')
     types = f_malloc(maxval(ncomm),id='types')
-    types(:) = mpi_integer
+    types(:) = mpitype(workrecv)
     ist_dest=1
     do jproc=0,nproc-1
        !write(*,'(a,11i8)') 'iproc, jproc, ist_dest, blocklengths(1:ncomm(jproc)), displacements(1:ncomm(jproc))', iproc, jproc, ist_dest, blocklengths(1:ncomm(jproc),jproc), displacements(1:ncomm(jproc),jproc)
@@ -754,8 +754,8 @@ contains
        end if
        if (nrecvcounts(jproc)>0) then
           !@todo this will have to be wrapped
-          call mpi_get(workrecv(ist_dest), nrecvcounts(jproc), mpi_integer, jproc, &
-               int(0,kind=mpi_address_kind), 1, derived_types(jproc), window%handle, ierr)
+          call mpi_get(workrecv(ist_dest), nrecvcounts(jproc), mpitype(workrecv), jproc, &
+               int(0,kind=fmpi_address), 1, derived_types(jproc), window%handle, ierr)
        end if
        ist_dest = ist_dest + nrecvcounts(jproc)
     end do

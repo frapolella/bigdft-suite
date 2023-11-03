@@ -116,7 +116,6 @@ AM_CFLAGS = @CUDA_INCLUDE@
 high_level = cluster.f90 \
 	init.f90 \
 	initialization.f90 \
-	input_variables.f90 \
 	sumrho.f90 \
 	hpsiortho.f90 \
 	forces.f90 \

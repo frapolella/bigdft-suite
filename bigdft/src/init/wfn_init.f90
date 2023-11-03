@@ -284,7 +284,7 @@ end if
      ! Broadcast in case of different degenerated eigen vectors.
      if (nproc > 1 .and. orbse%nkpts == 1) then
         !reduce the overlap matrix between all the processors
-        call mpi_bcast(hamovr(1,1,1), 2*nspin*ndim_hamovr*orbse%nkpts, mpidtypw, &
+        call mpi_bcast(hamovr(1,1,1), 2*nspin*ndim_hamovr*orbse%nkpts, mpitype(hamovr), &
              & 0, bigdft_mpi%mpi_comm, ierr)
      else if (nproc > 1) then
         do ikpt=1,orbse%nkpts
@@ -756,6 +756,7 @@ subroutine inputguessParallel(iproc, nproc, orbs, norbscArr, hamovr, psi,&
    use module_bigdft_output
    use module_bigdft_mpi
    use wrapper_linalg
+   use mpif_module, only: mpi_integer, mpi_double_precision
    implicit none
 
    ! Calling arguments
@@ -799,7 +800,7 @@ subroutine inputguessParallel(iproc, nproc, orbs, norbscArr, hamovr, psi,&
    integer,dimension(:,:,:),allocatable:: kpArr
    logical:: success, warning, simul
    complex(kind=8):: zdotc, zz
-  integer :: stat(mpi_status_size)
+  integer :: stat(fmpi_status_size)
   character(len=*),parameter :: subname='inputguessParallel'
   type(mpi_environment) :: fake_mpi_env,fake_mpi_envu,fake_mpi_envd
    ! Start the timing for the input guess.

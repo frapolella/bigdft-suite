@@ -2031,7 +2031,7 @@ subroutine bigdft_init_mpi_force(igroup, ngroup)
 END SUBROUTINE bigdft_init_mpi_force
 
 subroutine bigdft_mpi_init(ierr)
-  use module_bigdft_mpi, only: init => bigdft_mpi_init, bigdft_mpi, MPI_SUCCESS
+  use module_bigdft_mpi, only: init => bigdft_mpi_init, bigdft_mpi, FMPI_SUCCESS
   use module_bigdft_arrays
   use module_bigdft_errors
   use module_bigdft_profiling
@@ -2046,7 +2046,7 @@ subroutine bigdft_mpi_init(ierr)
   call bigdft_init_timing_categories()
 
   call init(mpi_info, 0, ierr)
-  if (ierr == MPI_SUCCESS) then
+  if (ierr == FMPI_SUCCESS) then
      !set the memory limit for the allocation library
      call f_malloc_set_status(iproc=bigdft_mpi%iproc)
   end if

@@ -1459,6 +1459,7 @@ module foe_common
       use chebyshev, only: chebyshev_clean, chebyshev_fast
       use module_func
       use dynamic_memory
+      use mpif_module, only: mpi_wtime
       implicit none
 
       ! Calling arguments

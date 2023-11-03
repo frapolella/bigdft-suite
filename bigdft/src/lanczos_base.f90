@@ -638,6 +638,7 @@ module lanczos_base
       use module_precisions
       use module_bigdft_mpi
       use module_bigdft_arrays
+      use f_enums, only: toi
       real(gp) cheb_shift, fact_cheb
       integer Nu, norbp
       character(len=*) :: xabs_res_prefix
@@ -753,7 +754,7 @@ module lanczos_base
       cfftreal=0
 
       if(LB_nproc/=1) then
-         call MPI_REDUCE(result(0),cfftreal(0), 2*Nbar ,mpidtypd,MPI_SUM,0,bigdft_mpi%mpi_comm,ierr)
+         call MPI_REDUCE(result(0),cfftreal(0), 2*Nbar ,mpitype(result),int(toi(FMPI_SUM),fmpi_address),0,bigdft_mpi%mpi_comm,ierr)
       else
          cfftreal=result
       endif
@@ -996,10 +997,10 @@ module lanczos_base
          end if
 
          if(LB_nproc/=1) then
-            call MPI_Gatherv( LB_alpha_cheb(1,2*i+1) , norb_par(LB_iproc+1,1),mpidtypw, &
-               &   alphacollect(1),norb_par(1,1), dspl(0), mpidtypw, 0, bigdft_mpi%mpi_comm, ierr)
-            call MPI_Gatherv( LB_alpha_cheb(1,2*i+2) , norb_par(LB_iproc+1,1),mpidtypw, &
-               &   alphacollect(1),norb_par(1,1), dspl(0), mpidtypw, 0, bigdft_mpi%mpi_comm, ierr)
+            call MPI_Gatherv( LB_alpha_cheb(1,2*i+1) , norb_par(LB_iproc+1,1),mpitype(LB_alpha_cheb), &
+               &   alphacollect(1),norb_par(1,1), dspl(0), mpitype(alphacollect), 0, bigdft_mpi%mpi_comm, ierr)
+            call MPI_Gatherv( LB_alpha_cheb(1,2*i+2) , norb_par(LB_iproc+1,1),mpitype(LB_alpha_cheb), &
+               &   alphacollect(1),norb_par(1,1), dspl(0), mpitype(alphacollect), 0, bigdft_mpi%mpi_comm, ierr)
          end if
          if(LB_iproc == 0) then
             write (*,"(A)",advance="no")   "new cheb coeffs "

@@ -66,6 +66,7 @@ module matrix_operations
         use foe_base, only: foe_data
         use yaml_output
         use dynamic_memory
+        use mpif_module, only: mpi_double_precision
         implicit none
         
         ! Calling arguments
@@ -1819,6 +1820,7 @@ module matrix_operations
         use parallel_linalg, only: dgemm_parallel, dsyev_parallel
         use f_utils
         use dynamic_memory
+        use mpif_module, only: mpi_double_precision
         implicit none
         integer,intent(in) :: iproc,nproc,comm,norb,blocksize
         real(kind=mp),dimension(norb,norb) :: inv_ovrlp_half

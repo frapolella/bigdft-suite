@@ -303,8 +303,8 @@ __kernel void gemm_blockKernel_d( uint m, uint n, uint k, double alpha, __global
     tmp2_t[i] = (jg < n && (index + i) < k) ? *b : 0.0;\n\
     tmp2_t[BUFFER_SIZE + i] = ((jg+1) < n && (index + i) < k) ? b[ldb] : 0.0;\n\
     barrier(CLK_LOCAL_MEM_FENCE);\n\
-    #pragma unroll\n\
     __local double *tmp1_t = tmp1 + i;\n\
+    #pragma unroll\n\
     for(size_t sumi=0; sumi<BUFFER_SIZE; sumi++){\n\
       result_1 += *tmp1_t * *tmp2_t;\n\
       result_2 += *tmp1_t * tmp2_t[BUFFER_SIZE];\n\

@@ -483,7 +483,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    if (iproc==0 .and. get_verbose_level() > 0) call print_memory_estimation(mem)
 
    !complete dpbox initialization
-   call dpbox_set(dpcom,KSwfn%Lzd%Glr%mesh,xc,iproc,nproc,MPI_COMM_WORLD,&
+   call dpbox_set(dpcom,KSwfn%Lzd%Glr%mesh,xc,iproc,nproc,FMPI_COMM_WORLD,&
         !in%PSolver_groupsize, &
         in%SIC%approach,nspin)!
    !,in%matacc%PSolver_igpu)
@@ -1136,7 +1136,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    end if
 
    !    No tail calculation
-   if (nproc > 1) call MPI_BARRIER(MPI_COMM_WORLD,ierr)
+   if (nproc > 1) call fmpi_barrier() !MPI_BARRIER(FMPI_COMM_WORLD,ierr)
 
    call deallocate_before_exiting
 !   call deallocate_local_zone_descriptors(lzd)
@@ -1674,7 +1674,7 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
         potxc = f_malloc(1,id='potxc')
      end if
 
-     call XC_potential(domain_geocode(at%astruct%dom),'D',iproc,nproc,MPI_COMM_WORLD,&
+     call XC_potential(domain_geocode(at%astruct%dom),'D',iproc,nproc,FMPI_COMM_WORLD,&
           Lzde%Glr%mesh%ndims(1),Lzde%Glr%mesh%ndims(2),Lzde%Glr%mesh%ndims(3),xc,[hxh,hyh,hzh],&
           rhopot,eexcu,vexcu,nspin,rhocore,rhocore,potxc,xcstr)
      if( iand(potshortcut,4)==0) then

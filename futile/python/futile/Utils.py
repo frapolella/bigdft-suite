@@ -531,6 +531,18 @@ def floatify(scalar):
 def kw_pop(*args, **kwargs):
     """
     Treatment of kwargs. Eliminate from kwargs the tuple in args.
+
+    Example:
+       >>> kwargs = {'one': 1, 'two': 2, 'three': 3}
+       >>> # Existing value, default ignored
+       >>> kw2, two_maybe = kw_pop('two', 100, **kwargs)
+       >>> print (kw2, two_maybe)
+       {'one': 1, 'three': 3}, 2
+       >>> # Not, existing value, default considered
+       >>> kw2, four_maybe = kw_pop('four', 4, **kwargs)
+       >>> print (kw2, four_maybe)
+       {'one': 1, 'two': 2, 'three': 3}, 4
+
     """
     arg = kwargs.copy()
     key, default = args

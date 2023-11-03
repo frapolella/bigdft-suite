@@ -20,7 +20,7 @@ module wrapper_MPI
   use f_precisions
   use f_refcnts
   use dictionaries, only: f_err_throw
-  use mpif_module
+  !use mpif_module
   use fmpi_types!, only: ERR_MPI_WRAPPERS
   use f_sendrecv
   use f_allreduce
@@ -108,7 +108,7 @@ contains
     implicit none
     type(mpi_environment), intent(out) :: mpi
     call nullify_f_ref(mpi%refcnt)
-    mpi%mpi_comm=MPI_COMM_NULL !better to put an invalid comm?
+    mpi%mpi_comm=FMPI_COMM_NULL !better to put an invalid comm?
     mpi%igroup=-1
     mpi%ngroup=-1
     mpi%iproc=-1
@@ -132,14 +132,14 @@ contains
     integer :: ierr,count
 
     !first check if we are in a nullified status. If so, do nothing
-    if (mpi_env%mpi_comm /= MPI_COMM_NULL .and. f_associated(mpi_env%refcnt)) then
+    if (mpi_env%mpi_comm /= FMPI_COMM_NULL .and. f_associated(mpi_env%refcnt)) then
        call f_unref(mpi_env%refcnt,count=count)
        !if the communicator is still active, just destroy the structure
        if (count==0) then
           call f_ref_free(mpi_env%refcnt)
           !free the MPI communicator if it is not WORLD
           !also there is no need to
-          if (mpi_env%mpi_comm /= MPI_COMM_WORLD) then
+          if (mpi_env%mpi_comm /= FMPI_COMM_WORLD) then
              call MPI_COMM_FREE(mpi_env%mpi_comm,ierr)
              if (ierr /=0) then
                 call f_err_throw('Problem in MPI_COMM_FREE, ierr='//ierr,&
@@ -178,7 +178,7 @@ contains
 
     dest=mpi_environment_null()
 
-    if (src%mpi_comm/=MPI_COMM_NULL) then
+    if (src%mpi_comm/=FMPI_COMM_NULL) then
        call mpi_comm_dup(src%mpi_comm, dest%mpi_comm, ierr)
        if (ierr /=0) then
           call f_err_throw('Problem in MPI_COMM_DUP, ierr='//ierr,&
@@ -209,7 +209,7 @@ contains
 
     dest=mpi_environment_null()
 
-    if (src%mpi_comm/=MPI_COMM_NULL) then
+    if (src%mpi_comm/=FMPI_COMM_NULL) then
        !if meaningful copy the reference counter
        if (f_associated(src%refcnt)) &
             call f_ref_associate(src=src%refcnt,dest=dest%refcnt)
@@ -272,6 +272,7 @@ contains
     !also integrate the OMP information
     use dictionaries
     use dynamic_memory
+    use mpif_module
     implicit none
     type(mpi_environment), intent(in) :: mpi_env
     type(dictionary), pointer :: dict_info !dictionary (valid) in which to store the information
@@ -369,7 +370,7 @@ contains
     else
        !these processes have MPI_COMM_NULL
        group_list=-1
-       mpi_env%mpi_comm=MPI_COMM_NULL
+       mpi_env%mpi_comm=FMPI_COMM_NULL
     end if
 
     !call create_group_comm1(mpi_comm,nproc,mpi_env%igroup,ngroup,mpi_env%nproc,mpi_env%mpi_comm)
@@ -480,7 +481,7 @@ contains
     !free temporary group
     call mpigroup_free(grp)
     !then fill iproc and nproc
-    if (mpi_env%mpi_comm /= MPI_COMM_NULL) then
+    if (mpi_env%mpi_comm /= FMPI_COMM_NULL) then
        mpi_env%iproc=mpirank(mpi_env%mpi_comm)
        mpi_env%nproc=mpisize(mpi_env%mpi_comm) !this should be group_size
        mpi_env%igroup=igrp
@@ -527,12 +528,14 @@ contains
   end function mpigroup
 
   pure function mpigroup_null() result(grp)
+    use mpif_module, only: MPI_GROUP_NULL
     implicit none
     integer :: grp
     grp=MPI_GROUP_NULL
   end function mpigroup_null
 
   subroutine mpigroup_free(grp)
+    use mpif_module, only: MPI_GROUP_NULL
     implicit none
     integer, intent(inout) :: grp
     !local variables
@@ -656,6 +659,7 @@ contains
   subroutine create_rank_comm(group_comm, rank_comm)
     use dynamic_memory
     use yaml_output
+    use mpif_module
     implicit none
     integer, intent(in) :: group_comm
     integer, intent(out) :: rank_comm
@@ -665,14 +669,18 @@ contains
     integer :: ierr, i, j
     integer, dimension(:), allocatable :: lrank, ids
 
-    call MPI_COMM_RANK(group_comm, iproc_group, ierr)
-    call MPI_COMM_SIZE(MPI_COMM_WORLD, nproc, ierr)
-    call MPI_COMM_SIZE(group_comm, nproc_group, ierr)
+    !call MPI_COMM_RANK(group_comm, iproc_group, ierr)
+    iproc_group = mpirank(comm=group_comm)
+    nproc = mpisize()
+    !call MPI_COMM_SIZE(MPI_COMM_WORLD, nproc, ierr)
+    nproc_group = mpisize(comm=group_comm)
+    !call MPI_COMM_SIZE(group_comm, nproc_group, ierr)
     ngroups = nproc / nproc_group
 
     ! Put in lrank the group rank of each process, indexed by global iproc.
     !   allocate(lrank(nproc+ndebug), stat = i_stat)
     lrank = f_malloc(nproc,id='lrank')
+    !call fmpi_allgather(sendbuf=iproc_group,sendcount=1,recvbuf=lrank,recvcount=1)
     call mpi_allgather(iproc_group, 1, MPI_INTEGER, lrank, 1, MPI_INTEGER, MPI_COMM_WORLD, ierr)
 
     ! Put in ids, the global iproc of each process that share the same group iproc.
@@ -693,7 +701,7 @@ contains
 !!$    write(*,*) iproc_group, "->", ids
 
     ! Create a new comminucator for the list of ids.
-    call create_group_comm(MPI_COMM_WORLD, ngroups, ids, rank_comm)
+    call create_group_comm(FMPI_COMM_WORLD, ngroups, ids, rank_comm)
     !  i_all=-product(shape(ids ))*kind(ids )
     !   deallocate(ids,stat=i_stat)
     call f_free(ids)
@@ -702,6 +710,7 @@ contains
 
   subroutine wmpi_init_thread(ierr)
     use dictionaries, only: f_err_throw
+    use mpif_module
     implicit none
     integer, intent(out) :: ierr
 #ifdef HAVE_MPI_INIT_THREAD
@@ -725,6 +734,7 @@ contains
   end subroutine wmpi_init_thread
 
   function mpihostname()
+    use mpif_module
     implicit none
     character(len=MPI_MAX_PROCESSOR_NAME) :: mpihostname
     !local variables
@@ -771,6 +781,7 @@ contains
 
   !> Function to give MPI_COMM_WORLD
   pure function mpiworld()
+    use mpif_module, only: MPI_COMM_WORLD
     implicit none
     integer :: mpiworld
     mpiworld=MPI_COMM_WORLD
@@ -785,7 +796,7 @@ contains
     integer :: ierr
 
     call MPI_FINALIZE(ierr)
-    if (ierr /= MPI_SUCCESS) then
+    if (ierr /= FMPI_SUCCESS) then
        call f_err_throw('An error in calling to MPI_FINALIZE occured',&
             err_id=ERR_MPI_WRAPPERS)
     end if
@@ -844,6 +855,7 @@ contains
 
   !> Give the number of MPI processes per node (nproc_node) and before iproc (iproc_node)
   subroutine mpinoderanks(iproc,nproc,mpi_comm,iproc_node,nproc_node)
+    use mpif_module
     use dynamic_memory
     implicit none
     integer, intent(in) :: iproc,nproc,mpi_comm
@@ -896,6 +908,7 @@ contains
   subroutine mpihostnames_list(comm,dict)
     use dictionaries
     use dynamic_memory
+    use mpif_module
     implicit none
     integer, intent(in) :: comm
     type(dictionary), pointer :: dict
@@ -970,6 +983,7 @@ contains
 
   subroutine mpiscatter_i1i1(sendbuf, recvbuf, root, comm)
     use dictionaries, only: f_err_throw,f_err_define
+    use mpif_module
     implicit none
     integer,dimension(:),intent(in) :: sendbuf
     integer,dimension(:),intent(inout) :: recvbuf
@@ -978,6 +992,7 @@ contains
 
   subroutine mpiscatterv_d0(sendbuf, sendcounts, displs, recvbuf, recvcount, root, comm)
     use dictionaries, only: f_err_throw
+    use mpif_module
     implicit none
     real(f_double) :: sendbuf
     real(f_double), intent(inout) :: recvbuf
@@ -987,6 +1002,7 @@ contains
 
   subroutine mpiscatterv_d2d3(sendbuf, sendcounts, displs, recvbuf, root, comm)
     use dictionaries, only: f_err_throw
+    use mpif_module
     implicit none
     real(f_double), dimension(:,:), intent(in) :: sendbuf
     real(f_double), dimension(:,:,:), intent(out) :: recvbuf
@@ -997,6 +1013,7 @@ contains
 
   subroutine mpiscatterv_d3d2(sendbuf, sendcounts, displs, recvbuf, root, comm)
     use dictionaries, only: f_err_throw
+    use mpif_module
     implicit none
     real(f_double), dimension(:,:,:), intent(in) :: sendbuf
     real(f_double), dimension(:,:), intent(out) :: recvbuf
@@ -1040,7 +1057,7 @@ contains
        list(2)=max(p1,p2)
        grp=mpigroupincl(base_grp,2,list)
     end if
-    if (grp==MPI_GROUP_NULL) then
+    if (grp==FMPI_GROUP_NULL) then
        call f_err_throw('Error in the group creation for list='//trim(yaml_toa(list)),&
             err_id=ERR_MPI_WRAPPERS)
     end if

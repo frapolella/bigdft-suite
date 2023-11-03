@@ -77,7 +77,7 @@ module highlevel_wrappers
            iproc, nproc, mpiworld(), smat(3), kernel_mat, &
            init_matmul=.true., filename_mult=trim(kernel_matmul_file))
 
-      call init_matrix_taskgroups_wrapper(iproc, nproc, mpi_comm_world, .true., 3, smat) 
+      call init_matrix_taskgroups_wrapper(iproc, nproc, FMPI_COMM_WORLD, .true., 3, smat) 
       call resize_matrix_to_taskgroup(smat(1), ovrlp_mat)
       call resize_matrix_to_taskgroup(smat(2), hamiltonian_mat)
       call resize_matrix_to_taskgroup(smat(3), kernel_mat)

@@ -92,7 +92,7 @@ module yaml_output
   !! @param fmt      (optional) format for the value
   interface yaml_map
      !general scalar
-     module procedure yaml_map_c,yaml_map_dict,yaml_map_enum
+     module procedure yaml_map_c,yaml_map_dict,yaml_map_enum,yaml_map_f_string
      !other scalars
      module procedure yaml_map_i,yaml_map_li,yaml_map_f,yaml_map_d,yaml_map_l
      !vectors
@@ -2434,6 +2434,19 @@ contains
     end if
     call yaml_mapping_close(unit=unit)
   end subroutine yaml_map_enum
+
+  subroutine yaml_map_f_string(mapname,mapvalue,label,tag,advance,unit)
+    implicit none
+    character(len=*), intent(in) :: mapname             !< @copydoc doc::mapname
+    type(f_string), intent(in) :: mapvalue   !< scalar value of the mapping may be of any scalar type
+    character(len=*), optional, intent(in) :: label     !< @copydoc doc::label
+    character(len=*), optional, intent(in) :: tag       !< @copydoc doc::tag
+    character(len=*), optional, intent(in) :: advance   !< @copydoc doc::advance
+    integer, optional, intent(in) :: unit               !< @copydoc doc::unit
+
+    call yaml_map(mapname, trim(mapvalue%msg), label, tag, advance, unit)
+  end subroutine yaml_map_f_string
+
 
   subroutine yaml_map_li(mapname,mapvalue,label,advance,unit,fmt)
     implicit none

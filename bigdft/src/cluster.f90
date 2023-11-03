@@ -894,9 +894,14 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   end if skip_if_linear
 
   !last run things has to be done:
-  !if it is the last run and the infocode is zero
+  !if it is the last run and the infocode is zero or one
   !if infocode is not zero but the last run has been done for nrepmax times
-
+  if ((in%last_run == 1 .and. infocode == 1) .or. DoLastRunThings) then
+    if (iproc == 0) then
+       call yaml_comment("DoLastRunThings triggered without convergence")
+    end if
+    DoLastRunThings = .true.
+  end if
   DoLastRunThings= (in%last_run == 1 .and. infocode == 0) .or. DoLastRunThings
 
   !analyse the possibility to calculate Davidson treatment

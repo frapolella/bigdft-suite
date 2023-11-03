@@ -196,6 +196,30 @@ class polar_axis():
     return data
 
 
+def aggregate_names(data,list_agg):
+    """
+    Aggregate the names of the plot in some different categories
+    the structure of dict_agg should ba a list of tuples
+    (newkey ,[list of oldkeys])
+    between the original keys and the desired keys
+    """
+    newdata={newkey: 0.0 for newkey,oldkeys in list_agg}
+    for cat,dat in data:
+      found=False
+      for newkey,oldkeys in list_agg:
+        if cat in oldkeys:
+          newdata[newkey]+=dat
+          found=True
+          break
+      if not found: newdata[cat]=dat
+    result=[]
+    for newkeys,oldkeys in list_agg:
+      result.append((newkeys,newdata.pop(newkeys)))
+    for newkeys in newdata:
+      result.append((newkeys,newdata[newkeys]))
+    return result
+
+
 class TimeData:
   barwidth = 0.9  # 0.35
   ignored_counters = ['CPU parallelism',
@@ -207,21 +231,23 @@ class TimeData:
   def __init__(self, *filenames, **kwargs):
     """
     Class to analyze the timing from a Futile run
-    ------
-    Arguments
-    filenames: list of the files which have to be treated
-    plottype: Decide the default yscale for the plotting
-              May be "Percent" or "Seconds"
-    static: Show the plot statically for screenshot use
-    fontsize: Determine fontsize of the bar chart plot
-    nokey: Remove the visualization of the key from the main plot
-    counter: retrieve as reference value the counter provided
-    only_last: retrieve only the last document in the time.yaml
+
+    Arguments:
+      filenames: list of the files which have to be treated.
+      plottype: Decide the default yscale for the plotting.
+                May be "Percent" or "Seconds".
+      static: Show the plot statically for screenshot use.
+      fontsize: Determine fontsize of the bar chart plot.
+      nokey: Remove the visualization of the key from the main plot.
+      counter: retrieve as reference value the counter provided.
+      only_last: retrieve only the last document in the time.yaml.
+      widgets (bool): if True employ the widgets from matplotlib.
     """
     #here a try-catch section should be added for multiple documents
     #if (len(filename) > 1
     from futile import Figures as Fig
     only_last = kwargs.get('only_last',False)
+    self.widget_figures = kwargs.get('widgets', True)
     self.log=[]
     for filename in filenames:
       from futile import YamlIO as Yaml
@@ -235,7 +261,8 @@ class TimeData:
       #except:
       #  self.log+=yaml.load_all(open(filename, "r").read(), Loader = yaml.CLoader)
     #create the figure environemnt
-    self.figures=Fig.FigureSet(title='Profiling',QuitButton=True,twinaxes=True)
+    if self.widget_figures:
+      self.figures=Fig.FigureSet(title='Profiling',QuitButton=True,twinaxes=True)
     #self.barfig = None
     #self.axbars = None
     #self.newfigs =[]
@@ -285,7 +312,7 @@ class TimeData:
         if mpit is not None:
             mpi=mpit.get('MPI tasks')
             omp=mpit.get('OMP threads')
-            if title is "Unknown":
+            if title == "Unknown":
               title=str(mpi) if omp is None else str(mpi)+'-'+str(omp)
             ncores=mpi
             if omp is not None: ncores*=omp
@@ -307,12 +334,17 @@ class TimeData:
     self._refill_classes(counter)
     #here we might add the policy to add new figures or delete previous ones
     data=self.collect_categories(self.scf,self.vals)
-    fig,axis=self.figures[0]
-    axis.cla()
-    self.draw_barfigure(fig,axis,data,title="Counter "+counter)
+    self.actual_data = data
+    if self.widget_figures:
+      fig,axis=self.figures[0]
+      axis.cla()
+      self.draw_barfigure(fig,axis,data,title="Counter "+counter)
 
   def inspect_category(self,cat):
     data=self.find_items(cat,self.scf)
+    self.actual_data = data
+    if not self.widget_figures:
+      return
     if self.figures.exists(cat):
       newfig,newax=self.figures[cat]
       #erase the plot in case it is already available
@@ -498,29 +530,6 @@ class TimeData:
       names=[ids[i] for i in lup]
       return gpdata,names
 
-  def _aggregate_names(self,data,list_agg):
-    """
-    Aggregate the names of the plot in some different categories
-    the structure of dict_agg should ba a list of tuples
-    (newkey ,[list of oldkeys])
-    between the original keys and the desired keys
-    """
-    newdata={newkey: 0.0 for newkey,oldkeys in list_agg}
-    for cat,dat in data:
-      found=False
-      for newkey,oldkeys in list_agg:
-        if cat in oldkeys:
-          newdata[newkey]+=dat
-          found=True
-          break
-      if not found: newdata[cat]=dat
-    result=[]
-    for newkeys,oldkeys in list_agg:
-      result.append((newkeys,newdata.pop(newkeys)))
-    for newkeys in newdata:
-      result.append((newkeys,newdata[newkeys]))
-    return result
-
   def gnuplot_figure(self,lookup=None,epsfile=None,aggregate=None,select_category=None):
       """Create a figure to be plotted with gnuplot
 
@@ -535,7 +544,7 @@ class TimeData:
       """
       import Gnuplot,numpy as np
       data=self.collect_categories(self.scf,self.vals)
-      dataplot=data[0] if aggregate is None else self._aggregate_names(data[0],aggregate)
+      dataplot=data[0] if aggregate is None else aggregate_names(data[0],aggregate)
       gpdata,names=self._barplot_gnuplot(dataplot,self.ids,lookup,select_category)
       gp=Gnuplot.Gnuplot()
       gp("""

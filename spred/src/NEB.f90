@@ -173,7 +173,7 @@ MODULE NEB_routines
       type(dictionary), pointer :: dict, dict_min, dict_pos
       REAL (gp) :: tolerance
 
-      call mpi_barrier(MPI_COMM_WORLD, ierr)
+      call fmpi_barrier()
 
       nullify(dict)
       neb_mpi = mpi_environment_null()
@@ -181,7 +181,7 @@ MODULE NEB_routines
       neb_mpi%ngroup = bigdft_mpi%nproc
       neb_mpi%iproc  = bigdft_mpi%igroup
       neb_mpi%nproc  = bigdft_mpi%ngroup
-      neb_mpi%mpi_comm = MPI_COMM_NULL
+      neb_mpi%mpi_comm = FMPI_COMM_NULL
       !this is redundant
       if (neb_mpi%nproc > 1) then
          call create_rank_comm(bigdft_mpi%mpi_comm, neb_mpi%mpi_comm)
@@ -214,9 +214,9 @@ MODULE NEB_routines
 
       ! Trick here, only super master will read the input files...
       bigdft_mpi_svg = bigdft_mpi
-      bigdft_mpi%mpi_comm = MPI_COMM_WORLD
-      call mpi_comm_rank(MPI_COMM_WORLD, bigdft_mpi%iproc, ierr)
-      call mpi_comm_size(MPI_COMM_WORLD, bigdft_mpi%nproc, ierr)
+      bigdft_mpi%mpi_comm = FMPI_COMM_WORLD
+      call mpi_comm_rank(FMPI_COMM_WORLD, bigdft_mpi%iproc, ierr)
+      call mpi_comm_size(FMPI_COMM_WORLD, bigdft_mpi%nproc, ierr)
       bigdft_mpi%igroup = 0
       bigdft_mpi%ngroup = num_of_images
 

@@ -51,7 +51,7 @@ module io
   character(len = *), parameter :: LOCREG = "locreg"
   character(len = *), parameter :: TAG_ASTRUCT = "ASTRUCT"
   character(len = *), parameter :: TAG_GLOBAL = "GLOBAL"
-  character(len = *), parameter :: LOCREGS = "locregs"
+  character(len = *), parameter :: LREGS = "locregs"
   character(len = *), parameter :: DESCRIPTORS = "descriptors"
   character(len = *), parameter :: KPTS = "kpts"
   character(len = *), parameter :: KPT = "kpt"
@@ -647,7 +647,7 @@ contains
                ! conversion of input matrix.
                call chess_to_ntpoly(iproc, bigdft_mpi%nproc, &
                                     bigdft_mpi%mpi_comm, linmat%smat(3), &
-                                    linmat%kernel_, ntinmat)
+                                    linmat%kernel_, ntinmat, 1)
                
                ! extract the relevant block of the kernel which corresponds to this fragment
                call GetMatrixSlice(ntinmat, ntoutmat, frag_map(1,1), frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1, &
@@ -1676,15 +1676,16 @@ contains
                (21<=iformat .and. iformat<=29)
       binary= (mod(iformat,10) /= WF_FORMAT_PLAIN)
 
-      ! William: Nspin=2 appears to have been broken some time ago.       
-      if (nspin == 2) then
-         call f_err_throw("nspin=2 does not work", &
-             err_name='BIGDFT_RUNTIME_ERROR')
-      end if
-
       if (has_ntpoly .and. sparse) then
-         call bigpoly_read_to_dense(mat(:,:,1), &
-             trim(filename)//'_sparse.mtx', comm, binary)
+         if (nspin == 1) then
+            call bigpoly_read_to_dense(mat(:,:,1), &
+                trim(filename)//'_sparse.mtx', comm, binary)
+         else
+            call bigpoly_read_to_dense(mat(:,:,1), &
+                trim(filename)//'_sparse_alpha.mtx', comm, binary)
+            call bigpoly_read_to_dense(mat(:,:,2), &
+                trim(filename)//'_sparse_beta.mtx', comm, binary)
+         end if
       else if (.not. sparse) then ! built in read
          iunit = 99
          call f_open_file(iunit, file=trim(filename)//'.bin', binary=binary)
@@ -1796,15 +1797,17 @@ contains
 
       call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(2), &
-               tmb%linmat%ham_, filename, "hamiltonian")
+               tmb%linmat%ham_, filename, "hamiltonian", &
+               tmb%linmat%smat(2)%nspin)
 
       call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(1), &
-               tmb%linmat%ovrlp_, filename, "overlap")
+               tmb%linmat%ovrlp_, filename, "overlap", 1)
 
       call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
-               tmb%linmat%kernel_, filename, "density_kernel")
+               tmb%linmat%kernel_, filename, "density_kernel", &
+               tmb%linmat%smat(3)%nspin)
 
 
       ! write the matrices which are useful for complexity reduction analysis
@@ -1855,7 +1858,7 @@ contains
           ! Write out S^-1 * H
           call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
-               sinvhmat(1), filename, "sinvh")
+               sinvhmat(1), filename, "sinvh", 1)
 
           ! Calculate K * S
           call matrix_matrix_mult_wrapper(iproc, nproc, tmb%linmat%smat(3), &
@@ -1865,7 +1868,7 @@ contains
           ! Write out K * S
           call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
-               kxsmat(1), filename, "kxs")
+               kxsmat(1), filename, "kxs", tmb%linmat%smat(3)%nspin)
 
           ! calculate S^-1/2 and S^1/2
           power=-2
@@ -1877,7 +1880,7 @@ contains
                check_accur=.false., ice_obj=tmb%ice_obj)
           call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
-               sinvhmat(1), filename, "sinv_sqrt")
+               sinvhmat(1), filename, "sinv_sqrt", 1)
 
           power=2
           call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -1888,7 +1891,7 @@ contains
                check_accur=.false., ice_obj=tmb%ice_obj)
           call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
                write_sparse, write_matmul, iformat, tmb%linmat%smat(3), &
-               sinvhmat(1), filename, "s_sqrt")
+               sinvhmat(1), filename, "s_sqrt", 1)
 
           ! Cleanup
           call f_free_ptr(ovlp_large)
@@ -1990,7 +1993,7 @@ contains
     ! This wraps up the selection of matrix format for writing out to disk.
     subroutine write_linear_selector(iproc, nproc, comm, binary, &
                write_dense, write_sparse, write_matmul, iformat, &
-               smat, mat, filename, matname)
+               smat, mat, filename, matname, nspin)
       use sparsematrix_base, only : matrices, sparse_matrix
       use sparsematrix_io, only: write_dense_matrix, write_sparse_matrix
       use bigpoly_io, only : bigpoly_write_matrix
@@ -2004,6 +2007,7 @@ contains
       type(sparse_matrix), intent(inout) :: smat
       type(matrices), intent(inout) :: mat
       character(len=*), intent(in) :: filename, matname
+      integer, intent(in) :: nspin
       character(len=128) :: sparse_format
 
       call f_routine(id='write_linear_selector')
@@ -2023,7 +2027,7 @@ contains
                    trim(filename//trim(matname)//'_sparse'), write_matmul)
           else
               call bigpoly_write_matrix(iproc, nproc, comm, smat, mat, &
-                   trim(filename//trim(matname)//'_sparse.mtx'), binary)
+                   trim(filename//trim(matname)//'_sparse'), binary, nspin)
           end if
       end if
 
@@ -2447,7 +2451,7 @@ contains
      call yaml_map(ATOM_STRUCT, at, label = TAG_ASTRUCT, unit = iunit)
      call dict_free(at)
 
-     call yaml_sequence_open(LOCREGS, unit = iunit)
+     call yaml_sequence_open(LREGS, unit = iunit)
      call yaml_sequence_lr(glr, label = TAG_GLOBAL, unit = iunit, &
           export = exportGlr, lbin = lbin)
      withLocregs = any(orbs%inwhichlocreg > 1)
@@ -3472,6 +3476,7 @@ contains
           at%astruct%nat, orbs, glr%mesh_coarse%dom, bigdft_mpi)
 
      frxyz => io_descr_rxyz(mywaves)
+
      if (f_err_raise(size(frxyz, 2) /= at%astruct%nat, &
           "not the same number of atoms", err_name = "BIGDFT_RUNTIME_ERROR")) return
      call f_memcpy(dest = rxyz_old, src = frxyz)
@@ -3666,7 +3671,7 @@ contains
      logical, dimension(:,:), allocatable :: mpi_has_frag
      logical :: skip
      integer :: ierr, imatformat_local
-     integer :: stat(mpi_status_size)
+     integer :: stat(fmpi_status_size)
 !!$ integer :: ierr
      logical :: plain
      type(io_descriptor) :: mywaves
@@ -3857,7 +3862,8 @@ contains
         if (output_wahba) then
            ! need to fetch quantities from other procs
            if (bigdft_mpi%nproc > 1) then
-              call fmpi_allreduce(mpi_has_frag(0,1),bigdft_mpi%nproc*input_frag%nfrag,op=FMPI_LOR,comm=bigdft_mpi%mpi_comm)
+              !call fmpi_allreduce(mpi_has_frag(0,1),bigdft_mpi%nproc*input_frag%nfrag,op=FMPI_LOR,comm=bigdft_mpi%mpi_comm)
+              call fmpi_allreduce(mpi_has_frag,op=FMPI_LOR,comm=bigdft_mpi%mpi_comm)
 
               do ifrag=1,input_frag%nfrag
                  ! if iproc=0 already has frag, no need to do anything, otherwise need to look for it
@@ -3866,18 +3872,31 @@ contains
                     if (mpi_has_frag(i,ifrag)) then
                        ! send from proc i to proc 0
                        !if (iproc==0) print*,'need to send from ',i
-                       if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, 0, 10*ifrag, &
-                            bigdft_mpi%mpi_comm, ierr)
-                       if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, i, 10*ifrag, &
-                            bigdft_mpi%mpi_comm, stat, ierr)
-                       if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, 0, 10*ifrag+1, &
-                            bigdft_mpi%mpi_comm, ierr)
-                       if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, i, 10*ifrag+1, &
-                            bigdft_mpi%mpi_comm, stat, ierr)
-                       if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, 0, 10*ifrag+2, &
-                            bigdft_mpi%mpi_comm, ierr)
-                       if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, i, 10*ifrag+2, &
-                            bigdft_mpi%mpi_comm, stat, ierr)
+                       if(iproc==i) call fmpi_send(frag_trans_frag(ifrag)%theta, count=1, dest=0, tag=10*ifrag, &
+                            comm=bigdft_mpi%mpi_comm)
+                       if(iproc==0) call fmpi_recv(frag_trans_frag(ifrag)%theta, count=1, source=i, tag=10*ifrag, &
+                            comm=bigdft_mpi%mpi_comm, status=stat)
+                       if(iproc==i) call fmpi_send(frag_trans_frag(ifrag)%rot_axis(1), count=3, dest=0, tag=10*ifrag+1, &
+                            comm=bigdft_mpi%mpi_comm)
+                       if(iproc==0) call fmpi_recv(frag_trans_frag(ifrag)%rot_axis(1), count=3, source=i, tag=10*ifrag+1, &
+                            comm=bigdft_mpi%mpi_comm, status=stat)
+                       if(iproc==i) call fmpi_send(frag_trans_frag(ifrag)%Werror, count=1, dest=0, tag=10*ifrag+2, &
+                            comm=bigdft_mpi%mpi_comm)
+                       if(iproc==0) call fmpi_recv(frag_trans_frag(ifrag)%Werror, count=1, source=i, tag=10*ifrag+2, &
+                            comm=bigdft_mpi%mpi_comm, status=stat)
+                       ! if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, 0, 10*ifrag, &
+                       !      bigdft_mpi%mpi_comm, ierr)
+                       ! if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%theta, 1, mpi_double_precision, i, 10*ifrag, &
+                       !      bigdft_mpi%mpi_comm, stat, ierr)
+                       ! if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, 0, 10*ifrag+1, &
+                       !      bigdft_mpi%mpi_comm, ierr)
+                       ! if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%rot_axis(1), 3, mpi_double_precision, i, 10*ifrag+1, &
+                       !      bigdft_mpi%mpi_comm, stat, ierr)
+                       ! if(iproc==i) call mpi_send(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, 0, 10*ifrag+2, &
+                       !      bigdft_mpi%mpi_comm, ierr)
+                       ! if(iproc==0) call mpi_recv(frag_trans_frag(ifrag)%Werror, 1, mpi_double_precision, i, 10*ifrag+2, &
+                       !      bigdft_mpi%mpi_comm, stat, ierr)
+
                        exit
                     end if
                  end do

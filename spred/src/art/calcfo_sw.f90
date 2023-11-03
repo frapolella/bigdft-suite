@@ -175,6 +175,7 @@ subroutine fit_SW_potential()
    use SWpotential
    use random
    use wrapper_MPI
+   use mpif_module, only: MPI_REAL8
    implicit none
 
    integer :: my_counter,trash_evalf
@@ -213,8 +214,8 @@ subroutine fit_SW_potential()
          &   trash_energy, trash_evalf, .false. )
       do j = 1,3*natoms
          dummy = (0.5d0-ran3())*0.1d0
-         call MPI_Barrier(MPI_COMM_WORLD,ierror)
-         call MPI_Bcast(dummy,1,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
+         call MPI_Barrier(FMPI_COMM_WORLD,ierror)
+         call MPI_Bcast(dummy,1,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
 
          pos_ref_fit(j,i+1) = pos(j) + dummy
       enddo
@@ -268,17 +269,17 @@ subroutine fit_SW_potential()
       sendbuff = value
       call MPI_Alltoall(sendbuff,nproc,MPI_REAL8, &
          &   recvbuff,nproc,MPI_REAL8, &
-         &   MPI_COMM_WORLD,ierror)
+         &   FMPI_COMM_WORLD,ierror)
 
       do j = 0,nproc-1
          if (recvbuff(iproc,j) < tolerance) then
             value = recvbuff(iproc,j)
-            call MPI_Bcast(value,1,MPI_REAL8,j,MPI_COMM_WORLD,ierror)
-            call MPI_Bcast(vector_to_fit,len_vect_to_fit,MPI_REAL8,j,MPI_COMM_WORLD,ierror)
+            call MPI_Bcast(value,1,MPI_REAL8,j,FMPI_COMM_WORLD,ierror)
+            call MPI_Bcast(vector_to_fit,len_vect_to_fit,MPI_REAL8,j,FMPI_COMM_WORLD,ierror)
             exit
          endif
       enddo
-      call MPI_Barrier(MPI_COMM_WORLD,ierror)
+      call MPI_Barrier(FMPI_COMM_WORLD,ierror)
       if (value < tolerance) then
          dummy = diff_square_force(vector_to_fit) !only there so SW_parameters = vector
          exit
@@ -288,8 +289,8 @@ subroutine fit_SW_potential()
    enddo
 
    if (value .ge. tolerance) then
-      call MPI_Bcast(value,1,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
-      call MPI_Bcast(vector_to_fit,len_vect_to_fit,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
+      call MPI_Bcast(value,1,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
+      call MPI_Bcast(vector_to_fit,len_vect_to_fit,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
       dummy = diff_square_force(vector_to_fit)
    endif
 

@@ -48,7 +48,7 @@ module bigpoly_io
 
     !> Write a matrix to matrix market.
     subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
-        filename, comm, binary)
+        filename, comm, binary, nspin)
       !> Process information
       integer, intent(in) :: iproc, nproc, comm
       !> Input CheSS sparse matrix type

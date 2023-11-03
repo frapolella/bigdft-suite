@@ -79,21 +79,6 @@ Basic:
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
   - export PYTHON=python3
 
-.commit_and_push: &commit_and_push
-  # Pull repo
-  - echo "Pulling external repo into build"
-  - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
-  - git status
-  - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
-  - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi
-  - git remote -v
-  - echo $CI_RUNNER_ID
-  - case $CI_RUNNER_ID in 18341170 | 18340166) echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config;; *) echo "Normal Runner";; esac
-  - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
-  - git subrepo fetch -d -v ${LIB_DIRECTORY} || true
-  - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
-
-
 .push_into_gitlab:
   before_script:
     - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
@@ -106,6 +91,8 @@ Basic:
     # - chmod 644 ~/.ssh/known_hosts
     - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" >> ~/.ssh/config'
     - chmod 644 ~/.ssh/config
+    - echo $CI_RUNNER_ID
+    - case $CI_RUNNER_ID in 18341170 | 18340166 | 24184344 | 18342447) echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config;; *) echo "Normal Runner";; esac    
     - git config --global user.email "bigdft.project@gmail.com"
     - git config --global user.name "BigDFT Gitlab Runner"
     - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
@@ -115,6 +102,22 @@ Basic:
     REMOTE: $LIB_DIRECTORY
     REMOTE_URL: git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git
     REMOTE_BRANCH: upstream
+
+.commit_and_push: &commit_and_push
+  # Pull repo
+  - echo "Pulling external repo into build"
+  - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
+  - git status
+  - git commit --allow-empty -am "Commit in upstream from bigdft-suite"
+  # Identify target for pushing
+  - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi
+  - git remote -v
+  # Delete remote target if non empty
+  - git push ${REMOTE} --delete ${REMOTE_BRANCH} || true
+  # Fetch the subrepo into the lib directory (prepare for pushing)
+  - git subrepo fetch -d -v ${LIB_DIRECTORY} --branch=${REMOTE_BRANCH} || true
+  # then use subrepo for pushing in the target
+  - if git ls-remote ${REMOTE} | grep -Fq HEAD; then if git ls-remote --heads ${REMOTE} | grep -Fq ${REMOTE_BRANCH}; then git subrepo push -d -v ${LIB_DIRECTORY} -b ${REMOTE_BRANCH} -r ${REMOTE}; fi; fi
 
 .check_library:
   extends: .push_into_gitlab
@@ -269,7 +272,7 @@ pybigdft-examples:
     - eval "$(./bin/micromamba shell hook -s posix)"
     - micromamba create --name bigdft_client
     - micromamba activate bigdft_client
-    - micromamba install -c conda-forge pip
+    - micromamba install -c conda-forge python==3.11 pip
     - pip install scipy future py3Dmol
     - micromamba install -c conda-forge dftd4
     - micromamba install -c conda-forge dftd4-python

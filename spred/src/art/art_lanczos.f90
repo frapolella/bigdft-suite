@@ -51,6 +51,7 @@ subroutine lanczos( maxvec, new_projection, produit )
   use lanczos_defs
   use random
   use bigdft_forces
+  use mpif_module, only: MPI_REAL8
   implicit none
 
   !Arguments
@@ -131,7 +132,7 @@ subroutine lanczos( maxvec, new_projection, produit )
         call center( z0, VECSIZE )    ! Center of mass at zero.
      end if
                                       ! Broadcast z0 to all notes
-     call MPI_Bcast(z0,3*NATOMS,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
+     call MPI_Bcast(z0,3*NATOMS,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
      old_projection = 0.0d0
   end if
                                       ! We normalize the displacement
@@ -298,8 +299,8 @@ subroutine lanczos( maxvec, new_projection, produit )
      proj_energy = lanc_energy 
   end if
                                       ! Broadcast eigenvalue and projection to all nodes.
-  call MPI_Bcast(eigenvalue,1,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
-  call MPI_Bcast(projection,3*NATOMS,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
+  call MPI_Bcast(eigenvalue,1,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
+  call MPI_Bcast(projection,3*NATOMS,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
 
 END SUBROUTINE lanczos
 

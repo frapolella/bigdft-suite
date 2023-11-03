@@ -125,6 +125,7 @@ subroutine processor_id_per_node(iproc,nproc,iproc_node,nproc_node)
   use module_bigdft_mpi
   use module_types
   use module_bigdft_arrays
+  use mpif_module, only: MPI_MAX_PROCESSOR_NAME,MPI_CHARACTER
   implicit none
   integer, intent(in) :: iproc, nproc
   integer, intent(out) :: iproc_node, nproc_node
