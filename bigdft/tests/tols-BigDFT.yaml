@@ -178,6 +178,7 @@ AgBulk:
 C:
   Keys to ignore:
     - inputpsiid
+    - WARNINGS
 
 SiBulk:
  Wavefunctions Iterations: 4.4e-8 # 1.1e-10
