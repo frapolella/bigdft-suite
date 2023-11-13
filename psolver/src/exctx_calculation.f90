@@ -75,6 +75,14 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
         !!$                nint(real(ncalls,gp)/real(ncalltot,gp)*100.0_gp),fmt='(i3)')) //'%')
         !!$        end if
 
+    ! call PS_set_options(kernel,global_data=.false.,&
+    !     calculate_strten=.false.,verbose=kernel%method /= PS_VAC_ENUM,&
+    !     update_cavity=kernel%method .hasattr. PS_SCCS_ENUM,&
+    !     potential_integral=0.0_dp,final_call=.false.)
+    ! call Electrostatic_Solver(kernel,rp_ij,energies)
+    ! ehart=energies%hartree+energies%eVextra+energies%cavitation
+
+
                 !call Electrostatic_Solver(
                 call H_potential('D',pkernel,rp_ij,rp_ij,ehart,0.0_dp,.false.,&
                     quiet='YES')
