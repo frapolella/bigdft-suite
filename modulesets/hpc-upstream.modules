@@ -26,7 +26,7 @@
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
-    <branch repo="ntpoly" module="ntpoly-v3.0.0.tar.gz" version="3.0.0" checkoutdir="ntpoly-3.0.0"/>
+    <branch repo="ntpoly" module="ntpoly-v3.1.0_bigdft.tar.gz" version="3.1.0" checkoutdir="ntpoly-v3.1.0"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
 
