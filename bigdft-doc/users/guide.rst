@@ -81,6 +81,7 @@ Examining and postprocessing the output
 
    /tutorials/Logfile-basics.ipynb
    /tutorials/DoS-Manipulation.ipynb
+   /tutorials/PDoS.ipynb
 
 Interoperability With Other Codes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
