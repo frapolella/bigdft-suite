@@ -104,7 +104,7 @@ def cubic_projection_weights(log, proj_info, log_dir="."):
     return _defaultdict_to_dict(weights)
 
 
-def compute_weight(evec, orb_idx, proj_idx, sks=None):
+def compute_weight(evec, sks_evec, orb_idx, proj_idx):
     """
     Computes the weight of a specific projection for a given orbital in the
     projected density of states (PDoS) calculation, typically used in the
@@ -119,15 +119,15 @@ def compute_weight(evec, orb_idx, proj_idx, sks=None):
     Args:
         evec (numpy.array): Array of eigenvectors, where each column represents
             an eigenvector of the system.
+        evec (numpy.array): Overlap * Density * Overlap * evec. Overlap
+            allows you to do a Mulliken projection, and Density can be used
+            to filter in energy. If you're doing Lowdin, just use the
+            density. If you don't need to filter in energy, the identity
+            matrix can be used for the density.
         orb_idx (int): Index of the orbital for which the weight is being
             computed.
         proj_idx (list of int): List of indices corresponding to the
             projections included in the weight calculation.
-        sks (numpy.array, optional): Overlap * Density * Overlap. Overlap
-            allows you to do a Mulliken projection, and Density can be used
-            to filter in energy. If you're doing Lowdin, just pass the
-            density. If you don't need to filter in energy, the identity
-            matrix can be used for the density.
 
     Returns:
         (float): the calculated weight.
@@ -136,10 +136,7 @@ def compute_weight(evec, orb_idx, proj_idx, sks=None):
 
     # Project
     seig_l = evec[:, orb_idx:orb_idx+1]
-    if sks is not None:
-        seig_r = sks @ seig_l
-    else:
-        seig_r = 1 * seig_l
+    seig_r = sks_evec[:, orb_idx:orb_idx+1]
     return trace(seig_l[proj_idx, :].T @ (seig_r)[proj_idx, :])
 
 
@@ -260,13 +257,14 @@ def linear_projection_weights(evec, proj_info, s, k):
     from collections import defaultdict
 
     sks = s @ k @ s
+    sks_evec = sks @ evec
     weights = []
     for i in range(evec.shape[1]):
         wdict = defaultdict(lambda: defaultdict(float))
         for atm, proj in proj_info.items():
             for p in proj:
-                wdict[atm][p] += compute_weight(evec, i,
-                                                proj_info[atm][p], sks=sks)
+                wdict[atm][p] += compute_weight(evec, sks_evec, i,
+                                                proj_info[atm][p])
         weights.append(wdict)
     return _defaultdict_to_dict(weights)
 
