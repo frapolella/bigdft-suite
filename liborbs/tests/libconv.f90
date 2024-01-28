@@ -304,24 +304,24 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
 !                w%y_c(1,idx),psir(1,idx))
            call switch_s0_for_libconv(0,lr%mesh_fine%ndims(1),&
                 -1,lr%mesh_fine%ndims(2),0,lr%mesh_fine%ndims(3),w%y_c,psir)
-              call d_s0s1_1d(SYM8_DWT,3,0,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
-                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
-                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp,0.0_wp)
-                   !shrink
-              call d_s0s1_1d(SYM8_DWT,3,1,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],-1,&
-                   2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
-                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
-                   psir(1,idx),w%y_c(1,idx),&
-                   1.0_wp,0.0_wp)
-              call d_s0s1_1d(SYM8_DWT,3,2,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
-                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],&
-                   2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
-                   w%y_c(1,idx),psir(1,idx),&
-                   1.0_wp,0.0_wp)
-           call compress_and_accumulate_mixed(lr%wfd,lr%nboxc,&
-                hpsi(1,idx),psir(1,idx))
+           !    call d_s0s1_1d(SYM8_DWT,3,0,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
+           !         2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
+           !         2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],1,&
+           !         w%y_c(1,idx),psir(1,idx),&
+           !         1.0_wp,0.0_wp)
+           !         !shrink
+           !    call d_s0s1_1d(SYM8_DWT,3,1,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],-1,&
+           !         2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],&
+           !         2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
+           !         psir(1,idx),w%y_c(1,idx),&
+           !         1.0_wp,0.0_wp)
+           !    call d_s0s1_1d(SYM8_DWT,3,2,2*[lr%d%n1+1,lr%d%n2+8,lr%d%n3+1],0,&
+           !         2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],&
+           !         2*[lr%d%n1+1,lr%d%n2+1,lr%d%n3+1],1,&
+           !         w%y_c(1,idx),psir(1,idx),&
+           !         1.0_wp,0.0_wp)
+           ! call compress_and_accumulate_mixed(lr%wfd,lr%nboxc,&
+           !      hpsi(1,idx),psir(1,idx))
 
 !!$           call compress_slab(lr%d%n1,lr%d%n2,lr%d%n3,&
 !!$                lr%wfd%nseg_c,lr%wfd%nvctr_c,&
