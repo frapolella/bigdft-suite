@@ -184,8 +184,8 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
   use locreg_operations
   use at_domain
   implicit none
-  include 'libconvf.h'
-  !integer, parameter :: SYM8_DWT = 1, SYM8_IMF = 2
+  !include 'libconvf.h'
+  integer, parameter :: SYM8_DWT = 1, SYM8_IMF = 2
   
   integer, intent(in) :: nspinor
   real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
