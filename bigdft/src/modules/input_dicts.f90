@@ -2013,7 +2013,7 @@ contains
   !!   down:
   !!     Orbital 1: 0
   subroutine occupation_set_from_dict(dict, key, norbu, norbd, occup, &
-       & nkpts, nspin, norbsempty, qelec_up, qelec_down, norb_max)
+       & nkpts, wgts, nspin, norbsempty, qelec_up, qelec_down, norb_max)
     use module_bigdft_errors, only: BIGDFT_INPUT_VARIABLES_ERROR, BIGDFT_INPUT_FILE_ERROR
     use module_precisions
     use dictionaries
@@ -2026,11 +2026,13 @@ contains
     character(len = *), intent(in) :: key
     real(gp), dimension(:), pointer :: occup
     integer, intent(in) :: nkpts, nspin, norbsempty, norb_max
+    real(gp), dimension(nkpts), intent(in) :: wgts
     real(gp), intent(in) :: qelec_up, qelec_down
     integer, intent(out) :: norbu, norbd
     !Local variables
     integer :: norb
     integer :: ikpt,ne_up,ne_dwn
+    real(gp) :: noccup
     type(dictionary), pointer :: occup_src
     character(len = 12) :: kpt_key
     call f_routine(id='occupation_set_from_dict')
@@ -2100,17 +2102,19 @@ contains
     ! Allocate occupation accordingly.
     occup = f_malloc_ptr(norb * nkpts, id = "occup", routine_id = "occupation_set_from_dict")
     ! Setup occupation
+    noccup = 0._gp
     if (nspin==1) then
        do ikpt = 1, nkpts, 1
           call fill_default((ikpt - 1) * norb, 2, qelec_up, norb)
           if (associated(occup_src)) then
              write(kpt_key, "(A)") "K point" // trim(yaml_toa(ikpt, fmt = "(I0)"))
-             if (ikpt == 0 .and. .not. has_key(occup_src, kpt_key)) then
+             if (ikpt == 1 .and. .not. has_key(occup_src, kpt_key)) then
                 call fill_for_kpt((ikpt - 1) * norb, occup_src)
              else
                 call fill_for_kpt((ikpt - 1) * norb, occup_src // kpt_key)
              end if
           end if
+          noccup = noccup + sum(occup((ikpt - 1) * norb+1:ikpt * norb)) * wgts(ikpt)
        end do
     else
        do ikpt = 1, nkpts, 1
@@ -2126,13 +2130,14 @@ contains
                 call fill_for_kpt((ikpt - 1) * norb + norbu, occup_src // kpt_key // "down")
              end if
           end if
+          noccup = noccup + sum(occup((ikpt - 1) * norb+1:ikpt * norb)) * wgts(ikpt)
        end do
     end if
 
     !Check if sum(occup)=nelec
-    if (abs(sum(occup) / nkpts - (qelec_up + qelec_down))>1.e-6_gp) then
+    if (abs(noccup - (qelec_up + qelec_down))>1.e-6_gp) then
        call f_err_throw('The total number of electrons ' &
-            & // trim(yaml_toa(sum(occup) / nkpts,fmt='(f13.6)')) &
+            & // trim(yaml_toa(noccup,fmt='(f13.6)')) &
             & // ' is not equal to' // trim(yaml_toa(qelec_up + qelec_down)),&
             err_id=BIGDFT_INPUT_FILE_ERROR)
     end if
