@@ -39,7 +39,7 @@ def cubic_projection_info(log):
     from BigDFT.Systems import system_from_log
     from collections import defaultdict
 
-    sys = system_from_log(log)
+    sys = system_from_log(log, fragmentation="full")
     proj_list = defaultdict(lambda: defaultdict(list))
     charge_analy = log.log["Mulliken Charge Population Analysis"]
 
@@ -137,7 +137,7 @@ def compute_weight(evec, sks_evec, orb_idx, proj_idx):
     # Project
     seig_l = evec[:, orb_idx:orb_idx+1]
     seig_r = sks_evec[:, orb_idx:orb_idx+1]
-    return trace(seig_l[proj_idx, :].T @ (seig_r)[proj_idx, :])
+    return trace(seig_l[proj_idx, :].T @ (seig_r)[proj_idx, :]).item()
 
 
 def linear_projection_info(log, thresh=PROJECTION_THRESHOLD):
@@ -187,19 +187,10 @@ def linear_projection_info(log, thresh=PROJECTION_THRESHOLD):
         else:
             raise ValueError("Can't figure out " + str(atm))
         return ptype
-    from BigDFT.Systems import System, system_from_log
-    from BigDFT.Fragments import Fragment
     from warnings import warn
     from collections import defaultdict
 
     proj_info = defaultdict(lambda: defaultdict(list))
-    sys = system_from_log(log)
-
-    # Make the system where each atom is its own fragment to get the indices
-    # associated with an atom
-    atsys = System()
-    for i, at in enumerate(sys.get_atoms()):
-        atsys["ATM:" + str(i)] = Fragment([at])
 
     # Use the multipole information for the compute matching
     mp = log.electrostatic_multipoles
