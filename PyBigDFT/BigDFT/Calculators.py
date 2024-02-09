@@ -574,7 +574,7 @@ class SystemCalculator(Runner):
             # Use bigdft-tool (do not use BIGDFT_MPIRUN because it is a python
             # script)
             command = os.path.join(
-                os.environ['BIGDFT_ROOT'], 'bigdft-tool') + \
+                os.environ.get('BIGDFT_ROOT', ''), 'bigdft-tool') + \
                 ' -a memory-estimation -l'
             if name != '':
                 command += ' --name=' + name
