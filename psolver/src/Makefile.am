@@ -175,7 +175,7 @@ FDder.o scaling_function.o Build_Kernel.o wofz.o environment.o: PSbase.o
 conv_check_fft.o: $(CUDA_OBJS) Poisson_Solver.o
 conv_check_fftw.o: fftw.o Poisson_Solver.o
 exctx_calculation.o: Poisson_Solver.o
-gpu_fft_interfaces.o: $(CUDA_OBJS)
+gpu_fft_interfaces.o: $(CUDA_OBJS) PSbase.o
 
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
