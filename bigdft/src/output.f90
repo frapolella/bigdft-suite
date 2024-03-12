@@ -935,7 +935,7 @@ subroutine print_atoms_and_grid(Glr, atoms, rxyz, hx, hy, hz)
      call yaml_get_default_stream(unit = iunit)
      hgrids = [hx,hy,hz]
      call wtyaml(iunit, UNINITIALIZED(1.d0), rxyz, atoms%astruct, .false., rxyz, &
-          .true., atoms%astruct%shift, hgrids
+          .true., atoms%astruct%shift, hgrids)
      call yaml_mapping_close()
   end if
   call yaml_comment('Grid properties',hfill='-')
