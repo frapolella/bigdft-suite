@@ -974,3 +974,37 @@ def serialize_objects(objects, extra_encoder_functions=[]):
 
     return {key: BytesIO((json.dumps(obj, cls=CustomEncoder)).encode("utf-8"))
             for key, obj in objects.items()}
+
+
+
+def get_sha_and_size(filename):
+    with open(filename) as ifile:
+        for line in ifile.readlines():
+            if 'sha256' in line:
+                sha=line.split(':')[-1].rstrip('\n')
+            if 'size' in line:
+                size=line.split()[-1].rstrip('\n')
+    return sha,size
+
+
+def get_curl_command(sha,size,repo):
+    basecurl=['curl', '-X', 'POST', '-H','"Accept: application/vnd.git-lfs+json"',
+              '-H','"Content-type: application/json"',
+              '-d']
+    datas='{"operation": "download", "transfer": ["basic"], "objects": [{"oid": "'+sha+'", "size": '+size+'}]}'
+    repos=repo+".git/info/lfs/objects/batch"
+    return basecurl+["'"+datas+"'",repos,'-o','href.json','--http1.1']
+
+
+def data_archive(archive, dest='.'):
+    from os import system, path
+    from json import load
+    lfs='lfs.info'
+    execute('wget', path.join(data_url,archive), '-O', lfs)
+    system(" ".join(get_curl_command(*get_sha_and_size(lfs),school_url)))
+    with open('href.json') as jfile:
+        href_d=load(jfile)
+    url=href_d['objects'][0]['actions']['download']['href']
+    execute('wget', url, '-O', path.basename(archive))
+    untar_archive(path.basename(archive), dest=dest)
+

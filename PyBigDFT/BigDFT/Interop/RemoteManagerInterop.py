@@ -442,7 +442,7 @@ localhost:
       optional_resources:
         mpirun: MPIRUN=
       optional_defaults:
-        mpirun: "mpirun -np"
+        mpirun: '"mpirun -np"'
         pragma: export  
   environments:
     container_oneapi:

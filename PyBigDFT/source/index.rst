@@ -55,6 +55,8 @@ Processing of Linear Response Calculations and excitations
 
 .. toctree:: BigDFT.LRTDDFT
 
+.. toctree:: BigDFT.CDFT
+
 Calculators to be used with BigDFT package to trigger runs of the code
 
 .. toctree:: BigDFT.Calculators

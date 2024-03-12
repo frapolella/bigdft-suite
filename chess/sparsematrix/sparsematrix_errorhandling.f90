@@ -53,17 +53,17 @@ module sparsematrix_errorhandling
 
       call f_err_define('SPARSEMATRIX_RUNTIME_ERROR',&
            'a general problem related to sparse matrices occured during runtime',&
-           SPARSEMATRIX_MANIPULATION_ERROR,&
+           SPARSEMATRIX_RUNTIME_ERROR,&
            err_action='Check the dedicated error message')
 
       call f_err_define('SPARSEMATRIX_INITIALIZATION_ERROR',&
            'a problem related to the initialization of a sparse matrix occured',&
-           SPARSEMATRIX_MANIPULATION_ERROR,&
+           SPARSEMATRIX_INITIALIZATION_ERROR,&
            err_action='Check the calling arguments and the dedicated error message')
 
       call f_err_define('SPARSEMATRIX_IO_ERROR',&
            'a problem related to the IO of a sparse matrix occured',&
-           SPARSEMATRIX_MANIPULATION_ERROR,&
+           SPARSEMATRIX_IO_ERROR,&
            err_action='Check the calling arguments and the dedicated error message')
   
       end subroutine sparsematrix_init_errors

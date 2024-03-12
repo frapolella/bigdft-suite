@@ -32,6 +32,7 @@ module f_bcast
   public :: fmpi_bcast,fmpi_maxdiff
 
 contains
+
   
   recursive subroutine mpibcast_i0(buffer,count,root,comm,check,maxdiff)
     use dynamic_memory
