@@ -1241,7 +1241,7 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
                 i += 1
             if x == restrict_to[-1]:
                 break
-            tickloc.append(i-0.5)
+            tickloc.append(i-0.49)
             ticklab.append("-------")
         axs.set_yticks(tickloc)
         axs.set_yticklabels(ticklab, family='monospace')
@@ -1261,9 +1261,9 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
 
     # Draw lines that separate out the boxes.
     for i in range(mat.shape[0]-1):
-        axs.axhline(i+0.45, color='k', linestyle='-', linewidth=0.5)
+        axs.axhline(i+0.49, color='k', linestyle='-', linewidth=0.5)
     for i in range(mat.shape[1]-1):
-        axs.axvline(i+0.48, color='k', linestyle='-', linewidth=0.5)
+        axs.axvline(i+0.49, color='k', linestyle='-', linewidth=0.5)
 
     # Not having a fixed aspect is good for larger plots.
     axs.set_aspect("auto")

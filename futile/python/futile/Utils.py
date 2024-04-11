@@ -976,7 +976,6 @@ def serialize_objects(objects, extra_encoder_functions=[]):
             for key, obj in objects.items()}
 
 
-
 def get_sha_and_size(filename):
     with open(filename) as ifile:
         for line in ifile.readlines():

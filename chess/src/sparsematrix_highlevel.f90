@@ -48,8 +48,6 @@ module sparsematrix_highlevel
   public :: matrix_chebyshev_expansion
   public :: matrix_fermi_operator_expansion
   public :: get_selected_eigenvalues_from_FOE
-  public :: trace_AB
-  public :: trace_A
 
   contains
 
@@ -1038,54 +1036,5 @@ module sparsematrix_highlevel
       call f_release_routine()
 
     end subroutine get_selected_eigenvalues_from_FOE
-
-
-    !> Calculates the trace of the spin component ispin of the matrix product amat*bmat.
-    !! WARNING: It is mandatory that the sparsity pattern of amat be contained
-    !! within the sparsity pattern of bmat!
-    function trace_AB(iproc, nproc, comm, asmat, bsmat, amat, bmat, ispin)
-      use sparsematrix, only: trace_sparse_matrix_product
-      use dynamic_memory
-      implicit none
-
-      ! Calling arguments
-      integer,intent(in) :: iproc, nproc, comm, ispin
-      type(sparse_matrix),intent(in) :: asmat, bsmat
-      type(matrices),intent(in) :: amat
-      type(matrices),intent(in) :: bmat
-      real(kind=mp) :: trace_AB
-
-      ! Local variables
-      integer :: iashift, ibshift
-
-      iashift=(ispin-1)*asmat%nvctrp_tg
-      ibshift=(ispin-1)*bsmat%nvctrp_tg
-
-      trace_AB = trace_sparse_matrix_product(iproc, nproc, comm, asmat, bsmat, &
-                 amat%matrix_compr(iashift+1:), &
-                 bmat%matrix_compr(ibshift+1:))
-
-    end function trace_AB
-
-
-    !> Calculates the trace of the spin component ispin of the matrix amat
-    function trace_A(iproc, nproc, comm, asmat, amat, ispin)
-      use sparsematrix, only: trace_sparse_matrix
-      implicit none
-
-      ! Calling arguments
-      integer,intent(in) :: iproc, nproc, comm, ispin
-      type(sparse_matrix),intent(in) :: asmat
-      type(matrices),intent(in) :: amat
-      real(kind=mp) :: trace_A
-
-      ! Local variables
-      integer :: iashift
-
-      iashift=(ispin-1)*asmat%nvctrp_tg
-
-      trace_A = trace_sparse_matrix(iproc, nproc, comm, asmat, amat%matrix_compr(iashift+1:))
-
-    end function trace_A
-
+    
 end module sparsematrix_highlevel
