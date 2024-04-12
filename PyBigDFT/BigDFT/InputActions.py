@@ -845,7 +845,7 @@ def set_psp_directory(inp, directory='.', elements=None):
         if elements is None:
             set_psp_file(inp, filename=psp)
         else:
-            islist = isinstance(elements,list)
+            islist = isinstance(elements, list)
             for element in elements:
                 if psp.endswith(element):
                     newel = element if islist else elements[element]
@@ -880,7 +880,7 @@ def set_psp_krack(inp, functional="PBE", elements=None):
     Args:
         functional (str): Either "PBE" or "LDA".
         elements (list, dict): Atomic Species to be included (all if None).
-            If it is a list, only the elements which are listed will be included.
+            If it is a list, only the elements which are listed are included.
             If it is a dictionary, the key expresses the element and the value 
             its tag.        
     """
