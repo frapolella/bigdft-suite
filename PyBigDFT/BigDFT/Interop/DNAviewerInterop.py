@@ -416,13 +416,14 @@ def colordict_to_feature(colordict, sequence_fragments, start_index=0,
         dict: feature dictionary to be passed into `append_feature`
     """
     from matplotlib.colors import same_color
+    from numpy import nan
     istart = start_index
     feature = {}
     prev_cl = None
     jstart = istart
     iend = istart
     for ifrag, frag in enumerate(sequence_fragments):
-        cl = colordict[frag]
+        cl = colordict.get(frag, 'w')
         if unify_same_colors:
             if ifrag == 0 and not same_color(cl, 'w'):
                 jstart -= 1
@@ -469,18 +470,20 @@ def get_data_from_field_vals(sys, field_vals, lookup=None):
 def get_values_and_errors(fv, lookup=None):
     """Discriminate between values and values with errors."""
     from numpy import array
+    from BigDFT.BioQM import filter_field_vals
     if isinstance(fv, dict):
         fvt = array(fv['field_vals'])
         fve = fv.get('errors')
         if fve is not None:
-            fve=array(fve)
-            if lookup is not None:
-                fve = fve[lookup]
+            fve=filter_field_vals(array(fve), lookup)
+            # if lookup is not None:
+            #     fve = fve[lookup]
     else:
         fvt = array(fv)
         fve = None
-    if lookup is not None:
-        fvt = fvt[lookup]
+    fvt = filter_field_vals(fvt, lookup)
+    # if lookup is not None:
+    #     fvt = fvt[lookup]
     return fvt, fve
 
 
@@ -513,6 +516,7 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
         dict: dictionary of {label: `SequenceRecord`}, one per system sequence.
     """
     from numpy import nanmin, nanmax
+    from BigDFT.BioQM import filter_field_vals
     yM = -1e100
     ym = 1e100
     for label, fv in field_vals.items():
@@ -522,7 +526,8 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
     ylim = [ym, yM]
     records = {}
     for seq, frags in zip(sys.chains, sys.sequences_to_fragments):
-        lu = [sys.fragment_names.index(f) for f in frags]
+        lu = [sys.fragment_names.index(f) if f in sys.fragment_names else None
+              for f in frags]
         ch = get_chain_id(frags)
         title = chain_labels.get(ch, 'Chain: '+ch)
         start_index = shift.get(ch, 0) + 1
@@ -553,7 +558,7 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
             if isinstance(fv, dict):
                 specs.update(fv.get('specs', {}))
                 kwargs.update(fv.get('kwargs', {}))
-                array_kwargs.update({k: v[lu] 
+                array_kwargs.update({k: filter_field_vals(v, lu)
                                      for k, v in fv.get('array_kwargs', {}).items()})
             record.append_sequence_field(field_vals=fvt, label=label,
                                          errors=fve, specs=specs,

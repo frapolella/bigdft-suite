@@ -621,6 +621,11 @@ class Graph():
         return axs
 
 
+def FragmentTuple(chain, residue, id):
+    from collections import namedtuple
+    cls = namedtuple('FragmentTuple','chain residue id')
+    return cls(chain=chain, residue=residue, id=int(id))
+
 def construct_frag_tuple(frag):
     """
     Build the fragment tuple given the fragment name.
@@ -629,12 +634,11 @@ def construct_frag_tuple(frag):
         frag (str): the fragment name
 
     Returns:
-        tuple: the (chain,fragname,fragno) tuple name
+        namedtuple: the (chain, residue, id) tuple name
     """
     ch, resnum = frag.split('-')
     res, num = resnum.split(':')
-
-    return ch, res, int(num)
+    return FragmentTuple(chain=ch, residue=res, id=int(num))
 
 
 def construct_res_tuple(res):
@@ -645,14 +649,19 @@ def construct_res_tuple(res):
        res(Residue): A residue Class on the Biopython package
 
     Returns:
-       tuple: the (chain,fragname,fragno) tuple
+       namedtuple: the (chain, residue, id) tuple name
     """
     chain = res.full_id[2]
     if len(chain.lstrip(' ')) == 0:
         chain = 'A'
     resname = res.resname
     position = res.full_id[3][1]
-    return chain, resname, position
+    return FragmentTuple(chain=chain, residue=resname, id=position)
+
+
+def frag_tuple_name(fragtuple):
+    return ':'.join(('-'.join((fragtuple.chain, fragtuple.residue)),
+                    str(fragtuple.id)))
 
 
 def residue_name(res):
@@ -664,8 +673,9 @@ def residue_name(res):
     Returns:
        str: name of the fragment
     """
-    chain, resname, position = construct_res_tuple(res)
-    return ':'.join(('-'.join((chain, resname)), str(position)))
+    # chain, resname, position = construct_res_tuple(res)
+    # return ':'.join(('-'.join((chain, resname)), str(position)))
+    return frag_tuple_name(construct_res_tuple(res))
 
 
 def biosystem_fragmentation(sys, structure):
@@ -2437,6 +2447,53 @@ class BioSystem(System):
             archive (str): path of the archive to be created.
         """
         BioSystemSerialization(self, version=version).dump(archive)
+
+    def residue_distribution(self, criteria=None, field_vals=None):
+        """Create a dictionary of the distribution of field_vals per fragment.
+
+        Arguments:
+            field_vals (array-like): list of the values of the distribution
+                to analyze in element orders.
+            criteria (str): can can be 'charge', 'dipole', 'purity'
+
+        Returns:
+            dict: dictionary representing the data of each residue name.
+        """
+        from collections import defaultdict
+        dist = defaultdict(list)
+        data = field_vals
+        if field_vals is None: 
+            data = self.fragment_values(criteria) 
+        for frag, d in zip(self.fragment_names, data):
+            fragtuple = construct_frag_tuple(frag)
+            dist[fragtuple.residue].append(d)
+        return dist
+
+
+def filter_field_vals(field_vals, lookup, fill_by=None):
+    """Select the data in the field_vals array by the lookup.
+
+    Performs a copy if lookup is not None
+
+    Arguments:
+        field_vals (array-like): the data to be filtered:
+        lookup (array_like): the list of the indices to be selected.
+           If none the entire array is returned.
+        fill_by (float): the value to be employed if the index
+           provided in the lookup array is None.
+           Defaults to numpy.nan.
+
+    Returns:
+        array-like: list of the data filtered by lookup array.
+           performs a copy if the lookup array is not None.
+    """
+    from numpy import array, nan
+    if lookup is None:
+        return field_vals
+    if fill_by is None:
+        fill_by = nan
+    return array([field_vals[lu] if lu is not None else fill_by
+                  for lu in lookup])
 
 
 def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):

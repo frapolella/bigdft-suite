@@ -552,6 +552,25 @@ def kw_pop(*args, **kwargs):
         return arg, default
 
 
+def split_kwargs(kwargs, sub_kwargs):
+    """Split a dictionary of kwargs from a subset.
+
+    Arguments:
+        kwargs (dict): the original dictionary.
+        sub_kwargs (dict): dictionary providing the {'key': default}
+           set of arguments which should be splitted from kwargs.
+
+    Returns:
+        tuple: (new_kw, sub_kw) the splitted dictionaries
+    """
+    new_kw = kwargs
+    sub_kw = {}
+    for key, default in sub_kwargs.items():
+        new_kw, value = kw_pop(key, default, **new_kw)
+        sub_kw[key] = value
+    return new_kw, sub_kw
+
+
 def find_files(regexp, archive=None):
     """
     Returns a list of the paths to the files that follow the regular expression
@@ -942,6 +961,7 @@ def unpack_tarball(archive, tmpdir_prefix='tmp_'):
               the files extracted by the tarfile
     """
     import tempfile
+    from os.path import basename
     # creates the directory
     tmpdir = tempfile.mkdtemp(prefix=tmpdir_prefix + basename(archive) + '_')
     files = untar_archive(archive, dest=tmpdir)
