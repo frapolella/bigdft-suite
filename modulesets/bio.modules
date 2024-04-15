@@ -82,7 +82,7 @@
   </cmake>
 
   <cmake id="rdkit" use-ninja="no">
-    <branch repo="rdkit" module="Release_2022_09_5.tar.gz" version="2022.09.5"
+    <branch repo="rdkit" module="Release_2024_03_1.tar.gz" version="2024.03.1"
       checkoutdir="rdkit">
     <!--<patch file="cmake-rdkit-systems-iostream.patch" strip="1" /> -->
     </branch>

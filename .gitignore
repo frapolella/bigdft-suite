@@ -203,4 +203,9 @@ spred/config/config.sub
 spred/config/depcomp
 spred/config/install-sh
 spred/config/missing
-
+chess/config/compile
+chess/config/config.sub
+chess/config/config.guess
+chess/config/depcomp
+chess/config/install-sh
+chess/config/missing
