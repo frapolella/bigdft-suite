@@ -5,7 +5,7 @@
 #conditions.add("testing")
 conditions.add("simulation") #to include simgrid compilation
 #List the module the this rcfile will build
-moduleset = 'bigdft'
+moduleset = 'suite'  # 'bigdft'
 modules = ['spred',]
 def getcwd():
   import os

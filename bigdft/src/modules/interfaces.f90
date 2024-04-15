@@ -178,62 +178,6 @@ module module_interfaces
         END SUBROUTINE communicate_density
       end interface
 
-
-       interface
-         subroutine LocalHamiltonianApplication(iproc,nproc,at,npsidim_orbs,orbs,&
-          Lzd,confdatarr,dpbox,pot,psi,hpsi,&
-          energs,SIC,GPU,PotOrKin,xc,pkernel,orbsocc,psirocc,potential,comgp,hpsi_noconf,econf)
-         use module_precisions
-       use module_dpbox
-       use module_types
-       use module_xc
-         use locreg_operations, only: confpot_data
-       implicit none
-       integer, intent(in) :: PotOrKin !< if true, only the potential operator is applied
-       integer, intent(in) :: iproc,nproc,npsidim_orbs
-       type(atoms_data), intent(in) :: at
-       type(orbitals_data), intent(in) :: orbs
-       type(local_zone_descriptors), intent(in) :: Lzd
-       type(SIC_data), intent(in) :: SIC
-       type(xc_info), intent(in) :: xc
-       type(denspot_distribution),intent(in) :: dpbox
-       real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
-       type(confpot_data), dimension(orbs%norbp) :: confdatarr
-       real(wp), dimension(:), pointer :: pot
-       !real(wp), dimension(*) :: pot
-       type(energy_terms), intent(inout) :: energs
-       real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout) :: hpsi
-       type(GPU_pointers), intent(inout) :: GPU
-       type(coulomb_operator), intent(inout), optional :: pkernel
-       type(orbitals_data), intent(in), optional :: orbsocc
-       real(wp), dimension(:), pointer, optional :: psirocc
-       real(wp), dimension(*), intent(in), optional, target :: potential !< Distributed potential. Might contain the density for the SIC treatments
-       type(p2pComms),intent(inout), optional:: comgp
-       real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(inout),optional :: hpsi_noconf
-       real(gp),intent(out),optional :: econf
-         END SUBROUTINE LocalHamiltonianApplication
-       end interface
-
-
-      interface
-        subroutine SynchronizeHamiltonianApplication(nproc,npsidim_orbs,orbs,Lzd,GPU,xc,hpsi,&
-           energs,energs_work)
-        use module_precisions, only: gp,wp
-        use module_types
-        use module_xc
-        implicit none
-        integer, intent(in) :: nproc,npsidim_orbs
-        type(orbitals_data),  intent(in) :: orbs
-        type(local_zone_descriptors), intent(in) :: Lzd
-        type(GPU_pointers), intent(inout) :: GPU
-        type(xc_info), intent(in) :: xc
-        type(energy_terms), intent(inout) :: energs
-        !real(gp), intent(inout) :: ekin_sum,epot_sum,eproj_sum,eSIC_DC,eexctX
-        real(wp), dimension(orbs%npsidim_orbs), intent(inout) :: hpsi
-        type(work_mpiaccumulate),optional,intent(inout) :: energs_work
-        END SUBROUTINE SynchronizeHamiltonianApplication
-      end interface
-
       interface
         subroutine hpsitopsi(iproc,nproc,iter,idsx,wfn,&
            at,nlpsp,eproj_sum)
@@ -594,23 +538,6 @@ module module_interfaces
       end interface
 
       interface
-        subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)
-        use module_precisions, only: gp,wp
-        use module_types
-        use locregs
-         implicit none
-         logical, intent(in) :: occorbs
-         integer, intent(in) :: iproc,nspin,nvirt,nplot
-         real(gp), intent(in) :: hx,hy,hz
-         type(atoms_data), intent(in) :: at
-         type(locreg_descriptors), intent(in) :: lr
-         type(orbitals_data), intent(in) :: orbs,orbsv
-         real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-         real(wp), dimension(:), pointer :: psi,psivirt
-         END SUBROUTINE write_eigen_objects
-       end interface
-
-      interface
         subroutine orthoconstraint(iproc,nproc,orbs,comms,symm,tr_min,&
             psi,hpsi,scprsum,spsi) !n(c) wfd (arg:5)
         use module_precisions, only: gp,dp,wp
@@ -786,40 +713,6 @@ module module_interfaces
        END SUBROUTINE LDiagHam
      end interface
 
-     interface
-       subroutine FullHamiltonianApplication(iproc,nproc,at,orbs,&
-          Lzd,nlpsp,confdatarr,dpbox,Lpot,psi,hpsi,paw,&
-          energs,SIC,GPU,xc,pkernel,orbsocc,psirocc)
-       use module_precisions
-       use module_types
-       use module_xc
-       use module_dpbox
-       use gaussians, only: gaussian_basis
-       use locreg_operations, only: confpot_data
-       implicit none
-       integer, intent(in) :: iproc,nproc!,nspin
-       type(atoms_data), intent(in) :: at
-       type(orbitals_data), intent(in) :: orbs
-       type(local_zone_descriptors),intent(in) :: Lzd
-       type(DFT_PSP_projectors), intent(inout) :: nlpsp
-       type(SIC_data), intent(in) :: SIC
-       type(xc_info), intent(in) :: xc
-       type(denspot_distribution), intent(in) :: dpbox
-       real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
-       type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
-       !real(wp), dimension(lzd%ndimpotisf) :: Lpot
-       real(wp), dimension(:),pointer :: Lpot
-       type(energy_terms), intent(inout) :: energs
-       real(wp), target, dimension(max(1,orbs%npsidim_orbs)), intent(out) :: hpsi
-       type(GPU_pointers), intent(inout) :: GPU
-       type(coulomb_operator), intent(in), optional :: pkernel
-       type(orbitals_data), intent(in), optional :: orbsocc
-       real(wp), dimension(:), pointer, optional :: psirocc
-       !PAW variables:
-       type(paw_objects),intent(inout)::paw
-       END SUBROUTINE FullHamiltonianApplication
-     end interface
-
        interface
          subroutine export_grids(fname, atoms, rxyz, hx, hy, hz, n1, n2, n3, logrid_c, logrid_f)
          use module_precisions, only: gp
@@ -871,26 +764,6 @@ module module_interfaces
        end interface
 
        interface
-         subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs, iproc, nproc, nfrag, &
-                                       & frag_calc, frag_dir, ref_frags)
-         use module_types
-         use f_enums
-         use module_fragments
-         implicit none
-         integer, intent(out) :: input_wf_format         !< (out) Format of WF
-         type(f_enumerator), intent(inout) :: inputpsi   !< (in) indicate how check input psi, (out) give how to build psi
-         integer, intent(in) :: iproc                    !< (in)  id proc
-         integer, intent(in) :: nproc                    !< (in)  #proc
-         integer, intent(in) :: nfrag                    !< number of fragment directories which need checking
-         logical, intent(in) :: frag_calc
-         type(system_fragment), dimension(:), pointer :: ref_frags  !< number of orbitals for each fragment
-         character(len=100), dimension(nfrag), intent(in) :: frag_dir !< label for fragment subdirectories (blank if not a fragment calculation)
-         character(len = *), intent(in) :: dir_output
-         type(orbitals_data), intent(in) :: orbs, lorbs
-         END SUBROUTINE input_check_psi_id
-       end interface
-
-       interface
          subroutine calc_gradient(geocode,n1,n2,n3,n3grad,deltaleft,deltaright,rhoinp,nspden,hx,hy,hz,&
             gradient,rhocore)
          use module_precisions, only: gp,dp,wp
@@ -908,7 +781,7 @@ module module_interfaces
 
        interface
          subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, locregCenter, glr_tmp, &
-                  useDerivativeBasisFunctions, nscatterarr, hx, hy, hz, astruct, input, &
+                  useDerivativeBasisFunctions, nscatterarr, astruct, input, &
                   orbs_KS, orbs, lzd, npsidim_orbs, npsidim_comp, lbcomgp, lbcollcom, lfoe, lice, lbcollcom_sr)
          use module_precisions, only: gp,dp,wp
          use module_types
@@ -920,7 +793,6 @@ module module_interfaces
          integer,intent(out) :: npsidim_orbs, npsidim_comp
          logical,intent(in):: useDerivativeBasisFunctions
          integer,dimension(0:nproc-1,4),intent(in):: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
-         real(8),intent(in):: hx, hy, hz
          type(atomic_structure),intent(in) :: astruct
          type(input_variables),intent(in) :: input
          real(8),dimension(nlr),intent(in):: locrad, locrad_kernel, locrad_mult
@@ -952,38 +824,13 @@ module module_interfaces
        end interface
 
        interface
-         subroutine psi_to_vlocpsi(iproc,npsidim_orbs,orbs,Lzd,&
-            ipotmethod,confdatarr,pot,psi,vpsi,pkernel,xc,alphaSIC,epot_sum,evSIC,comgp,vpsi_noconf,econf_sum)
-         use module_precisions, only: gp,dp,wp
-         use module_types
-         use module_xc
-         use locreg_operations, only: confpot_data
-         implicit none
-         integer, intent(in) :: iproc,ipotmethod,npsidim_orbs
-         real(gp), intent(in) :: alphaSIC
-         type(xc_info), intent(in) :: xc
-         type(orbitals_data), intent(in) :: orbs
-         type(local_zone_descriptors), intent(in) :: Lzd
-         type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
-         real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi !this dimension will be modified
-         real(wp), dimension(*) :: pot !< the potential, with the dimension compatible with the ipotmethod flag
-         real(gp), intent(out) :: epot_sum,evSIC
-         real(wp), dimension(orbs%npsidim_orbs), intent(inout) :: vpsi
-         type(coulomb_operator), intent(inout) ::  pkernel !< the PSolver kernel which should be associated for the SIC schemes
-         type(p2pcomms),intent(in) :: comgp
-         real(wp), dimension(orbs%npsidim_orbs), intent(inout),optional :: vpsi_noconf
-         real(gp),intent(out),optional :: econf_sum
-         END SUBROUTINE psi_to_vlocpsi
-       end interface
-
-       interface
          subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,Lzd,&
-              iformat,dir_output,filename,ref_frags,orblist)
+              dir_output,filename,ref_frags,orblist)
          use module_precisions, only: gp,dp,wp
          use module_types
          use module_fragments
          implicit none
-         integer, intent(in) :: iproc, nproc, iformat
+         integer, intent(in) :: iproc, nproc
          type(orbitals_data), intent(inout) :: orbs  !< orbs related to the basis functions, inwhichlocreg generated in this routine
          type(atomic_structure), intent(in) :: astruct
          real(gp), dimension(3,astruct%nat), intent(in) :: rxyz
@@ -994,30 +841,6 @@ module module_interfaces
          integer, dimension(orbs%norb), optional :: orblist
          END SUBROUTINE initialize_linear_from_file
        end interface
-
-        interface
-          subroutine readmywaves_linear_new(iproc,nproc,dir_output,filename,&
-               iformat,imatformat,at,tmb,rxyz,ref_frags,input_frag,frag_calc,&
-               read_kernel,read_coeffs,max_nbasis_env,frag_env_mapping,orblist)
-          use module_precisions, only: gp,dp,wp
-          use module_types
-          use module_fragments
-          implicit none
-          integer, intent(in) :: iproc, nproc
-          integer, intent(in) :: iformat, imatformat
-          type(atoms_data), intent(in) :: at
-          type(DFT_wavefunction), intent(inout) :: tmb
-          real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-          !real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
-          character(len=*), intent(in) :: dir_output, filename
-          type(fragmentInputParameters), intent(in) :: input_frag
-          type(system_fragment), dimension(:), pointer :: ref_frags
-          logical, intent(in) :: frag_calc, read_kernel, read_coeffs
-          integer, intent(in) :: max_nbasis_env
-          integer, dimension(input_frag%nfrag,max_nbasis_env,3), intent(inout) :: frag_env_mapping
-          integer, dimension(tmb%orbs%norb), intent(in), optional :: orblist
-          END SUBROUTINE readmywaves_linear_new
-        end interface
 
         interface
           subroutine allocate_auxiliary_basis_function(npsidim, subname, lphi, lhphi)

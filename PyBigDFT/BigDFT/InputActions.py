@@ -53,6 +53,7 @@ Self-Consistent-Field setup and algorithms
    set_linear_scaling
    set_scf_method
    set_kernel_guess
+   set_ntpoly
    optimize_kernel
    optimize_coefficients
    optimize_support_functions
@@ -229,6 +230,29 @@ def set_linear_scaling(inp):
         newid = 102
 
     __set__(inp, 'dft', 'inputpsiid', newid)
+
+
+def set_ntpoly(inp, thresh_dens=1e-6, conv_dens=1e-4, 
+               thresh_ovlp=1e-7, conv_ovlp=1e-4):
+    """
+    In the linear scaling mode, use NTPoly as the solver.
+
+    Args:
+        thresh_dens (float): the threshold for filtering sparse matrices
+        when solving for the density.
+        thresh_ovlp (float): the threshold for filtering sparse matrices
+        when solving for the overlap inverse.
+        conv_dens (float): the energy value to consider the density converged.
+        conv_ovlp (float): the value (in terms of norm) to consider the
+        overlap matrix converged.
+        solver (int): which solver to use; (1) TRS4, (2) TRS2, 
+        (3) Dense eigensolver
+    """
+    __set__(inp, 'lin_kernel', 'linear_method', "NTPOLY")
+    __set__(inp, 'chess', 'ntpoly', "threshold_density", thresh_dens)
+    __set__(inp, 'chess', 'ntpoly', "convergence_density", conv_dens)
+    __set__(inp, 'chess', 'ntpoly', "threshold_overlap", thresh_ovlp)
+    __set__(inp, 'chess', 'ntpoly', "convergence_overlap", conv_ovlp)
 
 
 def set_mesh_sizes(inp, ngrids=64):
@@ -417,16 +441,19 @@ def write_support_function_matrices(inp, format='text'):
          strings:
           * 'binary'
           * 'text'
+          * 'text_serial'
 
     Todo:
        Verify if the binary format is available and set the appropriate values
     """
     fmt = 0
-    if format == 'text':
+    if 'text' in format:
         fmt = 1
     elif format == 'binary':
         fmt = 4
     __set__(inp, 'lin_general', 'output_mat', fmt)
+    if 'serial' in format:
+        __set__(inp, 'chess', 'ntpoly', 'serial_io', True)
 
 
 def set_atomic_positions(inp, posinp=None):
@@ -801,29 +828,47 @@ def set_psp_file(inp, filename=None, element=None):
         __set__(inp, 'psppar.' + element, ''.join(psp_per_line))
 
 
-def set_psp_directory(inp, directory='.'):
+def set_psp_directory(inp, directory='.', elements=None):
     """
     Employs all the "psppar.*" files of the given directory as pseudopotentials
 
     Args:
        directory (str): path of the psppar directory
+       elements (list, dict): Atomic Species to be included (all if None).
+          If it is a list, only the elements which are listed will be included.
+          If it is a dictionary, the key expresses the element and the value 
+          its tag.
     """
     from futile.Utils import file_list
     for psp in file_list(directory, prefix='psppar',
                          include_directory_path=True):
-        set_psp_file(inp, filename=psp)
+        if elements is None:
+            set_psp_file(inp, filename=psp)
+        else:
+            islist = isinstance(elements, list)
+            for element in elements:
+                if psp.endswith(element):
+                    newel = element if islist else elements[element]
+                    set_psp_file(inp, filename=psp, element=newel)
 
 
-def set_psp_nlcc(inp):
+def set_psp_nlcc(inp, elements=None):
     """
     Employed the built in Non Linear Core Correction (NLCC) pseudopotentials.
+
+    Args:
+       elements (list, dict): Atomic Species to be included (all if None).
+          If it is a list, only the elements which are listed will be included.
+          If it is a dictionary, the key expresses the element and the value 
+          its tag.
+
     """
     from os.path import join, abspath, dirname
     path = abspath(join(dirname(__file__), "Database", "psppar", "SS"))
-    set_psp_directory(inp, path)
+    set_psp_directory(inp, path, elements=elements)
 
 
-def set_psp_krack(inp, functional="PBE"):
+def set_psp_krack(inp, functional="PBE", elements=None):
     """
     Employed the built in Krack pseudopotentials.
 
@@ -834,11 +879,15 @@ def set_psp_krack(inp, functional="PBE"):
 
     Args:
         functional (str): Either "PBE" or "LDA".
+        elements (list, dict): Atomic Species to be included (all if None).
+            If it is a list, only the elements which are listed are included.
+            If it is a dictionary, the key expresses the element and the value 
+            its tag.        
     """
     from os.path import join, abspath, dirname
     path = abspath(join(dirname(__file__), "Database", "psppar", "Krack",
                    functional.upper()))
-    set_psp_directory(inp, path)
+    set_psp_directory(inp, path, elements=elements)
 
 
 def load(inp, profile='', profiles=[]):

@@ -20,7 +20,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
        & write_eigenvalues_data
   use get_basis, only: getLocalizedBasis, allocate_precond_arrays, deallocate_precond_arrays
   use get_kernel, only: get_coeff
-  use io, only: write_energies
+  use module_bigdft_scf_cycle, only: write_energies
   use module_types
   use gaussians, only: gaussian_basis, deallocate_gwf, nullify_gaussian_basis
   use Poisson_Solver, except_dp => dp, except_gp => gp
@@ -96,7 +96,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   type(workarrays_quartic_convolutions),dimension(:),pointer :: precond_convol_workarrays
   type(workarr_precond),dimension(:),pointer :: precond_workarrays
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
-  type(work_mpiaccumulate) :: fnrm_work, energs_work
+  !type(work_mpiaccumulate) :: energs_work
   type(aoig_data),dimension(:),allocatable :: aoig_default
 
 
@@ -544,7 +544,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
 
   !Put the Density kernel to identity for now
   !call to_zero(tmb%linmat%denskern%nvctr, tmb%linmat%denskern%matrix_compr(1))
-  call f_zero(tmb%linmat%smat(3)%nvctrp_tg*input%nspin, tmb%linmat%kernel_%matrix_compr(1))
+  call f_zero(tmb%linmat%kernel_%matrix_compr(1),tmb%linmat%smat(3)%nvctrp_tg*input%nspin)
 
 
   do iorb=1,tmb%orbs%norb
@@ -682,7 +682,8 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           pnrm=pnrm*sqrt(real(denspot%mix%nspden,kind=8))
       end if
   end if
-  if (input%exctxpar == 'OP2P') energs%eexctX = uninitialized(energs%eexctX)
+  call set_exctx_treatment(energs%eH_KS%eexctX, input%exctxpar == 'OP2P')
+  !if (input%exctxpar == 'OP2P') energs%eexctX = uninitialized(energs%eexctX)
 
 
 
@@ -858,9 +859,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
  !!call mpi_finalize(istat)
  !!stop
 
- energs_work = work_mpiaccumulate_null()
- energs_work%ncount = 4
- call allocate_work_mpiaccumulate(energs_work)
+ ! energs_work = work_mpiaccumulate_null()
+ ! energs_work%ncount = 4
+ ! call allocate_work_mpiaccumulate(energs_work)
 
  if (input%lin%extended_ig) then
      ! NEW: TRACE MINIMIZATION WITH ORTHONORMALIZATION ####################################
@@ -868,7 +869,8 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
      call initializeDIIS(input%lin%DIIS_hist_lowaccur, tmb%lzd, tmb%orbs, ldiis)
      ldiis%alphaSD=input%lin%alphaSD
      ldiis%alphaDIIS=input%lin%alphaDIIS
-     energs%eexctX=0.d0 !temporary fix
+     call set_exctx_treatment(energs%eH_KS%eexctX,op2p_flag=.false.)
+     !energs%eexctX=0.d0 !temporary fix
      trace_old=0.d0 !initialization
      call set_confdatarr(input, at, tmb%orbs, tmb%orbs%onwhichatom, input%lin%potentialPrefac_lowaccuracy, &
           input%lin%locrad_lowaccuracy, 'Confinement prefactor for extended input guess', .false., tmb%confdatarr)
@@ -888,9 +890,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
      call allocate_work_transpose(nproc, tmb%ham_descr%collcom, wt_philarge)
      call allocate_work_transpose(nproc, tmb%ham_descr%collcom, wt_hphi)
      call allocate_work_transpose(nproc, tmb%collcom, wt_phi)
-     fnrm_work = work_mpiaccumulate_null()
-     fnrm_work%ncount = 1
-     call allocate_work_mpiaccumulate(fnrm_work)
+     ! fnrm_work = work_mpiaccumulate_null()
+     ! fnrm_work%ncount = 1
+     ! call allocate_work_mpiaccumulate(fnrm_work)
      call getLocalizedBasis(iproc,nproc,at,orbs,rxyz,denspot,GPU,trace,trace_old,fnrm_tmb,&
           info_basis_functions,nlpsp,input%lin%scf_mode,ldiis,input%SIC,tmb,energs,&
           input%lin%iterative_orthogonalization,input%lin%norbsPerType,&
@@ -902,9 +904,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           can_use_ham, order_taylor, input%lin%max_inversion_error, input%kappa_conv, &
           input%correction_co_contra, &
           precond_convol_workarrays, precond_workarrays, &
-          wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
+          wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
           input%lin%reset_DIIS_history, input%store_overlap_matrices, input)
-     call deallocate_work_mpiaccumulate(fnrm_work)
+     ! call deallocate_work_mpiaccumulate(fnrm_work)
      call deallocate_precond_arrays(tmb%orbs, tmb%lzd, precond_convol_workarrays, precond_workarrays)
      call deallocate_work_transpose(wt_philarge)
      call deallocate_work_transpose(wt_hphi)
@@ -959,12 +961,12 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   if (input%lin%scf_mode==LINEAR_FOE .or. input%lin%scf_mode==LINEAR_NTPOLY) then
       call get_coeff(iproc,nproc,input%lin%scf_mode,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
            input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,order_taylor,input%lin%max_inversion_error,&
-           input%calculate_KS_residue,input%calculate_gap, energs_work, .false., input%lin%coeff_factor,&
+           input%calculate_KS_residue,input%calculate_gap, .false., input%lin%coeff_factor,&
            input%tel, input%occopt, .false., input%store_overlap_matrices)
   else
       call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
            input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,order_taylor,input%lin%max_inversion_error,&
-           input%calculate_KS_residue,input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
+           input%calculate_KS_residue,input%calculate_gap, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices)
 
       !call vcopy(kswfn%orbs%norb,tmb%orbs%eval(1),1,kswfn%orbs%eval(1),1)
@@ -978,7 +980,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   end if
   !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
-  call deallocate_work_mpiaccumulate(energs_work)
+  !call deallocate_work_mpiaccumulate(energs_work)
 
 
   call communicate_basis_for_density_collective(iproc, nproc, tmb%lzd, max(tmb%npsidim_orbs,tmb%npsidim_comp), &

@@ -1251,7 +1251,7 @@ contains
         !call vcopy(3*natoms, atoms%astruct%rxyz(1,1), 1, vxyz(1), 1)
         call bigdft_get_rxyz(runObj,rxyz_add=vxyz(1))
 
-        call axpy(3*natoms, -1.d0, pos0(1), 1, vxyz(1), 1)
+        call daxpy(3*natoms, -1.d0, pos0(1), 1, vxyz(1), 1)
        write(comment,'(a,1pe10.3)')'curv= ',curv
        !is this writing really needed?
        if (iproc == 0) &

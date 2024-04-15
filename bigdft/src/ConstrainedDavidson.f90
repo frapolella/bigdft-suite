@@ -53,7 +53,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   use module_precisions
   use module_dpbox
   use module_types
-  use module_interfaces, only: orthogonalize, write_eigen_objects
+  use module_interfaces, only: orthogonalize
   use module_xc
   use locregs
   use yaml_output
@@ -191,7 +191,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
 
   ! allocate the potential in the full box
-   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+!!$   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
 
 
   ! **********************************************
@@ -931,7 +931,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
 
   !write the results on the screen
-  call write_eigen_objects(iproc,occorbs,nspin,nvirt,in%nplot,hx,hy,hz,at,rxyz,Lzd%Glr,orbs,orbsv,psi,v)!,in%output_wf_format)
+  call write_eigen_objects(iproc,occorbs,nspin,orbs,orbsv)!,in%output_wf_format)
 
 
   ! ******************************************************
@@ -941,10 +941,10 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
 
   call f_free(g)
 
-  if (f_associated(pot_ref_count)) then
-     call f_free_ptr(pot)
-     call f_ref_free(pot_ref_count)
-  end if
+!!$  if (f_associated(pot_ref_count)) then
+!!$     call f_free_ptr(pot)
+!!$     call f_ref_free(pot_ref_count)
+!!$  end if
 
   call f_free(ndimovrlp)
 

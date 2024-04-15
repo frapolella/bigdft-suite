@@ -2415,7 +2415,7 @@ linear:
    calc_dipole: True
  lin_basis:
    nit: 8
-   idsx: 8 #LG: wouldn't be better to put, say, 4?
+   idsx: 4 #LG: wouldn't be better to put, say, 4 (was 8 before)?
    gnrm_cv: 2.0e-3
    deltae_cv: 1.0e-4
    min_gnrm_for_dynamic: 4.0e-3
@@ -2446,6 +2446,7 @@ linear:
    N:  {nbasis: 4, rloc: 5.5}
    O:  {nbasis: 4, rloc: 5.5}
    F:  {nbasis: 4, rloc: 5.5}
+   Si: {nbasis: 4, rloc: 8.0}
    P:  {nbasis: 4, rloc: 6.0}
    S:  {nbasis: 4, rloc: 6.0}
    Cl: {nbasis: 4, rloc: 6.0}
@@ -2457,6 +2458,7 @@ linear:
    W:  {nbasis: 9, rloc: 7.5}
    Zn: {nbasis: 6, rloc: 8.0}
    Ca: {nbasis: 5, rloc: 7.5}
+   Ni: {nbasis: 10, rloc: 8.0}
  ig_occupation:
    Fe:
      3s: 2.0
@@ -2477,27 +2479,58 @@ linear:
    Zn:
      4s: 2.0
      3d: 10.0
+   Ni:
+     3s: 2.0
+     3p: 6.0
+     3d: 8.0
+     4s: 2.0
 
-
-linear_fragments:
-  COMMENT: Input parameters to be added to the linear profile for fragment calculationn (templates ready)
-  #import: linear #to be tested
+linear_virtual:
+  COMMENT: Input parameters to be added to the linear profile for virtual states inclusion
   dft:
     inputpsiid: linear_restart
+  lin_basis:
+    fix_basis: 0.0
+    gnrm_cv: 0.01
+    idsx: 2
+    nit: 4
   lin_general:
     hybrid: No
-    nit: 1
-    output_wf: 0
-    output_mat: 0
+    kernel_restart_mode: coeff
+    nit: [0, 200]
+    rpnrm_cv: 1.0e-08
   lin_kernel:
-    nit: 100 #here it is better to put a large value
-    rpnrm_cv: [5.0E-08, 1.0E-9]
-  lin_basis: {nit: 1}
+    alphamix: 0.0
+    delta_pnrm: -1
+    gnrm_cv_coeff: 0.0001
+    linear_method: DIRMIN
+    nit: 1
+    nstep: 500
+    rpnrm_cv: 1.0e-08
   perf:
-    experimental_mode: No
-    adjust_kernel_threshold: No
     adjust_kernel_iterations: No
+    adjust_kernel_threshold: No
 
+linear_fragments:
+  COMMENT: Input parameters to be added to the linear profile for fragment calculation (templates ready)
+  dft:
+    inputpsiid: linear_restart
+  lin_basis:
+    idsx: 0
+    nit: 1
+  lin_general:
+    charge_multipoles: 0
+    hybrid: No
+    nit: [0, 1]
+    subspace_diag: Yes
+  lin_kernel:
+    alphamix: 0.1
+    delta_pnrm: -1
+    nit: 100
+    rpnrm_cv: 1.0e-11
+  perf:
+    adjust_kernel_iterations: No
+    adjust_kernel_threshold: No
 
 md:
   COMMENT: Molecular dynamics input parameters for H2O molecules

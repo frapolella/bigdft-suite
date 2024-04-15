@@ -1515,7 +1515,7 @@ contains
 
     !initialize the bigdft_mpi environment
     call bigdft_mpi_init(mpi_info, mpi_groupsize, ierr)
-    if (ierr == MPI_SUCCESS) then
+    if (ierr == FMPI_SUCCESS) then
        !set the memory limit for the allocation library
        call f_malloc_set_status(iproc=bigdft_mpi%iproc)
     end if
@@ -2196,7 +2196,7 @@ contains
        end if
        !Main routine calculating the KS orbitals
        call cluster(bigdft_mpi%nproc,bigdft_mpi%iproc,runObj%atoms,runObj%rst%rxyz_new, &
-            outs%energy, outs%energs, outs%fxyz, outs%strten, outs%fnoise, outs%pressure,&
+            outs%energy, outs%energs, outs%fxyz, outs%strten, outs%pressure,&
             runObj%rst%KSwfn,runObj%rst%tmb,&
             runObj%rst%rxyz_old,runObj%inputs,runObj%rst%GPU,infocode)
 
@@ -2230,11 +2230,12 @@ contains
              call f_free_ptr(runObj%rst%KSwfn%orbs%eval)
              call deallocate_locreg_descriptors(runObj%rst%KSwfn%Lzd%Glr)
 
-             !test if stderr works
-             write(0,*) 'unnormal end'
              call fmpi_barrier(bigdft_mpi%mpi_comm)
              call f_err_throw('Convergence error (probably gnrm>4.0), cannot proceed. '//&
                   'Writing positions in file posfail.xyz',err_name='BIGDFT_RUNTIME_ERROR')
+             !test if stderr works
+             write(0,*) 'unnormal end'
+
           end if
           call set_inputpsiid(INPUT_PSI_RANDOM,runObj%inputs%inputPsiId)
        case default
@@ -2493,7 +2494,7 @@ contains
              !inputs%inputPsiId=1
              call inputpsiid_set_policy(ENUM_MEMORY,inputs%inputPsiId)
              !here we should call cluster
-             call cluster(nproc,iproc,atoms,rst%rxyz_new,energy,energs,fxyz_fake,strten,fnoise,pressure,&
+             call cluster(nproc,iproc,atoms,rst%rxyz_new,energy,energs,fxyz_fake,strten,pressure,&
                   rst%KSwfn,rst%tmb,&!psi,rst%Lzd,rst%gaucoeffs,rst%gbd,rst%orbs,&
                   rst%rxyz_old,inputs,rst%GPU,infocode)
 

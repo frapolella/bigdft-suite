@@ -218,9 +218,7 @@ subroutine allocateRhoPot(nspin,atoms,rxyz,denspot)
   end if
 
   if (denspot%dpbox%n3d >0) then
-     denspot%rhov = f_malloc_ptr(int(denspot%dpbox%mesh%ndims(1), f_long)* &
-          & denspot%dpbox%mesh%ndims(2)*denspot%dpbox%n3d*&
-          denspot%dpbox%nrhodim,id='denspot%rhov')
+     denspot%rhov = f_malloc_ptr(denspot%dpbox%ndimrhopot,id='denspot%rhov')
   else
      denspot%rhov = f_malloc0_ptr(denspot%dpbox%nrhodim,id='denspot%rhov')
   end if
@@ -600,7 +598,7 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
   real(wp), dimension(:,:,:,:), pointer :: rhocore
   !local variables
   character(len=*), parameter :: subname='calculate_rhocore'
-  integer :: ityp,iat,j3,i1,i2,ncmax,i !,ierr,ind
+  integer :: ityp,iat,j3,i1,i2,ncmax,i,jproc !,ierr,ind
   real(wp) :: tt
   real(gp) :: rx,ry,rz,rloc,cutoff,chgat
   real(gp), dimension(:), allocatable :: chg_at
@@ -666,6 +664,7 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
         cutoff = 10.d0 * rloc
      end if
 
+     jproc = bigdft_mpi%iproc !workardound for writing
      do iat = 1, at%astruct%nat
         if (at%astruct%iatype(iat) /= ityp) cycle
 
@@ -680,12 +679,14 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
                 & dpbox%i3s,dpbox%n3d,core_mesh, rhocore, ncmax, ifftsph, &
                 & rr, rcart, raux)
         else
-           call calc_rhocore_iat(dpbox,bigdft_mpi%iproc,at,ityp,rx,ry,rz,cutoff,&
+           call calc_rhocore_iat(dpbox,jproc,at,ityp,rx,ry,rz,cutoff,&
                 & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
                 & dpbox%mesh%ndims(1), dpbox%mesh%ndims(2),dpbox%mesh%ndims(3), &
                 & dpbox%i3s,dpbox%n3d,chgat,rhocore)
            chg_at(ityp)=chg_at(ityp)+chgat
         end if
+        !after the first dump of the core density, remove the writing
+        if (jproc == 0) jproc = -1
      end do
      !  Deallocate
      if (at%npspcode(ityp) == PSPCODE_PAW) then

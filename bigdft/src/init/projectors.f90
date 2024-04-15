@@ -117,6 +117,7 @@ subroutine crtproj(kx,ky,kz,ncplx_k,g,rx,ry,rz,lr,proj,wpr,gau_cut)
      !!$ endif
      call vcopy(ncplx_w*lr%mesh_coarse%ndims(3), wpr%wproj(1), 1, wpr%wprojz(1,0,1,iterm), iskip)
      call vcopy(ncplx_w*lr%mesh_coarse%ndims(3), wpr%wproj(ncplx_w*lr%mesh_coarse%ndims(3)+1), 1, wpr%wprojz(1,0,2,iterm), iskip)
+     
   end do
 
   !!$omp end critical

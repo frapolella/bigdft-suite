@@ -25,6 +25,7 @@ module test_mpi_wrappers
   contains
 
     subroutine test_mpi_alltoallv(iproc, nproc, comm, maxsize_local, ntest)
+      use mpif_module, only: mpi_wtime
       implicit none
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, comm, maxsize_local, ntest

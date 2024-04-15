@@ -4,19 +4,19 @@ conditions.add("testing")
 #build_policy = "all"
 
 # List of modules to be built by default
-moduleset = 'bigdft'
-modules = ['bigdft',]
+moduleset = 'suite'  # 'bigdft'
+modules = ['spred',]
 
-autogenargs = "FC=mpif90 CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check' LIBS='-lstdc++' --with-pyyaml-path=%(prefix)s/lib/python2.7/site-packages" % globals()
+autogenargs = "FC=mpif90 CFLAGS='-Wall -g -O2' FCFLAGS='-O2 -g -Wall -fbounds-check -fopenmp'"
 # Specific configure arguments for each module
 
 module_autogenargs['libxc'] = "CC=gcc --disable-shared"
 
 module_autogenargs['pseudo'] = "FC=mpif90 FCFLAGS='-O2 -g -Wall -fbounds-check'"
 
-module_autogenargs['libABINIT'] = "FC=mpif90 FCFLAGS='-g -O2'"
+module_autogenargs['libABINIT'] = "FC=mpif90 FCFLAGS='-g -O2 -fopenmp'"
 
-module_autogenargs['liborbs'] = "FC=mpif90 FCFLAGS='-g -O2'"
+module_autogenargs['liborbs'] = "FC=mpif90 FCFLAGS='-g -O2 -fopenmp'"
 
 module_makeargs['wannier90'] = "F90=gfortran MPIF90=mpif90 LIBS='-llapack -lblas' COMMS='mpi'"
 

@@ -21,13 +21,16 @@ def load(archive, serialization_version=None, options={}):
     """
     from futile.Utils import unpack_tarball
     from shutil import rmtree
-    from os.path import join
+    from os.path import join, isfile
     import json
     tmpdir, files = unpack_tarball(archive, tmpdir_prefix='tmp_BioQM_archive_')
     # load the data
     sys = BioSystem(join(tmpdir, 'posinp.pdb'), **options)
     sys.set_archive_name(archive)
-    sys.set_qm_run(join(tmpdir, 'log.yaml'))
+    jsonfile = join(tmpdir, 'log.json')
+    yamlfile = join(tmpdir, 'log.yaml')
+    logfile = jsonfile if isfile(jsonfile) else yamlfile
+    sys.set_qm_run(logfile)
     for version, attrs in BioSystemSerialization.cached_attributes.items():
         if serialization_version is not None:
             desired = serialization_version
@@ -100,12 +103,40 @@ class BioSystemSerialization():
                                  'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys, version=None):
+        from os.path import isfile, basename, join
+        from BigDFT.Logfiles import Logfile
+        import tarfile
         if hasattr(biosys, 'archive'):
+            tardude = tarfile.open(biosys.archive)
+            members = [m.name for m in tardude.getmembers()]
+            tardude.close()
             self.files = {f: {'archive': biosys.archive, 'file': f}
-                          for f in ['posinp.pdb', 'log.yaml']}
+                          for f in ['posinp.pdb', 'log.yaml',
+                                    'log.json', 'time.yaml']
+                          if f in members}
         else:
+            logfile = biosys.logfile_path
+            if logfile.endswith('.json'):
+                jsonfile = logfile
+                yamlfile = logfile.replace('.json', '.yaml')
+            else:
+                yamlfile = logfile
+                jsonfile = yamlfile.replace('.yaml', '.json')
+            assert isfile(yamlfile), 'YAML Logfile: "'+yamlfile+'" not present'
+            if not hasattr(biosys, 'logfile'):
+                log = Logfile(yamlfile)  # this may become very costly
+            else:
+                log = biosys.logfile
+            if not isfile(jsonfile):
+                log.to_json(jsonfile)
             self.files = {'posinp.pdb': biosys.structure_file_path,
-                          'log.yaml': biosys.logfile_path}
+                          'log.yaml': yamlfile,
+                          'log.json': jsonfile}
+            timeyaml = basename(yamlfile).replace('log-', 'time-')
+            ld = log if len(log) == 0 else log[0]
+            timefile = join(ld.datadir, timeyaml)
+            if isfile(timefile):
+                self.files['time.yaml'] = timefile
 
         self.true_version = version if version is not None else self.version
 
@@ -122,6 +153,7 @@ class BioSystemSerialization():
         analysis of the BioSystem is possible
         """
         from futile.Utils import create_tarball, serialize_objects
+        from futile.Utils import tarfile_is_coherent
         # import json
         from BigDFT import Systems
 
@@ -141,6 +173,7 @@ class BioSystemSerialization():
                     dictionaries, extra_encoder_functions=[system_encoding])
 
         create_tarball(archive, self.files, objects)
+        tarfile_is_coherent(archive)
 
 
 class Sequence():
@@ -359,7 +392,8 @@ def residue_list(structure, system, strict=True):
     from BigDFT.Atoms import AU_to_A
     import numpy as np
     reslist = []
-    centroids_dict = {frag: system[frag].centroid * AU_to_A for frag in system}
+    centroids_dict = {frag: np.array(system[frag].centroid) * AU_to_A
+                      for frag in system}
     original_residues = []
     for residue in structure.get_residues():
         restuple = construct_res_tuple(residue)
@@ -370,7 +404,8 @@ def residue_list(structure, system, strict=True):
             if not strict:
                 found = restuple == fragtuple
             else:
-                found = np.linalg.norm(centroids_dict[frag] - centroid) < 1.e-4
+                found = np.linalg.norm(
+                    centroids_dict[frag] - np.array(centroid)) < 1.e-4
             if found:
                 reslist.append(frag)
                 centroids_dict.pop(frag)
@@ -586,6 +621,11 @@ class Graph():
         return axs
 
 
+def FragmentTuple(chain, residue, id):
+    from collections import namedtuple
+    cls = namedtuple('FragmentTuple','chain residue id')
+    return cls(chain=chain, residue=residue, id=int(id))
+
 def construct_frag_tuple(frag):
     """
     Build the fragment tuple given the fragment name.
@@ -594,12 +634,11 @@ def construct_frag_tuple(frag):
         frag (str): the fragment name
 
     Returns:
-        tuple: the (chain,fragname,fragno) tuple name
+        namedtuple: the (chain, residue, id) tuple name
     """
     ch, resnum = frag.split('-')
     res, num = resnum.split(':')
-
-    return ch, res, int(num)
+    return FragmentTuple(chain=ch, residue=res, id=int(num))
 
 
 def construct_res_tuple(res):
@@ -610,14 +649,19 @@ def construct_res_tuple(res):
        res(Residue): A residue Class on the Biopython package
 
     Returns:
-       tuple: the (chain,fragname,fragno) tuple
+       namedtuple: the (chain, residue, id) tuple name
     """
     chain = res.full_id[2]
     if len(chain.lstrip(' ')) == 0:
         chain = 'A'
     resname = res.resname
     position = res.full_id[3][1]
-    return chain, resname, position
+    return FragmentTuple(chain=chain, residue=resname, id=position)
+
+
+def frag_tuple_name(fragtuple):
+    return ':'.join(('-'.join((fragtuple.chain, fragtuple.residue)),
+                    str(fragtuple.id)))
 
 
 def residue_name(res):
@@ -629,8 +673,9 @@ def residue_name(res):
     Returns:
        str: name of the fragment
     """
-    chain, resname, position = construct_res_tuple(res)
-    return ':'.join(('-'.join((chain, resname)), str(position)))
+    # chain, resname, position = construct_res_tuple(res)
+    # return ':'.join(('-'.join((chain, resname)), str(position)))
+    return frag_tuple_name(construct_res_tuple(res))
 
 
 def biosystem_fragmentation(sys, structure):
@@ -738,11 +783,15 @@ class BioSystem(System):
        structure (Bio.Structure): a system structure that is meant to replace
             the one generated by the file parser. Useful for corrupted pdb
             files. To be used with `sequence from_fragments`
+       atomic_granularity (bool): When True, employ atoms as the main units
+           to define the interaction quantities. When False, fragments are
+           employed. Useful for very large systems where atomic matrices
+           may not be necessary, or too demanding.
        **kwargs: other arguments to be passed to `py:func:~BigDFT.IO.read_pdb`
     """
     def __init__(self, filename, sys=None, structure=None,
                  sequence_from_fragments=False, disable_warnings=False,
-                 use_native_fragmentation=False,
+                 use_native_fragmentation=False, atomic_granularity=True,
                  **kwargs):
         from BigDFT.IO import read_pdb
         from os import path
@@ -783,6 +832,8 @@ class BioSystem(System):
 
         # once the system is identified proceed with the association
         self._fragment_identification()
+
+        self.atomic_granularity = atomic_granularity
 
     def _residue_identification(self, sequence_from_fragments):
         # match the system's fragment into the amminoacids of he structure
@@ -914,7 +965,7 @@ class BioSystem(System):
         with the PDB
 
         Args:
-           log (Logfiles.Logfile): A Logfile of the BigDFT run
+           log (str): A path to the Logfile of the BigDFT run
         """
         import numpy as np
         from os import path
@@ -930,15 +981,16 @@ class BioSystem(System):
                                           for frag in self.fragment_names])
         self.fragment_dipole_norms = np.array(
             [np.linalg.norm(d1) for d1 in self.fragment_dipoles])
-        atomic_system = system_from_log(self.logfile,
-                                        fragmentation='atomic')
-        rename_mapping = {'ATOM:'+str(i): str(i)
-                          for i in range(len(atomic_system))}
-        self.atomic_system = atomic_system.rename_fragments(rename_mapping)
-        lookup = self.compute_matching(
-            [x[0] for x in self.atomic_system.values()])
-        self.atomic_lookup = {x: [str(z) for z in y] for x, y in
-                              lookup.items()}
+        if self.atomic_granularity:
+            atomic_system = system_from_log(self.logfile,
+                                            fragmentation='atomic')
+            rename_mapping = {'ATOM:'+str(i): str(i)
+                              for i in range(len(atomic_system))}
+            self.atomic_system = atomic_system.rename_fragments(rename_mapping)
+            lookup = self.compute_matching(
+                [x[0] for x in self.atomic_system.values()])
+            self.atomic_lookup = {x: [str(z) for z in y] for x, y in
+                                  lookup.items()}
         self._cached_refragment = {}
 
     def refragment(self, cutoff=0.05, view=None, groups=[]):
@@ -1109,10 +1161,17 @@ class BioSystem(System):
         from BigDFT.PostProcessing import superunits_purities
         if not hasattr(self, '_atomic_purities') and \
            not hasattr(self, '_purities'):
-            self._atomic_purities = self.bigdft_tool.run_compute_purity(
+            if self.atomic_granularity:
+                self._atomic_purities = self.bigdft_tool.run_compute_purity(
                              self.atomic_system, self.logfile,
                              kxs=self.ks_matrix,
                              frag_indices=self.atomic_frag_indices)
+            else:
+                self._atomic_purities = None
+                self._purities = self.bigdft_tool.run_compute_purity(
+                                self, self.logfile,
+                                kxs=self.ks_matrix,
+                                frag_indices=self.frag_indices)
         if not hasattr(self, '_purities'):
             atomic_charges = {iat: at.nel for iat, at in
                               self.atomic_system.items()}
@@ -1195,12 +1254,15 @@ class BioSystem(System):
     def bond_orders(self):
         from BigDFT.PostProcessing import superunits_quadratic_quantities
         if not hasattr(self, '_pairwise_BO'):
-            self._pairwise_BO = superunits_quadratic_quantities(
-                                self.atomic_bond_orders, self.atomic_lookup)
-            # self._pairwise_BO = self.bigdft_tool.fragment_bond_order(
-            #            self, self.fragment_names, self.fragment_names,
-            #            self.logfile, kxs=self.ks_matrix,
-            #            frag_indices=self.frag_indices)
+            if self.atomic_granularity:
+                self._pairwise_BO = superunits_quadratic_quantities(
+                                       self.atomic_bond_orders,
+                                       self.atomic_lookup)
+            else:
+                self._pairwise_BO = self.bigdft_tool.fragment_bond_order(
+                           self, self.fragment_names, self.fragment_names,
+                           self.logfile, kxs=self.ks_matrix,
+                           frag_indices=self.frag_indices)
         return self._pairwise_BO
 
     @property
@@ -1221,10 +1283,10 @@ class BioSystem(System):
         if not hasattr(self, '_atomic_interactions') and \
            not hasattr(self, '_interactions'):
             self._interactions = self.bigdft_tool.fragment_interaction_energy(
-                     self, self.fragment_names, self.fragment_names,
-                     self.logfile, kxs=self.ks_matrix,
-                     frag_indices=self.frag_indices,
-                     sinvh=self.sinvh_matrix)
+                 self, self.fragment_names, self.fragment_names,
+                 self.logfile, kxs=self.ks_matrix,
+                 frag_indices=self.frag_indices,
+                 sinvh=self.sinvh_matrix)
         elif not hasattr(self, '_interactions'):
             self._interactions = superunits_quadratic_quantities(
                                  self.atomic_interactions,
@@ -1437,17 +1499,18 @@ class BioSystem(System):
         from ase.units import Hartree, kcal, mol
         factor = Hartree / (kcal/mol)
         nm = name + '_' if len(name) > 0 else ''
-        interaction = factor*self.fragment_interaction_and_feedback(
-            target, 'hamiltonian', environment, view)
-        self.set_fragment_quantities(nm+'contact_interactions', interaction)
+        interactions = {}
+        for kind, nameint in [('hamiltonian', 'contact_interactions'),
+                              ('electrostatic', 'electrostatic_interactions'),
+                              ('hartree', 'hartree_interactions'),
+                              ('ionic', 'ionic_interactions'),
+                              ('longrange', 'long_range_interactions')]:
+            interactions[kind] = factor*self.fragment_interaction_and_feedback(
+                target, kind, environment, view)
+            self.set_fragment_quantities(nm+nameint, interactions[kind])
 
-        electrostatic = factor*self.fragment_interaction_and_feedback(
-            target, 'electrostatic', environment, view)
-
-        self.set_fragment_quantities(nm+'electrostatic_interactions',
-                                     electrostatic)
-
-        total = interaction + electrostatic
+        # to be reassessed
+        total = interactions['hamiltonian'] + interactions['electrostatic']
         if include_dispersion:
             tgt, env = self.extract_target_contact_and_counter_region(
                 name, environment)
@@ -1539,7 +1602,10 @@ class BioSystem(System):
         from numpy import array, nan
         ints = {'bond_order': 'bond_orders',
                 'hamiltonian': 'interactions',
-                'electrostatic': 'electrostatic_interactions'}
+                'electrostatic': 'electrostatic_interactions',
+                'hartree': 'hartree_interactions',
+                'ionic': 'ionic_interactions',
+                'longrange': 'long_range_interactions'}
         pairwise_bo = getattr(self, ints[criteria])
         if view is None:
             fragments = self.fragment_names
@@ -2192,6 +2258,7 @@ class BioSystem(System):
            dict: a Dictionary of the fragment that have not been recognized
         """
         from BigDFT.Atoms import AU_to_A
+        from numpy import array
         info = {'expected': {}, 'found': {}}
         expected = []
         for inum, (frag, residue) in enumerate(zip(self.frag_to_residues,
@@ -2209,7 +2276,7 @@ class BioSystem(System):
         found = System()
         for frag in self.unmatched_fragments:
             info['found'][frag] = {'centroid':
-                                   list(self[frag].centroid*AU_to_A),
+                                   list(array(self[frag].centroid)*AU_to_A),
                                    'nat': len(self[frag]),
                                    'fragment': self[frag]}
             found[frag] = self[frag]
@@ -2380,6 +2447,53 @@ class BioSystem(System):
             archive (str): path of the archive to be created.
         """
         BioSystemSerialization(self, version=version).dump(archive)
+
+    def residue_distribution(self, criteria=None, field_vals=None):
+        """Create a dictionary of the distribution of field_vals per fragment.
+
+        Arguments:
+            field_vals (array-like): list of the values of the distribution
+                to analyze in element orders.
+            criteria (str): can can be 'charge', 'dipole', 'purity'
+
+        Returns:
+            dict: dictionary representing the data of each residue name.
+        """
+        from collections import defaultdict
+        dist = defaultdict(list)
+        data = field_vals
+        if field_vals is None: 
+            data = self.fragment_values(criteria) 
+        for frag, d in zip(self.fragment_names, data):
+            fragtuple = construct_frag_tuple(frag)
+            dist[fragtuple.residue].append(d)
+        return dist
+
+
+def filter_field_vals(field_vals, lookup, fill_by=None):
+    """Select the data in the field_vals array by the lookup.
+
+    Performs a copy if lookup is not None
+
+    Arguments:
+        field_vals (array-like): the data to be filtered:
+        lookup (array_like): the list of the indices to be selected.
+           If none the entire array is returned.
+        fill_by (float): the value to be employed if the index
+           provided in the lookup array is None.
+           Defaults to numpy.nan.
+
+    Returns:
+        array-like: list of the data filtered by lookup array.
+           performs a copy if the lookup array is not None.
+    """
+    from numpy import array, nan
+    if lookup is None:
+        return field_vals
+    if fill_by is None:
+        fill_by = nan
+    return array([field_vals[lu] if lu is not None else fill_by
+                  for lu in lookup])
 
 
 def graph_bond(fraglist, threshold, pairwise_bo, restrict_to=None):

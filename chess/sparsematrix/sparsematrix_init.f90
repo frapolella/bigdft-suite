@@ -319,9 +319,9 @@ contains
           !t2 = mpi_wtime()
           !write(*,*) 'iproc, time determine_sequential_length_new2', iproc, t2-t1
           !write(*,'(a,i3,3x,200i10)') 'iproc, nseq_per_line', iproc, nseq_per_line
-          if (nproc>1) call fmpi_allreduce(nseq_per_line(1), norb, FMPI_SUM, comm=comm)
+          if (nproc>1) call fmpi_allreduce(nseq_per_line(1), count=norb, op=FMPI_SUM, comm=comm)
           rseq=real(sparsemat%smmm%nseq,kind=mp) !real to prevent integer overflow
-          if (nproc>1) call fmpi_allreduce(rseq, 1, FMPI_SUM, comm=comm)
+          if (nproc>1) call fmpi_allreduce(rseq, count=1, op=FMPI_SUM, comm=comm)
     
     
           rseq_per_line = f_malloc(norb,id='rseq_per_line')
@@ -1024,10 +1024,10 @@ contains
       end do
 
       if (nproc>1) then
-          call fmpi_allreduce(sparsemat%nvctr,1,op=FMPI_SUM,comm=comm)
-          call fmpi_allreduce(sparsemat%nseg,1,op=FMPI_SUM,comm=comm)
+          call fmpi_allreduce(sparsemat%nvctr,count=1,op=FMPI_SUM,comm=comm)
+          call fmpi_allreduce(sparsemat%nseg,count=1,op=FMPI_SUM,comm=comm)
           !call fmpi_allreduce(sparsemat%nseg, 1, FMPI_SUM, comm=comm)
-          call fmpi_allreduce(sparsemat%nsegline(1), sparsemat%nfvctr, FMPI_SUM, comm=comm)
+          call fmpi_allreduce(sparsemat%nsegline(1), count=sparsemat%nfvctr, op=FMPI_SUM, comm=comm)
       end if
       if (extra_timing) call cpu_time(tr1)
       if (extra_timing) time0=real(tr1-tr0,kind=mp)
@@ -1058,14 +1058,14 @@ contains
 
       ! check whether the number of elements agrees
       if (nproc>1) then
-          call fmpi_allreduce(ivctr, 1, FMPI_SUM, comm=comm)
+          call fmpi_allreduce(ivctr, count=1, op=FMPI_SUM, comm=comm)
       end if
       if (ivctr/=sparsemat%nvctr) then
           write(*,'(a,2i8)') 'ERROR: ivctr/=sparsemat%nvctr', ivctr, sparsemat%nvctr
           stop
       end if
       if (nproc>1) then
-          call fmpi_allreduce(sparsemat%keyg(1,1,1), 2*2*sparsemat%nseg, FMPI_SUM, comm=comm)
+          call fmpi_allreduce(sparsemat%keyg(1,1,1), count=2*2*sparsemat%nseg, op=FMPI_SUM, comm=comm)
       end if
 
       ! start of the segments
@@ -1099,7 +1099,7 @@ contains
           !$omp end parallel do
 
           if (nproc>1) then
-              call fmpi_allreduce(sparsemat%matrixindex_in_compressed_arr(1,1), norbu*norbu, FMPI_SUM, comm=comm)
+              call fmpi_allreduce(sparsemat%matrixindex_in_compressed_arr(1,1), count=norbu*norbu, op=FMPI_SUM, comm=comm)
           end if
 
           !!! Initialize sparsemat%orb_from_index
@@ -1197,8 +1197,8 @@ contains
               call nseg_perline(norbu, lut, nseg_mult, nvctr_mult, nsegline_mult(iiorb))
           end do
           if (nproc>1) then
-              call fmpi_allreduce(nvctr_mult,1,op=FMPI_SUM, comm=comm)
-              call fmpi_allreduce(nseg_mult, 1,FMPI_SUM, comm=comm)
+              call fmpi_allreduce(nvctr_mult,count=1,op=FMPI_SUM, comm=comm)
+              call fmpi_allreduce(nseg_mult, count=1,op=FMPI_SUM, comm=comm)
               call fmpi_allreduce(nsegline_mult,FMPI_SUM, comm=comm)
           end if
 
@@ -1223,7 +1223,7 @@ contains
           end do
           ! check whether the number of elements agrees
           if (nproc>1) then
-              call fmpi_allreduce(ivctr_mult, 1, FMPI_SUM, comm=comm)
+              call fmpi_allreduce(ivctr_mult, count=1, op=FMPI_SUM, comm=comm)
           end if
           if (ivctr_mult/=nvctr_mult) then
               write(*,'(a,2i8)') 'ERROR: ivctr_mult/=nvctr_mult', ivctr_mult, nvctr_mult
@@ -3734,7 +3734,7 @@ contains
       iuse_startend(1,iproc) = ind_min
       iuse_startend(2,iproc) = ind_max
       if (nproc>1) then
-          call fmpi_allreduce(iuse_startend(1,0), 2*nproc, FMPI_SUM, comm=comm)
+          call fmpi_allreduce(iuse_startend(1,0), count=2*nproc, op=FMPI_SUM, comm=comm)
       end if
 
       ! Make sure that the used parts are always "monotonically increasing"
@@ -4139,7 +4139,7 @@ contains
       !!    end do
       !!end if
       !call yaml_flash_document()
-      call mpi_barrier(comm,jproc)
+      call fmpi_barrier(comm)
 
 
 
@@ -4193,7 +4193,7 @@ contains
       end if
 
       if (nproc>1) then
-          call fmpi_allreduce(smat%inwhichtaskgroup(1,0), 2*nproc, FMPI_SUM, comm=comm)
+          call fmpi_allreduce(smat%inwhichtaskgroup(1,0), count=2*nproc, op=FMPI_SUM, comm=comm)
       end if
 
       ! Partition the entire matrix in disjoint submatrices
@@ -6218,6 +6218,7 @@ contains
    subroutine sparsemm_new_timing(iproc, ncol_proc, col_proc, smat, a_seq, b, c, times_col)
      use yaml_output
      use dynamic_memory
+     use mpif_module, only: mpi_wtime
      implicit none
    
      !Calling Arguments
@@ -6387,16 +6388,16 @@ contains
       time_min = time
       time_max = time
       time_ideal = time/real(nproc,kind=8)
-      call fmpi_allreduce(time_min, 1, FMPI_MIN, comm)
-      call fmpi_allreduce(time_max, 1, FMPI_MAX, comm)
-      call fmpi_allreduce(time_ideal, 1, FMPI_SUM, comm)
+      call fmpi_allreduce(time_min, count=1, op=FMPI_MIN, comm=comm)
+      call fmpi_allreduce(time_max, count=1, op=FMPI_MAX, comm=comm)
+      call fmpi_allreduce(time_ideal, count=1, op=FMPI_SUM, comm=comm)
       if (present(ncol)) then
           ncol_min = ncol
           ncol_max = ncol
           ncol_tot = ncol
-          call fmpi_allreduce(ncol_min, 1, FMPI_MIN, comm)
-          call fmpi_allreduce(ncol_max, 1, FMPI_MAX, comm)
-          call fmpi_allreduce(ncol_tot, 1, FMPI_SUM, comm)
+          call fmpi_allreduce(ncol_min, count=1, op=FMPI_MIN, comm=comm)
+          call fmpi_allreduce(ncol_max, count=1, op=FMPI_MAX, comm=comm)
+          call fmpi_allreduce(ncol_tot, count=1, op=FMPI_SUM, comm=comm)
       end if
       if (iproc==0) then
           call yaml_newline()
@@ -6498,18 +6499,18 @@ contains
       nseq_min = smmm%nseq
       nseq_max = smmm%nseq
       rseq_avg = real(smmm%nseq,kind=mp)/real(nproc,kind=mp)
-      call fmpi_allreduce(nseq_min, 1, FMPI_MIN, comm=comm)
-      call fmpi_allreduce(nseq_max, 1, FMPI_MAX, comm=comm)
-      call fmpi_allreduce(rseq_avg, 1, FMPI_SUM, comm=comm)
+      call fmpi_allreduce(nseq_min, count=1, op=FMPI_MIN, comm=comm)
+      call fmpi_allreduce(nseq_max, count=1, op=FMPI_MAX, comm=comm)
+      call fmpi_allreduce(rseq_avg, count=1, op=FMPI_SUM, comm=comm)
       nseq_avg = nint(rseq_avg,kind=8)
 
       ! The factor 5 is necessary since smmm%onedimindices_new is allocated with (/5,smmm%nout/)
       nout_min = 5*smmm%nout
       nout_max = 5*smmm%nout
       rout_avg = 5.d0*real(smmm%nout,kind=mp)/real(nproc,kind=mp)
-      call fmpi_allreduce(nout_min, 1, FMPI_MIN, comm=comm)
-      call fmpi_allreduce(nout_max, 1, FMPI_MAX, comm=comm)
-      call fmpi_allreduce(rout_avg, 1, FMPI_SUM, comm=comm)
+      call fmpi_allreduce(nout_min, count=1, op=FMPI_MIN, comm=comm)
+      call fmpi_allreduce(nout_max, count=1, op=FMPI_MAX, comm=comm)
+      call fmpi_allreduce(rout_avg, count=1, op=FMPI_SUM, comm=comm)
       nout_avg = nint(rout_avg,kind=8)
 
       if (iproc==0) then

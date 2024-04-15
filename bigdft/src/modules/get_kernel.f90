@@ -18,22 +18,22 @@ module get_kernel
         energs,nlpsp,SIC,tmb,fnrm,calculate_overlap_matrix,invert_overlap_matrix,&
         calculate_pspandkin,communicate_phi_for_lsumrho,&
         calculate_ham,extra_states,itout,it_scc,order_taylor,max_inversion_error,&
-        calculate_KS_residue,calculate_gap,energs_work,remove_coupling_terms,factor,tel,occopt,&
+        calculate_KS_residue,calculate_gap,remove_coupling_terms,factor,tel,occopt,&
         full_coeffs, store_overlap_matrices, &
         convcrit_dmin,nitdmin,curvefit_dmin,ldiis_coeff,reorder,cdft,updatekernel,hphi_pspandkin,eproj,ekin)
       use module_precisions
       use module_types
-      use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use diis_sd_optimization
       use yaml_output
       use module_bigdft_mpi
       use communications_base, only: TRANSPOSE_FULL
-      use communications, only: transpose_localized, start_onesided_communication, communicate_basis_for_density_collective
+      use communications, only: transpose_localized, start_onesided_communication, &
+           communicate_basis_for_density_collective
       use constrained_dft
-      use rhopotential, only: full_local_potential
       use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, sparsematrix_malloc, &
-                                   DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP
+                                   DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP, &
+                                   chess_matrix, mp
       use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, &
                               extract_taskgroup_inplace, uncompress_matrix_distributed2, gather_matrix_from_taskgroups, &
                               extract_taskgroup, uncompress_matrix2, &
@@ -51,10 +51,12 @@ module get_kernel
       use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
+      use orbitalbasis
+      use rhopotential
+      use module_bigdft_scf_cycle
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
-      use f_refcnts
       implicit none
 
       ! Calling arguments
@@ -71,11 +73,11 @@ module get_kernel
       real(kind=8),intent(inout) :: fnrm
       type(DFT_PSP_projectors),intent(inout) :: nlpsp
       type(SIC_data),intent(in) :: SIC
-      type(DFT_wavefunction),intent(inout) :: tmb
+      type(DFT_wavefunction),intent(inout), target :: tmb
       logical,intent(in):: calculate_overlap_matrix, invert_overlap_matrix, calculate_pspandkin
       logical,intent(in):: communicate_phi_for_lsumrho
       logical,intent(in) :: calculate_ham, calculate_KS_residue, calculate_gap
-      type(work_mpiaccumulate),intent(inout) :: energs_work
+      !type(work_mpiaccumulate),intent(inout) :: energs_work
       logical,intent(in) :: remove_coupling_terms
       real(kind=8), intent(in) :: factor, tel
       logical, intent(in) :: full_coeffs ! for diag - whether or not to store the full (tmb%orbs%norb) coefficients
@@ -88,42 +90,32 @@ module get_kernel
       logical, optional, intent(in) :: reorder
       logical, optional, intent(in) :: updatekernel
       logical, intent(in) :: store_overlap_matrices
-      ! The foloowing array contains the psp and kinetic part of the Hamiltonian appllication.. Can be used to spped up the code in case phi does not change between calls, but only the potential
+      ! The following array contains the psp and kinetic part of the Hamiltonian appllication.. Can be used to spped up the code in case phi does not change between calls, but only the potential
       real(kind=8),dimension(tmb%ham_descr%npsidim_orbs),intent(inout),optional :: hphi_pspandkin
       real(kind=8),intent(inout),optional :: eproj, ekin
 
       ! Local variables
-      integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j
-      real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f, eval, tmparr1, tmparr2, tmparr, ovrlp_large, ham_large, eval2
+      integer, parameter :: KERNEL_=3,HAMILTONIAN_=2,OVERLAP_=1
+      integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j, ilr, size_lpot_max
+      real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f, eval, ovrlp_large, ham_large, eval2
       real(kind=8),dimension(:,:),allocatable :: ovrlp_fullp, tempmat
       real(kind=8),dimension(:,:,:),allocatable :: matrixElements
+      real(kind=8), dimension(:), pointer :: tmparr
       type(confpot_data),dimension(:),allocatable :: confdatarrtmp
-      logical :: update_kernel, auxiliary_arguments_present
+      logical :: update_kernel, auxiliary_arguments_present, update_kernel_actual
       character(len=*),parameter :: subname='get_coeff'
       real(kind=gp) :: tmprtr
       real(kind=8) :: max_deviation, mean_deviation, KSres, max_deviation_p,  mean_deviation_p, maxdiff, tt
       real(kind=8) :: asymm_S, asymm_H, asymm_K
       integer,dimension(:),allocatable :: row_ind, col_ptr !, n3p
-      type(f_reference_counter) :: pot_ref_count
+      type(coulomb_operator) :: pkernelSIC
+      type(orbital_basis) :: ob
+      type(local_operator) :: lt
+      type(chess_matrix) :: chess_ham, chess_kernel
+      type(chess_matrix), dimension(:), allocatable :: chess_weight_matrices
+      real(mp), dimension(:), allocatable :: cdft_factors
 
       call f_routine(id='get_coeff')
-
-      if(calculate_ham) then
-          !!energs_work = work_mpiaccumulate_null()
-          !!energs_work%ncount = 4
-          !!call allocate_work_mpiaccumulate(energs_work)
-
-          ! n3p = f_malloc(0.to.nproc-1,id='n3p')
-          ! do jproc=0,nproc-1
-          !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
-          ! end do
-          call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-               !n3p, 
-               denspot%rhov, &
-               tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
-               tmb%ham_descr%lzd)
-          ! call f_free(n3p)
-      end if
 
       ! Option to only calculate the energy without updating the kernel
       if (present(updatekernel)) then
@@ -139,13 +131,25 @@ module get_kernel
 
        if (iproc==0) call yaml_mapping_open('Kernel update')
 
+    if (present(cdft)) then
+     allocate(chess_weight_matrices(cdft%num_constraints))
+      do i=1,cdft%num_constraints
+         chess_weight_matrices(i)%data => cdft%constraints(i)%weight_matrix_
+         chess_weight_matrices(i)%metadata => tmb%linmat%smat(KERNEL_)
+      end do
+        chess_ham%data => tmb%linmat%ham_
+        chess_ham%metadata => tmb%linmat%smat(HAMILTONIAN_)
+        chess_kernel%data => tmb%linmat%kernel_
+        chess_kernel%metadata => tmb%linmat%smat(KERNEL_)
+        cdft_factors = f_malloc(cdft%num_constraints,id='cdft_factors')
+    end if
 
       ! Calculate the Hamiltonian matrix if it is not already present.
       if(calculate_ham) then
 
-          !!call local_potential_dimensions(iproc,tmb%ham_descr%lzd,tmb%orbs,denspot%xc,denspot%dpbox)
-          !!call start_onesided_communication(iproc, nproc, max(denspot%dpbox%ndimpot,1), denspot%rhov, &
-          !!     tmb%ham_descr%comgp%nrecvbuf, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, tmb%ham_descr%lzd)
+         nullify(pkernelSIC%kernel)
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, pkernelSIC, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
 
           if (iproc==0) then
               call yaml_map('Hamiltonian application required',.true.)
@@ -177,57 +181,29 @@ module get_kernel
               end if
           end if
 
-          if(calculate_pspandkin) then
-
-              if (tmb%ham_descr%npsidim_orbs > 0) call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
-
-              call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
-              ! only kinetic as waiting for communications
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-              if (auxiliary_arguments_present) then
-                  if (tmb%ham_descr%npsidim_orbs > 0) then
-                      call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                      eproj = energs%eproj
-                      ekin = energs%ekin
-                  end if
-              end if
-              if (iproc==0) then
-                  call yaml_map('PSP and kinetic Hamiltonian application','recalculated')
-              end if
-          else
-              call f_memcpy(src=hphi_pspandkin, dest=tmb%hpsi)
-              energs%eproj = eproj
-              energs%ekin = ekin
-              if (iproc==0) then
-                  call yaml_map('PSP and kinetic Hamiltonian application','from memory')
-              end if
+          if (.not. calculate_pspandkin .and. tmb%ham_descr%npsidim_orbs > 0) then
+             energs%eH_KS%eproj = eproj
+             energs%eH_KS%ekin = ekin
           end if
-          !!do i=1,tmb%ham_descr%comgp%nrecvbuf
-          !!    write(8000+iproc,'(a,i8,es16.6)') 'i, recvbuf(i)', i, tmb%ham_descr%comgp%recvbuf(i)
-          !!end do
-          !call wait_p2p_communication(iproc, nproc, tmb%ham_descr%comgp)
-          ! only potential
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
-          call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,confdatarrtmp,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-               & pkernel=denspot%pkernelseq,&
-               & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-          call timing(iproc,'glsynchham1','ON')
-          call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               & tmb%orbs,tmb%ham_descr%lzd,GPU,denspot%xc,tmb%hpsi,&
-               energs, energs_work)
-          call timing(iproc,'glsynchham1','OF')
+          call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
+               confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,energs%eH_KS,GPU, &
+               pspandkin = hphi_pspandkin, restore = .not. calculate_pspandkin)
+          if (calculate_pspandkin .and. auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
+             eproj = energs%eH_KS%eproj
+             ekin = energs%eH_KS%ekin
+          end if
+          if (iproc==0) then
+             if (calculate_pspandkin) then
+                call yaml_map('PSP and kinetic Hamiltonian application','recalculated')
+             else
+                call yaml_map('PSP and kinetic Hamiltonian application','from memory')
+             end if
+          end if
+          call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
           deallocate(confdatarrtmp)
 
 
-
+          !call energies_ensure(energs)
           !!if (iproc==0) write(*,'(a,5es20.12)') 'ekin, eh, epot, eproj, eex', &
           !!              energs%ekin, energs%eh, energs%epot, energs%eproj, energs%exc
 
@@ -237,10 +213,6 @@ module get_kernel
           !end if
           !END DEBUG
 
-          if (f_associated(pot_ref_count)) then
-             call f_free_ptr(denspot%pot_work)
-             call f_ref_free(pot_ref_count)
-          end if
           nullify(denspot%pot_work)
 
           ! Calculate the matrix elements <phi|H|phi>.
@@ -321,12 +293,11 @@ module get_kernel
 
       ! CDFT: add V*w_ab to Hamiltonian here - assuming ham and weight matrix have the same sparsity...
       if (present(cdft)) then
-         call timing(iproc,'constraineddft','ON')
-         do i=1,cdft%num_constraints
-            call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%constraints(i)%lag_mult,&
-                       cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmb%linmat%ham_%matrix_compr,1)
-         end do
-         call timing(iproc,'constraineddft','OF')
+       call timing(iproc,'constraineddft','ON')
+       call get_cdft_factors(bigdft_mpi,cdft%num_constraints,chess_kernel,chess_weight_matrices,&
+           cdft_factors)
+       call increment_hamiltonian_cdft(cdft, chess_weight_matrices, chess_ham, cdft_factors)
+        call timing(iproc,'constraineddft','OF')
       end if
 
       if (remove_coupling_terms) then
@@ -381,15 +352,19 @@ module get_kernel
       ! CDFT: subtract V*w_ab from Hamiltonian so that we are calculating the correct energy
       if (present(cdft)) then
          call timing(iproc,'constraineddft','ON')
-         tmparr = sparsematrix_malloc(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
-         call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
-              tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmparr)
-         do i=1,cdft%num_constraints
-            call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%constraints(i)%lag_mult,&
-                 cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmparr,1)
-         end do
-         call extract_taskgroup(tmb%linmat%smat(2), tmparr, tmb%linmat%ham_%matrix_compr)
-         call f_free(tmparr)
+         ! tmparr = sparsematrix_malloc_ptr(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
+         ! call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
+         !      tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmparr)
+         ! chess_ham%data%matrix_compr => tmparr
+          cdft_factors = -cdft_factors
+         call increment_hamiltonian_cdft(cdft, chess_weight_matrices, chess_ham, cdft_factors)
+         ! do i=1,cdft%num_constraints
+         !    call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%constraints(i)%lag_mult,&
+         !         cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmparr,1)
+         ! end do
+         ! chess_ham%data%matrix_compr => tmb%linmat%ham_%matrix_compr
+         ! call extract_taskgroup(tmb%linmat%smat(2), tmparr, tmb%linmat%ham_%matrix_compr)
+         ! call f_free_ptr(tmparr)
          call timing(iproc,'constraineddft','OF')
       end if
 
@@ -430,15 +405,20 @@ module get_kernel
                 call evaltoocc(iproc,nproc,.false.,tel,orbs,occopt)
              end if
              !print *,'XXXXX',tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%norbu, tmb%orbs%norb, tmb%orbs%occup
-             if (scf_mode/=LINEAR_DIRECT_MINIMIZATION) then
+
+             if (scf_mode/=LINEAR_DIRECT_MINIMIZATION .or. present(cdft)) then
+                update_kernel_actual=update_kernel
+                if (scf_mode==LINEAR_DIRECT_MINIMIZATION .and. present(cdft)) then
+                    update_kernel_actual=.false.
+                end if            
                 call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
                      tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                     tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel)
-            else if (present(cdft)) then
-              ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
-              call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
-                  tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
-                  tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
+                     tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel_actual)
+            ! else if (present(cdft)) then
+            !   ! for directmin we have the kernel already, but only the CDFT function not actual energy for CDFT
+            !   call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
+            !       tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
+            !       tmb%coeff,orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, .false.)
              end if
              !stop
           ! else
@@ -463,21 +443,25 @@ module get_kernel
           ! CDFT: add V*w_ab to Hamiltonian here - assuming ham and weight matrix have the same sparsity...
           if (present(cdft)) then
              call timing(iproc,'constraineddft','ON')
-             do i=1,cdft%num_constraints
-                call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%constraints(i)%lag_mult,&
-                     cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmb%linmat%ham_%matrix_compr,1)
-             end do
+             call get_cdft_factors(bigdft_mpi,cdft%num_constraints,chess_kernel,chess_weight_matrices,&
+               cdft_factors)
+
+             call increment_hamiltonian_cdft(cdft,chess_weight_matrices,chess_ham, cdft_factors)
+             ! do i=1,cdft%num_constraints
+             !    call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%constraints(i)%lag_mult,&
+             !         cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmb%linmat%ham_%matrix_compr,1)
+             ! end do
              call timing(iproc,'constraineddft','OF')
           end if
 
           if (calculate_gap) then
               tmb%linmat%ham_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(2), &
                   iaction=DENSE_FULL, id='tmb%linmat%ham_%matrix')
-              !!tmparr = sparsematrix_malloc(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
+              !!tmparr = sparsematrix_malloc_ptr(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
               !!call gather_matrix_from_taskgroups(iproc, nproc, tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmparr)
               call uncompress_matrix2(iproc, nproc, bigdft_mpi%mpi_comm, &
                    tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmb%linmat%ham_%matrix)
-              !!call f_free(tmparr)
+              !!call f_free_ptr(tmparr)
               tmb%linmat%ovrlp_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(1), &
                   iaction=DENSE_FULL, id='tmb%linmat%ovrlp_%matrix')
               call uncompress_matrix2(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -523,12 +507,13 @@ module get_kernel
               end if
           else if (scf_mode == LINEAR_NTPOLY) then
               if (iproc==0) call yaml_map('method','NTPoly')
-              call ntpoly_solve(tmb%linmat%smat(2), tmb%linmat%ham_, &
+              call ntpoly_solve(iproc, nproc, bigdft_mpi%mpi_comm, &
+                                tmb%linmat%smat(2), tmb%linmat%ham_, &
                                 tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
                                 tmb%linmat%smat(3), tmb%linmat%kernel_, &
                                 tmb%linmat%ovrlppowers_(2), &
                                 int(sum(orbs%occup)), energs%ebs, &
-                                invert_overlap_matrix, bigdft_mpi%mpi_comm)
+                                invert_overlap_matrix)
           end if
 
           ! Eigenvalues not available, therefore take -.5d0
@@ -538,15 +523,19 @@ module get_kernel
           ! CDFT: subtract V*w_ab from Hamiltonian so that we are calculating the correct energy
           if (present(cdft)) then
              call timing(iproc,'constraineddft','ON')
-             tmparr = sparsematrix_malloc(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
-             call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
-                  tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmparr)
-             do i=1,cdft%num_constraints
-                call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%constraints(i)%lag_mult,&
-                     cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmparr,1)
-             end do
-             call extract_taskgroup(tmb%linmat%smat(2), tmparr, tmb%linmat%ham_%matrix_compr)
-             call f_free(tmparr)
+             ! tmparr = sparsematrix_malloc_ptr(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
+             ! call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
+             !      tmb%linmat%smat(2), tmb%linmat%ham_%matrix_compr, tmparr)
+             ! chess_ham%data%matrix_compr => tmparr
+             cdft_factors = -cdft_factors
+             call increment_hamiltonian_cdft(cdft,chess_weight_matrices,chess_ham, cdft_factors)
+             ! do i=1,cdft%num_constraints
+             !    call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,-cdft%constraints(i)%lag_mult,&
+             !         cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmparr,1)
+             ! end do
+             ! call extract_taskgroup(tmb%linmat%smat(2), tmparr, tmb%linmat%ham_%matrix_compr)
+             ! chess_ham%data%matrix_compr => tmb%linmat%ham_%matrix_compr
+             ! call f_free_ptr(tmparr)
              call timing(iproc,'constraineddft','OF')
 
              ! we have ebs and the kernel already, but only the CDFT function not actual energy for CDFT
@@ -557,6 +546,15 @@ module get_kernel
 
           end if
 
+      end if
+
+      if (present(cdft)) then
+         deallocate(chess_weight_matrices)
+         nullify(chess_ham%data)
+         nullify(chess_ham%metadata)
+         nullify(chess_kernel%data)
+         nullify(chess_kernel%metadata)         
+         call f_free(cdft_factors)
       end if
 
       call max_asymmetry_of_matrix(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -586,21 +584,21 @@ module get_kernel
       end if
 
       if (calculate_ham) then
-          if (nproc>1) then
-              ! Wait for the communication of energs_work on root
-             !call mpi_fenceandfree(energs_work%window)
-             call fmpi_win_shut(energs_work%window)
-          end if
+        call energies_ensure(energs%eH_KS)
+          ! if (nproc>1) then
+          !     ! Wait for the communication of energs_work on root
+          !    !call mpi_fenceandfree(energs_work%window)
+          !    call fmpi_win_shut(energs_work%window)
+          ! end if
 
-          ! Copy the value, only necessary on root
-          if (iproc==0) then
-              energs%ekin = energs_work%receivebuf(1)
-              energs%epot = energs_work%receivebuf(2)
-              energs%eproj = energs_work%receivebuf(3)
-              energs%evsic = energs_work%receivebuf(4)
-          end if
+          ! ! Copy the value, only necessary on root
+          ! if (iproc==0) then
+          !     energs%ekin = energs_work%receivebuf(1)
+          !     energs%epot = energs_work%receivebuf(2)
+          !     energs%eproj = energs_work%receivebuf(3)
+          !     energs%evsic = energs_work%receivebuf(4)
+          ! end if
 
-          !!call deallocate_work_mpiaccumulate(energs_work)
       end if
 
       if (iproc==0) call yaml_mapping_close() !close kernel update
@@ -705,6 +703,7 @@ module get_kernel
       use matrix_operations, only: overlapPowerGeneral, overlap_minus_one_half_serial, deviation_from_unity_parallel
       use orthonormalization, only: gramschmidt_coeff_trans
       use module_bigdft_arrays
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       ! Calling arguments
@@ -1755,6 +1754,7 @@ module get_kernel
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_profiling
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       ! Calling arguments
@@ -2448,6 +2448,7 @@ module get_kernel
       use module_bigdft_mpi
       use module_bigdft_output
       use module_bigdft_arrays
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       ! Calling arguments
@@ -2762,6 +2763,7 @@ module get_kernel
       use module_types
       use module_bigdft_profiling
       use module_bigdft_mpi
+      use mpif_module, only: mpi_double_precision
       use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
@@ -2855,6 +2857,7 @@ module get_kernel
       use module_bigdft_profiling
       use module_bigdft_mpi
       use module_bigdft_arrays
+      use mpif_module, only: mpi_double_precision
       implicit none
 
       integer, intent(in) :: iproc, nproc
@@ -3549,5 +3552,52 @@ module get_kernel
 
     end subroutine allocate_DIIS_coeff
 
+    subroutine get_cdft_factors(mpi_env,nWs,K,Ws,cdft_factors)
+      use sparsematrix_types
+      use sparsematrix, only: sparsematrix_traceAB
+      use wrapper_MPI, only: mpi_environment
+      implicit none
+      integer, intent(in) :: nWs
+      type(mpi_environment), intent(in) :: mpi_env
+      type(chess_matrix), intent(in) :: K
+      type(chess_matrix), dimension(nWs), intent(in) :: Ws
+      real(mp), dimension(nWs), intent(out) :: cdft_factors
+      !local variables
+      integer :: i
 
+      if (nWs > 0) cdft_factors(1) = 1.0_mp
+      do i=2,nWs
+        cdft_factors(i)=2.0_mp*sparsematrix_traceAB(mpi_env%iproc,mpi_env%nproc,mpi_env%mpi_comm,K,Ws(i))
+      end do
+    end subroutine get_cdft_factors
+
+    subroutine increment_hamiltonian_cdft(cdft, chess_weight_matrices, chess_ham, factors)
+     use sparsematrix_types
+     use constrained_dft
+     use sparsematrix, only: sparsematrix_axpy
+     implicit none
+     type(cdft_data), intent(in) :: cdft
+     real(mp), dimension(cdft%num_constraints), intent(in) :: factors
+     type(chess_matrix), dimension(cdft%num_constraints), intent(in) :: chess_weight_matrices
+     type(chess_matrix), intent(inout) :: chess_ham
+     !local variables
+     integer :: i
+     real(mp) :: a_wc
+
+         
+         do i=1,cdft%num_constraints
+           !the successive constraint are interpreted as penalty functions
+           !if (i > 1) then
+              a_wc = factors(i)*cdft%constraints(i)%lag_mult
+           !else
+           !   a_wc = sign*cdft%constraints(i)%lag_mult
+           !end if
+            call sparsematrix_axpy(a_wc, chess_weight_matrices(i), chess_ham)
+
+            ! call daxpy(tmb%linmat%smat(2)%nvctr*tmb%linmat%smat(2)%nspin,cdft%constraints(i)%lag_mult,&
+            !            cdft%constraints(i)%weight_matrix_%matrix_compr,1,tmb%linmat%ham_%matrix_compr,1)
+
+         end do
+
+   end subroutine increment_hamiltonian_cdft
 end module get_kernel

@@ -94,6 +94,8 @@ libmodules_a_SOURCES = ab7_mixing.f90 \
 	get_basis.f90 \
 	asd_fake.f90 \
 	get_kernel.f90 \
+	tools.f90 \
+	hamiltonian.f90 \
 	module_utilities.f90 \
 	$(sirius_sources)
 
@@ -155,6 +157,8 @@ modules = MODULE_TYPES.@MODULE_EXT@ \
 	SWPOTENTIAL.@MODULE_EXT@ \
 	GET_BASIS.@MODULE_EXT@ \
 	GET_KERNEL.@MODULE_EXT@ \
+	TOOLS.@MODULE_EXT@ \
+	MODULE_BIGDFT_SCF_CYCLE.@MODULE_EXT@ \
 	MODULE_UTILITIES.@MODULE_EXT@ \
 	SIRIUS_MODE.@MODULE_EXT@
 else
@@ -215,6 +219,8 @@ modules = module_types.@MODULE_EXT@ \
 	swpotential.@MODULE_EXT@ \
 	get_basis.@MODULE_EXT@ \
 	get_kernel.@MODULE_EXT@ \
+	tools.@MODULE_EXT@ \
+	module_bigdft_scf_cycle.@MODULE_EXT@ \
 	module_utilities.@MODULE_EXT@ \
 	sirius_mode.@MODULE_EXT@
 endif
@@ -260,6 +266,7 @@ input_keys.o: multipole_base.o atoms_data.o input.o fragment_base.o vdwcorrectio
 types.o: psp_projectors_base.o atoms_data.o input_keys.o diis_module.o \
 	ab7_mixing.o multipole_base.o dpbox.o constrained_magnetic_field.o module_asd.o
 interfaces.o: types.o fragments.o diis_module.o constrained_dft.o input_keys.o
+tools.o: types.o atoms_data.o internal_coordinates.o io.o fragments.o interfaces.o communications_init.o psp_projectors_base.o dpbox.o input_keys.o orbital_basis.o bigdft_run.o
 
 BigDFT_API.o: types.o interfaces.o atoms_data.o input_dicts.o psp_projectors.o communications_init.o bigdft_run.o
 vdwcorrection.o: atoms_data.o
@@ -295,20 +302,20 @@ module_bornmayerhugginstosifumi.o: atoms_data.o
 transposed_operations.o: types.o bigdft_matrices.o
 module_forces.o: types.o
 unitary_tests.o: types.o interfaces.o communications_init.o communications.o transposed_operations.o rhopotential.o
-io.o: types.o input_keys.o fragments.o
+io.o: types.o input_keys.o fragments.o interfaces.o
 postprocessing_linear.o: types.o interfaces.o communications.o transposed_operations.o rhopotential.o sort.o communications_init.o locregs_init.o multipole_base.o multipole.o io.o get_kernel.o
 rhopotential.o: types.o interfaces.o communications.o bigdft_matrices.o constrained_magnetic_field.o atoms_data.o
 multipole.o: multipole_base.o interfaces.o orthonormalization.o io.o orbital_basis.o
-orbital_basis.o:  types.o interfaces.o communications.o
+orbital_basis.o:  types.o interfaces.o communications.o rhopotential.o
 orthonormalization.o: types.o communications.o transposed_operations.o atoms_data.o
 locregs_init.o: types.o communications.o sort.o interfaces.o
 forces_linear.o: types.o psp_projectors.o transposed_operations.o orbital_basis.o
 sw_potential.o: atoms_data.o
 bigdft_matrices.o: types.o sparsematrix_wrappers.o
-get_basis.o: types.o interfaces.o communications.o rhopotential.o constrained_dft.o fragment_base.o fragments.o transposed_operations.o locregs_init.o get_kernel.o io.o
-get_kernel.o: types.o interfaces.o diis_module.o communications.o constrained_dft.o rhopotential.o transposed_operations.o locregs_init.o orthonormalization.o
+get_basis.o: types.o interfaces.o communications.o rhopotential.o constrained_dft.o fragment_base.o fragments.o transposed_operations.o locregs_init.o get_kernel.o hamiltonian.o
+get_kernel.o: types.o interfaces.o diis_module.o communications.o constrained_dft.o rhopotential.o transposed_operations.o locregs_init.o orthonormalization.o hamiltonian.o
 module_utilities.o: multipole.o
-
+hamiltonian.o: types.o interfaces.o rhopotential.o orbital_basis.o psp_projectors.o
 
 # Copy modules in a common include directory.
 all: all-am insmod

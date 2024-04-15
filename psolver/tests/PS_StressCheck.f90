@@ -510,8 +510,9 @@ program PS_StressCheck
 
      !extract the max
      if (nproc > 1) then
-        call MPI_ALLREDUCE(max_diff,diff_par,1,MPI_double_precision,  &
-             MPI_MAX,MPI_COMM_WORLD,ierr)
+        call fmpi_allreduce(max_diff,count=1,recvbuf=diff_par,op=FMPI_MAX)
+        ! call MPI_ALLREDUCE(max_diff,diff_par,1,MPI_double_precision,  &
+        !      MPI_MAX,MPI_COMM_WORLD,ierr)
      else
         diff_par=max_diff
      end if
@@ -580,8 +581,9 @@ program PS_StressCheck
 
         if (nproc > 1) then
            !extract the max
-           call MPI_ALLREDUCE(max_diff,diff_parser,1,MPI_double_precision,  &
-                MPI_MAX,MPI_COMM_WORLD,ierr)
+           call fmpi_allreduce(max_diff,count=1,recvbuf=diff_parser,op=FMPI_MAX)
+           ! call MPI_ALLREDUCE(max_diff,diff_parser,1,MPI_double_precision,  &
+           !      MPI_MAX,MPI_COMM_WORLD,ierr)
         else
            diff_parser=max_diff
         end if

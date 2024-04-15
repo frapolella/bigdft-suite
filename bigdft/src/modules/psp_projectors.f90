@@ -97,6 +97,8 @@ contains
     type(cell) :: fmesh
     !character(len = 1) :: geocode
     type(domain) :: dom
+    integer, dimension(1) :: onearr
+    real(gp), dimension(3) :: hgridsh
 
     call nullify_locreg_descriptors(plr)
     call atomic_projector_iter_new(iter, atproj)
@@ -124,15 +126,17 @@ contains
           nboxf = box_nbox_from_cutoff(fmesh, atproj%rxyz, atproj%fine_radius + &
                & maxval(gmesh%hgrids) * eps_mach)
        end if
-       call init_lr(plr, dom, 0.5_gp * gmesh%hgrids, nbox, nboxf, .false., gmesh%dom, full)
+       hgridsh=0.5_gp * gmesh%hgrids
+       onearr = [1]
+       call init_lr(plr, dom, hgridsh, nbox, nboxf, .false., gmesh%dom, full)
 
        ! coarse grid quantities
        call fill_logrid(gmesh, pnbox(1,1), pnbox(2,1), pnbox(1,2), pnbox(2,2), pnbox(1,3), pnbox(2,3), &
-            & 0, 1, 1, (/1/), atproj%rxyz, atproj%radius, real(1, gp), logridc)
+            & 0, 1, 1, onearr, atproj%rxyz, atproj%radius, real(1, gp), logridc)
 
        ! fine grid quantities
        call fill_logrid(gmesh, pnboxf(1,1), pnboxf(2,1), pnboxf(1,2), pnboxf(2,2), pnboxf(1,3), pnboxf(2,3), &
-            & 0, 1, 1, (/1/), atproj%rxyz, atproj%fine_radius, real(1, gp), logridf)
+            & 0, 1, 1, onearr, atproj%rxyz, atproj%fine_radius, real(1, gp), logridf)
 
        call init_llr_from_subgrids(plr, gmesh%ndims, &
             logridc, pnbox, logridf, pnboxf, full, nbox)
@@ -141,7 +145,8 @@ contains
        !! coarse grid quantities ( when used preconditioners are applied to all atoms
        !! even H if present )
        dom=change_domain_BC(gmesh%dom,geocode='F')
-       call init_lr(plr, dom, 0.5_gp * gmesh%hgrids, pnbox, pnboxf, .false.)
+       hgridsh=0.5_gp * gmesh%hgrids
+       call init_lr(plr, dom, hgridsh, pnbox, pnboxf, .false.)
     end if
   end function locreg_for_atomic_projector
 

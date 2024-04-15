@@ -12,6 +12,7 @@ module f_onesided
   use dictionaries
   use f_precisions
   use f_enums
+  use f_utils, only: f_size
   implicit none
 
   private

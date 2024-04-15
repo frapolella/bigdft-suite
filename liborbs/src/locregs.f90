@@ -82,6 +82,7 @@ module locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds, lr_broadcast_wfd
   public :: array_dim, grid_dim
+  public :: lr_merge_to_dict, lr_set_from_dict
   public :: print_lr_compression
   public :: wnrm
   public :: read_lr_txt, read_lr_bin
@@ -125,8 +126,18 @@ module locregs
   public :: lr_loc_weights, lr_n_c_points, lr_n_f_points
   
   ! Used only in liborbs:
-  public :: store_lr, lr_box
+  public :: store_lr
   public :: lr_is_stored, lr_is_stolen
+
+  character(len = *), parameter :: KEY_HGRIDS = "hgrids"
+  character(len = *), parameter :: KEY_NDIMS = "ndims"
+  character(len = *), parameter :: KEY_OFFSET = "offset"
+  character(len = *), parameter :: KEY_NDIMS_FINE = "ndims (fine)"
+  character(len = *), parameter :: KEY_NS_FINE = "offset (fine)"
+  character(len = *), parameter :: KEY_RADIUS = "radius"
+  character(len = *), parameter :: KEY_CENTER = "center"
+  character(len = *), parameter :: KEY_KEYS = "keys"
+  character(len = *), parameter :: KEY_BINKEYS = "keys (binary)"
 
 contains
 
@@ -539,7 +550,7 @@ contains
     integer, dimension(:), pointer :: buffer
     integer,dimension(:),allocatable :: cover_id, ncount_par, iscount_par
     integer,dimension(:,:),allocatable :: blocklengths
-    integer(kind=mpi_address_kind),dimension(:,:),allocatable :: displacements
+    integer(kind=fmpi_address),dimension(:,:),allocatable :: displacements
     logical,dimension(:),allocatable :: covered
     logical,dimension(:,:),allocatable :: mask
     type(fmpi_win) :: window
@@ -642,7 +653,7 @@ contains
     !!     info, bigdft_mpi%mpi_comm, window, ierr)
     !!call mpi_info_free(info, ierr)
     !!call mpi_win_fence(mpi_mode_noprecede, window, ierr)
-    call mpi_type_size(mpi_integer, size_of_int, ierr)
+    call mpi_type_size(mpitype(worksend), size_of_int, ierr)
     !window =  mpiwindow(maxsenddim, worksend(1),  bigdft_mpi%mpi_comm)
     call fmpi_win_create(window,worksend(1),maxsenddim,comm)
     call fmpi_win_fence(window,FMPI_WIN_OPEN)
@@ -695,7 +706,7 @@ contains
              ist_source=ist_source+6*(llr(jlr)%wfd%nseg_c+llr(jlr)%wfd%nseg_f)
           end do
           blocklengths(ncomm(root),root) = ncount
-          displacements(ncomm(root),root) = int(ist_source*size_of_int,kind=mpi_address_kind)
+          displacements(ncomm(root),root) = int(ist_source*size_of_int,kind=fmpi_address)
           nrecvcounts(root) = nrecvcounts(root) + ncount
        end if
     end do
@@ -726,7 +737,7 @@ contains
 
     derived_types = f_malloc(0.to.nproc-1,id='derived_types')
     types = f_malloc(maxval(ncomm),id='types')
-    types(:) = mpi_integer
+    types(:) = mpitype(workrecv)
     ist_dest=1
     do jproc=0,nproc-1
        !write(*,'(a,11i8)') 'iproc, jproc, ist_dest, blocklengths(1:ncomm(jproc)), displacements(1:ncomm(jproc))', iproc, jproc, ist_dest, blocklengths(1:ncomm(jproc),jproc), displacements(1:ncomm(jproc),jproc)
@@ -743,8 +754,8 @@ contains
        end if
        if (nrecvcounts(jproc)>0) then
           !@todo this will have to be wrapped
-          call mpi_get(workrecv(ist_dest), nrecvcounts(jproc), mpi_integer, jproc, &
-               int(0,kind=mpi_address_kind), 1, derived_types(jproc), window%handle, ierr)
+          call mpi_get(workrecv(ist_dest), nrecvcounts(jproc), mpitype(workrecv), jproc, &
+               int(0,kind=fmpi_address), 1, derived_types(jproc), window%handle, ierr)
        end if
        ist_dest = ist_dest + nrecvcounts(jproc)
     end do
@@ -1277,6 +1288,9 @@ contains
       lr%nboxf(2,1)=min(nbox(2,1),nboxf(2,1))-nbox(1,1)
       lr%nboxf(2,2)=min(nbox(2,2),nboxf(2,2))-nbox(1,2)
       lr%nboxf(2,3)=min(nbox(2,3),nboxf(2,3))-nbox(1,3)
+      if (lr%nboxf(2,1) < lr%nboxf(1,1)) lr%nboxf(:,1) = ndims(1) / 2
+      if (lr%nboxf(2,2) < lr%nboxf(1,2)) lr%nboxf(:,2) = ndims(2) / 2
+      if (lr%nboxf(2,3) < lr%nboxf(1,3)) lr%nboxf(:,3) = ndims(3) / 2
 
       lr%nboxi(1,1)=0
       lr%nboxi(1,2)=0
@@ -1413,7 +1427,7 @@ contains
       lr%wfd%nvctr_f = nvctr_f
     end subroutine init_sized
 
-    subroutine init_llr_from_spheres(iproc, nproc, glr, hx, hy, hz, nlr, llr, &
+    subroutine init_llr_from_spheres(iproc, nproc, glr, nlr, llr, &
          llr_on_all_mpi, calculateBounds, nlr_max, lr_par, lr_ovr, comm)
       use at_domain, only: domain_geocode,domain_periodic_dims
       use liborbs_precisions
@@ -1422,7 +1436,6 @@ contains
       use at_domain
       implicit none
       type(locreg_descriptors), intent(in) :: Glr
-      real(gp), intent(in) :: hx,hy,hz
       integer, intent(in) :: nlr, iproc, nproc, nlr_max
       type(locreg_descriptors), dimension(nlr), intent(inout) :: Llr
       integer, intent(in) :: llr_on_all_mpi
@@ -1430,13 +1443,13 @@ contains
       integer, dimension(nlr_max, nproc), intent(in) :: lr_par
       integer, dimension(:), intent(in) :: lr_ovr
       integer, intent(in) :: comm
-
+      !local variables
+      integer, parameter :: X_=1,Y_=2,Z_=3
       logical, dimension(3) :: peri
-      logical :: Gperx,Gpery,Gperz
+      !logical :: Gperx,Gpery,Gperz
       logical :: warningx,warningy,warningz
       integer :: ilr
       integer, dimension(2,3) :: nbox 
-      real(gp), dimension(3) :: hgrids
       integer, dimension(:), allocatable :: rootarr
 
       !determine the limits of the different localisation regions
@@ -1448,9 +1461,9 @@ contains
 !!$      Gpery=(Glr%geocode == 'P')
 !!$      Gperz=(Glr%geocode /= 'F')
       peri=domain_periodic_dims(Glr%mesh%dom)
-      Gperx=peri(1) 
-      Gpery=peri(2)
-      Gperz=peri(3)
+      ! Gperx=peri(1) 
+      ! Gpery=peri(2)
+      ! Gperz=peri(3)
 
       call f_timing(WFD_CREATION_CAT(),'ON')  
       do ilr=1,nlr
@@ -1467,24 +1480,25 @@ contains
             ! This makes sure that each locreg is only handled once by one specific processor.
 
             ! Determine the extrema of this localization regions (using only the coarse part, since this is always larger or equal than the fine part).
-            call determine_boxbounds_sphere(gperx, gpery, gperz, glr%nboxc, &
-                 hx, hy, hz, llr(ilr)%locrad, llr(ilr)%locregCenter, &
+            call determine_boxbounds_sphere(peri(X_), peri(Y_), peri(Z_), glr%nboxc, &
+                 glr%mesh_coarse%hgrids(1), glr%mesh_coarse%hgrids(2), glr%mesh_coarse%hgrids(3), &
+                 llr(ilr)%locrad, llr(ilr)%locregCenter, &
                  glr%wfd%nseg_c, glr%wfd%keygloc, &
                  nbox(1,1),nbox(1,2),nbox(1,3),nbox(2,1),nbox(2,2),nbox(2,3))
 !!!>isx, isy, isz, iex, iey, iez)
             !write(*,'(a,3i7)') 'ilr, isx, iex', ilr, isx, iex
-            hgrids = [hx,hy,hz]
-            call lr_box(llr(ilr),Glr,hgrids,nbox,.false.)
+            !hgrids = [hx,hy,hz]
+            call lr_box(llr(ilr),Glr,nbox,.false.)
             ! construct the wavefunction descriptors (wfd)
             if (calculateBounds(ilr)) rootarr(ilr)=iproc
-            call determine_wfdSphere(Glr,hx,hy,hz,Llr(ilr))
+            call determine_wfdSphere(Glr,Llr(ilr))
          end if
       end do !on ilr
       call f_timing(WFD_CREATION_CAT(),'OF')
 
       if (nproc > 1) then
          call f_timing(WFD_COMM_CAT(), 'ON')
-         call fmpi_allreduce(rootarr(1), nlr, FMPI_MIN, comm=comm)
+         call fmpi_allreduce(rootarr, op=FMPI_MIN, comm=comm)
          ! Communicate those parts of the locregs that all processes need.
          call communicate_locreg_descriptors_basics(iproc, nproc, nlr, rootarr, calculateBounds, llr, comm)
          call communicate_locreg_descriptors_keys(iproc, nproc, nlr, glr, llr, &
@@ -1506,13 +1520,12 @@ contains
     
     !> Determine a set of localisation regions from the centers and the radii.
     !! cut in cubes the global reference system
-    subroutine init_llr_from_centers(nlr,cxyz,locrad,hx,hy,hz,Glr,Llr,calculateLlr)
+    subroutine init_llr_from_centers(nlr,cxyz,locrad,Glr,Llr,calculateLlr)
       use liborbs_precisions
       use box
       use at_domain, only: domain_geocode
       implicit none
       integer, intent(in) :: nlr
-      real(gp), intent(in) :: hx,hy,hz
       type(locreg_descriptors), intent(in) :: Glr
       real(gp), dimension(nlr), intent(in) :: locrad
       real(gp), dimension(3,nlr), intent(in) :: cxyz
@@ -1558,7 +1571,7 @@ contains
 !!$         nbox(2,2)=ceiling((ry+cutoff)/hy)
 !!$         nbox(2,3)=ceiling((rz+cutoff)/hz)
 
-         call lr_box(Llr(ilr),Glr,[hx,hy,hz],nbox,.true.)
+         call lr_box(Llr(ilr),Glr,nbox,.true.)
 
          ! construct the wavefunction descriptors (wfd)
          call determine_wfd_periodicity(Glr,Llr(ilr))
@@ -1620,7 +1633,7 @@ contains
       !character(len=1), intent(out) :: geocode
       type(domain), intent(out) :: dom
       integer, dimension(2,3), intent(out) :: nbox_lr
-      integer, dimension(2,3), intent(in), optional :: nbox
+      integer, dimension(2,3), intent(in) :: nbox
       !local variables
       logical :: xperiodic,yperiodic,zperiodic
       integer :: isx,iex,isy,iey,isz,iez
@@ -1631,22 +1644,14 @@ contains
       !initialize out of zone
       lr%outofzone (:) = 0
 
-      if (present(nbox)) then
-         ! Localization regions should have free boundary conditions by default
-         isx=nbox(1,1)
-         iex=nbox(2,1)
-         isy=nbox(1,2)
-         iey=nbox(2,2)
-         isz=nbox(1,3)
-         iez=nbox(2,3)
-      else !otherwise get box from previously initialized locreg
-         isx=lr%nboxc(1,1)
-         iex=lr%nboxc(2,1)
-         isy=lr%nboxc(1,2)
-         iey=lr%nboxc(2,2)
-         isz=lr%nboxc(1,3)
-         iez=lr%nboxc(2,3)
-      end if
+      ! Localization regions should have free boundary conditions by default
+      isx=nbox(1,1)
+      iex=nbox(2,1)
+      isy=nbox(1,2)
+      iey=nbox(2,2)
+      isz=nbox(1,3)
+      iez=nbox(2,3)
+
       ln1 = iex-isx
       ln2 = iey-isy
       ln3 = iez-isz
@@ -1813,35 +1818,29 @@ contains
     end subroutine correct_lr_extremes
 
     !> initalize the box-related components of the localization regions
-    subroutine lr_box(lr,Glr,hgrids,nbox,correction)
+    subroutine lr_box(lr,Glr,nbox,correction)
       use liborbs_errors
       use at_domain
       implicit none
       !> Sub-box to iterate over the points (ex. around atoms)
       !! start and end points for each direction
-      real(gp), dimension(3), intent(in) :: hgrids
       type(locreg_descriptors), intent(in) :: Glr
       type(locreg_descriptors), intent(inout) :: lr
-      integer, dimension(2,3), intent(in), optional :: nbox
-      logical, intent(in), optional :: correction
+      integer, dimension(2,3), intent(in) :: nbox
+      logical, intent(in) :: correction
       !local variables
       !character(len=1) :: geocode
-      logical :: correct
       integer, dimension(2,3) :: nbox_lr
-      real(gp), dimension(3) :: hgridsh
       type(domain) :: dom
 
       call f_routine(id='lr_box')
 
-      correct=.false.
-      if (present(correction)) correct=correction
-
       !call correct_lr_extremes(lr,Glr,geocode,dom,correct,nbox_lr,nbox)
-      call correct_lr_extremes(lr,Glr,dom,correct,nbox_lr,nbox)
+      call correct_lr_extremes(lr,Glr,dom,correction,nbox_lr,nbox)
 
-      hgridsh=0.5_gp*hgrids
+      !hgridsh=0.5_gp*hgrids
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-      call init_lr(lr,dom,hgridsh,nbox_lr,Glr%nboxf,.false.,Glr%mesh%dom)
+      call init_lr(lr,dom,Glr%mesh%hgrids,nbox_lr,Glr%nboxf,.false.,Glr%mesh%dom)
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.
@@ -2584,7 +2583,7 @@ contains
       integer, intent(inout), optional :: isize_c, isize_f
 
       integer :: n1p1, np
-      integer :: iseg, j0, j1, i0, i1, i2, i3, jj3, i
+      integer :: iseg, i0, i1, i2, i3, jj3, i
 
       if (present(isize_c)) isize_c = isize_c + lr%wfd%nvctr_c
       if (present(isize_f)) isize_f = isize_f + lr%wfd%nvctr_f
@@ -2593,7 +2592,7 @@ contains
 
       !$omp parallel do default(none) &
       !$omp shared(lr, glr, j3start, j3end, np, n1p1, i3start, weightloc_c, weightloc_f) &
-      !$omp private(iseg, j0, j1, i3, jj3, i2, i0, i1, i)
+      !$omp private(iseg, i3, jj3, i2, i0, i1, i)
       do iseg=1,lr%wfd%nseg_c + lr%wfd%nseg_f
          call segment_to_grid(lr%wfd, iseg, n1p1, np, i0, i1, i2, i3)
 
@@ -2853,45 +2852,27 @@ contains
       call wfd_read_array_txt(lr%wfd, unit, arr)
     end subroutine read_array_compress_txt
 
-    subroutine dump_array_bin(lr, unit, arr, withKeys)
+    subroutine dump_array_bin(lr, unit, arr)
       use liborbs_precisions
       implicit none
       type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: unit
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
-      logical, intent(in), optional :: withKeys
 
-      logical :: full
-
-      full = .false.
-      if (present(withKeys)) full = withKeys
-      if (full) then
-         call dump_wfd_bin(lr%wfd, unit)
-      else
-         write(unit) lr%wfd%nvctr_c, lr%wfd%nvctr_f
-      end if
+      call dump_wfd_bin(lr%wfd, unit)
       call wfd_dump_array_bin(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
            arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
            lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))
     end subroutine dump_array_bin
 
-    subroutine dump_array_txt(lr, unit, arr, withKeys)
+    subroutine dump_array_txt(lr, unit, arr)
       use liborbs_precisions
       implicit none
       type(locreg_descriptors), intent(in) :: lr
       integer, intent(in) :: unit
       real(wp), dimension(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f), intent(in) :: arr
-      logical, intent(in), optional :: withKeys
 
-      logical :: full
-
-      full = .false.
-      if (present(withKeys)) full = withKeys
-      if (full) then
-         call dump_wfd_txt(lr%wfd, unit)
-      else
-         write(unit,*) lr%wfd%nvctr_c, lr%wfd%nvctr_f
-      end if
+      call dump_wfd_txt(lr%wfd, unit)
       call wfd_dump_array_txt(lr%wfd, unit, arr(:lr%wfd%nvctr_c), &
            arr(lr%wfd%nvctr_c+min(1, lr%wfd%nvctr_f):), &
            lr%mesh_coarse%ndims(1), lr%mesh_coarse%ndims(1)*lr%mesh_coarse%ndims(2))
@@ -2911,7 +2892,7 @@ contains
       d = 0._gp
       if (present(displ)) d = displ
       !reformatting criterion
-      lr_do_reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) &
+      lr_do_reformat = any(abs(lr%mesh_coarse%hgrids - lr_old%mesh_coarse%hgrids) > 1.d-7) &
            .or. lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c &
            .or. lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f &
            .or. any(lr_old%mesh_coarse%ndims /= lr%mesh_coarse%ndims) &
@@ -2922,7 +2903,7 @@ contains
          else if (log .and. lr_do_reformat) then
             call yaml_map('Reformating wavefunctions',.true.)
             call yaml_mapping_open('Reformatting for')
-            if (any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids)) then
+            if (any(abs(lr%mesh_coarse%hgrids - lr_old%mesh_coarse%hgrids) > 1.d-7)) then
                call yaml_mapping_open('hgrid modified',flow=.true.)
                call yaml_map('hgrid_old', lr_old%mesh_coarse%hgrids,fmt='(1pe20.12)')
                call yaml_map('hgrid', lr%mesh_coarse%hgrids, fmt='(1pe20.12)')
@@ -3135,7 +3116,7 @@ contains
          call lr_reformat_scf(lr, lr_old, w_psifscf, psifscfold, shift)
          call f_free(psifscfold)
       else
-         psifscf = f_malloc(lr%mesh_fine%ndims,id='psifscf')
+         psifscf = f_malloc(lr%mesh_fine%ndim,id='psifscf')
          call lr_reformat_scf(lr, lr_old, psifscf, psifscfold, shift)
          call f_free(psifscfold)
       end if
@@ -3241,11 +3222,7 @@ contains
 
       reformat = .false.
       if (present(force)) reformat = force
-      reformat = any(lr%mesh_coarse%hgrids /= lr_old%mesh_coarse%hgrids) .or. &
-           any(lr%mesh_coarse%ndims /= lr_old%mesh_coarse%ndims) .or. &
-           lr_old%wfd%nvctr_c /= lr%wfd%nvctr_c .or. &
-           lr_old%wfd%nvctr_f /= lr%wfd%nvctr_f .or. &
-           reformat
+      if (.not. reformat) reformat = lr_do_reformat(lr_old, lr)
 
       if (.not. reformat) then
          call f_memcpy(src=psiold, dest=psi)
@@ -3556,4 +3533,108 @@ contains
          end if
       end do
     end subroutine lr_reduce_bucketing
+
+    subroutine lr_merge_to_dict(dict, lr, export, lbin)
+      use dictionaries
+      use f_utils
+      implicit none
+      type(dictionary), pointer :: dict
+      type(locreg_descriptors), intent(in) :: lr
+      character(len = *), intent(in), optional :: export
+      logical, intent(in), optional :: lbin
+      
+      integer :: iunit, islash
+      logical :: lbin_
+
+      call set(dict // KEY_HGRIDS, lr%mesh_coarse%hgrids)
+      call set(dict // KEY_NDIMS, lr%mesh_coarse%ndims)
+      if (any(lr%nboxc(1, :) /= 0)) &
+           call set(dict // KEY_OFFSET, lr%nboxc(1, :))
+      call set(dict // KEY_NDIMS_FINE, lr%nboxf(2, :) - lr%nboxf(1, :) + 1)
+      call set(dict // KEY_NS_FINE, lr%nboxf(1, :))
+      if (any(lr%locregCenter /= 0._gp)) &
+           call set(dict // KEY_CENTER, lr%locregCenter)
+      if (lr%locrad > 0._gp) &
+           call set(dict // KEY_RADIUS, lr%locrad)
+      
+      if (present(export)) then
+         lbin_ = .false.
+         if (present(lbin)) lbin_ = lbin
+
+         islash = index(export, "/", back = .true.) + 1
+         if (lbin_) then
+            call set(dict // KEY_BINKEYS, export(islash:))
+         else
+            call set(dict // KEY_KEYS, export(islash:))
+         end if
+
+         iunit = 65
+         call f_open_file(iunit, export, binary = lbin_)
+         if (lbin_) then
+            call dump_wfd_bin(lr%wfd, iunit)
+         else
+            call dump_wfd_txt(lr%wfd, iunit)
+         end if
+         call f_close(iunit)
+      end if
+    end subroutine lr_merge_to_dict
+
+    subroutine lr_set_from_dict(lr, dict, ldom, gdom, path)
+      use dictionaries
+      use at_domain
+      use f_utils
+      implicit none
+      type(dictionary), pointer :: dict
+      type(locreg_descriptors), intent(out) :: lr
+      type(domain), intent(in), optional :: ldom, gdom
+      character(len = *), intent(in), optional :: path
+
+      integer :: iunit
+      type(domain) :: dom
+      real(gp), dimension(3) :: hgrids, hgridsh
+      integer, dimension(3) :: ndims, ns, ndimsf, nsf
+      integer, dimension(2,3) :: nbox, nboxf
+
+      lr = locreg_null()
+      if (.not. associated(dict)) return
+
+      if ((KEY_HGRIDS .in. dict) .and. (KEY_NDIMS .in. dict)) then
+         hgrids = dict // KEY_HGRIDS
+         ndims = dict // KEY_NDIMS
+         ns = 0
+         if (KEY_OFFSET .in. dict) ns = dict // KEY_OFFSET
+         ndimsf = ndims
+         if (KEY_NDIMS_FINE .in. dict) ndimsf = dict // KEY_NDIMS_FINE
+         nsf = 0
+         if (KEY_NS_FINE .in. dict) nsf = dict // KEY_NS_FINE
+         nbox(1,:) = ns
+         nbox(2,:) = ns + ndims - 1
+         nboxf(1,:) = nsf
+         nboxf(2,:) = nsf + ndimsf - 1
+         if (present(ldom)) then
+            dom = ldom
+         else
+            call domain_set_from_dict(dict, dom)
+         end if
+         dom%acell = hgrids * ndims
+         hgridsh = 0.5_gp * hgrids
+         call init_lr(lr, dom, hgridsh, nbox, nboxf, .false., global_dom = gdom)
+         if (KEY_RADIUS .in. dict) lr%locrad = dict // KEY_RADIUS
+         if (KEY_CENTER .in. dict) lr%locregCenter = dict // KEY_CENTER
+
+         if (present(path)) then
+            if (KEY_KEYS .in. dict) then
+               iunit = 65
+               call f_open_file(iunit, path // trim(dict_value(dict // KEY_KEYS)), binary = .false.)
+               call read_wfd_txt(iunit, lr%wfd)
+               call f_close(iunit)
+            else if (KEY_BINKEYS .in. dict) then
+               iunit = 65
+               call f_open_file(iunit, path // trim(dict_value(dict // KEY_KEYS)), binary = .true.)
+               call read_wfd_bin(iunit, lr%wfd)
+               call f_close(iunit)
+            end if
+         end if
+      end if
+    end subroutine lr_set_from_dict
 end module locregs

@@ -58,15 +58,21 @@ subroutine plot_density_cube_old(filename,iproc,nproc,n1,n2,n3,n1i,n2i,n3i,n3p,n
      !allocate full density in pot_ion array
      pot_ion = f_malloc_ptr((/ n1i*n2i*n3i, nspin /),id='pot_ion')
 
-     call MPI_ALLGATHERV(rho(1,1),n1i*n2i*n3p,&
-          mpidtypd,pot_ion(1,1),ngatherarr(0,1),&
-          ngatherarr(0,2),mpidtypd,bigdft_mpi%mpi_comm,ierr)
+     call fmpi_allgather(sendbuf=rho(1,1),sendcount=n1i*n2i*n3p,&
+          recvcounts=ngatherarr(:,1),displs=ngatherarr(:,2),&
+          recvbuf=pot_ion(1,1),comm=bigdft_mpi%mpi_comm)
+     ! call MPI_ALLGATHERV(rho(1,1),n1i*n2i*n3p,&
+     !      mpidtypd,pot_ion(1,1),ngatherarr(0,1),&
+     !      ngatherarr(0,2),mpidtypd,bigdft_mpi%mpi_comm,ierr)
 
      !case for npspin==2
      if (nspin==2) then
-        call MPI_ALLGATHERV(rho(1,2),n1i*n2i*n3p,&
-             mpidtypd,pot_ion(1,2),ngatherarr(0,1),&
-             ngatherarr(0,2),mpidtypd,bigdft_mpi%mpi_comm,ierr)
+       call fmpi_allgather(sendbuf=rho(1,2),sendcount=n1i*n2i*n3p,&
+          recvcounts=ngatherarr(:,1),displs=ngatherarr(:,2),&
+          recvbuf=pot_ion(1,2),comm=bigdft_mpi%mpi_comm)
+        ! call MPI_ALLGATHERV(rho(1,2),n1i*n2i*n3p,&
+        !      mpidtypd,pot_ion(1,2),ngatherarr(0,1),&
+        !      ngatherarr(0,2),mpidtypd,bigdft_mpi%mpi_comm,ierr)
      end if
 
   else

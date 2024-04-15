@@ -1429,7 +1429,7 @@ END SUBROUTINE input_memory_linear
 
 !> Input wavefunctions from disk
 !! Read the wavefunctions from the directory dir_output (<outdir>/data-<name>)
-subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+subroutine input_wf_disk(iproc, nproc, &
      in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   use module_precisions
   use module_types
@@ -1442,7 +1442,7 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, &
   use module_bigdft_arrays
   implicit none
 
-  integer, intent(in) :: iproc, nproc, input_wf_format
+  integer, intent(in) :: iproc, nproc
   type(input_variables), intent(in) :: in
   type(atoms_data), intent(in) :: atoms
   type(GPU_pointers), intent(inout) :: GPU
@@ -1465,11 +1465,11 @@ subroutine input_wf_disk(iproc, nproc, input_wf_format, &
   call f_zero(orbs%eval)
 
   if (paw%usepaw) then
-     call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
+     call readmywaves(trim(in%dir_output) // "wavefunction", &
           & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi,pawrhoij=paw%pawrhoij)
      call input_wf_disk_paw(iproc, nproc, atoms, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   else
-     call readmywaves(iproc,trim(in%dir_output) // "wavefunction", input_wf_format, &
+     call readmywaves(trim(in%dir_output) // "wavefunction", &
           & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi)
   end if
 
@@ -1549,9 +1549,9 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   use m_pawrhoij, only: pawrhoij_type, pawrhoij_init_unpacked, pawrhoij_free_unpacked, pawrhoij_unpack
   use module_bigdft_arrays
   use module_interfaces, only: communicate_density, sumrho
+  use module_bigdft_scf_cycle
   use rhopotential, only: updatePotential
   use f_utils, only: f_zero
-  use io, only: write_energies
   implicit none
   integer, intent(in) :: iproc, nproc
   type(atoms_data), intent(in) :: at
@@ -1560,7 +1560,7 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
   type(orbitals_data), intent(in) :: orbs
   real(wp), dimension(orbs%npsidim_orbs / orbs%norbp, orbs%norbp), intent(in) :: psig
   type(paw_objects), intent(inout) :: paw
-  type(DFT_PSP_projectors), intent(in) :: nlpsp
+  type(DFT_PSP_projectors), intent(inout) :: nlpsp
   type(DFT_local_fields), intent(inout) :: denspot
 
   real(wp), dimension(:), allocatable :: hpsi
@@ -1587,11 +1587,12 @@ subroutine input_wf_disk_paw(iproc, nproc, at, GPU, Lzd, orbs, psig, denspot, nl
 
   !@todo Change this for the calculation of spsi only, don't need hpsi here.
   hpsi = f_malloc(orbs%npsidim_orbs, id = "hpsi")
-  if (orbs%npsidim_orbs > 0) call f_zero(orbs%npsidim_orbs, hpsi(1))
+  if (orbs%npsidim_orbs > 0) call f_zero(hpsi(1),orbs%npsidim_orbs)
   call NonLocalHamiltonianApplication(iproc,at,orbs%npsidim_orbs,orbs,&
-       Lzd,nlpsp,psig,hpsi,energs%eproj,paw)
+       Lzd,nlpsp,psig,hpsi,energs%eH_KS%eproj,paw)
   call f_free(hpsi)
 
+  !this is not correct as the energy should be reduced
   call write_energies(0, energs, 0._gp, 0._gp, "", only_energies=.true.)
 !!$     write(*,*) energs%exc, energs%evxc, energs%eh
 !!$     write(*,*) sum(denspot%V_XC), maxval(denspot%V_XC), minval(denspot%V_XC)
@@ -1609,15 +1610,15 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   ! The files are then read by readwave
   ! @todo pass GPU to be a local variable of this routine (initialized and freed here)
   use module_precisions
-  use module_interfaces, only: FullHamiltonianApplication, LDiagHam, &
+  use module_interfaces, only: LDiagHam, &
        & communicate_density, inputguess_gaussian_orbitals, sumrho
-  use io, only: write_energies
+  use module_bigdft_scf_cycle, only: FullHamiltonianApplication, write_energies
   use module_types
   use module_xc, only: XC_NO_HARTREE
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
   use gaussians
-  use communications_base, only: comms_cubic
+  use communications_base
   use communications_init, only: orbitals_communicators
   use communications, only: toglobal_and_transpose
   use rhopotential
@@ -1628,9 +1629,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use f_enums
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
-  use gpu_utils_interfaces, only: synchronize_interface
   use locregs
-  use f_refcnts
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -1666,7 +1665,8 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   type(local_zone_descriptors) :: Lzde
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
-  type(f_reference_counter) :: pot_ref_count
+  type(local_operator) :: lt
+  integer, dimension(:), pointer :: basedist
 
   type(paw_objects) :: paw
 
@@ -1698,7 +1698,12 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   !allocate communications arrays for inputguess orbitals
   !call allocate_comms(nproc,orbse,commse,subname)
-  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=comms%nvctr_par(0:,1:))
+
+  !call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=comms%nvctr_par(0:,1:))
+  ! LG: Solution to avoid the array copy
+  basedist=>f_subptr(comms%nvctr_par(0,1),size=nproc*orbse%nkpts)
+  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=basedist) 
+
 
   !use the eval array of orbse structure to save the original values
   orbse%eval = f_malloc_ptr(orbse%norb*orbse%nkpts,id='orbse%eval')
@@ -1980,28 +1985,24 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !allocate the wavefunction in the transposed way to avoid allocations/deallocations
   hpsi = f_malloc_ptr(max(1,max(orbse%npsidim_orbs,orbse%npsidim_comp)),id='hpsi')
 
-  !call vcopy(orbse%npsidim,psi,1,hpsi,1)
-  if (input%exctxpar == 'OP2P') then
-     energs%eexctX = UNINITIALIZED(1.0_gp)
-  else
-     energs%eexctX=0.0_gp
-  end if
+!call vcopy(orbse%npsidim,psi,1,hpsi,1)
+
+  call set_exctx_treatment(energs%eH_KS%eexctX,input%exctxpar == 'OP2P')
 
   !change temporarily value of Lzd%npotddim
   allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
   call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
-  call full_local_potential(iproc,nproc,orbse,Lzde,denspot%dpbox,&
-       & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
+  lt = local_operator_new(Lzde%glr, orbse, denspot%dpbox, &
+       denspot%xc, denspot%pkernelseq, input%SIC, denspot%rhov)
+  call local_operator_gather(lt, Lzde, orbse)
   orbse%nspin=nspin_ig
 
   !update the locregs in the case of locreg for input guess
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
-  call FullHamiltonianApplication(iproc,nproc,at,orbse,&
-       Lzde,nlpsp,confdatarr,denspot%dpbox,denspot%pot_work,psi,hpsi,paw,&
-       energs,input%SIC,GPUe,denspot%xc,&
-       pkernel=denspot%pkernelseq)
+  call FullHamiltonianApplication(iproc,nproc,lt,at,orbse,&
+       Lzde,nlpsp,confdatarr,psi,hpsi,paw,energs%eH_KS,GPUe)
 
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
 !!$   call  LocalHamiltonianApplication(iproc,nproc,at,orbse,&
@@ -2010,14 +2011,12 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call denspot_set_rhov_status(denspot, KS_POTENTIAL, 0, iproc, nproc)
 
   !deallocate potential
-  if (f_associated(pot_ref_count)) then
-     call f_free_ptr(denspot%pot_work)
-     call f_ref_free(pot_ref_count)
-  end if
+  call local_operator_free(lt)
   nullify(denspot%pot_work)
-  call f_free_ptr(orbse%ispot)
 
   deallocate(confdatarr)
+
+  call total_energies(energs, denspot%xc, 0, iproc)
 
 !!!  !calculate the overlap matrix knowing that the original functions are gaussian-based
 !!!  allocate(thetaphi(2,G%nat),stat=i_stat)
@@ -2036,7 +2035,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 !!!  deallocate(thetaphi,stat=i_stat)
 !!!  call memocc(i_stat,i_all,'thetaphi',subname)
 
-  accurex=abs(eks-energs%ekin)
+  accurex=abs(eks-energs%eH_KS%ekin)
   !tolerance for comparing the eigenvalues in the case of degeneracies
   etol=accurex/real(orbse%norbu,gp)
 
@@ -2044,8 +2043,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   if (iproc == 0 .and. get_verbose_level() > 1 .and. domain_geocode(at%astruct%dom)=='F') &
        call yaml_map('Expected kinetic energy',eks,fmt='(f19.10)')
   if (iproc==0) call yaml_newline()
-
-  call total_energies(energs, 0, iproc)
 
   if (iproc==0) then
      !yaml output
@@ -2200,8 +2197,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use module_types
   use get_kernel, only: reconstruct_kernel, reorthonormalize_coeff
   use module_interfaces, only: inputguessConfinement, &
-       & read_gaussian_information, readmywaves_linear_new, &
+       & read_gaussian_information, &
        & restart_from_gaussians, sumrho, write_orbital_density
+  use module_bigdft_scf_cycle
   use get_kernel, only: get_coeff
   use module_xc, only: XC_NO_HARTREE
   use module_fragments
@@ -2226,7 +2224,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use f_enums
   use coeffs, only: calculate_density_kernel
   use numerics, only: onehalf,pi
-  use io, only: read_coeff_minbasis, read_matrix_local
+  use io, only: read_coeff_minbasis, read_matrix_local, readmywaves_linear_new
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_bigdft_profiling
@@ -2276,7 +2274,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   logical :: exists
   real(kind=8) :: pnrm
   integer, dimension(:,:,:), pointer :: frag_env_mapping
-  type(work_mpiaccumulate) :: energs_work
+  !type(work_mpiaccumulate) :: energs_work
   type(orbital_basis) :: ob
   !real(gp), dimension(:,:), allocatable :: ks, ksk
   !real(gp) :: nonidem
@@ -2353,14 +2351,14 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      END SUBROUTINE input_wf_cp2k
   end interface
   interface
-     subroutine input_wf_disk(iproc, nproc, input_wf_format, &
+     subroutine input_wf_disk(iproc, nproc, &
           in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
        use module_precisions
        use module_types
        use compression
        use locregs
        implicit none
-       integer, intent(in) :: iproc, nproc, input_wf_format
+       integer, intent(in) :: iproc, nproc
        type(input_variables), intent(in) :: in
        type(atoms_data), intent(in) :: atoms
        type(GPU_pointers), intent(inout) :: GPU
@@ -2688,7 +2686,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call yaml_mapping_open('Input Hamiltonian')
         call yaml_map('Policy','Reading Wavefunctions from disk')
      end if
-     call input_wf_disk(iproc, nproc, input_wf_format,&
+     call input_wf_disk(iproc, nproc,&
           in, atoms, rxyz, GPU, KSwfn%Lzd, KSwfn%orbs, KSwfn%psi, denspot, nlpsp, KSwfn%paw)
      if (KSwfn%paw%usepaw) &
           & KSwfn%hpsi = f_malloc_ptr(max(KSwfn%orbs%npsidim_comp, &
@@ -2845,7 +2843,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         read_coeffs = .true.
      end if
      call readmywaves_linear_new(iproc,nproc,trim(in%dir_output),'minBasis',&
-          input_wf_format,input_mat_format,atoms,tmb,rxyz,ref_frags,&
+          input_mat_format,atoms,tmb,rxyz,ref_frags,&
           in%frag,in%lin%fragment_calculation,&
           read_kernel,read_coeffs,&
           max_nbasis_env,frag_env_mapping)
@@ -3282,9 +3280,9 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         order_taylor=in%lin%order_taylor ! since this is intent(inout)
         !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
 
-        energs_work = work_mpiaccumulate_null()
-        energs_work%ncount = 4
-        call allocate_work_mpiaccumulate(energs_work)
+        ! energs_work = work_mpiaccumulate_null()
+        ! energs_work%ncount = 4
+        ! call allocate_work_mpiaccumulate(energs_work)
 
         if (in%lin%diag_start) then
            scf_mode=LINEAR_MIXDENS_SIMPLE
@@ -3298,11 +3296,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
              infoCoeff,energs,nlpsp,in%SIC,tmb,pnrm,.false.,.true.,.true.,.false.,&
              .true.,0,0,0,order_taylor,in%lin%max_inversion_error,&
              in%calculate_KS_residue,in%calculate_gap, &
-             energs_work,.false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
+             .false.,in%lin%coeff_factor,in%tel,in%occopt, .false., &
              in%store_overlap_matrices, cdft=cdft)
              !in%lin%extra_states) - assume no extra states as haven't set occs for this yet
 
-        call deallocate_work_mpiaccumulate(energs_work)
+        ! call deallocate_work_mpiaccumulate(energs_work)
 
         !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
@@ -3368,7 +3366,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! Compute |s|psi>.
      call paw_compute_dij(KSwfn%paw, atoms, denspot, denspot%V_XC(1,1,1,1), e_paw, e_pawdc, compch_sph)
 
-     if (KSwfn%orbs%npsidim_orbs > 0) call f_zero(KSwfn%orbs%npsidim_orbs,KSwfn%hpsi(1))
+     if (KSwfn%orbs%npsidim_orbs > 0) call f_zero(KSwfn%hpsi(1),KSwfn%orbs%npsidim_orbs)
      call NonLocalHamiltonianApplication(iproc,atoms,KSwfn%orbs%npsidim_orbs,KSwfn%orbs,&
           KSwfn%Lzd,nlpsp,KSwfn%psi,KSwfn%hpsi,e_nl,KSwfn%paw)
      call f_free_ptr(KSwfn%hpsi)
@@ -3427,73 +3425,6 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   call f_release_routine()
 
 END SUBROUTINE input_wf
-
-
-!> Check for the input psi (wavefunctions)
-subroutine input_check_psi_id(inputpsi, input_wf_format, dir_output, orbs, lorbs, iproc, nproc, nfrag, &
-                              & frag_calc, frag_dir, ref_frags)
-  use module_precisions
-  use module_types
-  use yaml_output
-  use module_fragments
-  use io
-  use dictionaries, only: f_err_throw
-  use public_enums
-  use f_enums
-  use module_input_keys, only: inputpsiid_set_policy
-  use module_bigdft_arrays
-  implicit none
-  integer, intent(out) :: input_wf_format         !< (out) Format of WF
-  type(f_enumerator), intent(inout) :: inputpsi   !< (in) indicate how check input psi, (out) give how to build psi
-                                                  !! INPUT_PSI_DISK_WVL: psi on the disk (wavelets), check if the wavefunctions are all present
-                                                  !!                     otherwise switch to normal input guess
-                                                  !! INPUT_PSI_DISK_LINEAR: psi on memory (linear version)
-                                                  !! INPUT_PSI_LCAO: Use normal input guess (Linear Combination of Atomic Orbitals)
-  integer, intent(in) :: iproc                    !< (in)  id proc
-  integer, intent(in) :: nproc                    !< (in)  #proc
-  integer, intent(in) :: nfrag                    !< number of fragment directories which need checking
-  logical, intent(in) :: frag_calc                !< whether or not it's a fragment calculation
-  type(system_fragment), dimension(:), pointer :: ref_frags  !< number of orbitals for each fragment
-  character(len=100), dimension(nfrag), intent(in) :: frag_dir !< label for fragment subdirectories (blank if not a fragment calculation)
-  character(len = *), intent(in) :: dir_output
-  type(orbitals_data), intent(in) :: orbs, lorbs
-
-  logical :: onefile, ok
-  integer :: ifrag
-  type(orbitals_data) :: fake_orbs
-
-  input_wf_format=WF_FORMAT_NONE !default value
-  !for the inputPsi == WF_FORMAT_NONE case, check
-  !if the wavefunctions are all present
-  !otherwise switch to normal input guess
-  ok=.true.
-  if (inputpsi == 'INPUT_PSI_DISK_WVL') then
-     ok = io_files_exists(trim(dir_output), "wavefunction", orbs, input_wf_format)
-  else if (inputpsi == 'INPUT_PSI_DISK_LINEAR') then
-     do ifrag=1,nfrag
-        if (.not. frag_calc) then
-           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
-                lorbs, input_wf_format)
-        else
-           ! there might be a better way of doing this rather than making the fake_orbs, but this seems easiest for now
-           call nullify_orbitals_data(fake_orbs)
-           call min_orbs_to_orbs_point(ref_frags(ifrag)%fbasis%forbs,fake_orbs)
-           ! only at the gamma point
-           fake_orbs%iokpt = f_malloc_ptr(fake_orbs%norb,id='fake_orbs%iokpt')
-           fake_orbs%iokpt = 1
-           fake_orbs%isorb = 0
-           fake_orbs%norbp = fake_orbs%norb
-           ok = io_files_exists(trim(dir_output)//trim(frag_dir(ifrag)), "minBasis", &
-                fake_orbs, input_wf_format)
-           call deallocate_orbs(fake_orbs)
-        end if
-     end do
-  end if
-  if (.not. ok) then
-     if (iproc==0) call yaml_warning('Missing wavefunction files, switch to normal input guess')
-     call inputpsiid_set_policy(ENUM_SCRATCH,inputpsi)
-  end if
-END SUBROUTINE input_check_psi_id
 
 
 subroutine input_wf_memory_new(nproc, iproc, atoms, &
@@ -3560,7 +3491,7 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   psir = f_malloc0((/ int(lzd%Glr%mesh%ndim), npsir, orbs%norbp /),id='psir')
   shift = f_malloc0((/ int(lzd%glr%mesh%ndim), 5 /),id='shift')
 
-  call f_zero(max(orbs%npsidim_comp,orbs%npsidim_orbs),psi(1))
+  call f_zero(psi(1),max(orbs%npsidim_comp,orbs%npsidim_orbs))
   !call to_zero(lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*npsir*orbs%norbp,psir(1,1,1))
   !call f_zero(nbox*npsir*orbs%norbp,psir_old(1,1,1))
 

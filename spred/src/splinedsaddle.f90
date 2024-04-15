@@ -1813,7 +1813,7 @@ subroutine bfgs_splsad(iproc,nr,x,epot,f,nwork,work,parmin)
     !use minimization, only:parameterminimization
     use wrapper_MPI
     use minimization_sp, only:parameterminimization_sp
-    use wrapper_MPI
+    use mpif_module, only: MPI_DOUBLE_PRECISION
     implicit none
     integer::iproc,nr,nwork,mf,my,ms,nrsqtwo,iw1,iw2,iw3,iw4,info,i,j,l,mx
     real(kind=8)::x(nr),f(nr),epot,work(nwork)
@@ -1933,8 +1933,8 @@ subroutine bfgs_splsad(iproc,nr,x,epot,f,nwork,work,parmin)
         call DSYEV('V','L',nr,work(iw1),nr,work(iw4),work(iw2),nrsqtwo,info)
         if(info/=0) stop 'DSYEV'
         endif
-        call MPI_BCAST(work(iw1),nr*nr,MPI_DOUBLE_PRECISION,0,MPI_COMM_WORLD,ierr)
-        call MPI_BCAST(work(iw4),nr   ,MPI_DOUBLE_PRECISION,0,MPI_COMM_WORLD,ierr)
+        call MPI_BCAST(work(iw1),nr*nr,MPI_DOUBLE_PRECISION,0,FMPI_COMM_WORLD,ierr)
+        call MPI_BCAST(work(iw4),nr   ,MPI_DOUBLE_PRECISION,0,FMPI_COMM_WORLD,ierr)
         tt1=work(iw4+0)    ; tt2=work(iw4+1)    ; tt3=work(iw4+2)
         tt4=work(iw4+nr-3) ; tt5=work(iw4+nr-2) ; tt6=work(iw4+nr-1)
         if(iproc==0) then

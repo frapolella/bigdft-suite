@@ -11,7 +11,7 @@ ACLOCAL_AMFLAGS = -I config/m4
 
 DISTCLEANFILES = config.inc bigdft.pc
 
-dist_bin_SCRIPTS = bigdftvars.sh bigdft_environment.sh
+dist_bin_SCRIPTS = bigdftvars.sh bigdft_environment.sh bigdft.sh
 
 pkgconfigdir = $(libdir)/pkgconfig
 pkgconfig_DATA = bigdft.pc
@@ -21,6 +21,12 @@ SUBDIRS = src
 if BUILD_DYNAMIC_LIBS
 SUBDIRS += plugins
 endif
+
+BUILT_SOURCES = $(top_srcdir)/.version
+$(top_srcdir)/.version:
+	echo $(VERSION) > $@-t && mv $@-t $@
+dist-hook:
+	echo $(VERSION) > $(distdir)/.tarball-version
 
 # Tests subdir is included only if binaries are compiled.
 if BUILD_BINARIES

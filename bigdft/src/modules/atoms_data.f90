@@ -23,7 +23,7 @@ module module_atoms
        & ASTRUCT_ATT_IXYZ_2, ASTRUCT_ATT_IXYZ_3, &
        & ASTRUCT_ATT_RXYZ_INT_1, ASTRUCT_ATT_RXYZ_INT_2, &
        & ASTRUCT_ATT_RXYZ_INT_3, ASTRUCT_ATT_MODE, ASTRUCT_ATT_CAVRAD, &
-       & ASTRUCT_REDUCED
+       & ASTRUCT_REDUCED, ASTRUCT_ATT_FXYZ
   use dictionaries, only: dictionary
   use f_trees, only: f_tree
   use f_arrays
@@ -1335,13 +1335,13 @@ contains
     case('yaml')
        call yaml_new_document(unit = iunit)
        call dict_init(dict)
-       call astruct_merge_to_dict(dict, astruct, rxyz_, comment)
+       call astruct_merge_to_dict(dict, astruct, rxyz_, comment, forces)
        call yaml_dict_dump(dict, unit = iunit)
        call dict_free(dict)
     case default
        !construct back the astruct dictionary from the datatype
        call dict_init(dict)
-       call astruct_merge_to_dict(dict, astruct,rxyz_, comment)
+       call astruct_merge_to_dict(dict, astruct,rxyz_, comment, forces)
        !get the dictionary of the types of the atoms employed
        call astruct_dict_get_types(dict, types)
        nullify(iter)
@@ -1378,9 +1378,8 @@ contains
 
   END SUBROUTINE astruct_dump_to_file
 
-
   !> Convert astruct to dictionary for later dump.
-  subroutine astruct_merge_to_dict(dict, astruct, rxyz, comment)
+  subroutine astruct_merge_to_dict(dict, astruct, rxyz, comment, fxyz)
     use module_bigdft_arrays
     use numerics, only: Bohr_Ang
     use dictionaries
@@ -1394,6 +1393,7 @@ contains
     type(atomic_structure), intent(in) :: astruct
     real(gp), dimension(3, astruct%nat), intent(in) :: rxyz
     character(len=*), intent(in), optional :: comment
+    real(gp), dimension(3, astruct%nat), intent(in), optional :: fxyz
     !local variables
     type(dictionary), pointer :: pos, at, last, tmp
     integer :: iat,ichg,ispol,i
@@ -1480,6 +1480,11 @@ contains
           call set(at // ASTRUCT_ATT_RXYZ_INT_1, astruct%rxyz_int(1,iat))
           call set(at // ASTRUCT_ATT_RXYZ_INT_2, astruct%rxyz_int(2,iat))
           call set(at // ASTRUCT_ATT_RXYZ_INT_3, astruct%rxyz_int(3,iat))
+       end if
+       if (present(fxyz)) then
+          call add(at // ASTRUCT_ATT_FXYZ, fxyz(1,iat) / factor(1))
+          call add(at // ASTRUCT_ATT_FXYZ, fxyz(2,iat) / factor(2))
+          call add(at // ASTRUCT_ATT_FXYZ, fxyz(3,iat) / factor(3))
        end if
        call dict_update(at, astruct%attributes(iat)%d)
        call add(pos, at, last)
@@ -2269,7 +2274,6 @@ contains
           paw_tot_coefficients = paw_tot_coefficients + paw_nofchannels*paw_nofgaussians*2
           paw_tot_matrices=paw_tot_matrices+paw_nofchannels**2
 
-
           do ig=1, paw_nofgaussians
              read(11,*)  paw_gimag
           enddo
@@ -2580,7 +2584,7 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
 
   ! Calculate the symmetries, if needed (for periodic systems only)
   !if (astruct%geocode /= 'F' .and. astruct%geocode /= 'W') then
-  if (domain_geocode(astruct%dom) /= 'F' .and. domain_geocode(astruct%dom) /= 'W') then
+  if (domain_geocode(astruct%dom) /= 'F') then
      if (astruct%sym%symObj < 0) then
         call symmetry_new(astruct%sym%symObj)
      end if
@@ -2589,8 +2593,10 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
      ! New values
      rprimd(:,:) = 0.0_gp
      rprimd(1,1) = astruct%cell_dim(1)
+     if (domain_geocode(astruct%dom) == 'W') rprimd(1,1) = 1000._gp
      rprimd(2,2) = astruct%cell_dim(2)
      if (domain_geocode(astruct%dom) == 'S') rprimd(2,2) = 1000._gp
+     if (domain_geocode(astruct%dom) == 'W') rprimd(2,2) = 1000._gp
      rprimd(3,3) = astruct%cell_dim(3)
 
      ! Included by Giuseppe Fisicaro
@@ -2606,6 +2612,9 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
      if (domain_geocode(astruct%dom) == 'S') then
         call symmetry_set_periodicity(astruct%sym%symObj, &
              & (/ .true., .false., .true. /), ierr)
+     else if (domain_geocode(astruct%dom) == 'W') then
+        call symmetry_set_periodicity(astruct%sym%symObj, &
+             & (/ .false., .false., .true. /), ierr)
      else if (domain_geocode(astruct%dom) == 'F') then
         call symmetry_set_periodicity(astruct%sym%symObj, &
              & (/ .false., .false., .false. /), ierr)
@@ -2626,9 +2635,14 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
 !!$             & atoms%astruct%input_polarization, ierror)
      end if
      if (disableSym) then
+        sym(:,:,1) = reshape((/ 1, 0, 0, 0, 1, 0, 0, 0, 1 /), (/ 3 ,3/))
+        transNon(:,1) = [0.d0, 0.d0, 0.d0]
+        symAfm(1) =1
         call symmetry_set_n_sym(astruct%sym%symObj, 1, &
-          & reshape((/ 1, 0, 0, 0, 1, 0, 0, 0, 1 /), (/ 3 ,3, 1 /)), &
-          & reshape((/ 0.d0, 0.d0, 0.d0 /), (/ 3, 1/)), (/ 1 /), ierr)
+          & sym, transNon, symAfm, ierr)        
+        ! call symmetry_set_n_sym(astruct%sym%symObj, 1, &
+        !   & reshape((/ 1, 0, 0, 0, 1, 0, 0, 0, 1 /), (/ 3 ,3, 1 /)), &
+        !   & reshape((/ 0.d0, 0.d0, 0.d0 /), (/ 3, 1/)), (/ 1 /), ierr)
      end if
   else
      call deallocate_symmetry_data(astruct%sym)

@@ -1,0 +1,23 @@
+#This is the configuration file for the BigDFT installer
+#This is a python script which is executed by the build suite
+
+#Add the condition testing to run tests and includes PyYaml
+#List the module the this rcfile will build
+modules = ['pygobject',]
+#example of the potentialities of the python syntax in this file
+def env_configuration():
+    return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" FC="ifx" CC=icx CFLAGS=-fPIC CXX=icpx"""
+#the following command sets the environment variable to give these settings
+#to all the modules
+import os
+os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
+#here follow the configuration instructions for the modules built
+#we specify the configurations for the modules to customize the options if needed
+autogenargs = env_configuration()
+os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
+
+module_autogenargs.update({
+'libffi': "CC=icx", 'glib':"AUTOMAKE=automake ACLOCAL=aclocal CC=gcc CXX=g++",
+'gobject-introspection': "PYTHON=$PYTHON", 'pygobject': ""})
+
+prefix='/opt/upstream'

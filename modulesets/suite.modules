@@ -21,7 +21,7 @@
   </autotools>
 
   <autotools id="futile" autogen-sh="autoreconf">
-    <branch repo="local" module="futile-1.9.tar.gz" version="1.9.0" checkoutdir="futile"/>
+    <branch repo="local" module="futile-1.9.tar.gz" version="1.9" checkoutdir="futile"/>
     <dependencies>
       <if condition-unset="no_upstream">
          <dep package="libyaml"/>
@@ -32,8 +32,8 @@
   </autotools>
 
   <distutils id="pyfutile">
-    <branch repo="pyfutile" module="futile-1.8.tar.gz" version="1.8.0"
-       checkoutdir="futile/python"/>
+    <branch repo="local" module="pyFutile-1.9.3.tar.gz" version="1.9.3"
+       checkoutdir="futile" source-subdir='python'/>
     <dependencies>
       <if condition-unset="no_upstream">
         <dep package="PyYAML"/>
@@ -45,10 +45,13 @@
   </distutils>
 
   <autotools id="psolver" autogen-sh="autoreconf">
-    <branch repo="local" module="psolver-1.9.tar.gz" version="1.9.0" checkoutdir="psolver"/>
+    <branch repo="local" module="psolver-1.9.tar.gz" version="1.9" checkoutdir="psolver"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
+      <if condition-set="sycl">
+         <dep package="dbfft"/>
+      </if>
     </dependencies>
   </autotools>
 
@@ -85,7 +88,7 @@
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
-    <branch repo="local" module="bigdft-1.9.3.tar.gz" version="1.9.3" checkoutdir="bigdft"/>
+    <branch repo="local" module="bigdft-1.9.4.*.tar.gz" version="1.9.4" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
@@ -111,7 +114,7 @@
   </autotools>
 
   <distutils id="PyBigDFT">
-    <branch repo="local" module="PyBigDFT-1.0.tar.gz" version="1.0" checkoutdir="PyBigDFT"/>
+    <branch repo="local" module="PyBigDFT-1.0.6.tar.gz" version="1.0.6" checkoutdir="PyBigDFT"/>
     <dependencies>
       <if condition-unset="no_upstream">
         <dep package="client-upstream-suite"/>
@@ -121,6 +124,7 @@
 
   <metamodule id="bigdft-suite">
     <dependencies>
+      <dep package="spred"/>
       <dep package="bigdft"/>
     </dependencies>
   </metamodule>

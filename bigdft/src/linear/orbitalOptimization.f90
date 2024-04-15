@@ -247,7 +247,7 @@ subroutine optimizeDIIS(iproc, nproc, npsidim, orbs, nspin, lzd, hphi, phi, ldii
                 'The number of components in psi is insufficient! ('//&
                 trim(yaml_toa([ist,ncount,npsidim]))//')',&
                 err_name='BIGDFT_RUNTIME_ERROR')) return
-           call f_zero(ncount, phi(ist))
+           call f_zero(phi(ist),ncount)
         end if
         isthist=max(1,ldiis%is-ldiis%isx+1)
         jj=0

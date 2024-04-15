@@ -66,6 +66,7 @@ module matrix_operations
         use foe_base, only: foe_data
         use yaml_output
         use dynamic_memory
+        use mpif_module, only: mpi_double_precision
         implicit none
         
         ! Calling arguments
@@ -1819,6 +1820,7 @@ module matrix_operations
         use parallel_linalg, only: dgemm_parallel, dsyev_parallel
         use f_utils
         use dynamic_memory
+        use mpif_module, only: mpi_double_precision
         implicit none
         integer,intent(in) :: iproc,nproc,comm,norb,blocksize
         real(kind=mp),dimension(norb,norb) :: inv_ovrlp_half
@@ -2363,7 +2365,7 @@ module matrix_operations
       
         !inv_ovrlp_half_ = matrices_null()
         !call allocate_matrices(inv_ovrlp_half, allocate_full=.false., matname='inv_ovrlp_half_', mat=inv_ovrlp_half_)
-        call f_zero(inv_ovrlp_half%nvctrp_tg*inv_ovrlp_half%nspin, inv_ovrlp_half_%matrix_compr(1))
+        call f_zero(inv_ovrlp_half_%matrix_compr(1), inv_ovrlp_half%nvctrp_tg*inv_ovrlp_half%nspin)
       
         !DEBUG
         !if (iproc==0) then

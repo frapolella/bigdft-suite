@@ -116,7 +116,6 @@ AM_CFLAGS = @CUDA_INCLUDE@
 high_level = cluster.f90 \
 	init.f90 \
 	initialization.f90 \
-	input_variables.f90 \
 	sumrho.f90 \
 	hpsiortho.f90 \
 	forces.f90 \
@@ -182,6 +181,8 @@ libmain_a_SOURCES = \
 	$(high_level)
 
 $(libmain_a_OBJECTS): modules/libmodules.a
+memguess.o: modules/libmodules.a
+utilities.o: modules/libmodules.a
 
 libabscalc_a_SOURCES = \
 	lanczos_base.f90 \
@@ -307,6 +308,8 @@ check:
 convolutions_aux.o linear/convolutions_aux.o: linear/filterModule.f90 filterModule.o
 
 lanczos_interface.o: abscalc_module.o lanczos_base.o
+
+abscalc_module.o: modules/libmodules.a
 
 abscalc_init.o abscalc.o: esatto.o lanczos_interface.o
 

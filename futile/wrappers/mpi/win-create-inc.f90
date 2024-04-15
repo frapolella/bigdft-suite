@@ -13,6 +13,7 @@
   type(fmpi_win) :: win
   !local variables
   integer(fmpi_integer) :: ierr,infohandle
+  integer(f_long) :: base_size
   type(fmpi_info) :: info_
   external :: MPI_WIN_CREATE
 
@@ -34,8 +35,23 @@
   win%size=int(size,fmpi_address)
   win%comm=fmpi_comm(comm)
 
-  call MPI_WIN_CREATE(base, win%size*win%disp_unit, &
-       win%disp_unit, infohandle, win%comm, win%handle, ierr)
+  base_size = f_size(base)
+  !this enables to discriminate between zero-sized pointer (legal in fortran)
+  !and arrays which have reasonable adresses
+  if (base_size == int(0,f_long)) then
+     if (win%size /= int(0,f_long)) then
+        call f_err_throw('Error in mpi_win_create, attempting to create window from a zero-sized buffer',&
+             err_id=ERR_MPI_WRAPPERS)
+     end if
+
+      call MPI_WIN_CREATE(FMPI_BOTTOM, win%size*win%disp_unit, &
+           win%disp_unit, infohandle, win%comm, win%handle, ierr)
+
+  else
+
+   call MPI_WIN_CREATE(base, win%size*win%disp_unit, &
+          win%disp_unit, infohandle, win%comm, win%handle, ierr)
+  end if
 
   if (ierr/=FMPI_SUCCESS) then
      call f_err_throw('Error in mpi_win_create',&

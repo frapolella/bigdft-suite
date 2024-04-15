@@ -1241,7 +1241,7 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
                 i += 1
             if x == restrict_to[-1]:
                 break
-            tickloc.append(i-0.5)
+            tickloc.append(i-0.49)
             ticklab.append("-------")
         axs.set_yticks(tickloc)
         axs.set_yticklabels(ticklab, family='monospace')
@@ -1261,9 +1261,9 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
 
     # Draw lines that separate out the boxes.
     for i in range(mat.shape[0]-1):
-        axs.axhline(i+0.45, color='k', linestyle='-', linewidth=0.5)
+        axs.axhline(i+0.49, color='k', linestyle='-', linewidth=0.5)
     for i in range(mat.shape[1]-1):
-        axs.axvline(i+0.48, color='k', linestyle='-', linewidth=0.5)
+        axs.axvline(i+0.49, color='k', linestyle='-', linewidth=0.5)
 
     # Not having a fixed aspect is good for larger plots.
     axs.set_aspect("auto")
@@ -1271,7 +1271,8 @@ def systems_heatmap(data, restrict_to=None, axs=None, columns=None, **kwargs):
     return im
 
 
-def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
+def dict_distplot(system_dict, ax=None, reuse_ticks=False, kind='violin',
+                  **kwargs):
     """Represent a violinplot from a dictionary of values.
 
     Args:
@@ -1280,7 +1281,8 @@ def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
         ax (matplotlib.pyplot.axis): the axis to plot on.
         reuse_ticks (bool): Employ the existing xticks of the axes
              to plot the data
-        **kwargs: any other argument to be passed to the violinplot
+        kind (str): 'violin' for violinplot, 'box' for boxplot.
+        **kwargs: any other argument to be passed to the violin/boxplot
     Returns:
         tuple: the axis of the plot and the object returned from
             the violinplot.
@@ -1302,9 +1304,12 @@ def system_violinplot(system_dict, ax=None, reuse_ticks=False, **kwargs):
         fig, ax = plt.subplots()
         from_scratch = True
     else:
-        from_scratch = not reuse_ticks
+        from_scratch = not reuse_ticks or (not ax.lines and not ax.collections)
     keys, values = get_keys_and_values(ax, system_dict, from_scratch)
-    ret = ax.violinplot(values, **kwargs)
+    if kind == 'violin':
+        ret = ax.violinplot(values, **kwargs)
+    elif kind == 'box':
+        ret = ax.boxplot(values, **kwargs)
     ax.set_xticks(range(1, len(keys)+1))
     ax.set_xticklabels(keys, rotation=90)
     return ax, ret

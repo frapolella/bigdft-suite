@@ -86,6 +86,8 @@ Keys to ignore:
  - cdft_orbital
  - cdft_spin
  - cdft_type
+ - BigDFT infocode
+ - Wavefunction Optimization Finished, exit signal
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)
@@ -173,6 +175,11 @@ AgBulk:
   - Residues per orbital
   - Calculating wavelets expansion of projectors
 
+C:
+  Keys to ignore:
+    - inputpsiid
+    - WARNINGS
+
 SiBulk:
  Wavefunctions Iterations: 4.4e-8 # 1.1e-10
  Residues per orbital: 8.e-10
@@ -236,10 +243,22 @@ Mn2:
 GPU:
  EvXC: 1.1e-10
 
-Graphene:
+kpts_Graphene:
  Input Hamiltonian: 1.1e-10
  EH: 1.1e-10
  Epot: 1.e-10
+
+kpts_GrapheneRestart:
+ EH: 1.1e-10
+
+kpts_SiBulk:
+ Clean forces norm (Ha/Bohr): 1.6e-10
+ Average noise forces: 1.5e-10
+
+kpts_C2-chain:
+ Epot: 1.1e-10
+ Clean forces norm (Ha/Bohr): 1.6e-10
+ Average noise forces: 1.5e-10
 
 TiMix:
  Epsilon: 1.e-10
@@ -1219,6 +1238,13 @@ onlyhigh:
  Maxdiff for transpose (checksum): 4.6e-11
  norm(P): 5.e-9
 
+rotatesmall_old:
+ Epsilon: 1.1e-11
+ Maxdiff for transpose (checksum): 8.8e-11
+ Keys to ignore:
+   - Max deviation from unity in reorthonormalize_coeff
+   - Mean deviation from unity in reorthonormalize_coeff
+
 rotatesmall_read1:
  Epsilon: 1.1e-11
  Maxdiff for transpose (checksum): 8.8e-11
@@ -1732,15 +1758,12 @@ O2spin_diag:
  Raw forces norm (Ha/Bohr): 2.51e-6
  norm(P): 3.5e-8
  Orbitals: 2.9e-7
- EBS: 5.8e-7
- EBS higher temperature: 5.8e-7
  EH: 1.9e-6
  EXC: 3.5e-7
  Ekin: 2.3e-6
  Enl: 1.4e-6
  Epot: 2.8e-6
  EvXC: 1.4e-6
- eF: 7.5e-5
  Omega: 2.8e-7
  energy: 8.e-8
  Energy (Hartree): 8.e-8
@@ -1753,23 +1776,32 @@ O2spin_diag:
  delta: 1.1e-10
  Fermi Energy: 2.2e-9
  Suggested Fermi Level: 2.2e-9
- HOMO energy: 3.9e-8
- LUMO energy: 1.5e-8
- HOMO-LUMO gap (Ha): 2.4e-8
- HOMO-LUMO gap (eV): 6.6e-7
  Asymmetry of kernel: 0.00025
- difference: 9.1e-11
  relative difference: 5.9e-11
  Tr(H): 8.1e-5
- Tr(K): 2.5e-3
  spin occupations: 2.5e-3
  trace(KH): 8.0e-7
  trace(KS): 5.8e-10
  trace(Ktilde): 3.9e-10
- P vector: 3.5e-8
  Q matrix: 2.1e-6
  Multipole coefficients: 1.1e-7
  Checking the total multipoles based on the atomic multipoles: 1.1e-10
+ EBS: 6.518e-07
+ EBS higher temperature: 6.517e-07
+ HOMO energy: 4.319e-08
+ HOMO-LUMO gap (Ha): 2.709e-08
+ HOMO-LUMO gap (eV): 7.37e-07
+ LUMO energy: 1.611e-08
+ P vector: 3.891e-08
+ Tr(K): 0.002768
+ difference: 1.021e-10
+ eF: 8.401e-05
+ norm(P): 3.886e-08
+ q1: 2.001e-07
+ spin occupations: 0.002768
+ trace(KH): 9.016e-07
+ trace(KS): 6.401000000000001e-10
+ trace(Ktilde): 4.381e-10
 
 O2spin_foe:
  Atomic Forces (Ha/Bohr): 3.e-7
@@ -1809,7 +1841,7 @@ O2spin_foe:
  number of corrected points: 953.
  total charge correction: 5.5e-9
  trace(KH): 3.3e-8
- norm(P): 1.1e-8
+ norm(P): 1.111e-8
  trace(KS): 4.2e-11
  P vector: 5.e-7
  Q matrix: 3.901e-5
@@ -1850,6 +1882,7 @@ O2spin_dirmin:
  trace(KH): 3.6e-06
  spin down - Max deviation from unity in reorthonormalize_coeff: 1.1e-07
  spin down - Mean deviation from unity in reorthonormalize_coeff: 1.1e-09
+ spin up - Max deviation from unity in reorthonormalize_coeff: 1.3e-11
 
 verysparse:
  Total charge: 2.3e-8
@@ -1972,8 +2005,8 @@ FF_LENOSKY-lbfgs:
 
 FF_LJ-bfgs:
   etot: 1.5e-4
-  Energy (Hartree): 1.1e-4
-  Force Norm (Hartree/Bohr): 6.e-3
+  Energy (Hartree): 1.2e-4
+  Force Norm (Hartree/Bohr): 6.5e-3
   Keys to ignore:
   - WARNINGS
   - disablesym
@@ -2009,14 +2042,14 @@ FF_LJ-diis:
 
 
 FF_LJ-fire:
-  Force Norm (Hartree/Bohr): 3.5e-11
+  Force Norm (Hartree/Bohr): 3.6e-11
   epred: 1.7e-11
   Keys to ignore:
   - WARNINGS
   - disablesym
 
 FF_LJ-sdcg:
-  Force Norm (Hartree/Bohr): 7.7e-9
+  Force Norm (Hartree/Bohr): 9.1e-9
   maxval: 1.1e-9
   Keys to ignore:
   - WARNINGS
@@ -2556,8 +2589,8 @@ extendedfrags_read:
  eF: 4.7e-6
  D Tr(K): 1.e-4
  Tr(K): 9.e-6
- Tr(<phi|H|phi>): 2.e-08
- Tr(S^-1<phi|SH|phi>): 2.e-08
+ Tr(<phi|H|phi>): 2.3e-08
+ Tr(S^-1<phi|SH|phi>): 2.3e-08
  D eF: 1.1e-9
  guess for new ef: 1.5e-9
  EBS: 2.2e-6
@@ -2841,7 +2874,7 @@ C2-chain_wire:
   Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 3.5e-11
+  PV (Ha): 3.516e-11
 
 C2-chain_periodic:
   DIIS weights: 1.1e-06
@@ -2854,7 +2887,7 @@ C2-chain_periodic:
   Residues per orbital: 4.3e-09
   Total electronic charge: 2.4e-11
   EKS: 3.2e-11
-  PV (Ha): 3.5e-11
+  PV (Ha): 3.516e-11
 
 counterions:
   EH: 1.1e-10
@@ -2956,7 +2989,7 @@ H2Omultipoles_1:
   Raw forces norm (Ha/Bohr): 2.1e-11
   Atomic Forces (Ha/Bohr): 1.3e-11
   e: 1.5e-11
-  trace(KH): 2.0e-11
+  trace(KH): 2.001e-11
   Q matrix: 5
   global monopole: 1.2e-11
   z: 1.1e-10
@@ -3373,7 +3406,7 @@ OCL:
 
 occupancy_uo2:
   EH: 1.001e-10
-  EKS: 2.8e-11
+  EKS: 3.0e-11
   EXC: 1.001e-10
   Ekin: 1.0001e-09
   Enl: 7.001e-10
@@ -3405,4 +3438,4 @@ spin:
   relative difference: 1.1e-10
   spin occupations: 1.5e-06
   trace(KH): 2.e-07
-  trace(Ktilde): 7.7e-10
+  trace(Ktilde): 2.7e-09

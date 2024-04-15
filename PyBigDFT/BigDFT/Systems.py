@@ -71,7 +71,7 @@ class System(MutableMapping):
         Center of mass of the system
         """
         from numpy import mean
-        return mean([frag.centroid for frag in self.values()], axis=0)
+        return mean([frag.centroid for frag in self.values()], axis=0).tolist()
 
     @property
     def central_fragment(self):
@@ -84,7 +84,8 @@ class System(MutableMapping):
         """
         import numpy as np
         CMs = [frag.centroid for frag in self.values()]
-        idx = np.argmin([np.dot(dd, dd.T) for dd in (CMs - self.centroid)])
+        idx = np.argmin([np.dot(dd, dd.T)
+                         for dd in (CMs - np.array(self.centroid))])
         return list(self.keys())[idx], list(self.values())[idx]
 
     def get_external_potential(self, units="bohr", charge_offset=False):
@@ -245,12 +246,13 @@ class System(MutableMapping):
         for fragid in order:
             frag = self[fragid]
             for at in frag:
-                atdict = {at.sym: at.get_position(units, self.cell)}
+                atdict = {}
                 atdict["frag"] = list(GetFragTuple(fragid))
                 if frag.frozen:
                     atdict["Frozen"] = frag.frozen
                 atdict.update({k: v for k, v in at.store.items()
                                if k not in nokey})
+                atdict.update({at.sym: at.get_position(units, self.cell)})
                 pos.append(atdict)
 
         result = {}
@@ -382,9 +384,11 @@ class System(MutableMapping):
 
         extension = filename.split('.')[-1].lower()
 
-        if extension == 'pdb':
-            with open(filename, 'w') as ofile:
+        with open(filename, 'w') as ofile:
+            if extension == 'pdb':
                 IO.write_pdb(system=self, ofile=ofile)
+            if extension == 'xyz':
+                IO.write_xyz(system=self, ofile=ofile)
 
     @property
     def PointParticles(self):
@@ -396,6 +400,34 @@ class System(MutableMapping):
         if not hasattr(self, '_PP'):
             self._PP = PP(**point_particle_objects(self.df))
         return self._PP
+
+    @property
+    def hartree_interactions(self):
+        from BigDFT.PointParticles import PointParticles
+        from numpy import array
+        ppdict = point_particle_objects(self.df)
+        ppdict['Z'] = array(len(ppdict['X'])*[[0.]])
+        PP = PointParticles(**ppdict)
+        return PP.Eel_dict(self.dataframe_slicing())
+
+    @property
+    def ionic_interactions(self):
+        from BigDFT.PointParticles import PointParticles
+        from numpy import array
+        ppdict = point_particle_objects(self.df)
+        ppdict.pop('P')
+        ppdict['Q'] = array(len(ppdict['X'])*[[0.]])
+        PP = PointParticles(**ppdict)
+        return PP.Eel_dict(self.dataframe_slicing())
+
+    @property
+    def long_range_interactions(self):
+        from pandas import DataFrame
+        eh = DataFrame(self.hartree_interactions)
+        ei = DataFrame(self.ionic_interactions)
+        elr = ei-eh
+        elr = 0.5*(elr + elr.T)
+        return elr.to_dict()
 
     @property
     def electrostatic_interactions(self):
@@ -872,9 +904,9 @@ def point_particle_objects(df):
         P = None
     if 'qel_0' not in df and 'q0_0' in df:
         from BigDFT.Atoms import _nzion_default_psp as nzion
-        from numpy import array
+        from numpy import array, nan
         # The line below is potentially not needed
-        df['zion'] = array([nzion[s] for s in df['sym']])
+        df['zion'] = array([nzion.get(s, nan) for s in df['sym']])
         # we assume net monopole definition
         nzion = df['nel'] if 'nel' in df else df.get('nzion', df.get('zion'))
         df['qel_0'] = df['q0_0'] - nzion
@@ -959,7 +991,7 @@ def df_fragment_forces(df):
 
 def _plot_systems_violinplot(cns, axs, titles):
     from matplotlib import pyplot as plt
-    from BigDFT.PostProcessing import system_violinplot
+    from BigDFT.PostProcessing import dict_distplot
     nsubplots = len(cns)
     if axs is None:
         fig, axs = plt.subplots(1, nsubplots)
@@ -967,7 +999,7 @@ def _plot_systems_violinplot(cns, axs, titles):
         fig = None
     for ax, cn, title in zip(axs, cns, titles):
         ax.set_title(title)
-        system_violinplot(cn, ax, widths=1.0)
+        dict_distplot(cn, ax, reuse_ticks=True, widths=1.0)
     if fig is not None:
         fig.tight_layout()
     return axs
@@ -1134,7 +1166,8 @@ def system_from_log(log, fragmentation=None):
 
     Args:
        log (Logfile): the logfile of the QM run. In general the execution
-           should be performed with Linear Scaling formalism.
+           should be performed with Linear Scaling formalism, but
+           also other executions are possible (dry_run for instance).
        fragmentation (str): the scheme to be used for the fragmentation in the
            case if not provided internally by the logfile.
            The possible values are ``atomic`` and ``full``, in which case the
@@ -1145,14 +1178,19 @@ def system_from_log(log, fragmentation=None):
         fragments.
     """
     from BigDFT.Fragments import Fragment
+    from BigDFT.UnitCells import UnitCell
     name = log.log.get('run_name', 'FULL') + ':0'
 
     full_system = System()
     posinp = log.log.get('posinp')
     if posinp is not None and not isinstance(posinp, str):
         full_system[name] = Fragment(posinp=posinp)
+        cell = UnitCell(cell=posinp.get('cell'),
+                        units=posinp.get('units', 'angstroem'))
     else:
         full_system[name] = Fragment(astruct=log.astruct)
+        cell = UnitCell(cell=log.astruct.get('cell'),
+                        units=log.astruct.get('units', 'angstroem'))
 
     full_system.set_logfile_info(log)
 
@@ -1161,6 +1199,7 @@ def system_from_log(log, fragmentation=None):
         return full_system
     elif fragmentation == 'atomic' or 'posinp' not in log.log:
         atomic_system = System()
+        atomic_system.cell = cell
         for iat, at in enumerate(full_system[name]):
             atomic_system['ATOM:' + str(iat)] = Fragment([at])
         return atomic_system
@@ -1178,6 +1217,7 @@ def system_from_log(log, fragmentation=None):
             else:
                 frag_dict[fragid].append(obj)
         frag_system = System()
+        frag_system.cell = cell
         for fragid in frag_dict:
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system

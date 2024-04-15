@@ -9,44 +9,39 @@
 
 
 !> Calculate the exact exchange potential
-subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
-     pkernel,psi,psir,eexctX)
+subroutine exact_exchange_potential(psi_ob,iproc,nproc,glr,dpbox,&
+     pkernel,psir,eexctX)
   use module_precisions
   use module_types
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use module_xc
   use module_dpbox
   use module_bigdft_output
   use locreg_operations
   use locregs
+  use orbitalbasis
   use at_domain, only: domain_geocode
   use module_bigdft_mpi
   use module_bigdft_arrays
   implicit none
 !!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode             !< Determine Boundary conditions
+  type(orbital_basis), intent(in) :: psi_ob
   integer, intent(in) :: iproc,nproc                  !< MPI information
-  integer, intent(in) :: nspin                    !< spin and ...
-  type(xc_info), intent(in) :: xc
   type(locreg_descriptors), intent(in) :: glr          !< Local region descriptors
   type(denspot_distribution), intent(in) :: dpbox
-  type(orbitals_data), intent(in) :: orbs             !< Orbitals
-  real(wp), dimension(array_dim(glr),orbs%nspinor,orbs%norbp), intent(in) :: psi
   type(coulomb_operator), intent(inout) :: pkernel
   real(gp), intent(out) :: eexctX
-  real(wp), dimension(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp)), intent(out) :: psir
+  real(wp), dimension(max(1,dpbox_exctx_dim(dpbox, psi_ob%orbs%norb, psi_ob%orbs%norbp))), intent(out) :: psir
   !local variables
   character(len=*), parameter :: subname='exact_exchange_potential'
-  integer :: ierr,ispinor,ispsiw,ispin,norb,ncall
+  integer :: ispinor,ispsiw,ispin,norb,ncall
   integer :: i1,i2,i3p,iorb,iorbs,jorb,jorbs,ispsir,ind3,ind2,ind1i,ind1j,jproc,igran,ngran
-  real(gp) :: ehart,hfac,exctXfac,sign,sfac,hfaci,hfacj
+  real(gp) :: ehart,hfac,sign,sfac,hfaci,hfacj
   type(workarr_sumrho) :: w
   integer, dimension(:,:), allocatable :: ncommarr
   real(wp), dimension(:), allocatable :: psiw
   real(wp), dimension(:,:,:,:), allocatable :: rp_ij
 
   !call timing(iproc,'Exchangecorr  ','ON')
-
-  exctXfac = xc_exctXfac(xc)
 
   eexctX=0.0_gp
 
@@ -57,7 +52,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
   !put to szero the offset to subtract the energy of the momentum
   !pkernel(1)=0.0_dp
 
-  psiw = f_malloc(max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp), 1),id='psiw')
+  psiw = f_malloc(max(dpbox_exctx_dim(dpbox, psi_ob%orbs%norb, psi_ob%orbs%norbp), 1),id='psiw')
 
 !!$  if (geocode == 'F') then
   if (domain_geocode(glr%mesh%dom) == 'F') then
@@ -69,8 +64,8 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
   !and switch the values of the function
   ispinor=1
   ispsiw=1
-  do iorb=1,orbs%norbp
-     call daub_to_isf(glr,w,psi(1,ispinor,iorb),psiw(ispsiw))
+  do iorb=1,psi_ob%orbs%norbp
+     call daub_to_isf(glr,w,psi_ob%phis_wvl(1+(iorb-1)*array_dim(glr)),psiw(ispsiw))
      ispsir=1+(iorb-1)*dpbox%ngatherarr(0,1)
      do jproc=0,nproc-1
         !write(*,'(a,1x,8(i10))'),'iproc,jproc',iproc,jproc,iorb,orbs%norbp,ispsir,ispsiw,&
@@ -78,7 +73,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
         call vcopy(dpbox%ngatherarr(jproc,1),psiw(ispsiw),1,psir(ispsir),1)
         ispsiw=ispsiw+dpbox%ngatherarr(jproc,1)
         if (jproc /= nproc-1) then
-           do jorb=iorb,orbs%norbp
+           do jorb=iorb,psi_ob%orbs%norbp
               ispsir=ispsir+dpbox%ngatherarr(jproc,1)
            end do
            do jorb=1,iorb-1
@@ -100,7 +95,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
 
      !count array for orbitals => components
      do jproc=0,nproc-1
-        ncommarr(jproc,1)=dpbox%ngatherarr(jproc,1)*orbs%norb_par(iproc,0)
+        ncommarr(jproc,1)=dpbox%ngatherarr(jproc,1)*psi_ob%orbs%norb_par(iproc,0)
      end do
      !displacement array for orbitals => components
      ncommarr(0,2)=0
@@ -109,7 +104,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
      end do
      !count array for components => orbitals
      do jproc=0,nproc-1
-        ncommarr(jproc,3)=dpbox%ngatherarr(iproc,1)*orbs%norb_par(jproc,0)
+        ncommarr(jproc,3)=dpbox%ngatherarr(iproc,1)*psi_ob%orbs%norb_par(jproc,0)
      end do
      !displacement array for components => orbitals
      ncommarr(0,4)=0
@@ -128,18 +123,18 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
           comm=bigdft_mpi%mpi_comm)
 
   else
-     call vcopy(dpbox%ndimpot*orbs%norb,psir(1),1,psiw(1),1)
+     call vcopy(dpbox%ndimpot*psi_ob%orbs%norb,psir(1),1,psiw(1),1)
   end if
 
   !this is the array of the actions of the X potential on psi
-  call f_zero(dpbox%ndimpot*orbs%norb,psir(1))
+  call f_zero(psir(1),dpbox%ndimpot*psi_ob%orbs%norb)
 
   !build the partial densities for the poisson solver, calculate the partial potential
   !and accumulate the result
   !do it for different spins
   !for non spin-polarised systems there is a factor of two
   !non-collinear spin not yet implemented
-  if (nspin==2) then
+  if (psi_ob%orbs%nspin==2) then
      sfac=1.0_gp
   else 
      sfac=0.5_gp
@@ -154,20 +149,20 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
   rp_ij = f_malloc((/ dpbox%mesh%ndims(1), dpbox%mesh%ndims(2), dpbox%n3p, ngran /),id='rp_ij')
 
   !number of orbitals, all quantum numbers
-  norb=orbs%norb!*orbs%nkpts, for the future
+  norb=psi_ob%orbs%norb!*orbs%nkpts, for the future
   iorb=1
   jorb=1
   ncall=0
-  do ispin=1,nspin
+  do ispin=1,psi_ob%orbs%nspin
      if (ispin==1) then
         iorb=1
         jorb=1
-        norb=orbs%norbu
+        norb=psi_ob%orbs%norbu
         sign=1.0_gp
      else
-        iorb=orbs%norbu+1
-        jorb=orbs%norbu+1
-        norb=orbs%norb
+        iorb=psi_ob%orbs%norbu+1
+        jorb=psi_ob%orbs%norbu+1
+        norb=psi_ob%orbs%norb
         sign=-1.0_gp
      end if
      orbital_loop: do
@@ -176,7 +171,7 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
         hfac=1/dpbox%mesh%volume_element
         do igran=1,ngran
            if (iorb > norb) exit orbital_loop
-           if (orbs%spinsgn(iorb) == sign .and. orbs%spinsgn(jorb) == sign) then
+           if (psi_ob%orbs%spinsgn(iorb) == sign .and. psi_ob%orbs%spinsgn(jorb) == sign) then
               !calculate partial density (real functions), no spin-polarisation
               do i3p=1,dpbox%n3p
                  ind3=(i3p-1)*dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)
@@ -200,10 +195,10 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
         iorb=iorbs
         do igran=1,ngran
            if (iorb > norb) exit orbital_loop
-           if (orbs%spinsgn(iorb) == sign .and. orbs%spinsgn(jorb) == sign) then
+           if (psi_ob%orbs%spinsgn(iorb) == sign .and. psi_ob%orbs%spinsgn(jorb) == sign) then
               !this factor is only valid with one k-point
               !can be easily generalised to the k-point case
-              hfac=sfac*orbs%occup(iorb)*orbs%occup(jorb)
+              hfac=sfac*psi_ob%orbs%occup(iorb)*psi_ob%orbs%occup(jorb)
 
               !print *,'test',iproc,iorb,jorb,sum(rp_ij(:,:,:,igran))
               !partial exchange term for each partial density
@@ -211,7 +206,8 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
               if (iproc == 0 .and. get_verbose_level() > 1) then
                  !write(*,*)'Exact exchange calculation: spin, orbitals:',ispin,iorb,jorb
                  call yaml_comment('Exact exchange calculation: ' // trim(yaml_toa( nint(real(ncall,gp)/ &
-                 &    real(orbs%norbu*(orbs%norbu+1)/2+orbs%norbd*(orbs%norbd+1)/2,gp)*100.0_gp),fmt='(i3)')) // '%')
+                      &    real(psi_ob%orbs%norbu*(psi_ob%orbs%norbu+1)/2+&
+                      psi_ob%orbs%norbd*(psi_ob%orbs%norbd+1)/2,gp)*100.0_gp),fmt='(i3)')) // '%')
               end if
               
               call H_potential('D',pkernel,rp_ij(1,1,1,igran),rp_ij,ehart,0.0_dp,.false.,&
@@ -237,11 +233,11 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
         iorb=iorbs
         do igran=1,ngran
            if (iorb > norb) exit orbital_loop
-           if (orbs%spinsgn(iorb) == sign .and. orbs%spinsgn(jorb) == sign) then
+           if (psi_ob%orbs%spinsgn(iorb) == sign .and. psi_ob%orbs%spinsgn(jorb) == sign) then
               !this factor is only valid with one k-point
               !we have to correct with the kwgts if we want more than one k-point
-              hfaci=-sfac*orbs%occup(jorb)
-              hfacj=-sfac*orbs%occup(iorb)
+              hfaci=-sfac*psi_ob%orbs%occup(jorb)
+              hfacj=-sfac*psi_ob%orbs%occup(iorb)
 
               if (iorb /= jorb) then
                  !accumulate the results for each of the wavefunctions concerned
@@ -282,10 +278,6 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
   end do
   call f_free(rp_ij)
 
-  !the exact exchange energy is half the Hartree energy (which already has another half)
-  eexctX=-exctXfac*eexctX
-
-  if (iproc == 0) call yaml_map('Exact Exchange Energy',eexctX,fmt='(1pe18.1)')
   !if (iproc == 0) write(*,'(1x,a,1x,1pe18.11)')'Exact Exchange Energy:',eexctX
 
   !assign the potential for each function
@@ -304,13 +296,13 @@ subroutine exact_exchange_potential(iproc,nproc,xc,nspin,glr,orbs,dpbox,&
 
      !redress the potential
      ispsiw=1
-     do iorb=1,orbs%norbp
+     do iorb=1,psi_ob%orbs%norbp
         ispsir=1+(iorb-1)*dpbox%ngatherarr(0,1)
         do jproc=0,nproc-1
            call vcopy(dpbox%ngatherarr(jproc,1),psiw(ispsir),1,psir(ispsiw),1)
            ispsiw=ispsiw+dpbox%ngatherarr(jproc,1)
            if (jproc /= nproc-1) then
-              do jorb=iorb,orbs%norbp
+              do jorb=iorb,psi_ob%orbs%norbp
                  ispsir=ispsir+dpbox%ngatherarr(jproc,1)
               end do
               do jorb=1,iorb-1
@@ -346,7 +338,7 @@ subroutine prepare_psirocc(iproc,nproc,glr,orbsocc,dpbox,psiocc,psirocc)
   real(wp), dimension(dpbox_exctx_dim(dpbox, orbsocc%norb, orbsocc%norbp)), intent(out) :: psirocc
   !local variables
   character(len=*), parameter :: subname='prepare_psirocc'
-  integer :: ierr,ispinor,ispsiw
+  integer :: ispinor,ispsiw
   integer :: iorb,jorb,ispsir,jproc
   type(workarr_sumrho) :: w
   integer, dimension(:,:), allocatable :: ncommocc
@@ -434,6 +426,178 @@ subroutine prepare_psirocc(iproc,nproc,glr,orbsocc,dpbox,psiocc,psirocc)
 
 END SUBROUTINE prepare_psirocc
 
+subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexctX)
+  use module_precisions
+  use module_types
+  use orbitalbasis
+  use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_bigdft_mpi
+  use overlap_point_to_point
+  use locregs
+  use locreg_operations
+  use module_bigdft_arrays
+  use f_enums
+  use yaml_output
+  use yaml_strings
+  use gpu_utils_interfaces
+  implicit none
+  type(orbital_basis), intent(in) :: psi_ob
+  integer, intent(in) :: iproc, nproc
+  type(locreg_descriptors), intent(in) :: glr
+  type(coulomb_operator), intent(inout) :: pkernel
+  real(gp), intent(out) :: eexctX
+  real(wp), dimension(max(glr%mesh%ndim * psi_ob%orbs%norbp, 1)), intent(out) :: pot
+
+  real(wp), dimension(:), allocatable :: psir
+  real(wp), dimension(:), allocatable :: rp_ij
+  integer, dimension(:,:), allocatable :: nobj_par
+  type(ket) :: psi_it
+  type(OP2P_data) :: OP2P
+  type(OP2P_iterator) :: iter
+  type(workarr_sumrho) :: w
+  integer :: ndim, ngroup, igpu, gpudirect, prc
+  logical :: symmetric
+  real(gp) :: sfac
+  real(f_double) :: tel,trm
+
+!!$            call exact_exchange_potential_round(iproc,nproc,xc,orbs%nspin,Lzd%Glr,orbs,&
+!!$                0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
+!!$                pkernel,psi,pot(ispot),eH_KS%eexctX)
+  
+  !the psi should be transformed in real space, do it within the orbital basis iterators
+  psir = f_malloc0(psi_ob%orbs%norbp * glr%mesh%ndim, id='psir')
+  !iterate over the orbital_basis
+  psi_it=orbital_basis_iterator(psi_ob)
+  do while(ket_next_locreg(psi_it))
+     call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
+     do while(ket_next(psi_it,ilr=psi_it%ilr))
+        call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,psir((psi_it%iorbp-1)*psi_it%lr%mesh%ndim + 1))
+     end do
+     !deallocations of work arrays
+     call deallocate_work_arrays_sumrho(w)
+  end do
+
+  !starting new approach for the exact exchange
+  !vpsi_tmp = f_malloc0([Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i, orbs%norbp],id='vpsi_tmp')
+  if (psi_ob%orbs%nspin==2) then
+     sfac=1.0_gp
+     ngroup=2
+  else
+     sfac=0.5_gp
+     ngroup=1
+  end if
+  !construct the OP2P scheme and test it
+  !use temporaryly tyhe nvrct_par array
+  nobj_par = f_malloc0((/ 0.to.nproc-1, 1.to.ngroup /),id='nobj_par')
+
+  call fill_nobj_par_for_OP2P(nproc,ngroup,psi_ob%orbs,nobj_par)
+
+  ndim=int(glr%mesh%ndim)
+
+  symmetric=.false.
+  call f_zero(pot)
+  !if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
+  !Comment because the test is not fully operational.
+!!$ call OP2P_unitary_test(bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric)
+  call PS_get_GPU_setup(pkernel,igpu,gpudirect)
+  ! if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
+  !    igpu=0
+  !    if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
+  ! else
+  !    igpu=pkernel%igpu
+  ! end if
+  ! gpudirect=0
+  ! !check that we did not deactivate gpudirect manually
+  ! if(igpu==1 .and. pkernel%use_gpu_direct) gpudirect=1
+
+  if (pkernel%igpu > 0 .and. igpu == 0 .and. iproc==0) then
+     call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
+  end if
+  call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
+
+  !initialization deactivates gpudirect if not enough memory (these parts should go via accessors in the PS_set_options somehow)
+  if(gpudirect==1 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
+
+  !allocate work array for the internal exctx calculation
+  rp_ij = f_malloc(ndim,id='rp_ij')
+  eexctX=0.0_gp
+  !initialize the OP2P descriptor for the communication
+  call set_OP2P_iterator(pkernel%igpu, iproc,OP2P,iter,psi_ob%orbs%norbp,psir,pot(1:OP2P%ndim*psi_ob%orbs%norbp))!vpsi_tmp)
+  !main loop
+  if (iproc == 0) call yaml_newline()
+  OP2P_exctx_loop: do
+     call OP2P_communication_step(pkernel%igpu, iproc,OP2P,iter)
+
+     if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu)
+
+     if (iter%event == OP2P_EXIT) exit OP2P_exctx_loop
+     call internal_calculation_exctx(iter%istep,sfac,pkernel,psi_ob%orbs%norb,psi_ob%orbs%occup,psi_ob%orbs%spinsgn,&
+          iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
+          iter%phi_i,iter%phi_j,eexctX,rp_ij)
+
+     if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !sync for correct timing on host side. Not required for correctness
+
+     if (iproc == 0) then
+        call OP2P_info(iter,OP2P,prc,tel,trm)
+        call yaml_comment('Exact exchange calculation: '+prc**'(i3)'+&
+             '%; Time (s): Elapsed='+tel**'(1pg12.2)'&
+             +', Remaining='+trm**'(1pg12.2)')
+     end if
+  end do OP2P_exctx_loop
+
+  !we need to get the result back from the card (and synchronize with it, finally)
+  if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
+     !call get_gpu_data(1, eH_KS%eexctX, pkernel%GPU%eexctX )
+     !call synchronize()
+     !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
+     !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
+     !              pkernel%stay_on_gpu=0
+     call get_gpu_data_interface(pkernel%igpu, 1, eexctX, pkernel%GPU%eexctX)
+     call synchronize_interface(pkernel%igpu)
+     call gpumemset_interface(pkernel%igpu, pkernel%GPU%eexctX,0,1)
+  end if
+  call free_OP2P_data(pkernel%igpu, OP2P)
+  if (nproc>1) call fmpi_allreduce(eexctX,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+  !call f_memcpy(n=ndim*orbs%norbp,src=vpsi_tmp(1,1),dest=pot(ispot))
+  call f_free(nobj_par)
+  call f_free(rp_ij)
+  !call f_free(vpsi_tmp)
+
+
+!!$            call exact_exchange_potential_round_clean(iproc,nproc,xc,orbs%nspin,&
+!!$                 Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,orbs,&
+!!$                 !0.5_gp*Lzd%hgrids(1),0.5_gp*Lzd%hgrids(2),0.5_gp*Lzd%hgrids(3),&
+!!$                 pkernel,psir,pot(ispot),eH_KS%eexctX)
+
+  call f_free(psir)
+
+  !call exact_exchange_potential_op2p(iproc,nproc,xc,Lzd%Glr,orbs,pkernel,psi,pot(ispot),eH_KS%eexctX)
+end subroutine exact_exchange_potential_op2p
+
+subroutine fill_nobj_par_for_OP2P(nproc,ngroup,orbs,nobj_par)
+  use module_types, only: orbitals_data
+  implicit none
+  integer, intent(in) :: nproc,ngroup
+  type(orbitals_data), intent(in) :: orbs
+  integer, dimension(0:nproc-1,ngroup), intent(out) :: nobj_par
+  !local variables
+  integer :: isorb,jproc,norbp
+
+  isorb=0
+  do jproc=0,nproc-1
+     norbp=orbs%norb_par(jproc,0)
+     !transition region
+     if (isorb+norbp > orbs%norbu .and. isorb < orbs%norbu) then
+        nobj_par(jproc,1)=orbs%norbu-isorb
+        if (ngroup==2) nobj_par(jproc,2)=isorb+norbp-orbs%norbu
+     else if (isorb >= orbs%norbu .and. ngroup==2) then
+        nobj_par(jproc,2)=norbp
+     else
+        nobj_par(jproc,1)=norbp
+     end if
+     isorb=isorb+norbp
+  end do
+end subroutine fill_nobj_par_for_OP2P
 
 !> Calculate the exact exchange potential only on virtual orbitals
 !! by knowing the occupied orbitals and their distribution
@@ -462,7 +626,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,glr,orbsocc,orbsvirt,
   real(wp), dimension(dpbox_exctx_dim(dpbox, orbsvirt%norb, orbsvirt%norbp)), intent(out) :: psirvirt
   !local variables
   character(len=*), parameter :: subname='exact_exchange_potential_virt'
-  integer :: ierr,ispinor,ispsiw,ispin,norbocc,norbvirt
+  integer :: ispinor,ispsiw,ispin,norbocc,norbvirt
   integer :: i1,i2,i3p,iorb,iorbs,jorb,jorbs,ispsir,ind3,ind2,ind1i,ind1j,jproc,igran,ngran
   real(gp) :: ehart,hfac,sign,sfac,hfaci
   type(workarr_sumrho) :: w

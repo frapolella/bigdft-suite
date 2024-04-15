@@ -16,6 +16,7 @@ class UnitCell:
     """
     def __init__(self, cell=None, units="bohr"):
         from BigDFT.Atoms import AU_to_A, IsAngstroem
+        from warnings import warn
 
         # Early exit for free boundary condition
         if cell is None:
@@ -28,7 +29,9 @@ class UnitCell:
         if isinstance(cell[0], list):
             self.cell = cell
         else:
-            self.cell = [[cell[0], 0, 0], [0, cell[1], 0], [0, 0, cell[2]]]
+            self.cell = [[float(cell[0]), 0, 0],
+                         [0, float(cell[1]), 0],
+                         [0, 0, float(cell[2])]]
 
         # Check that the unit cell is valid
         if self[2, 2] == float("inf") and not (self[1, 1] == float("inf") and
@@ -41,7 +44,7 @@ class UnitCell:
         elif self[0, 1] != 0 or self[0, 2] != 0 or \
                 self[1, 0] != 0 or self[1, 2] != 0 or \
                 self[2, 0] != 0 or self[2, 1] != 0:
-            raise ValueError("Non-orthorhombic cells not supported")
+            warn("Non-orthorhombic cells not well supported")
 
         for i in range(3):
             for j in range(3):
@@ -149,15 +152,43 @@ class UnitCell:
 
     def to_reduced(self, pos):
         """
-        Convert a vector which is in reduced units to cartesian units.
+        Convert a vector which is in cartesian units to reduced units.
 
         Returns:
             (list): the position in reduced coordinates.
         """
-        from numpy import array
+        from numpy import array, round
         from numpy.linalg import solve
 
-        return solve(array(self.cell), pos)
+        return round(solve(array(self.cell), pos), 6)
+
+    def get_length_angle(self, units="bohr"):
+        """
+        Returns a description of the unit cell in terms of side lengths
+        and angles.
+
+        Returns:
+            (list): list of 3 sides.
+            (list): list of 3 angles.
+        """
+        from numpy.linalg import norm
+        from numpy import arccos, dot, pi
+        from BigDFT.Atoms import AU_to_A, IsAngstroem
+
+        if IsAngstroem(units):
+            conv = AU_to_A
+        else:
+            conv = 1
+
+        a = norm(self[0, :])
+        b = norm(self[1, :])
+        c = norm(self[2, :])
+
+        alpha = arccos(dot(self[1, :], self[2, :]) / (b * c)) * (180 / pi)
+        beta = arccos(dot(self[0, :], self[2, :]) / (a * c)) * (180 / pi)
+        gamma = arccos(dot(self[0, :], self[1, :]) / (a * b)) * (180 / pi)
+
+        return [a * conv, b * conv, c * conv], [alpha, beta, gamma]
 
     def mirror_point(self, pos):
         """
@@ -198,6 +229,40 @@ class UnitCell:
                                   pos[2] + koff*k])
 
         return plist
+
+    def tiling_vectors(self, n):
+        """
+        Given a cell, computed the displacement vectors associated to its 
+        repetition n times in the periodic directions (from -n to n)
+
+        Args:
+            n (int or array): number of repetition
+
+        Returns
+            (list): the displacement vectors
+            (list): the periodic cell indices
+        """
+        from numpy import meshgrid, where, array, isinf, nan_to_num
+
+        if isinstance(n, int) or isinstance(n, float):
+            n = [int(n) for i in range(3)]
+        n = array(n)
+        cell = self.cell
+        id_inf, _ = where(isinf(cell))
+        n[id_inf] = 0
+
+        x, y, z = [range(-i, i+1) for i in n]
+        X, Y, Z = meshgrid(x, y, z)
+        X, Y, Z = X.flatten(), Y.flatten(), Z.flatten()  # lattice coefficients
+
+        a1, a2, a3 = nan_to_num(cell, posinf=0)
+        A1 = ((X*a1.reshape(-1, 1)).T).reshape(X.size, 3)
+        A2 = ((Y*a2.reshape(-1, 1)).T).reshape(Y.size, 3)
+        A3 = ((Z*a3.reshape(-1, 1)).T).reshape(Z.size, 3)
+        R_ij = A1+A2+A3  # periodic images 
+        idx = [(i, j, k) for i, j, k in zip(X, Y, Z)]
+
+        return [list(i) for i in R_ij], idx
 
 
 def _example():

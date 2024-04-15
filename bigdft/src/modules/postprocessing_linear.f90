@@ -586,7 +586,7 @@ module postprocessing_linear
       real(kind=8),dimension(:),allocatable :: tmparr
       character(len=*),parameter :: subname='build_ks_orbitals'
       real(wp), dimension(:,:,:), pointer :: mom_vec_fake
-      type(work_mpiaccumulate) :: energs_work
+      !type(work_mpiaccumulate) :: energs_work
       integer,dimension(:,:),allocatable :: ioffset_isf
       integer :: nstates_max, ndimcoeff, ist, nsize, iorb
       logical :: overlap_calculated=.false. ! recalculate just to be safe
@@ -594,9 +594,9 @@ module postprocessing_linear
 
       nullify(mom_vec_fake)
 
-      energs_work = work_mpiaccumulate_null()
-      energs_work%ncount = 4
-      call allocate_work_mpiaccumulate(energs_work)
+      ! energs_work = work_mpiaccumulate_null()
+      ! energs_work%ncount = 4
+      ! call allocate_work_mpiaccumulate(energs_work)
 
 
       !debug
@@ -633,7 +633,7 @@ module postprocessing_linear
          call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
               energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
               order_taylor,input%lin%max_inversion_error,&
-              input%calculate_KS_residue,input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
+              input%calculate_KS_residue,input%calculate_gap, .false., input%lin%coeff_factor, &
               input%tel, input%occopt, .false., input%store_overlap_matrices)
          !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
@@ -738,7 +738,7 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr, at, rxyz, phiwork_global)
+           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
 
 !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
 !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
@@ -806,10 +806,12 @@ module postprocessing_linear
       call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
            energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
            order_taylor, input%lin%max_inversion_error, &
-           input%calculate_KS_residue, input%calculate_gap, energs_work, .false., input%lin%coeff_factor, &
+           input%calculate_KS_residue, input%calculate_gap, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices, updatekernel=.false.)
       !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
-      energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
+  
+      energy=energy_kohn_sham(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
+
       energyDiff=energy-energyold
       energyold=energy
 
@@ -818,7 +820,7 @@ module postprocessing_linear
       !!    call f_free_ptr(tmb%psit_f)
       !!end if
 
-      call deallocate_work_mpiaccumulate(energs_work)
+      !call deallocate_work_mpiaccumulate(energs_work)
 
     end subroutine build_ks_orbitals
 
@@ -966,7 +968,7 @@ module postprocessing_linear
 !!           orbs_ks, lzd%glr, &
 !!           at, rxyz, phiwork_global, iorb_shift=istart_ks-1)
       call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
-           orbs_ks, lzd%glr, at, rxyz, psi_global_local, iorb_shift=istart_ks-1)
+           lzd, orbs_ks, at, rxyz, psi_global_local, iorb_shift=istart_ks-1)
 
       !!lzd_global = local_zone_descriptors_null()
       !!allocate(lzd_global%llr(orbs%norb),stat=istat)
@@ -1058,7 +1060,7 @@ module postprocessing_linear
       real(kind=8),dimension(:),allocatable :: tmparr
       character(len=*),parameter :: subname='build_ks_orbitals'
       real(wp), dimension(:,:,:), pointer :: mom_vec_fake
-      type(work_mpiaccumulate) :: energs_work
+      !type(work_mpiaccumulate) :: energs_work
       integer,dimension(:,:),allocatable :: ioffset_isf
       integer :: nstates_max, ndimcoeff, ist, nsize, iorb
       logical :: overlap_calculated=.false. ! recalculate just to be safe
@@ -1154,7 +1156,7 @@ module postprocessing_linear
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
            toi(input%output_wf), &
-           orbs, KSwfn%Lzd%Glr, at, rxyz, phiwork_global)
+           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
 
     !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
     !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &

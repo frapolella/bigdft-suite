@@ -360,7 +360,7 @@ class Fragment(MutableSequence):
         """
         from numpy import mean, ravel
         pos = [at.get_position(units=units, cell=cell) for at in self]
-        return ravel(mean(pos, axis=0))
+        return ravel(mean(pos, axis=0)).tolist()
 
     def center_of_charge(self):  # , zion):
         """
@@ -592,7 +592,7 @@ class Fragment(MutableSequence):
 
         # Translate back to the origin.
         centroid = self.centroid
-        self.translate(-1.0 * centroid)
+        self.translate([-1.0 * x for x in centroid])
 
         # Build the rotation
         rot = identity(3)
@@ -673,42 +673,6 @@ class Fragment(MutableSequence):
         """
         R = RotoTranslation(reference, self)
         return R.J
-
-
-class Lattice():
-    """
-    Defines the fundamental objects to deal with periodic systems
-    """
-
-    def __init__(self, vectors):
-        self.vectors = vectors
-
-    def grid(self, origin=[0.0, 0.0, 0.0], extremes=None, radius=None):
-        """
-        Produces a set of translation vectors from a given origin
-        """
-        import numpy as np
-        transl = []
-        g = [[], [], []]  # the grid of discrete translations
-        if extremes is not None:
-            # print extremes
-            for i, d in enumerate(extremes):
-                for k in range(d[0], d[1] + 1):
-                    g[i].append(k)
-            # print g
-            for i in g[0]:
-                arri = np.array(self.vectors[0]) * i
-                for j in g[1]:
-                    arrj = np.array(self.vectors[1]) * j + arri
-                    for k in g[2]:
-                        arrk = np.array(self.vectors[2]) * k + arrj
-                        vect = np.array(origin) + arrk
-                        app = True
-                        if radius is not None:
-                            app = np.linalg.norm(arrk) < radius
-                        if app:
-                            transl.append(vect)
-        return transl
 
 
 def _example():

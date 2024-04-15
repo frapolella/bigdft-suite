@@ -44,7 +44,7 @@ OCL_SOURCES = liborbs_utils.h utils.c liborbs_ocl.h \
 	Preconditioner.c Preconditioner.h \
 	Hamiltonian.c Hamiltonian.h \
 	Density.c Density.h
-OCL_CPPFLAGS = -I@OCL_INCLUDE_PATH@
+OCL_CPPFLAGS = @OCL_INCLUDE@
 else
 OCL_SOURCES = utils_fake.c
 endif
@@ -77,7 +77,6 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	reformatting.f90 \
 	kernel_per_optim.f90 \
 	kernel_slab_simple.f90 \
-	precond_hyb.f90 \
 	precond_slab.f90 \
 	precond_per_optim.f90 \
 	scalprod.f90 \

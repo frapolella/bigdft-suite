@@ -61,6 +61,9 @@ module sparsematrix
   public :: diagonalizeHamiltonian2
   public :: get_minmax_eigenvalues
   public :: resize_matrix_to_taskgroup
+  public :: trace_AB
+  public :: trace_A
+  public :: sparsematrix_axpy, sparsematrix_traceAB
 
 
   interface compress_matrix_distributed_wrapper
@@ -1312,6 +1315,7 @@ module sparsematrix
    subroutine sparsemm_new(iproc, smat, a_seq, b, c)
      use yaml_output
      use dynamic_memory
+     use mpif_module, only: mpi_wtime
      implicit none
 
      !Calling Arguments
@@ -2276,6 +2280,51 @@ module sparsematrix
 
    end subroutine delete_coupling_terms
 
+!> Calculates the trace of the spin component ispin of the matrix product amat*bmat.
+    !! WARNING: It is mandatory that the sparsity pattern of amat be contained
+    !! within the sparsity pattern of bmat!
+    function trace_AB(iproc, nproc, comm, asmat, bsmat, amat, bmat, ispin)
+      use dynamic_memory
+      implicit none
+
+      ! Calling arguments
+      integer,intent(in) :: iproc, nproc, comm, ispin
+      type(sparse_matrix),intent(in) :: asmat, bsmat
+      type(matrices),intent(in) :: amat
+      type(matrices),intent(in) :: bmat
+      real(kind=mp) :: trace_AB
+
+      ! Local variables
+      integer :: iashift, ibshift
+
+      iashift=(ispin-1)*asmat%nvctrp_tg
+      ibshift=(ispin-1)*bsmat%nvctrp_tg
+
+      trace_AB = trace_sparse_matrix_product(iproc, nproc, comm, asmat, bsmat, &
+                 amat%matrix_compr(iashift+1:), &
+                 bmat%matrix_compr(ibshift+1:))
+
+    end function trace_AB
+
+
+    !> Calculates the trace of the spin component ispin of the matrix amat
+    function trace_A(iproc, nproc, comm, asmat, amat, ispin)
+      implicit none
+
+      ! Calling arguments
+      integer,intent(in) :: iproc, nproc, comm, ispin
+      type(sparse_matrix),intent(in) :: asmat
+      type(matrices),intent(in) :: amat
+      real(kind=mp) :: trace_A
+
+      ! Local variables
+      integer :: iashift
+
+      iashift=(ispin-1)*asmat%nvctrp_tg
+
+      trace_A = trace_sparse_matrix(iproc, nproc, comm, asmat, amat%matrix_compr(iashift+1:))
+
+    end function trace_A
 
    subroutine synchronize_matrix_taskgroups(iproc, nproc, smat, mat)
      use dynamic_memory
@@ -2287,6 +2336,7 @@ module sparsematrix
       type(matrices),intent(in) :: mat
 
       ! Local variables
+      logical :: has_to_wait
       integer :: ncount, itg, iitg, ispin, ishift, ist_send, ist_recv
       integer,dimension(:),allocatable :: request
       real(kind=mp),dimension(:),allocatable :: recvbuf
@@ -2305,6 +2355,7 @@ module sparsematrix
               ishift = (ispin-1)*smat%nvctrp_tg
 
               ncount = 0
+              has_to_wait=.false.
               do itg=1,smat%ntaskgroupp
                   iitg = smat%taskgroupid(itg)
                   ist_send = smat%taskgroup_startend(1,1,iitg) - smat%isvctrp_tg
@@ -2315,14 +2366,19 @@ module sparsematrix
                   if (smat%mpi_groups(iitg)%nproc>1) then
                      !call mpiiallred(mat%matrix_compr(ishift+ist_send), recvbuf(ist_recv), ncount, &
                      !      mpi_sum, smat%mpi_groups(iitg)%mpi_comm, request(itg))
+                     has_to_wait=.true. 
                      call fmpi_allreduce(sendbuf=mat%matrix_compr(ishift+ist_send),&
                            recvbuf=recvbuf(ist_recv),count=ncount,op=FMPI_SUM,&
                            comm=smat%mpi_groups(iitg)%mpi_comm,request=request(itg))
                   else
+                      request(itg)=FMPI_REQUEST_NULL
                       call vcopy(ncount, mat%matrix_compr(ishift+ist_send), 1, recvbuf(ist_recv), 1)
                   end if
               end do
-              if (smat%mpi_groups(iitg)%nproc > 1) then
+              !LG: this seems an inaccurate statement as it triggers the waitall only wrt the last tarskgroup
+              !changed with the has_to_wait bool
+              !if (smat%mpi_groups(iitg)%nproc > 1) then
+              if (has_to_wait) then                
                   call fmpi_waitall(smat%ntaskgroupp, request)
               end if
               ncount = 0
@@ -3270,5 +3326,35 @@ module sparsematrix
       call f_release_routine()
 
     end subroutine resize_matrix_to_taskgroup
+
+
+    subroutine sparsematrix_axpy(a, X, Y)
+       implicit none
+       real(mp), intent(in) :: a
+       type(chess_matrix), intent(in) :: X
+       type(chess_matrix), intent(inout) :: Y
+
+       !we should write it in a way such as to be compliant with the sparsity pattern of Y
+       call daxpy(Y%metadata%nvctr*Y%metadata%nspin,a,&
+                  X%data%matrix_compr,1,Y%data%matrix_compr,1)
+
+    end subroutine sparsematrix_axpy
+
+    function sparsematrix_traceAB(iproc, nproc, comm, A, B) result(energy)
+     implicit none
+     integer, intent(in) :: iproc, nproc, comm
+     type(chess_matrix), intent(in) :: A, B
+     real(mp) :: energy
+     !local variables
+     integer :: ispin
+        
+      call f_timing(TCAT_SMAT_MULTIPLICATION,'ON')
+      energy=0.0_mp
+      do ispin=1,B%metadata%nspin
+          energy = energy + trace_AB(iproc, nproc, comm, A%metadata, B%metadata,&
+                                     A%data, B%data, ispin)
+      end do
+      call f_timing(TCAT_SMAT_MULTIPLICATION,'OF')
+    end function
 
 end module sparsematrix

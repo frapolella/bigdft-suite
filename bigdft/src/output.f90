@@ -12,55 +12,88 @@
 
 !> Display the logo of BigDFT subroutine print_logo()
 subroutine print_logo()
-  use yaml_output
+  use yaml_output, scl => yaml_scalar
   use module_bigdft_mpi
   use module_bigdft_config
   implicit none
-  integer :: namelen,ierr
-  character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
+  ! integer :: namelen,ierr
+  ! character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
   integer :: nthreads
   !integer, parameter :: ln = 1024
 !$ integer :: omp_get_max_threads
 
 !  call yaml_comment('Daubechies Wavelets for DFT Pseudopotential Calculations',hfill='=')
 
-
   call yaml_mapping_open('Code logo')
-!logo of BigDFT, new version
-  call yaml_scalar('"__________________________________ A fast and precise DFT wavelet code')
-  call yaml_scalar('|     |     |     |     |     |                                        ')
-  call yaml_scalar('|     |     |     |     |     |      BBBB         i       gggggg       ')
-  call yaml_scalar('|_____|_____|_____|_____|_____|     B    B               g             ')
-  call yaml_scalar('|     |  :  |  :  |     |     |    B     B        i     g              ')
-  call yaml_scalar('|     |-0+--|-0+--|     |     |    B    B         i     g        g     ')
-  call yaml_scalar('|_____|__:__|__:__|_____|_____|___ BBBBB          i     g         g    ')
-  call yaml_scalar('|  :  |     |     |  :  |     |    B    B         i     g         g    ')
-  call yaml_scalar('|--+0-|     |     |-0+--|     |    B     B     iiii     g         g    ')
-  call yaml_scalar('|__:__|_____|_____|__:__|_____|    B     B        i      g        g    ')
-  call yaml_scalar('|     |  :  |  :  |     |     |    B BBBB        i        g      g     ')
-  call yaml_scalar('|     |-0+--|-0+--|     |     |    B        iiiii          gggggg      ')
-  call yaml_scalar('|_____|__:__|__:__|_____|_____|__BBBBB                                 ')
-  call yaml_scalar('|     |     |     |  :  |     |                           TTTTTTTTT    ')
-  call yaml_scalar('|     |     |     |--+0-|     |  DDDDDD          FFFFF        T        ')
-  call yaml_scalar('|_____|_____|_____|__:__|_____| D      D        F        TTTT T        ')
-  call yaml_scalar('|     |     |     |  :  |     |D        D      F        T     T        ')
-  call yaml_scalar('|     |     |     |--+0-|     |D         D     FFFF     T     T        ')
-  call yaml_scalar('|_____|_____|_____|__:__|_____|D___      D     F         T    T        ')
-  call yaml_scalar('|     |     |  :  |     |     |D         D     F          TTTTT        ')
-  call yaml_scalar('|     |     |--+0-|     |     | D        D     F         T    T        ')
-  call yaml_scalar('|_____|_____|__:__|_____|_____|          D     F        T     T        ')
-  call yaml_scalar('|     |     |     |     |     |         D               T    T         ')
-  call yaml_scalar('|     |     |     |     |     |   DDDDDD       F         TTTT          ')
-  call yaml_scalar('|_____|_____|_____|_____|_____|______                    www.bigdft.org   "')
+  !logo of BigDFT, 1.9.4 version
+   call scl('" ___________________________________A fast and precise DFT wavelet code__  ')
+   call scl(' |                                                                        | ')
+   call scl(' |                               :-------::.                              | ')         
+   call scl(' |                               -==========-     .::.                    | ')         
+   call scl(' |               .               -===   .:===-   .====:                   | ')         
+   call scl(' |               ::              -===     -===.   -===.                   | ')         
+   call scl(' |              .::.             -===     -===      .         .....       | ')         
+   call scl(' |              :::.        .    -===..::-===.    -===.    :-=======:-=== | ')         
+   call scl(' |             .::::       .:.   -===========:.   -===.  .====-::::-===== | ')         
+   call scl(' |     ..      .::::.      .::   -===:::::-====:  -===. .====.      :==== | ')         
+   call scl(' |    .::.     :::::.      :::.  -===       -===. -===. :===:        -=== | ')         
+   call scl(' |    .::.    .::::::     .:::.  -===       :===: -===. :===:        :=== | ')         
+   call scl(' |    ::::    .::::::.    .::::  -===      :====. -===. .====.      .==== | ')         
+   call scl(' | ---====::::-======-::::-====--====----======.  -===.  .====-::::-===== | ')         
+   call scl(' | =======-::-========::::==================-.    -===.    :========:-=== | ')         
+   call scl(' | ........::..........::................          ...       ...:..  -=== | ')         
+   call scl(' |         ..          ::.                                           ===- | ')         
+   call scl(' | .......             .. .........................................:====. | ')         
+   call scl(' | ===========--:.       .============================================-.  | ')         
+   call scl(' | ====----=======-.     .====---------------=====------------------:.    | ')         
+   call scl(' | ====      ..-====-.   .===-               :===:                        | ')         
+   call scl(' | ====         .-====   .===-               :===:      .......           | ')         
+   call scl(' | ====           -===-  .===-........       :===:    .:::::::::.         | ')         
+   call scl(' | ====            ====  .============:      :===:   ::::::::::::.        | ')         
+   call scl(' | ====            -===  .====--------.      :===:  .:::::::::::::        | ')         
+   call scl(' | ====           .====  .===-               :===:   :::::::::::::        | ')         
+   call scl(' | ====           -===:  .===-               :===:   .:::::::::::.        | ')         
+   call scl(' | ====         :====-   .===-               :===:     ..:::::..          | ')         
+   call scl(' | ====   ...:-=====:    .===-               :===:                        | ')         
+   call scl(' | ==============-:      .===-               :===:                        | ')         
+   call scl(' | ======-----:..        .===-               :===:                        | ')
+   call scl(' |________________________________________________________www.bigdft.org__| "')                                                                                          
+
+  ! call yaml_scalar('"__________________________________ A fast and precise DFT wavelet code')
+  ! call yaml_scalar('|     |     |     |     |     |                                        ')
+  ! call yaml_scalar('|     |     |     |     |     |      BBBB         i       gggggg       ')
+  ! call yaml_scalar('|_____|_____|_____|_____|_____|     B    B               g             ')
+  ! call yaml_scalar('|     |  :  |  :  |     |     |    B     B        i     g              ')
+  ! call yaml_scalar('|     |-0+--|-0+--|     |     |    B    B         i     g        g     ')
+  ! call yaml_scalar('|_____|__:__|__:__|_____|_____|___ BBBBB          i     g         g    ')
+  ! call yaml_scalar('|  :  |     |     |  :  |     |    B    B         i     g         g    ')
+  ! call yaml_scalar('|--+0-|     |     |-0+--|     |    B     B     iiii     g         g    ')
+  ! call yaml_scalar('|__:__|_____|_____|__:__|_____|    B     B        i      g        g    ')
+  ! call yaml_scalar('|     |  :  |  :  |     |     |    B BBBB        i        g      g     ')
+  ! call yaml_scalar('|     |-0+--|-0+--|     |     |    B        iiiii          gggggg      ')
+  ! call yaml_scalar('|_____|__:__|__:__|_____|_____|__BBBBB                                 ')
+  ! call yaml_scalar('|     |     |     |  :  |     |                           TTTTTTTTT    ')
+  ! call yaml_scalar('|     |     |     |--+0-|     |  DDDDDD          FFFFF        T        ')
+  ! call yaml_scalar('|_____|_____|_____|__:__|_____| D      D        F        TTTT T        ')
+  ! call yaml_scalar('|     |     |     |  :  |     |D        D      F        T     T        ')
+  ! call yaml_scalar('|     |     |     |--+0-|     |D         D     FFFF     T     T        ')
+  ! call yaml_scalar('|_____|_____|_____|__:__|_____|D___      D     F         T    T        ')
+  ! call yaml_scalar('|     |     |  :  |     |     |D         D     F          TTTTT        ')
+  ! call yaml_scalar('|     |     |--+0-|     |     | D        D     F         T    T        ')
+  ! call yaml_scalar('|_____|_____|__:__|_____|_____|          D     F        T     T        ')
+  ! call yaml_scalar('|     |     |     |     |     |         D               T    T         ')
+  ! call yaml_scalar('|     |     |     |     |     |   DDDDDD       F         TTTT          ')
+  ! call yaml_scalar('|_____|_____|_____|_____|_____|______                    www.bigdft.org   "')
 
   call yaml_mapping_close()
 
-  call yaml_map('Reference Paper','The Journal of Chemical Physics 129, 014109 (2008)')
+  call yaml_map('Reference Paper','The Journal of Chemical Physics 152, 194110 (2020)')
   call yaml_map('Version Number',package_version)
   call yaml_map('Timestamp of this run',yaml_date_and_time_toa())
 
-  call MPI_GET_PROCESSOR_NAME(nodename_local,namelen,ierr)
-  if (ierr ==0) call yaml_map('Root process Hostname',trim(nodename_local))
+  ! call MPI_GET_PROCESSOR_NAME(nodename_local,namelen,ierr)
+  ! if (ierr ==0) call yaml_map('Root process Hostname',trim(nodename_local))
+  call yaml_map('Root process Hostname',fmpi_get_processor_name())
   call yaml_map('Number of MPI tasks',bigdft_mpi%nproc)
 
   nthreads = 0
@@ -893,14 +926,16 @@ subroutine print_atoms_and_grid(Glr, atoms, rxyz, hx, hy, hz)
   real(gp), intent(in) :: hx, hy, hz
   !Local variables
   integer :: iunit !, iat
+  real(gp), dimension(3) :: hgrids
 
   if (atoms%astruct%ntypes > 0) then
      call yaml_comment('Atom Positions (specified and grid units)',hfill='-')
      ! New version
      call yaml_mapping_open('Atomic structure')
      call yaml_get_default_stream(unit = iunit)
+     hgrids = [hx,hy,hz]
      call wtyaml(iunit, UNINITIALIZED(1.d0), rxyz, atoms%astruct, .false., rxyz, &
-          .true., atoms%astruct%shift, (/ hx, hy, hz /))
+          .true., atoms%astruct%shift, hgrids)
      call yaml_mapping_close()
   end if
   call yaml_comment('Grid properties',hfill='-')

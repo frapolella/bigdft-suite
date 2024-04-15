@@ -6,13 +6,13 @@ import setuptools
 files = ["things/*"]
 
 setup(name="PyBigDFT",
-      version="1.0",
+      version="1.0.6",
       description="Python module for BigDFT drivers and analysis",
       author="Luigi Genovese",
       author_email="luigi.genovese@cea.fr",
       url="www.bigdft.org",
       license='GNU-GPL',
-      packages=setuptools.find_packages(),
+      packages=setuptools.find_namespace_packages(),
       install_requires=['numpy', 'scipy', 'PyFutile'],
       # setup_requires = ['pytest-runner'],
       tests_require=['nbval'],

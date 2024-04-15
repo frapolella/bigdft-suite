@@ -537,9 +537,9 @@ subroutine XC_potential(geocode,datacode,iproc,nproc,mpi_comm,n01,n02,n03,xcObj,
   !quick return if no Semilocal XC potential is required (Hartree or Hartree-Fock)
   if (any(xcObj%ixc == [XC_HARTREE,XC_HARTREE_FOCK,XC_NO_HARTREE])) then
      if (datacode == 'G') then
-        call f_zero(n01*n02*n03*nspin,potxc(1))
+        call f_zero(potxc(1),n01*n02*n03*nspin)
      else
-        call f_zero(n01*n02*nxc*nspin,potxc(1))
+        call f_zero(potxc(1),n01*n02*nxc*nspin)
      end if
      if (nspin == 2) call axpy(n01*n02*nxc,1.d0,rho(n01*n02*nxc+1),1,rho(1),1)
      exc=0.0_gp
@@ -812,9 +812,15 @@ subroutine XC_potential(geocode,datacode,iproc,nproc,mpi_comm,n01,n02,n03,xcObj,
               istden=istden+n01*n02*n03
               istglo=istglo+n01*n02*n03
            end if
-           call MPI_ALLGATHERV(vxci(1,1,nxcl,ispin),gather_arr(iproc,1),mpidtypw,&
-                potxc(istglo),gather_arr(0,1),gather_arr(0,2),mpidtypw,&
-                mpi_comm,ierr)
+           call fmpi_allgather(vxci(1,1,nxcl,ispin),&
+              recvbuf=potxc(istglo),&
+              sendcount=gather_arr(iproc,1),&
+              recvcounts=gather_arr(:,1),displs=gather_arr(:,2),&
+              comm=mpi_comm)
+           
+           ! call MPI_ALLGATHERV(vxci(1,1,nxcl,ispin),gather_arr(iproc,1),mpidtypw,&
+           !      potxc(istglo),gather_arr(0,1),gather_arr(0,2),mpidtypw,&
+           !      mpi_comm,ierr)
         end do
 
         call f_free(gather_arr)

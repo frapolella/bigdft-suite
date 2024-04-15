@@ -305,7 +305,7 @@ class FigureSet():
   def add(self,**kwargs):
     import matplotlib.pyplot as plt
     toadd=str(len(self.figures)+1)
-    title=kwargs.get('title','Figure '+toadd if self.title is '' else self.title)
+    title=kwargs.get('title','Figure '+toadd if self.title == '' else self.title)
     if self.title != '' and len(self.figures)>0: 
       newtitle=title+' ('+self.title+')'
     else:

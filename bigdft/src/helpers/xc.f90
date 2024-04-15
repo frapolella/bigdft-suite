@@ -556,7 +556,7 @@ contains
        ! Inititalize all relevant arrays to zero
        call f_zero(vxc) !=real(0.0,dp)
        call f_zero(exc) !=real(0.0,dp)
-       if (xc_isgga(xcObj)) call f_zero(npts * 3, vxcgr(1))
+       if (xc_isgga(xcObj)) call f_zero(vxcgr(1),npts * 3)
        if (present(dvxci)) dvxci=real(0,dp)
        !Loop over points
        !$omp parallel do default(shared) &
@@ -936,3 +936,17 @@ contains
   END SUBROUTINE xc_energy_new
 
 end module module_xc
+
+
+!> Set to 10^-20 an array x(n) for exchange-correlation function of ABINIT
+subroutine tenminustwenty(n,x,nproc)
+  implicit none
+! Arguments
+  integer :: n,nproc
+  real(kind=8) :: x(n)
+! Local variables
+  integer :: i
+  do i=1,n
+     x(i)=1.d-20/real(nproc,kind=8)
+  end do
+END SUBROUTINE tenminustwenty

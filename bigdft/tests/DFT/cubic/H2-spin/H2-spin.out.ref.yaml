@@ -608,8 +608,7 @@
    Fine resolution grid: {No. of segments:  52, No. of points:  212}
    Wavefunction memory occupation in the extended grid (Bytes)::  1167264
     #Calculating tail corrections, orbitals are processed separately
-   Corrected Energies: {Ekin:  8.81448525015E-01, Epot: -1.42640692207E+00, 
-                       Eproj:  0.00000000000E+00}
+   Corrected Energies: {Ekin:  8.81448525015E-01, Epot: -1.42640692207E+00}
    Total energy with tail correction   : -9.66184175298043013E-01
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:

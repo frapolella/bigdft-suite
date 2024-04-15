@@ -531,6 +531,18 @@ def floatify(scalar):
 def kw_pop(*args, **kwargs):
     """
     Treatment of kwargs. Eliminate from kwargs the tuple in args.
+
+    Example:
+       >>> kwargs = {'one': 1, 'two': 2, 'three': 3}
+       >>> # Existing value, default ignored
+       >>> kw2, two_maybe = kw_pop('two', 100, **kwargs)
+       >>> print (kw2, two_maybe)
+       {'one': 1, 'three': 3}, 2
+       >>> # Not, existing value, default considered
+       >>> kw2, four_maybe = kw_pop('four', 4, **kwargs)
+       >>> print (kw2, four_maybe)
+       {'one': 1, 'two': 2, 'three': 3}, 4
+
     """
     arg = kwargs.copy()
     key, default = args
@@ -538,6 +550,25 @@ def kw_pop(*args, **kwargs):
         return arg, arg.pop(key)
     else:
         return arg, default
+
+
+def split_kwargs(kwargs, sub_kwargs):
+    """Split a dictionary of kwargs from a subset.
+
+    Arguments:
+        kwargs (dict): the original dictionary.
+        sub_kwargs (dict): dictionary providing the {'key': default}
+           set of arguments which should be splitted from kwargs.
+
+    Returns:
+        tuple: (new_kw, sub_kw) the splitted dictionaries
+    """
+    new_kw = kwargs
+    sub_kw = {}
+    for key, default in sub_kwargs.items():
+        new_kw, value = kw_pop(key, default, **new_kw)
+        sub_kw[key] = value
+    return new_kw, sub_kw
 
 
 def find_files(regexp, archive=None):
@@ -821,6 +852,37 @@ if __name__ == '__main__':
     os.system('rm '+fname)
 
 
+def tarfile_is_coherent(filename):
+    """Checks the coherency of the tarfile.
+    
+    Args:
+        filename(str): path of the tarfile.
+        
+    Returns:
+        bool: True if the tarfile is good to go.
+
+    Raises:
+        Exception if the tarfile is not valid.
+
+    """
+    from os.path import getsize, isfile
+    import tarfile
+
+    if not isfile(filename):
+        raise IOError('Tarfile not existing')
+
+    if getsize(filename) <= 0:
+        raise IOError('Zerosize tarfile')
+
+    tardude = tarfile.open(filename)
+    members = tardude.getmembers()
+    for member_info in members:
+        check = tardude.extractfile(member_info.name)
+    tardude.close()
+
+    return True
+
+
 def create_tarball(filename, files, objects={}):
     """
     Assemble files and objects in a tarball
@@ -866,6 +928,26 @@ def create_tarball(filename, files, objects={}):
     arch.close()
 
 
+def untar_archive(archive, dest='.'):
+    """Untar the archive in the destination directory.
+
+    Arguments: 
+        archive (str): path of the file to untar.
+        dest (str): destination directory. Create if not exists.
+
+    Returns:
+        list: list of the files contained in the tarball.
+    """
+    import tarfile
+    ensure_dir(dest)
+    # extract the archive
+    arch = tarfile.open(archive)
+    arch.extractall(path=dest)
+    files = arch.getnames()
+    arch.close()
+    return files
+
+
 def unpack_tarball(archive, tmpdir_prefix='tmp_'):
     """
     Open an archive in a temporary directory
@@ -878,16 +960,16 @@ def unpack_tarball(archive, tmpdir_prefix='tmp_'):
          tuple: tmpdir, files path of the temporary directory and names of
               the files extracted by the tarfile
     """
-    from os.path import basename
     import tempfile
-    import tarfile
+    from os.path import basename
     # creates the directory
     tmpdir = tempfile.mkdtemp(prefix=tmpdir_prefix + basename(archive) + '_')
-    # extract the archive
-    arch = tarfile.open(archive)
-    arch.extractall(path=tmpdir)
-    files = arch.getnames()
-    arch.close()
+    files = untar_archive(archive, dest=tmpdir)
+    # # extract the archive
+    # arch = tarfile.open(archive)
+    # arch.extractall(path=tmpdir)
+    # files = arch.getnames()
+    # arch.close()
     return tmpdir, files
 
 
@@ -931,3 +1013,53 @@ def serialize_objects(objects, extra_encoder_functions=[]):
 
     return {key: BytesIO((json.dumps(obj, cls=CustomEncoder)).encode("utf-8"))
             for key, obj in objects.items()}
+
+
+def execute(*args):
+    from subprocess import check_output, CalledProcessError, STDOUT
+    print('Executing: '+' '.join(args))
+    try:
+        result = check_output(args, stderr=STDOUT)
+        print(result.decode('utf-8'))
+    except CalledProcessError as e:
+        print('Error Occurred: ', '\n', e.output.decode())
+
+
+def get_sha_and_size(filename):
+    with open(filename) as ifile:
+        for line in ifile.readlines():
+            if 'sha256' in line:
+                sha=line.split(':')[-1].rstrip('\n')
+            if 'size' in line:
+                size=line.split()[-1].rstrip('\n')
+    return sha,size
+
+
+def get_curl_command(sha,size,repo):
+    basecurl=['curl', '-X', 'POST', '-H','"Accept: application/vnd.git-lfs+json"',
+              '-H','"Content-type: application/json"',
+              '-d']
+    datas='{"operation": "download", "transfer": ["basic"], "objects": [{"oid": "'+sha+'", "size": '+size+'}]}'
+    repos=repo+".git/info/lfs/objects/batch"
+    return basecurl+["'"+datas+"'",repos,'-o','href.json','--http1.1']
+
+
+def data_path(archive, dest='.', path='datalake',
+              branch='main', github_repo='BigDFT-group/resources'):
+    from os import system, path as p, remove
+    from json import load
+    repo_url='https://github.com/'+github_repo
+    data_url='/'.join(['https://raw.githubusercontent.com',
+                       github_repo, branch, path])
+    lfs='lfs.info'
+    execute('wget', p.join(data_url,archive), '-O', lfs)
+    system(" ".join(get_curl_command(*get_sha_and_size(lfs),repo_url)))
+    with open('href.json') as jfile:
+        href_d=load(jfile)
+    url=href_d['objects'][0]['actions']['download']['href']
+    ensure_dir(dest)
+    execute('wget', url, '-O', p.join( dest, p.basename(archive)))
+    remove(lfs)
+    remove('href.json')
+
+

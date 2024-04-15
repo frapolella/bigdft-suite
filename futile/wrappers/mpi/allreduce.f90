@@ -12,7 +12,7 @@ module f_allreduce
   use f_precisions
   use f_enums
   use fmpi_types
-  use f_utils, only: f_size
+  use f_utils, only: f_size, f_zero
   use yaml_strings
   use dictionaries, only: f_err_throw
   use dynamic_memory
@@ -31,14 +31,34 @@ module f_allreduce
      module procedure mpiallred_i1,mpiallred_i2,mpiallred_i3
      module procedure mpiallred_l1,mpiallred_l2,mpiallred_l3
      module procedure mpiallred_b1,mpiallred_b2,mpiallred_b3
-     module procedure mpiallred_multi_d0,mpiallred_multi_i0
+     module procedure mpiallred_multi_d0 !,mpiallred_multi_i0
+     module procedure mpiallred_irecvbuf 
+     module procedure fmpi_allreduce_array_d1, fmpi_allreduce_array_i1
   end interface fmpi_allreduce
 
-!!$  interface mpiiallred
-!!$     module procedure mpiiallred_double
-!!$  end interface mpiiallred
 
-  public :: fmpi_allreduce
+  interface fmpi_reduce
+     module procedure fmpi_reduce_d0
+  end interface fmpi_reduce
+
+  !> Receive datatype for nonblocking receive
+  type, public :: fmpi_irecvbuf
+    integer :: ncount = 0 !< number of dimension
+    real(f_double), dimension(:), pointer :: d_receivebuf => null()
+    integer(f_integer), dimension(:), pointer :: i_receivebuf => null()
+    integer(fmpi_integer) :: request = FMPI_REQUEST_NULL
+  end type fmpi_irecvbuf
+
+  interface assignment(=)
+    module procedure fmpi_irecvbuf_new_d, fmpi_irecvbuf_new_i
+  end interface
+
+  interface fmpi_irecvbuf_get_data
+    module procedure fmpi_irecvbuf_get_data_d0,fmpi_irecvbuf_get_data_d1
+    module procedure fmpi_irecvbuf_get_data_i0,fmpi_irecvbuf_get_data_i1      
+  end interface
+
+  public :: fmpi_allreduce, assignment(=), fmpi_irecvbuf_get_data, nullify_fmpi_irecvbuf, fmpi_reduce
 
   logical, parameter :: have_mpi2=.true.
 
@@ -48,35 +68,240 @@ module f_allreduce
 
   contains
 
-!!$    subroutine mpiiallred_double(sendbuf, recvbuf, ncount, op, comm, request)
-!!$      use dictionaries, only: f_err_throw,f_err_define
-!!$      implicit none
-!!$      ! Calling arguments
-!!$      integer,intent(in) :: ncount, op, comm
-!!$      double precision,intent(in) :: sendbuf
-!!$      double precision,intent(out) :: recvbuf
-!!$      integer,intent(out) :: request
-!!$      ! Local variables
-!!$      integer :: ierr
-!!$
-!!$#ifdef HAVE_MPI3
-!!$      call mpi_iallreduce(sendbuf, recvbuf, ncount, mpitype(sendbuf), op, comm, request, ierr)
-!!$      if (ierr/=0) then
-!!$         call f_err_throw('An error in calling to MPI_IALLREDUCE occured',&
-!!$              err_id=ERR_MPI_WRAPPERS)
-!!$         return
-!!$      end if
-!!$#else
-!!$      call mpi_allreduce(sendbuf, recvbuf, ncount, mpitype(sendbuf), op, comm, ierr)
-!!$      if (ierr/=0) then
-!!$         call f_err_throw('An error in calling to MPI_ALLREDUCE occured',&
-!!$              err_id=ERR_MPI_WRAPPERS)
-!!$         return
-!!$      end if
-!!$      request = MPI_REQUEST_NULL
-!!$#endif
-!!$
-!!$    end subroutine mpiiallred_double
+  pure function fmpi_irecvbuf_null() result(w)
+    implicit none
+    type(fmpi_irecvbuf) :: w
+    call nullify_fmpi_irecvbuf(w)
+  end function fmpi_irecvbuf_null
+
+  pure subroutine nullify_fmpi_irecvbuf(w)
+    implicit none
+    type(fmpi_irecvbuf),intent(out) :: w
+    w%ncount = 0
+    w%request = FMPI_REQUEST_NULL
+    nullify(w%d_receivebuf)
+    nullify(w%i_receivebuf)
+  end subroutine nullify_fmpi_irecvbuf
+
+  subroutine fmpi_irecvbuf_new_d(w, array)
+    implicit none
+    type(fmpi_irecvbuf), intent(out) :: w
+    real(f_double), dimension(:), intent(in) :: array
+
+    call nullify_fmpi_irecvbuf(w)
+    w%ncount = size(array)
+    w%d_receivebuf = f_malloc_ptr(w%ncount,id='w%d_receivebuf')
+    call f_memcpy(src=array,dest=w%d_receivebuf)
+  end subroutine fmpi_irecvbuf_new_d
+
+  subroutine fmpi_irecvbuf_wait(w,status)
+    use f_sendrecv, only: fmpi_wait
+    implicit none
+    type(fmpi_irecvbuf), intent(in) :: w
+    integer(fmpi_integer), dimension(FMPI_STATUS_SIZE), intent(out), optional :: status
+
+    call fmpi_wait(w%request, status)
+
+  end subroutine fmpi_irecvbuf_wait
+
+  subroutine fmpi_irecvbuf_new_i(w, array)
+    implicit none
+    type(fmpi_irecvbuf), intent(out) :: w
+    integer(f_integer), dimension(:), intent(in) :: array
+
+    call nullify_fmpi_irecvbuf(w)
+    w%ncount = size(array)
+    w%i_receivebuf = f_malloc_ptr(w%ncount,id='w%i_receivebuf')
+    call f_memcpy(src=array,dest=w%i_receivebuf)
+  end subroutine fmpi_irecvbuf_new_i
+
+  subroutine fmpi_irecvbuf_get_data_i1(w,array)
+    implicit none
+    type(fmpi_irecvbuf), intent(inout) :: w
+    integer(f_integer), dimension(:), intent(out) :: array
+
+    call fmpi_irecvbuf_wait(w)
+    call f_memcpy(src=w%i_receivebuf, dest=array)
+    call deallocate_fmpi_irecvbuf(w)
+  end subroutine fmpi_irecvbuf_get_data_i1
+
+  subroutine fmpi_irecvbuf_get_data_d1(w,array)
+    implicit none
+    type(fmpi_irecvbuf), intent(inout) :: w
+    real(f_double), dimension(:), intent(out) :: array
+    call fmpi_irecvbuf_wait(w)
+    call f_memcpy(src=w%d_receivebuf, dest=array)
+    call deallocate_fmpi_irecvbuf(w)
+  end subroutine fmpi_irecvbuf_get_data_d1
+
+  subroutine fmpi_irecvbuf_get_data_d0(w,val1,val2,&
+         val3,val4,val5,val6,val7,val8,val9,val10)
+    use f_utils, only: f_assert
+    implicit none
+    type(fmpi_irecvbuf), intent(inout) :: w
+    real(f_double), intent(out) :: val1
+    real(f_double), intent(out), optional :: val2,val3,val4,val5,val6,val7,val8,val9,val10
+    !local variables
+    integer :: count
+    real(f_double), dimension(10) :: array
+
+    count=1
+    if (present(val2)) count=count+1
+    if (present(val3)) count=count+1
+    if (present(val4)) count=count+1
+    if (present(val5)) count=count+1
+    if (present(val6)) count=count+1
+    if (present(val7)) count=count+1
+    if (present(val8)) count=count+1
+    if (present(val9)) count=count+1
+    if (present(val10)) count=count+1
+
+    call f_assert(count == w%ncount, id='Invalid count in recvbuf_get_data',&
+                  err_id=ERR_MPI_WRAPPERS)
+
+    call fmpi_irecvbuf_wait(w)
+    call f_memcpy(src=w%d_receivebuf, dest=array)
+
+    val1 = array(1)
+    if (count >= 2) val2 = array(2)
+    if (count >= 3) val3 = array(3)
+    if (count >= 4) val4 = array(4)
+    if (count >= 5) val5 = array(5)
+    if (count >= 6) val6 = array(6)
+    if (count >= 7) val7 = array(7)
+    if (count >= 8) val8 = array(8)
+    if (count >= 9) val9 = array(9)
+    if (count == 10) val10 = array(10)
+
+    call deallocate_fmpi_irecvbuf(w)
+  end subroutine fmpi_irecvbuf_get_data_d0
+
+  subroutine fmpi_irecvbuf_get_data_i0(w,val1,val2,&
+         val3,val4,val5,val6,val7,val8,val9,val10)
+    use f_utils, only: f_assert
+    implicit none
+    type(fmpi_irecvbuf), intent(inout) :: w
+    integer(f_integer), intent(out) :: val1
+    integer(f_integer), intent(out), optional :: val2,val3,val4,val5,val6,val7,val8,val9,val10
+    !local variables
+    integer :: count
+    integer(f_integer), dimension(10) :: array
+
+    count=1
+    if (present(val2)) count=count+1
+    if (present(val3)) count=count+1
+    if (present(val4)) count=count+1
+    if (present(val5)) count=count+1
+    if (present(val6)) count=count+1
+    if (present(val7)) count=count+1
+    if (present(val8)) count=count+1
+    if (present(val9)) count=count+1
+    if (present(val10)) count=count+1
+
+    call f_assert(count == w%ncount, id='Invalid count in recvbuf_get_data',&
+                  err_id=ERR_MPI_WRAPPERS)
+
+    call fmpi_irecvbuf_wait(w)
+    call f_memcpy(src=w%i_receivebuf, dest=array)
+
+    val1 = array(1)
+    if (count >= 2) val2 = array(2)
+    if (count >= 3) val3 = array(3)
+    if (count >= 4) val4 = array(4)
+    if (count >= 5) val5 = array(5)
+    if (count >= 6) val6 = array(6)
+    if (count >= 7) val7 = array(7)
+    if (count >= 8) val8 = array(8)
+    if (count >= 9) val9 = array(9)
+    if (count == 10) val10 = array(10)
+
+    call deallocate_fmpi_irecvbuf(w)
+  end subroutine fmpi_irecvbuf_get_data_i0
+
+  subroutine deallocate_fmpi_irecvbuf(w)
+    implicit none
+    type(fmpi_irecvbuf),intent(inout) :: w
+    call f_free_ptr(w%d_receivebuf)
+    call f_free_ptr(w%i_receivebuf)
+    call nullify_fmpi_irecvbuf(w)
+  end subroutine deallocate_fmpi_irecvbuf
+
+  function fmpi_reduce_d0(sendbuf,op,comm,root) result(recvbuf)
+      use f_utils, only: f_get_option
+      implicit none
+      real(f_double) :: sendbuf
+      type(f_enumerator), intent(in), optional :: op
+      integer(fmpi_integer), intent(in), optional :: comm
+      integer(fmpi_integer), intent(in), optional :: root
+      real(f_double) :: recvbuf
+      !local variables
+      integer(fmpi_integer) :: root_, comm_, ierr
+
+      root_ = f_get_option(opt=root, default=0)
+      comm_ = fmpi_comm(comm)
+      call MPI_REDUCE(sendbuf,recvbuf,1,mpitype(sendbuf),&
+          int(toi(op),fmpi_integer),root_,comm_,ierr)
+
+      if (ierr /= FMPI_SUCCESS) then
+       call f_err_throw('An error in calling to MPI_REDUCE occured',&
+            err_id=ERR_MPI_WRAPPERS)
+       return
+      end if
+
+  end function fmpi_reduce_d0
+
+
+  !>useful for reducing arrays of small size (especially stack-related)
+  subroutine fmpi_allreduce_array_d1(val,irecvbuf,op,comm)
+    use f_enums
+    implicit none
+    real(f_double), dimension(:), intent(in) :: val
+    type(f_enumerator), intent(in), optional :: op !< operation to be done
+    integer(fmpi_integer), intent(in), optional :: comm
+    type(fmpi_irecvbuf),intent(out) :: irecvbuf
+    !integer, intent(in), optional :: op !< operation to be done
+    !local variables
+    type(f_enumerator) :: mpi_op
+
+    mpi_op=FMPI_SUM
+    if (present(op)) mpi_op=op
+
+    irecvbuf = val
+    call fmpi_allreduce(irecvbuf, op=op, comm=comm)
+  end subroutine fmpi_allreduce_array_d1
+
+  !>useful for reducing arrays of small size (especially stack-related)
+  subroutine fmpi_allreduce_array_i1(val,irecvbuf,op,comm)
+    use f_enums
+    implicit none
+    integer(f_integer), dimension(:), intent(in) :: val
+    type(f_enumerator), intent(in), optional :: op !< operation to be done
+    type(fmpi_irecvbuf),intent(out) :: irecvbuf
+    integer(fmpi_integer), intent(in), optional :: comm
+    !integer, intent(in), optional :: op !< operation to be done
+    !local variables
+    type(f_enumerator) :: mpi_op
+
+    mpi_op=FMPI_SUM
+    if (present(op)) mpi_op=op
+
+    irecvbuf = val
+    call fmpi_allreduce(irecvbuf, op=op, comm=comm)
+
+  end subroutine fmpi_allreduce_array_i1
+
+    subroutine mpiallred_irecvbuf(irecvbuf,op,comm)
+      implicit none
+      type(fmpi_irecvbuf), intent(inout) :: irecvbuf
+      type(f_enumerator), intent(in) :: op
+      integer, intent(in), optional :: comm
+      
+      if (associated(irecvbuf%d_receivebuf)) then
+        call fmpi_allreduce(sendbuf=irecvbuf%d_receivebuf,op=op,comm=comm,request=irecvbuf%request)
+      else if (associated(irecvbuf%i_receivebuf)) then
+        call fmpi_allreduce(sendbuf=irecvbuf%i_receivebuf,op=op,comm=comm,request=irecvbuf%request)
+      end if
+    end subroutine mpiallred_irecvbuf
 
     !> Interface for MPI_ALLREDUCE operations
     subroutine mpiallred_int(sendbuf,count,op,comm,recvbuf,request)
@@ -284,7 +509,7 @@ module f_allreduce
 
     !>routine for the calling of multiple scalars in one single call
     subroutine mpiallred_multi_d0(val1,val2,&
-         val3,val4,val5,val6,val7,val8,val9,val10,op,comm,request)
+         val3,val4,val5,val6,val7,val8,val9,val10,op,comm,irecvbuf)
       implicit none
       real(f_double) :: val1,val2
       real(f_double), optional :: val3,val4,val5,val6,val7,val8,val9,val10
@@ -297,44 +522,13 @@ module f_allreduce
 
     !>routine for the calling of multiple scalars in one single call
     subroutine mpiallred_multi_i0(val1,val2,val3,&
-         val4,val5,val6,val7,val8,val9,val10,op,comm,request)
+         val4,val5,val6,val7,val8,val9,val10,op,comm,irecvbuf)
       implicit none
-      integer(f_integer) :: val1,val2,val3
-      integer(f_integer), optional :: val4,val5,val6,val7,val8,val9,val10
+      integer(f_integer) :: val1,val2!,val3
+      integer(f_integer), optional :: val3,val4,val5,val6,val7,val8,val9,val10
       !local variables
       integer(f_integer), dimension(10) :: tmpsend,tmprecv
-      type(f_enumerator), intent(in), optional :: op
-      integer, intent(in), optional :: comm
-      integer(fmpi_integer), intent(out), optional :: request
 
-      if (.not. present(op)) call f_err_throw('MPI_OP should be present in the multiple fmpi_allred',&
-           err_id=ERR_MPI_WRAPPERS)
-
-      tmpsend=0
-      tmpsend(1)=val1
-      tmpsend(2)=val2
-      tmpsend(3)=val3
-      if (present(val4)) tmpsend(4)=val4
-      if (present(val5)) tmpsend(5)=val5
-      if (present(val6)) tmpsend(6)=val6
-      if (present(val7)) tmpsend(7)=val7
-      if (present(val8)) tmpsend(8)=val8
-      if (present(val9)) tmpsend(9)=val9
-      if (present(val10)) tmpsend(10)=val10
-
-      call fmpi_allreduce(sendbuf=tmpsend,recvbuf=tmprecv,op=op,comm=comm,request=request)
-
-      val1=tmprecv(1)
-      val2=tmprecv(2)
-      val3=tmprecv(3)
-      if (present(val4)) val4=tmprecv(4)
-      if (present(val5)) val5=tmprecv(5)
-      if (present(val6)) val6=tmprecv(6)
-      if (present(val7)) val7=tmprecv(7)
-      if (present(val8)) val8=tmprecv(8)
-      if (present(val9)) val9=tmprecv(9)
-      if (present(val10)) val10=tmprecv(10)
+      include 'allreduce-multi-inc.f90'
     end subroutine mpiallred_multi_i0
-
-
 end module f_allreduce

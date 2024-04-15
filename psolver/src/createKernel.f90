@@ -748,7 +748,12 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                         !injective index
                         ind=j1+(j2-1)*kernel%grid%nd1+(j3-1)*kernel%grid%nd1*kernel%grid%nd2
                         !unfolded index
-                        indt=i2+(j1-1)*kernel%grid%n2+(i3-1)*kernel%grid%nd1*kernel%grid%n2
+                        if (kernel%igpu == 2 .or. kernel%igpu == 3) then
+                            indt=j1+(i3-1)*kernel%grid%nd1+(i2-1)*kernel%grid%nd1*kernel%grid%n3 !this is the dbfft version
+                        else
+                            indt=i2+(j1-1)*kernel%grid%n2+(i3-1)*kernel%grid%nd1*kernel%grid%n2
+                        end if
+                        
                         if (geocode == 'P') then
                             p1=real(j1-1,dp)/real(kernel%grid%n1,dp)
                             ker = pi*((p1/kernel%mesh%hgrids(1))**2+(p2/kernel%mesh%hgrids(3))**2+mu3)+ &
@@ -764,11 +769,15 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             !offset to zero
             if (geocode == 'P') pkernel2(1)=0.0_dp
 
-            if (kernel%igpu > 0) then
+            if (kernel%igpu > 0) then !why again, this should still be within the above check?
                 call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
                 !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
                 if (kernel%opt%keepGPUmemory) then
-                    size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
+                    if (kernel%igpu == 2 .or. kernel%igpu == 3) then !we use dbfft and do not pad with 0s explicitly.
+                        size2=2*kernel%grid%nd1*kernel%grid%n2*kernel%grid%n3 
+                    else
+                        size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3 
+                    end if
                     call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, kernel%igpu, i_stat)
                     !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
                 end if

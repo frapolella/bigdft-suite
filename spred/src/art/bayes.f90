@@ -140,6 +140,7 @@ subroutine create_bayes_data()
    use bayes
    use defs
    use wrapper_MPI
+   use mpif_module, only: MPI_REAL8
    implicit none
    integer, parameter :: configs_for_bayes = 1
    real(kind=8) :: dummy
@@ -185,8 +186,8 @@ subroutine create_bayes_data()
 
       do j = 1,3*natoms
          dummy = (0.5d0-ran3())*0.04d0
-         call MPI_Barrier(MPI_COMM_WORLD,ierror)
-         call MPI_Bcast(dummy,1,MPI_REAL8,0,MPI_COMM_WORLD,ierror)
+         call MPI_Barrier(FMPI_COMM_WORLD,ierror)
+         call MPI_Bcast(dummy,1,MPI_REAL8,0,FMPI_COMM_WORLD,ierror)
 
          pos(j) = pos_tempo(j) + dummy
       enddo

@@ -941,7 +941,7 @@ program chess_toolbox
        else
            only_evals = .false.
        end if
-       call solve_eigensystem_lapack(iproc, nproc, mpi_comm_world, itype, matrix_format, metadata_file, &
+       call solve_eigensystem_lapack(iproc, nproc, FMPI_COMM_WORLD, itype, matrix_format, metadata_file, &
             overlap_file, hamiltonian_file, scalapack_blocksize, write_coeff=.not.only_evals, write_eval=only_evals, &
             coeff_file=trim(coeff_file), eval_file=trim(eval_file))
 
@@ -1018,7 +1018,7 @@ program chess_toolbox
             iproc, nproc, mpiworld(), smat(2), hamiltonian_mat, &
             init_matmul=.false.)
 
-       call init_matrix_taskgroups_wrapper(iproc, nproc, mpi_comm_world, .true., 2, smat)
+       call init_matrix_taskgroups_wrapper(iproc, nproc, FMPI_COMM_WORLD, .true., 2, smat)
 
        call resize_matrix_to_taskgroup(smat(1), ovrlp_mat)
        call resize_matrix_to_taskgroup(smat(2), hamiltonian_mat)
@@ -1828,12 +1828,12 @@ program chess_toolbox
            call uncompress_matrix(iproc, nproc, &
                 smat_l, inmat=ovrlp_minus_one_half(1)%matrix_compr, outmat=ovrlp_tmp)
 
-           call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+           call dgemm_parallel(iproc, nproc, scalapack_blocksize, FMPI_COMM_WORLD, &
                 'n', 'n', smat_m%nfvctr, smat_m%nfvctr, smat_m%nfvctr, &
                 1.0_mp, ovrlp_tmp(1:,1:), smat_m%nfvctr, &
                 hamiltonian_tmp(1:,1:), smat_m%nfvctr, 0.0_mp, ovrlp_mat%matrix(1:,1:,1), smat_m%nfvctr)
            call f_free(hamiltonian_tmp)
-           call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+           call dgemm_parallel(iproc, nproc, scalapack_blocksize, FMPI_COMM_WORLD, &
                 'n', 'n', smat_m%nfvctr, smat_m%nfvctr, smat_m%nfvctr, &
                 1.0_mp, ovrlp_mat%matrix(1:,1:,1), smat_m%nfvctr, &
                 ovrlp_tmp(1:,1:), smat_m%nfvctr, 0.0_mp, hamiltonian_mat%matrix(1:,1:,1), smat_m%nfvctr)
@@ -1930,15 +1930,15 @@ program chess_toolbox
                    !call dgemm('n', 'n', smat_s%nfvctr, smat_s%nfvctr, smat_s%nfvctr, &
                    !     1.0_mp, matrix_tmp(1,1), smat_s%nfvctr, &
                    !     ovrlp_mat%matrix(1,1,1), smat_s%nfvctr, 0.0_mp, ovrlp_tmp(1,1), smat_s%nfvctr)
-                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, fmpi_comm_world, &
                         'n', 't', smat_s%nfvctr, smat_s%nfvctr, 1, &
                         1.0_mp, hamiltonian_tmp(1:,ieval:ieval), smat_s%nfvctr, &
                         hamiltonian_tmp(1:,ieval:ieval), smat_s%nfvctr, 0.0_mp, ovrlp_tmp, smat_s%nfvctr)
-                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, fmpi_comm_world, &
                         'n', 'n', smat_s%nfvctr, smat_s%nfvctr, smat_s%nfvctr, &
                         1.0_mp, ovrlp_mat%matrix(1:,1:,1), smat_s%nfvctr, &
                         ovrlp_tmp, smat_s%nfvctr, 0.0_mp, matrix_tmp, smat_s%nfvctr)
-                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, fmpi_comm_world, &
                         'n', 'n', smat_s%nfvctr, smat_s%nfvctr, smat_s%nfvctr, &
                         1.0_mp, matrix_tmp, smat_s%nfvctr, &
                         ovrlp_mat%matrix(1:,1:,1), smat_s%nfvctr, 0.0_mp, ovrlp_tmp, smat_s%nfvctr)
@@ -1974,16 +1974,16 @@ program chess_toolbox
                    !call gemm('n', 'n', smat_s%nfvctr, smat_s%nfvctr, smat_s%nfvctr, &
                    !     1.0_mp, matrix_tmp(1,1), smat_s%nfvctr, &
                    !     ovrlp_mat%matrix(1,1,1), smat_s%nfvctr, 0.0_mp, ovrlp_tmp(1,1), smat_s%nfvctr)
-                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, fmpi_comm_world, &
                         'n', 't', smat_s%nfvctr, smat_s%nfvctr, 1, &
                         1.0_mp, hamiltonian_tmp(1:,ieval:ieval), smat_s%nfvctr, &
                         hamiltonian_tmp(1:,ieval:ieval), smat_s%nfvctr, 0.0_mp, ovrlp_tmp, smat_s%nfvctr)
                    call f_free(hamiltonian_tmp)
-                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, fmpi_comm_world, &
                         'n', 'n', smat_s%nfvctr, smat_s%nfvctr, smat_s%nfvctr, &
                         1.0_mp, ovrlp_mat%matrix(1:,1:,1), smat_s%nfvctr, &
                         ovrlp_tmp, smat_s%nfvctr, 0.0_mp, matrix_tmp, smat_s%nfvctr)
-                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, mpi_comm_world, &
+                   call dgemm_parallel(iproc, nproc, scalapack_blocksize, fmpi_comm_world, &
                         'n', 'n', smat_s%nfvctr, smat_s%nfvctr, smat_s%nfvctr, &
                         1.0_mp, matrix_tmp, smat_s%nfvctr, &
                         ovrlp_mat%matrix(1:,1:,1), smat_s%nfvctr, 0.0_mp, ovrlp_tmp, smat_s%nfvctr)

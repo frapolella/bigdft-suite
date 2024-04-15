@@ -187,6 +187,7 @@ subroutine communicate_density(dpbox,rhodsc,rho_p,rho,keep_rhop)
   use module_types
   use module_bigdft_output
   use module_bigdft_arrays
+  use f_enums, only: toi
   implicit none
   logical, intent(in) :: keep_rhop !< preserves the total density in the rho_p array
   type(denspot_distribution), intent(in) :: dpbox
@@ -219,7 +220,8 @@ subroutine communicate_density(dpbox,rhodsc,rho_p,rho,keep_rhop)
         do ispin=1,dpbox%nrhodim
             !call system_clock(ncount0,ncount_rate,ncount_max)
            call MPI_REDUCE_SCATTER(rho_p(1,ispin),rho(1,ispin),&
-                &   dpbox%ngatherarr(0,3),mpidtypd,MPI_SUM,bigdft_mpi%mpi_comm,ierr)
+                dpbox%ngatherarr(0,3),mpitype(rho_p),&
+                int(toi(FMPI_SUM),fmpi_address),bigdft_mpi%mpi_comm,ierr)
             !call system_clock(ncount1,ncount_rate,ncount_max)
            !write(*,*) 'TIMING:LDA',ispin!,real(ncount1-ncount0)/real(ncount_rate)
         end do
@@ -335,7 +337,8 @@ subroutine communicate_density(dpbox,rhodsc,rho_p,rho,keep_rhop)
      call timing(dpbox%mpi_env%iproc,'Rho_comput    ','OF')
      call timing(dpbox%mpi_env%iproc,'Rho_commun    ','ON')
      !!     call MPI_REDUCE(tt,charge,1,MPI_DOUBLE_PRECISION,FMPI_SUM,0,bigdft_mpi%mpi_comm,ierr)
-     call MPI_REDUCE(tmred(1,2),tmred(1,1),dpbox%nrhodim+1,mpidtypd,MPI_SUM,0,dpbox%mpi_env%mpi_comm,ierr)
+     call MPI_REDUCE(tmred(1,2),tmred(1,1),dpbox%nrhodim+1,mpitype(tmred),&
+          int(toi(FMPI_SUM),fmpi_address),0,dpbox%mpi_env%mpi_comm,ierr)
      call timing(dpbox%mpi_env%iproc,'Rho_commun    ','OF')
      call timing(dpbox%mpi_env%iproc,'Rho_comput    ','ON')
   endif

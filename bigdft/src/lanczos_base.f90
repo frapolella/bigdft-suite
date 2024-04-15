@@ -638,6 +638,7 @@ module lanczos_base
       use module_precisions
       use module_bigdft_mpi
       use module_bigdft_arrays
+      use f_enums, only: toi
       real(gp) cheb_shift, fact_cheb
       integer Nu, norbp
       character(len=*) :: xabs_res_prefix
@@ -753,7 +754,7 @@ module lanczos_base
       cfftreal=0
 
       if(LB_nproc/=1) then
-         call MPI_REDUCE(result(0),cfftreal(0), 2*Nbar ,mpidtypd,MPI_SUM,0,bigdft_mpi%mpi_comm,ierr)
+         call MPI_REDUCE(result(0),cfftreal(0), 2*Nbar ,mpitype(result),int(toi(FMPI_SUM),fmpi_address),0,bigdft_mpi%mpi_comm,ierr)
       else
          cfftreal=result
       endif
@@ -794,8 +795,9 @@ module lanczos_base
       real(gp) :: cheb_shift, fact_cheb
       logical dopaw
       character(len=*) :: xabs_res_prefix
-      integer, intent(in) :: nkpts, norb_par(0:LB_nproc-1)
-      real(gp) wgts(LB_nproc )
+      integer, intent(in) :: nkpts
+      integer, dimension(:,:), intent(in) :: norb_par
+      real(gp), dimension(:), intent(in) :: wgts
       integer ierr
 
       interface
@@ -875,7 +877,7 @@ module lanczos_base
       if(LB_nproc/=1) then
          dspl(0)=0
          do i=1, LB_nproc-1
-            dspl(i ) = dspl(i-1)+norb_par(i-1)
+            dspl(i ) = dspl(i-1)+norb_par(i,1)
          end do
       endif
 
@@ -925,7 +927,7 @@ module lanczos_base
             !!$          close(unit=22)
             call CalcolaSpettroChebychev( cheb_shift,&
                &   fact_cheb,   2*i+1 , xabs_res_prefix, &
-               &   norb_par(LB_iproc), wgts)
+               &   norb_par(LB_iproc+1,1), wgts)
          endif
 
          call EP_Moltiplica(tmp1, attuale )
@@ -995,10 +997,10 @@ module lanczos_base
          end if
 
          if(LB_nproc/=1) then
-            call MPI_Gatherv( LB_alpha_cheb(1,2*i+1) , norb_par(LB_iproc),mpidtypw, &
-               &   alphacollect(1),norb_par(0), dspl(0), mpidtypw, 0, bigdft_mpi%mpi_comm, ierr)
-            call MPI_Gatherv( LB_alpha_cheb(1,2*i+2) , norb_par(LB_iproc),mpidtypw, &
-               &   alphacollect(1),norb_par(0), dspl(0), mpidtypw, 0, bigdft_mpi%mpi_comm, ierr)
+            call MPI_Gatherv( LB_alpha_cheb(1,2*i+1) , norb_par(LB_iproc+1,1),mpitype(LB_alpha_cheb), &
+               &   alphacollect(1),norb_par(1,1), dspl(0), mpitype(alphacollect), 0, bigdft_mpi%mpi_comm, ierr)
+            call MPI_Gatherv( LB_alpha_cheb(1,2*i+2) , norb_par(LB_iproc+1,1),mpitype(LB_alpha_cheb), &
+               &   alphacollect(1),norb_par(1,1), dspl(0), mpitype(alphacollect), 0, bigdft_mpi%mpi_comm, ierr)
          end if
          if(LB_iproc == 0) then
             write (*,"(A)",advance="no")   "new cheb coeffs "

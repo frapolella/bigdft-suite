@@ -208,7 +208,7 @@ def read_xyz(ifile, fragmentation="atomic"):
     elif fragmentation == "single":
         sys2 = System()
         sys2["FRA:0"] = sum(sys.values())
-        sys2.cell = sys.cell
+        sys2.cell = sys
         return sys2
     else:
         raise ValueError("Fragmentation must be atomic or single")
@@ -261,14 +261,15 @@ def write_pdb(system, ofile):
     if system.cell.get_boundary_condition() != "free":
         line = list(" " * 80)
         line[0:6] = "CRYST1".ljust(6)  # CRYST1
-        pos = ["{:.3f}".format(x) for x in
-               system.cell.get_posinp(units="angstroem")]
-        line[7:15] = pos[0].rjust(8)  # a (Angstrom)
-        line[16:24] = pos[1].rjust(8)  # b (Angstrom)
-        line[25:33] = pos[2].rjust(8)  # c (Angstrom)
-        line[34:40] = "90".rjust(6)  # alpha (degrees)
-        line[41:47] = "90".rjust(6)  # beta (degrees)
-        line[48:54] = "90".rjust(6)  # gamma (degrees)
+        lengths, angles = system.cell.get_length_angle(units="angstroem")
+        lengths = ["{:.3f}".format(x) for x in lengths]
+        angles = ["{:.3f}".format(x) for x in angles]
+        line[7:15] = lengths[0].rjust(8)  # a (Angstrom)
+        line[16:24] = lengths[1].rjust(8)  # b (Angstrom)
+        line[25:33] = lengths[2].rjust(8)  # c (Angstrom)
+        line[34:40] = angles[0].rjust(6)  # alpha (degrees)
+        line[41:47] = angles[1].rjust(6)  # beta (degrees)
+        line[48:54] = angles[2].rjust(6)  # gamma (degrees)
         outstr += "".join(line) + "\n"
 
     # Write Postions
@@ -363,7 +364,8 @@ def read_mol2(ifile, disable_warnings=False):
 
     # Just go ahead and read the whole file into a string.
     lines = [x for x in ifile]
-
+    if len(lines) == 0:
+        return sys
     # First pass, read in the number of atoms.
     for start, line in enumerate(lines):
         if ("@<TRIPOS>MOLECULE" in line):
@@ -538,10 +540,12 @@ def write_mol2(system, ofile):
     cellstr = ""
     if system.cell.get_boundary_condition() != "free":
         cellstr += "@<TRIPOS>CRYSIN\n"
-        pos = ["{:.3f}".format(x) for x in
-               system.cell.get_posinp(units="angstroem")]
-        cellstr += " ".join(pos)
-        cellstr += " 90 90 90"
+        lengths, angles = system.cell.get_length_angle(units="angstroem")
+        lengths = ["{:.3f}".format(x) for x in lengths]
+        angles = ["{:.3f}".format(x) for x in angles]
+        cellstr += " ".join(lengths)
+        cellstr += " "
+        cellstr += " ".join(angles)
         cellstr += " 1 1\n"
 
     ofile.write(molstr + "\n" + atomstr + "\n" + bondstr + "\n" + cellstr)
@@ -608,6 +612,37 @@ def _process_atom(line, include_chain=False):
         fragid = chain+'-'+fragid
 
     return at, atid, fragid
+
+
+def read_yaml(ifile):
+    """
+    Read a system from a yaml file. This assumes that we're getting something
+    in the posinp format: i.e. we have a position and unit key.
+
+    Args:
+      ifile (TextIOBase): the file to read from.
+
+    Returns:
+      (BigDFT.Systems.System): the system file.
+    """
+    from yaml import load, SafeLoader
+    from BigDFT.Systems import system_from_dict_positions
+
+    data = load(ifile, Loader=SafeLoader)
+    return system_from_dict_positions(data["positions"],
+                                      data.get("units", "angstroem"))
+
+
+def write_yaml(sys, ofile):
+    """
+    Write a system to a yaml file with the posinp format.
+
+    Args:
+      sys (BigDFT.Systems.System): the system to write.
+      ofile (TextIOBase): the file to write to.
+    """
+    from yaml import dump
+    dump(sys.get_posinp(), ofile)
 
 
 class XYZReader():

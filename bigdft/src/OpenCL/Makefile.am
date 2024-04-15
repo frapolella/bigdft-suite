@@ -15,7 +15,7 @@ OCL_SOURCES = \
 	dsfft_generator.cpp       fft_generator.h \
 	Benchmark.c \
 	Benchmark_Generator.cpp   Benchmark_Generator.h
-AM_CPPFLAGS = -I@OCL_INCLUDE_PATH@ @LIB_LIBORBS_CFLAGS@
+AM_CPPFLAGS = @OCL_INCLUDE@ @LIB_LIBORBS_CFLAGS@
 else
 AM_CPPFLAGS = @LIB_LIBORBS_CFLAGS@
 OCL_SOURCES = fake_wrappers.c

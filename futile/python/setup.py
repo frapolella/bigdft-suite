@@ -5,8 +5,8 @@ import setuptools
 # You could be more specific.
 files = ["things/*"]
 
-setup(name="futile",
-      version="1.9",
+setup(name="pyFutile",
+      version="1.9.3",
       description="Python module for futile specs and data analysis",
       author="Luigi Genovese",
       author_email="luigi.genovese@cea.fr",

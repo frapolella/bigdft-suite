@@ -101,9 +101,6 @@ module f_precisions
 
     end function
 
-
-
-
     !> safe conversion from double to simple, avoid overflow and underflows
     elemental pure function f_simplify(d) result(r)
       implicit none

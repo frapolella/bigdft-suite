@@ -232,7 +232,8 @@ module bigdft_forces
      else
         call yaml_warning('Length units in input file unrecognized')
         call yaml_warning('recognized units are angstroem or atomic = bohr')
-        call MPI_ABORT(bigdft_mpi%mpi_comm,0,ierr)
+        call fmpi_abort(comm=bigdft_mpi%mpi_comm,error=0)
+        !call MPI_ABORT(bigdft_mpi%mpi_comm,0,ierr)
      endif
 
      do iat=1,astruct%nat
@@ -317,7 +318,8 @@ module bigdft_forces
 
          !runObj%inputs%inputPsiId = 0
          call bigdft_set_input_policy(INPUT_POLICY_SCRATCH,runObj)
-         call MPI_Barrier(MPI_COMM_WORLD,ierror)
+         call fmpi_barrier()
+         !call MPI_Barrier(MPI_COMM_WORLD,ierror)
          call bigdft_state(runObj, outs, infocode )
          evalf_number = evalf_number + 1
 
@@ -345,7 +347,7 @@ module bigdft_forces
          end if
 
          ! Get into BigDFT
-         call MPI_Barrier(MPI_COMM_WORLD,ierror)
+         call fMPI_Barrier()
          call bigdft_state(runObj, outs, infocode )
          evalf_number = evalf_number + 1
 
@@ -420,7 +422,7 @@ module bigdft_forces
               & forca(2 * runObj%atoms%astruct%nat + i) /) * Bohr_Ang / ht2ev
       end do
 
-      call MPI_Barrier(MPI_COMM_WORLD,ierror)
+      call fMPI_Barrier()!MPI_COMM_WORLD,ierror)
       call geopt(runObj, outs, nproc, me, ncount_bigdft )
       evalf_number = evalf_number + ncount_bigdft 
       if (ncount_bigdft > runObj%inputs%ncount_cluster_x-1) success = .False.
@@ -721,7 +723,7 @@ module bigdft_forces
               & posa(2 * runObj%atoms%astruct%nat + i) /) / Bohr_Ang
       end do
 
-      call MPI_Barrier(MPI_COMM_WORLD,ierror)
+      call MPI_Barrier(FMPI_COMM_WORLD,ierror)
       call bigdft_state(runObj, outs, infocode )
       evalf_number = evalf_number + 1
       !runObj%inputs%inputPsiId = 1
@@ -736,7 +738,7 @@ module bigdft_forces
             write(*,*) 'BART: fmax =', fmax,'H/Bohr. We relax again!' 
          end if
 
-         call MPI_Barrier(MPI_COMM_WORLD,ierror)
+         call MPI_Barrier(FMPI_COMM_WORLD,ierror)
          call geopt(runObj, outs, nproc, me, ncount_bigdft )
          evalf_number = evalf_number + ncount_bigdft 
          if (ncount_bigdft > runObj%inputs%ncount_cluster_x-1) success = .False.
@@ -744,7 +746,7 @@ module bigdft_forces
          ! and we clean again here
          !runObj%inputs%inputPsiId = 0 
          call bigdft_set_input_policy(INPUT_POLICY_SCRATCH,runObj)
-         call MPI_Barrier(MPI_COMM_WORLD,ierror)
+         call MPI_Barrier(FMPI_COMM_WORLD,ierror)
          call bigdft_state(runObj, outs, infocode )
          evalf_number = evalf_number + 1
          !runObj%inputs%inputPsiId = 1

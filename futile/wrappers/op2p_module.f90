@@ -491,7 +491,7 @@ module overlap_point_to_point
             end if
         end do
 
-        if(igpu/=0) call gpu_estimate_memory_needs_gpudirect(igpu, iproc, nproc, OP2P, symmetric)
+        if(igpu > 0) call gpu_estimate_memory_needs_gpudirect(igpu, iproc, nproc, OP2P, symmetric)
 
         !decide the strategy for the communication
         if (symmetric) then
@@ -583,7 +583,7 @@ module overlap_point_to_point
 
         !real communication
         OP2P%iproc_dump=mpirank_null()-1! =no debug verbosity
-
+        
 
         allocate(OP2P%dataw(OP2P%ngroupp,2))
         do i=1,2
@@ -695,8 +695,9 @@ module overlap_point_to_point
         end if
         !basic pointer association, no further allocation
 
-            iter%phi_i%data=>data
-            iter%phi_i%res=>res
+        iter%phi_i%data=>data
+        iter%phi_i%res=>res
+
         if(OP2P%gpudirect==1) then
 
             ! initialize GPU arrays that will hold the data for all the computation
@@ -864,6 +865,7 @@ module overlap_point_to_point
 
     subroutine P2P_data(iproc,OP2P,phi)!,psiw)
         use wrapper_MPI
+        use mpif_module, only: MPI_DOUBLE_PRECISION
         implicit none
         integer, intent(in) :: iproc
 
@@ -937,6 +939,7 @@ module overlap_point_to_point
     subroutine P2P_res(igpu, iproc,OP2P,phi)!,dpsiw)
         use wrapper_MPI
         use dynamic_memory
+        use mpif_module, only: MPI_DOUBLE_PRECISION
         use wrapper_linalg
         use gpu_utils_interfaces, only: copy_gpu_data_interface, synchronize_interface, poisson_daxpy_interface
         implicit none

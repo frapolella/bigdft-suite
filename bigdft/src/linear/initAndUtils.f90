@@ -61,7 +61,7 @@ end subroutine init_foe_wrapper
 
 
 subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, locregCenter, glr_tmp, &
-           useDerivativeBasisFunctions, nscatterarr, hx, hy, hz, astruct, input, &
+           useDerivativeBasisFunctions, nscatterarr, astruct, input, &
            orbs_KS, orbs, lzd, npsidim_orbs, npsidim_comp, lbcomgp, lbcollcom, lfoe, lice, lbcollcom_sr)
   use module_types
   use communications_base, only: p2pComms, comms_linear_null, p2pComms_null, allocate_p2pComms_buffer
@@ -81,7 +81,6 @@ subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, 
   integer, intent(out) :: npsidim_orbs, npsidim_comp
   logical,intent(in) :: useDerivativeBasisFunctions
   integer, dimension(0:nproc-1,4), intent(in) :: nscatterarr !n3d,n3p,i3s+i3xcsh-1,i3xcsh
-  real(kind=8), intent(in) :: hx, hy, hz
   type(atomic_structure), intent(in) :: astruct
   type(input_variables), intent(in) :: input
   real(kind=8),dimension(nlr), intent(in) :: locrad, locrad_kernel, locrad_mult
@@ -131,13 +130,11 @@ subroutine update_locreg(iproc, nproc, nlr, locrad, locrad_kernel, locrad_mult, 
       lzd%llr(ilr)%locregCenter=locregCenter(:,ilr)
   end do
   call timing(iproc,'updatelocreg1','OF')
-  call initLocregs(iproc, nproc, lzd, hx, hy, hz, astruct%rxyz,lzd%llr(:)%locrad, orbs, glr_tmp, 's')!, llborbs)
+  call initLocregs(iproc, nproc, lzd, astruct%rxyz,lzd%llr(:)%locrad, orbs, glr_tmp, 's')!, llborbs)
   call timing(iproc,'updatelocreg1','ON')
   call nullify_locreg_descriptors(lzd%glr)
   call copy_locreg_descriptors(glr_tmp, lzd%glr)
-  lzd%hgrids(1)=hx
-  lzd%hgrids(2)=hy
-  lzd%hgrids(3)=hz
+  lzd%hgrids=glr_tmp%mesh_coarse%hgrids
 
   npsidim = 0
   do iorb=1,orbs%norbp
@@ -461,7 +458,7 @@ subroutine create_large_tmbs(iproc, nproc, KSwfn, tmb, denspot,nlpsp,input, at, 
   !temporary,  moved from update_locreg
   tmb%orbs%eval=-0.5_gp
   call update_locreg(iproc, nproc, tmb%lzd%nlr, locrad_tmp(:,1), locrad_tmp(:,2), locrad_tmp(:,3), locregCenter, tmb%lzd%glr, &
-       .false., denspot%dpbox%nscatterarr, tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), &
+       .false., denspot%dpbox%nscatterarr, &
        at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%ham_descr%lzd, tmb%ham_descr%npsidim_orbs, tmb%ham_descr%npsidim_comp, &
        tmb%ham_descr%comgp, tmb%ham_descr%collcom, lice=tmb%ice_obj)
 
@@ -679,7 +676,7 @@ end subroutine set_optimization_variables
 
 
 
-subroutine adjust_locregs_and_confinement(iproc, nproc, hx, hy, hz, at, input, &
+subroutine adjust_locregs_and_confinement(iproc, nproc, at, input, &
            rxyz, KSwfn, tmb, denspot, nlpsp,ldiis, locreg_increased, lowaccur_converged, &
            matmul_optimize_load_balancing, locrad)
   use module_precisions
@@ -704,7 +701,6 @@ subroutine adjust_locregs_and_confinement(iproc, nproc, hx, hy, hz, at, input, &
 
   ! Calling argument
   integer, intent(in) :: iproc, nproc
-  real(8), intent(in) :: hx, hy, hz
   type(atoms_data), intent(in) :: at
   type(input_variables), intent(in) :: input
   real(8),dimension(3,at%astruct%nat), intent(in):: rxyz
@@ -810,7 +806,7 @@ subroutine adjust_locregs_and_confinement(iproc, nproc, hx, hy, hz, at, input, &
      tmb%orbs%eval=-0.5_gp
      call update_locreg(iproc, nproc, lzd_tmp%nlr, locrad, locrad_kernel, &
           locrad_mult, locregCenter, lzd_tmp%glr, .false., &
-          denspot%dpbox%nscatterarr, hx, hy, hz, at%astruct, &
+          denspot%dpbox%nscatterarr, at%astruct, &
           input, KSwfn%orbs, tmb%orbs, tmb%lzd, &
           tmb%npsidim_orbs, tmb%npsidim_comp, tmb%comgp, tmb%collcom, &
           lfoe=tmb%foe_obj, lice=tmb%ice_obj, lbcollcom_sr=tmb%collcom_sr)

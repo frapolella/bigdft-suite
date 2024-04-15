@@ -23,7 +23,7 @@
 module bigpoly_solvers
   use futile
   use datatypesmodule, only : ntreal
-  use densitymatrixsolversmodule, only : trs4
+  use densitymatrixsolversmodule, only : trs4, trs2, densedensity
   use inversesolversmodule, only : invert
   use permutationmodule, only : permutation_t, constructrandompermutation, &
      destructpermutation
@@ -32,7 +32,7 @@ module bigpoly_solvers
      fillmatrixidentity, copymatrix
   use psmatrixalgebramodule, only : scalematrix
   use solverparametersmodule, only : solverparameters_t, &
-     destructsolverparameters
+     constructsolverparameters, destructsolverparameters
   use squarerootsolversmodule, only : inversesquareroot, squareroot
   use sparsematrix_base, only : sparse_matrix, matrices
   use sparsematrix_types, only : mp
@@ -48,16 +48,16 @@ module bigpoly_solvers
   contains
 
     !> Convert the required powers of the overlap matrix (-1/2, 1/2, -1)
-    subroutine ntpoly_overlappowers(mat, val, out_mat, comm, &
+    subroutine ntpoly_overlappowers(iproc, nproc, comm, mat, val, out_mat, &
         inv_val, sq_val, isq_val)
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
       !> The matrix to invert's sparsity pattern.
       type(sparse_matrix), intent(in):: mat
       !> The matrix values.
       type(matrices), intent(in) :: val
       !> Output matrix sparsity pattern.
       type(sparse_matrix), intent(inout):: out_mat
-      !> The communicator to distribute on.
-      integer, intent(inout) :: comm
       !> Output inverted values.
       type(matrices), intent(inout), optional :: inv_val
       !> Output square root values.
@@ -79,13 +79,13 @@ module bigpoly_solvers
       call constructprocessgrid(comm)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(mat, val, nt_mat)
+      call chess_to_ntpoly(iproc, nproc, comm, mat, val, nt_mat, 1)
 
       ! Load Balancing.
       call constructrandompermutation(perm, nt_mat%logical_matrix_dimension)
 
       ! Conversion of parameters.
-      param = solverparameters_t()
+      call constructsolverparameters(param)
       threshold = bigpoly_options//'threshold_overlap'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_overlap'
@@ -95,15 +95,15 @@ module bigpoly_solvers
       call f_timing(TCAT_NTPOLY_INV, 'ON')
       if (present(inv_val)) then
          call invert(nt_mat, nt_inv, param)
-         call ntpoly_to_chess(nt_inv, out_mat, inv_val)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_inv, out_mat, inv_val, 1)
       end if
       if (present(sq_val)) then
          call squareroot(nt_mat, nt_sq, param)
-         call ntpoly_to_chess(nt_sq, out_mat, sq_val)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_sq, out_mat, sq_val, 1)
       end if
       if (present(isq_val)) then
          call inversesquareroot(nt_mat, nt_isq, param)
-         call ntpoly_to_chess(nt_isq, out_mat, isq_val)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_isq, out_mat, isq_val, 1)
       end if
       call f_timing(TCAT_NTPOLY_INV, 'OFF')
 
@@ -120,8 +120,10 @@ module bigpoly_solvers
     end subroutine ntpoly_overlappowers
 
     !> Solve for the density matrix using ntpoly.
-    subroutine ntpoly_solve(hmat, hval, smat, sval, dmat, dval, &
-        isq, nel, ebs, invert_overlap, comm)
+    subroutine ntpoly_solve(iproc, nproc, comm, hmat, hval, smat, sval, &
+        dmat, dval, isq, nel, ebs, invert_overlap)
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
       !> The Hamiltonian matrix.
       type(sparse_matrix), intent(in):: hmat
       !> The Hamiltonian values.
@@ -142,8 +144,6 @@ module bigpoly_solvers
       real(kind=mp),intent(out) :: ebs
       !> Whether we need to invert the overlap matrix.
       logical, intent(in) :: invert_overlap
-      !> The communicator to distribute on.
-      integer, intent(inout) :: comm
       ! Local variables
       type(matrix_ps) :: nt_hmat
       type(matrix_ps) :: nt_smat
@@ -152,6 +152,7 @@ module bigpoly_solvers
       type(solverparameters_t) :: param
       type(permutation_t) :: perm
       real(f_double) :: threshold, convergence
+      integer :: diag_type
 
       call f_routine(id='ntpoly_solve')
 
@@ -159,13 +160,13 @@ module bigpoly_solvers
       call constructprocessgrid(comm)
 
       ! Conversion of input matrix.
-      call chess_to_ntpoly(hmat, hval, nt_hmat)
+      call chess_to_ntpoly(iproc, nproc, comm, hmat, hval, nt_hmat, 1)
 
       ! Load Balancing.
       call constructrandompermutation(perm, nt_hmat%logical_matrix_dimension)
 
       ! Conversion of parameters for the inverse square root.
-      param = solverparameters_t()
+      call constructsolverparameters(param)
       threshold = bigpoly_options//'threshold_overlap'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_overlap'
@@ -174,18 +175,17 @@ module bigpoly_solvers
 
       ! Calculation of Inverse Square Root.
       if (invert_overlap) then
-         call chess_to_ntpoly(smat, sval, nt_smat)
+         call chess_to_ntpoly(iproc, nproc, comm, smat, sval, nt_smat, 1)
          call f_timing(TCAT_NTPOLY_INV, 'ON')
          call inversesquareroot(nt_smat, nt_isq, param)
          call f_timing(TCAT_NTPOLY_INV, 'OFF')
-         call ntpoly_to_chess(nt_isq, dmat, isq)
+         call ntpoly_to_chess(iproc, nproc, comm, nt_isq, dmat, isq, 1)
       else
-         call chess_to_ntpoly(dmat, isq, nt_isq)
+         call chess_to_ntpoly(iproc, nproc, comm, dmat, isq, nt_isq, 1)
       end if
-
       ! Conversion of parameters for purification.
       call destructsolverparameters(param)
-      param = solverparameters_t()
+      call constructsolverparameters(param)
       threshold = bigpoly_options//'threshold_density'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_density'
@@ -194,13 +194,26 @@ module bigpoly_solvers
 
       ! Actual purification
       call f_timing(TCAT_NTPOLY_PURIFY, 'ON')
-      call trs4(nt_hmat, nt_isq, nel, nt_dmat, energy_value_out = ebs, &
-                solver_parameters_in = param)
+      diag_type = bigpoly_options//'solver'
+      if (diag_type .EQ. 1) then
+         call trs4(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
+                   energy_value_out = ebs, &
+                   solver_parameters_in = param)
+      else if (diag_type .EQ. 2) then
+         call trs2(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
+                   energy_value_out = ebs, &
+                   solver_parameters_in = param)
+      else
+         call densedensity(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
+                           energy_value_out = ebs, &
+                           solver_parameters_in = param)
+      end if
       call f_timing(TCAT_NTPOLY_PURIFY, 'OFF')
       call scalematrix(nt_dmat, 2.0_ntreal)
+      ebs = ebs * 2
 
       ! Conversion of output matrix
-      call ntpoly_to_chess(nt_dmat, dmat, dval)
+      call ntpoly_to_chess(iproc, nproc, comm, nt_dmat, dmat, dval, 1)
 
       ! Cleanup
       call destructmatrix(nt_hmat)

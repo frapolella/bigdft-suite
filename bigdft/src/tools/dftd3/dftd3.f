@@ -7323,7 +7323,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
             ibsl=0
             cycle
          end if
-         if(ch == '\') then          ! backslash with backslash inactive
+         if(ch == char(92)) then          ! backslash with backslash inactive
             k=k+1
             before(k:k)=ch
             ibsl=1
@@ -7383,7 +7383,7 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
          ibsl=0
          cycle
         end if
-        if(ch == '\') then          ! backslash with backslash inactive
+        if(ch == char(92)) then          ! backslash with backslash inactive
          ibsl=1
          cycle
         end if

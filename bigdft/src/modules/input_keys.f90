@@ -2899,7 +2899,7 @@ contains
     !define whether there should be a last_run after geometry optimization
     !also the mulliken charge population should be inserted
     if (in%rbuf > 0.0_gp .or. in%output_wf /= 'NONE' .or. &
-         in%output_denspot /= 'NONE' .or. in%norbv /= 0) then
+         in%output_denspot /= 'NONE' .or. in%norbv /= 0 .or. in%nplot /= 0) then
        in%last_run=-1 !last run to be done depending of the external conditions
     else
        in%last_run=0
@@ -2982,7 +2982,7 @@ contains
     character(len=*), parameter :: subname='kpt_input_analyse'
     integer :: ierror,i, nshiftk, ikpt, j, ncount, nseg, iseg_, ngranularity_,idir
     logical, dimension(3) :: peri
-    integer, dimension(3) :: ngkpt_
+    integer, dimension(3) :: ngkpt_,geobc
     real(gp), dimension(3) :: alat_
     real(gp), dimension(3,8) :: shiftk_
     real(gp) :: kptrlen_, norm
@@ -3001,7 +3001,8 @@ contains
     nullify(in%kptv, in%nkptsv_group)
     nullify(in%gen_kpt, in%gen_wkpt)
 
-    peri=bc_periodic_dims(geocode_to_bc(geocode))
+    geobc = geocode_to_bc(geocode)
+    peri=bc_periodic_dims(geobc)
 
     method = dict // KPT_METHOD
     if (trim(method) .eqv. 'auto') then

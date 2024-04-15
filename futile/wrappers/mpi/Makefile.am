@@ -56,8 +56,7 @@ mpif.h:
 	echo "integer, parameter :: MPI_LOCK_EXCLUSIVE=0, MPI_LOCK_SHARED=0, MPI_LONG=8" >> mpif.h &&\
 	echo "integer, parameter :: MPI_ANY_SOURCE=0, MPI_MODE_CREATE=0, MPI_MODE_WRONLY=0, MPI_ANY_TAG=0" >> mpif.h &&\
 	echo "integer, parameter :: MPI_MODE_NOPUT=0, MPI_MODE_RDONLY=0, MPI_MODE_NOSTORE=0, MPI_MODE_NOCHECK=0" >> mpif.h &&\
-	echo "integer, parameter :: MPI_GROUP_NULL=0, MPI_PROC_NULL=0, MPI_WIN_NULL=0" >> mpif.h &&\
-	echo "integer, parameter :: MPI_IN_PLACE=0, MPI_BOR=0" >> mpif.h &&\
+	echo "integer, parameter :: MPI_GROUP_NULL=0, MPI_PROC_NULL=0, MPI_WIN_NULL=0, MPI_BOR=0, MPI_IN_PLACE=0" >> mpif.h &&\
 	echo "real(kind=8), external :: mpi_wtime" >> mpif.h
 
 libfmpi_a_SOURCES = scalars.f90 allreduce.f90 alltoall.f90 onesided.f90 allgather.f90 bcast.f90 gather.f90 sendrecv.f90 \
@@ -68,7 +67,7 @@ scalars.o: $(mpi_include)
 mpi.o: $(mpi_include) alltoall.o allreduce.o allgather.o
 test_mpi_wrappers.o: mpi.o
 onesided.o:  $(GET_INCLUDES) scalars.o
-allreduce.o: $(ALLREDUCE_INCLUDES) scalars.o
+allreduce.o: $(ALLREDUCE_INCLUDES) scalars.o sendrecv.o
 alltoall.o: $(ALLTOALL_INCLUDES) allreduce.o onesided.o
 allgather.o: $(ALLGATHER_INCLUDES) scalars.o onesided.o bcast.o
 bcast.o: $(BCAST_INCLUDES) scalars.o allreduce.o gather.o

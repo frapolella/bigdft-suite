@@ -36,6 +36,24 @@ module wrapper_linalg
 !!$  !all the thinkg which have not been specified are then destroyed by
 !!$  call f_linalg_free(eig)
 
+  ! call f_array_init(array,shape=[n1,n2], symmetric=.true., complex=.true., hermitian=.true.)
+
+  ! A = A**'T' !this should just change the status of A
+
+  ! !scal
+  ! A = alpha * B ! A is a f_array (new implicit), B should not be destroyed
+
+  ! !dot (with transposition) -> lead into a dgemm
+  ! tt = A**'C' .dot. B**'T'  !tt is a f_scalar
+
+  ! !dgemm
+  ! C = alpha * A**'T' .dot. B**'C' + beta * C
+
+  ! !dgemmsy
+  ! H = psi**'T' .dot. psi
+
+  ! call f_array_release(array)
+
 
   !> Flag for GPU computing, if CUDA libraries are present
   !! in that case if a GPU is present a given MPI processor may or not perform a GPU calculation

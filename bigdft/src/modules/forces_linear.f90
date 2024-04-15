@@ -936,7 +936,7 @@ module forces_linear
       !use module_xc
       use sparsematrix_base, only: sparse_matrix, matrices
       !use sparsematrix, only: trace_sparse
-      use sparsematrix_highlevel, only: trace_AB
+      use sparsematrix, only: trace_AB
       use communications_base, only: TRANSPOSE_FULL
       use communications, only: transpose_localized
       use transposed_operations, only: calculate_overlap_transposed

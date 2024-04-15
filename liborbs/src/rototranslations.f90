@@ -28,10 +28,16 @@ module rototranslations
           0.0_gp,0.0_gp,1.0_gp],[3,3])
   end type rototranslation
 
-  public :: set_translation,set_rototranslation,frag_center,rototranslation_identity
+  public :: rototranslation_identity, rototranslation_new
+  public :: set_translation,frag_center
   public :: find_and_set_rotation
-  public :: rotate_vector
-  
+
+  public :: operator(==)
+
+  interface operator(==)
+     module procedure rototranslation_equals
+  end interface operator(==)
+
 contains
 
   !> Defines an identity transformation
@@ -43,6 +49,21 @@ contains
     call set_no_translation(ft)
     call set_no_rotation(ft)
   end function rototranslation_identity
+
+  elemental pure function rototranslation_equals(ft1, ft2) result(equal)
+    implicit none
+    type(rototranslation), intent(in) :: ft1, ft2
+    logical :: equal
+
+    equal = .false.
+    if (any(ft1%rot_center_dest /= ft2%rot_center_dest)) return
+    if (any(ft1%rot_center_src /= ft2%rot_center_src)) return
+    if (any(ft1%rot_axis /= ft2%rot_axis)) return
+    if (ft1%theta /= ft2%theta) return
+    if (ft1%Werror /= ft2%Werror) return
+    if (any(ft1%Rmat /= ft2%Rmat)) return
+    equal = .true.
+  end function rototranslation_equals
 
   pure subroutine set_translation(ft,src,dest)
     implicit none
@@ -64,12 +85,15 @@ contains
     implicit none
     real(gp), dimension(3,3), intent(in) :: R
     type(rototranslation), intent(inout) :: ft
+    !local variables
+    real(gp), dimension(3,3) :: Rt
 
     ft%Rmat=R
+    Rt=transpose(R)
     !find the angle from R matrix
-    ft%theta=theta_from_r(transpose(R))
+    ft%theta=theta_from_r(Rt)
     !find rot_axis
-    ft%rot_axis=axis_from_r(transpose(R))
+    ft%rot_axis=axis_from_r(Rt)
   end subroutine set_rotation
 
   pure subroutine set_no_rotation(ft)
@@ -102,12 +126,12 @@ contains
     call set_rotation(ft,R)
   end subroutine find_and_set_rotation
 
-  subroutine set_rototranslation(ft,nat,src,dest)
+  function rototranslation_new(nat,src,dest) result(ft)
     use dynamic_memory
     implicit none
     integer, intent(in) :: nat !< fragment size
     real(gp), dimension(3,nat), intent(in) :: src,dest
-    type(rototranslation), intent(out) :: ft
+    type(rototranslation) :: ft
     !local variables
     integer :: iat
     real(gp), dimension(3) :: src_center,dest_center
@@ -131,36 +155,8 @@ contains
     
     call f_free(src_0)
     call f_free(dest_0)
-  end subroutine set_rototranslation
+  end function rototranslation_new
   
-  !> Express the coordinates of a vector into a rotated reference frame
-  pure function rotate_vector(newz,theta,vec) result(vecn)
-    !use module_base
-    implicit none
-    real(gp), intent(in) :: theta
-    real(gp), dimension(3), intent(in) :: newz,vec
-    real(gp), dimension(3) :: vecn
-    !local variables
-    real(gp) :: sint,cost,onemc,x,y,z
-
-    !save recalculation
-    sint=sin(theta)
-    cost=cos(theta)
-    onemc=1.0_gp-cost
-    x=vec(1)
-    y=vec(2)
-    z=vec(3)
-
-    vecn(1)=x*(cost + onemc*newz(1)**2) + y*(onemc*newz(1)*newz(2) - sint*newz(3)) &
-         + z*(sint*newz(2) + onemc*newz(1)*newz(3))
-    vecn(2)=y*(cost + onemc*newz(2)**2) + x*(onemc*newz(1)*newz(2) + sint*newz(3)) &
-         + z*(-(sint*newz(1)) + onemc*newz(2)*newz(3))
-    vecn(3)=z*(cost + onemc*newz(3)**2) + x*(onemc*newz(1)*newz(3) - sint*newz(2)) &
-         + y*(sint*newz(1) + onemc*newz(2)*newz(3))
-
-  end function rotate_vector
-
-
   !pure function transform_fragment_basis(trans,basis) result(basis_new)
   !  implicit none
   !  type(rototranslation), intent(in) :: trans

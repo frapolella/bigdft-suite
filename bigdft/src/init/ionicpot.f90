@@ -400,7 +400,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
 
      !if (nproc==1)
      !print *,'iproc,eself',iproc,eself
-     call f_zero(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3pi,pot_ion(1))
+     call f_zero(pot_ion(1),dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3pi)
 
      !if (dpbox%n3pi >0 ) then
      !this section is important only if we are not doing a cavity calculation
@@ -896,7 +896,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   psoff = 0._gp
 
   !Creates charge density arising from the ionic PSP cores
-  call f_zero(n1i*n2i*dpbox%n3pi,pot_ion(1))
+  call f_zero(pot_ion(1),n1i*n2i*dpbox%n3pi)
   if (any(at%npspcode == PSPCODE_PAW) .or. any(at%npspcode == PSPCODE_PSPIO)) then
      pot_add = f_malloc0(n1i*n2i*dpbox%n3pi, id = "pot_add")
   end if
@@ -1139,7 +1139,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
      !otherwise the pot_ion array is set to zero and can be filled with external potentials
      !like the gaussian part of the PSP ad/or external electric fields
      if (pkernel%method /= 'VAC') then
-        call f_zero(n1i*n2i*dpbox%n3pi,pot_ion(1))
+        call f_zero(pot_ion(1),n1i*n2i*dpbox%n3pi)
      else
         if (allocated(pot_add)) then
            call H_potential('D',pkernel,pot_ion,pot_add,ehart,-psoff_tot,.true.,quiet=quiet)
@@ -1776,7 +1776,7 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
   ! Ionic energy (can be calculated for all the processors)
 
   !Creates charge density arising from the ionic PSP cores
-  call f_zero(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3pi,pot_ion(1))
+  call f_zero(pot_ion(1),dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3pi)
 
 
   if (.not. use_iterator) then

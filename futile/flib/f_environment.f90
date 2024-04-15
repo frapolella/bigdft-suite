@@ -26,8 +26,8 @@ module f_environment
   integer :: f_nan_pad_size=0
   !> memorylimit of the allocation, raise an error whenever the allocated buffers pass above a given threshold
   integer :: f_memorylimit=0
-  !> maximum depth of the profiling routines (unlimited by default)
-  integer :: f_maximum_profiling_depth=-1
+  !> maximum depth of the profiling routines (disabled by default)
+  integer :: f_maximum_profiling_depth=0
 
   interface f_getenv
      module procedure getenv_i0,getenv_l0

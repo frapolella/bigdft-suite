@@ -332,7 +332,7 @@ module f_harmonics
             sh = sqrt(3.0_dp/(fourpi))*x
          end select
          ! Multiply by r^{r_exp*l}
-         sh = sh*r**r_exponent
+         if (r_exponent /= 0) sh = sh*r**r_exponent
       case (2)
          r2 = x**2+y**2+z**2
          select case (m)
@@ -348,7 +348,7 @@ module f_harmonics
             sh = sqrt(15.d0/(16.d0*pi))*(x**2-y**2)
          end select
          ! Multiply by r^{r_exp*l}
-         sh = sh*r2**r_exponent
+         if (r_exponent /= 0) sh = sh*r2**r_exponent
       end select
 
     end function solid_harmonic

@@ -782,7 +782,7 @@ subroutine diisstp(iproc,nproc,orbs,comms,diis)
         if (diis%ids < diis%idsx) then
            !some arrays still has to be filled
            !call vscal(nvctrp*orbs%nspinor*norbi,0.0_tp,diis%psidst(iacc_add),1)
-           call f_zero(nvctrp*orbs%nspinor*norbi,diis%psidst(iacc_add))
+           call f_zero(diis%psidst(iacc_add),nvctrp*orbs%nspinor*norbi)
         end if
 
         jj=0

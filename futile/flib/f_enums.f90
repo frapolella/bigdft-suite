@@ -81,18 +81,18 @@ module f_enums
 contains
 
   pure subroutine nullify_f_enum(en)
+    use yaml_strings, only: f_strcpy  
     implicit none
     type(f_enumerator), intent(out) :: en
-    en=f_enumerator_null()
-  end subroutine nullify_f_enum
-
-  pure function f_enumerator_null() result(en)
-    use yaml_strings, only: f_strcpy
-    implicit none
-    type(f_enumerator) :: en
     call f_strcpy(src=null_name,dest=en%name)
     en%id=null_int
     nullify(en%family)
+  end subroutine nullify_f_enum
+
+  pure function f_enumerator_null() result(en)
+    implicit none
+    type(f_enumerator) :: en
+    call nullify_f_enum(en)
   end function f_enumerator_null
 
   !>associate the enumerator to a family

@@ -59,8 +59,10 @@ program PS_Check
   call PS_Check_command_line_options(options)
 
   call MPI_INIT(ierr)
-  call MPI_COMM_RANK(MPI_COMM_WORLD,iproc,ierr)
-  call MPI_COMM_SIZE(MPI_COMM_WORLD,nproc,ierr)
+  iproc = mpirank()
+  nproc = mpisize()
+  ! call MPI_COMM_RANK(MPI_COMM_WORLD,iproc,ierr)
+  ! call MPI_COMM_SIZE(MPI_COMM_WORLD,nproc,ierr)
 
   !initialize categories for the Poisson Solver
   call PS_initialize_timing_categories()
@@ -69,7 +71,7 @@ program PS_Check
   !call f_malloc_set_status(memory_limit=0.e0,iproc=iproc)
   call f_routine(id='PS_Check')
 
-  bigdft_mpi%mpi_comm=MPI_COMM_WORLD !workaround to be removed
+  bigdft_mpi%mpi_comm=fmpi_comm() ! MPI_COMM_WORLD !workaround to be removed
 
   if (iproc ==0) then
      call yaml_set_stream(record_length=92,tabbing=30)!unit=70,filename='log.yaml')
@@ -233,7 +235,7 @@ program PS_Check
        density,potential,pkernel)
   if (pkernel%mpi_env%iproc +pkernel%mpi_env%igroup == 0)call yaml_mapping_close()
 
-  call f_timing_checkpoint('Parallel',mpi_comm=MPI_COMM_WORLD,nproc=nproc,gather_routine=gather_timings)
+  call f_timing_checkpoint('Parallel',mpi_comm=fmpi_comm(),nproc=nproc,gather_routine=gather_timings)
 
 
   if (pkernel%mpi_env%nproc == 1 .and.pkernel%mpi_env%iproc +pkernel%mpi_env%igroup == 0 )&
@@ -277,7 +279,7 @@ program PS_Check
      call yaml_mapping_close()
   endif
 
-  call f_timing_checkpoint('Serial',mpi_comm=MPI_COMM_WORLD,&
+  call f_timing_checkpoint('Serial',mpi_comm=fmpi_comm(),&
        nproc=nproc,gather_routine=gather_timings)
   !call timing(MPI_COMM_WORLD,'Serial','PR')
 
@@ -286,7 +288,7 @@ program PS_Check
   call f_free(potential,pot_ion,extra_ref)
   call f_free_ptr(density)
 
-  call f_timing_stop(mpi_comm=MPI_COMM_WORLD,nproc=nproc,gather_routine=gather_timings)
+  call f_timing_stop(mpi_comm=FMPI_COMM_WORLD,nproc=nproc,gather_routine=gather_timings)
 
   !Final timing
   call cpu_time(tcpu1)
@@ -607,8 +609,9 @@ contains
 
     if (nproc > 1) then
        !extract the max
-       call MPI_ALLREDUCE(max_diff,diff_par,1,MPI_double_precision,  &
-            MPI_MAX,mpi_comm,ierr)
+       call fmpi_allreduce(max_diff,count=1,recvbuf=diff_par,op=FMPI_MAX,comm=mpi_comm)
+       ! call MPI_ALLREDUCE(max_diff,diff_par,1,MPI_double_precision,  &
+       !      MPI_MAX,mpi_comm,ierr)
     else
        diff_par=max_diff
     end if

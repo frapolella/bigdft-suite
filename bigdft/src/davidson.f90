@@ -15,9 +15,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: FullHamiltonianApplication, &
-        & hpsitopsi, last_orthon, orthogonalize, write_eigen_objects
-   use io, only:  write_energies
+   use module_interfaces, only: hpsitopsi, last_orthon, orthogonalize
+   use module_bigdft_scf_cycle, only: FullHamiltonianApplication, write_energies
    use module_xc
    use locregs
    use yaml_output
@@ -29,7 +28,6 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_bigdft_arrays
    use module_bigdft_profiling
    use f_precisions, only: UNINITIALIZED
-   use f_refcnts
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc,nvirt
@@ -51,7 +49,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    real(gp) :: gnrm,gnrm_zero
    type(energy_terms) :: energs
    real(wp), dimension(:), pointer :: psiw,psirocc,pot
-   type(f_reference_counter) :: pot_ref_count
+   type(local_operator) :: lt
 
    call f_routine(id='direct_minimization')
 
@@ -94,9 +92,11 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    GPU%full_locham=.true.
    !verify whether the calculation of the exact exchange term
    !should be performed
-   energs%eexctX=0.0_gp
-   exctX = xc_exctXfac(xc) /= 0.0_gp
-   if (in%exctxpar == 'OP2P') energs%eexctX = UNINITIALIZED(1.0_gp)
+   exctX = exct_yes(xc)
+   call set_exctx_treatment(energs%eH_KS%eexctX,in%exctxpar == 'OP2P')
+   ! energs%eH_KS%eexctX=0.0_gp
+   ! exctX = xc_exctXfac(xc) /= 0.0_gp
+   ! if (in%exctxpar == 'OP2P') energs%eH_KS%eexctX = UNINITIALIZED(1.0_gp)
    !check the size of the rhopot array related to NK SIC
    nrhodim=in%nspin
    i3rho_add=0
@@ -192,7 +192,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    end if
 
    !allocate the potential in the full box
-   call full_local_potential(iproc,nproc,VTwfn%orbs,VTwfn%Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+   lt = local_operator_new(VTwfn%lzd%glr, VTwfn%orbs, dpcom, xc, pkernel, in%SIC, rhopot)
+   call local_operator_gather(lt, VTwfn%lzd, VTwfn%orbs)
    !iproc,nproc,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,2),&
    !     Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
    !     in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*nscatterarr(iproc,1)*nrhodim,i3rho_add,&
@@ -208,7 +209,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       call vcopy(int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin,&
            pot(KSwfn%Lzd%Glr%mesh%ndim*KSwfn%orbs%nspin+1),1,&
          &   psirocc(KSwfn%Lzd%Glr%mesh%ndim*KSwfn%orbs%nspin+1),1)
-      call f_zero(int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin,psirocc(1))
+      call f_zero(psirocc(1),int(KSwfn%Lzd%Glr%mesh%ndim)*KSwfn%orbs%nspin)
    end if
 
 
@@ -258,14 +259,16 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       !terminate SCF loop if forced to switch more than once from DIIS to SD
       !endloop=endloop .or. ndiis_sd_sw > 2
 
-      call FullHamiltonianApplication(iproc,nproc,at,VTwfn%orbs,&
-           VTwfn%Lzd,nlpsp,VTwfn%confdatarr,dpcom,pot,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
-           energs,in%SIC,GPU,xc,&
-           pkernel,KSwfn%orbs,psirocc)
+      call FullHamiltonianApplication(iproc,nproc,lt,at,VTwfn%orbs,&
+           VTwfn%Lzd,nlpsp,VTwfn%confdatarr,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
+           energs%eH_KS,GPU,KSwfn%orbs,psirocc)
 
-      energs%ebs=energs%ekin+energs%epot+energs%eproj
-      !n(c) energy_old=energy
-      energs%eKS=energs%ebs-energs%eexctX
+      ! energs%ebs=energs%ekin+energs%epot+energs%eproj
+      ! !n(c) energy_old=energy
+      ! energs%eKS=energs%ebs-energs%eexctX
+
+      !the energy values should be printed out here
+      call total_energies(energs, xc, iter, iproc)
 
       !check for convergence or whether max. numb. of iterations exceeded
       if (endloop) then
@@ -283,8 +286,6 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       endif
 
       !evaluate the functional of the wavefucntions and put it into the diis structure
-      !the energy values should be printed out here
-      call total_energies(energs, iter, iproc)
       call calculate_energy_and_gradient(iter,iproc,nproc,GPU,in%ncong,in%scf,energs,&
            VTwfn,gnrm,gnrm_zero)
 
@@ -340,16 +341,12 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
 
    call untranspose_v(iproc,nproc,KSwfn%orbs,array_dim(KSwfn%Lzd%Glr),KSwfn%comms,KSwfn%psi,psiw)
 
-   !!if(nproc > 1) then
-      call f_free_ptr(psiw)
-   !!end if
+   call f_free_ptr(psiw)
+
    !!!!! end point of the direct minimisation procedure
 
    !deallocate potential
-   if (f_associated(pot_ref_count)) then
-      call f_free_ptr(pot)
-      call f_ref_free(pot_ref_count)
-   end if
+   call local_operator_free(lt)   
 
    if (GPU%OCLconv) then
       call free_gpu_OCL(GPU,VTwfn%orbs,in%nspin)
@@ -358,8 +355,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    call calculate_HOMO_LUMO_gap(iproc,KSwfn%orbs,VTwfn%orbs)
 
    !the plotting should be added here (perhaps build a common routine?)
-   call write_eigen_objects(iproc,occorbs,in%nspin,nvirt,in%nplot,VTwfn%Lzd%hgrids(1),VTwfn%Lzd%hgrids(2),VTwfn%Lzd%hgrids(3),&
-        at,rxyz,KSwfn%Lzd%Glr,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)!,in%output_wf_format)
+   call write_eigen_objects(iproc,occorbs,in%nspin,KSwfn%orbs,VTwfn%orbs)
 
    call f_release_routine()
 
@@ -411,12 +407,12 @@ subroutine davidson(iproc,nproc,in,at,&
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: FullHamiltonianApplication, &
-        & orthogonalize, write_eigen_objects
+   use module_interfaces, only: orthogonalize
+   use module_bigdft_scf_cycle, only: FullHamiltonianApplication
    use module_xc
    use locregs
    use yaml_output
-   use communications_base, only: comms_cubic
+   use communications_base
    use communications, only: transpose_v, untranspose_v
    use rhopotential
    use locreg_operations, only: confpot_data
@@ -425,7 +421,6 @@ subroutine davidson(iproc,nproc,in,at,&
    use wrapper_linalg
    use module_bigdft_output
    use f_precisions, only: UNINITIALIZED
-   use f_refcnts
    implicit none
    !Arguments
    integer, intent(in) :: iproc,nproc
@@ -460,7 +455,7 @@ subroutine davidson(iproc,nproc,in,at,&
    type(confpot_data), dimension(:), allocatable :: confdatarr
    type(energy_terms) :: energs
    type(paw_objects) :: paw
-   type(f_reference_counter) :: pot_ref_count
+   type(local_operator) :: lt
 
    paw%usepaw = .false.
 
@@ -497,11 +492,15 @@ subroutine davidson(iproc,nproc,in,at,&
    end if
 
    GPU%full_locham=.true.
+
+   call set_exctx_treatment(energs%eH_KS%eexctX,in%exctxpar == 'OP2P')
+   exctX = exct_yes(xc)
+
    !verify whether the calculation of the exact exchange term
-   !should be performed
-   energs%eexctX=0.0_gp
-   exctX = xc_exctXfac(xc) /= 0.0_gp
-   if (in%exctxpar == 'OP2P') energs%eexctX = UNINITIALIZED(1.0_gp)
+   ! !should be performed
+   ! energs%eexctX=0.0_gp
+   ! exctX = xc_exctXfac(xc) /= 0.0_gp
+   ! if (in%exctxpar == 'OP2P') energs%eexctX = UNINITIALIZED(1.0_gp)
 
    !last index of e and hamovr are for mpi_alLzd%Glreduce.
    !e (eigenvalues) is also used as 2 work arrays
@@ -612,7 +611,8 @@ subroutine davidson(iproc,nproc,in,at,&
    hv = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hv')
 
    !allocate the potential in the full box
-   call full_local_potential(iproc,nproc,orbsv,Lzd,dpcom,xc,rhopot,pot,pot_ref_count)
+   lt = local_operator_new(Lzd%glr, orbsv, dpcom, xc, pkernel, in%SIC, rhopot)
+   call local_operator_gather(lt, Lzd, orbsv)
 
    allocate(confdatarr(orbsv%norbp))
    call default_confinement_data(confdatarr,orbsv%norbp)
@@ -624,7 +624,7 @@ subroutine davidson(iproc,nproc,in,at,&
       call vcopy(int(Lzd%Glr%mesh%ndim)*orbs%nspin,&
            pot(Lzd%Glr%mesh%ndim*orbs%nspin+1),1,&
            psirocc(Lzd%Glr%mesh%ndim*orbs%nspin+1),1)
-      call f_zero(int(Lzd%Glr%mesh%ndim)*orbs%nspin,psirocc(1))
+      call f_zero(psirocc(1),int(Lzd%Glr%mesh%ndim)*orbs%nspin)
       !!$     call NK_SIC_potential(Lzd%Glr,orbs,in%SIC%ixc,in%SIC%fref,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,pkernel,&
       !!$          psi,pot(Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*orbs%nspin+1:),eSIC_DC,wxdsave=psirocc)
    end if
@@ -637,10 +637,8 @@ subroutine davidson(iproc,nproc,in,at,&
    !experimental: add parabolic potential to the hamiltonian ! It is below and has been commented.
    !call add_parabolic_potential(at%astruct%geocode,at%astruct%nat,Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,Lzd%Glr%d%n3i,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,12.0_gp,rxyz,pot)
 
-   call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
-        Lzd,nlpsp,confdatarr,dpcom,pot,v,hv,paw,&
-        energs,in%SIC,GPU,xc,&
-        pkernel,orbs,psirocc)
+   call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
+        Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
    !if(iproc==0)write(*,'(1x,a)',advance="no")"done. Rayleigh quotients..."
 
@@ -749,7 +747,7 @@ subroutine davidson(iproc,nproc,in,at,&
 
       call vcopy(max(orbsv%npsidim_orbs,orbsv%npsidim_comp),hv(1),1,g(1),1)! don't overwrite hv
 
-      call f_zero(orbsv%norb*orbsv%nkpts,e(1,1,2))
+      call f_zero(e(1,1,2),orbsv%norb*orbsv%nkpts)
       !also these operations are presumably GEMMs
       !here we should add the ncomp term for non-collinear case
       ispsi=1
@@ -830,7 +828,7 @@ subroutine davidson(iproc,nproc,in,at,&
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
       if(msg) then
-         call f_zero(orbsv%norb*orbsv%nkpts,e(1,1,2))
+         call f_zero(e(1,1,2),orbsv%norb*orbsv%nkpts)
          call yaml_sequence_open('squared norm of all gradients after projection')
          !write(*,'(1x,a)')"squared norm of all gradients after projection"
          ispsi=1
@@ -933,10 +931,8 @@ subroutine davidson(iproc,nproc,in,at,&
 
       hg = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hg')
 
-      call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
-           Lzd,nlpsp,confdatarr,dpcom,pot,g,hg,paw,&
-           energs,in%SIC,GPU,xc,&
-           pkernel,orbs,psirocc)
+      call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
+           Lzd,nlpsp,confdatarr,g,hg,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  g and hg
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
@@ -946,7 +942,7 @@ subroutine davidson(iproc,nproc,in,at,&
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
       if(msg) then
-         call f_zero(orbsv%norb*orbsv%nkpts,e(1,1,2))
+         call f_zero(e(1,1,2),orbsv%norb*orbsv%nkpts)
          write(*,'(1x,a)')"Norm of all preconditioned gradients"
          ispsi=1
          do ikptp=1,orbsv%nkptsp
@@ -1198,10 +1194,8 @@ subroutine davidson(iproc,nproc,in,at,&
       ! Hamilton application on v
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
-      call FullHamiltonianApplication(iproc,nproc,at,orbsv,&
-           Lzd,nlpsp,confdatarr,dpcom,pot,v,hv,paw,&
-           energs,in%SIC,GPU,xc,&
-           pkernel,orbs,psirocc)
+      call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
+           Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  v and hv
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
@@ -1219,10 +1213,7 @@ subroutine davidson(iproc,nproc,in,at,&
    end do davidson_loop
 
    !deallocate potential
-   if (f_associated(pot_ref_count)) then
-      call f_free_ptr(pot)
-      call f_ref_free(pot_ref_count)
-   end if
+   call local_operator_free(lt)
 
    call f_free(ndimovrlp)
    call f_free(hamovr)
@@ -1282,9 +1273,7 @@ subroutine davidson(iproc,nproc,in,at,&
      call calculate_HOMO_LUMO_gap(iproc,orbs,orbsv)
 
      !write the results on the screen
-     call write_eigen_objects(iproc,occorbs,nspin,nvirt,in%nplot,&
-          Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),at,rxyz,Lzd%Glr,&
-          orbs,orbsv,psi,v)!,in%output_wf_format)
+     call write_eigen_objects(iproc,occorbs,nspin,orbs,orbsv)
    end subroutine plot_and_finalize
 
 
@@ -1481,6 +1470,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use wrapper_linalg
    use f_utils
    use io
+   use public_enums
    implicit none
    character(len=*), intent(in) :: filerad
    integer, intent(in) :: iproc,nproc,nspin,npsidim
@@ -1497,7 +1487,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    integer :: iseg,i0,i1,i2,i3,jj,ispinor,i,ind_c,ind_f,jcoeff,unitwf,iorb_out
    real(wp) :: rfreq,gnrm_fake, psi_fake,evalmax,eval_zero,totnorm,scpr
    logical, dimension(:), allocatable :: mask
-   real(wp), dimension(:,:,:), allocatable :: gaucoeffs,psifscf
+   real(wp), dimension(:,:,:), allocatable :: gaucoeffs
    real(gp), dimension(:), allocatable :: work,ev
    real(gp), dimension(:,:), allocatable :: ovrlp,rxyz_old
    type(gaussian_basis) :: G
@@ -1511,50 +1501,11 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    !type(cell) :: mesh
 
    rxyz_old=f_malloc([3,at%astruct%nat],id='rxyz_old')
+   mask = f_malloc(orbs%norbp,id='mask')
 
-   !mesh=cell_new(at%astruct%geocode,&
-   !     [Lzd%Glr%d%n1,Lzd%Glr%d%n2,Lzd%Glr%d%n3],Lzd%hgrids)
-
-   psifscf=f_malloc(lzd%Glr%mesh_fine%ndims,id='psifscf')
-
-   call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psivirt)
-   mask=f_malloc(ob%orbs%norbp,id='mask')
-   chosen=.false.
-   binary=.false.
-   it=orbital_basis_iterator(ob,progress_bar=bigdft_mpi%iproc==0,&
-        id='Orbital restart')
-   read_loop: do while(ket_next(it))
-      mask(it%iorbp)=.false.
-      !first check if the file of the virtual wavefunction is present
-      check_file: do ispinor=1,orbs%nspinor
-         call filename_of_iorb(binary,trim(filerad),it%ob%orbs,it%iorbp,ispinor,filename,iorb_out)
-         call f_file_exists(file=filename,exists=ok)
-         if (.not. chosen .and. .not. ok) then
-            binary=.not. binary
-            call filename_of_iorb(binary,trim(filerad),it%ob%orbs,it%iorbp,ispinor,filename,iorb_out)
-            call f_file_exists(file=filename,exists=ok)
-         end if
-         if (.not. ok) then
-            mask(it%iorbp)=.true.
-            cycle read_loop
-         else if (.not. chosen) then
-            chosen=.true.
-         end if
-      end do check_file
-      !if so read it
-      do ispinor=1,orbs%nspinor
-         psi_ptr=>ob_subket_ptr(it,ispinor)
-         unitwf=f_get_free_unit(99)
-         call open_filename_of_iorb(unitwf,binary,trim(filerad), &
-              it%ob%orbs,it%iorbp,ispinor,iorb_out)
-         call readonewave(unitwf,.not. binary,iorb_out,-1,&!bigdft_mpi%iproc,&
-              it%lr,at,rxyz_old,rxyz,psi_ptr,ob%orbs%eval(it%iorb),psifscf)
-         call f_close(unitwf)
-      end do
-   end do read_loop
-
-   call f_free(rxyz_old)
-   call f_free(psifscf)
+   call readmywaves(filerad, orbs, lzd%glr, &
+        at, rxyz_old, rxyz, psivirt, mask = mask)
+   mask = .not. mask
 
    !initialise some coefficients in the gaussian basis
    !nullify the G%rxyz pointer
@@ -1696,6 +1647,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
 
    !call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psivirt)
 
+   call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psivirt)
    call gaussians_to_wavelets_mask(ob,lzd%hgrids,G,gaucoeffs,mask)
 
    !deallocate gaussian array
@@ -1795,20 +1747,15 @@ end subroutine randomize
 
 !> Write eigenvalues and related quantities
 !! @todo: must add the writing directory to the files
-subroutine write_eigen_objects(iproc,occorbs,nspin,nvirt,nplot,hx,hy,hz,at,rxyz,lr,orbs,orbsv,psi,psivirt)!,output_wf_format)
+subroutine write_eigen_objects(iproc,occorbs,nspin,orbs,orbsv)!,output_wf_format)
    use module_precisions
    use module_types
    use module_bigdft_output
    use locregs
    implicit none
    logical, intent(in) :: occorbs
-   integer, intent(in) :: iproc,nspin,nvirt,nplot!,output_wf_format
-   real(gp), intent(in) :: hx,hy,hz
-   type(atoms_data), intent(in) :: at
-   type(locreg_descriptors), intent(in) :: lr
+   integer, intent(in) :: iproc,nspin
    type(orbitals_data), intent(in) :: orbs,orbsv
-   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-   real(wp), dimension(:), pointer :: psi,psivirt
    !local variables
    character(len=10) :: comment
    integer :: iorb,ikpt,jorb,occnorb,occnorbu,occnorbd

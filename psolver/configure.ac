@@ -78,7 +78,7 @@ AX_LINALG()
 AX_ETSF_IO()
 
 dnl Agregate all the optional libs.
-LIB_PSOLVER_DEPS="$LIB_ATLAB_LIBS"
+LIB_PSOLVER_DEPS="$LIB_ATLAB_LIBS -lstdc++"
 dnl if the futile libraries are dynamic add the dependencies
 if test $ax_FUTILE_static != "yes" ; then
   LIB_PSOLVER_DEPS="$LIB_PSOLVER_DEPS $LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"

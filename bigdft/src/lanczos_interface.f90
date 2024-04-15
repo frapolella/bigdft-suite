@@ -309,7 +309,8 @@ contains
     sumtot=0
 
     if(ha%nproc/=1) then
-       call MPI_Allreduce(sump,sumtot,1,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
+       call fmpi_allreduce(sendbuf=sump,recvbuf=sumtot,count=1,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+       !call MPI_Allreduce(sump,sumtot,1,mpitype(sump), MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
     else
        sumtot=sump
     endif
@@ -408,7 +409,9 @@ contains
     end if
 
     if(ha%nproc/=1) then
-       call MPI_Allreduce(ovrlp_local,ovrlp_global,ha%orbs%nkpts ,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
+       call fmpi_allreduce(sendbuf=ovrlp_local,recvbuf=ovrlp_global,&
+           op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+       !call MPI_Allreduce(ovrlp_local,ovrlp_global,ha%orbs%nkpts ,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
        do iorb = 1, ha%orbs%norbp !! this supposes norb=1 for chebychev
           scalari(iorb) = ovrlp_global(ha%orbs%iokpt(iorb ))
        end do
@@ -455,7 +458,8 @@ contains
 
 
     if(ha%nproc/=1) then
-       call MPI_Allreduce(sump,sumtot,1,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
+       call fmpi_allreduce(sump,recvbuf=sumtot,count=1,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+       !call MPI_Allreduce(sump,sumtot,1,mpitype(sump), MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
     else
        sumtot=sump
     endif
@@ -625,7 +629,8 @@ contains
     do volta=1,2
        call gemm('T','N', n , 1, EP_dim ,1.0_wp ,  Qvect(1,0)  , EP_dim ,Q(1) ,EP_dim , 0.0_wp , scals(0) ,  n )
        if(ha%nproc/=1) then
-          call MPI_Allreduce(scals(0) ,scalstot(0) , n ,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
+          !call MPI_Allreduce(scals(0) ,scalstot(0) , n ,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
+          call fmpi_allreduce(sendbuf=scals,recvbuf=scalstot,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
        else
           do i=0,n-1
              scalstot(i)=scals(i)
@@ -638,7 +643,8 @@ contains
        if ( EP_doorthoocc) then
           call gemm('T','N', EP_norb , 1, EP_dim ,1.0_wp ,  occQvect(1)  , EP_dim ,Q(1) ,EP_dim , 0.0_wp , occscals(1) ,  EP_norb )
           if(ha%nproc/=1) then
-             call MPI_Allreduce(occscals(1) ,occscalstot(1) , EP_norb  ,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
+             !call MPI_Allreduce(occscals(1) ,occscalstot(1) , EP_norb  ,mpidtypw, MPI_SUM,bigdft_mpi%mpi_comm ,ierr )
+             call fmpi_allreduce(sendbuf=occscals,recvbuf=occscalstot,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
           else
              do i=1,EP_norb
                 occscalstot(i)=occscals(i)
@@ -1009,13 +1015,15 @@ contains
 
 
   subroutine EP_Moltiplica4spectra(p,i, ene, gamma)
-    use module_interfaces, only: FullHamiltonianApplication
+    use module_bigdft_scf_cycle, only: FullHamiltonianApplication
     use gaussians, only: gaussian_basis
     use communications, only: transpose_v, untranspose_v
     use locregs
     use locreg_operations, only: confpot_data
     use module_bigdft_arrays
     use wrapper_linalg
+    use rhopotential
+    use communications_base
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1024,6 +1032,8 @@ contains
     integer :: k
     type(confpot_data), dimension(ha%orbs%norbp) :: confdatarr
     type(paw_objects) :: paw
+    type(coulomb_operator) :: pkernel
+    type(local_operator) :: lt
 
     if( ha%nproc > 1) then
        if(i>=0) then
@@ -1049,17 +1059,22 @@ contains
     call default_confinement_data(confdatarr,ha%orbs%norbp)
 
     paw%usepaw = .false.
-    call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
-         ha%energs,ha%SIC,ha%GPU,ha%xc)
+    nullify(pkernel%kernel)
+    lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
+         pkernel, ha%SIC, potential = ha%potential)
+    call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
+         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%energs%eH_KS,ha%GPU)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
     call vcopy(EP_dim_tot,wrk(1,1),1,Qvect_tmp(1,1),1)
     !Qvect_tmp   =  wrk
 
-    call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
-         ha%energs,ha%SIC,ha%GPU,ha%xc)
+    call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
+         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%energs%eH_KS,ha%GPU)
+
+    call local_operator_free(lt)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
 
@@ -1112,11 +1127,13 @@ contains
 
 
   subroutine EP_Moltiplica(p,i)
-    use module_interfaces, only: FullHamiltonianApplication
+    use module_bigdft_scf_cycle, only: FullHamiltonianApplication
     use communications, only: transpose_v, untranspose_v
     use locreg_operations, only: confpot_data
     use wrapper_linalg
     use locregs
+    use rhopotential
+    use communications_base
     !Arguments
     implicit none
     integer, intent(in) :: p,i
@@ -1124,6 +1141,8 @@ contains
     integer :: k
     type(confpot_data), dimension(ha%orbs%norbp) :: confdatarr
     type(paw_objects) :: paw
+    type(coulomb_operator) :: pkernel
+    type(local_operator) :: lt
 
     if( ha%nproc > 1) then
        if(i>=0) then
@@ -1155,9 +1174,13 @@ contains
     call default_confinement_data(confdatarr,ha%orbs%norbp)
 
     paw%usepaw = .false.
-    call FullHamiltonianApplication(ha%iproc,ha%nproc,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,ha%dpbox,ha%potential,Qvect_tmp,wrk,paw,&
-         ha%energs,ha%SIC,ha%GPU,ha%xc)
+    nullify(pkernel%kernel)
+    lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
+         pkernel, ha%SIC, potential = ha%potential)
+    call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
+         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%energs%eH_KS,ha%GPU)
+    call local_operator_free(lt)
 
     if(  ha%iproc ==0 ) write(*,*)" done "
 
@@ -1673,7 +1696,6 @@ contains
     use communications_base, only: deallocate_comms
     use rhopotential
     use module_bigdft_arrays
-    use f_refcnts
     implicit none
     integer, intent(in) :: iproc,nproc,nspin
     real(gp), intent(in) :: hx,hy,hz
@@ -1696,7 +1718,6 @@ contains
     character(len=*), parameter :: subname='lanczos'
     type(lanczos_args) :: ha
     integer :: i
-    type(f_reference_counter) :: pot_ref_count
 
     real(wp), pointer :: Gabs_coeffs(:)
     real(wp), dimension(:), pointer :: pot
@@ -1729,8 +1750,6 @@ contains
        print *, " You'll have to generated the patch with pseudo"
        STOP     
     endif
-
-    call full_local_potential(iproc,nproc,orbs,Lzd,dpcom,xc,potential,pot,pot_ref_count)
 
     ha%in_iat_absorber=in_iat_absorber
     ha%Labsorber  = in%L_absorber
@@ -1800,8 +1819,6 @@ contains
 
     call f_free_ptr(Gabs_coeffs)
 
-    if (f_associated(pot_ref_count)) call f_free_ptr(pot)
-
   END SUBROUTINE xabs_lanczos
 
 
@@ -1821,7 +1838,6 @@ contains
     use rhopotential
     use module_bigdft_arrays
     use numerics
-    use f_refcnts
 
     implicit none
     integer  :: iproc,nproc,nspin
@@ -1852,7 +1868,6 @@ contains
 !    real(gp) :: Pi
     logical:: dopaw
     real(gp) :: GetBottom
-    type(f_reference_counter) :: pot_ref_count
 
     if (iproc==0) print *, " IN ROUTINE  chebychev  "
 
@@ -1882,7 +1897,6 @@ contains
        STOP     
     endif
 
-    call full_local_potential(iproc,nproc,orbs,Lzd,dpcom,xc,potential,pot,pot_ref_count)
 !!$   call full_local_potential(iproc,nproc,ndimpot,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i,&
 !!$        in%nspin,Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i*in%nspin,0,&
 !!$        orbs,Lzd,0,ngatherarr,potential,pot)
@@ -1993,7 +2007,6 @@ contains
        enddo
     endif
 
-    if (f_associated(pot_ref_count)) call f_free_ptr(pot)
     nullify(ha%potential)
 
 
@@ -2056,7 +2069,6 @@ contains
     use communications_init, only: orbitals_communicators
     use rhopotential
     use module_bigdft_arrays
-    use f_refcnts
 
     implicit none
 
@@ -2084,7 +2096,6 @@ contains
     integer :: i,j
     real(gp) Ene,gamma,  res
     logical :: freePot
-    type(f_reference_counter) :: pot_ref_count
 
     real(wp),   pointer  :: Gabs_coeffs(:)
     real(wp), dimension(:), pointer  :: pot
@@ -2125,9 +2136,6 @@ contains
        print *, " You'll have to generated the patch with pseudo"
        STOP     
     endif
-
-    call full_local_potential(iproc,nproc,orbs,Lzd,dpcom,xc,potential,pot,pot_ref_count)
-    freePot = f_associated(pot_ref_count)
 
     ha%in_iat_absorber=in_iat_absorber
     ha%Labsorber  = in%L_absorber

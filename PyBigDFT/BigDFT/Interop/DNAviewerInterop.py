@@ -14,6 +14,7 @@ def plot_field_vals(record, ax, xlim):
         extra_range_kwargs = {k: v[xlim[0]-ist:xlim[1]-ist]
                               for k, v in fv.get('array_kwargs',
                                                  {}).items()}
+
         plot_one_field_vals(ax, range(*xlim),
                             fv['values'][xlim[0]-ist:xlim[1]-ist],
                             label=fv['label'], errors=errors,
@@ -142,7 +143,7 @@ class SequenceRecord():
         self.features.append({label: feature})
 
     def append_sequence_field(self, field_vals, label='', errors=None,
-                              **kwargs):
+                              array_kwargs={}, **kwargs):
         """Introduce a sequence field to be plot.
 
         Args:
@@ -151,6 +152,8 @@ class SequenceRecord():
             errors (array-like): errorbar on to be represented, in the order of
                 sequence residues.
             label (str): label of the values, to be put in the legend.
+            array_kwargs (dict): dictionary of kargs whose values are arrays of
+                the same length of field_vals
             **kwargs: keyword arguments to be employed in the
                 `plot_one_field_vals` function.
 
@@ -158,6 +161,7 @@ class SequenceRecord():
         self.field_vals.append({'values': field_vals,
                                 'label': label,
                                 'errors': errors,
+                                'array_kwargs': array_kwargs,
                                 'kwargs': kwargs})
 
     def define_interesting_chunks(self, chunks):
@@ -412,13 +416,14 @@ def colordict_to_feature(colordict, sequence_fragments, start_index=0,
         dict: feature dictionary to be passed into `append_feature`
     """
     from matplotlib.colors import same_color
+    from numpy import nan
     istart = start_index
     feature = {}
     prev_cl = None
     jstart = istart
     iend = istart
     for ifrag, frag in enumerate(sequence_fragments):
-        cl = colordict[frag]
+        cl = colordict.get(frag, 'w')
         if unify_same_colors:
             if ifrag == 0 and not same_color(cl, 'w'):
                 jstart -= 1
@@ -465,18 +470,20 @@ def get_data_from_field_vals(sys, field_vals, lookup=None):
 def get_values_and_errors(fv, lookup=None):
     """Discriminate between values and values with errors."""
     from numpy import array
+    from BigDFT.BioQM import filter_field_vals
     if isinstance(fv, dict):
         fvt = array(fv['field_vals'])
         fve = fv.get('errors')
         if fve is not None:
-            fve=array(fve)
-            if lookup is not None:
-                fve = fve[lookup]
+            fve=filter_field_vals(array(fve), lookup)
+            # if lookup is not None:
+            #     fve = fve[lookup]
     else:
         fvt = array(fv)
         fve = None
-    if lookup is not None:
-        fvt = fvt[lookup]
+    fvt = filter_field_vals(fvt, lookup)
+    # if lookup is not None:
+    #     fvt = fvt[lookup]
     return fvt, fve
 
 
@@ -509,6 +516,7 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
         dict: dictionary of {label: `SequenceRecord`}, one per system sequence.
     """
     from numpy import nanmin, nanmax
+    from BigDFT.BioQM import filter_field_vals
     yM = -1e100
     ym = 1e100
     for label, fv in field_vals.items():
@@ -518,7 +526,8 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
     ylim = [ym, yM]
     records = {}
     for seq, frags in zip(sys.chains, sys.sequences_to_fragments):
-        lu = [sys.fragment_names.index(f) for f in frags]
+        lu = [sys.fragment_names.index(f) if f in sys.fragment_names else None
+              for f in frags]
         ch = get_chain_id(frags)
         title = chain_labels.get(ch, 'Chain: '+ch)
         start_index = shift.get(ch, 0) + 1
@@ -545,11 +554,15 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
                      'set_ylim': {'args': ylim},
                      'legend': {'loc': 'best'}}
             kwargs = {}  # 'label': label}
+            array_kwargs = {}
             if isinstance(fv, dict):
                 specs.update(fv.get('specs', {}))
                 kwargs.update(fv.get('kwargs', {}))
+                array_kwargs.update({k: filter_field_vals(v, lu)
+                                     for k, v in fv.get('array_kwargs', {}).items()})
             record.append_sequence_field(field_vals=fvt, label=label,
                                          errors=fve, specs=specs,
+                                         array_kwargs=array_kwargs,
                                          **kwargs)
         records[title] = record
     return records

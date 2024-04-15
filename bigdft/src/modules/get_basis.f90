@@ -18,7 +18,7 @@ module get_basis
         gnrm_dynamic, min_gnrm_for_dynamic, can_use_ham, order_taylor, max_inversion_error, kappa_conv, &
         correction_co_contra, &
         precond_convol_workarrays, precond_workarrays, &
-        wt_philarge,  wt_hphi, wt_phi, fnrm, energs_work, frag_calc, reset_DIIS_history, store_overlap_matrices, input,&
+        wt_philarge,  wt_hphi, wt_phi, frag_calc, reset_DIIS_history, store_overlap_matrices, input,&
         cdft, input_frag, ref_frags, hphi_pspandkin, eproj, ekin)
       !
       ! Purpose:
@@ -33,12 +33,9 @@ module get_basis
       use module_bigdft_errors
       use yaml_output
       use get_kernel, only: renormalize_kernel
-      use module_interfaces, only: LocalHamiltonianApplication, SynchronizeHamiltonianApplication
-      use io, only: write_energies
+      use module_bigdft_scf_cycle
       use communications_base, only: work_transpose, TRANSPOSE_FULL, TRANSPOSE_POST, TRANSPOSE_GATHER
-      use communications, only: transpose_localized, untranspose_localized, start_onesided_communication, &
-                                synchronize_onesided_communication
-      use rhopotential, only: full_local_potential
+      use communications, only: transpose_localized, untranspose_localized, start_onesided_communication
       use sparsematrix_base, only: assignment(=), sparsematrix_malloc, sparsematrix_malloc_ptr, SPARSE_FULL, &
                                    SPARSE_TASKGROUP, DENSE_FULL
       use constrained_dft, only: cdft_data
@@ -52,8 +49,11 @@ module get_basis
       use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
+      use orbitalbasis
+      use rhopotential
       use module_bigdft_arrays
-      use f_refcnts
+      use wrapper_MPI
+      use module_xc
       !  use Poisson_Solver
       !use allocModule
       implicit none
@@ -75,7 +75,7 @@ module get_basis
       type(localizedDIISParameters),intent(inout) :: ldiis
       type(DFT_wavefunction),target,intent(inout) :: tmb
       type(SIC_data) :: SIC !<parameters for the SIC methods
-      type(energy_terms),intent(in) :: energs_base
+      type(energy_terms),intent(inout) :: energs_base
       logical,intent(in) :: do_iterative_orthogonalization
       integer,dimension(at%astruct%ntypes),intent(in) :: sf_per_type
       integer, intent(in) :: nit_precond, target_function, correction_orthoconstraint, nit_basis
@@ -90,7 +90,6 @@ module get_basis
       type(workarrays_quartic_convolutions),dimension(tmb%orbs%norbp),intent(inout) :: precond_convol_workarrays
       type(workarr_precond),dimension(tmb%orbs%norbp),intent(inout) :: precond_workarrays
       type(work_transpose),intent(inout) :: wt_philarge, wt_hphi, wt_phi
-      type(work_mpiaccumulate),intent(inout) :: fnrm, energs_work
       logical, intent(in) :: frag_calc, reset_DIIS_history, store_overlap_matrices
       ! LR: added this as an argument since it's needed for CDFT calculation
       type(input_variables), intent(in) :: input
@@ -113,10 +112,11 @@ module get_basis
       logical :: energy_increased, overlap_calculated, energy_diff, energy_increased_previous, complete_reset, even
       logical :: calculate_inverse, allow_increase, recovered_old_kernel
       real(kind=8),dimension(:),pointer :: lhphiold, lphiold, hpsit_c, hpsit_f, hpsi_small
-      type(energy_terms) :: energs
-      real(kind=8), dimension(2):: reducearr
+      !type(band_structure_energies) :: energs_loc
+      !real(kind=8), dimension(2):: reducearr
+      type(fmpi_irecvbuf) :: irecvbuf, fnrm
       real(gp) :: econf, dynamic_convcrit, kappa_mean
-      real(kind=8) :: energy_first, trH_ref, charge, fnrm_old
+      real(kind=8) :: energy_first, trH_ref, charge, fnrm_old, fnrm_now
       real(kind=8),dimension(3),save :: kappa_history
       integer,save :: nkappa_history
       logical :: auxiliary_arguments_present
@@ -131,26 +131,23 @@ module get_basis
       real(kind=8),dimension(:,:),pointer :: weight_matrixp
       real(kind=8), dimension(:), pointer :: matrix_compr
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
-      type(f_reference_counter) :: pot_ref_count
+      type(local_operator) :: lt
     
       call f_routine(id='getLocalizedBasis')
     
-      !!fnrm = work_mpiaccumulate_null()
-      !!fnrm%ncount = 1
-      !!call allocate_work_mpiaccumulate(fnrm)
     
-      !!energs_work = work_mpiaccumulate_null()
-      !!energs_work%ncount = 4
-      !!call allocate_work_mpiaccumulate(energs_work)
+      !energs_loc = energy_terms_null()
     
-      energs = energy_terms_null()
+      if (xc_exctXfac(denspot%xc) /= 0.0_gp) then
+         stop 'exctX not yet implemented!'
+      end if
+
       delta_energy_arr=f_malloc(nit_basis+6,id='delta_energy_arr')
       kernel_best=sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_best')
       energy_diff=.false.
     
       ! Allocate all local arrays.
       call allocateLocalArrays()
-    
     
       call timing(iproc,'getlocbasinit','ON')
       tmb%can_use_transposed=.false.
@@ -172,12 +169,15 @@ module get_basis
       ! do jproc=0,nproc-1
       !     n3p(jproc) = max(denspot%dpbox%nscatterarr(jproc,2),0)
       ! end do
-      call start_onesided_communication(iproc, nproc, denspot%dpbox%ngatherarr, & !denspot%dpbox%mesh%ndims(1), denspot%dpbox%mesh%ndims(2), &
-           !n3p, 
-           denspot%rhov, &
-           tmb%ham_descr%comgp%nrecvbuf*tmb%ham_descr%comgp%nspin, tmb%ham_descr%comgp%recvbuf, tmb%ham_descr%comgp, &
-           tmb%ham_descr%lzd)
       ! call f_free(n3p)
+      if (target_function == TARGET_FUNCTION_IS_HYBRID) then
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
+              vpsi_noconf = hpsi_tmp)
+      else
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
+      end if
     
       delta_energy_prev=1.d100
     
@@ -191,7 +191,6 @@ module get_basis
       dynamic_convcrit=1.d-100
       kappa_satur=0
       fnrm_old = 0.d0
-    
     
       ! Count whether there is an even or an odd number of electrons
       charge=0.d0
@@ -246,8 +245,8 @@ module get_basis
           it=max(it,1) !since it could become negative (2 is subtracted if the loop cycles)
           it_tot=it_tot+1
     
-          fnrm%sendbuf(1)=0.d0
-          fnrm%receivebuf(1)=0.d0
+          ! fnrm%sendbuf(1)=0.d0
+          ! fnrm%receivebuf(1)=0.d0
       
           if (iproc==0) then
               call yaml_sequence(advance='no')
@@ -262,24 +261,22 @@ module get_basis
               !!end if
               ! Reset the DIIS history
               if (it_tot==1) then
-                  if (reset_DIIS_history) then
-                      ldiis%is = 0
-                      if (iproc==0) call yaml_map('reset DIIS history',.true.)
-                  else
-                      if (iproc==0) call yaml_map('reset DIIS history',.false.)
-                  end if
+                  if (iproc==0) call yaml_map('reset DIIS history',reset_DIIS_history)
+                  if (reset_DIIS_history) ldiis%is = 0
+                  ! if (reset_DIIS_history) then
+                  !     ldiis%is = 0
+                  !     !if (iproc==0) call yaml_map('reset DIIS history',.true.)
+                  ! !else
+                  !     !if (iproc==0) call yaml_map('reset DIIS history',.false.)
+                  ! end if
               end if
           end if
-    
-          ! Synchronize the mpi_get before starting a new communication
-          call synchronize_onesided_communication(iproc, nproc, tmb%ham_descr%comgp)
     
           ! Start the communication
           call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
                TRANSPOSE_POST, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd, wt_phi)
     
           ! Calculate the unconstrained gradient by applying the Hamiltonian.
-          if (tmb%ham_descr%npsidim_orbs > 0)  call f_zero(tmb%ham_descr%npsidim_orbs,tmb%hpsi(1))
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)
@@ -290,57 +287,15 @@ module get_basis
                TRANSPOSE_POST, tmb%ham_descr%psi, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, tmb%ham_descr%lzd, &
                wt_philarge)
     
-          call NonLocalHamiltonianApplication(iproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,nlpsp,tmb%ham_descr%psi,tmb%hpsi,energs%eproj,tmb%paw)
-          ! only kinetic because waiting for communications
-          call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-               tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
-               & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,3,denspot%xc,&
-               & pkernel=denspot%pkernelseq,&
-               & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-          !!if (auxiliary_arguments_present .and. &
-          !!    (target_function==TARGET_FUNCTION_IS_ENERGY .or. target_function==TARGET_FUNCTION_IS_HYBRID)) then
-          if (auxiliary_arguments_present) then
-              if (tmb%ham_descr%npsidim_orbs > 0) then
-                  call f_memcpy(src=tmb%hpsi, dest=hphi_pspandkin)
-                  eproj = energs%eproj
-                  ekin = energs%ekin
-              end if
+          call FullHamiltonianApplication(iproc,nproc, lt, at, tmb%orbs, &
+               tmb%ham_descr%Lzd, nlpsp, tmb%confdatarr, &
+               tmb%ham_descr%psi, tmb%hpsi, tmb%paw, energs_base%eH_KS, GPU, &
+               pspandkin = hphi_pspandkin)
+          if (auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
+             eproj = energs_base%eH_KS%eproj
+             ekin = energs_base%eH_KS%ekin
           end if
-          call full_local_potential(iproc,nproc,tmb%orbs,tmb%ham_descr%lzd,denspot%dpbox,&
-               & denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count,tmb%ham_descr%comgp)
-          ! only potential
-          if (target_function==TARGET_FUNCTION_IS_HYBRID) then
-              call vcopy(tmb%ham_descr%npsidim_orbs, tmb%hpsi(1), 1, hpsi_tmp(1), 1)
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,denspot%pot_work,&
-                   & tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp,&
-                   hpsi_noconf=hpsi_tmp,econf=econf)
-    
-              !!if (nproc>1) then
-              !!    call fmpi_allreduce(econf, 1, FMPI_SUM, bigdft_mpi%mpi_comm)
-              !!end if
-    
-          else
-              call LocalHamiltonianApplication(iproc,nproc,at,tmb%ham_descr%npsidim_orbs,tmb%orbs,&
-                   tmb%ham_descr%lzd,tmb%confdatarr,denspot%dpbox,&
-                   & denspot%pot_work,tmb%ham_descr%psi,tmb%hpsi,energs,SIC,GPU,2,denspot%xc,&
-                   & pkernel=denspot%pkernelseq,&
-                   & potential=denspot%rhov,comgp=tmb%ham_descr%comgp)
-          end if
-    
-    
-          !!if (target_function==TARGET_FUNCTION_IS_HYBRID .and. iproc==0) then
-          !!    write(*,*) 'econf, econf/tmb%orbs%norb',econf, econf/tmb%orbs%norb
-          !!end if
-    
-          call timing(iproc,'glsynchham2','ON')
-          call SynchronizeHamiltonianApplication(nproc,tmb%ham_descr%npsidim_orbs,&
-               tmb%orbs,tmb%ham_descr%lzd,GPU,denspot%xc,tmb%hpsi,&
-               energs,energs_work)
-          call timing(iproc,'glsynchham2','OF')
+          call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
     
           if (iproc==0) then
               call yaml_map('Hamiltonian Applied',.true.)
@@ -363,24 +318,31 @@ module get_basis
           call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
                TRANSPOSE_GATHER, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd, wt_phi)
     
-          if (nproc>1) then
-              ! Wait for the communication of energs_work on root
-             !call mpi_fenceandfree(energs_work%window)
-             call fmpi_win_shut(energs_work%window) !LG: this windos seems never created, why closing?
-          end if
+          ! if (nproc>1) then
+          !     ! Wait for the communication of energs_work on root
+          !    !call mpi_fenceandfree(energs_work%window)
+          !    call fmpi_win_shut(energs_work%window) !LG: this windos seems never created, why closing?
+          ! end if
     
-          ! Copy the value, only necessary on root
-          if (iproc==0) then
-              energs%ekin = energs_work%receivebuf(1)
-              energs%epot = energs_work%receivebuf(2)
-              energs%eproj = energs_work%receivebuf(3)
-              energs%evsic = energs_work%receivebuf(4)
-          end if
+          ! ! Copy the value, only necessary on root
+          ! if (iproc==0) then
+          !     energs%ekin = energs_work%receivebuf(1)
+          !     energs%epot = energs_work%receivebuf(2)
+          !     energs%eproj = energs_work%receivebuf(3)
+          !     energs%evsic = energs_work%receivebuf(4)
+          ! end if
     
+          call energies_ensure(energs_base%eH_KS)
+
+          ! write(*,'(a,i0,5es16.6)') 'ekin, eh, epot, eproj, eex', iproc,&
+          !               energs_base%eH_KS%ekin, energs_base%eh, energs_base%eH_KS%epot, energs_base%eH_KS%eproj, energs_base%eH_KS%eexctX
+
+
           ! Use this subroutine to write the energies, with some fake number
           ! to prevent it from writing too much
           if (iproc==0) then
-              call write_energies(0,energs,0.d0,0.d0,'',only_energies=.true.,label='Components')
+              !call write_energies(0,energs_loc,0.d0,0.d0,'',only_energies=.true.,label='Components')
+              call write_band_structure_energies(energs_base%eH_KS,label='Components')
           end if
           if (iproc==0) then
               call yaml_map('Orthoconstraint',.true.)
@@ -725,40 +687,45 @@ module get_basis
           end if
     
     
+          !expect for the communication of everyone
+          call fmpi_irecvbuf_get_data(fnrm,fnrm_now)
+          fnrm_now=sqrt(fnrm_now/dble(tmb%orbs%norb))
+
     
           !!delta_energy_prev=delta_energy
     
-          ! Wait for the communication of fnrm on root
-          if (nproc>1) then
-             !call mpi_fenceandfree(fnrm%window)
-             call fmpi_win_shut(fnrm%window)
-          end if
-          fnrm%receivebuf(1)=sqrt(fnrm%receivebuf(1)/dble(tmb%orbs%norb))
+          ! ! Wait for the communication of fnrm on root
+          ! if (nproc>1) then
+          !    !call mpi_fenceandfree(fnrm%window)
+          !    call fmpi_win_shut(fnrm%window)
+          ! end if
+          ! fnrm%receivebuf(1)=sqrt(fnrm%receivebuf(1)/dble(tmb%orbs%norb))
     
-          ! The other processes need to get fnrm as well. The fence will be later as only iproc=0 has to write.
-          if (nproc>1) then
-              if (iproc==0) fnrm%sendbuf(1) = fnrm%receivebuf(1)
-              !fnrm%window = mpiwindow(1, fnrm%sendbuf(1), bigdft_mpi%mpi_comm)
-              call fmpi_win_create(fnrm%window,fnrm%sendbuf(1),1,bigdft_mpi%mpi_comm)
-              call fmpi_win_fence(fnrm%window,FMPI_WIN_OPEN)
-              if (iproc/=0) then
-                 call fmpi_get(fnrm%receivebuf(1), count=1, target_rank=0,target_disp=int(0,fmpi_address),win=fnrm%window)
-              end if
-          end if
+          ! ! The other processes need to get fnrm as well. The fence will be later as only iproc=0 has to write.
+          ! if (nproc>1) then
+          !     if (iproc==0) fnrm%sendbuf(1) = fnrm%receivebuf(1)
+          !     !fnrm%window = mpiwindow(1, fnrm%sendbuf(1), bigdft_mpi%mpi_comm)
+          !     call fmpi_win_create(fnrm%window,fnrm%sendbuf(1),1,bigdft_mpi%mpi_comm)
+          !     call fmpi_win_fence(fnrm%window,FMPI_WIN_OPEN)
+          !     if (iproc/=0) then
+          !        call fmpi_get(fnrm%receivebuf(1), count=1, target_rank=0,target_disp=int(0,fmpi_address),win=fnrm%window)
+          !     end if
+          ! end if
   
           if (energy_increased .and. ldiis%isx==0 .and. (.not. allow_increase)) then
               !if (iproc==0) write(*,*) 'WARNING: ENERGY INCREASED'
               !if (iproc==0) call yaml_warning('The target function increased, D='&
               !              //trim(adjustl(yaml_toa(trH-ldiis%trmin,fmt='(es10.3)'))))
-              if (nproc>1) then
-                 !call mpi_fenceandfree(fnrm%window)
-                  call fmpi_win_shut(fnrm%window)
-              end if
-              fnrm_old=fnrm%receivebuf(1)
+              ! if (nproc>1) then
+              !    !call mpi_fenceandfree(fnrm%window)
+              !     call fmpi_win_shut(fnrm%window)
+              ! end if
+              fnrm_old=fnrm_now
               if (iproc==0) then
                   call yaml_newline()
                   call yaml_map('iter',it,fmt='(i5)')
-                  call yaml_map('fnrm',fnrm%receivebuf(1),fmt='(es9.2)')
+                  !call yaml_map('fnrm',fnrm%receivebuf(1),fmt='(es9.2)')
+                  call yaml_map('fnrm',fnrm_now,fmt='(es9.2)')
                   call yaml_mapping_open('Omega')
                   select case (target_function)
                   case (TARGET_FUNCTION_IS_TRACE)
@@ -839,7 +806,7 @@ module get_basis
           if (iproc==0) then
               call yaml_newline()
               call yaml_map('iter',it,fmt='(i5)')
-              call yaml_map('fnrm',fnrm%receivebuf(1),fmt='(es9.2)')
+              call yaml_map('fnrm',fnrm_now,fmt='(es9.2)')
               !call yaml_map('Omega',trH,fmt='(es22.15)')
               select case (target_function)
               case (TARGET_FUNCTION_IS_TRACE)
@@ -863,20 +830,20 @@ module get_basis
    
           ! Normal case
           if (.not.energy_increased .or. ldiis%isx/=0 .or. allow_increase) then
-              if (nproc>1) then
-                 !call mpi_fenceandfree(fnrm%window)
-                 call fmpi_win_shut(fnrm%window)
-              end if
-              fnrm_old=fnrm%receivebuf(1)
+              ! if (nproc>1) then
+              !    !call mpi_fenceandfree(fnrm%window)
+              !    call fmpi_win_shut(fnrm%window)
+              ! end if
+              fnrm_old=fnrm_now
           end if
     
           ! Determine whether the loop should be exited
           exit_loop(1) = (it>=nit_exit)
           exit_loop(2) = (it_tot>=3*nit_basis)
           exit_loop(3) = energy_diff
-          exit_loop(4) = fnrm%receivebuf(1)<conv_crit
-          exit_loop(5) = (experimental_mode .and. fnrm%receivebuf(1)<dynamic_convcrit &
-                         .and. fnrm%receivebuf(1)<min_gnrm_for_dynamic &
+          exit_loop(4) = fnrm_now<conv_crit
+          exit_loop(5) = (experimental_mode .and. fnrm_now<dynamic_convcrit &
+                         .and. fnrm_now<min_gnrm_for_dynamic &
                          .and. (it>1 .or. has_already_converged)) ! first overall convergence not allowed in a first iteration
           exit_loop(6) = (itout==0 .and. it>1 .and. ratio_deltas<kappa_conv .and.  ratio_deltas>0.d0)
           if (ratio_deltas>0.d0 .and. ratio_deltas<1.d-1) then
@@ -1004,6 +971,9 @@ module get_basis
     
     
       end do iterLoop
+
+      irecvbuf = [sum(alpha), sum(alphaDIIS)]
+      if (nproc > 1) call fmpi_allreduce(irecvbuf, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
     
       ! Write the final results
       if (iproc==0) then
@@ -1017,10 +987,11 @@ module get_basis
           !!else if (target_function==TARGET_FUNCTION_IS_HYBRID) then
           !!    call yaml_map('target function','HYBRID')
           !!end if
-          call write_energies(0,energs,0.d0,0.d0,'',only_energies=.true.,label='Components')
+          call write_band_structure_energies(energs_base%eH_KS,label='Components')
+          !call write_energies(0,energs_loc,0.d0,0.d0,'',only_energies=.true.,label='Components')
           call yaml_newline()
           call yaml_map('nit',it,fmt='(i5)')
-          call yaml_map('fnrm',fnrm%receivebuf(1),fmt='(es9.2)')
+          call yaml_map('fnrm',fnrm_now,fmt='(es9.2)')
           !call yaml_map('Omega',trH,fmt='(es22.15)')
           select case (target_function)
           case (TARGET_FUNCTION_IS_TRACE)
@@ -1049,40 +1020,37 @@ module get_basis
       !!end if
     
     
-      ! Deallocate potential
-      if (f_associated(pot_ref_count)) then
-         call f_free_ptr(denspot%pot_work)
-         call f_ref_free(pot_ref_count)
-      end if
       nullify(denspot%pot_work)
+      
+      ! ! Keep the values for the next iteration
+      ! reducearr(1)=0.d0
+      ! reducearr(2)=0.d0
+      ! do iorb=1,tmb%orbs%norbp
+      !     reducearr(1)=reducearr(1)+alpha(iorb)
+      !     reducearr(2)=reducearr(2)+alphaDIIS(iorb)
+      ! end do
     
-      ! Keep the values for the next iteration
-      reducearr(1)=0.d0
-      reducearr(2)=0.d0
-      do iorb=1,tmb%orbs%norbp
-          reducearr(1)=reducearr(1)+alpha(iorb)
-          reducearr(2)=reducearr(2)+alphaDIIS(iorb)
-      end do
+      ! if (nproc > 1) then
+      !     call fmpi_allreduce(reducearr, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+      ! end if
     
-      if (nproc > 1) then
-          call fmpi_allreduce(reducearr, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      end if
+      ! reducearr(1)=reducearr(1)/dble(tmb%orbs%norb)
+      ! reducearr(2)=reducearr(2)/dble(tmb%orbs%norb)
     
-      reducearr(1)=reducearr(1)/dble(tmb%orbs%norb)
-      reducearr(2)=reducearr(2)/dble(tmb%orbs%norb)
-    
-      ldiis%alphaSD=reducearr(1)
-      ldiis%alphaDIIS=reducearr(2)
-    
+      ! ldiis%alphaSD=reducearr(1)
+      ! ldiis%alphaDIIS=reducearr(2)
     
       ! Deallocate all local arrays.
       call deallocateLocalArrays()
       call f_free(delta_energy_arr)
       call f_free(kernel_best)
     
-      fnrm_tmb = fnrm%receivebuf(1)
-      !!call deallocate_work_mpiaccumulate(fnrm)
-      !!call deallocate_work_mpiaccumulate(energs_work)
+      fnrm_tmb = fnrm_now
+      call fmpi_irecvbuf_get_data(irecvbuf,ldiis%alphaSD,ldiis%alphaDIIS)
+
+      ldiis%alphaSD=ldiis%alphaSD/dble(tmb%orbs%norb)
+      ldiis%alphaDIIS=ldiis%alphaDIIS/dble(tmb%orbs%norb)
+
     
       call f_release_routine()
     
@@ -1096,7 +1064,7 @@ module get_basis
         !   This subroutine allocates all local arrays.
         !
         logical :: with_confpot
-        integer :: iiorb, ilr, ncplx
+        integer :: iiorb, ilr, ncplx, iorb
         real(gp) :: kx, ky, kz
     
           alpha = f_malloc(tmb%orbs%norbp,id='alpha')
@@ -1119,6 +1087,7 @@ module get_basis
              nullify(lhphiold)
           end if
           !hpsi_noprecond = f_malloc(tmb%npsidim_orbs,id='hpsi_noprecond')
+
     
     
           !!allocate(precond_convol_workarrays(tmb%orbs%norbp))
@@ -1497,12 +1466,7 @@ module get_basis
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
           with_confpot = (confdatarr(iorb)%prefac/=0.d0)
-          call init_local_work_arrays(lzd%llr(ilr)%mesh_coarse%ndims(1)-1, &
-               lzd%llr(ilr)%mesh_coarse%ndims(2)-1, &
-               lzd%llr(ilr)%mesh_coarse%ndims(3)-1, &
-               lzd%llr(ilr)%nboxf(1,1), lzd%llr(ilr)%nboxf(2,1), &
-               lzd%llr(ilr)%nboxf(1,2), lzd%llr(ilr)%nboxf(2,2), &
-               lzd%llr(ilr)%nboxf(1,3), lzd%llr(ilr)%nboxf(2,3), &
+          call init_local_work_arrays(lzd%llr(ilr), &
                with_confpot, precond_convol_workarrays(iorb))
           kx=orbs%kpts(1,orbs%iokpt(iorb))
           ky=orbs%kpts(2,orbs%iokpt(iorb))
@@ -1587,6 +1551,7 @@ module get_basis
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
       use wrapper_linalg
+      use wrapper_MPI
       implicit none
     
       ! Calling arguments
@@ -1599,7 +1564,7 @@ module get_basis
       real(kind=8),intent(inout) :: fnrm_old
       real(kind=8), dimension(tmb%orbs%norbp), intent(inout) :: alpha
       real(kind=8), intent(out):: trH, alpha_mean, alpha_max
-      type(work_mpiaccumulate), intent(inout):: fnrm
+      type(fmpi_irecvbuf), intent(inout):: fnrm
       real(kind=8), intent(in):: trHold
       logical,intent(out) :: energy_increased
       !real(kind=8), dimension(tmb%npsidim_orbs), intent(inout):: lhphiold
@@ -1626,13 +1591,14 @@ module get_basis
       ! Local variables
       integer :: iorb, iiorb, ilr, ncount, ierr, ist, ncnt, istat, iall, ii, jjorb, i
       integer :: lwork, info, ishift,ispin, iseg, request
-      real(kind=8),dimension(2) :: trH_sendbuf, trH_recvbuf
-      real(kind=8) :: ddot, tt, fnrmOvrlp_tot, fnrm_tot, fnrmold_tot, tt2, trkw, trH_direct
+      !real(kind=8),dimension(2) :: trH_sendbuf, trH_recvbuf
+      real(kind=8) :: ddot, tt, fnrmOvrlp_tot, fnrm_tot, fnrmold_tot, tt2, trkw, trH_direct, fnrm_p
       real(kind=8), dimension(:), pointer :: hpsittmp_c, hpsittmp_f
       real(kind=8), dimension(:), allocatable :: hpsi_conf, hpsit_c_orig, hpsit_f_orig
       real(kind=8), dimension(:), pointer :: kernel_compr_tmp
       real(kind=8), dimension(:), allocatable :: prefac, tmparr
-      real(kind=8),dimension(2) :: reducearr
+      !real(kind=8),dimension(2) :: reducearr
+      type(fmpi_irecvbuf) :: irecvbuf
       integer,dimension(2) :: irowcol
       real(wp), dimension(2) :: garray
       real(dp) :: gnrm,gnrm_zero,gnrmMax,gnrm_old ! for preconditional2, replace with fnrm eventually, but keep separate for now
@@ -1938,12 +1904,11 @@ module get_basis
               call yaml_warning('Inconsistency in Tr(H), check your cutoff radii')
           end if
       end if
-      !!if (iproc==0) write(*,'(a,6es17.8)') 'eh, exc, evxc, eexctX, eion, edisp', &
-      !!    energs%eh,energs%exc,energs%evxc,energs%eexctX,energs%eion,energs%edisp
-      trH=trH-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
-      !!if (iproc==0) write(*,*) 'trH',trH
-    
-    
+      !if (iproc==0) write(*,'(a,i0,6es17.8)') 'eh, exc, evxc, eexctX, eion, edisp',iproc, &
+          !energs%eh,energs%exc,energs%evxc,energs%eH_KS%eexctX,energs%eion,energs%edisp
+      !here trH becomes the total KS energy
+      trH=trH + energy_double_counting(energs) !-energs%eh+energs%exc-energs%evxc-energs%eH_KS%eexctX+energs%eion+energs%edisp
+      
       ! Determine whether the target function is increasing
       !if(.not. ldiis%switchSD .and. ldiis%isx==0) then
       if(.not. ldiis%switchSD .and. .not.recovered_old_kernel) then
@@ -1968,7 +1933,8 @@ module get_basis
       ! This is of course only necessary if we are using steepest descent and not DIIS.
       ! if newgradient is true, the angle criterion cannot be used and the choice whether to
       ! decrease or increase the step size is only based on the fact whether the trace decreased or increased.
-      fnrm%sendbuf(1)=0.d0
+      !fnrm%sendbuf(1)=0.d0
+      fnrm_p=0.d0
       fnrmOvrlp_tot=0.d0
       fnrmOld_tot=0.d0
       ist=1
@@ -1977,7 +1943,8 @@ module get_basis
           ilr=tmb%orbs%inwhichlocreg(iiorb)
           ncount=array_dim(tmb%lzd%llr(ilr))
           tt = ddot(ncount, tmb%hpsi(ist), 1, tmb%hpsi(ist), 1)
-          fnrm%sendbuf(1) = fnrm%sendbuf(1) + tt
+          ! fnrm%sendbuf(1) = fnrm%sendbuf(1) + tt
+          fnrm_p = fnrm_p + tt
           if(it>1) then
               tt2=ddot(ncount, tmb%hpsi(ist), 1, lhphiold(ist), 1)
               fnrmOvrlp_tot = fnrmOvrlp_tot + tt2
@@ -1998,23 +1965,25 @@ module get_basis
           end if
           fnrmOldArr(iorb)=tt
           ist=ist+ncount
-      end do
-      
+      end do    
     
-      call communicate_fnrm()
-    
+      !call communicate_fnrm()
     
       if (experimental_mode .and. it>1 .and. ldiis%isx==0 .and. .not.ldiis%switchSD) then
           !do iorb=1,tmb%orbs%norbp
           !    fnrmOld_tot=fnrmOld_tot+fnrmOldArr(iorb)
           !end do
-          reducearr(1) = fnrmOvrlp_tot
-          reducearr(2) = fnrm%sendbuf(1)
-          if (nproc>1) then
-              call fmpi_allreduce(reducearr, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-          end if
-          !tt2=fnrmOvrlp_tot/sqrt(fnrm*fnrmOld_tot)
-          tt2=reducearr(1)/sqrt(reducearr(2)*fnrm_old)
+          !need blocking reduction
+          if (nproc>1) call fmpi_allreduce(fnrmOvrlp_tot,fnrm_p, op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+          tt2=fnrmOvrlp_tot/sqrt(fnrm_p*fnrm_old)
+
+          ! reducearr(1) = fnrmOvrlp_tot
+          ! reducearr(2) = fnrm%sendbuf(1)
+          ! if (nproc>1) then
+          !     call fmpi_allreduce(reducearr, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+          ! end if
+          ! !tt2=fnrmOvrlp_tot/sqrt(fnrm*fnrmOld_tot)
+          ! tt2=reducearr(1)/sqrt(reducearr(2)*fnrm_old)
           ! apply thresholds so that alpha never goes below around 1.d-2 and above around 2
           if(tt2>.6d0 .and. trH<trHold .and. alpha(1)<1.8d0) then ! take alpha(1) since the value is the same for all
               alpha(:)=alpha(:)*1.1d0
@@ -2023,16 +1992,20 @@ module get_basis
               !write(*,*) 'cut alpha 0.6 sub'
               alpha(:)=alpha(:)*.6d0
           end if
+          fnrm = [fnrm_p] !already reduced, no need to recalculate again
+      else
+         fnrm = [fnrm_p]
+         if (nproc > 1) call fmpi_allreduce(irecvbuf=fnrm,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
       end if
     
       !fnrm_old=fnrm%receivebuf(1) ! This value will be used in th next call to this routine
     
       !!fnrm%sendbuf(1)=sqrt(fnrm%sendbuf(1)/dble(tmb%orbs%norb))
-    
-    
+      
     
       ! Determine the mean step size for steepest descent iterations.
-      call communicate_alpha()
+      ! LG: this was done twice each time... call communicate_alpha()
+
       tt=sum(alpha)
       alpha_max=maxval(alpha)
       if (nproc > 1) then
@@ -2047,12 +2020,18 @@ module get_basis
       end if
       !!call timing(iproc,'buildgrad_mcpy','OF')
     
+
       ! if energy has increased or we only wanted to calculate the energy, not gradient, we can return here
       ! rather than calculating the preconditioning for nothing
       ! Do this only for steepest descent
-      if ((energy_increased) .and. target_function/=TARGET_FUNCTION_IS_HYBRID .and. ldiis%isx==0) return
+      if ((energy_increased) .and. target_function/=TARGET_FUNCTION_IS_HYBRID .and. ldiis%isx==0) then
+          if (iproc==0) call yaml_map('Preconditioning',.false.)
+      else      
+          if (iproc==0) call yaml_map('Preconditioning',.true.)
+      end if
     
-    
+      call f_release_routine()
+
     
       !!@if(target_function==TARGET_FUNCTION_IS_HYBRID) then
       !!@   ist=1
@@ -2112,16 +2091,17 @@ module get_basis
       !!    end do
       !!end if
     
-      if (iproc==0) then
-          call yaml_map('Preconditioning',.true.)
-      end if
+      ! if (iproc==0) then
+      !     call yaml_map('Preconditioning',.true.)
+      ! end if
     
-      call f_release_routine()
+      ! call f_release_routine()
     
     
       contains
     
         subroutine calculate_trace_start()
+          use wrapper_MPI
           implicit none
     
           ! Local variables
@@ -2139,13 +2119,15 @@ module get_basis
           end do
           call timing(iproc,'calctrace_comp','OF')
           call timing(iproc,'calctrace_comm','ON')
-          if (nproc>1) then
-              !call mpiiallred(trH_sendbuf, trH, 1, FMPI_SUM, bigdft_mpi%mpi_comm, request)
-              trH_sendbuf(1) = trH
-              trH_sendbuf(2) = trH_direct
-              call fmpi_allreduce(sendbuf=trH_sendbuf,recvbuf=trH_recvbuf,&
-                   op=FMPI_SUM,comm=bigdft_mpi%mpi_comm, request=request)
-          end if
+          irecvbuf = [trH, trH_direct]
+          if (nproc>1) call fmpi_allreduce(irecvbuf, op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+          ! if (nproc>1) then
+          !     !call mpiiallred(trH_sendbuf, trH, 1, FMPI_SUM, bigdft_mpi%mpi_comm, request)
+          !     trH_sendbuf(1) = trH
+          !     trH_sendbuf(2) = trH_direct
+          !     call fmpi_allreduce(sendbuf=trH_sendbuf,recvbuf=trH_recvbuf,&
+          !          op=FMPI_SUM,comm=bigdft_mpi%mpi_comm, request=request)
+          ! end if
           call timing(iproc,'calctrace_comm','OF')
     
           call f_release_routine()
@@ -2161,11 +2143,12 @@ module get_basis
     
           call f_routine(id='calculate_trace_finish')
           call timing(iproc,'calctrace_comm','ON')
-          if (nproc>1) then
-              call fmpi_wait(request)
-              trH = trH_recvbuf(1)
-              trH_direct = trH_recvbuf(2)
-          end if
+          call fmpi_irecvbuf_get_data(irecvbuf, trH, trH_direct)
+          ! if (nproc>1) then
+          !     call fmpi_wait(request)
+          !     trH = trH_recvbuf(1)
+          !     trH_direct = trH_recvbuf(2)
+          ! end if
           call timing(iproc,'calctrace_comm','OF')
     
           call f_release_routine()
@@ -2173,40 +2156,40 @@ module get_basis
         end subroutine calculate_trace_finish
     
     
-      subroutine communicate_fnrm()
-        implicit none
-        ! Local variables
-        integer :: jproc
-        call f_routine(id='communicate_fnrm')
-        !!if (nproc > 1) then
-        !!   call fmpi_allreduce(fnrm, 1, FMPI_SUM, bigdft_mpi%mpi_comm)
-        !!end if
+      ! subroutine communicate_fnrm()
+      !   implicit none
+      !   ! Local variables
+      !   integer :: jproc
+      !   call f_routine(id='communicate_fnrm')
+      !   !!if (nproc > 1) then
+      !   !!   call fmpi_allreduce(fnrm, 1, FMPI_SUM, bigdft_mpi%mpi_comm)
+      !   !!end if
     
-        if (nproc>1) then
-            fnrm%receivebuf = 0.d0
-            !fnrm%window = mpiwindow(1, fnrm%receivebuf(1), bigdft_mpi%mpi_comm)
-            call fmpi_win_create(fnrm%window,fnrm%receivebuf(1),1,bigdft_mpi%mpi_comm)
-            call fmpi_win_fence(fnrm%window,FMPI_WIN_OPEN)
-            call fmpi_accumulate(origin=fnrm%sendbuf(1), count=1, target_rank=0, &
-                 target_disp=int(0,fmpi_address),op=FMPI_SUM, win=fnrm%window)
-        else
-            fnrm%receivebuf(1) = fnrm%sendbuf(1)
-        end if
+      !   if (nproc>1) then
+      !       fnrm%receivebuf = 0.d0
+      !       !fnrm%window = mpiwindow(1, fnrm%receivebuf(1), bigdft_mpi%mpi_comm)
+      !       call fmpi_win_create(fnrm%window,fnrm%receivebuf(1),1,bigdft_mpi%mpi_comm)
+      !       call fmpi_win_fence(fnrm%window,FMPI_WIN_OPEN)
+      !       call fmpi_accumulate(origin=fnrm%sendbuf(1), count=1, target_rank=0, &
+      !            target_disp=int(0,fmpi_address),op=FMPI_SUM, win=fnrm%window)
+      !   else
+      !       fnrm%receivebuf(1) = fnrm%sendbuf(1)
+      !   end if
     
-        call f_release_routine()
-      end subroutine communicate_fnrm
+      !   call f_release_routine()
+      ! end subroutine communicate_fnrm
     
-      subroutine communicate_alpha()
-        implicit none
-        call f_routine(id='communicate_alpha')
-        tt=sum(alpha)
-        alpha_max=maxval(alpha)
-        if (nproc > 1) then
-           call fmpi_allreduce(tt, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-           call fmpi_allreduce(alpha_max, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
-        end if
-        call f_release_routine()
-      end subroutine communicate_alpha
+      ! subroutine communicate_alpha()
+      !   implicit none
+      !   call f_routine(id='communicate_alpha')
+      !   tt=sum(alpha)
+      !   alpha_max=maxval(alpha)
+      !   if (nproc > 1) then
+      !      call fmpi_allreduce(tt, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+      !      call fmpi_allreduce(alpha_max, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
+      !   end if
+      !   call f_release_routine()
+      ! end subroutine communicate_alpha
     
     end subroutine calculate_energy_and_gradient_linear
 

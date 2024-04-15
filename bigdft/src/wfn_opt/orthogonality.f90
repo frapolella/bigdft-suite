@@ -1969,7 +1969,7 @@ subroutine KStrans_p(nproc,norb,nvctrp,occup,  &
   ! dgemm can be used instead of daxpy
   if(nspinor==1) then
      do iorb=1,norb
-        call f_zero(nvctrp,psitt(1,iorb))
+        call f_zero(psitt(1,iorb),nvctrp)
         do jorb=1,norb
            alpha=hamks(jorb,iorb,1)
            call axpy(nvctrp,alpha,psit(1,jorb),1,psitt(1,iorb),1)
@@ -1977,7 +1977,7 @@ subroutine KStrans_p(nproc,norb,nvctrp,occup,  &
      enddo
   else
      do iorb=1,norb
-        call f_zero(nvctrp*nspinor,psitt(1,iorb))
+        call f_zero(psitt(1,iorb),nvctrp*nspinor)
         do jorb=1,norb
            call c_axpy(ncomp*nvctrp,hamks(2*jorb-1,iorb,1),psit(1,jorb),1,psitt(1,iorb),1)
         enddo
@@ -3635,7 +3635,7 @@ subroutine overlap_and_gather(iproc,nproc,mpirequests,ncmpts,natsc,nspin,ndimovr
 
 
   !control that all the non-blocking communications are finished
-  call MPI_WAITALL(nproc-1,mpirequests,MPI_STATUSES_IGNORE,ierr)
+  call MPI_WAITALL(nproc-1,mpirequests,FMPI_STATUSES_IGNORE,ierr)
 
   !calculate a piece of psipsi and hpsipsi overlap matrix (Lower triangular)
   !non-balanced distribution, i.e. the last processor calculates the max number of lines
@@ -3690,8 +3690,9 @@ subroutine overlap_and_gather(iproc,nproc,mpirequests,ncmpts,natsc,nspin,ndimovr
         isorb=isorb+orbs%norb_par(jproc,0)
      end do
 
-     call MPI_ALLGATHERV(MPI_IN_PLACE,0,mpidtypw,overlaps,mpicd(0,1),mpicd(0,2),&
-          mpidtypw,bigdft_mpi%mpi_comm,ierr)
+     call fmpi_allgather(overlaps,recvcounts=mpicd(:,1),displs=mpicd(:,2),comm=bigdft_mpi%mpi_comm)
+     ! call MPI_ALLGATHERV(MPI_IN_PLACE,0,mpidtypw,overlaps,mpicd(0,1),mpicd(0,2),&
+     !      mpidtypw,bigdft_mpi%mpi_comm,ierr)
 
      call f_free(mpicd)
   end if

@@ -71,7 +71,6 @@ Running The Code
    /tutorials/CH4.ipynb
    /tutorials/Datasets.ipynb
    /tutorials/SolidState.ipynb
-   /tutorials/RemoteRunner-Tutorial.ipynb
    /tutorials/CH4_aiida.ipynb
 
 Examining and postprocessing the output
@@ -82,6 +81,8 @@ Examining and postprocessing the output
 
    /tutorials/Logfile-basics.ipynb
    /tutorials/DoS-Manipulation.ipynb
+   /tutorials/PDoS.ipynb
+   /tutorials/Tight-Binding.ipynb
 
 Interoperability With Other Codes
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^

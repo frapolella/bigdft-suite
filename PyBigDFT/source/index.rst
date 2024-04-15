@@ -38,6 +38,8 @@ Analysis of Logfiles and Ground-state related properties
 
 .. toctree:: BigDFT.DoS
 
+.. toctree:: BigDFT.PDoS
+
 
 Processing of Fragment-related quantities
 
@@ -52,6 +54,8 @@ Processing of Fragment-related quantities
 Processing of Linear Response Calculations and excitations
 
 .. toctree:: BigDFT.LRTDDFT
+
+.. toctree:: BigDFT.CDFT
 
 Calculators to be used with BigDFT package to trigger runs of the code
 
@@ -86,6 +90,10 @@ Interoperability with other chemistry programs
 .. toctree:: BigDFT.Interop.RDKitInterop
 
 .. toctree:: BigDFT.Interop.XTBInterop
+
+.. toctree:: BigDFT.Interop.OpenMMInterop
+
+.. toctree:: BigDFT.Interop.RemoteManagerInterop
 
 Index of the Package
 ====================

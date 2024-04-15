@@ -49,7 +49,7 @@
 
   <meson id="dftd3">
     <branch repo="dftd3"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dftd3"/>
-    <mesonargs value="-Dpython=true -Dpython_version=$(which python3)"/>
+    <!-- <mesonargs value="-Dpython=true -Dpython_version=$(which python3)"/> -->
     <dependencies>
       <dep package="mctc-lib"/>
       <dep package="mstore"/>

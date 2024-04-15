@@ -13,7 +13,7 @@
 !!  Does an electronic structure calculation.
 !!  Output is the total energy and the forces
 !!   @warning psi, keyg, keyv and eval should be freed after use outside of the routine.
-subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,pressure,&
+subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      KSwfn,tmb,rxyz_old,in,GPU,infocode)
   use module_precisions
   use f_enums
@@ -25,7 +25,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
        & XC_potential, communicate_density, copy_old_wavefunctions, &
        denspot_set_history, &
        & gaussian_pswf_basis, local_analysis, &
-       & orbitals_descriptors, sumrho, system_initialization,FullHamiltonianApplication
+       & orbitals_descriptors, sumrho, system_initialization
+  use module_bigdft_scf_cycle, only: FullHamiltonianApplication
   use gaussians, only: deallocate_gwf
   use module_fragments
   use constrained_dft
@@ -38,7 +39,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   !  use vdwcorrection
   use yaml_output
   use psp_projectors_base, only: free_dft_psp_projectors
-  use rhopotential, only: full_local_potential
+  use rhopotential
   use sparsematrix_base, only: sparse_matrix_null, matrices_null, allocate_matrices, &
                                SPARSE_TASKGROUP, sparsematrix_malloc_ptr, assignment(=), &
                                DENSE_PARALLEL, DENSE_MATMUL, SPARSE_FULL, sparse_matrix_metadata_null
@@ -47,7 +48,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
                              init_bigdft_matrices
   use sparsematrix_wrappers, only: init_sparse_matrix_wrapper, init_sparse_matrix_for_KSorbs, check_kernel_cutoff
   use sparsematrix, only: check_matrix_compression
-  use communications_base, only: comms_linear_null
+  use communications_base
   use unitary_tests, only: check_communication_potential, check_communication_sumrho, &
                            check_communications_locreg
   use multipole, only: potential_from_charge_multipoles, interaction_multipoles_ions, &
@@ -55,7 +56,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   use public_enums
   use module_input_keys, only: SIC_data_null,print_dft_parameters,inputpsiid_set_policy,set_inputpsiid
   use orbitalbasis
-  use io, only: plot_density,io_files_exists, writemywaves, readmywaves
+  use io
+  use module_bigdft_scf_cycle, only: write_band_structure_energies
   use PSbox, only: PS_gather
   use foe_common, only: init_foe
   use test_mpi_wrappers, only: test_mpi_alltoallv
@@ -65,7 +67,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   use module_bigdft_profiling
   use module_bigdft_arrays
   use wrapper_linalg
-  use f_refcnts
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc
@@ -76,7 +77,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz_old
   real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
   type(energy_terms), intent(out) :: energs
-  real(gp), intent(out) :: energy,fnoise,pressure
+  real(gp), intent(out) :: energy,pressure
   real(gp), dimension(6), intent(out) :: strten
   real(gp), dimension(3,atoms%astruct%nat), intent(out) :: fxyz
   !> Encloses some information about the status of the run
@@ -130,12 +131,13 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   type(f_enumerator) :: inputpsi,output_denspot
   type(dictionary), pointer :: dict_timing_info
   type(orbital_basis) :: ob,ob_occ,ob_virt,ob_prime
-  type(energy_terms) :: energs_fake
+  type(band_structure_energies) :: eH_KS_fake
   real(kind=8),dimension(:,:),allocatable :: locreg_centers
   real(kind=8),dimension(:),allocatable :: charge_fake
   !Variable for TDHF
   real(gp) :: exc_fac !Factor in front of the term to subtract when doing TDHF or TDDFT with hybrid functionals
-  type(f_reference_counter) :: pot_ref_count
+  type(local_operator) :: lt
+  type(io_descriptor) :: allwaves
 
   ! testing
   real(kind=8),dimension(:,:),pointer :: locregcenters
@@ -269,7 +271,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   call f_routine(id=subname)
 
   energs = energy_terms_null()
-  energs_fake= energy_terms_null()
+  call nullify_band_structure_energies(eH_KS_fake) !energs_fake= energy_terms_null()
 
   DoLastRunThings=.false. !to avoid the implicit save attribute
 
@@ -453,14 +455,16 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
      call create_large_tmbs(iproc, nproc, KSwfn, tmb, denspot,nlpsp,in, atoms, rxyz, .false.)
 
-     if (iproc==0) then
-         call yaml_mapping_open('Workarray memory requirements for transposed communication')
-     end if
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs', tmb%collcom)
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs sumrho', tmb%collcom_sr)
-     call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Large locregs', tmb%ham_descr%collcom)
-     if (iproc==0) then
-         call yaml_mapping_close()
+     if (get_verbose_level() > 2) then
+        if (iproc==0) then
+            call yaml_mapping_open('Workarray memory requirements for transposed communication')
+        end if
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs', tmb%collcom)
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Normal locregs sumrho', tmb%collcom_sr)
+        call write_memory_requirements_collcom(iproc, nproc, bigdft_mpi%mpi_comm, 'Large locregs', tmb%ham_descr%collcom)
+        if (iproc==0) then
+            call yaml_mapping_close()
+        end if
      end if
 
      call init_bigdft_matrices(iproc, nproc, atoms, tmb%orbs, &
@@ -739,7 +743,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   call timing(bigdft_mpi%mpi_comm,'INIT','PR')
 
   !start the optimization
-  energs%eexctX=0.0_gp
+  energs%eH_KS%eexctX=0.0_gp !LG: seems unnecessary here
   ! Skip the following part in the linear scaling case.
   skip_if_linear: if (inputpsi .hasattr. 'CUBIC') then
      call kswfn_optimization_loop(iproc, nproc, optLoop, &
@@ -890,9 +894,14 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   end if skip_if_linear
 
   !last run things has to be done:
-  !if it is the last run and the infocode is zero
+  !if it is the last run and the infocode is zero or one
   !if infocode is not zero but the last run has been done for nrepmax times
-
+  if ((in%last_run == 1 .and. infocode == 1) .or. DoLastRunThings) then
+    if (iproc == 0) then
+       call yaml_comment("DoLastRunThings triggered without convergence")
+    end if
+    DoLastRunThings = .true.
+  end if
   DoLastRunThings= (in%last_run == 1 .and. infocode == 0) .or. DoLastRunThings
 
   !analyse the possibility to calculate Davidson treatment
@@ -947,7 +956,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
      else if (inputpsi .hasattr. 'CUBIC') then
         call writemywaves(iproc,trim(in%dir_output) // trim(in%outputpsiid), toi(in%output_wf), &
-             KSwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
+             KSwfn%Lzd,KSwfn%orbs,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
      end if
   end if
 
@@ -962,20 +971,20 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   if (in%output_denspot == 'DENSPOT' .and. DoLastRunThings) then
      if (all(in%plot_pot_axes>=0)) then
         if (iproc == 0) call yaml_map('Writing external potential in file', 'external_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'external_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'external_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,denspot%V_ext,ixyz0=in%plot_pot_axes)
         if (iproc == 0) call yaml_map('Writing local potential in file','local_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'local_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'local_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,in%nspin,denspot%rhov,ixyz0=in%plot_pot_axes)
      else if (any(in%plot_pot_axes>=0)) then
         call f_err_throw('The coordinates of the point through which '//&
              'the potential shall be plotted must all be non-zero')
      else
         if (iproc == 0) call yaml_map('Writing external potential in file', 'external_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'external_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'external_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,denspot%V_ext)
         if (iproc == 0) call yaml_map('Writing local potential in file','local_potential'//gridformat)
-        call plot_density(iproc,nproc,trim(in%dir_output)//'local_potential' // gridformat,&
+        call plot_density(iproc,trim(in%dir_output)//'local_potential' // gridformat,&
              atoms,rxyz,denspot%pkernel,in%nspin,denspot%rhov)
      end if
   end if
@@ -1137,33 +1146,34 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
         ! Write virtual wavefunctions in ETSF format
         if (in%output_wf /= ENUM_EMPTY  .and. abs(in%norbv) > 0) then
            call  writemywaves(iproc,trim(in%dir_output) // "virtuals", toi(in%output_wf), &
-                VTwfn%orbs,KSwfn%Lzd%Glr,atoms,rxyz,VTwfn%psi)
+                KSwfn%Lzd,VTwfn%orbs,atoms,rxyz,VTwfn%psi)
         end if
 
         if (trim(in%dir_perturbation)/='none/') then !input variable for the Completeness relation expression
-           if (io_files_exists(in%dir_perturbation,'wavefunction',&
-                Kswfn%orbs)) then
+           allwaves = io_read_description(trim(in%dir_perturbation)// "wavefunction", &
+                atoms%astruct%nat, KSwfn%orbs, KSwfn%Lzd%glr%mesh_coarse%dom, bigdft_mpi)
+           if (io_descr_files_exist(allwaves, bigdft_mpi)) then
               rxyz_tmp=f_malloc([3,atoms%astruct%nat],id='rxyz_old')
               psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='psi_perturbed')
               hpsi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               h2psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
-              call readmywaves(iproc,trim(in%dir_perturbation)// "wavefunction",input_wf_format,KSwfn%orbs,&
+              call readmywaves(trim(in%dir_perturbation)// "wavefunction",KSwfn%orbs,&
                    KSwfn%Lzd%Glr,atoms,rxyz_tmp,rxyz,psi_perturbed)
 
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box
-              call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
-                   denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
-              call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
+              lt = local_operator_new(KSwfn%Lzd%glr, KSwfn%orbs, denspot%dpbox, &
+                   denspot%xc, denspot%pkernelseq, in%SIC, denspot%rhov)
+              call local_operator_gather(lt, KSwfn%Lzd, KSwfn%orbs)
+              call FullHamiltonianApplication(iproc,nproc,lt,atoms,KSwfn%orbs,&
+                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,&
                    psi_perturbed,hpsi_perturbed,&
-                   KSwfn%PAW,energs_fake,in%SIC,GPU,denspot%xc,&
-                   denspot%pkernelseq)
-              call FullHamiltonianApplication(iproc,nproc,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,denspot%dpbox,denspot%pot_work,&
+                   KSwfn%PAW,eH_KS_fake,GPU)
+              call FullHamiltonianApplication(iproc,nproc,lt,atoms,KSwfn%orbs,&
+                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,&
                    hpsi_perturbed,h2psi_perturbed,&
-                   KSwfn%PAW,energs_fake,in%SIC,GPU,denspot%xc,&
-                   denspot%pkernelseq)
+                   KSwfn%PAW,eH_KS_fake,GPU)
+              call local_operator_free(lt)
 
               call orbital_basis_associate(ob_occ,orbs=KSwfn%orbs,&
                    Lzd=KSwfn%Lzd,phis_wvl=KSwfn%psi,comms=KSwfn%comms)
@@ -1178,10 +1188,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
               call f_free(hpsi_perturbed)
               call f_free(psi_perturbed)
               call f_free(rxyz_tmp)
-              if (f_associated(pot_ref_count)) then
-                 call f_free_ptr(denspot%pot_work)
-                 call f_ref_free(pot_ref_count)
-              end if
               nullify(denspot%pot_work)
               call orbital_basis_release(ob_prime)
               call orbital_basis_release(ob_virt)
@@ -1191,6 +1197,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
                    call yaml_warning('Files for perturbation expansion "'&
                    +in%dir_perturbation+'" do not exist')
            end if
+           call io_deallocate_descriptor(allwaves)
         end if
 
         !start the Casida's treatment
@@ -1402,41 +1409,39 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
 
   !------------------------------------------------------------------------
   if ((in%rbuf > 0.0_gp) .and. domain_geocode(atoms%astruct%dom) == 'F' .and. DoLastRunThings ) then
-     if (in%SIC%alpha /= 0.0_gp) call f_err_throw('Tail correction not admitted with SIC corrections for the moment',&
+     if (in%SIC%alpha /= 0.0_gp) call f_err_throw('Tail correction not admitted with SIC corrections',&
              err_name='BIGDFT_RUNTIME_ERROR')
 
      call timing(iproc,'Tail          ','ON')
      !    Calculate energy correction due to finite size effects
      !    ---reformat potential
      !!denspot%pot_work = f_malloc_ptr(n1i*n2i*n3i*in%nspin,id='denspot%pot_work')
-     call full_local_potential(iproc,nproc,KSwfn%orbs,KSwfn%Lzd,&
-          & denspot%dpbox,denspot%xc,denspot%rhov,denspot%pot_work,pot_ref_count)
-     call PS_gather(denspot%rhov,denspot%pkernel%grid,denspot%pkernel%mpi_env,&
-          dest=denspot%pot_work,nsrc=in%nspin)
+     lt = local_operator_new(KSwfn%Lzd%glr, KSwfn%orbs, denspot%dpbox, &
+          denspot%xc, denspot%pkernel, in%SIC, denspot%rhov)
+     call local_operator_gather(lt, KSwfn%Lzd, KSwfn%orbs)
 
      call pkernel_free(denspot%pkernel)
-
      call dpbox_free(denspot%dpbox)
      call f_free_ptr(denspot%V_XC)
      if (nproc > 1) call f_free_ptr(denspot%rhov)
 
      call CalculateTailCorrection(iproc,nproc,atoms,in%rbuf,KSwfn%orbs,&
-          KSwfn%Lzd%Glr,nlpsp,in%ncongt,denspot%pot_work,KSwfn%Lzd%hgrids,&
+          KSwfn%Lzd%Glr,nlpsp,in%ncongt,lt%pot,KSwfn%Lzd%hgrids,&
           rxyz,in%crmult,in%frmult,in%nspin,&
-          KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%ekin,energs%epot,energs%eproj,KSwfn%paw)
+          KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%eH_KS%ekin,energs%eH_KS%epot,energs%eH_KS%eproj,KSwfn%paw)
 
-     if (f_associated(pot_ref_count)) call f_ref_free(pot_ref_count)
-     call f_free_ptr(denspot%pot_work)
+     call local_operator_free(lt)
 
-     energs%ebs=energs%ekin+energs%epot+energs%eproj
-     energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%evsic+energs%eion+energs%edisp-energs%eTS+energs%ePV
+     energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj
+     energy=energy_kohn_sham(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%evsic+energs%eion+energs%edisp-energs%eTS+energs%ePV
 
      if (iproc == 0) then
-        call yaml_mapping_open('Corrected Energies', flow=.true.)
-        call yaml_map('Ekin', energs%ekin, fmt='(1pe18.11)')
-        call yaml_map('Epot', energs%epot, fmt='(1pe18.11)')
-        call yaml_map('Eproj',energs%eproj,fmt='(1pe18.11)')
-        call yaml_mapping_close()
+        call write_band_structure_energies(energs%eH_KS,label='Corrected Energies')
+        ! call yaml_mapping_open('Corrected Energies', flow=.true.)
+        ! call yaml_map('Ekin', energs%ekin, fmt='(1pe18.11)')
+        ! call yaml_map('Epot', energs%epot, fmt='(1pe18.11)')
+        ! call yaml_map('Eproj',energs%eproj,fmt='(1pe18.11)')
+        ! call yaml_mapping_close()
         call yaml_map('Total energy with tail correction',energy,fmt='(1pe24.17)')
         call yaml_mapping_close()
      endif
@@ -1445,7 +1450,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,fnoise,press
   else
      call pkernel_free(denspot%pkernel)
      !    No tail calculation
-     if (nproc > 1) call fmpi_barrier(comm=bigdft_mpi%mpi_comm)!,ierr)
+     if (nproc > 1) call fmpi_barrier(comm=bigdft_mpi%mpi_comm)
      call f_free_ptr(denspot%rhov)
      call f_free_ptr(denspot%V_XC)
      call dpbox_free(denspot%dpbox)
@@ -1595,7 +1600,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   use f_enums
   use module_types
   use module_interfaces, only: denspot_set_history, hpsitopsi, last_orthon
-  use io, only: write_energies
+  use module_bigdft_scf_cycle, only: write_energies, energies_consistency
   use module_xc, only: XC_NO_HARTREE
   use yaml_output
   use public_enums
@@ -1733,14 +1738,12 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
                 .and. opt%itrep <= in%occupancy_control_nrepmax) .or. &
                 (.not. (opt%scf .hasattr. 'MIXING') .and. opt%iter <= in%occupancy_control_itermax &
                 .and. opt%itrep <= in%occupancy_control_nrepmax)
-
            !Calculates the application of the Hamiltonian on the wavefunction
            call psitohpsi(iproc,nproc,atoms,scpot,denspot,opt%itrp,opt%iter,opt%scf,alphamix,&
                 nlpsp,in%unblock_comms,GPU,KSwfn,energs,opt%rpnrm,xcstr)
-
            endlooprp= (opt%itrp > 1 .and. opt%rpnrm <= opt%rpnrm_cv) .or. opt%itrp == opt%itrpmax
 
-           call total_energies(energs, opt%iter, iproc)
+           call total_energies(energs, denspot%xc, opt%iter, iproc)
 
            !check for convergence or whether max. numb. of iterations exceeded
            if (endloop) then
@@ -1756,7 +1759,7 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
            !control the previous value of idsx_actual
            idsx_actual_before=KSwfn%diis%idsx
            iter_for_diis=iter_for_diis+1
-           call hpsitopsi(iproc,nproc,iter_for_diis,idsx,KSwfn,atoms,nlpsp,energs%eproj)
+           call hpsitopsi(iproc,nproc,iter_for_diis,idsx,KSwfn,atoms,nlpsp,energs%eH_KS%eproj)
 
            if (inputpsi == 'INPUT_PSI_LCAO') then !might insert the policy here
               if ((opt%gnrm > 4.d0 .and. KSwfn%orbs%norbu /= KSwfn%orbs%norbd) .or. &
@@ -1992,19 +1995,20 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
 
   !this warning can be deplaced in write_energies
   if (inputpsi /= 'INPUT_PSI_EMPTY') then
-     energs%ebs=energs%ekin+energs%epot+energs%eproj !the potential energy contains also exctX
+     energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj !the potential energy contains also exctX
      !write this warning only if the system is closed shell
      call check_closed_shell(KSwfn%orbs,lcs)
-     if (abs(energs%evsum-energs%ebs) > 1.d-8 .and. iproc==0 .and. lcs) then
-        call yaml_newline()
-        call yaml_mapping_open('Energy inconsistencies')
-        call yaml_map('Band Structure Energy',energs%ebs,fmt='(1pe22.14)')
-        call yaml_map('Sum of Eigenvalues',energs%evsum,fmt='(1pe22.14)')
-        if (energs%evsum /= 0.0_gp) call yaml_map('Relative inconsistency',(energs%ebs-energs%evsum)/energs%evsum,fmt='(1pe9.2)')
-        call yaml_mapping_close()
-        !write( *,'(1x,a,2(1x,1pe20.13))')&
-        !  &   'Difference:evsum,energybs',energs%evsum,energs%ebs
-     end if
+     if (lcs .and. iproc==0) call energies_consistency(e_BS=energs%ebs,trH=energs%evsum,message='Sum of Eigenvalues')
+     ! if (abs(energs%evsum-energs%ebs) > 1.d-8 .and. iproc==0 .and. lcs) then
+     !    call yaml_newline()
+     !    call yaml_mapping_open('Energy inconsistencies')
+     !    call yaml_map('Band Structure Energy',energs%ebs,fmt='(1pe22.14)')
+     !    call yaml_map('Sum of Eigenvalues',energs%evsum,fmt='(1pe22.14)')
+     !    if (energs%evsum /= 0.0_gp) call yaml_map('Relative inconsistency',(energs%ebs-energs%evsum)/energs%evsum,fmt='(1pe9.2)')
+     !    call yaml_mapping_close()
+     !    !write( *,'(1x,a,2(1x,1pe20.13))')&
+     !    !  &   'Difference:evsum,energybs',energs%evsum,energs%ebs
+     ! end if
   end if
   ! Clean KSwfn parts only needed in the SCF loop.
   call kswfn_free_scf_data(KSwfn, (nproc > 1))
@@ -2028,7 +2032,6 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use yaml_output
   use communications_base, only: deallocate_comms_linear, deallocate_p2pComms
-  use communications, only: synchronize_onesided_communication
   use sparsematrix_base, only: deallocate_matrices, deallocate_sparse_matrix
   use multipole, only: calculate_dipole_moment
   use public_enums
@@ -2193,7 +2196,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
      if (iproc == 0) call yaml_map('Writing electronic density in file','electronic_density'//gridformat)
 
      if (all(plot_pot_axes>=0)) then
-        call plot_density(iproc,nproc,trim(dir_output)//'electronic_density' // gridformat,&
+        call plot_density(iproc,trim(dir_output)//'electronic_density' // gridformat,&
              atoms,rxyz,denspot%pkernel,denspot%dpbox%nrhodim,denspot%rho_work, &
              ixyz0=plot_pot_axes)
      else if (any(plot_pot_axes>=0)) then
@@ -2201,7 +2204,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
              'the density shall be plotted must all be non-zero',&
              err_name='BIGDFT_RUNTIME_ERROR')
      else
-         call plot_density(iproc,nproc,trim(dir_output)//'electronic_density' // gridformat,&
+         call plot_density(iproc,trim(dir_output)//'electronic_density' // gridformat,&
               atoms,rxyz,denspot%pkernel,denspot%dpbox%nrhodim,denspot%rho_work)
       end if
 
@@ -2215,13 +2218,13 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
         !create a temporary array in which to copy the core density
         rhocore_ptr => f_subptr(denspot%rho_C(1,1,i3xcsh_old+1,1),size=denspot%dpbox%ndimpot)
         if (iproc == 0) call yaml_map('Writing core density in file','core_density'//gridformat)
-        call plot_density(iproc,nproc,trim(dir_output)//'core_density' // gridformat,&
+        call plot_density(iproc,trim(dir_output)//'core_density' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,rhocore_ptr)
      end if
 
      if (associated(denspot%rhohat)) then
         if (iproc == 0) call yaml_map('Writing compensation density in file', 'hat_density'//gridformat)
-        call plot_density(iproc,nproc,trim(dir_output)//'hat_density' // gridformat,&
+        call plot_density(iproc,trim(dir_output)//'hat_density' // gridformat,&
              atoms,rxyz,denspot%pkernel,1,denspot%rhohat)
      end if
   end if
@@ -2229,7 +2232,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
   if (output_denspot == 'DENSPOT') then
      if (iproc == 0) call yaml_map('Writing Hartree potential in file','hartree_potential'//gridformat)
      if (all(plot_pot_axes>=0)) then
-        call plot_density(iproc,nproc,trim(dir_output)//'hartree_potential' // gridformat, &
+        call plot_density(iproc,trim(dir_output)//'hartree_potential' // gridformat, &
              atoms,rxyz,denspot%pkernel,1,denspot%pot_work, &
              ixyz0=plot_pot_axes)
      else if (any(plot_pot_axes>=0)) then
@@ -2237,7 +2240,7 @@ subroutine kswfn_post_treatments(iproc, nproc, KSwfn, tmb, linear, &
              'the potential shall be plotted must all be non-zero',&
              err_name='BIGDFT_RUNTIME_ERROR')
      else
-        call plot_density(iproc,nproc,trim(dir_output)//'hartree_potential' // gridformat, &
+        call plot_density(iproc,trim(dir_output)//'hartree_potential' // gridformat, &
              atoms,rxyz,denspot%pkernel,1,denspot%pot_work)
      end if
   end if

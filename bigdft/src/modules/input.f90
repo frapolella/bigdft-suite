@@ -64,6 +64,7 @@ contains
 
    subroutine input_set_file(iproc, dump, filename, exists,comment_file_usage)
      use wrapper_MPI, only: fmpi_bcast
+     use mpif_module, only: MPI_LOGICAL, MPI_CHARACTER
      use module_bigdft_mpi
      implicit none
      

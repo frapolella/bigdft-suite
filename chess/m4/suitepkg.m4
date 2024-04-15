@@ -65,7 +65,7 @@ AC_DEFUN([AX_PACKAGE],
       ax_$1_incdir="$ax_$1_incdir $5"
       _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_$1_incdir"
     fi
-    AC_COMPILE_IFELSE([AC_LANG_SOURCE($6)], with$1mod=yes, with$1mod=no)
+    AC_COMPILE_IFELSE([AC_LANG_SOURCE([[$6]])], with$1mod=yes, with$1mod=no)
     AC_MSG_RESULT($with$1mod)
 
     dnl Test the library.
@@ -76,7 +76,7 @@ AC_DEFUN([AX_PACKAGE],
     fi
     LIBS="$ax_$1_libs $LIBS_SVG"
     AC_LINK_IFELSE(
-      AC_LANG_PROGRAM([$10], [[AC_LANG_SOURCE($7)]]),
+      [AC_LANG_PROGRAM([$10], [[$7]])],
       [ax_have_$1=yes],
       [ax_have_$1=no])
     if test $ax_have_$1 != "yes" ; then
@@ -84,7 +84,7 @@ AC_DEFUN([AX_PACKAGE],
       ax_$1_libs="$ax_$1_libs $4"
       LIBS="$ax_$1_libs $LIBS_SVG"
       AC_LINK_IFELSE(
-        AC_LANG_PROGRAM([$10], [[AC_LANG_SOURCE($7)]]),
+        [AC_LANG_PROGRAM([$10], [[$7]])],
         [ax_have_$1=yes],
         [ax_have_$1=no])
     fi

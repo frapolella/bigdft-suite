@@ -14,7 +14,7 @@
   <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/>
   <repository type="tarball" name="netlib"
               href="http://www.netlib.org/lapack/"/>
-  <repository type="tarball" name="local-upstream" href="./"/>
+  <repository type="tarball" name="local-upstream" href="https://gitlab.com/l_sim/bigdft-upstream-tarballs/-/raw/master/"/>
   <repository type="system" name="system"/>
   <repository type="tarball" name="meson" href="https://github.com/mesonbuild/meson/archive/refs/tags/"/>
   <repository type="tarball" name="ninja" href="https://github.com/ninja-build/ninja/archive/refs/tags/"/>
@@ -85,7 +85,9 @@
           supports-non-srcdir-builds='no'
           force-non-srcdir-builds='no' skip-install='yes'>
     <branch repo="boost" module="boost_1_72_0.tar.bz2" version="1.72.0"
-      checkoutdir="boost" />
+      checkoutdir="boost" >
+      <patch file="boost-gcc.patch"/>
+    </branch>
   </autotools>
 
   <systemmodule id="intltool">

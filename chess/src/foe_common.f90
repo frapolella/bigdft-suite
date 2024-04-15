@@ -1340,18 +1340,18 @@ module foe_common
       is = is + isx - 1 !shift of the starting index
       !check
       ii = np
-      call fmpi_allreduce(ii, 1, FMPI_SUM, comm=comm)
+      call fmpi_allreduce(ii, count=1, op=FMPI_SUM, comm=comm)
       if (ii/=n) then
           call f_err_throw('wrong partition: n='//trim(yaml_toa(n))//' /= '//trim(yaml_toa(ii))//'=ii &
                &(n='//trim(yaml_toa(n))//', np='//trim(yaml_toa(np))//')')
       end if
       iimin = 1 + is
-      call fmpi_allreduce(iimin, 1, FMPI_MIN, comm=comm)
+      call fmpi_allreduce(iimin, count=1, op=FMPI_MIN, comm=comm)
       if (iimin/=isx) then
           call f_err_throw('wrong starting index')
       end if
       iimax = np + is
-      call fmpi_allreduce(iimax, 1, FMPI_MAX, comm=comm)
+      call fmpi_allreduce(iimax, count=1, op=FMPI_MAX, comm=comm)
       if (iimax/=iex) then
           call f_err_throw('wrong ending index')
       end if
@@ -1459,6 +1459,7 @@ module foe_common
       use chebyshev, only: chebyshev_clean, chebyshev_fast
       use module_func
       use dynamic_memory
+      use mpif_module, only: mpi_wtime
       implicit none
 
       ! Calling arguments

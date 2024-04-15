@@ -785,7 +785,7 @@ END SUBROUTINE segkeys_Sphere
 !!
 !! @warning
 !!    We assign Llr%nfl and llr%nfu with respect to the origin of the local zone, like in determine_locreg.
-subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
+subroutine determine_wfdSphere(Glr,Llr)!,outofzone)
 
   use locregs, only: locreg_descriptors
   use at_domain, only: domain_periodic_dims
@@ -795,7 +795,6 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
 
   ! Subroutine Scalar Arguments
   type(locreg_descriptors),intent(in) :: Glr  ! Global grid descriptor
-  real(kind=8),intent(in) :: hx, hy, hz
   type(locreg_descriptors),intent(inout) :: Llr  ! Localization grid descriptors
 
   !Subroutine Array Arguments
@@ -811,16 +810,6 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
   integer, dimension(2,3) :: nbox
 
   call f_routine(id=subname)
-
-  ! periodicity in the three directions
-!!$  perx=(glr%geocode /= 'F')
-!!$  pery=(glr%geocode == 'P')
-!!$  perz=(glr%geocode /= 'F')
-
-  peri=domain_periodic_dims(glr%mesh%dom)
-  perx=peri(1)
-  pery=peri(2)
-  perz=peri(3)
 
   !starting point of locreg (always inside locreg)
   nbox = Llr%nboxc
@@ -903,10 +892,19 @@ subroutine determine_wfdSphere(Glr,hx,hy,hz,Llr)!,outofzone)
   Llr%nboxf(2,1) = Life(1)
   Llr%nboxf(2,2) = Life(2)
   Llr%nboxf(2,3) = Life(3)
+  if (Llr%nboxf(2,1) < Llr%nboxf(1,1)) Llr%nboxf(:,1) = Llr%mesh_coarse%ndims(1) / 2
+  if (Llr%nboxf(2,2) < Llr%nboxf(1,2)) Llr%nboxf(:,2) = Llr%mesh_coarse%ndims(2) / 2
+  if (Llr%nboxf(2,3) < Llr%nboxf(1,3)) Llr%nboxf(:,3) = Llr%mesh_coarse%ndims(3) / 2
+
+  peri=domain_periodic_dims(glr%mesh%dom)
+  perx=peri(1)
+  pery=peri(2)
+  perz=peri(3)
 
   ! define the wavefunction descriptors inside the localisation region
   call extract_from_sphere(Llr%wfd, glr%mesh_coarse%ndims(1)-1, glr%mesh_coarse%ndims(2)-1, glr%mesh_coarse%ndims(3)-1, &
-       glr%nboxc(1,1), glr%nboxc(1,2), glr%nboxc(1,3), perx, pery, perz, hx, hy, hz, Glr%wfd, Llr%locregCenter, Llr%locrad, nbox)
+       glr%nboxc(1,1), glr%nboxc(1,2), glr%nboxc(1,3), perx, pery, perz, &
+       glr%mesh_coarse%hgrids(1), glr%mesh_coarse%hgrids(2), glr%mesh_coarse%hgrids(3), Glr%wfd, Llr%locregCenter, Llr%locrad, nbox)
   
   call f_release_routine()
 

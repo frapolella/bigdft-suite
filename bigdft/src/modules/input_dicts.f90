@@ -1734,6 +1734,7 @@ contains
     writing_directory = "."
     call dict_get_run_properties(dict, outdir_id = writing_directory)
     ! Create writing_directory and parents if needed and broadcast everything.
+
     if (trim(writing_directory) /= '.') then
        !path=repeat(' ',len(path))
        call f_zero(path)
@@ -1746,6 +1747,7 @@ contains
        end if
        call f_strcpy(src=path,dest=writing_directory)
     end if
+
     ! Add trailing slash if missing.
     lgt = len_trim(writing_directory)
     if (writing_directory(lgt:lgt) /= "/") &

@@ -334,7 +334,7 @@ def plot_wfn_convergence(wfn_it, gnrm_cv, label=None, ax=None):
     return ax
 
 
-class Logfile():
+class Logfile:
     """
     Import a Logfile from a filename in yaml format, a list of filenames,
     an archive (compressed tar file), a dictionary or a list of dictionaries.
@@ -429,6 +429,8 @@ class Logfile():
                 instance = Logfile(dictionary=dtmp, label=label)
                 # now update the instance with the other value
                 instance._initialize_class(d)
+                if (instance.datadir is None):
+                    instance.datadir = self.datadir
                 self._instances.append(instance)
             # then we should find the best values for the dictionary
             print('Found', len(self._instances), 'different runs')
@@ -442,7 +444,6 @@ class Logfile():
             self.reference_log = numpy.argmin(ens)
             # print 'Energies',ens
             self._initialize_class(dicts[self.reference_log])
-    #
 
     def __getitem__(self, index):
         if hasattr(self, '_instances'):
@@ -451,19 +452,16 @@ class Logfile():
             # print('index not available')
             raise ValueError(
                 'This instance of Logfile has no multiple instances')
-    #
 
     def __str__(self):
         """Display short information about the logfile"""
         return self._print_information()
-    #
 
     def __len__(self):
         if hasattr(self, '_instances'):
             return len(self._instances)
         else:
             return 0  # single point run
-    #
 
     def __toType(self, val, tp=None):
         from futile.Utils import floatify
@@ -490,6 +488,8 @@ class Logfile():
 
     def _initialize_class(self, d):
         import numpy
+        import os
+        from BigDFT import BZ
         # : dictionary of the logfile (serialization of yaml format)
         self.log = d
         # here we should initialize different instances of the logfile class
@@ -514,12 +514,10 @@ class Logfile():
                 self.astruct.update({'forces': self.forces})
                 delattr(self, 'forces')
         elif hasattr(self, 'evals'):
-            from BigDFT import BZ
             #: Eigenvalues of the run, represented as a
             #  :class:`BigDFT.BZ.BandArray` class instance
             self.evals = [BZ.BandArray(self.evals), ]
         if hasattr(self, 'sdos'):
-            import os
             # load the different sdos files
             sd = []
             for f in self.sdos:
@@ -548,7 +546,12 @@ class Logfile():
                 self.memory[title] = getattr(self, key)
                 if key != 'memory_peak':
                     delattr(self, key)
-    #
+        if ('outdir' in self.log):
+            datadir = os.path.join(self.log['outdir'],
+                                   self.log['Data Writing directory'])
+            self.datadir = datadir
+        else:
+            self.datadir = None
 
     def _fermi_level_from_evals(self, evals):
         import numpy
@@ -573,7 +576,6 @@ class Logfile():
                 break
         #: Chemical potential of the system
         self.fermi_level = fl
-    #
 
     def _sdos_line_to_orbitals_old(self, sorbs):
         from BigDFT import BZ
@@ -599,7 +601,6 @@ class Logfile():
             evals.append(BZ.BandArray(
                 ev, ikpt=i+1, kpt=kp['Rc'], kwgt=kp['Wgt']))
         return evals
-    #
 
     def _sdos_line_to_orbitals(self, sorbs):
         import numpy as np
@@ -616,7 +617,6 @@ class Logfile():
                     sdoskpt[ispin].append(val)
                 sdos[ispin].append(np.array(sdoskpt[ispin]))
         return sdos
-    #
 
     def _get_bz(self, ev, kpts):
         """Get the Brillouin Zone."""
@@ -668,7 +668,6 @@ class Logfile():
             mesh[1] = 1
         return BZ.BrillouinZone(self.astruct, mesh, self.evals,
                                 self.fermi_level)
-    #
 
     def SCF_convergence(self, ax=None):
         """
@@ -680,7 +679,6 @@ class Logfile():
         wfn_it = find_iterations(self.log)
         return plot_wfn_convergence(wfn_it, self.gnrm_cv, label=self.label,
                                     ax=ax)
-    #
 
     def geopt_plot(self, ax=None):
         """
@@ -727,6 +725,27 @@ class Logfile():
             print('No plot necessary, less than two points found')
         return self.ax1
 
+    def to_json(self, outfile):
+        """Convert the logfile stream into a JSON file.
+
+        Args:
+           outfile (str): Path of the JSON output file.
+        """
+        import json
+        if len(self) == 0:
+            jsondict = self.log.copy()
+            timestr = str(jsondict['Timestamp of this run'])
+            jsondict['Timestamp of this run'] = timestr
+        else:
+            jsondict = []
+            for lf in self:
+                dt = lf.log.copy()
+                timestr = str(dt['Timestamp of this run'])
+                dt['Timestamp of this run'] = timestr
+                jsondict.append(dt)
+        with open(outfile, 'w') as ofl:
+            json.dump(jsondict, ofl)
+
     def _print_information(self):
         """Display short information about the logfile (used by str)."""
         import yaml
@@ -758,6 +777,84 @@ class Logfile():
             summary.append(
                 {'No. of KS orbitals'+cmt: self.evals[0].info[0:nspin]})
         return yaml.dump(summary, default_flow_style=False)
+
+    def get_is_linear(self):
+        """
+        Returns True if this calculation was done in the linear scaling mode.
+
+        Todo: there should be a more intentional way to do this.
+
+        Returns:
+            (logical): True if linear scaling calculation mode.
+        """
+        return self.log["dft"]["inputpsiid"] >= 100 and \
+            self.log["dft"]["inputpsiid"] < 1000
+
+    def get_intermediate_energies(self):
+        """
+        Gathers all the intermediary energy values and puts them in a list.
+
+        For the case of mixing, this is the FKS values. 
+        For linear scaling, it is the energies computed during kernel 
+        optimization.
+
+        Returns:
+            (list): list of intermediary energy values.
+        """
+        vals = []
+        gso = self.log["Ground State Optimization"]
+        if self.get_is_linear():
+            for step in gso:
+                if "kernel optimization" not in step:
+                    continue
+                for opt in step["kernel optimization"]:
+                    vals.append(opt["summary"]["energy"])
+        else:
+            for step in gso:
+                if "Hamiltonian Optimization" not in step:
+                    continue
+                hmo = step["Hamiltonian Optimization"][0]
+                wfit = hmo["Subspace Optimization"]["Wavefunctions Iterations"]
+                for opt in wfit:
+                    if "EKS" in opt:
+                        vals.append(opt["EKS"])
+                    elif "FKS" in opt:
+                        vals.append(opt["FKS"])
+        return vals
+
+    def check_convergence(self):
+        """
+        Check if a calculation has converged.
+
+        Returns:
+            (logical): True if converged.
+        """
+        return self.log['BigDFT infocode'] == 0
+
+    def check_convergence_cdft(self, cdft=False, cdft_thresh=0.01):
+        """
+        Check if a calculation has converged when doing CDFT.
+
+        Args:
+            cdft (logical): if CDFT is used a separate check is activated.
+            cdft_thresh (float): the threshold for the deviation of Tr(KW)
+            from 1.0.
+
+        Returns:
+            (logical): True if converged.
+        """
+        from warnings import warn
+
+        converged = True
+        gso = self.log['Ground State Optimization'][-1]
+
+        summary = gso['kernel optimization'][-1]['summary']
+        kw = summary['summary']['Constraint 1']['Tr(KW)']
+        if abs(1.0 - kw) > cdft_thresh:
+            converged = False
+            warn("WARNING, Tr(KW) != 1.0, " + str(kw))
+
+        return converged
 
 
 def _identify_value(line, key):

@@ -46,7 +46,7 @@ subroutine bigdft_severe_abort()
   use module_bigdft_profiling
   use f_utils
   implicit none
-  integer :: ierr
+  ! integer :: ierr
   !local variables
   character(len=128) :: filename,debugdir
   !the MPI_ABORT works only in MPI_COMM_WORLD
@@ -71,9 +71,6 @@ subroutine bigdft_severe_abort()
   end if
   !call f_lib_finalize()
   call f_pause(1) !< wait one second
-  call MPI_ABORT(MPI_COMM_WORLD,816437,ierr)
-  !call mpifinalize()
-  !stop
-  if (ierr/=0) stop 'Problem in MPI_ABORT'
+  call fmpi_abort(error=816437)
 
 end subroutine bigdft_severe_abort

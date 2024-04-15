@@ -37,10 +37,11 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use sparsematrix, only: gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace, uncompress_matrix2, &
                           delete_coupling_terms, transform_sparse_matrix, matrix_matrix_mult_wrapper, &
                           uncompress_matrix_distributed2
-  use communications, only: transpose_localized, start_onesided_communication
+  use communications, only: transpose_localized
   use sparsematrix_init, only: matrixindex_in_compressed
-  use io, only: writemywaves_linear, writemywaves_linear_fragments, write_linear_matrices, &
-                plot_locreg_grids, write_energies, writeonewave
+  use io, only: writemywaves, writemywaves_linear_fragments, write_linear_matrices, &
+       plot_locreg_grids
+  use module_bigdft_scf_cycle, only: write_energies
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
@@ -137,7 +138,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   real(kind=8) :: sign_of_energy_change
   integer :: nit_energyoscillation, ieval_min, ieval_max
   integer(kind=8) :: nsize
-  type(work_mpiaccumulate) :: fnrm_work, energs_work
+  !type(work_mpiaccumulate) :: fnrm_work, energs_work
+  type(band_structure_energies) :: eH_KS_base
   integer :: ilr, iiorb, iiat, iunit
 !!$  real(kind=8), dimension(3) :: rr
   real(kind=8), dimension(1,1) :: K_H
@@ -375,7 +377,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 
   ! Add one iteration if no low accuracy is desired since we need then a first fake iteration, with istart=0
   istart = min(1,nit_lowaccuracy)
-  infocode=0 !default value
+  infocode=1 !default value
   ! This is the main outer loop. Each iteration of this loop consists of a first loop in which the basis functions
   ! are optimized and a consecutive loop in which the density is mixed.
   if (iproc==0) then
@@ -435,7 +437,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
               keep_value = .false.
           end if
           ! Adjust the confining potential if required.
-          call adjust_locregs_and_confinement(iproc, nproc, KSwfn%Lzd%hgrids(1), KSwfn%Lzd%hgrids(2), KSwfn%Lzd%hgrids(3), &
+          call adjust_locregs_and_confinement(iproc, nproc, &
                at, input, rxyz, KSwfn, tmb, denspot, nlpsp, ldiis, locreg_increased, lowaccur_converged, &
                input%cp%foe%matmul_optimize_load_balancing, locrad)
           ! if we have just started high accuracy, turn orthogonalization back on
@@ -471,7 +473,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
                      infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,invert_overlap_matrix,.true.,update_phi,&
                      .true.,input%lin%extra_states,itout,0,norder_taylor,input%lin%max_inversion_error,&
-                     input%calculate_KS_residue,input%calculate_gap,energs_work,.false.,input%lin%coeff_factor,&
+                     input%calculate_KS_residue,input%calculate_gap,.false.,input%lin%coeff_factor,&
                      input%tel, input%occopt, .false., input%store_overlap_matrices, &
                      convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff, &
                      hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -602,6 +604,9 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                call yaml_sequence_open('support function optimization',label=&
                               'it_supfun'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))))
            end if
+
+           call energies_copy_values(dest=eH_KS_base,src=energs%eH_KS) !to preserve the values in the scf for calculate_ham=.false.
+
            !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
            ! the first iteration of CDFT, don't update the basis, since the initial kernel is likely to be poor and should first be converged to meet the constraint
            if (input%lin%constrained_dft .and. itout == 1) then
@@ -615,7 +620,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
-                  wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
+                  wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
                   input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -630,7 +635,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, &
                   precond_convol_workarrays, precond_workarrays, &
-                  wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
+                  wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
                   input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -644,7 +649,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%lin%early_stop, input%lin%gnrm_dynamic, input%lin%min_gnrm_for_dynamic, &
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, precond_convol_workarrays, precond_workarrays, &
-                  wt_philarge, wt_hphi, wt_phi, fnrm_work, energs_work, input%lin%fragment_calculation, &
+                  wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
                   input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
               !if (iproc==0) call yaml_scalar('call boundary analysis')
@@ -751,16 +756,13 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
     ! Write the final results
     if (iproc==0) then
         call yaml_sequence(label='final_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))),advance='no')
-        call yaml_mapping_open(flow=.true.)
-        call yaml_comment('iter:'//yaml_toa(it_scc,fmt='(i6)'),hfill='-')
-        call printSummary()
-        call yaml_mapping_close() !iteration
-        call yaml_flush_document()
+            call yaml_mapping_open(flow=.true.)
+            call yaml_comment('iter:'//yaml_toa(it_scc,fmt='(i6)'),hfill='-')
+                call printSummary()
+            call yaml_mapping_close() !iteration
+            call yaml_flush_document()
         !call bigdft_utils_flush(unit=6)
-    end if
-
-    ! Close sequence for the optimization steps
-    if (iproc==0) then
+        ! Close sequence for the optimization steps
         call yaml_sequence_close()
     end if
 
@@ -880,7 +882,7 @@ if (.false.) then
       call yaml_map('mean dev from unity',mean_deviation,fmt='(es9.2)')
   end if
 
-tmb%can_use_transposed=.false.
+  tmb%can_use_transposed=.false.
       !call orthonormalizeLocalized(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb%npsidim_orbs, tmb%orbs, tmb%lzd, &
       !     tmb%linmat%smat(1), tmb%linmat%smat(3), tmb%collcom, tmb%orthpar, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%can_use_transposed)
       call orthonormalizeLocalized(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb%npsidim_orbs, &
@@ -915,7 +917,7 @@ tmb%can_use_transposed=.false.
       call yaml_map('mean dev from unity',mean_deviation,fmt='(es9.2)')
   end if
 
-tmb%can_use_transposed=.false.
+  tmb%can_use_transposed=.false.
       !call orthonormalizeLocalized(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb%npsidim_orbs, tmb%orbs, tmb%lzd, &
       !     tmb%linmat%smat(1), tmb%linmat%smat(3), tmb%collcom, tmb%orthpar, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%can_use_transposed)
       call orthonormalizeLocalized(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb%npsidim_orbs, &
@@ -990,7 +992,7 @@ end if
           call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,KSwfn%orbs,at,rxyz,denspot,GPU,&
               infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,update_phi,.true.,.true.,.false.,&
               .true.,input%lin%extra_states,itout,0,norder_taylor,input%lin%max_inversion_error,&
-              input%calculate_KS_residue,input%calculate_gap,energs_work,update_kernel,input%lin%coeff_factor, &
+              input%calculate_KS_residue,input%calculate_gap,update_kernel,input%lin%coeff_factor, &
               input%tel, input%occopt, .true., input%store_overlap_matrices)
           !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
 
@@ -1348,7 +1350,7 @@ end if
       do iorb=1,tmb%orbs%norbp
           iiorb = tmb%orbs%isorb + iorb
           ilr = tmb%orbs%inwhichlocreg(iiorb)
-          call plot_locreg_grids(iproc, KSwfn%orbs%nspinor, input%nspin, iiorb, &
+          call plot_locreg_grids(iproc, input%nspin, iiorb, &
                tmb%lzd%llr(ilr), tmb%lzd%glr, at, rxyz, &
                tmb%Lzd%hgrids(1),tmb%Lzd%hgrids(2),tmb%Lzd%hgrids(3))
       end do
@@ -1364,23 +1366,9 @@ end if
         nelec=nelec+at%nelpsp(ityp)
      enddo
      if (write_full_system) then
-        call writemywaves_linear(iproc,trim(input%dir_output) // 'minBasis',mod(input%lin%plotBasisFunctions,10),&
-             max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,nelec,at,rxyz,tmb%psi,tmb%linmat%smat(3)%nfvctr,tmb%coeff)
-
-        if (iproc==0) then
-            ! Write also the global grid... maybe a misuse of writeonewave_linear
-            iunit = 99
-            call f_open_file(iunit, file=trim(input%dir_output)//'KSgrid.dat', binary=.false.)
-
-            psi_KS_fake = f_malloc0(array_dim(tmb%lzd%glr))
-            call writeonewave(iunit, .true., 0, &
-                 tmb%lzd%glr, 4, 0.0d0, &  !put here the real potentialPrefac and Order
-                 at%astruct%nat, rxyz, &
-                 psi_KS_fake, 0.d0, 0)
-            call f_free(psi_KS_fake)
-            call f_close(iunit)
-        end if
-
+        call writemywaves(iproc,trim(input%dir_output) // 'minBasis',mod(input%lin%plotBasisFunctions,10),&
+             tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi,nelec,tmb%linmat%smat(3)%nfvctr,tmb%coeff, &
+             exportGlr = trim(input%dir_output) // 'KSgrid.dat')
 
         !!call write_linear_matrices(iproc,nproc,input%imethod_overlap,trim(input%dir_output),&
         !!     mod(input%lin%plotBasisFunctions,10),tmb,at,rxyz,input%lin%calculate_onsite_overlap)
@@ -1401,9 +1389,8 @@ end if
      !(now kernel is done internally in writemywaves)
      if (write_fragments .and. input%lin%fragment_calculation) then
         call writemywaves_linear_fragments(iproc,'minBasis',mod(input%lin%plotBasisFunctions,10),input%lin%output_mat_format,&
-             max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,nelec,at,rxyz,tmb%psi,tmb%coeff, &
-             trim(input%dir_output),input%frag,ref_frags,tmb%linmat,norder_taylor,input%lin%max_inversion_error,&
-             tmb%orthpar,input%lin%frag_num_neighbours,input%lin%frag_neighbour_cutoff)
+             max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi, &
+             trim(input%dir_output),input%frag,ref_frags,tmb%linmat,input%lin%frag_num_neighbours,input%lin%frag_neighbour_cutoff)
 
 !      call orthonormalizeLocalized(iproc, nproc, norder_taylor, input%lin%max_inversion_error, tmb%npsidim_orbs, tmb%orbs, tmb%lzd, &
 !           tmb%linmat%smat(1), tmb%linmat%smat(3), tmb%collcom, tmb%orthpar, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%can_use_transposed)
@@ -1601,6 +1588,7 @@ end if
 
        ! Local variables
        logical :: calculate_overlap, invert_overlap_matrix, calculate_pspandkin, calculate_ham
+       
 
        call f_routine(id='scf_kernel')
 
@@ -1613,7 +1601,7 @@ end if
 
        ! special restart case where we don't enter the loop, but nonetheless want to calculate the total energy
        if (nit_scc == 0) then
-           energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp-energs%eTS
+           energy=energy_free_energy(energs) ! energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp-energs%eTS
            !if(iproc==0) write(*,'(a,9es14.6)') 'energs', &
            !    energs%ebs, energs%ekin, energs%epot, energs%eproj, energs%ekin+energs%epot+energs%eproj, &
            !         energs%eh, energs%exc, energs%evxc, energs%eion
@@ -1641,6 +1629,7 @@ end if
            !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
            if(update_phi .and. can_use_ham) then! .and. info_basis_functions>=0) then
               calculate_ham = .false.
+              call energies_copy_values(src=eH_KS_base,dest=energs%eH_KS) !to preserve the pre-loop behaviour (LG: is this really needed?)
               if (input%lin%constrained_dft) then
                  !Allocate weight matrix which is used in the CDFT loop
                  allocate(weight_matrix_(cdft%num_constraints))
@@ -1670,7 +1659,7 @@ end if
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
-                      input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
+                      input%calculate_KS_residue,input%calculate_gap,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -1687,7 +1676,7 @@ end if
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
-                      input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
+                      input%calculate_KS_residue,input%calculate_gap,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -1722,7 +1711,7 @@ end if
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
-                      input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
+                      input%calculate_KS_residue,input%calculate_gap,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder,cdft, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -1739,7 +1728,7 @@ end if
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
-                      input%calculate_KS_residue,input%calculate_gap,energs_work,remove_coupling_terms,input%lin%coeff_factor,&
+                      input%calculate_KS_residue,input%calculate_gap,remove_coupling_terms,input%lin%coeff_factor,&
                       input%tel, input%occopt, .false., input%store_overlap_matrices, &
                       convcrit_dmin,nitdmin,input%lin%curvefit_dmin,ldiis_coeff,reorder, &
                       hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -1789,10 +1778,10 @@ end if
 
            ! CDFT: this is the real energy here as we subtracted the constraint term from the Hamiltonian before calculating ebs
            ! Calculate the total energy.
-           !if(iproc==0) write(*,'(a,9es14.6)') 'energs', &
-           !    energs%ebs, energs%ekin, energs%epot, energs%eproj, energs%ekin+energs%epot+energs%eproj, &
-           !         energs%eh, energs%exc, energs%evxc, energs%eion
-           energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp-energs%eTS
+           !if(iproc==0)  write(*,'(a,i0,10es14.6)') 'energs',bigdft_mpi%iproc, &
+                ! energs%ebs, energs%eH_KS%ekin, energs%eH_KS%epot, energs%eH_KS%eproj, energs%eH_KS%ekin+energs%eH_KS%epot+energs%eH_KS%eproj, &
+                !      energs%eh, energs%exc, energs%evxc, energs%eion,energs%eH_KS%eexctX
+           energy=energy_free_energy(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp-energs%eTS
            energyDiff=energy-energyold
            energyold=energy
            !energy=energs%ebs-energs%eh+energs%exc-energs%evxc-energs%evsic+energs%eion+energs%edisp-energs%eTS+energs%ePV
@@ -2062,12 +2051,12 @@ end if
       ! Allocate the old charge density (used to calculate the variation in the charge density)
       rhopotold_out = f_malloc(max(denspot%dpbox%ndimrhopot,denspot%dpbox%nrhodim),id='rhopotold_out')
 
-      fnrm_work = work_mpiaccumulate_null()
-      fnrm_work%ncount = 1
-      call allocate_work_mpiaccumulate(fnrm_work)
-      energs_work = work_mpiaccumulate_null()
-      energs_work%ncount = 4
-      call allocate_work_mpiaccumulate(energs_work)
+      ! fnrm_work = work_mpiaccumulate_null()
+      ! fnrm_work%ncount = 1
+      ! call allocate_work_mpiaccumulate(fnrm_work)
+      ! energs_work = work_mpiaccumulate_null()
+      ! energs_work%ncount = 4
+      ! call allocate_work_mpiaccumulate(energs_work)
 
     end subroutine allocate_local_arrays
 
@@ -2076,8 +2065,8 @@ end if
 
       call f_free(locrad)
       call f_free(rhopotold_out)
-      call deallocate_work_mpiaccumulate(energs_work)
-      call deallocate_work_mpiaccumulate(fnrm_work)
+      ! call deallocate_work_mpiaccumulate(energs_work)
+      ! call deallocate_work_mpiaccumulate(fnrm_work)
 
     end subroutine deallocate_local_arrays
 
@@ -2180,21 +2169,26 @@ end if
       if (input%lin%nlevel_accuracy==2) then
           if(lowaccur_converged) then
               !cur_it_highaccuracy=cur_it_highaccuracy+1
-              if (cur_it_highaccuracy==nit_highaccuracy) then
-                  exit_outer_loop=.true.
-              else if (input%lin%alpha_mix_highaccuracy /= 0.0d0) then
+              if (input%lin%alpha_mix_highaccuracy /= 0.0d0) then
                   if (pnrm_out<input%lin%highaccuracy_conv_crit) then
+                     exit_outer_loop=.true.
+                     infocode = 0
+                  else if (cur_it_highaccuracy==nit_highaccuracy) then
                       exit_outer_loop=.true.
                   end if
-              else
-                  ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
-                  if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
-                      exit_outer_loop=.true.
-                  end if
+              ! this is a bit lazy - if it works should use a separate variable, also should really do it for low acc and hybrid case...
+              else if (abs(energyDiff)<input%lin%highaccuracy_conv_crit) then
+                  exit_outer_loop=.true.
+                  infocode = 0
+              else if (cur_it_highaccuracy==nit_highaccuracy) then
+                  exit_outer_loop=.true.
               end if
           end if
       else if (input%lin%nlevel_accuracy==1) then
-          if (itout==nit_lowaccuracy .or. pnrm_out<input%lin%highaccuracy_conv_crit) then
+          if (pnrm_out<input%lin%highaccuracy_conv_crit) then
+             infocode = 0
+             exit_outer_loop=.true.
+          else if (itout==nit_lowaccuracy) then
               exit_outer_loop=.true.
           end if
       end if
@@ -2394,6 +2388,7 @@ end if
                 end if
             end if
         end if
+        !print *,'thereadjust',bigdft_mpi%iproc,energy,energyDiff,tt,nit_scc
         if (nit_energyoscillation>1) then
             nit_scc = nit_scc + 1
             ii = 3*max(input%lin%nitSCCWhenFixed_lowaccuracy,input%lin%nitSCCWhenFixed_highaccuracy)
@@ -2422,7 +2417,7 @@ end if
       use wrapper_linalg
       implicit none
       ! Local variables
-      real(kind=8) :: eh_tmp, exc_tmp, evxc_tmp, eexctX_tmp
+      real(kind=8) :: eh_tmp!, exc_tmp, evxc_tmp, eexctX_tmp
       real(kind=8) :: fnoise, pressure, ehart_fake
       real(kind=8), dimension(6) :: ewaldstr, hstrten, xcstr, strten
       real(kind=8), dimension(:), allocatable :: rhopot_work
@@ -2434,9 +2429,9 @@ end if
       hstrten=1.d100
       xcstr=1.d100
       eh_tmp=energs%eh
-      exc_tmp=energs%exc
-      evxc_tmp=energs%evxc
-      eexctX_tmp=energs%eexctX
+      ! exc_tmp=energs%exc
+      ! evxc_tmp=energs%evxc
+      ! eexctX_tmp=energs%eexctX
 
       ioffset=kswfn%Lzd%Glr%mesh%ndims(1)*kswfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%i3xcsh
 
@@ -2501,9 +2496,9 @@ end if
 
       call vcopy(denspot%dpbox%ndimrhopot,rhopot_work(1),1,denspot%rhov(1),1)
       energs%eh=eh_tmp
-      energs%exc=exc_tmp
-      energs%evxc=evxc_tmp
-      energs%eexctX=eexctX_tmp
+      ! energs%exc=exc_tmp
+      ! energs%evxc=evxc_tmp
+      ! energs%eexctX=eexctX_tmp
 
       call f_free(rhopot_work)
       call f_free_ptr(denspot%rho_work)
@@ -2626,7 +2621,7 @@ subroutine output_fragment_rotations(iproc,nat,rxyz,iformat,filename,input_frag,
               rxyz_ref(:,iat)=rxyz(:,jsfat+iat)
            end do
 
-           call set_rototranslation(frag_trans,ref_frags(jfrag_ref)%astruct_frg%nat,&
+           frag_trans = rototranslation_new(ref_frags(jfrag_ref)%astruct_frg%nat,&
                 src=rxyz_ref,dest=rxyz_new)
 !!$           ! use center of fragment for now, could later change to center of symmetry
 !!$           frag_trans%rot_center=frag_center(ref_frags(jfrag_ref)%astruct_frg%nat,rxyz_ref)

@@ -1,0 +1,12 @@
+; DO NOT EDIT (unless you know what you are doing)
+;
+; This subdirectory is a git "subrepo", and this file is maintained by the
+; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
+;
+[subrepo]
+	remote = chess
+	branch = devel
+	commit = 9686a3d576a546d17fab473e431036f5313cc6b6
+	method = merge
+	cmdver = 0.4.3
+	parent = c60cc3e79d76dfb214384b0dd9118af0084caab3

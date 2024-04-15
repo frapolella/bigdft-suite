@@ -3,7 +3,7 @@
 <?xml-stylesheet type="text/xsl" href="moduleset.xsl"?>
 <!-- vim:set ts=2 expandtab: -->
 <moduleset>
-  <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/"/>
+  <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/refs/tags/"/>
   <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
   <repository type="tarball" name="dnaviewer" href="https://github.com/Edinburgh-Genome-Foundry/DnaFeaturesViewer/archive/refs/tags/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
@@ -82,9 +82,9 @@
   </cmake>
 
   <cmake id="rdkit" use-ninja="no">
-    <branch repo="rdkit" module="Release_2020_03_1.tar.gz" version="2020.03.1"
+    <branch repo="rdkit" module="Release_2022_09_5.tar.gz" version="2022.09.5"
       checkoutdir="rdkit">
-    <patch file="cmake-rdkit-systems-iostream.patch" strip="1" />
+    <!--<patch file="cmake-rdkit-systems-iostream.patch" strip="1" /> -->
     </branch>
     <dependencies>
       <dep package="eigen3"/>

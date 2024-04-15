@@ -1,0 +1,14 @@
+#List the module the this rcfile will build
+modules = ['s-dftd3','pydftd4']
+import os
+#here follow the configuration instructions for the modules built
+#we specify the configurations for the modules to customize the options if needed
+os.environ['I_MPI_FC']='ifort'
+os.environ['FC']='ifort'
+os.environ['CC']='icc'
+os.environ['CXX']='icpx'
+
+module_mesonargs.update({'dftd3': "-Dpython=true -Dpython_version=$PYTHON",
+                         'dftd4': "-Dlapack=mkl-rt -Dpython_version=$PYTHON"})
+
+prefix='/opt/upstream'

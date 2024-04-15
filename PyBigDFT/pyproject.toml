@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "PyBigDFT"
-version = "1.0.4"
+version = "1.0.8"
 authors = [
   { name="William Dawson", email="william.dawson@riken.jp"},
   { name="Damien Caliste", email="Damien.Caliste@cea.fr"},
@@ -33,3 +33,6 @@ viz = ["py3dmol", "matplotlib"]
 
 [tool.hatch.build]
 artifacts = ["*.xyz", "psppar*.yaml", "postprocess.yaml"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["BigDFT"]

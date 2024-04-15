@@ -18,7 +18,7 @@ AC_CONFIG_MACRO_DIR([config/m4])
 
 dnl Init something, don't know exactly what...
 dnl AM_INIT_AUTOMAKE([-Wno-portability, subdir-objects])
-AM_INIT_AUTOMAKE(-Wno-portability)
+AM_INIT_AUTOMAKE([subdir-objects -Wno-portability])
 dnl To keep the object files in the same structure as the source files (pb does not work with libABINIT)
 dnl AM_INIT_AUTOMAKE([--warnings=no-portability, subdir-objects])
 
@@ -134,7 +134,7 @@ dnl Use the dgemmsy
 AX_DGEMMSY()
 
 dnl Agregate all the optional libs.
-LIBS_EXT_DEPS="$LIBCUDA_LIBS $LINALG_LIBS $LIB_YAML_LIBS $MPI_LDFLAGS $MPI_LIBS $GLIB_LIBS $PYTHON_LIBS"
+LIBS_EXT_DEPS="$LIBCUDA_LIBS $LINALG_LIBS $LIB_YAML_LIBS $MPI_LDFLAGS $MPI_LIBS $GLIB_LIBS $PYTHON_LIBS -lstdc++"
 AC_SUBST(LIBS_EXT_DEPS, [$LIBS_EXT_DEPS])
 LIB_FUTILE_LIBS="-lfutile-1"
 if test $ax_build_dynamic != "yes" ; then

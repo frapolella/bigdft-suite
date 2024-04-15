@@ -14,7 +14,7 @@
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
 
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
-  <repository type="tarball" name="local-upstream" href="./"/>
+  <repository type="tarball" name="local-upstream" href="https://gitlab.com/l_sim/bigdft-upstream-tarballs/-/raw/master/"/>
 
   <include href="gnome.modules"/>
   <include href="lowlevel.modules"/>
@@ -70,8 +70,10 @@
     <cmakeargs value="-DPYTHON_BINDINGS=Yes -DRUN_SWIG=ON"/>
     <dependencies>
       <dep package="eigen3"/>
-      <if condition-set="oldmachine">
+      <if condition-unset="no_swig">
         <dep package="swig"/>
+      </if>      
+      <if condition-set="oldmachine">
         <dep package="cmake-latest"/>
       </if>
     </dependencies>
@@ -102,13 +104,19 @@
     </branch>
   </distutils>
 
-  <metamodule id="client-bio-plugins">
+  <metamodule id="client-bio-baseplugins">
     <dependencies>
       <dep package="biopython"/>
+      <dep package="dnaviewer"/>
+    </dependencies>
+  </metamodule>
+
+  <metamodule id="client-bio-plugins">
+    <dependencies>
+      <dep package="client-bio-baseplugins"/>
+      <dep package="openbabel"/>
       <dep package="pdbfixer"/>
       <dep package="rdkit"/>
-      <dep package="dnaviewer"/>
-      <dep package="openbabel"/>
       <dep package="openmmforcefields"/>
     </dependencies>
   </metamodule>
@@ -145,21 +153,8 @@
 
   <metamodule id="core-upstream-suite">
     <dependencies>
-      <if condition-unset="sirius">
-        <dep package="libxc"/>
-      </if>
-      <dep package="GaIn"/>
-      <dep package="ntpoly"/>
-      <dep package="bigdft-plugins"/>
-    </dependencies>
-  </metamodule>
-
-  <metamodule id="bigdft-plugins">
-    <dependencies>
+      <dep package="fortran-upstream"/>
       <dep package="futile-plugins"/>
-      <if condition-set="sirius">
-        <dep package="sirius"/>
-      </if>
     </dependencies>
   </metamodule>
 
@@ -183,5 +178,20 @@
       <dep package="core-upstream-suite"/>
     </dependencies>
   </metamodule>
+
+  <metamodule id="fortran-upstream">
+    <dependencies>
+      <dep package="GaIn"/>
+      <dep package="ntpoly"/>
+      <if condition-set="sirius">
+        <dep package="sirius"/>
+      </if>
+      <if condition-unset="sirius">
+        <dep package="libxc"/>
+      </if>
+    </dependencies>
+  </metamodule>
+
+
 
 </moduleset>

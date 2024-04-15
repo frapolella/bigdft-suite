@@ -1125,6 +1125,8 @@ contains
       real(dp):: qgrid_ff(mqgrid_ff),qgrid_vl(mqgrid_vl), raux(1)
       real(dp):: ffspl(mqgrid_ff,2,1)
       real(dp):: vlspl(mqgrid_vl,2)
+      real(dp):: oner_tmp(1)
+      real(dp), dimension(:), pointer :: yspline, ysplin2
       real(gp), dimension(:), allocatable :: d2
 
       !call pawrad_nullify(pawrad)
@@ -1187,8 +1189,9 @@ contains
          nrm = 0._gp
          do ii = 1, nsteps
             r = ii * eps
+            oner_tmp(1)=r
             call paw_splint(n, pawrad%rad, pawtab%tproj(1, i), d2, &
-                 & 1, [r], raux, ierr)
+                 & 1, oner_tmp, raux, ierr)
             psppar(l, 0) = psppar(l, 0) + r * r * raux(1) * raux(1) * eps
             nrm = nrm + raux(1) * raux(1) * eps
             !write(92 + i, *) r, raux(1)
@@ -1201,9 +1204,12 @@ contains
       eps = 1e-4_gp
       do i = 1, int(8._gp / eps)
          r = real(i, gp) * eps
+         yspline => pawtab%wvl%rholoc%d(:,3)
+         ysplin2 => pawtab%wvl%rholoc%d(:,4)
+         oner_tmp(1)=r
          call paw_splint(pawtab%wvl%rholoc%msz, pawtab%wvl%rholoc%rad, &
-              & pawtab%wvl%rholoc%d(:,3), pawtab%wvl%rholoc%d(:,4), &
-              & 1, [r], raux, ierr)
+              & yspline, ysplin2, & !pawtab%wvl%rholoc%d(:,3), pawtab%wvl%rholoc%d(:,4), &
+              & 1, oner_tmp, raux, ierr)
          if (abs(raux(1) + nelpsp / r) > 1e-7) rloc = r
          !write(92, *) r, raux(1)
       end do

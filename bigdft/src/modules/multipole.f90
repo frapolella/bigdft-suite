@@ -1058,7 +1058,7 @@ module multipole
          !LG: attention to stack overflow here !
          !pot = pot + density
          call daxpy(size(density),1.0_gp,density,1,pot,1)
-        call plot_density(0,1,'full_pot.cube',&
+        call plot_density(0,'full_pot.cube',&
              at,at%astruct%rxyz,denspot%pkernel,1,pot)
 !!$
 !!$         !what if this API for axpy? Maybe complicated to understand
@@ -1132,7 +1132,7 @@ module multipole
          else
             filename = 'mppot.cube'
          end if
-         call plot_density(iproc,nproc,trim(filename),at,rxyz_noshift,denspot%pkernel,nspin=1,rho=density, &
+         call plot_density(iproc,trim(filename),at,rxyz_noshift,denspot%pkernel,nspin=1,rho=density, &
               ixyz0=ixyz0_)
          call f_free(rxyz_noshift)
       end if
@@ -1891,9 +1891,6 @@ module multipole
       sphere=.false.
       if (present(integrate_in_sphere)) sphere=integrate_in_sphere
       ! Conditions for periodicity
-!!$      perx=(geocode /= 'F')
-!!$      pery=(geocode == 'P')
-!!$      perz=(geocode /= 'F')
       peri=domain_periodic_dims(mesh_global%dom)
 
       !first search the maximum sizes of psir array
@@ -1911,6 +1908,7 @@ module multipole
       psi_it=orbital_basis_iterator(psi_ob)
       do while(ket_next_locreg(psi_it))
          call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
+         !minval((psi_it%lr%mesh_coarse%ndims-1)*0.5d0*hgrids)+1.e-3_gp*maxval(hgrids)
          rmax = min((psi_it%lr%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
               (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
               (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
@@ -1924,8 +1922,6 @@ module multipole
          do while(ket_next(psi_it,ilr=psi_it%ilr))
             if (sphere) call f_zero(sphi2r)
             call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,phi2r)
-
-!--- Start new loop -------------------------------------------------------------------------------------
             oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0)
             bit=box_iter(psi_it%lr%mesh,origin=oxyz_box)
             !$omp parallel default(none) &
@@ -1948,43 +1944,6 @@ module multipole
             !$ call box_iter_merge(bit)
             !$omp end parallel
 
-!--- End new loop ---------------------------------------------------------------------------------------
-
-!!$!--- Start old loop -------------------------------------------------------------------------------------
-!!$
-!!$            !$omp parallel default(none) &
-!!$            !$omp shared(psi_it, hgrids, lrcntr, acell, nl3, nl2, nl1) &
-!!$            !$omp shared(peri, ioffset_isf, sphere, rmax, sphi2r, phi2r, l, m) &
-!!$            !$omp private(i3, ii3, z, i2, ii2, y, i1, ii1, x, ind, tt)
-!!$            !$omp do
-!!$            do i3=1,psi_it%lr%d%n3i
-!!$!!$               ii3 = psi_it%lr%nsi3 + i3 - nl3 - 1
-!!$               ii3 = ioffset_isf(3) + i3
-!!$               z=ii3*0.5d0*hgrids(3)-lrcntr(3)
-!!$               z=closest_image(z,acell(3),peri(3))
-!!$               do i2=1,psi_it%lr%d%n2i
-!!$!!$                  ii2 = psi_it%lr%nsi2 + i2 - nl2 - 1
-!!$                  ii2 = ioffset_isf(2) + i2
-!!$                  y=ii2*0.5d0*hgrids(2)-lrcntr(2)
-!!$                  y=closest_image(y,acell(2),peri(2))
-!!$                  do i1=1,psi_it%lr%d%n1i
-!!$!!$                     ii1 = psi_it%lr%nsi1 + i1 - nl1 - 1
-!!$                     ii1 = ioffset_isf(1) + i1
-!!$                     x=ii1*0.5d0*hgrids(1)-lrcntr(1)
-!!$                     x=closest_image(x,acell(1),peri(1))
-!!$                     ind = (i3-1)*psi_it%lr%d%n2i*psi_it%lr%d%n1i + (i2-1)*psi_it%lr%d%n1i + i1
-!!$                     if (sphere) then
-!!$                        if (x**2+y**2+z**2>rmax**2) cycle
-!!$                     end if
-!!$                     tt = solid_harmonic(0, l, m, x, y, z)
-!!$                     tt = tt*sqrt(4.d0*pi/real(2*l+1,gp))
-!!$                     sphi2r(ind) = tt*phi2r(ind)
-!!$                  end do
-!!$               end do
-!!$            end do
-!!$            !$omp end do
-!!$            !$omp end parallel
-!!$!--- End old loop ---------------------------------------------------------------------------------------
             sphi_ptr => ob_ket_map(Slmphi,psi_it)
             call isf_to_daub(psi_it%lr, w, sphi2r, sphi_ptr)
          end do
@@ -2208,11 +2167,9 @@ module multipole
                err_name='BIGDFT_RUNTIME_ERROR')
       end if
 
-      acell(1)=0.5_gp*hgrids(1)*Lzd%glr%mesh%ndims(1)
-      acell(2)=0.5_gp*hgrids(2)*Lzd%glr%mesh%ndims(2)
-      acell(3)=0.5_gp*hgrids(3)*Lzd%glr%mesh%ndims(3)
+      acell=0.5_gp*hgrids*Lzd%glr%mesh%ndims
 
-      ! Transform back to wavelets
+      ! Transform back to wavelets (malloc0 not necessary)
       sphi2 = f_malloc0(nphi,id='sphi2')
 
       call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=phi2,Lzd=Lzd,id='calculate_multipole_matrix')
@@ -6307,8 +6264,8 @@ END SUBROUTINE calculate_dipole_moment
        call fmpi_allreduce(external_volume, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
        call fmpi_allreduce(potential_error, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
        call fmpi_allreduce(potential_total, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-       call fmpi_allreduce(icnt,1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-       call fmpi_allreduce(igood,1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+       call fmpi_allreduce(icnt,count=1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+       call fmpi_allreduce(igood,count=1,op=FMPI_SUM, comm=bigdft_mpi%mpi_comm)
     end if
 
     call f_release_routine()

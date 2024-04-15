@@ -12,7 +12,7 @@
 !! needed to pass to the C routines the correct address
 !! in order to take the address of the metadata
 module metadata_interfaces
-  !use module_razero
+  use f_zero_module
   use f_precisions
   use module_f_malloc, only: f_kind
   implicit none
@@ -707,7 +707,7 @@ contains
     integer(f_kind) :: i
 
     !if (init .and. ndim_tot>0) call razero(ndim_tot,array(lbound(array,1)))
-    if (init .and. ndim_tot>0) call setzero(int(ndim_tot,f_long)*kind(array),array)
+    if (init .and. ndim_tot>0) call setzero_d1(array(1),int(ndim_tot,f_long)) !setzero(int(ndim_tot,f_long)*kind(array),array)
     do i=ndim_tot+1,ndim_extra
        array(i)=d_nan()
     end do
@@ -722,7 +722,7 @@ contains
     integer(f_kind) :: i
 
     !if (init .and. ndim_tot>0) call razero_complex(ndim_tot,array(lbound(array,1)))
-    if (init .and. ndim_tot>0) call setzero(int(ndim_tot,f_long)*kind(array)*2,array)
+    if (init .and. ndim_tot>0) call setzero_z1(array(1),int(ndim_tot,f_long)) !call setzero(int(ndim_tot,f_long)*kind(array)*2,array)
     do i=ndim_tot+1,ndim_extra
        array(i)=(1.d0,1.d0)*d_nan()
     end do
@@ -740,7 +740,7 @@ contains
     !equivalence (r_nan1,i_nan)
 
     !if (init .and. ndim_tot>0) call razero_simple(ndim_tot,array(lbound(array,1)))
-    if (init .and. ndim_tot>0) call setzero(int(ndim_tot,f_long)*kind(array),array)
+    if (init .and. ndim_tot>0) call setzero_r1(array(1),int(ndim_tot,f_long)) !setzero(int(ndim_tot,f_long)*kind(array),array)
     do i=ndim_tot+1,ndim_extra
        array(i)=r_nan()
     end do
@@ -792,7 +792,7 @@ contains
     integer(f_kind) :: i
 
     !if (init .and. ndim_tot>0) call razero_integer(ndim_tot,array(lbound(array,1)))
-    if (init .and. ndim_tot>0) call setzero(int(ndim_tot,f_long)*kind(array),array)
+    if (init .and. ndim_tot>0) call setzero_i1(array(1),int(ndim_tot,f_long)) !setzero(int(ndim_tot,f_long)*kind(array),array)
     do i=ndim_tot+1,ndim_extra
        array(i)= 2147483647 !i_nan
     end do
@@ -807,7 +807,7 @@ contains
     integer(f_kind) :: i
 
     !if (init .and. ndim_tot>0) call razero_integerlong(ndim_tot,array(lbound(array,1)))
-    if (init .and. ndim_tot>0) call setzero(int(ndim_tot,f_long)*kind(array),array)
+    if (init .and. ndim_tot>0) call setzero_li1(array(1),int(ndim_tot,f_long)) !setzero(int(ndim_tot,f_long)*kind(array),array)
     do i=ndim_tot+1,ndim_extra
        array(i)=li_nan()
     end do

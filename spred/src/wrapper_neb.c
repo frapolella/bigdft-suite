@@ -16,6 +16,21 @@ G_DEFINE_TYPE(BigDFT_Image, bigdft_image, G_TYPE_OBJECT)
 
 static void bigdft_image_dispose(GObject *image);
 static void bigdft_image_finalize(GObject *image);
+void FC_FUNC_(image_calculate, IMAGE_CALCULATE)(BigDFT_Image * data, int* iteration, int* id);
+void FC_FUNC_(image_free, IMAGE_FREE)(f90_run_image_pointer  * data, f90_run_objects_pointer * run, f90_state_properties_pointer  *outs);
+void FC_FUNC_(neb_new, NEB_NEW)(f90_NEB_data_pointer *neb);
+void FC_FUNC_(neb_free, NEB_FREE)(f90_NEB_data_pointer *neb);
+void FC_FUNC_(image_get_attributes, IMAGE_GET_ATTRIBUTES)(GObject *data, double *error, double *F, int* id);
+void FC_FUNC_(image_update_pos, IMAGE_UPDATE_POS)(GObject *data, int *iteration,
+                                               double *rxyz, double *rxyz2,
+                                               double *etot, double *etot2,
+                                               double *k_before, double *k_after,
+                                               gboolean *optimization, gboolean *climbing, f90_NEB_data_pointer *neb);
+void FC_FUNC_(image_update_pos_from_file, IMAGE_UPDATE_POS_FROM_FILE)
+    (GObject *data, int* iteration, gchar *filem1_, gchar *filep1_, double *k_before, double *k_after, gboolean *climbing, f90_NEB_data_pointer *neb,
+     size_t lm1, size_t lp1);
+void FC_FUNC_(images_distribute_tasks, IMAGES_DISTRIBUTE_TASKS)(int* data, int *update,
+                                                              int* nimages, int *ngroup);
 
 static void bigdft_image_class_init(BigDFT_ImageClass *klass)
 {
@@ -49,6 +64,7 @@ static void bigdft_image_dispose(GObject *obj)
   G_OBJECT_CLASS(bigdft_image_parent_class)->dispose(obj);
 }
 #endif
+
 static void bigdft_image_finalize(GObject *obj)
 {
   BigDFT_Image *image = BIGDFT_IMAGE(obj);
@@ -138,6 +154,7 @@ void bigdft_image_unref(BigDFT_Image *image)
     }
 #endif
 }
+
 /**
  * bigdft_image_update_pos:
  * @image: 
@@ -210,7 +227,6 @@ void bigdft_image_calculate(BigDFT_Image *image, guint iteration, guint id)
   FC_FUNC_(image_get_attributes, IMAGE_GET_ATTRIBUTES)(F_TYPE(image->data), &image->error, &image->F,
                                                        (int*)&image->id);
 }
-
 /**
  * bigdft_image_set_distribute:
  * @update: (array length=nimages):

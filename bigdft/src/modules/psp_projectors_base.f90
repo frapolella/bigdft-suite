@@ -758,17 +758,19 @@ contains
 
     real(gp) :: eps, r
     integer :: i, iproj, ierr, n
-    real(dp), dimension(1) :: raux
+    integer, dimension(1) :: one_arr
+    real(dp), dimension(1) :: raux,oner_tmp
     real(gp), dimension(:), allocatable :: d2
     integer, parameter :: nsteps = 100
 
     aproj%pawrad => pawrad
     aproj%pawtab => pawtab
+    one_arr=1
     if (pawtab%has_wvl == 0) then
        aproj%kind = PROJ_DESCRIPTION_PAW
     else
        aproj%kind = PROJ_DESCRIPTION_GAUSSIAN
-       call gaussian_basis_from_paw(1, [1], aproj%rxyz, [pawtab], 1, aproj%gbasis)
+       call gaussian_basis_from_paw(1, one_arr, aproj%rxyz, [pawtab], 1, aproj%gbasis)
     end if
     aproj%normalized = f_malloc_ptr(size(pawtab%tproj, 2), id = "normalized")
     d2 = f_malloc(pawrad%mesh_size, id = "d2")
@@ -780,8 +782,9 @@ contains
        aproj%normalized(iproj) = 0._gp
        do i = 1, nsteps
           r = (i - 1) * eps
+          oner_tmp(1) = r
           call paw_splint(n, pawrad%rad, pawtab%tproj(1, iproj), d2, &
-               & 1, [r], raux, ierr)
+               & 1, oner_tmp, raux, ierr)
           aproj%normalized(iproj) = aproj%normalized(iproj) + raux(1) * raux(1) * eps
        end do
     end do
@@ -814,7 +817,7 @@ contains
     type(box_iterator) :: boxit
     integer :: ithread, nthread, ierr
     type(ylm_coefficients) :: ylm
-    real(dp), dimension(1) :: raux
+    real(dp), dimension(1) :: raux,oner_tmp
     real(gp), dimension(:), allocatable :: d2
     integer, dimension(2,3) :: nbox
     double precision, parameter :: eps_mach=1.d-12
@@ -843,7 +846,7 @@ contains
        ithread=0
        nthread=1
        !$omp parallel default(shared)&
-       !$omp private(ithread, r, raux, ierr, factor) &
+       !$omp private(ithread, r, raux, ierr, factor,oner_tmp) &
        !$omp firstprivate(boxit)
        !$ ithread=omp_get_thread_num()
        !$ nthread=omp_get_num_threads()
@@ -851,8 +854,9 @@ contains
        do while(box_next_point(boxit))
           factor = ylm_coefficients_at(ylm, boxit, centre, r)
           r = max(r, 1e-8_gp)
+          oner_tmp(1) = r
           call paw_splint(pawrad%mesh_size, pawrad%rad, tproj, d2, &
-               & 1, [r], raux, ierr)
+               & 1, oner_tmp, raux, ierr)
           projector_real(boxit%ind) = factor * raux(1) * v / r
        end do
        call box_iter_merge(boxit)
