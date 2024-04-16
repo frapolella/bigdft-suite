@@ -623,8 +623,9 @@ class Graph():
 
 def FragmentTuple(chain, residue, id):
     from collections import namedtuple
-    cls = namedtuple('FragmentTuple','chain residue id')
+    cls = namedtuple('FragmentTuple', 'chain residue id')
     return cls(chain=chain, residue=residue, id=int(id))
+
 
 def construct_frag_tuple(frag):
     """
@@ -2462,8 +2463,8 @@ class BioSystem(System):
         from collections import defaultdict
         dist = defaultdict(list)
         data = field_vals
-        if field_vals is None: 
-            data = self.fragment_values(criteria) 
+        if field_vals is None:
+            data = self.fragment_values(criteria)
         for frag, d in zip(self.fragment_names, data):
             fragtuple = construct_frag_tuple(frag)
             dist[fragtuple.residue].append(d)
