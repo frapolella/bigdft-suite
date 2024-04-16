@@ -55,7 +55,7 @@ class MatrixMetadata:
 
     def get_frag_indices(self, system):
         """
-        Retrive the indices of the matrix associated with each fragment
+        Retrieve the indices of the matrix associated with each fragment
         of a system.
 
         Args:
@@ -74,6 +74,22 @@ class MatrixMetadata:
                 frag_indices[fragid] += self.atoms[at]["indices"]
 
         return frag_indices
+
+    def get_at_indices(self, id_at):
+        """
+        Retrieve the indices of the matrix associated with given atoms
+
+        Args:
+            id_at (list): atoms indices
+
+        Return:
+            (dict): a mapping from atom indices to matrix indices
+        """
+        at_indices = {}
+        for id_i in id_at:
+            at_indices[id_i] = self.atoms[id_i].get('indices')
+
+        return at_indices
 
 
 def _get_csc(filename):

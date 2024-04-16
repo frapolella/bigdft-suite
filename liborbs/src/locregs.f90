@@ -3591,7 +3591,7 @@ contains
 
       integer :: iunit
       type(domain) :: dom
-      real(gp), dimension(3) :: hgrids
+      real(gp), dimension(3) :: hgrids, hgridsh
       integer, dimension(3) :: ndims, ns, ndimsf, nsf
       integer, dimension(2,3) :: nbox, nboxf
 
@@ -3617,7 +3617,8 @@ contains
             call domain_set_from_dict(dict, dom)
          end if
          dom%acell = hgrids * ndims
-         call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nboxf, .false., global_dom = gdom)
+         hgridsh = 0.5_gp * hgrids
+         call init_lr(lr, dom, hgridsh, nbox, nboxf, .false., global_dom = gdom)
          if (KEY_RADIUS .in. dict) lr%locrad = dict // KEY_RADIUS
          if (KEY_CENTER .in. dict) lr%locregCenter = dict // KEY_CENTER
 

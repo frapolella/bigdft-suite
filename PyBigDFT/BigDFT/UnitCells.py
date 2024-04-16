@@ -230,6 +230,40 @@ class UnitCell:
 
         return plist
 
+    def tiling_vectors(self, n):
+        """
+        Given a cell, computed the displacement vectors associated to its 
+        repetition n times in the periodic directions (from -n to n)
+
+        Args:
+            n (int or array): number of repetition
+
+        Returns
+            (list): the displacement vectors
+            (list): the periodic cell indices
+        """
+        from numpy import meshgrid, where, array, isinf, nan_to_num
+
+        if isinstance(n, int) or isinstance(n, float):
+            n = [int(n) for i in range(3)]
+        n = array(n)
+        cell = self.cell
+        id_inf, _ = where(isinf(cell))
+        n[id_inf] = 0
+
+        x, y, z = [range(-i, i+1) for i in n]
+        X, Y, Z = meshgrid(x, y, z)
+        X, Y, Z = X.flatten(), Y.flatten(), Z.flatten()  # lattice coefficients
+
+        a1, a2, a3 = nan_to_num(cell, posinf=0)
+        A1 = ((X*a1.reshape(-1, 1)).T).reshape(X.size, 3)
+        A2 = ((Y*a2.reshape(-1, 1)).T).reshape(Y.size, 3)
+        A3 = ((Z*a3.reshape(-1, 1)).T).reshape(Z.size, 3)
+        R_ij = A1+A2+A3  # periodic images 
+        idx = [(i, j, k) for i, j, k in zip(X, Y, Z)]
+
+        return [list(i) for i in R_ij], idx
+
 
 def _example():
     # Create a basic unit cell

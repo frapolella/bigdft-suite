@@ -128,7 +128,7 @@ module coeffs
 
     subroutine calculate_kernel_and_energy(iproc,nproc,comm,denskern,ham,denskern_mat,ham_mat, &
                energy,coeff,norbp,isorb,norbu,norb,occup,calculate_kernel,keep_uncompressed,print_energy)
-      use sparsematrix_highlevel, only: trace_AB
+      use sparsematrix, only: trace_AB
       implicit none
       integer, intent(in) :: iproc, nproc, comm, norbp, isorb, norbu, norb
       real(kind=8),dimension(norb),intent(in) :: occup

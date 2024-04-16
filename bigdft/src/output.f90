@@ -926,14 +926,16 @@ subroutine print_atoms_and_grid(Glr, atoms, rxyz, hx, hy, hz)
   real(gp), intent(in) :: hx, hy, hz
   !Local variables
   integer :: iunit !, iat
+  real(gp), dimension(3) :: hgrids
 
   if (atoms%astruct%ntypes > 0) then
      call yaml_comment('Atom Positions (specified and grid units)',hfill='-')
      ! New version
      call yaml_mapping_open('Atomic structure')
      call yaml_get_default_stream(unit = iunit)
+     hgrids = [hx,hy,hz]
      call wtyaml(iunit, UNINITIALIZED(1.d0), rxyz, atoms%astruct, .false., rxyz, &
-          .true., atoms%astruct%shift, (/ hx, hy, hz /))
+          .true., atoms%astruct%shift, hgrids)
      call yaml_mapping_close()
   end if
   call yaml_comment('Grid properties',hfill='-')

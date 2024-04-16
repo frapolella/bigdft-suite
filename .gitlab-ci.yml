@@ -92,7 +92,7 @@ Basic:
     - '[[ -f /.dockerenv ]] && echo -e "Host *\n\tStrictHostKeyChecking no\n\n" >> ~/.ssh/config'
     - chmod 644 ~/.ssh/config
     - echo $CI_RUNNER_ID
-    - case $CI_RUNNER_ID in 18341170 | 18340166 | 24184344 | 18342447) echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config;; *) echo "Normal Runner";; esac    
+    - case $CI_RUNNER_ID in 18341170 | 18340166 | 24184344 | 18342447) echo -e "$EXTRA_SSH_CONFIG_CLAB1" >> ~/.ssh/config;; *) echo "Normal Runner";; esac
     - git config --global user.email "bigdft.project@gmail.com"
     - git config --global user.name "BigDFT Gitlab Runner"
     - git clone https://github.com/ingydotnet/git-subrepo git-subrepo-repo
@@ -268,7 +268,8 @@ pybigdft-examples:
     - source tmp/install/bin/bigdftvars.sh
     - export BIGDFT_MPIRUN="mpirun -np 3"
   script:
-    - wget -qO- http://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
+    - curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
+    # - wget -qO- http://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
     - eval "$(./bin/micromamba shell hook -s posix)"
     - micromamba create --name bigdft_client
     - micromamba activate bigdft_client

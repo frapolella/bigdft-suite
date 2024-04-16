@@ -236,15 +236,16 @@ git_push_localhost="""
    remote_sourcedir: REMOTE_SOURCEDIR=
  optional_resources:
    git: GIT=
+   git_ssh: GIT_SSH_COMMAND=
  optional_defaults:
    git: git   
    export:
       - REMOTE_URL=git+ssh://${REMOTE}/${REMOTE_SOURCEDIR}
    post_export:
       - echo "Including $REMOTE_URL as $REMOTE" 1>compile_stdout 2>compile_stderr
-      - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi 1>>compile_stdout 2>>compile_stout
+      - if git remote -v | grep -Fq "${REMOTE}"; then git remote set-url ${REMOTE} ${REMOTE_URL}; else git remote add ${REMOTE} ${REMOTE_URL}; fi 1>>compile_stdout 2>>compile_stderr
       - echo "Delete remote target if non empty" 1>>compile_stdout 2>>compile_stderr
-      - ${GIT} push ${REMOTE} --delete ${REMOTE_BRANCH} || true 1>>compile_stdout 2>>compile_stdout
+      - ${GIT} push ${REMOTE} --delete ${REMOTE_BRANCH} || true 1>>compile_stdout 2>>compile_stderr
       - echo "Pushing external repo" 1>>compile_stdout 2>>compile_stderr
       - ${GIT} push ${REMOTE} ${BRANCH}:${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stdout
 """
@@ -255,10 +256,10 @@ git_update="""
  optional_defaults:
    post_export:
       - echo "Pulling external repo into build" 1>compile_stdout 2>compile_stderr
-      - git checkout ${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stdout
-      - git checkout -f 1>>compile_stdout 2>>compile_stdout
-      - git checkout ${BRANCH} 1>>compile_stdout 2>>compile_stdout
-      - git merge ${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stdout
+      - git checkout ${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stderr
+      - git checkout -f 1>>compile_stdout 2>>compile_stderr
+      - git checkout ${BRANCH} 1>>compile_stdout 2>>compile_stderr
+      - git merge ${REMOTE_BRANCH} 1>>compile_stdout 2>>compile_stderr
 """
 
 
@@ -283,7 +284,7 @@ def file_tail(filename):
 
 
 def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
-                 intermediate_branch='tmp_update', git='git', url=None,
+                 intermediate_branch='tmp_update', git_ssh='ssh', url=None,
                  host=None, computer_spec={}, **kwargs):
     """A Dataset to update the code remotely.
 
@@ -299,7 +300,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
         branch (str): the local branch to be remotely pushed
         remote_branch (str): the remote branch in which the source tree will end
         intermediate_branch (str): the intermediate branchi which will be used for the update
-        git (std): the git command which will be used for the transfer, useful for the sshpass case.
+        git_ssh (std): the ssh command which will be used for the transfer, useful for the sshpass case.
         url(~py:remotemanager:URL): a url class used to the Dataset creation.
            Such class should be created with the `get_computer` function,
            or a minima from the `computer_from_specs` inner function,
@@ -331,7 +332,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
 
     ds_push.append_run(sourcedir=sourcedir, remote_sourcedir=remote_sourcedir,
                        branch=branch, remote_branch=intermediate_branch,
-                       remote=url.host, git=git, args={'filename': 'compile_stdout'})
+                       remote=url.host, git_ssh=git_ssh, args={'filename': 'compile_stdout'})
 
     ds_push.run(asynchronous=False)
 
@@ -442,7 +443,7 @@ localhost:
       optional_resources:
         mpirun: MPIRUN=
       optional_defaults:
-        mpirun: "mpirun -np"
+        mpirun: '"mpirun -np"'
         pragma: export  
   environments:
     container_oneapi:
@@ -556,6 +557,12 @@ irene:
           - python3
           - cmake
           - mkl/23.1.0
+    frontend:
+      pre_load:
+          - module purge
+      load:
+          - python3
+
   environments:
     1.9.4-gnu:
       queue: rome
@@ -589,6 +596,17 @@ irene:
           - BIGDFT_MPIRUN=ccc_mprun
           - FUTILE_PROFILING_DEPTH=0
           - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+    1.9.5-intel-tcdft:
+      queue: rome
+      post_export:
+          - "source $PREFIX/bin/bigdftvars.sh"
+      export:
+          - PREFIX=/ccc/work/cont003/drf/genovesl/binaries/1.9.4-oneapi4/install
+          - MKL_DEBUG_CPU_TYPE=5
+          - BIGDFT_MPIRUN=ccc_mprun
+          - FUTILE_PROFILING_DEPTH=0
+          - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+
 
 
 leonardo:

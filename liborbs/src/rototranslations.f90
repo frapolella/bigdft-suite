@@ -85,12 +85,15 @@ contains
     implicit none
     real(gp), dimension(3,3), intent(in) :: R
     type(rototranslation), intent(inout) :: ft
+    !local variables
+    real(gp), dimension(3,3) :: Rt
 
     ft%Rmat=R
+    Rt=transpose(R)
     !find the angle from R matrix
-    ft%theta=theta_from_r(transpose(R))
+    ft%theta=theta_from_r(Rt)
     !find rot_axis
-    ft%rot_axis=axis_from_r(transpose(R))
+    ft%rot_axis=axis_from_r(Rt)
   end subroutine set_rotation
 
   pure subroutine set_no_rotation(ft)

@@ -63,7 +63,6 @@ module transposed_operations
       call timing(iproc,'ovrlptransComp','ON')
     
       call f_routine(id='calculate_overlap_transposed')
-
     
       call f_zero(ovrlp%matrix_compr(1),smat%nvctrp_tg*smat%nspin)
     

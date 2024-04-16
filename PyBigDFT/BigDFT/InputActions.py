@@ -828,29 +828,47 @@ def set_psp_file(inp, filename=None, element=None):
         __set__(inp, 'psppar.' + element, ''.join(psp_per_line))
 
 
-def set_psp_directory(inp, directory='.'):
+def set_psp_directory(inp, directory='.', elements=None):
     """
     Employs all the "psppar.*" files of the given directory as pseudopotentials
 
     Args:
        directory (str): path of the psppar directory
+       elements (list, dict): Atomic Species to be included (all if None).
+          If it is a list, only the elements which are listed will be included.
+          If it is a dictionary, the key expresses the element and the value 
+          its tag.
     """
     from futile.Utils import file_list
     for psp in file_list(directory, prefix='psppar',
                          include_directory_path=True):
-        set_psp_file(inp, filename=psp)
+        if elements is None:
+            set_psp_file(inp, filename=psp)
+        else:
+            islist = isinstance(elements, list)
+            for element in elements:
+                if psp.endswith(element):
+                    newel = element if islist else elements[element]
+                    set_psp_file(inp, filename=psp, element=newel)
 
 
-def set_psp_nlcc(inp):
+def set_psp_nlcc(inp, elements=None):
     """
     Employed the built in Non Linear Core Correction (NLCC) pseudopotentials.
+
+    Args:
+       elements (list, dict): Atomic Species to be included (all if None).
+          If it is a list, only the elements which are listed will be included.
+          If it is a dictionary, the key expresses the element and the value 
+          its tag.
+
     """
     from os.path import join, abspath, dirname
     path = abspath(join(dirname(__file__), "Database", "psppar", "SS"))
-    set_psp_directory(inp, path)
+    set_psp_directory(inp, path, elements=elements)
 
 
-def set_psp_krack(inp, functional="PBE"):
+def set_psp_krack(inp, functional="PBE", elements=None):
     """
     Employed the built in Krack pseudopotentials.
 
@@ -861,11 +879,15 @@ def set_psp_krack(inp, functional="PBE"):
 
     Args:
         functional (str): Either "PBE" or "LDA".
+        elements (list, dict): Atomic Species to be included (all if None).
+            If it is a list, only the elements which are listed are included.
+            If it is a dictionary, the key expresses the element and the value 
+            its tag.        
     """
     from os.path import join, abspath, dirname
     path = abspath(join(dirname(__file__), "Database", "psppar", "Krack",
                    functional.upper()))
-    set_psp_directory(inp, path)
+    set_psp_directory(inp, path, elements=elements)
 
 
 def load(inp, profile='', profiles=[]):

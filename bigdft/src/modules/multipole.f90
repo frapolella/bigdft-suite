@@ -2169,7 +2169,7 @@ module multipole
 
       acell=0.5_gp*hgrids*Lzd%glr%mesh%ndims
 
-      ! Transform back to wavelets
+      ! Transform back to wavelets (malloc0 not necessary)
       sphi2 = f_malloc0(nphi,id='sphi2')
 
       call orbital_basis_associate(psi_ob,orbs=orbs,phis_wvl=phi2,Lzd=Lzd,id='calculate_multipole_matrix')
