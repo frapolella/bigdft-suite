@@ -23,7 +23,8 @@
 module bigpoly_solvers
   use futile
   use datatypesmodule, only : ntreal
-  use densitymatrixsolversmodule, only : trs4, trs2, densedensity
+  use densitymatrixsolversmodule, only : trs4, trs2
+  use fermioperatormodule, only : wom_c, computedensefoe
   use inversesolversmodule, only : invert
   use permutationmodule, only : permutation_t, constructrandompermutation, &
      destructpermutation
@@ -153,6 +154,9 @@ module bigpoly_solvers
       type(permutation_t) :: perm
       real(f_double) :: threshold, convergence
       integer :: diag_type
+      real(kind=mp), parameter :: k_b = 3.166811429d-6
+      real(kind=mp) :: inv_temp
+      integer :: ierr
 
       call f_routine(id='ntpoly_solve')
 
@@ -189,8 +193,11 @@ module bigpoly_solvers
       threshold = bigpoly_options//'threshold_density'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_density'
+      inv_temp = bigpoly_options//'temperature'
+      inv_temp = 1 / (k_b * inv_temp)
       param%converge_diff = real(convergence, ntreal)
       param%BalancePermutation = perm
+      param%step_thresh = bigpoly_options//'step_size'
 
       ! Actual purification
       call f_timing(TCAT_NTPOLY_PURIFY, 'ON')
@@ -203,14 +210,19 @@ module bigpoly_solvers
          call trs2(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
                    energy_value_out = ebs, &
                    solver_parameters_in = param)
+      else if (diag_type .EQ. 3) then
+         call wom_c(nt_hmat, nt_isq, nt_dmat, 0.5_ntreal*nel, &
+                    real(inv_temp, ntreal), &
+                    energy_value_out = ebs, &
+                    solver_parameters_in = param)
       else
-         call densedensity(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
-                           energy_value_out = ebs, &
-                           solver_parameters_in = param)
+         call computedensefoe(nt_hmat, nt_isq, 0.5_ntreal*nel, nt_dmat, &
+                              real(inv_temp, ntreal), energy_value_out = ebs, &
+                              solver_parameters_in = param)
       end if
       call f_timing(TCAT_NTPOLY_PURIFY, 'OFF')
       call scalematrix(nt_dmat, 2.0_ntreal)
-      ebs = ebs * 2
+      ebs = 2 * ebs
 
       ! Conversion of output matrix
       call ntpoly_to_chess(iproc, nproc, comm, nt_dmat, dmat, dval, 1)

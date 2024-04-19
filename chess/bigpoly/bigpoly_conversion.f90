@@ -137,7 +137,7 @@ subroutine ntpoly_to_chess(iproc, nproc, comm, ntpolymat, chess_mat, &
   call gathermatrixtoprocess(filtered, ntlocal)
 
   ! Copy the values.
-  shift = (ispin - 1) * chess_mat%nvctr 
+  shift = (ispin - 1) * chess_mat%nvctr + 1
   nnz = size(ntlocal%values)
   chess_val%matrix_compr(shift:shift + nnz) = ntlocal%values(:)
 

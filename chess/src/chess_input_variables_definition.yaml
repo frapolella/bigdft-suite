@@ -154,11 +154,20 @@
      COMMENT: threshold for convergence of ntpoly overlap inverse calculation.
      RANGE: [0., 1.]
      default: 1.e-10
+   temperature:
+     COMMENT: temperature in Kelvin for smearing.
+     RANGE: [1e-10, 1000000]
+     default: 300
+   step_size:
+     COMMENT: step size for differential equation solvers (WOM)
+     RANGE: [1e-6, 1]
+     default: 1e-2
    solver:
      COMMENT: the density matrix solver to use.
      default: 1
      EXCLUSIVE:
        1: fourth order trace resetting
        2: second order trace resetting
-       3: dense diagonalization
+       3: wave operator minimization
+       0: dense diagonalization
 
