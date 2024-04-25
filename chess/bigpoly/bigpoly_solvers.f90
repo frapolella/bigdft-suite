@@ -287,14 +287,18 @@ module bigpoly_solvers
 
       ! Parameters for solving.
       call constructsolverparameters(param)
+      diag_type = bigpoly_options//'solver'
       threshold = bigpoly_options//'threshold_density'
       param%threshold = real(threshold, ntreal)
       convergence = bigpoly_options//'convergence_density'
-      inv_temp = bigpoly_options//'temperature'
-      inv_temp = 1 / (k_b * inv_temp)
+      if (diag_type == 0 .or. diag_type == 3) then
+         inv_temp = bigpoly_options//'temperature'
+         inv_temp = 1 / (k_b * inv_temp)
+      end if
       param%converge_diff = real(convergence, ntreal)
-      param%step_thresh = bigpoly_options//'step_size'
-      diag_type = bigpoly_options//'solver'
+      if (diag_type == 3) then
+         param%step_thresh = bigpoly_options//'step_size'
+      end if
 
       ! Load balancing
       call constructrandompermutation(perm, nt_hmat%logical_matrix_dimension)

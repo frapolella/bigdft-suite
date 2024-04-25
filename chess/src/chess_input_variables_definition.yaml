@@ -158,10 +158,19 @@
      COMMENT: temperature in Kelvin for smearing.
      RANGE: [1e-10, 1000000]
      default: 300
+     CONDITION:
+       MASTER_KEY: solver
+       WHEN:
+       - 0
+       - 3
    step_size:
      COMMENT: step size for differential equation solvers (WOM)
      RANGE: [1e-6, 1]
      default: 1e-2
+     CONDITION:
+       MASTER_KEY: solver
+       WHEN:
+       - 3
    solver:
      COMMENT: the density matrix solver to use.
      default: 1
