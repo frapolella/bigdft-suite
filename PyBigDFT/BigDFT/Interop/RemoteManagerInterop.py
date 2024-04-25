@@ -103,7 +103,7 @@ def computerparser(resources):
 
     def special(name):
         return ['pre_'+name, name, 'post_'+name]
-    
+
     def items(spec, key):
         if key in spec:
             its=spec[key]
@@ -112,8 +112,8 @@ def computerparser(resources):
             else:
                 return []
         else:
-            return []      
-    
+            return []
+
     def actions(name, base, spec):
         pre, body, post = [items(spec, k)
                            for k in special(name)]
@@ -121,18 +121,18 @@ def computerparser(resources):
         mods += [base+' '+mod for mod in body]
         mods += [action for action in post]
         return mods
-            
+
     def modules(**kwargs):
         return actions('load', 'module load', kwargs)
 
     def epilogue(setenv='export', **kwargs):
         return actions('export', setenv, kwargs)
-    
+
     # Remove the non-prologue informaton from the resources
     body = {k: resources.pop(k)
             for k in special('load') + special('export')
             if k in resources}
-    
+
     return prologue(**resources) + modules(**body) + epilogue(**body)
 
 
@@ -143,7 +143,7 @@ def computer_spec_update(computer_spec, dt):
         elif isinstance(v,list):
             computer_spec.setdefault(k,[]).extend(v)
         else:
-            computer_spec[k] = v    
+            computer_spec[k] = v
 
 
 def computer_spec_load(computer_spec,spc):
@@ -163,10 +163,10 @@ def computer_from_specs(specs, **kwargs):
     method.
 
 
-    Args: 
-        spec (list): list of yaml compliant strings defining 
+    Args:
+        spec (list): list of yaml compliant strings defining
             the computer according to the computerparser approach
-        **kwargs: any other arguments which can be employed to 
+        **kwargs: any other arguments which can be employed to
             update the spec dictionary. Overrides specs data.
 
     Returns:
@@ -238,7 +238,7 @@ git_push_localhost="""
    git: GIT=
    git_ssh: GIT_SSH_COMMAND=
  optional_defaults:
-   git: git   
+   git: git
    export:
       - REMOTE_URL=git+ssh://${REMOTE}/${REMOTE_SOURCEDIR}
    post_export:
@@ -296,7 +296,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
     Args:
 
         sourcedir (str): path of the local sourcedir
-        remote_sourcedir (str): the remote directory        
+        remote_sourcedir (str): the remote directory
         branch (str): the local branch to be remotely pushed
         remote_branch (str): the remote branch in which the source tree will end
         intermediate_branch (str): the intermediate branchi which will be used for the update
@@ -304,7 +304,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
         url(~py:remotemanager:URL): a url class used to the Dataset creation.
            Such class should be created with the `get_computer` function,
            or a minima from the `computer_from_specs` inner function,
-           as its parser function should be `computerparser`.        
+           as its parser function should be `computerparser`.
         host (str): host name of the computer database to update the computer.
            Can be useful only if `url` is not provided.
         computer_spec (dict): extra spec to complement the host.
@@ -312,7 +312,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
         **kwargs: to be used for the creation of the remote url.
 
     Returns:
-        py:remotemanager:Dataset : the Dataset instance containing one 
+        py:remotemanager:Dataset : the Dataset instance containing one
            single runner which issue the compilation. Ready to run.
            The `fetch_results()` command on such dataset retrieved in the
            `compile` directory, two files, the `compile_stdout` and `compile_stderr`
@@ -325,7 +325,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
     lh = computer_from_specs(lhs, **lhsd)()
 
     ds_push=Dataset(file_tail, url=lh, name='push_to_remote', skip=False,
-               local_dir='compile', 
+               local_dir='compile',
                remote_dir= sourcedir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
                verbose=False)
@@ -347,7 +347,7 @@ def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
         url = computer_from_specs(rs, **rsd)(**kwargs)
 
     ds_update=Dataset(file_tail, url=url, name='update', skip=False,
-               local_dir='compile', 
+               local_dir='compile',
                remote_dir= remote_sourcedir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
                verbose=False)
@@ -393,7 +393,7 @@ def code_compiler(url, **kwargs):
             * python: the python interpreter, defaults to ``python3``.
 
     Returns:
-        py:remotemanager:Dataset : the Dataset instance containing one 
+        py:remotemanager:Dataset : the Dataset instance containing one
            single runner which issue the compilation.
            The `fetch_results()` command on such dataset retrieved in the
            `compile` directory, two files, the `compile_stdout` and `compile_stderr`
@@ -416,7 +416,7 @@ def code_compiler(url, **kwargs):
     remote_dir = kwargs.get('builddir', '$HOME/binaries')
 
     ds=Dataset(file_tail, url=url, name='compile_code_rm', skip=False,
-               local_dir='compile', 
+               local_dir='compile',
                remote_dir= remote_dir,
                extra_files_recv=['compile_stdout', 'compile_stderr'],
                **extra_send)
@@ -444,7 +444,7 @@ localhost:
         mpirun: MPIRUN=
       optional_defaults:
         mpirun: '"mpirun -np"'
-        pragma: export  
+        pragma: export
   environments:
     container_oneapi:
       export:
@@ -534,7 +534,7 @@ irene:
         filesystem: work,scratch
         pragma: "#MSUB"
         pre_export:
-         - "set -x" 
+         - "set -x"
          - "cd $BRIDGE_MSUB_PWD"
       submitter: ccc_msub
   flavours:
@@ -552,8 +552,8 @@ irene:
       pre_load:
           - module purge
       load:
-          - inteloneapi/23.1.0
-          - mpi/intelmpi/23.1.0 
+          - inteloneapi
+          - mpi/intelmpi
           - python3
           - cmake
           - mkl/23.1.0
@@ -650,7 +650,7 @@ leonardo:
          - python/3.10.8--gcc--8.5.0
     nvhpc:
       load:
-         - nvhpc/23.1 
+         - nvhpc/23.1
          - openmpi/4.1.4--nvhpc--23.1-cuda-11.8
          - python/3.10.8--gcc--8.5.0
          - cuda/11.8
@@ -668,7 +668,7 @@ leonardo:
           - PREFIX=/leonardo_work/Max3_devel_2/bigdft/1.9.4-nvhpc
           - BIGDFT_MPIRUN=srun
           - FUTILE_PROFILING_DEPTH=0
-          # - OMP_PLACES=cores 
+          # - OMP_PLACES=cores
           # - OMP_PROC_BIND=true
           - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
           - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
@@ -679,7 +679,7 @@ leonardo:
           - PREFIX=/leonardo_work/Max3_devel_2/bigdft/1.9.4-gnu
           - BIGDFT_MPIRUN=srun
           - FUTILE_PROFILING_DEPTH=0
-          # - OMP_PLACES=cores 
+          # - OMP_PLACES=cores
           # - OMP_PROC_BIND=true
           - SRUN_CPUS_PER_TASK=$SLURM_CPUS_PER_TASK
           - OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
@@ -702,14 +702,14 @@ def get_computer_resources(host=None, computer_spec=None, flavour=None, environm
     to update the resources on a computer which is related to the same host.
 
     Args:
-        host(str): the name of the computer from the database. 
+        host(str): the name of the computer from the database.
             Could be None if ``computer_spec`` is specified.
 
         flavour(str): the set of modulefiles to be loaded expressed by the
             key of the ``flavours`` field. Could be None if not necessary.
             Ignored when `host` is None.
         environment(str): the set of export variables to be loaded expressed by the
-            key of the ``environments`` field. 
+            key of the ``environments`` field.
             If set to None, the frontend computer is returned.
         computer_spec (dict): Specifications that can be provided in alternative to `host`.
 
@@ -720,7 +720,7 @@ def get_computer_resources(host=None, computer_spec=None, flavour=None, environm
     computer = {}
     if host is not None:
         computer = get_host_specs(host)
-    
+
     if computer_spec is not None:
         computer.update(computer_spec)
 
@@ -740,15 +740,15 @@ def get_computer_specs(host=None, action='submit', computer_spec={}):
     create the instance.
 
     Args:
-        host(str): the name of the computer from the database. 
+        host(str): the name of the computer from the database.
             Could be None if ``computer_spec`` is specified.
         computer_spec (dict): Extra specifications which can override the
-            previous data. 
+            previous data.
         action (str): can be 'compile', 'submit', 'push_to_remote', 'update'.
         **kwargs: other arguments for the Basecomputer instantiation.
 
     Returns:
-        tuple: the specs, kwargs arguments that can be passed to the 
+        tuple: the specs, kwargs arguments that can be passed to the
             ``computer_from_specs```function.
 
     """
@@ -784,16 +784,16 @@ def get_computer(host=None, flavour=None, environment=None, computer_spec={}, **
     create the instance.
 
     Args:
-        host(str): the name of the computer from the database. 
+        host(str): the name of the computer from the database.
             Could be None if ``computer_spec`` is specified.
         flavour(str): the set of modulefiles to be loaded expressed by the
             key of the ``flavours`` field. Could be None if not necessary.
             Ignored when `host` is None.
         environment(str): the set of export variables to be loaded expressed by the
-            key of the ``environments`` field. 
+            key of the ``environments`` field.
             If set to None, the frontend computer for compilation is returned.
         computer_spec (dict): Extra specifications which can override the
-            previous data. 
+            previous data.
         **kwargs: other arguments for the Basecomputer instantiation.
 
     Returns:
@@ -835,7 +835,7 @@ def recompile_locally(asynchronous=False, **kwargs):
     from os import environ, path, pardir
     from futile.Utils import kw_pop
     lh=get_computer('localhost')
-    kwargs_tmp, builddir = kw_pop('builddir', 
+    kwargs_tmp, builddir = kw_pop('builddir',
                                   path.abspath(path.join(environ['BIGDFT_ROOT'],pardir, pardir)),
                                   **kwargs)
     kwargs_tmp, sourcedir = kw_pop('sourcedir',
