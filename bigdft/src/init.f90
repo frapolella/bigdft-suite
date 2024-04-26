@@ -1476,7 +1476,7 @@ subroutine input_wf_disk(iproc, nproc, &
   !reduce the value for all the eigenvectors
   if (nproc > 1) call fmpi_allreduce(orbs%eval,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
 
-  if (in%scf .hasattr. 'MIXING') then
+  if ((in%scf .hasattr. 'MIXING') .or. in%norbsempty > 0) then
      !recalculate orbitals occupation numbers
      call evaltoocc(iproc,nproc,.false.,in%Tel,orbs,in%occopt)
      !read potential depending of the mixing scheme
@@ -2664,7 +2664,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call f_err_throw('Wrong value of inguess_geopt in input.perf', &
              err_name='BIGDFT_RUNTIME_ERROR')
      end if
-     if (in%scf .hasattr. 'MIXING') &
+     if ((in%scf .hasattr. 'MIXING') .or. in%norbsempty > 0) &
            call evaltoocc(iproc,nproc,.false.,in%Tel,KSwfn%orbs,in%occopt)
 
 

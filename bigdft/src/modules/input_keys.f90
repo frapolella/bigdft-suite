@@ -840,7 +840,7 @@ contains
          in%qcharge, in%nspin, in%mpol, in%norbsempty)
     call occupation_set_from_dict(dict, OCCUPATION, &
          in%gen_norbu, in%gen_norbd, in%gen_occup, &
-         in%gen_nkpt, in%nspin, in%norbsempty, qelec_up, qelec_down, norb_max)
+         in%gen_nkpt, in%gen_wkpt, in%nspin, in%norbsempty, qelec_up, qelec_down, norb_max)
     in%gen_norb = in%gen_norbu + in%gen_norbd
 
     if (in%gen_nkpt > 1 .and. (in%inputpsiid .hasattr. 'GAUSSIAN')) then

@@ -640,6 +640,7 @@ class BigDFTool(object):
             smat = smat[frag_indices[fragid], :]
             charges[fragid] = sum(x.nel for x in sys[fragid]) - \
                 trace(smat.todense())
+            charges[fragid] = charges[fragid].item()  # remove numpy
 
         return charges
 
@@ -1082,12 +1083,13 @@ def _compute_purity_values(kxs, charges, frag_indices):
     """
     from numpy import trace
     purity_values = {}
-    for id in frag_indices:
-        indices = frag_indices[id]
+    for idx in frag_indices:
+        indices = frag_indices[idx]
         smat = kxs[:, indices]
         smat = 0.5 * smat[indices, :]
-        purity_values[id] = 2.0 * trace(
-            (smat.dot(smat) - smat).todense()) / charges[id]
+        purity_values[idx] = 2.0 * trace(
+            (smat.dot(smat) - smat).todense()) / charges[idx]
+        purity_values[idx] = purity_values[idx].item()  # remove numpy
 
     return purity_values
 
@@ -1135,14 +1137,14 @@ def units_quadratic_traces(unitlist1, unitlist2, frag_indices, mat1, mat2,
     from numpy import einsum
     # Double loop over the pairs to compute.
     interaction = {}
-    for fragid1 in unitlist1:
-        interaction[fragid1] = {}
-        idx1 = frag_indices[fragid1]
+    for fid1 in unitlist1:
+        interaction[fid1] = {}
+        idx1 = frag_indices[fid1]
         lmat1 = mat1[:, idx1].todense()  # smat1
         rmat1 = mat2[idx1, :].todense()  # smat2.T
 
-        for fragid2 in unitlist2:
-            idx2 = frag_indices[fragid2]
+        for fid2 in unitlist2:
+            idx2 = frag_indices[fid2]
 
             # Optimization for the case where the indices are consecutive
             # values.
@@ -1156,8 +1158,9 @@ def units_quadratic_traces(unitlist1, unitlist2, frag_indices, mat1, mat2,
                 lmat2 = lmat1[idx2, :]  # smat12
                 rmat2 = rmat1[:, idx2]  # smat21.T
 
-            interaction[fragid1][fragid2] = a1*a2*einsum("ij,ji->", lmat2,
-                                                         rmat2)
+            interaction[fid1][fid2] = a1*a2*einsum("ij,ji->", lmat2, rmat2)
+            # remove numpy
+            interaction[fid1][fid2] = interaction[fid1][fid2].item()
     return interaction
 
 
