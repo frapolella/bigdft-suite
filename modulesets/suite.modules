@@ -72,9 +72,7 @@
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
-      <if condition-unset="no_upstream">
-          <dep package="ntpoly"/>
-      </if>
+      <dep package="ntpoly"/>
     </dependencies>
     <autogenargs value="--enable-ntpoly"/>
   </autotools>
