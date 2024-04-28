@@ -47,7 +47,7 @@
   </cmake>
 
   <distutils id="PyYAML">
-    <branch repo="pyyaml" module="pyyaml-6.0.1.tar.gz" version="6.0.1" checkoutdir="PyYAML"/>
+    <branch repo="pyyaml" module="PyYAML-6.0.1.tar.gz" version="6.0.1" checkoutdir="PyYAML"/>
     <dependencies>
       <dep package="libyaml"/>
       <!--<dep package="cython"/>-->
