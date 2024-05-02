@@ -9,14 +9,14 @@
   <repository type="tarball" name="etsf" href="http://www.etsf.eu/system/files/"/>
   <repository type="tarball" name="mpi4py" href="https://bitbucket.org/mpi4py/mpi4py/downloads/mpi4py-3.0.3.tar.gz"/>
   <repository type="tarball" name="spglib" href="https://github.com/atztogo/spglib/archive/"/>
-  <repository type="git" name="esl" href="https://gitlab.e-cam2020.eu/esl/"/>
+  <repository type="git" name="esl" href="https://github.com/ElectronicStructureLibrary/"/>
   <repository type="tarball" name="unidata"
               href="ftp://ftp.unidata.ucar.edu/pub/"/>
   <repository type="tarball" name="local" href="./"/>
 
   <autotools id="pspio" autogen-sh="autogen.sh+configure" autogenargs="--enable-fortran">
     <!--<branch repo="esl" module="pspio" version="0.2.0"/>-->
-    <branch repo="esl" module="pspio" revision="recpot"/>
+    <branch repo="esl" module="libpspio" revision="recpot"/>
   </autotools>
 
   <makesys id="wannier90">
