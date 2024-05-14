@@ -240,13 +240,10 @@ class GenesisLogfile():
                 line = next(ifile)
             keys = line.split()[1:]
             data = {k: [] for k in keys}
-            line = next(ifile)
-            line = next(ifile)
-            while "INFO:" in line:
-                for k, v in zip(keys, line.split()[1:]):
-                    data[k].append(float(v))
-                line = next(ifile)
-                line = next(ifile)
+            for line in ifile:
+                if "INFO:" in line:
+                    for k, v in zip(keys, line.split()[1:]):
+                        data[k].append(float(v))
         return data
 
     def _get_output_file(self, fname):
@@ -278,6 +275,7 @@ class GenesisLogfile():
             for at, p in zip(traj[-1].get_atoms(), frame.positions):
                 at.set_position(p, units="angstroem")
         return traj
+
 
 def _example():
     """Example of using Genesis interoperability"""
@@ -314,6 +312,7 @@ def _example():
     log = calc.run(inp=params, psf="6lu7.psf", pdb="6lu7.pdb")
 
     print(log.info["TOTAL_ENE"])
+
 
 if __name__ == "__main__":
     _example()
