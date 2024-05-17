@@ -19,6 +19,7 @@
   <repository type="system" name="system"/>
   <repository type="tarball" name="meson" href="https://github.com/mesonbuild/meson/archive/refs/tags/"/>
   <repository type="tarball" name="ninja" href="https://github.com/ninja-build/ninja/archive/refs/tags/"/>
+  <repository type="tarball" name="cython" href="https://files.pythonhosted.org/packages/2a/97/8cc3fe7c6de4796921236a64d00ca8a95565772e57f0d3caae68d880b592/"/>
 
   <autotools id="libyaml" autogen-sh="autoreconf">
     <branch repo="local-upstream" module="yaml-0.2.5.tar.gz" version="0.2.5" checkoutdir="yaml" >
@@ -46,11 +47,17 @@
     <branch repo="netlib" module="lapack-3.7.0.tgz" version="3.7.0" checkoutdir="lapack"/>
   </cmake>
 
+  <distutils id="cython29">
+    <branch repo="cython" module="Cython-0.29.37.tar.gz" version="0.29.37" checkoutdir="cython"/>
+  </distutils>
+
   <distutils id="PyYAML">
     <branch repo="pyyaml" module="PyYAML-6.0.1.tar.gz" version="6.0.1" checkoutdir="PyYAML"/>
     <dependencies>
       <dep package="libyaml"/>
-      <!--<dep package="cython"/>-->
+      <if condition-set="cython3">
+         <dep package="cython29"/>
+      </if>
     </dependencies>
   </distutils>
 
