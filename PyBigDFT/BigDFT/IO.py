@@ -208,7 +208,7 @@ def read_xyz(ifile, fragmentation="atomic"):
     elif fragmentation == "single":
         sys2 = System()
         sys2["FRA:0"] = sum(sys.values())
-        sys2.cell = sys
+        sys2.cell = sys.cell
         return sys2
     else:
         raise ValueError("Fragmentation must be atomic or single")

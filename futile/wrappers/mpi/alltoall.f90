@@ -47,6 +47,8 @@ module f_alltoall
          sendcount,sendcounts,sdispls,&
          recvcount,recvcounts,rdispls,algorithm,request,comm) result(algo)
       use yaml_strings
+      !>maximal number of elements sent and/or received on a proc using the standard MPI function
+      use f_environment, only: max_size => f_mpi_alltoall_max_size
       implicit none
       integer, intent(in) :: nproc
       integer(f_long), intent(in) :: sizets,sizetr
@@ -58,8 +60,7 @@ module f_alltoall
       integer, intent(in), optional :: comm
       integer :: algo
       !local variables
-      !>maximal number of elements sent and/or received on a proc using the standard MPI function
-      integer, parameter :: max_size = 100000000
+      !integer, parameter :: max_size = 100000000
       logical :: large
       integer(f_long) :: sizecomms,sizecommr
 
@@ -120,7 +121,7 @@ module f_alltoall
          end select
       end if
 
-      if (algo==VARIABLE_ALGO .and. .not. present(request)) then !here we are in the automatic case
+      if (algo==VARIABLE_ALGO .and. .not. present(request) .and. max_size > 0) then !here we are in the automatic case
          ! Check whether we are having a "big" case. If so, use the hand-made
          ! version using mpi_get, otherwise the standard function.
          !large = (sizets>max_size .or. sizetr>max_size) .and. associated(sdispls_) .and. associated(rdispls_)
