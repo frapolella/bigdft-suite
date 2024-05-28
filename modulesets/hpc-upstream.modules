@@ -32,7 +32,7 @@
     <branch repo="mdanalysis" module="package-2.7.0.tar.gz"  version="2.7.0" checkoutdir="mdanalysis" source-subdir='package' />
   </distutils>
 
-  <autotools id="genesis" supports-non-srcdir-builds='no' check-target="false" autogen-sh="autoreconf">
+  <autotools id="genesis" supports-non-srcdir-builds='no' check-target="false" autogen-sh="autoreconf" supports-non-srcdir-builds='no'>
     <branch repo="genesis" module="v2.1.2.tar.gz" version="2.1.2" checkoutdir="genesis">
     </branch>
     <dependencies>
