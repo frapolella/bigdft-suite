@@ -66,7 +66,7 @@ class GenesisCalculator(Runner):
             (dict): dictionary containing the command to be passed to
             `process_run`
         """
-        from shutil import copyfile
+        from shutil import copyfile, SameFileError
         from os.path import join
         from copy import deepcopy
 
@@ -75,8 +75,15 @@ class GenesisCalculator(Runner):
         name = self.run_options.get("name", "genesis")
         psf = self.run_options["psf"]
         pdb = self.run_options["pdb"]
-        copyfile(psf, join(self.run_dir, name + ".psf"))
-        copyfile(pdb, join(self.run_dir, name + ".pdb"))
+
+        try:
+            copyfile(psf, join(self.run_dir, name + ".psf"))
+        except SameFileError:
+            pass
+        try:
+            copyfile(pdb, join(self.run_dir, name + ".pdb"))
+        except SameFileError:
+            pass
 
         # Update the input with the psf and pdb names
         params = deepcopy(self.run_options.get("inp", {"INPUT": {}}))
@@ -254,7 +261,7 @@ class GenesisLogfile():
             try:
                 for line in ifile:
                     if "dcdfile" in line:
-                        return "md.dcd"
+                        return line.split("=")[-1]
             except StopIteration:
                 return None
 
