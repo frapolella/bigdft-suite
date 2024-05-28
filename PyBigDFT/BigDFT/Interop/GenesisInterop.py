@@ -261,7 +261,7 @@ class GenesisLogfile():
             try:
                 for line in ifile:
                     if "dcdfile" in line:
-                        return line.split("=")[-1]
+                        return line.split("=")[-1].strip()
             except StopIteration:
                 return None
 
