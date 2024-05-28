@@ -230,7 +230,7 @@ class GenesisLogfile():
     def _process_geom(self, fname):
         from BigDFT.IO import read_pdb
         with open(fname) as ifile:
-            return read_pdb(ifile)
+            return read_pdb(ifile, include_chain=True, charmm_format=True)
 
     def _process_info(self, fname):
         data = {}
