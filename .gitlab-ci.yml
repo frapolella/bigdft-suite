@@ -226,6 +226,7 @@ bigdft-linear-multipoles:
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
+    - pip3 install biopython
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   retry: 1
 
