@@ -11,7 +11,7 @@ stages:
   - deploy
 
 OpenCL:
-  image: ubuntu:latest
+  image: ubuntu:jammy
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
@@ -403,7 +403,7 @@ dist-install:
 
 
 client-build:
-  image: ubuntu:latest
+  image: ubuntu:jammy
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive

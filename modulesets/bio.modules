@@ -4,7 +4,7 @@
 <!-- vim:set ts=2 expandtab: -->
 <moduleset>
   <repository type="tarball" name="rdkit" href="https://github.com/rdkit/rdkit/archive/refs/tags/"/>
-  <repository type="tarball" name="biopython" href="http://biopython.org/DIST/"/>
+  <repository type="tarball" name="biopython" href="https://github.com/biopython/biopython/archive/refs/tags/"/>
   <repository type="tarball" name="dnaviewer" href="https://github.com/Edinburgh-Genome-Foundry/DnaFeaturesViewer/archive/refs/tags/"/>
   <repository type="git" name="openmm" href="https://github.com/openmm/" />
   <repository type="git" name="openff" href="https://github.com/openforcefield/" />
@@ -97,12 +97,14 @@
   </cmake>
 
   <distutils id="biopython">
-    <branch repo="biopython" module="biopython-1.76.tar.gz" version="1.76" checkoutdir="biopython">
+    <branch repo="biopython" module="biopython-183.tar.gz" version="1.83" checkoutdir="biopython-${version}"
+     rename-tarball="biopython-${version}.tar.gz">
     </branch>
   </distutils>
 
   <distutils id="dnaviewer">
-    <branch repo="dnaviewer" module="v3.1.0.tar.gz" version="3.1.0" checkoutdir="dnaviewer">
+    <branch repo="dnaviewer" module="v3.1.0.tar.gz" version="3.1.0" checkoutdir="dnaviewer"
+      rename-tarball="dnaviewer-${version}.tar.gz">
     </branch>
   </distutils>
 
