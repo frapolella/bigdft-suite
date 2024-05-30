@@ -46,6 +46,8 @@ OpenCL:
       # - tmp/psolver
       - bigdft
       - tmp/bigdft
+      - tmp/install
+
 
 Basic:
   image: $SDK_DOCKER_IMAGE
