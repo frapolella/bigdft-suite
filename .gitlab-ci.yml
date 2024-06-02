@@ -11,7 +11,7 @@ stages:
   - deploy
 
 OpenCL:
-  image: ubuntu:jammy
+  image: ubuntu:latest
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
@@ -224,7 +224,6 @@ bigdft-implicit-solvent:
 
 bigdft-linear-multipoles:
   extends: .check_directory
-  needs: [OpenCL] # because of biopython
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
@@ -396,7 +395,7 @@ dist-install:
 
 
 client-build:
-  image: ubuntu:jammy
+  image: ubuntu:latest
   stage: build
   script:
     - export DEBIAN_FRONTEND=noninteractive
@@ -406,8 +405,9 @@ client-build:
     - python3 ./Installer.py -y autogen atlab
     - mkdir tmp_client
     - cd tmp_client/
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill,+cython3 build bigdft-client
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython cython29
+    - export PYTHONPATH=$PWD/install/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only pyfutile
     - ls *
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
