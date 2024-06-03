@@ -23,6 +23,7 @@ OpenCL:
     - cd tmp/
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
+    - export PYTHONPATH=$PWD/install/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path    
     - python3 ../Installer.py -y -f jhbuildrc -a cython3 build spred
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
@@ -227,7 +228,7 @@ bigdft-linear-multipoles:
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
-    - pip3 install biopython
+    - pip install biopython
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
   retry: 1
 
@@ -409,8 +410,8 @@ client-build:
     - export PYTHONPATH=$PWD/install/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only pyfutile
-    - ls *
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
+    #- ls *
+    #- python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
   artifacts:
     expire_in: 2 hour
     paths:
