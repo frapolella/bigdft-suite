@@ -3046,8 +3046,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
               ! for now assuming reading was from file in dense format
               tmb%linmat%kernel_%matrix = sparsematrix_malloc_ptr(tmb%linmat%smat(3),&
                   iaction=DENSE_FULL,id='tmb%linmat%kernel_%matrix')
-              call vcopy(tmb%linmat%smat(3)%nfvctr*tmb%linmat%smat(3)%nfvctr*tmb%orbs%nspinor,ref_frags(1)%kernel(1,1,1),1,&
-                   tmb%linmat%kernel_%matrix(1,1,1),1)
+              do ispin=1,tmb%linmat%smat(3)%nspin
+                 call vcopy(tmb%linmat%smat(3)%nfvctr*tmb%linmat%smat(3)%nfvctr*tmb%orbs%nspinor,&
+                      ref_frags(1)%kernel(1,1,ispin),1,&
+                      tmb%linmat%kernel_%matrix(1,1,ispin),1)
+              end do
               call compress_matrix(iproc,nproc,tmb%linmat%smat(3), &
                    inmat=tmb%linmat%kernel_%matrix,outmat=tmb%linmat%kernel_%matrix_compr)
               call f_free_ptr(tmb%linmat%kernel_%matrix)
