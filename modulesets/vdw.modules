@@ -20,41 +20,44 @@
 
   <cmake id="json-fortran" use-ninja="no">
     <branch repo="json-fortran" module="8.2.5.tar.gz"
-            version="8.2.5" checkoutdir="json-fortran"/>
+            version="8.2.5" checkoutdir="json-fortran"
+            rename-tarball="${name}-${version}.tar.gz"/>
     <cmakeargs value="-DUSE_GNU_INSTALL_CONVENTION=Yes -DENABLE_IN_SOURCE_BUILDS=ON"/>
   </cmake>
 
   <cmake id="mctc-lib">
-    <branch repo="mctc-lib"  module="v0.3.1.tar.gz" version="0.3.1" checkoutdir="mctc-lib"/>
+    <branch repo="mctc-lib"  module="v0.3.1.tar.gz" version="0.3.1" checkoutdir="mctc-lib"
+      rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="json-fortran"/>
       <dep package="toml-f"/>
     </dependencies>
   </cmake>
 
-  <meson id="mstore">
+  <cmake id="mstore">
     <branch repo="mstore"  module="mstore-0.2.0.tar.xz" version="0.2.0" checkoutdir="mstore"/>
-  </meson>
+  </cmake>
 
-  <meson id="test-drive">
+  <cmake id="test-drive">
     <branch repo="test-drive"  module="test-drive-0.4.0.tar.xz" version="0.4.0" checkoutdir="test-drive"/>
-  </meson>
+  </cmake>
 
-  <meson id="toml-f">
+  <cmake id="toml-f">
     <branch repo="toml-f"  module="toml-f-0.3.1.tar.xz" version="0.3.1" checkoutdir="toml-f"/>
     <dependencies>
       <dep package="test-drive"/>
     </dependencies>
-  </meson>
+  </cmake>
 
-  <meson id="dftd3">
-    <branch repo="dftd3"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dftd3"/>
+  <cmake id="dftd3">
+    <branch repo="dftd3"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dftd3"
+      rename-tarball="${name}-${version}.tar.gz"/>
     <!-- <mesonargs value="-Dpython=true -Dpython_version=$(which python3)"/> -->
     <dependencies>
       <dep package="mctc-lib"/>
       <dep package="mstore"/>
     </dependencies>
-  </meson>
+  </cmake>
 
   <distutils id="s-dftd3" supports-non-srcdir-builds='no'>
     <branch repo="s-dftd3" module="s-dft3-0.6.0.tar.gz" version="0.6.0" checkoutdir="dftd3/python">
