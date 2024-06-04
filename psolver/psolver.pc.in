@@ -6,7 +6,7 @@ linalglibs=@LINALG_LIBS@
 
 Name: libPSolver
 Description: Library for versatile Poisson Solver.
-Requires: futile
+Requires: futile atlab
 Version: @VERSION@
 Libs: -L${libdir} -lPSolver-1 @LIB_PSOLVER_PKG@
 Cflags: -I${includedir}
