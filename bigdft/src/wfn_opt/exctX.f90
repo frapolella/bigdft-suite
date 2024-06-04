@@ -487,7 +487,7 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
      ngroup=1
   end if
   !construct the OP2P scheme and test it
-  !use temporaryly tyhe nvrct_par array
+  !use temporarily the nvrct_par array
   nobj_par = f_malloc0((/ 0.to.nproc-1, 1.to.ngroup /),id='nobj_par')
 
   call fill_nobj_par_for_OP2P(nproc,ngroup,psi_ob%orbs,nobj_par)

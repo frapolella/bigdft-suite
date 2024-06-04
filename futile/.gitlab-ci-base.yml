@@ -126,6 +126,9 @@ push:
     - if: $CI_COMMIT_REF_NAME != $CI_DEFAULT_BRANCH  
   stage: deploy
   script:
+    - apt install -y git
+    - git config --global user.email "bigdft.project@gmail.com"
+    - git config --global user.name "BigDFT Gitlab Runner"    
     - git status
     - git branch -v
     - git merge-base --is-ancestor $LOCAL_BRANCH $REMOTE_BRANCH || can_be_fast_forwarded=$?

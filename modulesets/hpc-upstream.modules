@@ -18,11 +18,26 @@
   <repository type="tarball" name="llvm" href="https://github.com/llvm/llvm-project/releases/download/llvmorg-16.0.6/"/>
   <repository type="tarball" name="spirv" href="https://github.com/KhronosGroup/SPIRV-LLVM-Translator/archive/refs/tags/"/>
   <repository type="tarball" name="opencl-clang" href="https://github.com/intel/opencl-clang/archive/refs/tags/"/>
+  <repository type="tarball" name="genesis" href="https://github.com/genesis-release-r-ccs/genesis/archive/refs/tags/"/>
+  <repository type="tarball" name="mdanalysis" href="https://github.com/MDAnalysis/mdanalysis/archive/refs/tags/"/>
+
 
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
     <branch repo="libxc" module="libxc-4.3.4.tar.gz" version="4.3.4" checkoutdir="libxc">
     </branch>
+  </autotools>
+
+  <distutils id="mdanalysis">
+    <branch repo="mdanalysis" module="package-2.7.0.tar.gz"  version="2.7.0" checkoutdir="mdanalysis" source-subdir='package' />
+  </distutils>
+
+  <autotools id="genesis" supports-non-srcdir-builds='no' check-target="false" autogen-sh="autoreconf">
+    <branch repo="genesis" module="v2.1.2.tar.gz" version="2.1.2" checkoutdir="genesis">
+    </branch>
+    <dependencies>
+       <dep package="mdanalysis"/>
+    </dependencies>
   </autotools>
 
   <cmake id="ntpoly" use-ninja="no">
