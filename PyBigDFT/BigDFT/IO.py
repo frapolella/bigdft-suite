@@ -42,7 +42,8 @@ def _split_malformed_connection(conect):
 
 
 def read_pdb(ifile, include_chain=False, disable_warnings=False,
-             ignore_connectivity=False, ignore_unit_cell=False):
+             ignore_connectivity=False, ignore_unit_cell=False,
+             charmm_format=False):
     """
     Read a system from a PDB file.
 
@@ -54,6 +55,7 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False,
       ignore_connectivity (bool): if True do not store the information about
           the connectivity matrix.
       ignore_unit_cell (bool): assumes free boundary conditions if true.
+      charmm_format (bool): Accepts Charmm-format.
 
     Warning:
        This will read in the connectivity information from the pdb as well.
@@ -78,7 +80,8 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False,
         try:  # See if there is an atom on this line
             if line[:4] == "ATOM" or line[:6] == "HETATM":
                 at, atid, fragid = _process_atom(line,
-                                                 include_chain=include_chain)
+                                                 include_chain=include_chain,
+                                                 charmm_format=charmm_format)
 
                 # We can ignore lone pairs
                 if at.sym == "Lp":
@@ -208,7 +211,7 @@ def read_xyz(ifile, fragmentation="atomic"):
     elif fragmentation == "single":
         sys2 = System()
         sys2["FRA:0"] = sum(sys.values())
-        sys2.cell = sys
+        sys2.cell = sys.cell
         return sys2
     else:
         raise ValueError("Fragmentation must be atomic or single")
@@ -572,7 +575,7 @@ def write_xyz(system, ofile):
     ofile.write(outstr)
 
 
-def _process_atom(line, include_chain=False):
+def _process_atom(line, include_chain=False, charmm_format=False):
     """
     This processes a line of a pdb file and extracts information about an atom.
 
@@ -606,6 +609,9 @@ def _process_atom(line, include_chain=False):
     # Information about the residue
     resname = line[17:20]
     chain = line[20:22].strip()
+    if charmm_format and 'PRO' == line[72:75]:
+        chain = line[75]
+
     resid = str(int(line[22:26]))
     fragid = resname+":"+resid
     if include_chain:

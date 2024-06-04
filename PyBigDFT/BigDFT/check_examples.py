@@ -44,6 +44,7 @@ class MetaTest(type):
                     if any([x in name for x in ["ASEInterop",
                                                 "BabelInterop",
                                                 "DFTBInterop",
+                                                "GenesisInterop",
                                                 "MRChemInterop",
                                                 "NWChemInterop",
                                                 "PSI4Interop",

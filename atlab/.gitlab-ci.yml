@@ -5,7 +5,7 @@ include:
 
 # this can be removed and inserted into a basic container in the future
 .container_updates: &container_updates
-  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libyaml-dev libpcre3-dev python-setuptools python-pytest python3-pip cython python3-yaml
+  - apt update && apt -y install wget autoconf make pkg-config gfortran libblas3 liblapack3 libopenmpi3 libyaml-0-2 python-numpy python-numpy-abi9 python-yaml libopenmpi-dev openssh-client libblas-dev liblapack-dev libyaml-dev libpcre3-dev python-setuptools python-pytest python3-pip cython3 python3-yaml python3-nbval
   - apt -y install nvidia-cuda-toolkit ocl-icd-opencl-dev
   - pip3 install nbval
 

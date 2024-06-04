@@ -19,7 +19,7 @@ module f_environment
   logical :: f_debug=.false.
   !> integer flag specifying the debug level
   integer :: f_debug_level=0
-  !> flag to sontrol if we are in simulation mode
+  !> flag to control if we are in simulation mode
   logical :: f_simulation_mode=.false.
   !> ndebug integer, associated to the extra elements which are padded with NaN (whenever possible)
   !! in the last dimension of the array
@@ -28,6 +28,8 @@ module f_environment
   integer :: f_memorylimit=0
   !> maximum depth of the profiling routines (disabled by default)
   integer :: f_maximum_profiling_depth=0
+  !> employ the custom onesided algorithm for mpi_alltoall for array sizes larger than this one (disabled when 0)
+  integer :: f_mpi_alltoall_max_size=0
 
   interface f_getenv
      module procedure getenv_i0,getenv_l0
@@ -50,6 +52,8 @@ module f_environment
       call f_getenv('FUTILE_MEMORYLIMIT_GB',f_memorylimit)
 
       call f_getenv('FUTILE_PROFILING_DEPTH',f_maximum_profiling_depth)
+
+      call f_getenv('FUTILE_MPI_ALLTOALL_ONESIDED_SIZE',f_mpi_alltoall_max_size)
 
     end subroutine f_environment_acquire
 

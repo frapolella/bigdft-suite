@@ -214,7 +214,7 @@ void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     }
     catch (std::exception& e)
     {
-        std::cout << "SYCL exception (dpcpp_get_mem_info): " << e.what() << std::endl;
+        std::cout << "STD exception (dpcpp_get_mem_info): " << e.what() << std::endl;
         exit(1);
     }
 }

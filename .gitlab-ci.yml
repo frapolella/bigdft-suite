@@ -23,6 +23,7 @@ OpenCL:
     - cd tmp/
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
+    - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
     - python3 ../Installer.py -y -f jhbuildrc -a cython3 build spred
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
@@ -46,6 +47,8 @@ OpenCL:
       # - tmp/psolver
       - bigdft
       - tmp/bigdft
+      - tmp/install
+
 
 Basic:
   image: $SDK_DOCKER_IMAGE
@@ -221,22 +224,12 @@ bigdft-implicit-solvent:
   retry: 1
 
 bigdft-linear-multipoles:
-  stage: check
-  needs: [Basic]
-  before_script:
-    - python3 -m pip install scipy
-    - *test_environment_variables
-    - cd tmp
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
-    - cd ../
-    - source tmp/install/bin/bigdftvars.sh # employs the PyBigDFT of the client
+  extends: .check_directory
+  variables:
+    TEST_DIRECTORY: DFT/linear
   script:
-    - cd tmp/bigdft/tests/DFT/linear
+    - pip install biopython
     - CHECK_MODE=custom make check checkonly_that="multipoles H2Omultipoles"
-  artifacts:
-    when: always
-    paths:
-      - tmp/bigdft/tests/DFT/linear
   retry: 1
 
 ntpoly-check:
@@ -413,8 +406,9 @@ client-build:
     - python3 ./Installer.py -y autogen atlab
     - mkdir tmp_client
     - cd tmp_client/
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython
-    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill,+cython3 build bigdft-client
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc build biopython cython29
+    - export PYTHONPATH=$PWD/install/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
+    - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc --conditions=+ase,+dill build bigdft-client
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only pyfutile
     - ls *
     - python3 ../bundler/jhbuild.py -f ../rcfiles/jhbuildrc dist --dist-only bigdft-client
