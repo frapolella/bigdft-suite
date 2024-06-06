@@ -91,7 +91,7 @@ module get_kernel
       logical, optional, intent(in) :: updatekernel
       logical, intent(in) :: store_overlap_matrices
       ! The following array contains the psp and kinetic part of the Hamiltonian appllication.. Can be used to spped up the code in case phi does not change between calls, but only the potential
-      real(kind=8),dimension(tmb%ham_descr%npsidim_orbs),intent(inout),optional :: hphi_pspandkin
+      real(kind=8),dimension(:),intent(inout),optional :: hphi_pspandkin
       real(kind=8),intent(inout),optional :: eproj, ekin
 
       ! Local variables
@@ -410,7 +410,7 @@ module get_kernel
                 update_kernel_actual=update_kernel
                 if (scf_mode==LINEAR_DIRECT_MINIMIZATION .and. present(cdft)) then
                     update_kernel_actual=.false.
-                end if            
+                end if
                 call calculate_kernel_and_energy(iproc,nproc,bigdft_mpi%mpi_comm,tmb%linmat%smat(3),tmb%linmat%smat(2), &
                      tmb%linmat%kernel_, tmb%linmat%ham_, energs%ebs,&
                      tmb%coeff, orbs%norbp, orbs%isorb, orbs%norbu, orbs%norb, orbs%occup, update_kernel_actual)
@@ -553,7 +553,7 @@ module get_kernel
          nullify(chess_ham%data)
          nullify(chess_ham%metadata)
          nullify(chess_kernel%data)
-         nullify(chess_kernel%metadata)         
+         nullify(chess_kernel%metadata)
          call f_free(cdft_factors)
       end if
 
@@ -1195,7 +1195,7 @@ module get_kernel
 
 
       !if (.not. input%store_overlap_matrices) then
-      !   ! deallocate S^1/2 
+      !   ! deallocate S^1/2
       !end if
 
       call f_routine(id='renormalize_kernel')
@@ -1429,7 +1429,7 @@ module get_kernel
                  tmb%linmat%ovrlppowers_(2)%matrix_compr = &
                       sparsematrix_malloc_ptr(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, &
                       id='tmb%linmat%ovrlppowers_(2)%matrix_compr')
-              end if 
+              end if
               call matrix_fermi_operator_expansion(iproc, nproc, bigdft_mpi%mpi_comm, &
                    foe_obj, tmb%ice_obj, tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
                    tmb%linmat%ovrlp_, tmb%linmat%ham_, tmb%linmat%ovrlppowers_(2), kernel(1), &
@@ -1494,7 +1494,7 @@ module get_kernel
               call foe_data_deallocate(foe_obj)
               if (.not. input%store_overlap_matrices) then
                  call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
-              end if 
+              end if
               if (iproc==0) call yaml_mapping_close()
 
               !!e_homo_spin(ispin) = e_homo
@@ -3584,7 +3584,7 @@ module get_kernel
      integer :: i
      real(mp) :: a_wc
 
-         
+
          do i=1,cdft%num_constraints
            !the successive constraint are interpreted as penalty functions
            !if (i > 1) then

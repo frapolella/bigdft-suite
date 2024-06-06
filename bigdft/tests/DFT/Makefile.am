@@ -2,7 +2,7 @@
 
 SUBDIRS = \
 	  cubic \
-	  postSCF 
+	  postSCF
 
 if USE_OCL
 else
@@ -20,5 +20,5 @@ EXTRA_DIST = \
 check:
 	@if test $(MAKELEVEL) = 0 ; then $(MAKE) report ; fi
 
-report: 
-	python @FUTILE_PYTHONDIR@/report.py
+report:
+	$(PYTHON) @FUTILE_PYTHONDIR@/report.py

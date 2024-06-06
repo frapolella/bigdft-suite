@@ -57,7 +57,7 @@ module get_basis
       !  use Poisson_Solver
       !use allocModule
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc, nproc
       integer,intent(inout) :: order_taylor
@@ -99,7 +99,7 @@ module get_basis
       type(system_fragment), dimension(:), optional, intent(in) :: ref_frags
       real(kind=8),dimension(tmb%ham_descr%npsidim_orbs),intent(inout),optional :: hphi_pspandkin
       real(kind=8),intent(inout),optional :: eproj, ekin
-     
+
       ! Local variables
       integer :: iorb, it, it_tot, ncount, ncharge, ii, kappa_satur, nit_exit, ispin, jproc, jorb, ierr, iiorbs
       !integer :: jorb, nspin
@@ -132,12 +132,12 @@ module get_basis
       real(kind=8), dimension(:), pointer :: matrix_compr
       logical :: renorm_kernel, allocate_shalf, calculate_shalf
       type(local_operator) :: lt
-    
+
       call f_routine(id='getLocalizedBasis')
-    
-    
+
+
       !energs_loc = energy_terms_null()
-    
+
       if (xc_exctXfac(denspot%xc) /= 0.0_gp) then
          stop 'exctX not yet implemented!'
       end if
@@ -145,22 +145,22 @@ module get_basis
       delta_energy_arr=f_malloc(nit_basis+6,id='delta_energy_arr')
       kernel_best=sparsematrix_malloc(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_best')
       energy_diff=.false.
-    
+
       ! Allocate all local arrays.
       call allocateLocalArrays()
-    
+
       call timing(iproc,'getlocbasinit','ON')
       tmb%can_use_transposed=.false.
-    
+
       alpha=ldiis%alphaSD
       alphaDIIS=ldiis%alphaDIIS
       ldiis%resetDIIS=.false.
       ldiis%immediateSwitchToSD=.false.
       allow_increase=.false.
-    
-     
+
+
       call timing(iproc,'getlocbasinit','OF')
-    
+
       overlap_calculated=.false.
       it=0
       it_tot=0
@@ -178,9 +178,9 @@ module get_basis
          lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
               denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
       end if
-    
+
       delta_energy_prev=1.d100
-    
+
       energy_increased_previous=.false.
       ratio_deltas=1.d0
       ediff_best=1.d0
@@ -191,7 +191,7 @@ module get_basis
       dynamic_convcrit=1.d-100
       kappa_satur=0
       fnrm_old = 0.d0
-    
+
       ! Count whether there is an even or an odd number of electrons
       charge=0.d0
       do iorb=1,orbs%norb
@@ -199,7 +199,7 @@ module get_basis
       end do
       ncharge=nint(charge)
       even=(mod(ncharge,2)==0)
-    
+
       !!! Purify the initial kernel (only when necessary and if there is an even number of electrons)
       !!if (target_function/=TARGET_FUNCTION_IS_TRACE .and. even .and. &
       !!    (scf_mode==LINEAR_FOE .or. scf_mode==LINEAR_PEXSI)) then
@@ -215,39 +215,39 @@ module get_basis
       !!    end do
       !!    if (iproc==0) call yaml_mapping_close()
       !!end if
-    
+
       if (itout==0) then
           nkappa_history=0
           kappa_history=0.d0
           has_already_converged=.false.
       end if
-    
+
       ! Check the optional arguments
       if (any((/present(hphi_pspandkin),present(eproj),present(ekin)/))) then
           if (all((/present(hphi_pspandkin),present(eproj),present(ekin)/))) then
               auxiliary_arguments_present = .true.
           else
-              call f_err_throw('The arguments hphi_pspandkin, eproj and ekin miust be present at the same time',&
+              call f_err_throw('The arguments hphi_pspandkin, eproj and ekin must be present at the same time',&
                    err_name='BIGDFT_RUNTIME_ERROR')
           end if
       else
           auxiliary_arguments_present = .false.
       end if
-    
+
       energy_increased = .false.
       recovered_old_kernel = .false.
       complete_reset = .false.
-    
+
       iterLoop: do
-    
-    
+
+
           it=it+1
           it=max(it,1) !since it could become negative (2 is subtracted if the loop cycles)
           it_tot=it_tot+1
-    
+
           ! fnrm%sendbuf(1)=0.d0
           ! fnrm%receivebuf(1)=0.d0
-      
+
           if (iproc==0) then
               call yaml_sequence(advance='no')
               call yaml_mapping_open(flow=.true.)
@@ -271,22 +271,22 @@ module get_basis
                   ! end if
               end if
           end if
-    
+
           ! Start the communication
           call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
                TRANSPOSE_POST, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd, wt_phi)
-    
+
           ! Calculate the unconstrained gradient by applying the Hamiltonian.
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)
-    
+
           ! Start the nonblocking transposition (the results will be gathered in
           ! orthoconstraintNonorthogonal)
           call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
                TRANSPOSE_POST, tmb%ham_descr%psi, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, tmb%ham_descr%lzd, &
                wt_philarge)
-    
+
           call FullHamiltonianApplication(iproc,nproc, lt, at, tmb%orbs, &
                tmb%ham_descr%Lzd, nlpsp, tmb%confdatarr, &
                tmb%ham_descr%psi, tmb%hpsi, tmb%paw, energs_base%eH_KS, GPU, &
@@ -296,15 +296,15 @@ module get_basis
              ekin = energs_base%eH_KS%ekin
           end if
           call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
-    
+
           if (iproc==0) then
               call yaml_map('Hamiltonian Applied',.true.)
           end if
-    
+
           !if (iproc==0) write(*,'(a,5es16.6)') 'ekin, eh, epot, eproj, eex', &
           !              energs%ekin, energs%eh, energs%epot, energs%eproj, energs%exc
-    
-    
+
+
           ! Start the communication
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
@@ -313,17 +313,17 @@ module get_basis
               call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
                    TRANSPOSE_POST, tmb%hpsi, hpsit_c, hpsit_f, tmb%ham_descr%lzd, wt_hphi)
           end if
-    
+
           ! Gather the data
           call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
                TRANSPOSE_GATHER, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd, wt_phi)
-    
+
           ! if (nproc>1) then
           !     ! Wait for the communication of energs_work on root
           !    !call mpi_fenceandfree(energs_work%window)
           !    call fmpi_win_shut(energs_work%window) !LG: this windos seems never created, why closing?
           ! end if
-    
+
           ! ! Copy the value, only necessary on root
           ! if (iproc==0) then
           !     energs%ekin = energs_work%receivebuf(1)
@@ -331,7 +331,7 @@ module get_basis
           !     energs%eproj = energs_work%receivebuf(3)
           !     energs%evsic = energs_work%receivebuf(4)
           ! end if
-    
+
           call energies_ensure(energs_base%eH_KS)
 
           ! write(*,'(a,i0,5es16.6)') 'ekin, eh, epot, eproj, eex', iproc,&
@@ -347,8 +347,8 @@ module get_basis
           if (iproc==0) then
               call yaml_map('Orthoconstraint',.true.)
           end if
-  
-          ! LR: assume we need to calculate the inverse overlap unless specifically calculated below 
+
+          ! LR: assume we need to calculate the inverse overlap unless specifically calculated below
           calculate_inverse = (target_function/=TARGET_FUNCTION_IS_HYBRID) .or. energy_increased
           !if (target_function==TARGET_FUNCTION_IS_HYBRID .and. .not.energy_increased) then
           ! Only need to renormalize the kernel if it is actually used.
@@ -358,7 +358,7 @@ module get_basis
               allocate_shalf = (renorm_kernel .and. (.not. store_overlap_matrices))
               calculate_shalf = ((it==1 .or. energy_increased .or. .not.experimental_mode .or. complete_reset) &
                    .and. store_overlap_matrices) .or. (allocate_shalf)
-    
+
               tmb%ham_descr%can_use_transposed=.false.
 
               if (calculate_shalf) then
@@ -403,13 +403,13 @@ module get_basis
                   !!if (iproc==0) write(*,*) 'after renorm: sum(K)', sum(tmb%linmat%kernel_%matrix_compr)
                   ! LR: will have calculated S^-1 inside here in the case where overlap matrices are stored
                   if (.not. store_overlap_matrices) then
-                     calculate_inverse = .true. 
+                     calculate_inverse = .true.
                      call f_free_ptr(tmb%linmat%ovrlppowers_(1)%matrix_compr)
                   end if
               else
                    ! Calculate S^1/2 for the overlap matrix
                    if (store_overlap_matrices) then
-                      calculate_inverse = .false. 
+                      calculate_inverse = .false.
                       power=(/2,-2,1/)
                       call overlapPowerGeneral(iproc, nproc, bigdft_mpi%mpi_comm, &
                            order_taylor, 3, power, -1, &
@@ -422,7 +422,7 @@ module get_basis
                    call check_taylor_order(iproc, mean_error, max_inversion_error, order_taylor)
               end if
           end if
-    
+
           ! Gather the data
           call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
                TRANSPOSE_GATHER, hpsi_tmp, hpsit_c, hpsit_f, tmb%ham_descr%lzd, wt_hphi)
@@ -453,21 +453,21 @@ module get_basis
           !    psi_tmp = f_malloc(tmb%npsidim_orbs, id='psi_tmp')
           !    call untranspose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
           !             TRANSPOSE_FULL, cdft%psit_c, cdft%psit_f, psi_tmp, tmb%lzd)
-   
+
           !    ! small to large
           !    psi_large_tmp = f_malloc(tmb%ham_descr%npsidim_orbs, id='psi_large_tmp')
           !    call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
           !         tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
           !         psi_tmp, psi_large_tmp)
           !    call f_free(psi_tmp)
-   
+
           !    ! tranpose again
           !    psit_c_large = f_malloc(tmb%ham_descr%collcom%ndimind_c, id='psit_c_large')
           !    psit_f_large = f_malloc(7*tmb%ham_descr%collcom%ndimind_f, id='psit_f_large')
           !    call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
           !         TRANSPOSE_FULL, psi_large_tmp, psit_c_large, psit_f_large, tmb%ham_descr%lzd)
           !    call f_free(psi_large_tmp)
-    
+
           !    ! apply weight matrix gradient term
           !    call build_linear_combination_transposed(tmb%ham_descr%collcom, &
           !         tmb%linmat%smat(2), tmb%linmat%auxm, cdft%weight_matrix_, &
@@ -512,12 +512,12 @@ module get_basis
           !!!               1.d0, weight_matrixp(1,iorb), tmb%orbs%norbu)
           !!!       end do
 
-          !!!       !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norbp, & 
+          !!!       !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norbp, &
           !!!       !     tmb%orbs%norb, 1.d0, &
           !!!       !     tmb%linmat%ovrlppowers_(1)%matrix(1,1,1), tmb%orbs%norb, &
           !!!       !     cdft%weight_matrix_%matrix(1,tmb%orbs%isorb+1,1), tmb%orbs%norb, 0.d0, &
           !!!       !     weight_matrixp(1,1,1), tmb%orbs%norb)
-          !!!       !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norb, & 
+          !!!       !call dgemm('n', 'n', tmb%orbs%norb, tmb%orbs%norb, &
           !!!       !     tmb%orbs%norb, 1.d0, &
           !!!       !     tmb%linmat%ovrlppowers_(1)%matrix(1,1,1), tmb%orbs%norb, &
           !!!       !     cdft%weight_matrix_%matrix(1,1,1), tmb%orbs%norb, 0.d0, &
@@ -563,7 +563,7 @@ module get_basis
           !!!    call f_free_ptr(matrix_compr)
           !!!end if
           !!!! end of CDFT block
-    
+
           ! optimize the tmbs for a few extra states
           if (target_function==TARGET_FUNCTION_IS_ENERGY.and.extra_states>0) then
               kernel_compr_tmp = sparsematrix_malloc(tmb%linmat%smat(3), iaction=SPARSE_TASKGROUP, id='kernel_compr_tmp')
@@ -582,7 +582,7 @@ module get_basis
                    tmb%coeff, tmb%linmat%smat(3), tmb%linmat%kernel_)
               call vcopy(orbs%norb, occup_tmp(1), 1, orbs%occup(1), 1)
               call f_free(occup_tmp)
-       
+
               !call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
               !call transform_sparse_matrix(tmb%linmat%denskern, tmb%linmat%denskern_large, 'large_to_small')
           end if
@@ -609,7 +609,7 @@ module get_basis
                cdft=cdft, input_frag=input_frag, ref_frags=ref_frags)
           !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
           !fnrm_old=fnrm
-    
+
 
           if (it_tot==1) then
               energy_first=trH
@@ -620,17 +620,17 @@ module get_basis
                   energy_diff=.true.
               end if
           end if
-    
+
           if (target_function==TARGET_FUNCTION_IS_ENERGY.and.extra_states>0) then
               !if (tmb%linmat%smat(3)%nspin>1) stop 'THIS IS NOT TESTED FOR SPIN POLARIZED SYSTEMS!'
               call vcopy(tmb%linmat%smat(3)%nvctrp_tg*tmb%linmat%smat(3)%nspin, kernel_compr_tmp(1), 1, &
                    tmb%linmat%kernel_%matrix_compr(1), 1)
               call f_free(kernel_compr_tmp)
           end if
-    
+
           ediff=trH-trH_old
           ediff_best=trH-trH_ref
-   
+
           if (it>1 .and. (target_function==TARGET_FUNCTION_IS_HYBRID .or. experimental_mode)) then
               if (.not.energy_increased .and. .not.energy_increased_previous) then
                   if (.not.ldiis%switchSD) then
@@ -679,28 +679,28 @@ module get_basis
                   if (iproc==0) call yaml_map('dynamic conv crit',dynamic_convcrit,fmt='(es9.2)')
               end if
           end if
-    
+
           if (energy_increased) then
               energy_increased_previous=.true.
           else
               energy_increased_previous=.false.
           end if
-    
-    
+
+
           !expect for the communication of everyone
           call fmpi_irecvbuf_get_data(fnrm,fnrm_now)
           fnrm_now=sqrt(fnrm_now/dble(tmb%orbs%norb))
 
-    
+
           !!delta_energy_prev=delta_energy
-    
+
           ! ! Wait for the communication of fnrm on root
           ! if (nproc>1) then
           !    !call mpi_fenceandfree(fnrm%window)
           !    call fmpi_win_shut(fnrm%window)
           ! end if
           ! fnrm%receivebuf(1)=sqrt(fnrm%receivebuf(1)/dble(tmb%orbs%norb))
-    
+
           ! ! The other processes need to get fnrm as well. The fence will be later as only iproc=0 has to write.
           ! if (nproc>1) then
           !     if (iproc==0) fnrm%sendbuf(1) = fnrm%receivebuf(1)
@@ -711,7 +711,7 @@ module get_basis
           !        call fmpi_get(fnrm%receivebuf(1), count=1, target_rank=0,target_disp=int(0,fmpi_address),win=fnrm%window)
           !     end if
           ! end if
-  
+
           if (energy_increased .and. ldiis%isx==0 .and. (.not. allow_increase)) then
               !if (iproc==0) write(*,*) 'WARNING: ENERGY INCREASED'
               !if (iproc==0) call yaml_warning('The target function increased, D='&
@@ -755,9 +755,9 @@ module get_basis
               !write(*,*) 'cut alpha 0.6 main'
               !alpha(:) = alpha(:)*0.6d0
               !if (iproc==0) call yaml_warning('set recovered_old_kernel to true')
-    
- 
-              ! LR: as far as I can tell S^-1 isn't actually needed here, so changed ncalc to 2 
+
+
+              ! LR: as far as I can tell S^-1 isn't actually needed here, so changed ncalc to 2
               ! Recalculate the matrix powers
               !power=(/2,-2,1/)
               if (store_overlap_matrices) then
@@ -783,7 +783,7 @@ module get_basis
                   ! This is to avoid memory leaks
                   call untranspose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
                        TRANSPOSE_GATHER, hpsit_c, hpsit_f, hpsi_tmp, tmb%ham_descr%lzd, wt_philarge)
-    
+
                   ! for fragment calculations tmbs may be far from orthonormality so allow an increase in energy for a few iterations
                   if (frag_calc .and. itout<4) then
                      allow_increase=.true.
@@ -799,9 +799,9 @@ module get_basis
               can_use_ham=.true.
               recovered_old_kernel = .false.
               !if (iproc==0) call yaml_warning('set recovered_old_kernel to false')
-          end if 
+          end if
 
-  
+
           ! information on the progress of the optimization
           if (iproc==0) then
               call yaml_newline()
@@ -824,10 +824,10 @@ module get_basis
               call yaml_map('D',ediff,fmt='(es9.2)')
               call yaml_map('D best',ediff_best,fmt='(es9.2)')
           end if
-    
+
           ! Add some extra iterations if DIIS failed (max 6 failures are allowed before switching to SD)
           nit_exit=min(nit_basis+ldiis%icountDIISFailureTot,nit_basis+6)
-   
+
           ! Normal case
           if (.not.energy_increased .or. ldiis%isx/=0 .or. allow_increase) then
               ! if (nproc>1) then
@@ -836,7 +836,7 @@ module get_basis
               ! end if
               fnrm_old=fnrm_now
           end if
-    
+
           ! Determine whether the loop should be exited
           exit_loop(1) = (it>=nit_exit)
           exit_loop(2) = (it_tot>=3*nit_basis)
@@ -852,7 +852,7 @@ module get_basis
               kappa_satur=0
           end if
           exit_loop(7) = (.false. .and. itout>0 .and. kappa_satur>=2)
-    
+
           if(any(exit_loop)) then
               if(exit_loop(1)) then
                   infoBasisFunctions=-1
@@ -891,39 +891,39 @@ module get_basis
                        tmb%linmat%smat(2), tmb%linmat%auxm, tmb%linmat%ham_)
                   !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(2), tmb%linmat%ham_)
               end if
-    
+
               if (iproc==0) then
                   !yaml output
                   call yaml_mapping_close() !iteration
                   call yaml_flush_document()
                   !call bigdft_utils_flush(unit=6)
               end if
-    
+
               ! This is to avoid memory leaks
               ! Gather together the data (was posted in orthoconstraintNonorthogonal)
               ! Give hpsit_c and hpsit_f, this should not matter if GATHER is specified.
               ! To be modified later
               call untranspose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
                    TRANSPOSE_GATHER, hpsit_c, hpsit_f, hpsi_tmp, tmb%ham_descr%lzd, wt_philarge)
-    
+
               exit iterLoop
           end if
           trH_old=trH
-    
+
           if (ldiis%isx>0) then
               ldiis%mis=mod(ldiis%is,ldiis%isx)+1 !to store the energy at the correct location in the history
           end if
           call hpsitopsi_linear(iproc, nproc, it, ldiis, tmb, at, do_iterative_orthogonalization, sf_per_type, &
                lphiold, alpha, trH, meanAlpha, alpha_max, alphaDIIS, hpsi_small, ortho_on, psidiff, &
                experimental_mode, order_taylor, max_inversion_error, trH_ref, kernel_best, complete_reset)
-    
-    
+
+
           overlap_calculated=.false.
           ! It is now not possible to use the transposed quantities, since they have changed.
           if(tmb%ham_descr%can_use_transposed) then
               tmb%ham_descr%can_use_transposed=.false.
           end if
-    
+
           ! Gather together the data (was posted in orthoconstraintNonorthogonal)
           ! Give hpsit_c and hpsit_f, this should not matter if GATHER is specified.
           ! To be modified later
@@ -933,8 +933,8 @@ module get_basis
           call large_to_small_locreg(iproc, tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%orbs, hphi_nococontra, hpsi_tmp)
           call f_free(hphi_nococontra)
-    
-    
+
+
           ! Estimate the energy change, that is to be expected in the next optimization
           ! step, given by the product of the force and the "displacement" .
           if (target_function==TARGET_FUNCTION_IS_HYBRID .or. experimental_mode) then
@@ -949,8 +949,8 @@ module get_basis
               delta_energy_prev=delta_energy
               delta_energy_arr(max(it,1))=delta_energy !max since the counter was decreased if there are problems, might lead to wrong results otherwise
           end if
-    
-    
+
+
           ! Only need to reconstruct the kernel if it is actually used.
           !SM: Do we really need this here? We have already renormalized the kernel above in renormalize_kernel...
           !!if ((target_function/=TARGET_FUNCTION_IS_TRACE .or. scf_mode==LINEAR_DIRECT_MINIMIZATION) &
@@ -962,19 +962,19 @@ module get_basis
           !!    else if (experimental_mode .and. .not.complete_reset) then
           !!    end if
           !!end if
-    
+
           if (iproc==0) then
               call yaml_mapping_close() !iteration
               call yaml_flush_document()
               !call bigdft_utils_flush(unit=6)
           end if
-    
-    
+
+
       end do iterLoop
 
       irecvbuf = [sum(alpha), sum(alphaDIIS)]
       if (nproc > 1) call fmpi_allreduce(irecvbuf, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-    
+
       ! Write the final results
       if (iproc==0) then
           call yaml_sequence(label='final_supfun'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))),advance='no')
@@ -1013,15 +1013,15 @@ module get_basis
           call yaml_flush_document()
           !call bigdft_utils_flush(unit=6)
       end if
-    
-    
+
+
       !!if (iproc==0) then
       !!    call yaml_comment('Support functions created')
       !!end if
-    
-    
+
+
       nullify(denspot%pot_work)
-      
+
       ! ! Keep the values for the next iteration
       ! reducearr(1)=0.d0
       ! reducearr(2)=0.d0
@@ -1029,34 +1029,34 @@ module get_basis
       !     reducearr(1)=reducearr(1)+alpha(iorb)
       !     reducearr(2)=reducearr(2)+alphaDIIS(iorb)
       ! end do
-    
+
       ! if (nproc > 1) then
       !     call fmpi_allreduce(reducearr, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       ! end if
-    
+
       ! reducearr(1)=reducearr(1)/dble(tmb%orbs%norb)
       ! reducearr(2)=reducearr(2)/dble(tmb%orbs%norb)
-    
+
       ! ldiis%alphaSD=reducearr(1)
       ! ldiis%alphaDIIS=reducearr(2)
-    
+
       ! Deallocate all local arrays.
       call deallocateLocalArrays()
       call f_free(delta_energy_arr)
       call f_free(kernel_best)
-    
+
       fnrm_tmb = fnrm_now
       call fmpi_irecvbuf_get_data(irecvbuf,ldiis%alphaSD,ldiis%alphaDIIS)
 
       ldiis%alphaSD=ldiis%alphaSD/dble(tmb%orbs%norb)
       ldiis%alphaDIIS=ldiis%alphaDIIS/dble(tmb%orbs%norb)
 
-    
+
       call f_release_routine()
-    
+
     contains
-    
-    
+
+
         subroutine allocateLocalArrays()
         !
         ! Purpose:
@@ -1066,7 +1066,7 @@ module get_basis
         logical :: with_confpot
         integer :: iiorb, ilr, ncplx, iorb
         real(gp) :: kx, ky, kz
-    
+
           alpha = f_malloc(tmb%orbs%norbp,id='alpha')
           alphaDIIS = f_malloc(tmb%orbs%norbp,id='alphaDIIS')
           hpsi_small = f_malloc_ptr(max(tmb%npsidim_orbs, tmb%npsidim_comp),id='hpsi_small')
@@ -1088,8 +1088,8 @@ module get_basis
           end if
           !hpsi_noprecond = f_malloc(tmb%npsidim_orbs,id='hpsi_noprecond')
 
-    
-    
+
+
           !!allocate(precond_convol_workarrays(tmb%orbs%norbp))
           !!allocate(precond_workarrays(tmb%orbs%norbp))
           !!do iorb=1,tmb%orbs%norbp
@@ -1112,11 +1112,11 @@ module get_basis
           !!    call allocate_work_arrays(tmb%lzd%llr(ilr)%geocode, tmb%lzd%llr(ilr)%hybrid_on, &
           !!         ncplx, tmb%lzd%llr(ilr)%d, precond_workarrays(iorb))
           !!end do
-    
-    
+
+
         end subroutine allocateLocalArrays
-    
-    
+
+
         subroutine deallocateLocalArrays()
         !
         ! Purpose:
@@ -1125,7 +1125,7 @@ module get_basis
         !
         integer :: iiorb, ilr, ncplx
         real(gp) :: kx, ky, kz
-    
+
         call f_free(alpha)
         call f_free(alphaDIIS)
         call f_free_ptr(hpsi_small)
@@ -1158,10 +1158,10 @@ module get_basis
         !!end do
         !!deallocate(precond_convol_workarrays)
         !!deallocate(precond_workarrays)
-    
+
         end subroutine deallocateLocalArrays
-    
-    
+
+
     end subroutine getLocalizedBasis
 
 
@@ -1172,7 +1172,7 @@ module get_basis
       use module_bigdft_profiling
       use locregs
       implicit none
-      
+
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, nspin
       type(DFT_wavefunction),intent(inout) :: tmb
@@ -1180,12 +1180,12 @@ module get_basis
       real(kind=8),dimension(tmb%orbs%norbp),intent(in) :: alpha
       real(kind=wp),dimension(tmb%npsidim_orbs),intent(inout) :: gradient
       logical,intent(in) :: one_diis_mat
-      
+
       ! Local variables
       integer :: istart, iorb, iiorb, ilr, ncount
-    
+
       call f_routine(id='improveOrbitals')
-    
+
       if(ldiis%isx==0) then ! steepest descents
           call timing(iproc,'optimize_SD   ','ON')
           istart=1
@@ -1207,9 +1207,9 @@ module get_basis
                tmb%orbs, nspin, tmb%lzd, gradient, tmb%psi, ldiis, &
                one_diis_mat)
       end if
-    
+
       call f_release_routine()
-    
+
     end subroutine improveOrbitals
 
 
@@ -1220,7 +1220,7 @@ module get_basis
       use module_bigdft_arrays
       use locregs
       implicit none
-      
+
       ! Calling arguments
       integer,intent(in) :: iproc, it
       real(kind=8),intent(in) :: trH
@@ -1231,13 +1231,13 @@ module get_basis
       real(kind=8),intent(out) :: trH_ref
       real(kind=8),dimension(tmbopt%linmat%smat(3)%nvctrp_tg*tmbopt%linmat%smat(3)%nspin),intent(inout) :: kernel_best
       logical,intent(out) :: complete_reset
-      
+
       ! Local variables
       integer :: idsx, ii, offset, istdest, iorb, iiorb, ilr, ncount, istsource
       character(len=2) :: numfail_char
       character(len=10) :: stepsize_char
-      
-    
+
+
       ! Purpose:
       ! ========
       !   This subroutine decides whether one should use DIIS or variable step size
@@ -1246,23 +1246,23 @@ module get_basis
       !   steepest descent. If the steepest descent iterations are successful, we switch
       !   back to DIIS, but decrease the DIIS history length by one. However the DIIS
       !   history length is limited to be larger or equal than lin%DIISHistMin.
-    
+
       ! indicates whether both the support functions and the kernel have been reset
       complete_reset=.false.
-    
+
       ! history of the energy
       if (ldiis%isx>0) then
           ldiis%energy_hist(ldiis%mis)=trH
       end if
       !!write(*,'(a,10es14.6)') 'ldiis%energy_hist', ldiis%energy_hist
-    
+
       ! If we swicthed to SD in the previous iteration, reset this flag.
       if(ldiis%switchSD) ldiis%switchSD=.false.
       !if(iproc==0) write(*,'(a,2es15.6,l5)') 'trH, ldiis%trmin, ldiis%resetDIIS', trH, ldiis%trmin, ldiis%resetDIIS
-    
+
       ! Now come some checks whether the trace is descreasing or not. This further decides
       ! whether we should use DIIS or SD.
-    
+
       ! Determine wheter the trace is decreasing (as it should) or increasing.
       ! This is done by comparing the current value with diisLIN%energy_min, which is
       ! the minimal value of the trace so far.
@@ -1279,7 +1279,7 @@ module get_basis
                tmbopt%linmat%kernel_%matrix_compr(1), 1, kernel_best(1), 1)
           !if(iproc==0) write(*,*) 'everything ok, copy last psi...'
           call vcopy(size(tmbopt%psi), tmbopt%psi(1), 1, lphioldopt(1), 1)
-    
+
           ! If we are using SD (i.e. diisLIN%idsx==0) and the trace has been decreasing
           ! for at least 10 iterations, switch to DIIS. However the history length is decreased.
           if(ldiis%icountSDSatur>=10 .and. ldiis%isx==0 .or. ldiis%immediateSwitchToSD) then
@@ -1305,7 +1305,7 @@ module get_basis
           end if
       else
           ! The trace is growing.
-          ! Count how many times this occurs and (if we are using DIIS) switch to SD after 3 
+          ! Count how many times this occurs and (if we are using DIIS) switch to SD after 3
           ! total failures or after 2 consecutive failures.
           if (ldiis%isx>0) then
               ldiis%icountDIISFailureCons=ldiis%icountDIISFailureCons+1
@@ -1339,14 +1339,14 @@ module get_basis
                       call yaml_newline()
                       !write(*,'(1x,a)') 'reset DIIS due to flag'
                   end if
-                  
+
               end if
               if(ldiis%resetDIIS) then
                   ldiis%resetDIIS=.false.
                   ldiis%immediateSwitchToSD=.true.
                   ldiis%trmin=1.d100
               end if
-              ! Otherwise there could be problems due to the orthonormalization (which sligtly increases 
+              ! Otherwise there could be problems due to the orthonormalization (which sligtly increases
               ! value of the target function)
               ldiis%trmin=1.d100
               ! Try to get back the orbitals of the best iteration. This is possible if
@@ -1390,9 +1390,9 @@ module get_basis
               ldiis%switchSD=.true.
           end if
           ! to indicate that no orthonormalization is required... (CHECK THIS!)
-          !if(ldiis%isx==0) ldiis%switchSD=.true. 
+          !if(ldiis%isx==0) ldiis%switchSD=.true.
       end if
-    
+
     end subroutine DIISorSD
 
 
@@ -1404,20 +1404,20 @@ module get_basis
       use module_types
       use locregs
       implicit none
-    
+
       ! Calling arguments
       integer, intent(in) :: npsidim_orbs, nspin
       type(orbitals_data),intent(in) :: orbs
       type(local_zone_descriptors),intent(in) :: lzd
       real(kind=8),dimension(npsidim_orbs),intent(in) :: psidiff, hpsi_noprecond
       real(kind=8),intent(out) :: delta_energy
-    
+
       ! Local variables
       integer :: ist, iorb, iiorb, ilr, ncount
       real(kind=8) :: tt, ddot
-    
+
       call f_routine(id='estimate_energy_change')
-    
+
       ist=1
       delta_energy=0.d0
       do iorb=1,orbs%norbp
@@ -1428,17 +1428,17 @@ module get_basis
           delta_energy=delta_energy+2.0d0*tt
           ist=ist+ncount
       end do
-    
+
       if (nspin==1) then
           delta_energy = 2.d0*delta_energy
       end if
-    
+
       if (bigdft_mpi%nproc > 1) then
           call fmpi_allreduce(delta_energy, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       end if
-    
+
       call f_release_routine()
-    
+
     end subroutine estimate_energy_change
 
 
@@ -1454,12 +1454,12 @@ module get_basis
       type(confpot_data),dimension(orbs%norbp),intent(in) ::  confdatarr
       type(workarrays_quartic_convolutions),dimension(:),pointer,intent(inout) :: precond_convol_workarrays
       type(workarr_precond),dimension(:),pointer,intent(inout) :: precond_workarrays
-    
+
       ! Local variables
       integer :: iorb, iiorb, ilr, ncplx
       real(kind=8) :: kx, ky, kz
       logical :: with_confpot
-    
+
       allocate(precond_convol_workarrays(orbs%norbp))
       allocate(precond_workarrays(orbs%norbp))
       do iorb=1,orbs%norbp
@@ -1479,10 +1479,10 @@ module get_basis
 !!$          call allocate_work_arrays(lzd%llr(ilr)%geocode, lzd%llr(ilr)%hybrid_on, &
           call allocate_work_arrays(lzd%llr(ilr), ncplx, precond_workarrays(iorb))
       end do
-    
+
     end subroutine allocate_precond_arrays
-    
-    
+
+
     subroutine deallocate_precond_arrays(orbs, lzd, precond_convol_workarrays, precond_workarrays)
       use module_precisions
       use module_types
@@ -1493,11 +1493,11 @@ module get_basis
       type(local_zone_descriptors),intent(in) :: lzd
       type(workarrays_quartic_convolutions),dimension(:),pointer,intent(inout) :: precond_convol_workarrays
       type(workarr_precond),dimension(:),pointer,intent(inout) :: precond_workarrays
-    
+
       ! Local variables
       integer :: iorb, iiorb, ilr, ncplx
       real(kind=8) :: kx, ky, kz
-    
+
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
@@ -1516,7 +1516,7 @@ module get_basis
       end do
       deallocate(precond_convol_workarrays)
       deallocate(precond_workarrays)
-    
+
     end subroutine deallocate_precond_arrays
 
 
@@ -1553,7 +1553,7 @@ module get_basis
       use wrapper_linalg
       use wrapper_MPI
       implicit none
-    
+
       ! Calling arguments
       integer, intent(in) :: iproc, nproc, it, nit_basis
       integer,intent(inout) :: norder_taylor
@@ -1586,8 +1586,8 @@ module get_basis
       type(cdft_data),intent(inout),optional :: cdft
       type(fragmentInputParameters),optional,intent(in) :: input_frag
       type(system_fragment), dimension(:), optional, intent(in) :: ref_frags
-    
-    
+
+
       ! Local variables
       integer :: iorb, iiorb, ilr, ncount, ierr, ist, ncnt, istat, iall, ii, jjorb, i
       integer :: lwork, info, ishift,ispin, iseg, request
@@ -1605,9 +1605,9 @@ module get_basis
       type(matrices) :: matrixm
       real(kind=8),dimension(:),pointer :: cdft_gradt_c, cdft_gradt_f, cdft_grad, cdft_grad_small
       !type(work_transpose) :: wt_hphi
-    
+
       call f_routine(id='calculate_energy_and_gradient_linear')
-    
+
       if (target_function==TARGET_FUNCTION_IS_HYBRID) then
           hpsi_conf = f_malloc(tmb%npsidim_orbs,id='hpsi_conf')
           call large_to_small_locreg(iproc, tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
@@ -1624,7 +1624,7 @@ module get_basis
           end do
           call timing(iproc,'buildgrad_mcpy','OF')
       end if
-    
+
       ! by default no quick exit
       energy_increased=.false.
       !!if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
@@ -1635,10 +1635,10 @@ module get_basis
           !!    write(4232,'(a,i8,2es14.6)') 'i, tmb%ham_descr%psit_f(i), hpsit_f(i)', i, tmb%ham_descr%psit_f(i), hpsit_f(i)
           !!end do
       !!end if
-    
+
       hpsittmp_c = f_malloc_ptr(1*tmb%ham_descr%collcom%ndimind_c,id='hpsittmp_c')
       hpsittmp_f = f_malloc_ptr(7*tmb%ham_descr%collcom%ndimind_f,id='hpsittmp_f')
-    
+
       if(target_function==TARGET_FUNCTION_IS_ENERGY .or. &
          target_function==TARGET_FUNCTION_IS_HYBRID) then
          !write(*,*) 'sum(K)',sum(tmb%linmat%kernel_%matrix_compr)
@@ -1652,11 +1652,11 @@ module get_basis
       call f_memcpy(src=hpsit_c, dest=hpsit_c_orig)
       call f_memcpy(src=hpsit_f, dest=hpsit_f_orig)
       !############################################################################
-    
-     
+
+
       ! WARNING: TO BE CHECKED!!!!
       ! For the non polarized case, a factor of two is already included in the
-      ! kernel. Therefore explicitely add this factor for the polarized case 
+      ! kernel. Therefore explicitely add this factor for the polarized case
       ! in order to make the two cases analogous.
       if (tmb%linmat%smat(3)%nspin==2 .and. &
           (target_function==TARGET_FUNCTION_IS_ENERGY .or. target_function==TARGET_FUNCTION_IS_HYBRID)) then
@@ -1668,29 +1668,29 @@ module get_basis
           call vscal(tmb%ham_descr%collcom%ndimind_c, 2.d0, hpsit_c_orig(1), 1)
           call vscal(7*tmb%ham_descr%collcom%ndimind_f, 2.d0, hpsit_f_orig(1), 1)
       end if
-    
-    
+
+
       if (correction_co_contra) then
           !@NEW correction for contra / covariant gradient
-    
+
           if (target_function/=TARGET_FUNCTION_IS_HYBRID) then
               call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
                    TRANSPOSE_FULL, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%lzd)
               tmb%can_use_transposed=.true.
-    
+
               call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, tmb%psit_c, &
                    tmb%psit_c, tmb%psit_f, tmb%psit_f, tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%ovrlp_)
               !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(1), tmb%linmat%ovrlp_)
           end if
           call vcopy(tmb%ham_descr%collcom%ndimind_c, hpsit_c(1), 1, hpsittmp_c(1), 1)
           call vcopy(7*tmb%ham_descr%collcom%ndimind_f, hpsit_f(1), 1, hpsittmp_f(1), 1)
-    
+
           ! Transform to the larger sparse region in order to be compatible with tmb%ham_descr%collcom.
           ! To this end use ham_.
           !if (iproc==0) write(*,*) 'sum(S)',sum(tmb%linmat%ovrlp_%matrix_compr)
           call transform_sparse_matrix(iproc, tmb%linmat%smat(1), tmb%linmat%smat(2), SPARSE_TASKGROUP, 'small_to_large', &
                smat_in=tmb%linmat%ovrlp_%matrix_compr, lmat_out=tmb%linmat%ham_%matrix_compr)
-    
+
           !tmparr = sparsematrix_malloc(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
           !call vcopy(tmb%linmat%smat(2)%nvctr, tmb%linmat%ham_%matrix_compr(1), 1, tmparr(1), 1)
           !call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(2), tmb%linmat%ham_)
@@ -1698,15 +1698,15 @@ module get_basis
                tmb%linmat%smat(2), tmb%linmat%auxm, tmb%linmat%ham_, hpsittmp_c, hpsittmp_f, .true., hpsit_c, hpsit_f, iproc)
           !call vcopy(tmb%linmat%smat(2)%nvctr, tmparr(1), 1, tmb%linmat%ham_%matrix_compr(1), 1)
           !call f_free(tmparr)
-    
-    
+
+
           !@END NEW correction for contra / covariant gradient
       end if
-    
+
       call f_free_ptr(hpsittmp_c)
       call f_free_ptr(hpsittmp_f)
-    
-    
+
+
       ! Calculate the overlap matrix if necessary
       if (.not.correction_co_contra) then
           call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
@@ -1716,8 +1716,8 @@ module get_basis
                tmb%psit_c, tmb%psit_f, tmb%psit_f, tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%ovrlp_)
           !call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(1), tmb%linmat%ovrlp_)
       end if
-    
-    
+
+
       !!if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
       !!    ist=0
       !!    do iorb=1,tmb%orbs%norbp
@@ -1742,7 +1742,7 @@ module get_basis
       !!end if
 
       !!if (iproc==0) write(*,*) 'before orthoconstr: sum(tmb%hpsi)',sum(tmb%hpsi)
-    
+
       call orthoconstraintNonorthogonal(iproc, nproc, tmb%ham_descr%lzd, &
            tmb%ham_descr%npsidim_orbs, tmb%ham_descr%npsidim_comp, &
            tmb%orbs, tmb%ham_descr%collcom, tmb%orthpar, tmb%ice_obj, correction_orthoconstraint, &
@@ -1755,8 +1755,8 @@ module get_basis
 
       call f_free(hpsit_c_orig)
       call f_free(hpsit_f_orig)
-    
-    
+
+
       ! Calculate trace (or band structure energy, resp.)
       ! Here the calculation of the trace is only initiated, trH is not yet available
       call calculate_trace_start()
@@ -1764,7 +1764,7 @@ module get_basis
            TRANSPOSE_GATHER, hpsit_c, hpsit_f, tmb%hpsi, tmb%ham_descr%lzd, wt_hphi)
 
       !!if (iproc==0) write(*,*) 'after orthoconstr: sum(tmb%hpsi)',sum(tmb%hpsi)
-  
+
       !!if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
       !!    ist=0
       !!    do iorb=1,tmb%orbs%norbp
@@ -1781,13 +1781,13 @@ module get_basis
       !!        end do
       !!    end do
       !!end if
-    
-    
-    
+
+
+
       !temporary debug
       !call daxpy(tmb%npsidim_orbs,cdft%lag_mult,cdft_grad_small,1,hpsi_small,1)
       !call f_free_ptr(cdft_grad_small)
-    
+
       !!if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
       !!    ist=0
       !!    do iorb=1,tmb%orbs%norbp
@@ -1804,7 +1804,7 @@ module get_basis
       !!        end do
       !!    end do
       !!end if
-    
+
       !experimental
       !!if (present(cdft) .and. .false.) then
       !!   !only correct energy not gradient for now
@@ -1819,16 +1819,16 @@ module get_basis
       !!   if (iproc==0) print*,'trH,trH+V(trkw-N),V(trkw-N)',trH-cdft%lag_mult*(trkw - cdft%charge),&
       !!        trH,cdft%lag_mult*(trkw - cdft%charge)
       !!end if
-    
-    
-    
-    
+
+
+
+
       call large_to_small_locreg(iproc, tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
            tmb%orbs, tmb%hpsi, hpsi_small)
-    
-      ! Copy the small gradient back to tmb%hpsi as a temporary array 
+
+      ! Copy the small gradient back to tmb%hpsi as a temporary array
       call vcopy(tmb%npsidim_orbs, hpsi_small(1), 1, tmb%hpsi(1), 1)
-    
+
       ! Do the preconditioning while trH is communicated
       if(target_function==TARGET_FUNCTION_IS_HYBRID) then
          ist=1
@@ -1836,20 +1836,20 @@ module get_basis
             iiorb=tmb%orbs%isorb+iorb
             ilr = tmb%orbs%inWhichLocreg(iiorb)
             ncnt=array_dim(tmb%lzd%llr(ilr))
-    
+
             tt=ddot(ncnt, hpsi_conf(ist), 1, hpsi_small(ist), 1)
             tt=tt/ddot(ncnt, hpsi_conf(ist), 1, hpsi_conf(ist), 1)
             call daxpy(ncnt, -tt, hpsi_conf(ist), 1, hpsi_small(ist), 1)
             call dscal(ncnt, tt, hpsi_conf(ist), 1)
-    
+
             ist=ist+ncnt
          end do
-    
+
          call preconditionall2(iproc,nproc,tmb%orbs,tmb%Lzd,&
               tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3),&
               nit_precond,tmb%npsidim_orbs,hpsi_conf,tmb%confdatarr,gnrm,gnrm_zero, &
               precond_convol_workarrays, precond_workarrays)
-    
+
          ! temporarily turn confining potential off...
          prefac = f_malloc(tmb%orbs%norbp,id='prefac')
          prefac(:)=tmb%confdatarr(:)%prefac
@@ -1861,7 +1861,7 @@ module get_basis
          call daxpy(tmb%npsidim_orbs, 1.d0, hpsi_conf(1), 1, hpsi_small(1), 1)
          ! ...revert back to correct value
          tmb%confdatarr(:)%prefac=prefac
-    
+
          call f_free(prefac)
          call f_free(hpsi_conf)
       else
@@ -1870,11 +1870,11 @@ module get_basis
               nit_precond,tmb%npsidim_orbs,hpsi_small,tmb%confdatarr,gnrm,gnrm_zero,&
               precond_convol_workarrays, precond_workarrays)
       end if
-    
-    
+
+
       ! Here the calculation of the trace is completed, trH is available
       call calculate_trace_finish()
-    
+
       ! WARNING: TO BE CHECKED!!!!
       ! For the polarized case, a factor of two was already multiplied to the
       ! gradient (see above). Therefore now undo this again for the band structure
@@ -1885,7 +1885,7 @@ module get_basis
           trH=0.5d0*trH
           trH_direct=0.5d0*trH_direct
       end if
-    
+
       ! trH is now the total energy (name is misleading, correct this)
       ! Multiply by 2 because when minimizing trace we don't have kernel
       if(tmb%orbs%nspin==1 .and. target_function==TARGET_FUNCTION_IS_TRACE) then
@@ -1908,7 +1908,7 @@ module get_basis
           !energs%eh,energs%exc,energs%evxc,energs%eH_KS%eexctX,energs%eion,energs%edisp
       !here trH becomes the total KS energy
       trH=trH + energy_double_counting(energs) !-energs%eh+energs%exc-energs%evxc-energs%eH_KS%eexctX+energs%eion+energs%edisp
-      
+
       ! Determine whether the target function is increasing
       !if(.not. ldiis%switchSD .and. ldiis%isx==0) then
       if(.not. ldiis%switchSD .and. .not.recovered_old_kernel) then
@@ -1925,10 +1925,10 @@ module get_basis
               energy_increased=.true.
           end if
       end if
-    
-    
+
+
       ! Determine the gradient norm and its maximal component. In addition, adapt the
-      ! step size for the steepest descent minimization (depending on the angle 
+      ! step size for the steepest descent minimization (depending on the angle
       ! between the current gradient and the one from the previous iteration).
       ! This is of course only necessary if we are using steepest descent and not DIIS.
       ! if newgradient is true, the angle criterion cannot be used and the choice whether to
@@ -1965,10 +1965,10 @@ module get_basis
           end if
           fnrmOldArr(iorb)=tt
           ist=ist+ncount
-      end do    
-    
+      end do
+
       !call communicate_fnrm()
-    
+
       if (experimental_mode .and. it>1 .and. ldiis%isx==0 .and. .not.ldiis%switchSD) then
           !do iorb=1,tmb%orbs%norbp
           !    fnrmOld_tot=fnrmOld_tot+fnrmOldArr(iorb)
@@ -1997,12 +1997,12 @@ module get_basis
          fnrm = [fnrm_p]
          if (nproc > 1) call fmpi_allreduce(irecvbuf=fnrm,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
       end if
-    
+
       !fnrm_old=fnrm%receivebuf(1) ! This value will be used in th next call to this routine
-    
+
       !!fnrm%sendbuf(1)=sqrt(fnrm%sendbuf(1)/dble(tmb%orbs%norb))
-      
-    
+
+
       ! Determine the mean step size for steepest descent iterations.
       ! LG: this was done twice each time... call communicate_alpha()
 
@@ -2013,46 +2013,46 @@ module get_basis
          call fmpi_allreduce(alpha_max, 1, FMPI_MAX, comm=bigdft_mpi%mpi_comm)
       end if
       alpha_mean=tt/dble(tmb%orbs%norb)
-    
+
       ! Copy the gradient (will be used in the next iteration to adapt the step size).
       if (nit_basis > 1) then
         call vcopy(tmb%npsidim_orbs, tmb%hpsi(1), 1, lhphiold(1), 1)
       end if
       !!call timing(iproc,'buildgrad_mcpy','OF')
-    
+
 
       ! if energy has increased or we only wanted to calculate the energy, not gradient, we can return here
       ! rather than calculating the preconditioning for nothing
       ! Do this only for steepest descent
       if ((energy_increased) .and. target_function/=TARGET_FUNCTION_IS_HYBRID .and. ldiis%isx==0) then
           if (iproc==0) call yaml_map('Preconditioning',.false.)
-      else      
+      else
           if (iproc==0) call yaml_map('Preconditioning',.true.)
       end if
-    
+
       call f_release_routine()
 
-    
+
       !!@if(target_function==TARGET_FUNCTION_IS_HYBRID) then
       !!@   ist=1
       !!@   do iorb=1,tmb%orbs%norbp
       !!@      iiorb=tmb%orbs%isorb+iorb
       !!@      ilr = tmb%orbs%inWhichLocreg(iiorb)
       !!@      ncnt=array_dim(tmb%lzd%llr(ilr))
-    
+
       !!@      tt=ddot(ncnt, hpsi_conf(ist), 1, hpsi_small(ist), 1)
       !!@      tt=tt/ddot(ncnt, hpsi_conf(ist), 1, hpsi_conf(ist), 1)
       !!@      call daxpy(ncnt, -tt, hpsi_conf(ist), 1, hpsi_small(ist), 1)
       !!@      call dscal(ncnt, tt, hpsi_conf(ist), 1)
-    
+
       !!@      ist=ist+ncnt
       !!@   end do
-    
+
       !!@   call preconditionall2(iproc,nproc,tmb%orbs,tmb%Lzd,&
       !!@        tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3),&
       !!@        nit_precond,tmb%npsidim_orbs,hpsi_conf,tmb%confdatarr,gnrm,gnrm_zero, &
       !!@        precond_convol_workarrays, precond_workarrays)
-    
+
       !!@   ! temporarily turn confining potential off...
       !!@   prefac = f_malloc(tmb%orbs%norbp,id='prefac')
       !!@   prefac(:)=tmb%confdatarr(:)%prefac
@@ -2064,7 +2064,7 @@ module get_basis
       !!@   call daxpy(tmb%npsidim_orbs, 1.d0, hpsi_conf(1), 1, hpsi_small(1), 1)
       !!@   ! ...revert back to correct value
       !!@   tmb%confdatarr(:)%prefac=prefac
-    
+
       !!@   call f_free(prefac)
       !!@   call f_free(hpsi_conf)
       !!@else
@@ -2073,7 +2073,7 @@ module get_basis
       !!@        nit_precond,tmb%npsidim_orbs,hpsi_small,tmb%confdatarr,gnrm,gnrm_zero,&
       !!@        precond_convol_workarrays, precond_workarrays)
       !!@end if
-    
+
       !!if (target_function==TARGET_FUNCTION_IS_ENERGY .and. iproc==0) then
       !!    ist=0
       !!    do iorb=1,tmb%orbs%norbp
@@ -2090,26 +2090,26 @@ module get_basis
       !!        end do
       !!    end do
       !!end if
-    
+
       ! if (iproc==0) then
       !     call yaml_map('Preconditioning',.true.)
       ! end if
-    
+
       ! call f_release_routine()
-    
-    
+
+
       contains
-    
+
         subroutine calculate_trace_start()
           use wrapper_MPI
           implicit none
-    
+
           ! Local variables
           integer :: iorb, iiorb
-    
+
           call f_routine(id='calculate_trace_start')
           call timing(iproc,'calctrace_comp','ON')
-    
+
           trH=0.d0
           do iorb=1,tmb%orbs%norbp
              iiorb=tmb%orbs%isorb+iorb
@@ -2129,18 +2129,18 @@ module get_basis
           !          op=FMPI_SUM,comm=bigdft_mpi%mpi_comm, request=request)
           ! end if
           call timing(iproc,'calctrace_comm','OF')
-    
+
           call f_release_routine()
-    
+
         end subroutine calculate_trace_start
-    
-    
+
+
         subroutine calculate_trace_finish()
           implicit none
-    
+
           ! Local variables
           integer :: iorb, iiorb
-    
+
           call f_routine(id='calculate_trace_finish')
           call timing(iproc,'calctrace_comm','ON')
           call fmpi_irecvbuf_get_data(irecvbuf, trH, trH_direct)
@@ -2150,12 +2150,12 @@ module get_basis
           !     trH_direct = trH_recvbuf(2)
           ! end if
           call timing(iproc,'calctrace_comm','OF')
-    
+
           call f_release_routine()
-    
+
         end subroutine calculate_trace_finish
-    
-    
+
+
       ! subroutine communicate_fnrm()
       !   implicit none
       !   ! Local variables
@@ -2164,7 +2164,7 @@ module get_basis
       !   !!if (nproc > 1) then
       !   !!   call fmpi_allreduce(fnrm, 1, FMPI_SUM, bigdft_mpi%mpi_comm)
       !   !!end if
-    
+
       !   if (nproc>1) then
       !       fnrm%receivebuf = 0.d0
       !       !fnrm%window = mpiwindow(1, fnrm%receivebuf(1), bigdft_mpi%mpi_comm)
@@ -2175,10 +2175,10 @@ module get_basis
       !   else
       !       fnrm%receivebuf(1) = fnrm%sendbuf(1)
       !   end if
-    
+
       !   call f_release_routine()
       ! end subroutine communicate_fnrm
-    
+
       ! subroutine communicate_alpha()
       !   implicit none
       !   call f_routine(id='communicate_alpha')
@@ -2190,7 +2190,7 @@ module get_basis
       !   end if
       !   call f_release_routine()
       ! end subroutine communicate_alpha
-    
+
     end subroutine calculate_energy_and_gradient_linear
 
 
@@ -2205,7 +2205,7 @@ module get_basis
       use orthonormalization, only: orthonormalizeLocalized, iterative_orthonormalization
       use locregs
       implicit none
-      
+
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, it
       integer,intent(inout) :: order_taylor
@@ -2214,7 +2214,7 @@ module get_basis
       type(DFT_wavefunction), target,intent(inout) :: tmb
       type(atoms_data),intent(in) :: at
       logical,intent(in) :: do_iterative_orthonormalization
-      integer,dimension(at%astruct%ntypes),intent(in) :: sf_per_type 
+      integer,dimension(at%astruct%ntypes),intent(in) :: sf_per_type
       real(kind=8), dimension(tmb%npsidim_orbs), intent(inout) :: lphiold
       real(kind=8), intent(in) :: trH, alpha_mean, alpha_max
       real(kind=8), dimension(tmb%orbs%norbp), intent(inout) :: alpha, alphaDIIS
@@ -2224,15 +2224,15 @@ module get_basis
       real(kind=8),intent(out) :: trH_ref
       real(kind=8),dimension(tmb%linmat%smat(3)%nvctrp_tg*tmb%linmat%smat(3)%nspin),intent(inout) :: kernel_best
       logical,intent(out) :: complete_reset
-    
+
       ! Local variables
       integer :: i, iorb, ilr, ist, iiorb, ncount
       character(len=*), parameter :: subname='hpsitopsi_linear'
       real(kind=8), dimension(:), allocatable :: norm
       real(kind=8) :: ddot, dnrm2, tt
-    
+
       call f_routine(id='hpsitopsi_linear')
-    
+
       call DIISorSD(iproc, it, trH, tmb, ldiis, alpha, alphaDIIS, lphiold, trH_ref, kernel_best, complete_reset)
       if(iproc==0) then
           call yaml_newline()
@@ -2251,7 +2251,7 @@ module get_basis
           call yaml_mapping_close()
           call yaml_newline()
       end if
-    
+
       ! Improve the orbitals, depending on the choice made above.
       if (present(psidiff)) call vcopy(tmb%npsidim_orbs, tmb%psi(1), 1, psidiff(1), 1)
       if(.not.ldiis%switchSD) then
@@ -2263,24 +2263,24 @@ module get_basis
               call yaml_newline()
           end if
       end if
-    
+
       ! The transposed quantities can now not be used any more...
       if(tmb%can_use_transposed) then
           tmb%can_use_transposed=.false.
       end if
-    
-    
+
+
       if (.not.ortho .and. iproc==0) then
           call yaml_map('Orthogonalization',.false.)
       end if
-    
+
       if(.not.ldiis%switchSD.and.ortho) then
           if (present(psidiff)) then
               do i=1,tmb%npsidim_orbs
                   psidiff(i)=tmb%psi(i)-psidiff(i)
-              end do 
+              end do
           end if
-    
+
           if (do_iterative_orthonormalization) then
               call iterative_orthonormalization(iproc, nproc, 1, order_taylor, at, tmb%linmat%smat(1)%nspin, sf_per_type, tmb)
           else
@@ -2312,21 +2312,21 @@ module get_basis
           if (present(psidiff)) then
               do i=1,tmb%npsidim_orbs
                   psidiff(i)=tmb%psi(i)-psidiff(i)
-              end do 
+              end do
           end if
       end if
-    
+
       ! Emit that new wavefunctions are ready.
       if (tmb%c_obj /= 0) then
          call kswfn_emit_psi(tmb, it, 0, iproc, nproc)
       end if
-    
+
       call f_release_routine
-    
+
     end subroutine hpsitopsi_linear
-    
-    
-    
+
+
+
     subroutine build_gradient(iproc, nproc, tmb, target_function, hpsit_c, hpsit_f, hpsittmp_c, hpsittmp_f)
       use module_bigdft_profiling
       use module_types
@@ -2340,7 +2340,7 @@ module get_basis
       use module_bigdft_arrays
       use locregs
       implicit none
-    
+
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, target_function
       type(DFT_wavefunction),intent(inout) :: tmb
@@ -2348,7 +2348,7 @@ module get_basis
       real(kind=8),dimension(7*tmb%ham_descr%collcom%ndimind_f),intent(inout) :: hpsit_f
       real(kind=8),dimension(tmb%ham_descr%collcom%ndimind_c),intent(out) :: hpsittmp_c !<workarray
       real(kind=8),dimension(7*tmb%ham_descr%collcom%ndimind_f),intent(out) :: hpsittmp_f !<workarray
-    
+
       ! Local variables
       integer :: ispin, ishift, iseg, ii, i, ist, ncount, iorb, ilr, isegstart, isegend, ierr, iiorb
       integer,dimension(2) :: irowcol
@@ -2358,15 +2358,15 @@ module get_basis
       integer,parameter :: ALLGATHERV=51, GET=52, GLOBAL_MATRIX=101, SUBMATRIX=102
       integer,parameter :: comm_strategy=GET
       integer,parameter :: data_strategy=SUBMATRIX!GLOBAL_MATRIX
-    
+
           call f_routine(id='build_gradient')
           call timing(iproc,'buildgrad_mcpy','ON')
-    
+
           if(tmb%ham_descr%collcom%ndimind_c>0) &
               call vcopy(tmb%ham_descr%collcom%ndimind_c, hpsit_c(1), 1, hpsittmp_c(1), 1)
           if(tmb%ham_descr%collcom%ndimind_f>0) &
               call vcopy(7*tmb%ham_descr%collcom%ndimind_f, hpsit_f(1), 1, hpsittmp_f(1), 1)
-    
+
           if (target_function==TARGET_FUNCTION_IS_HYBRID) then
               kernel_compr_tmp = sparsematrix_malloc_ptr(tmb%linmat%smat(3),iaction=SPARSE_TASKGROUP,id='kernel_compr_tmp')
               do ispin=1,tmb%linmat%smat(3)%nspin
@@ -2455,9 +2455,9 @@ module get_basis
               else
                   stop 'build_gradient: wrong data strategy'
               end if
-    
-    
-    
+
+
+
               ist=1
               do iorb=tmb%orbs%isorb+1,tmb%orbs%isorb+tmb%orbs%norbp
                   ilr=tmb%orbs%inwhichlocreg(iorb)
@@ -2488,7 +2488,7 @@ module get_basis
               end do
               call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
                    TRANSPOSE_FULL, tmb%hpsi, hpsit_c, hpsit_f, tmb%ham_descr%lzd)
-    
+
               !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(2), tmb%linmat%ham_)
               call build_linear_combination_transposed(tmb%ham_descr%collcom, &
                    tmb%linmat%smat(3), tmb%linmat%auxl, tmb%linmat%kernel_, hpsittmp_c, &
@@ -2509,10 +2509,10 @@ module get_basis
               !!call vcopy(tmb%linmat%smat(2)%nvctr, tmparr(1), 1, tmb%linmat%ham_%matrix_compr(1), 1)
               !!call f_free(tmparr)
           end if
-    
+
           call timing(iproc,'buildgrad_mcpy','OF')
           call f_release_routine()
-    
+
     end subroutine build_gradient
 
 
@@ -2523,17 +2523,17 @@ module get_basis
       use locreg_operations, only: psi_to_locreg2
       use locregs
       implicit none
-      
+
       ! Calling arguments
       integer,intent(in) :: iproc, npsidim_orbs_small, npsidim_orbs_large
       type(local_zone_descriptors),intent(in) :: lzdsmall, lzdlarge
       type(orbitals_data),intent(in) :: orbs
       real(kind=8),dimension(npsidim_orbs_large),intent(in) :: philarge
       real(kind=8),dimension(npsidim_orbs_small),intent(out) :: phismall
-      
+
       ! Local variables
       integer :: istl, ists, ilr, ldim, gdim, iorb
-           call timing(iproc,'large2small','ON') ! lr408t   
+           call timing(iproc,'large2small','ON') ! lr408t
       ! Transform back to small locreg
       ! No need to this array to zero, since all values will be filled with a value during the copy.
       !!call f_zero(npsidim_orbs_small, phismall(1))
@@ -2548,10 +2548,10 @@ module get_basis
           ists=ists+ldim
           istl=istl+gdim
       end do
-    
+
       if(orbs%norbp>0 .and. ists/=npsidim_orbs_small+1) stop 'ists/=npsidim_orbs_small+1'
       if(orbs%norbp>0 .and. istl/=npsidim_orbs_large+1) stop 'istl/=npsidim_orbs_large+1'
-           call timing(iproc,'large2small','OF') ! lr408t 
+           call timing(iproc,'large2small','OF') ! lr408t
     end subroutine large_to_small_locreg
 
 
