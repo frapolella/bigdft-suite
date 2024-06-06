@@ -13,7 +13,8 @@
   <include href="hpc-upstream.modules"/>
 
   <cmake id="spfft" use-ninja="no">
-    <branch repo="spfft"  module="v1.0.6.tar.gz" version="1.0.6" checkoutdir="spfft"/>
+    <branch repo="spfft"  module="v1.0.6.tar.gz" version="1.0.6" checkoutdir="spfft"
+      rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <if condition-unset="no_fftw">
         <dep package="fftw"/>
@@ -22,15 +23,18 @@
   </cmake>
 
   <cmake id="spla" use-ninja="no">
-    <branch repo="spla"  module="v1.5.4.tar.gz" version="1.5.4" checkoutdir="SPLA"/>
+    <branch repo="spla"  module="v1.5.4.tar.gz" version="1.5.4" checkoutdir="SPLA"
+      rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <cmake id="costa" use-ninja="no">
-    <branch repo="costa"  module="v2.1.tar.gz" version="2.1" checkoutdir="COSTA"/>
+    <branch repo="costa"  module="v2.1.tar.gz" version="2.1" checkoutdir="COSTA"
+      rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <cmake id="sirius" use-ninja="no">
-    <branch repo="siriusrepo"  module="v7.3.0.tar.gz" version="7.3.0" checkoutdir="sirius">
+    <branch repo="siriusrepo"  module="v7.3.0.tar.gz" version="7.3.0" checkoutdir="sirius"
+      rename-tarball="${name}-${version}.tar.gz">
       <patch file="sirius-pkgconfig.patch" strip="1" />
     </branch>
     <dependencies>

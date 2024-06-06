@@ -29,18 +29,21 @@
   </autotools>
 
   <distutils id="meson">
-    <branch repo="meson" module="0.63.2.tar.gz" version="0.63.2" checkoutdir="meson" />
+    <branch repo="meson" module="0.63.2.tar.gz" version="0.63.2" checkoutdir="meson"
+      rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="ninja"/>
     </dependencies>
   </distutils>
 
   <cmake id="ninja" use-ninja="no">
-    <branch repo="ninja" module="v1.11.1.tar.gz" version="1.11.1" checkoutdir="ninja"/>
+    <branch repo="ninja" module="v1.11.1.tar.gz" version="1.11.1" checkoutdir="ninja"
+      rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <cmake id="eigen3" use-ninja="no">
-    <branch repo="eigen3" module="3.3.7.tar.bz2" version="3.3.7" checkoutdir="eigen3"/>
+    <branch repo="eigen3" module="3.3.7.tar.bz2" version="3.3.7" checkoutdir="eigen3"
+      rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <cmake id="lapack" use-ninja="no">
