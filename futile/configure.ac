@@ -227,13 +227,14 @@ Options:
 
 Installation paths:
   Source code location:      ${srcdir}
-  Prefix:                    $prefix
-  Exec prefix:               $exec_prefix
+  Prefix:                    ${prefix}
+  Exec prefix:               ${exec_prefix}
   Binaries:                  $bindir
   Static libraries:          $libdir
   Fortran modules:           $moduledir
   Documentation:             $docdir
-  Python:                    $pythondir
+  Python prefix:             ${PYTHON_PREFIX}
+  Pythondir                  ${pythondir}
 "
 
 if test x"$ac_use_mpi" = x"warn" -o x"$withscalapack" = x"warn" ; then
