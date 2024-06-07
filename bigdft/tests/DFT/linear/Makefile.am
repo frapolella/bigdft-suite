@@ -180,7 +180,7 @@ multipoles_waterQM.out.post-out:
 # 	$(PYTHON) get_purities_and_charges.py log-periodic.yaml >> log-periodic.yaml
 
 cleanup.out.post-out:
-	$(abs_top_builddir)/src/bigdft-tool \
+	$(PYTHON) $(abs_top_builddir)/src/bigdft-tool \
       --action='solve-eigensystem' \
       --mpirun='$(run_parallel)' \
       --matrix_format='parallel_mpi-native' \
@@ -190,7 +190,7 @@ cleanup.out.post-out:
       --eval_file='data/evals.mpi' \
       --coeff_file='data/coeffs.mpi' \
 	  >> log.yaml
-	$(abs_top_builddir)/src/bigdft-tool \
+	$(PYTHON) $(abs_top_builddir)/src/bigdft-tool \
       --action='build-KS-orbitals' \
       --mpirun='$(run_parallel)' \
       --matrix_format='parallel_mpi-native' \
@@ -201,7 +201,7 @@ cleanup.out.post-out:
       --ie_ks=5 \
       --coeff_file='data/coeffs.mpi' \
 	  >> log.yaml
-	$(abs_top_builddir)/src/bigdft-tool \
+	$(PYTHON) $(abs_top_builddir)/src/bigdft-tool \
       --action=fragment-multipoles \
       --mpirun='$(run_parallel)' \
       --matrix_format=parallel_mpi-native \
@@ -221,7 +221,7 @@ cleanup.out.post-out:
       --multipole_matrix_2_4=data/mpmat_2_2.mpi \
 	  --orbital_file=orbitals_all.yaml \
 	  >> log.yaml
-	$(abs_top_builddir)/src/bigdft-tool \
+	$(PYTHON) $(abs_top_builddir)/src/bigdft-tool \
       --action=fragment-multipoles \
       --mpirun='$(run_parallel)' \
       --matrix_format=parallel_mpi-native \

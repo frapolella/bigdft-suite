@@ -5,6 +5,7 @@ includedir=@includedir@
 linalglibs=@LINALG_LIBS@
 PYTHON_PREFIX=@PYTHON_PREFIX@
 pythondir=@pythondir@
+futile_pythondir=@pkgpythondir@
 
 Name: futile
 Description: library for Fortran utilities.

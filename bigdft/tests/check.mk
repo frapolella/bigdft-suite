@@ -171,7 +171,7 @@ $(abs_top_builddir)/src/BigDFT2Wannier: $(abs_top_srcdir)/src/BigDFT2Wannier.f90
 	@name=`basename $@ .freq.out | $(SED) "s/[^_]*_\?\(.*\)$$/\1/"` ; \
 	if test -n "${LD_LIBRARY_PATH}" ; then export LD_LIBRARY_PATH=${LD_LIBRARY_PATH} ; fi ; \
 	echo "Running $(run_parallel) $(abs_top_builddir)/src/frequencies -l yes > $@" ; \
-	$(run_serial) $(abs_top_builddir)/src/bigdft-tool -l -n 1
+	$(PYTHON) $(abs_top_builddir)/src/bigdft-tool -l -n 1
 	$(run_parallel) $(abs_top_builddir)/src/frequencies -l yes > $@
 	name=`basename $@ .freq.out` ; \
 	$(MAKE) -f ../Makefile $$name".post-out"
@@ -262,13 +262,13 @@ run_message:
 	if !(test -z "$$name" -o  "$$name" = memguess); then \
 	   if (test ! -f $$name".yaml") && (test ! -f "prepare_QMQM.py"); then \
 	      echo "$(run_serial) $(abs_top_builddir)/src/bigdft-tool -l -n 1 --name=$$name"; \
-	      $(run_serial) $(abs_top_builddir)/src/bigdft-tool -l -n 1 --name=$$name; \
+	      $(PYTHON) $(abs_top_builddir)/src/bigdft-tool -l -n 1 --name=$$name; \
 	   fi; \
 	   name="-n "$$name; \
 	else \
 	   if test ! -f "input.yaml"; then \
 	      echo "$(run_serial) $(abs_top_builddir)/src/bigdft-tool -l -n 1"; \
-	      $(run_serial) $(abs_top_builddir)/src/bigdft-tool -l -n 1; \
+	      $(PYTHON) $(abs_top_builddir)/src/bigdft-tool -l -n 1; \
 	   fi; \
 	fi ;\
 	done

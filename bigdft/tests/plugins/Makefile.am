@@ -1,7 +1,7 @@
 SHORT_TESTDIRS = vol
 LONG_TESTDIRS = $(SHORT_TESTDIRS)
 
-EXTRA_DIST = 
+EXTRA_DIST =
 
 vol-test.post-in:
 	@cp $(abs_top_builddir)/plugins/libvol.so .
@@ -14,7 +14,7 @@ vol-test.post-in:
 	name=`basename $< .out.ref.yaml | sed "s/[^_]*_\?\(.*\)$$/\1/"`  ;\
 	tols=`basename $< .out.ref.yaml` ;\
 	if test -n "$$name" ; then log=log-$$name.yaml ; else log=log.yaml ; fi ; \
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@ 
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@
 
 include $(srcdir)/../check.mk

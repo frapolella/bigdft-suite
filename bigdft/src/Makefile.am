@@ -302,7 +302,7 @@ install: install-recursive
 
 check:
 	chmod ug+x bigdft-tool
-	@if test $(MAKELEVEL) = 0 ; then python $(pythondir)/report.py ; fi
+	@if test $(MAKELEVEL) = 0 ; then $PYTHON @FUTILE_PYTHONDIR@/report.py ; fi
 
 #dependencies
 convolutions_aux.o linear/convolutions_aux.o: linear/filterModule.f90 filterModule.o
