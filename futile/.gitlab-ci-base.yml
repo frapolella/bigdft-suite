@@ -81,7 +81,7 @@ sphinx:
     PYTHON: python3
   before_script:
     - export DEBIAN_FRONTEND=noninteractive
-    - apt update && apt -y install make python3-sphinx python3-sphinx-bootstrap-theme python3-guzzle-sphinx-theme python3-numpy python3-matplotlib python3-distutils git
+    - apt update && apt -y install make python3-sphinx python3-sphinx-bootstrap-theme python3-guzzle-sphinx-theme python3-numpy python3-matplotlib python3-setuptools git
     - *before_doc
   script:
     - PYTHONPATH=$PWD/f2py/usr/lib/python3.10/site-packages:$PWD/sphinx-fortran sphinx-build -M html doc build  #make -f Makefile-sphinx html

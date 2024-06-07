@@ -894,6 +894,7 @@ contains
     character(len=3) :: adv
     character(len=5) :: prefix
     character(len=stream%max_record_length) :: towrite
+    integer:: len_towrite
 
     if(present(istat)) istat=0 !no errors
 
@@ -939,7 +940,7 @@ contains
     !    print *,'thisone'
     sizeb=len(towrite)
     if (.not. present(istat)) then
-       if (len_trim(message) > 0) &
+       if (len_trim(message) > 0) then
             call buffer_string(towrite,sizeb,message,msg_lgt)
     else
        call buffer_string(towrite,sizeb,message,msg_lgt,istat=istat)
