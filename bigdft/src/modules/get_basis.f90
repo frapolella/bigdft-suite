@@ -97,7 +97,7 @@ module get_basis
       type(cdft_data),intent(inout),optional :: cdft
       type(fragmentInputParameters),optional,intent(in) :: input_frag
       type(system_fragment), dimension(:), optional, intent(in) :: ref_frags
-      real(kind=8),dimension(tmb%ham_descr%npsidim_orbs),intent(inout),optional :: hphi_pspandkin
+      real(kind=8),dimension(:),intent(inout),optional :: hphi_pspandkin
       real(kind=8),intent(inout),optional :: eproj, ekin
 
       ! Local variables
