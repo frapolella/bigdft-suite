@@ -43,7 +43,7 @@
 
   <cmake id="eigen3" use-ninja="no">
     <branch repo="eigen3" module="3.3.7.tar.bz2" version="3.3.7" checkoutdir="eigen3"
-      rename-tarball="${name}-${version}.tar.gz"/>
+      rename-tarball="${name}-${version}.tar.bz2"/>
   </cmake>
 
   <cmake id="lapack" use-ninja="no">
