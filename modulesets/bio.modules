@@ -102,7 +102,7 @@
          <dep package="boost"/>
       </if>
     </dependencies>
-    <cmakeargs value="-DRDK_INSTALL_INTREE=OFF" />
+    <cmakeargs value="-DRDK_INSTALL_INTREE=OFF 2>/dev/null" />
   </cmake>
 
   <distutils id="biopython">
