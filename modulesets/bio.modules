@@ -91,7 +91,7 @@
     </dependencies>
   </cmake>
 
-  <cmake id="rdkit" use-ninja="no">
+  <cmake id="rdkit" use-ninja="no" makeargs='2>/dev/null'>
     <branch repo="rdkit" module="Release_2024_03_1.tar.gz" version="2024.03.1"
       checkoutdir="rdkit">
     </branch>
@@ -102,7 +102,7 @@
          <dep package="boost"/>
       </if>
     </dependencies>
-    <cmakeargs value="-DRDK_INSTALL_INTREE=OFF 2>/dev/null" />
+    <cmakeargs value="-DRDK_INSTALL_INTREE=OFF"/>
   </cmake>
 
   <distutils id="biopython">

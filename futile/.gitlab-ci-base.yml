@@ -1,16 +1,15 @@
 .debpackage: &debpackage
   - apt -y install debhelper
   - tar -xf tmp/${CI_PROJECT_NAME}*.tar.bz2
-  - cp tmp/${CI_PROJECT_NAME}-*.tar.bz2 $(echo $(ls tmp/${CI_PROJECT_NAME}-*.tar.bz2) | sed "s;tmp/${CI_PROJECT_NAME}-\(.*\).tar.bz2;${CI_PROJECT_NAME}_\1.orig.tar.bz2;")
   - cp -rp debian/ ${CI_PROJECT_NAME}-*
   - cd ${CI_PROJECT_NAME}-*
   - dpkg-buildpackage
 
 .before_doc: &before_doc
-  - git clone https://gitlab.com/l_sim/f2py
-  - cd f2py
-  - $PYTHON setup.py install --prefix=$PWD/usr
-  - cd -
+  # - git clone https://gitlab.com/l_sim/f2py
+  # - cd f2py
+  # - $PYTHON setup.py install --prefix=$PWD/usr
+  # - cd -
   - git clone https://gitlab.com/l_sim/sphinx-fortran
   - cd sphinx-fortran
   - git checkout lsim
