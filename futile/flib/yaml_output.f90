@@ -940,7 +940,7 @@ contains
     !    print *,'thisone'
     sizeb=len(towrite)
     if (.not. present(istat)) then
-       if (len_trim(message) > 0) then
+       if (len_trim(message) > 0) &
             call buffer_string(towrite,sizeb,message,msg_lgt)
     else
        call buffer_string(towrite,sizeb,message,msg_lgt,istat=istat)
