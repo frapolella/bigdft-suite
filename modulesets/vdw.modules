@@ -38,6 +38,7 @@
     <branch repo="mstore"  module="mstore-0.2.0.tar.xz" version="0.2.0" checkoutdir="mstore"/>
   </cmake>
 
+  <cmake id="test-drive" use-ninja="no">
     <branch repo="test-drive"  module="test-drive-0.4.0.tar.xz" version="0.4.0" checkoutdir="test-drive"/>
   </cmake>
 
