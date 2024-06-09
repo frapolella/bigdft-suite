@@ -12,30 +12,38 @@
   <repository type="tarball" name="pybel" href="./openbabel/scripts/python/"/>
   <repository type="tarball" name="upstream" href="https://gitlab.com/l_sim/bigdft-upstream-tarballs/-/raw/total/"/>
   <repository type="tarball" name="openmmarchive" href="https://github.com/openmm/openmm/archive/refs/tags/" />
-  <repository type="tarball" name="pdbfixer" href="https://github.com/openmm/pdbfixer/archive/refs/tags/v1.8.1.tar.gz" />
   <repository type="tarball" name="openmmforcefields" href="https://github.com/openmm/openmmforcefields/archive/refs/tags/" />
+  <repository type="tarball" name="openff-toolkit" href="https://github.com/openforcefield/openff-toolkit/archive/refs/tags/" />
+  <repository type="tarball" name="openff-units" href="https://github.com/openforcefield/openff-units/archive/refs/tags/" />
+  <repository type="tarball" name="openff-utilities" href="https://github.com/openforcefield/openff-utilities/archive/refs/tags/" />  
+  <repository type="tarball" name="pdbfixer" href="https://github.com/openmm/pdbfixer/archive/refs/tags/" />
   <include href="lowlevel.modules"/>
 
   <distutils id="pdbfixer">
-    <branch repo="pdbfixer" module="v1.8.1.tar.gz" version="1.8.1" checkoutdir="pdbfixer" />
+    <branch repo="pdbfixer" module="1.9.tar.gz" version="1.9" checkoutdir="pdbfixer" 
+      rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
-      <dep package="simtk"/>
+      <dep package="openmm"/>
     </dependencies>
   </distutils>
 
   <distutils id="openff-units">
-    <branch repo="upstream" module="openff-units-0.1.8+10.g6106be8.tar.gz"  version="0.1.8" checkoutdir="openff-units" />
+    <branch repo="openff-units" module="0.2.2.tar.gz"  version="0.2.2" checkoutdir="openff-units"
+     rename-tarball="${name}-${version}.tar.gz"/>
   </distutils>
 
 
   <distutils id="openff-utilities">
-    <branch repo="upstream" module="openff-utilities-0.1.5+4.gc327cab.tar.gz" version="0.1.5" checkoutdir="openff-utilities" />
+    <branch repo="openff-utilities" module="v0.1.12.tar.gz" version="0.1.12" checkoutdir="openff-utilities"
+     rename-tarball="${name}-${version}.tar.gz"/>/>
   </distutils>
 
+
   <distutils id="openff-toolkit">
-    <branch repo="upstream" module="openff-toolkit-0.11.1+2.gcd3b78ef.tar.gz" version="0.11.1" checkoutdir="openff-toolkit" />
+    <branch repo="openff-toolkit" module="0.16.0.tar.gz" version="0.16.0" checkoutdir="openff-toolkit"
+     rename-tarball="${name}-${version}.tar.gz" />
     <dependencies>
-      <dep package="simtk"/>
+      <dep package="openmm"/>
       <if condition-set="amber">
          <dep package="ambertools"/>
       </if>
@@ -43,7 +51,8 @@
   </distutils>
 
   <distutils id="openmmforcefields">
-    <branch repo="upstream" module="openmmforcefields-0.11.2+1.g9309ba8.tar.gz" version="0.11.2" checkoutdir="openmmforcefields" />
+    <branch repo="openmmforcefields" module="0.12.0.tar.gz" version="0.12.0" checkoutdir="openmmforcefields"
+     rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="openff-toolkit"/>
       <dep package="openff-units"/>
@@ -70,7 +79,8 @@
   </distutils>
 
   <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
-    <branch repo="openmmarchive" module="7.7.0.tar.gz" version="7.7.0" checkoutdir="openmm"/>
+    <branch repo="openmmarchive" module="8.1.1.tar.gz" version="8.1.1" checkoutdir="openmm"
+      rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <if condition-unset="no_swig">
         <dep package="swig"/>
@@ -84,7 +94,6 @@
   <cmake id="rdkit" use-ninja="no">
     <branch repo="rdkit" module="Release_2024_03_1.tar.gz" version="2024.03.1"
       checkoutdir="rdkit">
-    <!--<patch file="cmake-rdkit-systems-iostream.patch" strip="1" /> -->
     </branch>
     <dependencies>
       <dep package="eigen3"/>
@@ -112,7 +121,6 @@
     <branch repo="upstream" module="AmberTools22.tar.bz2" version="22"
       checkoutdir="ambertools">
     </branch>
-    <cmakeargs value="-DCOMPILER=INTEL -DMPI=TRUE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE" />
   </cmake>
 
 </moduleset>

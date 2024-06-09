@@ -55,6 +55,7 @@ module_cmakeargs.update({
     'hdf5': "-DCMAKE_CXX_COMPILER='icpx' -DCMAKE_Fortran_COMPILER='ifx' -DCMAKE_C_COMPILER='gcc'",
     'dbfft': "-DCMAKE_CXX_COMPILER=icpx", 'openbabel': "-DCMAKE_CXX_COMPILER=g++",
     'dftd3': '-Dpython=true -Dpython_version=${PYTHON} -DBLAS_LIBRARIES="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl -lstdc++"',
+    'ambertools' : "-DCOMPILER=INTEL -DMPI=TRUE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE"
 })
 
 module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER='mpicxx' -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON " # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8
