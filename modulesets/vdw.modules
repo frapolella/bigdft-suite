@@ -25,7 +25,7 @@
     <cmakeargs value="-DUSE_GNU_INSTALL_CONVENTION=Yes -DENABLE_IN_SOURCE_BUILDS=ON"/>
   </cmake>
 
-  <cmake id="mctc-lib">
+  <cmake id="mctc-lib" use-ninja="no">
     <branch repo="mctc-lib"  module="v0.3.1.tar.gz" version="0.3.1" checkoutdir="mctc-lib"
       rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
@@ -34,7 +34,7 @@
     </dependencies>
   </cmake>
 
-  <cmake id="mstore">
+  <cmake id="mstore" use-ninja="no">
     <branch repo="mstore"  module="mstore-0.2.0.tar.xz" version="0.2.0" checkoutdir="mstore"/>
   </cmake>
 
@@ -42,14 +42,14 @@
     <branch repo="test-drive"  module="test-drive-0.4.0.tar.xz" version="0.4.0" checkoutdir="test-drive"/>
   </cmake>
 
-  <cmake id="toml-f">
+  <cmake id="toml-f" use-ninja="no">
     <branch repo="toml-f"  module="toml-f-0.3.1.tar.xz" version="0.3.1" checkoutdir="toml-f"/>
     <dependencies>
       <dep package="test-drive"/>
     </dependencies>
   </cmake>
 
-  <cmake id="dftd3">
+  <cmake id="dftd3" use-ninja="no">
     <branch repo="dftd3"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dftd3"
       rename-tarball="${name}-${version}.tar.gz"/>
     <!-- <mesonargs value="-Dpython=true -Dpython_version=$(which python3)"/> -->
