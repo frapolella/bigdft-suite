@@ -91,7 +91,7 @@
     </dependencies>
   </cmake>
 
-  <cmake id="rdkit" use-ninja="no" makeargs='2>/dev/null'>
+  <cmake id="rdkit" use-ninja="no">
     <branch repo="rdkit" module="Release_2024_03_1.tar.gz" version="2024.03.1"
       checkoutdir="rdkit">
     </branch>
