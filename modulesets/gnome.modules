@@ -10,11 +10,7 @@
   <distutils id="pygobject">
     <branch repo="gnome.org" version="3.42" module="pygobject/3.42/pygobject-3.42.0.tar.xz" >
     </branch>
-    <!-- <branch repo="gnome.org" version="3.28" module="pygobject/3.28/pygobject-3.28.2.tar.xz" >
-      <patch file="pygobject-tp_print.patch"  strip="0"/>
-    </branch> -->
     <dependencies>
-      <dep package="glib"/>
       <dep package="gobject-introspection"/>
     </dependencies>
   </distutils>
@@ -27,7 +23,6 @@
       <dep package="bison"/>
       <dep package="flex"/>
       <dep package="glib"/>
-      <!--<dep package="python2-devel"/>-->
     </dependencies>
   </autotools>
 

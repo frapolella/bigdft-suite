@@ -182,7 +182,6 @@
   <metamodule id="fortran-upstream">
     <dependencies>
       <dep package="GaIn"/>
-      <dep package="ntpoly"/>
       <if condition-set="sirius">
         <dep package="sirius"/>
       </if>
