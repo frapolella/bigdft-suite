@@ -2,11 +2,10 @@
 #This is a python script which is executed by the build suite
 
 #Add the condition testing to run tests and includes PyYaml
+conditions.extend(["sirius","python"])
 conditions.add("bio")
 conditions.add("ase")
 conditions.add("vdw")
-conditions.add("python")
-conditions.add("sirius")
 conditions.add("devdoc")
 conditions.add("simulation")
 conditions.add("dill")
@@ -25,7 +24,6 @@ os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 #here follow the configuration instructions for the modules built
 #we specify the configurations for the modules to customize the options if needed
 autogenargs = env_configuration()
-os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
 os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
 os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
 os.environ['I_MPI_F90']='ifx'
@@ -44,25 +42,36 @@ def get_include_dir():
 
 module_autogenargs.update({
 'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "",
-'dill': "", 'libffi': "CC=icx", 'glib':"AUTOMAKE=automake ACLOCAL=aclocal CC=gcc CXX=g++",
-'gobject-introspection': "PYTHON=$PYTHON", 'dnaviewer': "", 'lsim-f2py': "",
-'pygobject': "", 'v_sim-dev': "PYTHON=$PYTHON CC=icx"
+'dill': "", 'dnaviewer': "", 'lsim-f2py': "",
+'v_sim-dev': "PYTHON=$PYTHON CC=icx"
 })
 
 module_cmakeargs.update({
     'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpif90' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' ",
     'rdkit': "-DCMAKE_CXX_FLAGS_RELEASE='-Wno-error=enum-constexpr-conversion' -DRDK_INSTALL_COMIC_FONTS=OFF -DPYTHON_EXECUTABLE=${PYTHON} -DPYTHON_LIBRARY=${INTELPYTHON}/lib -DPYTHON_INCLUDE_DIR="+get_include_dir(),
-    'hdf5': "-DCMAKE_CXX_COMPILER='icpx' -DCMAKE_Fortran_COMPILER='ifx' -DCMAKE_C_COMPILER='gcc'",
     'dbfft': "-DCMAKE_CXX_COMPILER=icpx", 'openbabel': "-DCMAKE_CXX_COMPILER=g++",
     'dftd3': '-Dpython=true -Dpython_version=${PYTHON} -DBLAS_LIBRARIES="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl -lstdc++"',
     'ambertools' : "-DCOMPILER=AUTO -DMPI=FALSE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE"
 })
 
-module_cmakeargs['spfft'] = "-DCMAKE_CXX_COMPILER='mpicxx' -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON " # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8
-module_autogenargs['gsl'] = env_configuration()
-module_autogenargs['hdf5'] = env_configuration() + " --enable-fortran --disable-deprecated-symbols --disable-filters --disable-parallel --with-zlib=no --with-szlib=no" #--disable-shared --enable-static=yes
-module_cmakeargs['sirius'] = "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64"
-module_cmakeargs['costa'] = "-DCMAKE_CXX_FLAGS=-fPIC"
-#prefix='/nfs/site/home/bauinger/bigDFT_benchmarks/upstream'
+
 module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=YES"
+
+
+#pygobject suite
+os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
+module_autogenargs.update({
+'libffi': "CC=icx", 'glib':"AUTOMAKE=automake ACLOCAL=aclocal CC=gcc CXX=g++",
+'gobject-introspection': "PYTHON=$PYTHON", 'pygobject': ""})
+
+
+#sirius suite
+module_cmakeargs.update({
+    'hdf5': "-DCMAKE_CXX_COMPILER='icpx' -DCMAKE_Fortran_COMPILER='ifx' -DCMAKE_C_COMPILER='gcc'",
+    'spfft': "-DCMAKE_CXX_COMPILER='mpicxx' -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON ", # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8,
+    'sirius': "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64",
+    'costa': "-DCMAKE_CXX_FLAGS=-fPIC"
+})
+
+
 prefix='/opt/upstream'

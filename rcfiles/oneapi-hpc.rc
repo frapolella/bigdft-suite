@@ -7,13 +7,13 @@ conditions.add("no_upstream")
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
 def env_configuration():
-    return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" CFLAGS=-fPIC --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_scalapack_lp64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -lmkl_blacs_intelmpi_lp64 -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes  --enable-dynamic-libraries --with-yaml-path=/opt/intel/oneapi/intelpython/python3.9 --cache-file=/opt/bigdft/config.cache"""
+    return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" CFLAGS=-fPIC --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_scalapack_lp64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -lmkl_blacs_intelmpi_lp64 -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes  --enable-dynamic-libraries --cache-file=/opt/bigdft/config.cache""" #--with-yaml-path=/opt/intel/oneapi/intelpython/python3.9 
 #the following command sets the environment variable to give these settings
 #to all the modules
 import os
 os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
 import jhbuild.environment as env
-env.addpath('LD_LIBRARY_PATH','/opt/intel/oneapi/intelpython/python3.9/lib')
+env.addpath('LD_LIBRARY_PATH', os.path.join(os.environ['INTELPYTHON'],'lib'))
 
 os.environ['I_MPI_F90']='ifx'
 os.environ['I_MPI_CC']='icx'
@@ -25,5 +25,8 @@ os.environ['CXX']='mpicxx'
 #here follow the configuration instructions for the modules built
 #we specify the configurations for the modules to customize the options if needed
 autogenargs = env_configuration()
+
+module_cmakeargs.update({
+    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER=$FC -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes"})
 
 extra_prefixes=["/opt/upstream"]
