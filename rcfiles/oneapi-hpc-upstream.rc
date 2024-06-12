@@ -2,7 +2,7 @@
 #This is a python script which is executed by the build suite
 
 #Add the condition testing to run tests and includes PyYaml
-conditions.union(set(["sirius",
+conditions=set(list(conditions)+["sirius",
                       "python",
                       "bio",
                       "ase",
@@ -12,7 +12,7 @@ conditions.union(set(["sirius",
                       "dill",
                       "boost",
                       "amber",
-                      "spg"]))
+                      "spg"])
 #List the module the this rcfile will build
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
