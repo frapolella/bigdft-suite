@@ -51,7 +51,7 @@ def dump_boost_config():
      : """+version+"""
      : """+environ['PYTHON']+"""
      : """+get_include_dir()+"""
-     : """path.join(environ['INTELPYTHON'],'lib')+"""
+     : """+path.join(environ['INTELPYTHON'],'lib')+"""
      ; 
  
     """
