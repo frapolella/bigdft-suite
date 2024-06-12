@@ -41,11 +41,32 @@ def get_include_dir():
     includes = check_output([py3config,'--includes'])
     return includes.split()[0][2:].decode("utf-8")
 
+def dump_boost_config():
+    import sys
+    from os import environ, path
+    version = ".".join(map(str, sys.version_info[:2]))
+    config="""
+
+    using python 
+     : """+version+"""
+     : """+environ['PYTHON']+"""
+     : """+get_include_dir()+"""
+     : """path.join(environ['INTELPYTHON'],'lib')+"""
+     ; 
+ 
+    """
+    with open(path.join(environ['BIGDFT_SUITE_CHECKOUTROOT'],'boost-user-config.jam'),'w') as ofile:
+        ofile.write(config)
+    return ""
+
 module_autogenargs.update({
 'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "",
 'dill': "", 'dnaviewer': "", 'lsim-f2py': "",
+'boost': dump_boost_config(),
 'v_sim-dev': "PYTHON=$PYTHON CC=icx"
 })
+
+
 
 module_cmakeargs.update({
     'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpif90' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' ",
