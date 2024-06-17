@@ -86,7 +86,7 @@
   </autotools>
 
   <autotools id="bigdft" autogen-sh="autoreconf">
-    <branch repo="local" module="bigdft-1.9.4.*.tar.gz" version="1.9.4" checkoutdir="bigdft"/>
+    <branch repo="local" module="bigdft-1.9.5.*.tar.gz" version="1.9.5" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
