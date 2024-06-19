@@ -162,7 +162,7 @@ class Translation(RotoTranslation):
     def __init__(self, t):
         import numpy
         self.R = None
-        self.t = numpy.mat(t).reshape(3, 1)
+        self.t = numpy.asmatrix(t).reshape(3, 1)
         self.J = 0.0
 
 
@@ -448,7 +448,7 @@ class Fragment(MutableSequence):
         Todo: define the ellipsoid.
         """
         import numpy as np
-        Imat = np.mat(np.zeros(9).reshape(3, 3))
+        Imat = np.asmatrix(np.zeros(9).reshape(3, 3))
         for at in self:
             rxyz = np.array(at.get_position()) - center
             Imat[0, 0] += rxyz[0]**2  # rxyz[1]**2+rxyz[2]**2
