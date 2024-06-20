@@ -514,13 +514,13 @@ class Fragment(MutableSequence):
         Args:
           angle (float): angle to rotate along the axis.
           axis (list): a list of floats defining the vector to rotate along.
-          centroid (list): a list of floats defining the center from which
+          centroid (lismatt): a list of floats defining the center from which
             the axis comes out. If not specified, we pick the centroid of the
             fragment.
           units (str): either radians or degrees.
         """
         from math import pi, cos, sin
-        from numpy import mat, array
+        from numpy import asmatrix, array
         from numpy.linalg import norm
 
         # Deal with the units.
@@ -547,7 +547,7 @@ class Fragment(MutableSequence):
         y = vec[1]
         z = vec[2]
 
-        rot = mat([
+        rot = asmatrix([
                    [t*x*x + c,    t*x*y - z*s, t*x*z + y*s],
                    [t*x*y + z*s,  t*y*y + c,   t*y*z - x*s],
                    [t*x*z - y*s,  t*y*z + x*s, t*z*z + c]
