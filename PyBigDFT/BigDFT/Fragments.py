@@ -573,7 +573,7 @@ class Fragment(MutableSequence):
           units (str): either radians or degrees.
         """
         from math import cos, sin, pi
-        from numpy import mat, identity
+        from numpy import asmatrix, identity
 
         # Deal with the units.
         if units == "degrees":
@@ -597,21 +597,21 @@ class Fragment(MutableSequence):
         # Build the rotation
         rot = identity(3)
         if x:
-            rx = mat([
+            rx = asmatrix([
                 [1.0,        0.0,       0.0],
                 [0.0,        cos(xval), -sin(xval)],
                 [0.0,        sin(xval),  cos(xval)]
             ])
             rot = rx.dot(rot)
         if y:
-            ry = mat([
+            ry = asmatrix([
                 [cos(yval), 0.0,        sin(yval)],
                 [0.0,        1.0,        0.0],
                 [-sin(yval), 0.0,        cos(yval)]
             ])
             rot = ry.dot(rot)
         if z:
-            rz = mat([
+            rz = asmatrix([
                 [cos(zval), -sin(zval), 0.0],
                 [sin(zval),  cos(zval), 0.0],
                 [0.0,        0.0,       1.0]
