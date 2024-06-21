@@ -283,81 +283,95 @@ def file_tail(filename):
     return tailout
 
 
-def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
-                 intermediate_branch='tmp_update', git_ssh='ssh', url=None,
-                 host=None, computer_spec={}, **kwargs):
+def code_updater(remote_sourcedir, **kwargs):
     """A Dataset to update the code remotely.
 
     This function creates a dataset that can be used to update the code
     in a remote machine prior to compilation.
-    A remote computer is created from the `get_computer_specs` function with
-    the provided arguments, and the action ``update``
 
     Args:
 
-        sourcedir (str): path of the local sourcedir
-        remote_sourcedir (str): the remote directory
-        branch (str): the local branch to be remotely pushed
-        remote_branch (str): the remote branch in which the source tree will end
-        intermediate_branch (str): the intermediate branchi which will be used for the update
-        git_ssh (std): the ssh command which will be used for the transfer, useful for the sshpass case.
-        url(~py:remotemanager:URL): a url class used to the Dataset creation.
-           Such class should be created with the `get_computer` function,
-           or a minima from the `computer_from_specs` inner function,
-           as its parser function should be `computerparser`.
-        host (str): host name of the computer database to update the computer.
-           Can be useful only if `url` is not provided.
-        computer_spec (dict): extra spec to complement the host.
-           Can be useful only if `url` is not provided.
-        **kwargs: to be used for the creation of the remote url.
+        remote_sourcedir (str): the remote directory.
 
-    Returns:
-        py:remotemanager:Dataset : the Dataset instance containing one
-           single runner which issue the compilation. Ready to run.
-           The `fetch_results()` command on such dataset retrieved in the
-           `compile` directory, two files, the `compile_stdout` and `compile_stderr`
-           which can be inspected for potential problems.
-           The results of this single runner contains the last lines of the stdout file.
-
+        **kwargs: other arguments of the dataset. Used also to create the basecomputer and dataset.
+            Main arguments are listed below.
+        
+            sourcedir (str): path of the local sourcedir. Defaults to $BIGDFT_SUITE_SOURCES.
+            
+            branch (str): the local branch to be remotely pushed. 'devel' branch is used as default.
+            
+            remote_branch (str): the remote branch in which the source tree will end.
+                 Defaults to ``devel``.
+        
+            remote (str): the name git would employ for the remote host.
+            
+            intermediate_branch (str): the intermediate branch which will be used for the update.
+            
+            git_command (str): the git executable. Defaults to ``git``.
+            
+            git_ssh (str): the ssh command which will be used for the transfer, useful for the sshpass case.
+                Defaults to ``url.ssh.rstrip(url.userhost)``.
+           
     """
-    from remotemanager import Dataset
-    lhs, lhsd = get_computer_specs('localhost', action='push_to_remote')
-    lh = computer_from_specs(lhs, **lhsd)()
+    def async_run(ds, name):
+        ds.run(force=True, asynchronous=False)
+        ds.fetch_results()
+        assert all(ds.is_finished), name+' dataset not correctly ended'
+        print(ds.results[0])
+        
+    from remotemanager import BaseComputer,Dataset
+    from os import environ
+   
+    template_push="""#!/bin/bash
+export SOURCEDIR=#sourcedir:default=$BIGDFT_SUITE_SOURCES#
+export BRANCH=#branch:default=devel#
+export REMOTE=#host_id:optional=False#
+export REMOTE_ID=#remote:default={host_id}#
+export REMOTE_SOURCEDIR=#remote_sourcedir:optional=False#
+export REMOTE_BRANCH=#intermediate_branch:default=tmp_update#
+export GIT="#git_command:default=git#"
+export GIT_SSH_COMMAND="#git_ssh:default=ssh#" #environment variable for git
+export REMOTE_URL=git+ssh://${REMOTE}${REMOTE_SOURCEDIR}
+echo "Including $REMOTE_URL as $REMOTE"
+if ${GIT} remote -v | grep -Fq "${REMOTE_ID}"; then ${GIT} remote set-url ${REMOTE_ID} ${REMOTE_URL}; else ${GIT} remote add ${REMOTE_ID} ${REMOTE_URL}; fi
+echo "Delete remote target if non empty"
+${GIT} push ${REMOTE_ID} --delete ${REMOTE_BRANCH}
+echo "Pushing external repo"
+${GIT} push --tags ${REMOTE_ID} ${BRANCH}:${REMOTE_BRANCH}
+echo 'Pushing ended'"""
 
-    ds_push=Dataset(file_tail, url=lh, name='push_to_remote', skip=False,
-               local_dir='compile',
-               remote_dir= sourcedir,
-               extra_files_recv=['compile_stdout', 'compile_stderr'],
-               verbose=False)
+    template_update="""#!/bin/bash
+export SOURCEDIR=#remote_sourcedir:optional=False#
+export BRANCH=#remote_branch:default=devel#
+export REMOTE_BRANCH=#intermediate_branch:default=tmp_update#
+echo "Pulling external repo into build"
+git checkout ${REMOTE_BRANCH}
+git checkout -f
+git checkout ${BRANCH}
+git merge ${REMOTE_BRANCH}
+echo 'Merging finished'"""
 
-    ds_push.append_run(sourcedir=sourcedir, remote_sourcedir=remote_sourcedir,
-                       branch=branch, remote_branch=intermediate_branch,
-                       remote=url.host, git_ssh=git_ssh, args={'filename': 'compile_stdout'})
+    localhost = BaseComputer(template=template_push)
+    url = BaseComputer(template=template_update, **kwargs)
+    push = Dataset(None,
+                   url=localhost,
+                   remote_dir=kwargs.get('sourcedir', environ['BIGDFT_SUITE_SOURCES']),                  
+                   **kwargs)
+    push.wipe_runs()
+    push.append_run(git_ssh=kwargs.get('git_ssh', url.ssh.rstrip(url.userhost)),
+                    host_id=url.userhost,
+                    remote_sourcedir=remote_sourcedir)
+    async_run(push, 'Push')
+    push.hard_reset()
 
-    ds_push.run(asynchronous=False)
-
-    ds_push.fetch_results()
-    assert all(ds_push.is_finished), 'Push dataset not correctly ended'
-    print(ds_push.results[0])
-    ds_push.hard_reset()
-
-    if url is None:
-        # then we can execute the git update remotely
-        rs, rsd = get_computer_specs(host=host, computer_spec=computer_spec, action='update')
-        url = computer_from_specs(rs, **rsd)(**kwargs)
-
-    ds_update=Dataset(file_tail, url=url, name='update', skip=False,
-               local_dir='compile',
-               remote_dir= remote_sourcedir,
-               extra_files_recv=['compile_stdout', 'compile_stderr'],
-               verbose=False)
-
-    ds_update.append_run(sourcedir=remote_sourcedir,
-                         branch=remote_branch, remote_branch=intermediate_branch,
-                         args={'filename': 'compile_stdout'})
-
-    return ds_update
-
+    update = Dataset(None,
+                     url=url,
+                     remote_dir=remote_sourcedir, **kwargs)
+    update.wipe_runs()
+    update.append_run(remote_sourcedir=remote_sourcedir)
+    async_run(update, 'Update')
+    update.hard_reset()
+    
 
 
 def code_compiler(url, **kwargs):
