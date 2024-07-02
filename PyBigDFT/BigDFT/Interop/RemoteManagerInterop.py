@@ -319,7 +319,7 @@ def code_updater(remote_sourcedir, **kwargs):
         assert all(ds.is_finished), name+' dataset not correctly ended'
         print(ds.results[0])
         
-    from remotemanager import BaseComputer,Dataset
+    from remotemanager import BaseComputer, Dataset
     from os import environ
    
     template_push="""#!/bin/bash
