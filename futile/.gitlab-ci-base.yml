@@ -6,10 +6,10 @@
   - dpkg-buildpackage
 
 .before_doc: &before_doc
-  # - git clone https://gitlab.com/l_sim/f2py
-  # - cd f2py
-  # - $PYTHON setup.py install --prefix=$PWD/usr
-  # - cd -
+  - git clone https://gitlab.com/l_sim/f2py
+  - cd f2py
+  - $PYTHON setup.py install --prefix=$PWD/usr
+  - cd -
   - git clone https://gitlab.com/l_sim/sphinx-fortran
   - cd sphinx-fortran
   - git checkout lsim
