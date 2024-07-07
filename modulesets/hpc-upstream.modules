@@ -48,7 +48,7 @@
   </cmake>
 
   <cmake id="dbfft" use-ninja="no">
-     <branch repo="dbfft"  module="v0.3.6.tar.gz" version="0.3.6" checkoutdir="dbfft"/>
+     <branch repo="dbfft"  module="v0.3.6.tar.gz" version="0.3.6" checkoutdir="dbfft" rename-tarball="${name}-${version}.tar.gz"/>
      <dependencies>
       <if condition-set="no_intel_gpu">
          <dep package="levelzero"/>
@@ -58,7 +58,7 @@
   </cmake>
 
   <cmake id="levelzero" use-ninja="no">
-     <branch repo="levelzero"  module="v1.13.1.tar.gz" version="1.13.1" checkoutdir="levelzero"/>
+     <branch repo="levelzero"  module="v1.13.1.tar.gz" version="1.13.1" checkoutdir="levelzero" rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <cmake id="intelruntime" use-ninja="no">
