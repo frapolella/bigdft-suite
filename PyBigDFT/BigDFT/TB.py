@@ -118,7 +118,7 @@ class TightBinding():
 
         return dd[idmin]
 
-    def shell_matrix(self, sys_e, mat, metadata):
+    def shell_matrix(self, sys_e, mat, metadata, idx):
         """
         Given a mapping between atom sites and their periodic images, retrieves
         their matrices from a linear-scaling calculation. The correspondance 
@@ -139,9 +139,10 @@ class TightBinding():
         from numpy import array, argmin, meshgrid, cumsum
         from scipy.spatial import distance_matrix
 
-        idx = self.matching_index(sys_e)['idx']
+        # idx = self.matching_index(sys_e)['idx']
         id_mat = [metadata.atoms[i].get('indices') for i in idx]
-        id_orb = cumsum([0]+[len(i) for i in id_mat])
+        id_sym = [metadata.atoms[i].get('sym') for i in idx]
+        id_orb = list(cumsum([0]+[len(i) for i in id_mat]))
 
         pos = array([at.get_position(units='angstroem') 
                      for at in sys_e.get_atoms()])
@@ -151,7 +152,7 @@ class TightBinding():
         for (i, j, idk), R_ij in self.R_sh.items():
             r_j = array([pos[idx[i]] + R_ij])
             d_ij = distance_matrix(pos, r_j)
-            idx_j = argmin(d_ij)
+            idx_j = argmin(d_ij) # lattice aperiodicity !! 
             idH_i = metadata.atoms[idx[i]].get('indices')
             idH_j = metadata.atoms[idx_j].get('indices')
             X, Y = meshgrid(idH_i, idH_j)
@@ -159,7 +160,7 @@ class TightBinding():
             H_sh.update({(i, j, idk): h_ij})
             S_sh.update({(i, j, idk): s_ij})
 
-        return {'id': {'atoms': idx, 'orbs': list(id_orb)},
+        return {'id': {'idx': idx, 'sym': id_sym, 'orbs': id_orb},
                 'h': H_sh, 's': S_sh}
 
     def k_path(self, hsp, n=101):
@@ -216,17 +217,19 @@ class TightBinding():
         from scipy.linalg import eigh
 
         Ek = zeros(Hk.shape[:2])
+        vk = zeros(Hk.shape)
         for ik in range(len(k)):
             try:
                 w, v = eigh(Hk[ik], b=Sk[ik])
             except ValueError:
                 print("Error at ik=", ik)
             Ek[ik, :] = w
+            vk[ik, :] = v
 
-        return Hk, Sk, Ek
+        return Hk, Sk, Ek, vk
 
 
-def plot_bs(k, Ek, ax=None):
+def plot_bs(k, Ek, ax=None, color=None):
     """
     Given a k-path and its eigenvalues, plot the band structure
     """
@@ -238,7 +241,7 @@ def plot_bs(k, Ek, ax=None):
 
     if ax is None:
         _, ax = plt.subplots(figsize=(3.2, 4.8))
-    plt.plot(kpath, Ek*AU_eV, ms=.7)
+    plt.plot(kpath, Ek*AU_eV, ms=.7, color=color)
     plt.xlim([0, kpath[-1]])
     plt.xticks([])
     plt.yticks(size=8)
