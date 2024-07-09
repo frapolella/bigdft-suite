@@ -1792,7 +1792,7 @@ contains
                at%astruct%shift, at%astruct%iatype, at%astruct%rxyz, &
                at%nzatom, at%nelpsp, at%astruct%atomnames, &
                tmb%orbs%onwhichatom, &
-               trim(filename//'sparsematrix_metadata.dat'))
+               trim(filename)//'sparsematrix_metadata.dat')
       end if
 
       call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
@@ -2015,7 +2015,7 @@ contains
       if (write_dense) then
          call write_dense_matrix(iproc, nproc, comm, smat, mat, &
               uncompress=.true., &
-              filename=trim(filename//trim(matname)//'.bin'), &
+              filename=trim(filename)//trim(matname)//'.bin', &
               binary=binary)
       end if
 
@@ -2024,10 +2024,10 @@ contains
               call get_sparse_matrix_format(iformat, sparse_format)
               call write_sparse_matrix(sparse_format, iproc, nproc, &
                    comm, smat, mat, &
-                   trim(filename//trim(matname)//'_sparse'), write_matmul)
+                   trim(filename)//trim(matname)//'_sparse', write_matmul)
           else
               call bigpoly_write_matrix(iproc, nproc, comm, smat, mat, &
-                   trim(filename//trim(matname)//'_sparse'), binary, nspin)
+                   trim(filename)//trim(matname)//'_sparse', binary, nspin)
           end if
       end if
 
