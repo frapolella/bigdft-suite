@@ -389,7 +389,7 @@ module rhopotential
       end if
       call timing(bigdft_mpi%iproc,'Pot_commun    ','OF')
          
-      ! Prepare orbital independant potential.
+      ! Prepare orbital independent potential.
       call timing(bigdft_mpi%iproc,'Pot_after_comm','ON')
       lt%ispot = f_malloc_ptr(orbs%norbp, id = "lt%ispot")
       lt%ownPot = .true.
