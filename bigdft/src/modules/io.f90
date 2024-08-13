@@ -342,6 +342,8 @@ contains
       use processgridmodule, only : constructprocessgrid, destructprocessgrid    
       use psmatrixmodule, only : matrix_ps, destructmatrix, writematrixtomatrixmarket, writematrixtobinary, GetMatrixSlice  
       use locregs
+      use sparsematrix_types
+      use chess_utils
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,mat_format
@@ -1748,6 +1750,7 @@ contains
       use module_bigdft_output
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use sparsematrix_types
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
       integer,intent(in) :: iformat !< 1: plain sparse, 11: plain dense, 21: plain both (later extend to other than plain formats...)

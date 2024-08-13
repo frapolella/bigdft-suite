@@ -2112,7 +2112,8 @@ module multipole
     subroutine calculate_multipole_matrix(iproc, nproc, l, m, nphi, phi1, phi2, nphir, hgrids, &
          orbs, collcom, lzd, smmd, smat, aux, locregcenter, ingegration_volume, multipole_matrix)
       use module_precisions
-      use module_types, only: orbitals_data, comms_linear, local_zone_descriptors, linmat_auxiliary
+      use module_types, only: orbitals_data, comms_linear, local_zone_descriptors
+      use chess_utils, only: linmat_auxiliary
       use locreg_operations,only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
       use sparsematrix_base, only: sparse_matrix, matrices, sparse_matrix_metadata
       use communications_base, only: TRANSPOSE_FULL
@@ -2223,8 +2224,8 @@ module multipole
                lzd, at, denspot, orthpar, shift, multipole_matrix_in, ice_obj, filename, &
                multipole_centers)
       !use module_base, except_gp => gp
-      use module_types, only: orbitals_data, comms_linear, local_zone_descriptors, orthon_data, DFT_local_fields, comms_linear, &
-                              linmat_auxiliary
+      use module_types, only: orbitals_data, comms_linear, local_zone_descriptors, orthon_data, DFT_local_fields, comms_linear
+      use chess_utils, only: linmat_auxiliary
       use sparsematrix_base, only: sparse_matrix, matrices, sparsematrix_malloc0, assignment(=), &
                                    sparsematrix_malloc, matrices_null, sparsematrix_malloc_ptr, deallocate_matrices, &
                                    SPARSE_TASKGROUP, sparse_matrix_metadata
@@ -6497,7 +6498,8 @@ END SUBROUTINE calculate_dipole_moment
     subroutine calculate_and_write_multipole_matrices(iproc, nproc, nphi, nphir, lphi, hgrids, &
                orbs, collcom, lzd, smmd, smats, auxs, rxyz, shift, centers_auto, filename, &
                write_multipole_matrices_mode, write_matmul, multipole_centers)
-      use module_types, only: orbitals_data, comms_linear, local_zone_descriptors, linmat_auxiliary
+      use module_types, only: orbitals_data, comms_linear, local_zone_descriptors
+      use chess_utils, only: linmat_auxiliary
       use sparsematrix_base, only: sparse_matrix, matrices, assignment(=), matrices_null, &
                                    sparsematrix_malloc_ptr, SPARSE_TASKGROUP, sparse_matrix_metadata, &
                                    deallocate_matrices

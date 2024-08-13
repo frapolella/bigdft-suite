@@ -22,7 +22,7 @@ module module_types
   use module_atoms, only: atoms_data,symmetry_data,atomic_structure
   use module_dpbox, only: denspot_distribution,dpbox_null
   use communications_base, only: comms_linear, comms_cubic, p2pComms
-  use sparsematrix_base, only: matrices, sparse_matrix, sparse_matrix_metadata
+  !use sparsematrix_base, only: matrices, sparse_matrix, sparse_matrix_metadata
   use foe_base, only: foe_data
   use m_pawcprj, only: pawcprj_type
   use m_paw_an, only: paw_an_type
@@ -37,6 +37,7 @@ module module_types
   use diis_sd_optimization, only: diis_objects
   use wrapper_MPI, only: fmpi_win, fmpi_irecvbuf, nullify_fmpi_irecvbuf
   use f_enums
+  use chess_utils, only: linear_matrices
 
   implicit none
 
@@ -185,40 +186,6 @@ module module_types
   !  real(kind=8) :: fscale_upperbound       !< upper bound for the error function decay length
   !  integer :: evbounds_isatur, evboundsshrink_isatur, evbounds_nsatur, evboundsshrink_nsatur !< variables to check whether the eigenvalue bounds might be too big
   !end type foe_data
-
-  type, public :: matrixindex_lookup
-      integer,dimension(:),pointer :: ind_compr
-  end type matrixindex_lookup
-
-  type,public :: matrixindex_in_compressed_fortransposed2
-      type(matrixindex_lookup),dimension(-1:1) :: section !< One section for the "negative" and one for the "positive" part (the 0 in the middle is unavoidable)
-      integer :: offset_compr
-  end type matrixindex_in_compressed_fortransposed2
-
-  !!type,public :: matrixindex_in_compressed_fortransposed
-  !!    integer,dimension(:),pointer :: ind_compr !< lookup arrays for transposed operations
-  !!    integer :: offset_compr
-  !!end type matrixindex_in_compressed_fortransposed
-
-  type,public :: linmat_auxiliary
-      !!type(matrixindex_in_compressed_fortransposed),dimension(:),pointer :: mat_ind_compr
-      type(matrixindex_in_compressed_fortransposed2),dimension(:),pointer :: mat_ind_compr2
-  end type linmat_auxiliary
-
-  type,public :: linear_matrices
-      type(sparse_matrix),dimension(3) :: smat !< small: sparsity pattern given by support function cutoff
-                                               !! medium: sparsity pattern given by SHAMOP cutoff
-                                               !! medium: sparsity pattern given by kernel cutoff
-
-      type(sparse_matrix),dimension(:),pointer :: ks !< sparsity pattern for the KS orbitals (i.e. dense); spin up and down
-      type(sparse_matrix),dimension(:),pointer :: ks_e !< sparsity pattern for the KS orbitals including extra stated (i.e. dense); spin up and down
-      type(sparse_matrix_metadata) :: smmd !< metadata of the sparse matrices
-      type(matrices) :: ham_, ovrlp_, kernel_
-      type(matrices),dimension(3) :: ovrlppowers_
-      type(linmat_auxiliary) :: auxs
-      type(linmat_auxiliary) :: auxm
-      type(linmat_auxiliary) :: auxl
-  end type linear_matrices
 
   !> DIIS parameters for the optimization of the localized support functions
   type, public :: localizedDIISParameters
@@ -393,7 +360,7 @@ module module_types
  public :: nullify_local_zone_descriptors!,locreg_descriptors
  !public :: wavefunctions_descriptors,atoms_data,DFT_PSP_projectors
  public :: atoms_data,DFT_PSP_projectors
- public :: p2pComms,comms_linear,sparse_matrix,matrices
+ public :: p2pComms,comms_linear!,sparse_matrix,matrices
  public :: coulomb_operator,symmetry_data,atomic_structure,comms_cubic
  public :: default_lzd,old_wavefunction_null,old_wavefunction_free
  public :: deallocate_orbs,deallocate_locreg_descriptors
@@ -406,11 +373,7 @@ module module_types
  public :: local_zone_descriptors_null
  public :: energy_terms_null
  public :: nullify_orbitals_data, nullify_DFT_wavefunctions
- public :: SIC_data,orthon_data,input_variables,evaltoocc
- public :: linear_matrices_null, linmat_auxiliary_null, deallocate_linmat_auxiliary
- public :: deallocate_linear_matrices,pkernel_seq_is_needed
- !public :: matrixindex_in_compressed_fortransposed_null
- public :: matrixindex_in_compressed_fortransposed2_null
+ public :: SIC_data,orthon_data,input_variables,evaltoocc,pkernel_seq_is_needed
  public :: total_energies, energies_synchronization, energies_ensure, energies_copy_values
  public :: energy_free_energy,energy_kohn_sham,energy_band_structure, energy_double_counting
  public :: set_exctx_treatment, get_exctX_treatment, exctx_op2p_flag, exct_yes, nullify_band_structure_energies
@@ -902,6 +865,7 @@ end subroutine total_energies
     use communications_base, only: nullify_comms_linear, nullify_p2pComms
     use foe_base, only: nullify_foe_data
     use gaussians, only: nullify_gaussian_basis
+    use chess_utils, only: nullify_linear_matrices
     implicit none
     type(DFT_wavefunction), intent(out) :: wfn
 
@@ -1263,129 +1227,5 @@ end subroutine total_energies
     !!end if
 
   END SUBROUTINE evaltoocc
-
-  function matrixindex_in_compressed_fortransposed2_null() result (mat_ind_compr)
-    implicit none
-    type(matrixindex_in_compressed_fortransposed2) :: mat_ind_compr
-    nullify(mat_ind_compr%section(-1)%ind_compr)
-    nullify(mat_ind_compr%section(0)%ind_compr)
-    nullify(mat_ind_compr%section(1)%ind_compr)
-    mat_ind_compr%offset_compr = 0
-  end function matrixindex_in_compressed_fortransposed2_null
-
-  !function matrixindex_in_compressed_fortransposed_null() result (mat_ind_compr)
-  !  implicit none
-  !  type(matrixindex_in_compressed_fortransposed) :: mat_ind_compr
-  !  nullify(mat_ind_compr%ind_compr)
-  !  mat_ind_compr%offset_compr = 0
-  !end function matrixindex_in_compressed_fortransposed_null
-
-  pure subroutine nullify_linmat_auxiliary(aux)
-    implicit none
-    type(linmat_auxiliary), intent(out) :: aux
-    !nullify(aux%mat_ind_compr)
-    !aux%mat_ind_compr2 = matrixindex_in_compressed_fortransposed2_null()
-    nullify(aux%mat_ind_compr2)
-  end subroutine nullify_linmat_auxiliary
-
-  pure function linmat_auxiliary_null() result (aux)
-    implicit none
-    type(linmat_auxiliary) :: aux
-    call nullify_linmat_auxiliary(aux)
-  end function linmat_auxiliary_null
-
-  pure subroutine nullify_linear_matrices(linmat)
-    use sparsematrix_memory, only: nullify_sparse_matrix_metadata, &
-         & nullify_sparse_matrix, nullify_matrices
-    implicit none
-    type(linear_matrices), intent(out) :: linmat
-    integer :: i
-    call nullify_sparse_matrix_metadata(linmat%smmd)
-    call nullify_sparse_matrix(linmat%smat(1))
-    call nullify_sparse_matrix(linmat%smat(2))
-    call nullify_sparse_matrix(linmat%smat(3))
-    nullify(linmat%ks)
-    nullify(linmat%ks_e)
-    call nullify_matrices(linmat%ovrlp_)
-    call nullify_matrices(linmat%ham_)
-    call nullify_matrices(linmat%kernel_)
-    do i=1,size(linmat%ovrlppowers_)
-       call nullify_matrices(linmat%ovrlppowers_(i))
-    end do
-    call nullify_linmat_auxiliary(linmat%auxs)
-    call nullify_linmat_auxiliary(linmat%auxm)
-    call nullify_linmat_auxiliary(linmat%auxl)
-  end subroutine nullify_linear_matrices
-
-  pure function linear_matrices_null() result(linmat)
-    implicit none
-    type(linear_matrices) :: linmat
-    call nullify_linear_matrices(linmat)
-  end function linear_matrices_null
-
-  !subroutine deallocate_matrixindex_in_compressed_fortransposed(mat_ind_compr)
-  !  implicit none
-  !  type(matrixindex_in_compressed_fortransposed),intent(inout) :: mat_ind_compr
-  !  call f_free_ptr(mat_ind_compr%ind_compr)
-  !end subroutine deallocate_matrixindex_in_compressed_fortransposed
-
-  subroutine deallocate_matrixindex_in_compressed_fortransposed2(mat_ind_compr)
-    use module_bigdft_arrays
-    implicit none
-    type(matrixindex_in_compressed_fortransposed2),intent(inout) :: mat_ind_compr
-    call f_free_ptr(mat_ind_compr%section(-1)%ind_compr)
-    call f_free_ptr(mat_ind_compr%section(0)%ind_compr)
-    call f_free_ptr(mat_ind_compr%section(1)%ind_compr)
-  end subroutine deallocate_matrixindex_in_compressed_fortransposed2
-
-  subroutine deallocate_linmat_auxiliary(aux)
-    implicit none
-    type(linmat_auxiliary),intent(inout) :: aux
-    integer :: i
-    !!do i=lbound(aux%mat_ind_compr,1),ubound(aux%mat_ind_compr,1)
-    !!    call deallocate_matrixindex_in_compressed_fortransposed(aux%mat_ind_compr(i))
-    !!end do
-    !!deallocate(aux%mat_ind_compr)
-
-    do i=lbound(aux%mat_ind_compr2,1),ubound(aux%mat_ind_compr2,1)
-        call deallocate_matrixindex_in_compressed_fortransposed2(aux%mat_ind_compr2(i))
-    end do
-    deallocate(aux%mat_ind_compr2)
-  end subroutine deallocate_linmat_auxiliary
-
-  subroutine deallocate_linear_matrices(linmat)
-    use sparsematrix_memory, only: deallocate_sparse_matrix_metadata, &
-                                   deallocate_sparse_matrix, &
-                                   deallocate_matrices
-    implicit none
-    type(linear_matrices),intent(inout) :: linmat
-    integer :: i, ispin
-    call deallocate_sparse_matrix_metadata(linmat%smmd)
-    call deallocate_sparse_matrix(linmat%smat(1))
-    call deallocate_sparse_matrix(linmat%smat(2))
-    call deallocate_sparse_matrix(linmat%smat(3))
-    call deallocate_matrices(linmat%ovrlp_)
-    call deallocate_matrices(linmat%ham_)
-    call deallocate_matrices(linmat%kernel_)
-    do i=1,size(linmat%ovrlppowers_)
-        call deallocate_matrices(linmat%ovrlppowers_(i))
-    end do
-    if (associated(linmat%ks)) then
-        do ispin=lbound(linmat%ks,1),ubound(linmat%ks,1)
-            call deallocate_sparse_matrix(linmat%ks(ispin))
-        end do
-        deallocate(linmat%ks)
-    end if
-    if (associated(linmat%ks_e)) then
-        do ispin=lbound(linmat%ks_e,1),ubound(linmat%ks_e,1)
-            call deallocate_sparse_matrix(linmat%ks_e(ispin))
-        end do
-        deallocate(linmat%ks_e)
-    end if
-    call deallocate_linmat_auxiliary(linmat%auxs)
-    call deallocate_linmat_auxiliary(linmat%auxm)
-    call deallocate_linmat_auxiliary(linmat%auxl)
-  end subroutine deallocate_linear_matrices
-
 
 end module module_types

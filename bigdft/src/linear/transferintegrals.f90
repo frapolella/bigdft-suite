@@ -273,7 +273,7 @@ subroutine calc_transfer_integral(iproc,nproc,nstates,orbs,ham,ham_mat,ovrlp,ovr
   use yaml_output
   use module_fragments
   !use internal_io
-  use sparsematrix_base, only: sparse_matrix
+  use sparsematrix_base, only: sparse_matrix, matrices
   use module_bigdft_mpi
   use module_bigdft_arrays
   implicit none

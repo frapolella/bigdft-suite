@@ -120,9 +120,4 @@ module sparsematrix_types
       integer,dimension(:),pointer :: on_which_atom !< indicates which element of the matrix belong to which atom
   end type sparse_matrix_metadata
 
-  type, public :: chess_matrix
-     type(sparse_matrix), pointer :: metadata => null()
-     type(matrices), pointer :: data => null()
-  end type chess_matrix
-
 end module sparsematrix_types

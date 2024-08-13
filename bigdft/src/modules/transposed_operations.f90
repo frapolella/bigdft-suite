@@ -18,7 +18,7 @@ module transposed_operations
       use communications_base, only: comms_linear
       use sparsematrix_base, only: sparse_matrix, matrices
       use sparsematrix, only: synchronize_matrix_taskgroups
-      use module_types, only: linmat_auxiliary
+      use chess_utils, only: linmat_auxiliary
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
@@ -786,7 +786,7 @@ module transposed_operations
          reset, psit_c, psit_f, iproc)
       use communications_base, only: comms_linear
       use sparsematrix_base, only: sparse_matrix, matrices
-      use module_types, only: linmat_auxiliary
+      use chess_utils, only: linmat_auxiliary
       use module_bigdft_arrays
       use module_bigdft_profiling
       implicit none

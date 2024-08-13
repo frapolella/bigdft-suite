@@ -33,7 +33,7 @@ module get_kernel
       use constrained_dft
       use sparsematrix_base, only: sparse_matrix, sparsematrix_malloc_ptr, sparsematrix_malloc, &
                                    DENSE_FULL, DENSE_PARALLEL, DENSE_MATMUL, assignment(=), SPARSE_FULL, SPARSE_TASKGROUP, &
-                                   chess_matrix, mp
+                                   mp
       use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, &
                               extract_taskgroup_inplace, uncompress_matrix_distributed2, gather_matrix_from_taskgroups, &
                               extract_taskgroup, uncompress_matrix2, &
@@ -57,6 +57,7 @@ module get_kernel
       use module_bigdft_arrays
       use module_bigdft_errors
       use module_bigdft_profiling
+      use chess_utils
       implicit none
 
       ! Calling arguments
@@ -95,7 +96,6 @@ module get_kernel
       real(kind=8),intent(inout),optional :: eproj, ekin
 
       ! Local variables
-      integer, parameter :: KERNEL_=3,HAMILTONIAN_=2,OVERLAP_=1
       integer :: iorb, info, ishift, ispin, ii, jorb, i, ishifts, ishiftm, jproc, j, ilr, size_lpot_max
       real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f, eval, ovrlp_large, ham_large, eval2
       real(kind=8),dimension(:,:),allocatable :: ovrlp_fullp, tempmat
@@ -118,6 +118,8 @@ module get_kernel
       call f_routine(id='get_coeff')
 
       ! Option to only calculate the energy without updating the kernel
+      !LG: can be substituted by
+      !update_kernel = f_option(default=.true.,option=updatekernel)
       if (present(updatekernel)) then
           update_kernel=updatekernel
       else
@@ -134,13 +136,11 @@ module get_kernel
     if (present(cdft)) then
      allocate(chess_weight_matrices(cdft%num_constraints))
       do i=1,cdft%num_constraints
-         chess_weight_matrices(i)%data => cdft%constraints(i)%weight_matrix_
-         chess_weight_matrices(i)%metadata => tmb%linmat%smat(KERNEL_)
+         chess_weight_matrices(i) = chess_matrix_map(data=cdft%constraints(i)%weight_matrix_, & 
+            metadata=tmb%linmat%smat(KERNEL_))
       end do
-        chess_ham%data => tmb%linmat%ham_
-        chess_ham%metadata => tmb%linmat%smat(HAMILTONIAN_)
-        chess_kernel%data => tmb%linmat%kernel_
-        chess_kernel%metadata => tmb%linmat%smat(KERNEL_)
+        chess_ham = chess_matrix_map(from=tmb%linmat, source=HAMILTONIAN_)
+        chess_kernel = chess_matrix_map(from=tmb%linmat, source=KERNEL_)
         cdft_factors = f_malloc(cdft%num_constraints,id='cdft_factors')
     end if
 
@@ -550,10 +550,8 @@ module get_kernel
 
       if (present(cdft)) then
          deallocate(chess_weight_matrices)
-         nullify(chess_ham%data)
-         nullify(chess_ham%metadata)
-         nullify(chess_kernel%data)
-         nullify(chess_kernel%metadata)
+         call release_chess_matrix(chess_ham)
+         call release_chess_matrix(chess_kernel)
          call f_free(cdft_factors)
       end if
 
@@ -1291,6 +1289,7 @@ module get_kernel
       use numerics
       use module_bigdft_mpi
       use module_bigdft_profiling
+      use sparsematrix_types
       implicit none
 
       ! Calling arguments
@@ -1556,6 +1555,7 @@ module get_kernel
                                    sparsematrix_malloc_ptr, DENSE_FULL, assignment(=)
       use sparsematrix, only: uncompress_matrix, gather_matrix_from_taskgroups_inplace, uncompress_matrix2
       use transposed_operations, only: calculate_overlap_transposed
+      use sparsematrix_types
       implicit none
 
       ! Calling arguments
@@ -3554,7 +3554,7 @@ module get_kernel
 
     subroutine get_cdft_factors(mpi_env,nWs,K,Ws,cdft_factors)
       use sparsematrix_types
-      use sparsematrix, only: sparsematrix_traceAB
+      use chess_utils, only: sparsematrix_traceAB, chess_matrix
       use wrapper_MPI, only: mpi_environment
       implicit none
       integer, intent(in) :: nWs
@@ -3574,7 +3574,7 @@ module get_kernel
     subroutine increment_hamiltonian_cdft(cdft, chess_weight_matrices, chess_ham, factors)
      use sparsematrix_types
      use constrained_dft
-     use sparsematrix, only: sparsematrix_axpy
+     use chess_utils, only: sparsematrix_axpy, chess_matrix
      implicit none
      type(cdft_data), intent(in) :: cdft
      real(mp), dimension(cdft%num_constraints), intent(in) :: factors
@@ -3602,24 +3602,132 @@ module get_kernel
    end subroutine increment_hamiltonian_cdft
 
 
-   ! subroutine calculate_overlap(iproc, nproc, tmb, mat, aux)
-
-   !        ! Calculate the matrix elements <phi|H|phi>.
-   !        if(.not.tmb%ham_descr%can_use_transposed) then
-   !            call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
-   !                 TRANSPOSE_FULL, tmb%ham_descr%psi, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, tmb%ham_descr%lzd)
-   !            tmb%ham_descr%can_use_transposed=.true.
-   !        end if
-
-   !        hpsit_c = f_malloc(tmb%ham_descr%collcom%ndimind_c,id='hpsit_c')
-   !        hpsit_f = f_malloc(7*tmb%ham_descr%collcom%ndimind_f,id='hpsit_f')
-   !        call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
-   !             TRANSPOSE_FULL, tmb%hpsi, hpsit_c, hpsit_f, tmb%ham_descr%lzd)
+         !  if (iproc==0) then
+         !      call yaml_map('Hamiltonian application required',.true.)
+         !  end if
 
 
-   !        call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%ham_descr%collcom, &
-   !             tmb%ham_descr%psit_c, hpsit_c, tmb%ham_descr%psit_f, hpsit_f, tmb%linmat%smat(2), tmb%linmat%auxm, tmb%linmat%ham_)
-          
+         !  ! Check the optional arguments
+         !  if (any((/present(hphi_pspandkin),present(eproj),present(ekin)/))) then
+         !      if (all((/present(hphi_pspandkin),present(eproj),present(ekin)/))) then
+         !          auxiliary_arguments_present = .true.
+         !      else
+         !          call f_err_throw('The arguments hphi_pspandkin, eproj and ekin miust be present at the same time',&
+         !               err_name='BIGDFT_RUNTIME_ERROR')
+         !      end if
+         !  else
+         !      auxiliary_arguments_present = .false.
+         !  end if
+
+         !  if (.not.calculate_pspandkin) then
+         !      if (.not.auxiliary_arguments_present) then
+         !          call f_err_throw('The optionals arguments hphi_pspandkin, eproj and ekin must be present &
+         !               &when calculate_pspandkin is set to false')
+         !      end if
+         !  end if
+
+         ! if (.not. calculate_pspandkin .and. tmb%ham_descr%npsidim_orbs > 0) then
+         !     energs%eH_KS%eproj = eproj
+         !     energs%eH_KS%ekin = ekin
+         !  end if
+
+
+   subroutine calculate_hamiltonian_overlap(iproc,nproc,at,dpbox,xc,SIC,GPU,nlpsp,calculate_pspandkin,&
+        potential,tmb,eH_KS,mat,&
+        hphi_pspandkin)
+      use module_xc
+      use module_types
+      use locregs
+      use Poisson_Solver, only: coulomb_operator
+      use module_dpbox
+      use module_atoms, only: atoms_data
+      use psp_projectors_base
+      use chess_utils
+      use rhopotential
+      use module_precisions
+      use locreg_operations
+      use module_bigdft_scf_cycle
+      use communications_base, only: TRANSPOSE_FULL
+      use dynamic_memory
+      use yaml_output
+      use locregs_init, only: small_to_large_locreg
+      use transposed_operations
+      use communications, only: transpose_localized
+      implicit none
+      integer,intent(in) :: iproc, nproc
+      type(atoms_data),intent(in) :: at
+      type(GPU_pointers),intent(inout) :: GPU
+      type(band_structure_energies),intent(inout) :: eH_KS
+      type(DFT_PSP_projectors),intent(inout) :: nlpsp
+      type(denspot_distribution), intent(in) :: dpbox
+      type(xc_info), intent(in) :: xc
+      type(SIC_data),intent(in) :: SIC
+      type(DFT_wavefunction),intent(inout) :: tmb
+      logical,intent(in):: calculate_pspandkin
+      real(wp), dimension(max(dpbox%ndimrhopot,dpbox%nrhodim)), intent(in) :: potential
+      type(chess_matrix), intent(inout) :: mat
+      ! The following array contains the psp and kinetic part of the Hamiltonian appllication.. Can be used to spped up the code in case phi does not change between calls, but only the potential
+      real(kind=8),dimension(:),intent(inout),optional :: hphi_pspandkin
+
+      !local variables
+      type(confpot_data),dimension(:), allocatable :: confdatarrtmp
+      type(local_operator) :: lt
+      type(coulomb_operator) :: pkernelSIC !this seems not employed in the case of tmb
+      real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f
+
+
+        !local variables
+
+         nullify(pkernelSIC%kernel)
+         lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, dpbox, &
+              xc, pkernelSIC, SIC, potential, comgp = tmb%ham_descr%comgp)
+
+          allocate(confdatarrtmp(tmb%orbs%norbp))
+          call default_confinement_data(confdatarrtmp,tmb%orbs%norbp)
+
+          call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
+               tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
+               tmb%psi, tmb%ham_descr%psi)
+ 
+          call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
+               confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,eH_KS,GPU, &
+               pspandkin = hphi_pspandkin, restore = .not. calculate_pspandkin)
+          call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
+          deallocate(confdatarrtmp)
+
+          if (iproc==0) then
+             if (calculate_pspandkin) then
+                call yaml_map('PSP and kinetic Hamiltonian application','recalculated')
+             else
+                call yaml_map('PSP and kinetic Hamiltonian application','from memory')
+             end if
+          end if
+
+          ! Calculate the matrix elements <phi|H|phi>.
+          if(.not.tmb%ham_descr%can_use_transposed) then
+              call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
+                   TRANSPOSE_FULL, tmb%ham_descr%psi, tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, tmb%ham_descr%lzd)
+              tmb%ham_descr%can_use_transposed=.true.
+          end if
+
+          hpsit_c = f_malloc(tmb%ham_descr%collcom%ndimind_c,id='hpsit_c')
+          hpsit_f = f_malloc(7*tmb%ham_descr%collcom%ndimind_f,id='hpsit_f')
+          call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
+               TRANSPOSE_FULL, tmb%hpsi, hpsit_c, hpsit_f, tmb%ham_descr%lzd)
+
+          call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%ham_descr%collcom, &
+               tmb%ham_descr%psit_c, hpsit_c, tmb%ham_descr%psit_f, hpsit_f, mat%metadata, mat%aux, mat%data)
+
+          call f_free(hpsit_c)
+          call f_free(hpsit_f)
+
+    end subroutine calculate_hamiltonian_overlap
+
+ ! nullify(denspot%pot_work)
+ !        if (calculate_pspandkin .and. auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
+ !             eproj = energs%eH_KS%eproj
+ !             ekin = energs%eH_KS%ekin
+ !          end if
 
 
 end module get_kernel

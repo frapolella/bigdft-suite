@@ -32,14 +32,14 @@ module f_environment
   integer :: f_mpi_alltoall_max_size=0
 
   interface f_getenv
-     module procedure getenv_i0,getenv_l0
+     module procedure getenv_i0,getenv_l0,getenv_r0,getenv_d0
   end interface f_getenv
 
-  private :: getenv_i0,getenv_l0
+  private :: getenv_i0,getenv_l0,getenv_r0,getenv_d0
 
   contains
 
-    subroutine f_environment_acquire()
+    subroutine f_environment_acquire  ()
       implicit none
 
       call f_getenv('FUTILE_DEBUG_MODE',f_debug_level)
@@ -89,6 +89,41 @@ module f_environment
 
     end subroutine getenv_l0
 
+    subroutine getenv_r0(envvar,data)
+      use f_precisions
+      implicit none
+      character(len=*), intent(in) :: envvar
+      real(f_simple), intent(inout) :: data
+      !local variables
+      integer :: istat
+      real(f_simple) ::dum
+      character(len=8) :: val
+
+      call get_environment_variable(envvar,val,status=istat)
+      if (istat==0) then
+         read(val,*)dum !let it crash if the reading is unsafe
+         data=dum
+      end if
+
+    end subroutine getenv_r0
+
+    subroutine getenv_d0(envvar,data)
+      use f_precisions
+      implicit none
+      character(len=*), intent(in) :: envvar
+      real(f_double), intent(inout) :: data
+      !local variables
+      integer :: istat
+      real(f_double) :: dum
+      character(len=8) :: val
+
+      call get_environment_variable(envvar,val,status=istat)
+      if (istat==0) then
+         read(val,*)dum !let it crash if the reading is unsafe
+         data=dum
+      end if
+
+    end subroutine getenv_d0
 
 
 end module f_environment

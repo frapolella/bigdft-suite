@@ -97,6 +97,7 @@ libmodules_a_SOURCES = ab7_mixing.f90 \
 	tools.f90 \
 	hamiltonian.f90 \
 	module_utilities.f90 \
+	chess_utils.f90 \
 	$(sirius_sources)
 
 # Modules
@@ -160,6 +161,7 @@ modules = MODULE_TYPES.@MODULE_EXT@ \
 	TOOLS.@MODULE_EXT@ \
 	MODULE_BIGDFT_SCF_CYCLE.@MODULE_EXT@ \
 	MODULE_UTILITIES.@MODULE_EXT@ \
+	CHESS_UTILS.@MODULE_EXT@ \
 	SIRIUS_MODE.@MODULE_EXT@
 else
 modules = module_types.@MODULE_EXT@ \
@@ -222,6 +224,7 @@ modules = module_types.@MODULE_EXT@ \
 	tools.@MODULE_EXT@ \
 	module_bigdft_scf_cycle.@MODULE_EXT@ \
 	module_utilities.@MODULE_EXT@ \
+	chess_utils.@MODULE_EXT@ \
 	sirius_mode.@MODULE_EXT@
 endif
 
@@ -264,7 +267,7 @@ input_dicts.o: fragment_base.o input.o
 atoms_data.o: $(ATOMS_INCLUDES) internal_coordinates.o input_dicts.o multipole_base.o
 input_keys.o: multipole_base.o atoms_data.o input.o fragment_base.o vdwcorrection.o constrained_dft.o
 types.o: psp_projectors_base.o atoms_data.o input_keys.o diis_module.o \
-	ab7_mixing.o multipole_base.o dpbox.o constrained_magnetic_field.o module_asd.o
+	ab7_mixing.o multipole_base.o dpbox.o constrained_magnetic_field.o module_asd.o chess_utils.o
 interfaces.o: types.o fragments.o diis_module.o constrained_dft.o input_keys.o
 tools.o: types.o atoms_data.o internal_coordinates.o io.o fragments.o interfaces.o communications_init.o psp_projectors_base.o dpbox.o input_keys.o orbital_basis.o bigdft_run.o
 

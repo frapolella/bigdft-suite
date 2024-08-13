@@ -578,7 +578,8 @@ module rhopotential
       use module_bigdft_mpi
       use yaml_output
       use sparsematrix_base, only: sparse_matrix, matrices
-      use module_types, only: linmat_auxiliary, comms_linear
+      use module_types, only: comms_linear
+      use chess_utils, only: linmat_auxiliary
       use module_bigdft_profiling
       implicit none
 

@@ -1311,6 +1311,9 @@ end if
                ice_obj=tmb%ice_obj, filename=trim(input%dir_output), multipole_centers=mp_centers)
   end if
 
+  !LG: until here, the routine which calculates further matrix elements of the hamiltonian can be added.
+
+
 
   ! Deallocate everything that is not needed any more.
   if (input%lin%scf_mode==LINEAR_DIRECT_MINIMIZATION) call DIIS_free(ldiis_coeff)!call deallocateDIIS(ldiis_coeff)
