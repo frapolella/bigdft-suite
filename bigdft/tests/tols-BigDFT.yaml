@@ -103,8 +103,6 @@ Patterns to ignore:
  - delta
  - orbitals
 
-
-
 Expected Test CPUtime: #
  C: #[expected, error]
   athelas: [ 6.0, 1.0 ]
@@ -3439,3 +3437,82 @@ spin:
   spin occupations: 1.5e-06
   trace(KH): 2.e-07
   trace(Ktilde): 2.7e-09
+
+TCDFT_acetone_t300_000001_PBE_SF_S0:
+  EH: 1.001e-10
+  EXC: 1.001e-10
+  Ekin: 2.001e-10
+  Epot: 3.001e-10
+  O: 2.746e-11
+  Tr(<phi|H|phi>): 1.001e-10
+  Tr(S^-1<phi|SH|phi>): 1.001e-10
+  trace(KH): 1.341e-10
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_linear:
+  C: 5.182e-11
+  EH: 1.4009999999999998e-09
+  EXC: 1.001e-10
+  Epot: 2.701e-09
+  EvXC: 1.001e-10
+  H: 1.993e-11
+  O: 6.379000000000001e-11
+  Tr(<phi|H|phi>): 4.001e-10
+  Tr(S^-1<phi|SH|phi>): 4.001e-10
+  e: 6.971e-11
+  maxval: 1.582e-11
+  multiplicator for the confinement: 1.572e-11
+  total: 1.2009999999999997e-11
+  trace(KH): 1.392e-09
+  Keys to ignore:
+   - skip
+
+TCDFT_acetone_t300_000001_PBE_SF_S1_pure_HOMO_LUMO:
+  EH: 3.001e-10
+  EXC: 1.001e-10
+  Ekin: 2.001e-10
+  Epot: 3.001e-10
+  EvXC: 1.001e-10
+  Force Norm (Hartree/Bohr): 1.472e-11
+  O: 2.344e-11
+  e: 1.001e-10
+  energy: 1.279e-10
+  number of corrected points: 327.01
+  total charge correction: 4.659000000000001e-10
+  trace(KH): 3.725e-10
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_virtual:
+  C: 7.702e-11
+  EH: 7.001e-10
+  ENERGY: 7.362e-11
+  EXC: 1.001e-10
+  Ekin: 2.001e-10
+  Enl: 2.001e-11
+  Epot: 1.001e-09
+  EvXC: 1.001e-10
+  H: 2.707e-11
+  O: 9.263e-11
+  Tr(<phi|H|phi>): 7.001e-10
+  Tr(S^-1<phi|SH|phi>): 7.001e-10
+  e: 4.381e-11
+  eBS: 6.176e-10
+  maxval: 4.975e-11
+  total: 2.8009999999999996e-11
+  trace(KH): 6.177e-10
+  x: 1.4009999999999999e-11
+  y: 1.2009999999999997e-11
+  z: 2.651e-11
+  Keys to ignore:
+   - skip
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0:
+  EH: 9.001e-10
+  EXC: 1.001e-10
+  Ekin: 2.001e-10
+  Epot: 1.0001e-09
+  EvXC: 2.001e-10
+  Tr(<phi|H|phi>): 9.001e-10
+  Tr(S^-1<phi|SH|phi>): 9.001e-10
+  e: 7.331e-11
+  trace(KH): 8.934e-10
+  Keys to ignore:
+   - skip
