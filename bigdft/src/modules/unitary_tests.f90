@@ -222,6 +222,7 @@ module unitary_tests
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_errors
+      use module_bigdft_environ
       use module_types
       use yaml_output
       use bounds, only: check_whether_bounds_overlap
@@ -230,6 +231,7 @@ module unitary_tests
       use sparsematrix_init, only: matrixindex_in_compressed
       use rhopotential, only: sumrho_for_TMBs
       use module_bigdft_profiling
+      use chess_utils
       implicit none
 
       ! Calling arguments
@@ -256,13 +258,17 @@ module unitary_tests
       integer,dimension(:,:,:,:),allocatable :: orbital_id
       integer,dimension(:),allocatable :: istarr
       integer,dimension(:,:),allocatable :: matrixindex_in_compressed_auxilliary
-      real(kind=8),parameter :: tol_transpose=1.d-14
-      real(kind=8),parameter :: tol_calculation_mean=1.d-12
-      real(kind=8),parameter :: tol_calculation_max=1.d-10
+      real(kind=8) :: tol_transpose
+      real(kind=8) :: tol_calculation_mean!=1.d-12
+      real(kind=8) :: tol_calculation_max!=1.d-10
       character(len=*), parameter :: subname='check_sumrho'
       logical :: rho_negative
 
       call timing(iproc,'check_sumrho','ON')
+
+      tol_transpose=unitary_test_memory_tolerance !1.d-14
+      tol_calculation_max=unitary_test_calculation_loose_tolerance 
+      tol_calculation_mean=unitary_test_calculation_strict_tolerance 
 
       if (iproc==0) call yaml_mapping_open('Checking operations for sumrho')
 
@@ -860,7 +866,8 @@ module unitary_tests
 
     subroutine check_communications_locreg(iproc,nproc,orbs,nspin,Lzd,collcom,smat,aux,mat,npsidim_orbs,npsidim_comp,check_overlap)
        use module_precisions
-       use module_types, only: orbitals_data, local_zone_descriptors, linear_matrices, linmat_auxiliary
+       use module_types, only: orbitals_data, local_zone_descriptors
+       use chess_utils, only: linear_matrices, linmat_auxiliary
        use yaml_output
        use communications_base, only: comms_linear, TRANSPOSE_FULL
        use communications, only: transpose_localized, untranspose_localized

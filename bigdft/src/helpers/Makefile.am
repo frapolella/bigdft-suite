@@ -8,6 +8,7 @@ libhelpers_a_SOURCES = public_keys.f90 \
 	bigdft_arrays.f90 \
 	bigdft_mpi.f90 \
 	bigdft_errors.f90 \
+	bigdft_environ.f90 \
 	bigdft_config.f90 \
 	bigdft_output.f90 \
 	bigdft_profiling.f90 \
@@ -24,6 +25,7 @@ modules = PUBLIC_KEYS.@MODULE_EXT@ \
 	MODULE_BIGDFT_CONFIG.@MODULE_EXT@ \
 	MODULE_BIGDFT_OUTPUT.@MODULE_EXT@ \
 	MODULE_BIGDFT_PROFILING.@MODULE_EXT@ \
+	MODULE_BIGDFT_ENVIRON.@MODULE_EXT@ \
 	MODULE_PRECISIONS.@MODULE_EXT@ \
 	COMMUNICATIONS_BASE.@MODULE_EXT@
 else
@@ -36,6 +38,7 @@ modules = public_keys.@MODULE_EXT@ \
 	module_bigdft_config.@MODULE_EXT@ \
 	module_bigdft_output.@MODULE_EXT@ \
 	module_bigdft_profiling.@MODULE_EXT@ \
+	module_bigdft_environ.@MODULE_EXT@ \
 	module_precisions.@MODULE_EXT@ \
 	communications_base.@MODULE_EXT@
 endif

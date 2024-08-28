@@ -518,6 +518,15 @@ except:
     keys_to_ignore = []
     patterns_to_ignore = []
 
+# get further tolerance file from the environment for tests in specific platforms
+env_tolfile = os.environ.get('EXTRA_TOLERANCE_FILE')
+if env_tolfile is not None:
+    with open(env_tolfile) as ifile:
+        environment_tols = yaml.load(ifile, Loader=yaml.CLoader)
+    def_tols.update(environment_tols.get('Default tolerances', {}))
+    keys_to_ignore += environment_tols.get('Keys to ignore', [])
+    patterns_to_ignore += environment_tols.get('Patterns to ignore', [])
+
 # override the default tolerances with the values which are written in the label
 extra_tols = {}
 if args.label is not None and args.label != '':
@@ -550,7 +559,6 @@ try:
     epsilon = orig_tols["Default tolerances"]["Epsilon"]
 except:
     epsilon = 0
-
 
 poplist = []
 for k in range(len(keys_to_ignore)):

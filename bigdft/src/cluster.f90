@@ -67,6 +67,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   use module_bigdft_profiling
   use module_bigdft_arrays
   use wrapper_linalg
+  use chess_utils
   implicit none
   !Arguments
   integer, intent(in) :: nproc,iproc

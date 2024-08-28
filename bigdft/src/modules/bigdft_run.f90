@@ -1478,6 +1478,7 @@ contains
     use f_utils, only: f_file_exists
     use module_bigdft_arrays
     use module_bigdft_errors
+    use module_bigdft_environ
     use module_bigdft_profiling
     use sparsematrix_base
     implicit none
@@ -1503,6 +1504,7 @@ contains
     call sparsematrix_init_errors()
     call bigdft_init_errors()
     call bigdft_init_timing_categories()
+    call bigdft_environment_acquire()
 
     !coherence checks among the options (no disk access)
 

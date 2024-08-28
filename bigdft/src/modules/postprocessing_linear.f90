@@ -37,6 +37,7 @@ module postprocessing_linear
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_bigdft_profiling
+      use sparsematrix_types
       implicit none
       integer,intent(in) :: iproc, blocksize
       type(dft_wavefunction),intent(inout) :: tmb

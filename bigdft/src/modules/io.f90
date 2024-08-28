@@ -342,6 +342,8 @@ contains
       use processgridmodule, only : constructprocessgrid, destructprocessgrid    
       use psmatrixmodule, only : matrix_ps, destructmatrix, writematrixtomatrixmarket, writematrixtobinary, GetMatrixSlice  
       use locregs
+      use sparsematrix_types
+      use chess_utils
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,mat_format
@@ -1748,6 +1750,7 @@ contains
       use module_bigdft_output
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use sparsematrix_types
       implicit none
       integer, intent(in) :: iproc,nproc,comm,imethod_overlap,norder_taylor
       integer,intent(in) :: iformat !< 1: plain sparse, 11: plain dense, 21: plain both (later extend to other than plain formats...)
@@ -1792,7 +1795,7 @@ contains
                at%astruct%shift, at%astruct%iatype, at%astruct%rxyz, &
                at%nzatom, at%nelpsp, at%astruct%atomnames, &
                tmb%orbs%onwhichatom, &
-               trim(filename//'sparsematrix_metadata.dat'))
+               trim(filename)//'sparsematrix_metadata.dat')
       end if
 
       call write_linear_selector(iproc, nproc, comm, binary, write_dense, &
@@ -2015,7 +2018,7 @@ contains
       if (write_dense) then
          call write_dense_matrix(iproc, nproc, comm, smat, mat, &
               uncompress=.true., &
-              filename=trim(filename//trim(matname)//'.bin'), &
+              filename=trim(filename)//trim(matname)//'.bin', &
               binary=binary)
       end if
 
@@ -2024,10 +2027,10 @@ contains
               call get_sparse_matrix_format(iformat, sparse_format)
               call write_sparse_matrix(sparse_format, iproc, nproc, &
                    comm, smat, mat, &
-                   trim(filename//trim(matname)//'_sparse'), write_matmul)
+                   trim(filename)//trim(matname)//'_sparse', write_matmul)
           else
               call bigpoly_write_matrix(iproc, nproc, comm, smat, mat, &
-                   trim(filename//trim(matname)//'_sparse'), binary, nspin)
+                   trim(filename)//trim(matname)//'_sparse', binary, nspin)
           end if
       end if
 

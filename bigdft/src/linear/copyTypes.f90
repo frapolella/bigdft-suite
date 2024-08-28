@@ -430,7 +430,7 @@ end subroutine copy_local_zone_descriptors
 
 
 subroutine copy_linear_matrices(linmat_in, linmat_out)
-  use module_types
+  use chess_utils
   use sparsematrix_base, only: copy_sparse_matrix_metadata, &
                                sparse_matrix_null, &
                                copy_sparse_matrix, &
@@ -570,7 +570,7 @@ end subroutine copy_comms_linear
 
 subroutine copy_linmat_auxiliary(aux_in, aux_out)
   use module_bigdft_arrays
-  use module_types, only: linmat_auxiliary, matrixindex_in_compressed_fortransposed2_null
+  use chess_utils, only: linmat_auxiliary, matrixindex_in_compressed_fortransposed2_null
   implicit none
   type(linmat_auxiliary),intent(in) :: aux_in
   type(linmat_auxiliary),intent(out) :: aux_out
@@ -589,7 +589,7 @@ end subroutine copy_linmat_auxiliary
 
 subroutine copy_matrixindex_in_compressed_fortransposed2(mat_ind_compr2_in, mat_ind_compr2_out)
   use module_bigdft_arrays
-  use module_types, only: matrixindex_in_compressed_fortransposed2
+  use chess_utils, only: matrixindex_in_compressed_fortransposed2
   implicit none
   type(matrixindex_in_compressed_fortransposed2),intent(in) :: mat_ind_compr2_in
   type(matrixindex_in_compressed_fortransposed2),intent(out) :: mat_ind_compr2_out

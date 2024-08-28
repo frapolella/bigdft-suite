@@ -297,13 +297,13 @@ class Sequence():
 
 
 def order_chains(fragments):
-    from Bio.PDB.Polypeptide import three_to_one as letter
+    from Bio.PDB.Polypeptide import three_to_index, index_to_one
     chains = {}
     for f in fragments:
         ch, res, num = construct_frag_tuple(f)
         resnum = ':'.join([res, str(num)])
         try:
-            lett = letter(res)
+            lett = index_to_one(three_to_index(res))
         except KeyError:
             lett = 'X'
         chains.setdefault(ch, {})[resnum] = lett
@@ -3246,11 +3246,11 @@ def rename_residue(res):
     Warning:
         Only put letters to residues which have letter associated
     """
-    from Bio.PDB.Polypeptide import three_to_one
+    from Bio.PDB.Polypeptide import three_to_index, index_to_one
     ch, namepos = res.split('-')
     name, pos = namepos.split(':')
     try:
-        letter = three_to_one(name)
+        letter = index_to_one(three_to_index(name))
     except Exception:
         letter = name
     rename = ch+'-'+str(pos).zfill(3)+':'+letter

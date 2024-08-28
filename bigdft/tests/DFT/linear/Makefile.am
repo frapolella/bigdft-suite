@@ -31,6 +31,7 @@ LONG_TESTDIRS = $(SHORT_TESTDIRS) \
 	igortho \
     extendedfrags \
 	matrixtaskgroups \
+	TCDFT \
 	metals
 
 EXTRA_TESTDIRS = reformatcomplete \
@@ -125,6 +126,15 @@ cdft_oh-.out.post-out:
 	rm -rf data-ohoh/data-oh-
 	mv -f data-oh- data-ohoh/data-oh-
 	cp -f oh-.xyz data-ohoh/oh-.xyz
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_virtual.out.out: TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_linear.out.out
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0.out.out: TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_virtual.out.out
+TCDFT_acetone_t300_000001_PBE_SF_S1_pure_HOMO_LUMO.out.out: TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0.out.out
+TCDFT_acetone_t300_000001_PBE_SF_S0.out.out: TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0.out.out
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0.out.post-out:
+	mkdir -p data-acetone_t300_000001_PBE_SF_S1_pure_HOMO_LUMO && cd data-acetone_t300_000001_PBE_SF_S1_pure_HOMO_LUMO && ln -s ../data-acetone_t300_000001_PBE_SF_sp_spd_12.0 && ln -s ../acetone_t300_000001.xyz acetone_t300_000001_PBE_SF_sp_spd_12.0.xyz && cd ../
+	mkdir -p data-acetone_t300_000001_PBE_SF_S0 && cd data-acetone_t300_000001_PBE_SF_S0 && ln -s ../data-acetone_t300_000001_PBE_SF_sp_spd_12.0 &&	ln -s ../acetone_t300_000001.xyz acetone_t300_000001_PBE_SF_sp_spd_12.0.xyz && cd ../
 
 extendedfrags_readrotated.out.out : extendedfrags_read.out.out
 extendedfrags_read.out.out : extendedfrags_write.out.out
