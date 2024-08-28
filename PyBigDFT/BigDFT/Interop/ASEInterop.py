@@ -116,10 +116,12 @@ class BigASECalculator(Calculator):
       directory (str): the directory to run the calculation in.
       label (str): a label for this particular calculation.
       atoms (ase.Atoms): an ase collection of atoms to compute.
+      name_gen (function): a function which takes in the ase atoms and
+      label, and returns a name for a given BigDFT run.
     """
     def __init__(self, parameters, calc, restart=None,
                  ignore_bad_restart_file=False, directory=".", label=None,
-                 atoms=None, **kwargs):
+                 atoms=None, name_gen=None, **kwargs):
 
         # Call the Super Method
         Calculator.__init__(self, restart, ignore_bad_restart_file,
@@ -130,9 +132,11 @@ class BigASECalculator(Calculator):
         self.code = calc
         self.parameters = parameters
         self.rundir = directory
+        self.name_gen = name_gen
 
-        if calc.get_global_option("skip"):
-            raise ValueError("BigDFT Calculator Should Have Skip Off")
+        if calc.get_global_option("skip") and name_gen is None:
+            raise ValueError("BigDFT Calculator Should Have Skip Off"
+                             "or name_gen shoudl be set")
 
     def calculation_required(self, atoms, quantities):
         """
@@ -214,9 +218,13 @@ class BigASECalculator(Calculator):
         return self._create_system().get_posinp()
 
     def _run_calculation(self):
+        if self.name_gen is not None:
+            label = self.name_gen(self.atoms, self.label)
+        else:
+            label = self.label
         self.log = self.code.run(input=self.parameters,
                                  posinp=self._get_posinp(),
-                                 name=self.label, run_dir=self.rundir)
+                                 name=label, run_dir=self.rundir)
 
 
 def _example():
