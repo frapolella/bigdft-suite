@@ -3541,7 +3541,6 @@ TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0:
   EvXC: 2.001e-10
   Tr(<phi|H|phi>): 9.001e-10
   Tr(S^-1<phi|SH|phi>): 9.001e-10
-  e: 7.331e-11
   trace(KH): 8.934e-10
   Keys to ignore:
    - skip
