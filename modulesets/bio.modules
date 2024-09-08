@@ -112,7 +112,7 @@
   </distutils>
 
   <distutils id="dnaviewer">
-    <branch repo="dnaviewer" module="v3.1.0.tar.gz" version="3.1.0" checkoutdir="dnaviewer"
+    <branch repo="dnaviewer" module="v3.1.3.tar.gz" version="3.1.3" checkoutdir="dnaviewer"
       rename-tarball="dnaviewer-${version}.tar.gz">
     </branch>
   </distutils>
