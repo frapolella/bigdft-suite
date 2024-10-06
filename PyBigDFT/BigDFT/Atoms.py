@@ -23,6 +23,9 @@ def number_to_symbol(number):
 
     Returns:
       (str): the atomic symbol with the given number.
+
+    Warning:
+       In case of Isotopes (eg. D), only the original symbol is returned.
     """
     return [x for x in _atomic_number if _atomic_number[x] == number][0]
 

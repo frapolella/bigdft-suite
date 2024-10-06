@@ -38,6 +38,12 @@ module f_buffers
   integer, parameter :: GPU_DOUBLE=2
 
 
+  type, public :: f_context
+     type(dictionary), pointer :: info
+     type(c_ptr) :: ptr !probably unnecessary
+  end type f_context
+
+
   type, public :: f_buffer
      !> information about the buffer, extensible metadata
      type(dictionary), pointer :: info
@@ -45,7 +51,39 @@ module f_buffers
      integer(f_integer), dimension(:), pointer :: f_ptr_i
      real(f_double), dimension(:), pointer :: f_ptr_d
      type(c_ptr) :: ptr !< points to GPU data of C_PTR
+     type(f_context), pointer :: context => null()
   end type f_buffer
+
+! x_context == y_context == axpy_context
+
+! x_context == y_context /= axpy_context
+
+
+! x_fptr
+! y_fptr
+
+! type(f_buffer) :: x, y
+
+! x = f_buffer_map(src=x_ptr,kind=SYCLGPU)
+! y = f_buffer_map(src=y_ptr,kind=SYCLGPU)
+
+! x1 = f_buffer_map(src=x_ptr,kind=HOST)
+! y1 = f_buffer_map(src=y_ptr,kind=HOST)
+
+! call f_buffer_info(y,strategy=STAY_ON_DEVICE)
+
+! call axpy(a,x,y,context)
+
+! call axpy(a1,x1,y1,host_context)
+
+! call f_buffer_sync(y)
+
+! call axpy(a*a1,y,x1)
+
+! call axpy(a1*a,x1,z1,context=dev_context)
+
+
+! call f_buffer_release(x, y)
 
 contains
 

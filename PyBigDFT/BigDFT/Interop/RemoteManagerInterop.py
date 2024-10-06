@@ -420,8 +420,8 @@ def env_configuration():
        + 'CFLAGS="#CFLAGS#" ' \\
        + 'CXX="#CXX#" ' \\
        + '--with-ext-linalg="#linalg#" ' \\
-       + '#gpu_line#' \\
-       + '#configure_line#'
+       + '#gpu_line# ' \\
+       + '#configure_line# '
     return conf_line
 
 #the following command sets the environment variable to give these settings

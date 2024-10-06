@@ -429,7 +429,6 @@ contains
             end subroutine dpcpp_pre_computation
         end interface
 
-
         if (igpu == 1) then !cuda case
             call gpu_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, &
                 data2_GPU, shift2, hfac)
