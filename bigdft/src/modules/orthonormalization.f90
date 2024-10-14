@@ -19,13 +19,14 @@ module orthonormalization
     !this is a quick wrapper to be used whan memory allocation of work arrays is not to be optimized
     subroutine overlap_matrix(phi1,nphi,lzd,orbs,collcom,smat,aux,matrix,phi2)
       use module_precisions
-      use module_types, only: orbitals_data,local_zone_descriptors, linmat_auxiliary
+      use module_types, only: orbitals_data,local_zone_descriptors
       use sparsematrix_base, only: sparse_matrix,matrices
       use transposed_operations, only: calculate_overlap_transposed
       use communications_base, only: TRANSPOSE_FULL,comms_linear
       use communications, only: transpose_localized
       use module_bigdft_arrays
       use module_bigdft_mpi
+      use chess_utils, only: linmat_auxiliary
       implicit none
       integer, intent(in) :: nphi
       type(orbitals_data),intent(in) :: orbs
@@ -96,6 +97,8 @@ module orthonormalization
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
+      use sparsematrix_types, only: matrices
+      use chess_utils
       implicit none
     
       ! Calling arguments
@@ -347,6 +350,8 @@ module orthonormalization
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
+      use chess_utils
+      use sparsematrix_types
       implicit none
     
       ! Calling arguments
@@ -592,6 +597,8 @@ module orthonormalization
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
+      use chess_utils
+      use sparsematrix_types
       implicit none
     
       ! Calling arguments
@@ -1105,6 +1112,8 @@ module orthonormalization
       use yaml_output
       use module_bigdft_arrays
       use module_bigdft_profiling
+      use chess_utils
+      use sparsematrix_types
       implicit none
     
       ! Calling arguments

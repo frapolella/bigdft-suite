@@ -54,6 +54,7 @@ module get_basis
       use module_bigdft_arrays
       use wrapper_MPI
       use module_xc
+      use sparsematrix_types
       !  use Poisson_Solver
       !use allocModule
       implicit none

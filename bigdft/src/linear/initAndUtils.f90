@@ -290,6 +290,7 @@ subroutine destroy_DFT_wavefunction(wfn)
   use sparsematrix_base, only: deallocate_sparse_matrix, deallocate_matrices, &
                                deallocate_sparse_matrix_metadata
   use foe_base, only: foe_data_deallocate
+  use chess_utils
   implicit none
 
   ! Calling arguments
@@ -697,6 +698,7 @@ subroutine adjust_locregs_and_confinement(iproc, nproc, at, input, &
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
+  use chess_utils
   implicit none
 
   ! Calling argument

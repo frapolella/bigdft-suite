@@ -283,114 +283,232 @@ def file_tail(filename):
     return tailout
 
 
-def code_updater(sourcedir, remote_sourcedir, branch, remote_branch,
-                 intermediate_branch='tmp_update', git_ssh='ssh', url=None,
-                 host=None, computer_spec={}, **kwargs):
+def code_updater(remote_sourcedir, **kwargs):
     """A Dataset to update the code remotely.
 
     This function creates a dataset that can be used to update the code
     in a remote machine prior to compilation.
-    A remote computer is created from the `get_computer_specs` function with
-    the provided arguments, and the action ``update``
 
     Args:
 
-        sourcedir (str): path of the local sourcedir
-        remote_sourcedir (str): the remote directory
-        branch (str): the local branch to be remotely pushed
-        remote_branch (str): the remote branch in which the source tree will end
-        intermediate_branch (str): the intermediate branchi which will be used for the update
-        git_ssh (std): the ssh command which will be used for the transfer, useful for the sshpass case.
-        url(~py:remotemanager:URL): a url class used to the Dataset creation.
-           Such class should be created with the `get_computer` function,
-           or a minima from the `computer_from_specs` inner function,
-           as its parser function should be `computerparser`.
-        host (str): host name of the computer database to update the computer.
-           Can be useful only if `url` is not provided.
-        computer_spec (dict): extra spec to complement the host.
-           Can be useful only if `url` is not provided.
-        **kwargs: to be used for the creation of the remote url.
+        remote_sourcedir (str): the remote directory.
 
-    Returns:
-        py:remotemanager:Dataset : the Dataset instance containing one
-           single runner which issue the compilation. Ready to run.
-           The `fetch_results()` command on such dataset retrieved in the
-           `compile` directory, two files, the `compile_stdout` and `compile_stderr`
-           which can be inspected for potential problems.
-           The results of this single runner contains the last lines of the stdout file.
-
+        **kwargs: other arguments of the dataset. Used also to create the basecomputer and dataset.
+            Main arguments are listed below.
+        
+            sourcedir (str): path of the local sourcedir. Defaults to $BIGDFT_SUITE_SOURCES.
+            
+            branch (str): the local branch to be remotely pushed. 'devel' branch is used as default.
+            
+            remote_branch (str): the remote branch in which the source tree will end.
+                 Defaults to ``devel``.
+        
+            remote (str): the name git would employ for the remote host.
+            
+            intermediate_branch (str): the intermediate branch which will be used for the update.
+            
+            git_command (str): the git executable. Defaults to ``git``.
+            
+            git_ssh (str): the ssh command which will be used for the transfer, useful for the sshpass case.
+                Defaults to ``url.ssh.rstrip(url.userhost)``.
+           
     """
-    from remotemanager import Dataset
-    lhs, lhsd = get_computer_specs('localhost', action='push_to_remote')
-    lh = computer_from_specs(lhs, **lhsd)()
+    def async_run(ds, name):
+        ds.run(force=True, asynchronous=False)
+        ds.fetch_results()
+        assert all(ds.is_finished), name+' dataset not correctly ended'
+        print(ds.results[0])
+        
+    from remotemanager import BaseComputer, Dataset
+    from os import environ
+   
+    template_push="""#!/bin/bash
+export SOURCEDIR=#sourcedir:default=$BIGDFT_SUITE_SOURCES#
+export BRANCH=#branch:default=devel#
+export REMOTE=#host_id:optional=False#
+export REMOTE_ID=#remote:default={host_id}#
+export REMOTE_SOURCEDIR=#remote_sourcedir:optional=False#
+export REMOTE_BRANCH=#intermediate_branch:default=tmp_update#
+export GIT="#git_command:default=git#"
+export GIT_SSH_COMMAND="#git_ssh:default=ssh#" #environment variable for git
+export REMOTE_URL=git+ssh://${REMOTE}${REMOTE_SOURCEDIR}
+echo "Including $REMOTE_URL as $REMOTE"
+if ${GIT} remote -v | grep -Fq "${REMOTE_ID}"; then ${GIT} remote set-url ${REMOTE_ID} ${REMOTE_URL}; else ${GIT} remote add ${REMOTE_ID} ${REMOTE_URL}; fi
+echo "Delete remote target if non empty"
+${GIT} push ${REMOTE_ID} --delete ${REMOTE_BRANCH}
+echo "Pushing external repo"
+${GIT} push --tags ${REMOTE_ID} ${BRANCH}:${REMOTE_BRANCH}
+echo 'Pushing ended'"""
 
-    ds_push=Dataset(file_tail, url=lh, name='push_to_remote', skip=False,
-               local_dir='compile',
-               remote_dir= sourcedir,
-               extra_files_recv=['compile_stdout', 'compile_stderr'],
-               verbose=False)
+    template_update="""#!/bin/bash
+export SOURCEDIR=#remote_sourcedir:optional=False#
+export BRANCH=#remote_branch:default=devel#
+export REMOTE_BRANCH=#intermediate_branch:default=tmp_update#
+echo "Pulling external repo into build"
+git checkout ${REMOTE_BRANCH}
+git checkout -f
+git checkout ${BRANCH}
+git merge ${REMOTE_BRANCH}
+echo 'Merging finished'"""
 
-    ds_push.append_run(sourcedir=sourcedir, remote_sourcedir=remote_sourcedir,
-                       branch=branch, remote_branch=intermediate_branch,
-                       remote=url.host, git_ssh=git_ssh, args={'filename': 'compile_stdout'})
+    localhost = BaseComputer(template=template_push)
+    url = BaseComputer(template=template_update, **kwargs)
+    push = Dataset(None, name='push_to_remote',
+                   url=localhost,
+                   remote_dir=kwargs.get('sourcedir', environ['BIGDFT_SUITE_SOURCES']),                  
+                   **kwargs)
+    push.wipe_runs()
+    push.append_run(git_ssh=kwargs.get('git_ssh', url.ssh.rstrip(url.userhost)),
+                    host_id=url.userhost,
+                    remote_sourcedir=remote_sourcedir)
+    async_run(push, 'Push')
+    push.hard_reset()
 
-    ds_push.run(asynchronous=False)
+    update = Dataset(None, name='update_remote',
+                     url=url,
+                     remote_dir=remote_sourcedir, **kwargs)
+    update.wipe_runs()
+    update.append_run(remote_sourcedir=remote_sourcedir)
+    async_run(update, 'Update')
+    update.hard_reset()
+    
+"""
+    conditions: list of the conditions for compilation.
 
-    ds_push.fetch_results()
-    assert all(ds_push.is_finished), 'Push dataset not correctly ended'
-    print(ds_push.results[0])
-    ds_push.hard_reset()
+    targets: the modules which will have to be compiled in this rcfile. Defaults to ``spred``.
 
-    if url is None:
-        # then we can execute the git update remotely
-        rs, rsd = get_computer_specs(host=host, computer_spec=computer_spec, action='update')
-        url = computer_from_specs(rs, **rsd)(**kwargs)
+    fc: Fortran compiler.
+    
+    fcflags: Fortran compiler flags.
 
-    ds_update=Dataset(file_tail, url=url, name='update', skip=False,
-               local_dir='compile',
-               remote_dir= remote_sourcedir,
-               extra_files_recv=['compile_stdout', 'compile_stderr'],
-               verbose=False)
+    ompflags: the flags required for activating openmp compilation.
+    
+    cc: C compiler.
+    
+    cflags: C compiler flags.
+    
+    cxx: C++ compiler.
+    
+    cxxflags: C++ compiler flags.
+    
+    linalg: the liking like of linear algebra, useful for ``ext-linalg`` configure line.
 
-    ds_update.append_run(sourcedir=remote_sourcedir,
-                         branch=remote_branch, remote_branch=intermediate_branch,
-                         args={'filename': 'compile_stdout'})
+    gpu_line: the linking line for GPU compilation.
 
-    return ds_update
+    configure_line: extra lines for configure.
+
+    autogenargs_update: extra dictionary of the configure line to be employed on a per-package basis, for autotools.
+
+    cmakeargs_update: extra dictionary of the configure line to be employed on a per-package basis, for cmake.
+
+    extra_buildrc_lines: further lines to be added at the endo of the buildrc file if required.
+"""
+
+buildrc_template="""#This is the configuration file for the BigDFT installer
+#This is a python script which is executed by the build suite
+
+#Add the condition testing to run tests and includes PyYaml
+conditions=set(list(conditions)+#conditions#)
+#List the module the this rcfile will build
+modules = #targets:default=['spred',]#
+
+def env_configuration():
+    conf_line = '' \\
+       + 'FC="#FC#" ' \\
+       + 'FCFLAGS="#FCFLAGS#" ' \\
+       + 'CC="#CC#" ' \\
+       + 'CFLAGS="#CFLAGS#" ' \\
+       + 'CXX="#CXX#" ' \\
+       + '--with-ext-linalg="#linalg#" ' \\
+       + '#gpu_line#' \\
+       + '#configure_line#'
+    return conf_line
+
+#the following command sets the environment variable to give these settings
+#to all the modules
+import os
+os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
+#here follow the configuration instructions for the modules built
+#we specify the configurations for the modules to customize the options if needed
+autogenargs = env_configuration()
+
+os.environ['FC']="#FC#"
+os.environ['CC']="#CC#"
+os.environ['CXX']="#CXX#"
 
 
+module_cmakeargs.update({
+    'dftd3': '-Dpython=true -Dpython_version=${PYTHON}' \\
+        + '-DBLAS_LIBRARIES="#linalg#"'
+    ,'ntpoly': '-DFORTRAN_ONLY=Yes -DBUILD_SHARED_LIBS=Yes' \\
+        + '-DCMAKE_Fortran_COMPILER="#FC#"' \\
+        + '-DCMAKE_Fortran_FLAGS="#FCFLAGS# $MPI_FFLAGS"' \\
+        + '-DCMAKE_Fortran_FLAGS_RELEASE="#FCFLAGS# $MPI_FFLAGS"' \\
+        + '-DOpenMP_Fortran_FLAGS=#OMPFLAGS#'
+        })
 
-def code_compiler(url, **kwargs):
+module_autogenargs.update({
+            'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'dnaviewer': ""
+            })
+
+module_autogenargs.update(#autogenargs_update#)
+
+module_cmakeargs.update(#cmakeargs_update#)
+
+#extra_buildrc_lines#
+
+"""
+
+
+def code_compiler(builddir, **kwargs):
     """A Dataset to compile the code remotely.
 
     This function creates a dataset that can be used to compile the
     code on a remote url. In a nutshell it executes
 
-    ``$PYTHON $BUILDER -f $RCFILE $ACTION 1>compile_stdout 2>compile_stderr``
+    ``$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION``
 
     Args:
 
-        url(~py:remotemanager:URL): a url class used to the Dataset creation.
-           Such class should be created with the `get_computer` function,
-           or a minima from the `computer_from_specs` inner function,
-           as its parser function should be `computerparser`.
-        **kwargs: extra arguments to the append_run, including some specific
-            keywords, like:
+        builddir: the remote build directory. Dataset will be executed there.
+        
+        **kwargs: extra arguments to the dataset and url creation, including some specific
+            keywords, like:          
 
-            * builddir: the remote build directory. Dataset will be executed there.
-
+            * python_interpreter: the python interpreter, defaults to ``$PYTHON``.
+            
             * sourcedir: the source directory in the remote computer from which
-                to issue the remote installation.
+                to issue the remote installation, defaults to ``$BIGDFT_SUITE_SOURCES``.
 
-            * rcfile: the file which will be used for the compilation.
+            * tarballdir: the directory in which the tarballs of BigDFT-suite are stored,
+                including the plugins. Defaults to ``$BIGDFT_SUITE_TARBALLDIR``.
+
+            * checkoutroot: directory of the checkout of the external plugins tarfiles.
+                Defaults to ``$BIGDFT_SUITE_CHECKOUTROOT``.
+
+            * modulesets: directory (URI) where the modulesets of the code have to be found.
+                Defaults to ``$BIGDFT_SUITE_MODULESETS_DIR``.
+
+            * prefix: the prefix in which the code will be installed.
+                Defaults to ``builddir/install``.
+
+            * rcfile: the file which will be used for the compilation. Defaults to buildrc.
 
             * builder: the command to be ran for building the code. Defaults to
                 ``$SOURCEDIR/bundler/jhbuild.py``, but it can also be, for instance
                 ``$SOURCEDIR/Installer.py -y``.
 
-            * action: the build action, defaults to ``buildone -f PyBigDFT``.
+            * action: the build action, defaults to ``build``.
 
-            * python: the python interpreter, defaults to ``python3``.
+            * module_preload: the action to be launched before the module load.
+                can be se to ``purge`` for instance.
+
+            * modules: the sequences of modules to be loaded.
+
+            * build_conditions: the conditions to be added to the builder.
+
+            * upstream_prefixes: sequence of the directories where the upstream packages will be found
+                by the builder.
 
     Returns:
         py:remotemanager:Dataset : the Dataset instance containing one
@@ -400,38 +518,180 @@ def code_compiler(url, **kwargs):
            which can be inspected for potential problems.
            The results of this single runner contains the last lines of the stdout file.
 
-
     """
-    from remotemanager import Dataset
-    from os.path import basename, dirname, join
+    from remotemanager import BaseComputer,Dataset
+    
+    frontend_compilation_template="""#!/bin/bash
+export BIGDFT_SUITE_SOURCES=#sourcedir#
+export BIGDFT_SUITE_TARBALLDIR=#tarballdir#
+export BIGDFT_SUITE_CHECKOUTROOT=#checkoutroot# && mkdir -p $BIGDFT_SUITE_CHECKOUTROOT
+export BIGDFT_SUITE_PREFIX=#prefix#
+export BIGDFT_SUITE_MODULESETS_DIR=#modulesets#
+module #module_preload#
+module load #modules#
+export PYTHON=#python_interpreter#
+#use jhbuild #jhbuild:default=True# 
+export BUILDER=#builder:default={"$BIGDFT_SUITE_SOURCES/bundler/jhbuild.py" if jhbuild.value else "$BIGDFT_SUITE_SOURCES/Installer.py -y"}#
+export RCFILE=#rcfile:default=buildrc#
+export ACTION="#action:default=build#"
+export BUILD_CONDITIONS="#build_conditions#"
+export ACTUAL_RCFILE=$RCFILE #we should copy the file into a temporary one if suitable
+echo "from os.path import abspath" >> $ACTUAL_RCFILE; echo "extra_prefixes=[" >> $ACTUAL_RCFILE; for prefix in #upstream_prefixes#; do echo "    abspath('${prefix}')," >> $ACTUAL_RCFILE; done; echo "    ]" >> $ACTUAL_RCFILE
 
-    if 'rcfile' in kwargs:
-        rcfile = kwargs.pop('rcfile')
-        extra_send = {'extra_files_send': [rcfile]}
-        extra_rcfile = {'rcfile': basename(rcfile)}
-    else:
-        extra_send = {}
-        extra_rcfile = {}
+#command:default=$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION#
 
-    remote_dir = kwargs.get('builddir', '$HOME/binaries')
+echo 'Compilation ended'"""
 
-    ds=Dataset(file_tail, url=url, name='compile_code_rm', skip=False,
-               local_dir='compile',
-               remote_dir= remote_dir,
-               extra_files_recv=['compile_stdout', 'compile_stderr'],
-               **extra_send)
+    url = BaseComputer(template=frontend_compilation_template, **kwargs)
 
-    ds.append_run(args={'filename': 'compile_stdout'},**extra_rcfile, **kwargs)
+    compile = Dataset(None, name='compile', url=url, remote_dir=builddir, **kwargs)
+    compile.wipe_runs()
+    #compile.append_run()
 
-    return ds
-
+    return compile
+       
 
 #### Computer specifications
 
 
-### Irene TGCC
 
 computers_database="""
+irene: ### Irene TGCC
+    submitter: ccc_msub
+    template: |
+      #!/bin/bash
+      # #cores_per_node:default=128#  #feature of the machine
+      #MSUB -n #mpi:optional=False#
+      #MSUB -N #nodes:default={(mpi*omp)/cores_per_node}#
+      #MSUB -c #omp:optional=False#
+      #MSUB -t #time:optional=False#
+      #MSUB -A #project:default=gen12049#
+      #MSUB -r #jobname:default=job#
+      #MSUB -q #queue:default=rome#
+      #MSUB -m #filesystem:default=work,scratch#
+      #MSUB -o #output:default={jobname}.o#
+      #MSUB -e #error:default={jobname}.e#
+      module #module_preload#
+      module load #modules:default=python3 cmake inteloneapi/24.0.0 mpi/intelmpi/24.0.0 mkl/24.0.0#
+
+      set -x
+      cd $BRIDGE_MSUB_PWD
+
+      export PREFIX=#prefix:default=/ccc/work/cont003/gen12049/genovesl/binaries/intel_oneapi_mpi/suite#
+      export MKL_DEBUG_CPU_TYPE=5
+      export BIGDFT_MPIRUN=ccc_mprun
+      export FUTILE_PROFILING_DEPTH=0
+      export OMP_NUM_THREADS=$SLURM_CPUS_PER_TASK
+      source $PREFIX/bin/bigdftvars.sh  
+      export GENESIS_ROOT=$BIGDFT_ROOT
+      export GENESIS_MPIRUN=$BIGDFT_MPIRUN
+
+    frontend_template: |
+      #!/bin/bash
+      module #module_preload#
+      module load #modules:default=python3 cmake inteloneapi/24.0.0 mpi/intelmpi/24.0.0 mkl/24.0.0#
+      export PREFIX=#prefix:default=/ccc/work/cont003/gen12049/genovesl/binaries/intel_oneapi_mpi/suite#
+      export MKL_DEBUG_CPU_TYPE=5
+      export FUTILE_PROFILING_DEPTH=0
+      source $PREFIX/bin/bigdftvars.sh  
+      export GENESIS_ROOT=$BIGDFT_ROOT
+      export GENESIS_MPIRUN=$BIGDFT_MPIRUN
+      #command:optional=False#
+
+    gnu_mpi:
+      fc: mpif90
+      fcflags: -m64 -I${MKLROOT}/include -O2 -fPIC -fopenmp
+      cc: mpicc
+      cflags: -O2 -g -fPIC
+      ompflags: -fopenmp
+      cxx: mpicxx
+      linalg: -m64  -L${MKLROOT}/lib -Wl,--no-as-needed -lmkl_gf_lp64 -lmkl_gnu_thread -lmkl_core -lgomp -lpthread -lm -ldl
+      configure_line: --enable-dynamic-libraries LIBS="-lstdc++"
+      module_preload: purge
+      modules: python3 cmake gnu mpi mkl/24.0.0
+      python_interpreter: python
+      sourcedir: /ccc/work/cont003/drf/genovesl/1.9.5
+      tarballdir:        /ccc/work/cont003/gen12049/genovesl/bigdft-upstream-tarballs
+      builddir:          /ccc/work/cont003/gen12049/genovesl/binaries/compile/gnu_mpi
+      upstream_prefixes: /ccc/work/cont003/gen12049/genovesl/binaries/gnu_mpi/upstream
+      prefix:            /ccc/work/cont003/gen12049/genovesl/binaries/gnu_mpi/suite
+
+    intel_mpi:
+      fc: mpif90 -fc=ifort
+      fcflags: -I${MKLROOT}/include -O2 -fPIC -qopenmp
+      cc: mpicc -cc=icc
+      cflags: -O2 -g -fPIC
+      ompflags: -qopenmp
+      cxx: mpicxx -cc=icpc
+      linalg:  -L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl
+      configure_line: --enable-dynamic-libraries F77=ifort
+      build_conditions: --conditions=-vdw
+      module_preload: purge
+      modules: python3 cmake intel mpi mkl
+      python_interpreter: python
+      sourcedir: /ccc/work/cont003/drf/genovesl/1.9.5
+      tarballdir:        /ccc/work/cont003/gen12049/genovesl/bigdft-upstream-tarballs
+      builddir:          /ccc/work/cont003/gen12049/genovesl/binaries/compile/intel_mpi
+      upstream_prefixes: /ccc/work/cont003/gen12049/genovesl/binaries/intel_mpi/upstream
+      prefix:            /ccc/work/cont003/gen12049/genovesl/binaries/intel_mpi/suite
+
+    intel_intelmpi:
+      fc: mpif90 -fc=ifort
+      fcflags: -I${MKLROOT}/include -O2 -fPIC -qopenmp
+      cc: mpicc -cc=icc
+      cflags: -O2 -g -fPIC
+      ompflags: -qopenmp
+      cxx: mpicxx -cc=icpc
+      linalg:  -L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl
+      configure_line: --enable-dynamic-libraries F77=ifort
+      build_conditions: --conditions=-vdw
+      module_preload: purge
+      modules: python3 cmake intel mpi/intelmpi mkl
+      python_interpreter: python
+      sourcedir: /ccc/work/cont003/drf/genovesl/1.9.5
+      tarballdir:        /ccc/work/cont003/gen12049/genovesl/bigdft-upstream-tarballs
+      builddir:          /ccc/work/cont003/gen12049/genovesl/binaries/compile/intel_intelmpi
+      upstream_prefixes: /ccc/work/cont003/gen12049/genovesl/binaries/intel_intelmpi/upstream
+      prefix:            /ccc/work/cont003/gen12049/genovesl/binaries/intel_intelmpi/suite
+
+    intel_oneapi:
+      fc: ifx
+      fcflags: -I${MKLROOT}/include -O2 -fPIC -qopenmp
+      cc: icx
+      cflags: -O2 -g -fPIC
+      ompflags: -qopenmp
+      cxx: icpx
+      linalg: -L${MKLROOT}/lib -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl
+      configure_line: --enable-dynamic-libraries F77=ifx
+      module_preload: purge
+      modules: python3 cmake inteloneapi/24.0.0 mpi/intelmpi/24.0.0 mkl/24.0.0
+      python_interpreter: python
+      sourcedir: /ccc/work/cont003/drf/genovesl/1.9.5
+      tarballdir:        /ccc/work/cont003/gen12049/genovesl/bigdft-upstream-tarballs
+      builddir:          /ccc/work/cont003/gen12049/genovesl/binaries/compile/intel_oneapi
+      upstream_prefixes: /ccc/work/cont003/gen12049/genovesl/binaries/intel_oneapi/upstream
+      prefix:            /ccc/work/cont003/gen12049/genovesl/binaries/intel_oneapi/suite
+
+    intel_oneapi_mpi:
+      fc: mpif90 -fc=ifx
+      fcflags: -I${MKLROOT}/include -O2 -fPIC -qopenmp
+      cc: mpicc -cc=icx
+      cflags: -O2 -g -fPIC
+      ompflags: -qopenmp
+      cxx: icpx
+      linalg: -L${MKLROOT}/lib -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl
+      configure_line: --enable-dynamic-libraries F77=ifx
+      module_preload: purge
+      modules: python3 cmake inteloneapi/24.0.0 mpi/intelmpi/24.0.0 mkl/24.0.0
+      python_interpreter: python
+      sourcedir: /ccc/work/cont003/drf/genovesl/1.9.5
+      tarballdir:        /ccc/work/cont003/gen12049/genovesl/bigdft-upstream-tarballs
+      builddir:          /ccc/work/cont003/gen12049/genovesl/binaries/compile/intel_oneapi_mpi
+      upstream_prefixes: /ccc/work/cont003/gen12049/genovesl/binaries/intel_oneapi/upstream
+      prefix:            /ccc/work/cont003/gen12049/genovesl/binaries/intel_oneapi_mpi/suite
+"""
+
+computers_database_old="""
 localhost:
   specs:
     base:

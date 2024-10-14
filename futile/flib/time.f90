@@ -55,7 +55,7 @@ module time_profiling
      double precision, dimension(ncat_max+1) :: clocks       !< timings of different categories
      double precision, dimension(nctr_max) :: counter_clocks !< times of the partial counters
      character(len=10), dimension(nctr_max) :: counter_names !< names of the partial counters, to be assigned
-     character(len=128) :: report_file                    !< name of the file to write the report on
+     character(len=max_field_length) :: report_file          !< name of the file to write the report on
      type(dictionary), pointer :: dict_timing_categories  !< categories definitions
      type(dictionary), pointer :: dict_timing_groups      !< group definitions
   end type time_ctrl

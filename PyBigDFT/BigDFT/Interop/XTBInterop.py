@@ -80,7 +80,12 @@ class XTBCalculator(Runner):
             for k1, v1 in inp.items():
                 ofile.write("$"+k1+"\n")
                 for k2, v2 in v1.items():
-                    ofile.write("  "+k2+"="+str(v2)+"\n")
+                    ofile.write("  "+k2)
+                    if isinstance(v2, list):
+                        ofile.write(":"+",".join([str(x) for x in v2]))
+                    else:
+                        ofile.write("="+str(v2))
+                    ofile.write("\n")
                 ofile.write("$end\n")
 
         return {'command': self._get_command()}
@@ -256,8 +261,10 @@ class XTBLogfile():
             self._process_trajectory(fpath + ".xtb.trj")
         self.optimized_geometry = \
             self._get_optimized_geometry(fpath + ".xtbopt.tmol")
+        self.scan_energy, _, self.scan_traj = \
+            self._process_trajectory(fpath + ".xtbscan.log", False)
 
-    def _process_trajectory(self, fname):
+    def _process_trajectory(self, fname, has_gradient=True):
         from BigDFT.Atoms import Atom
         try:
             with open(fname) as ifile:
@@ -269,7 +276,8 @@ class XTBLogfile():
                         natoms = int(next(ifile))
                         eneline = next(ifile).split()
                         ene.append(float(eneline[1]))
-                        fnorm.append(float(eneline[3]))
+                        if has_gradient:
+                            fnorm.append(float(eneline[3]))
 
                         atlist = []
                         for i in range(natoms):
@@ -488,3 +496,4 @@ def _example():
 
 if __name__ == "__main__":
     _example()
+

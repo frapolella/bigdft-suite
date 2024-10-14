@@ -318,13 +318,6 @@ contains
     call fmpi_allgather(sendbuf=partial,recvbuf=full,&
          recvcounts=dpbox%ngatherarr(:,1),displs=dpbox%ngatherarr(:,igather),&
          comm=env%mpi_comm)
-    ! call MPI_ALLGATHERV(partial, dpbox%ngatherarr(env%iproc,1), &
-    !      mpidtypw, full, dpbox%ngatherarr(0,1), &
-    !      dpbox%ngatherarr(0,igather), mpidtypw, env%mpi_comm, ierr)
-    ! if (ierr /= 0) then
-    !    call f_err_throw("cannot gather array: " // yaml_toa(ierr), &
-    !         err_name = "BIGDFT_RUNTIME_ERROR")
-    ! end if
 
     call f_release_routine()   
 

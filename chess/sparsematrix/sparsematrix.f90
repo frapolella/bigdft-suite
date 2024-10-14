@@ -63,7 +63,6 @@ module sparsematrix
   public :: resize_matrix_to_taskgroup
   public :: trace_AB
   public :: trace_A
-  public :: sparsematrix_axpy, sparsematrix_traceAB
 
 
   interface compress_matrix_distributed_wrapper
@@ -3326,35 +3325,5 @@ module sparsematrix
       call f_release_routine()
 
     end subroutine resize_matrix_to_taskgroup
-
-
-    subroutine sparsematrix_axpy(a, X, Y)
-       implicit none
-       real(mp), intent(in) :: a
-       type(chess_matrix), intent(in) :: X
-       type(chess_matrix), intent(inout) :: Y
-
-       !we should write it in a way such as to be compliant with the sparsity pattern of Y
-       call daxpy(Y%metadata%nvctr*Y%metadata%nspin,a,&
-                  X%data%matrix_compr,1,Y%data%matrix_compr,1)
-
-    end subroutine sparsematrix_axpy
-
-    function sparsematrix_traceAB(iproc, nproc, comm, A, B) result(energy)
-     implicit none
-     integer, intent(in) :: iproc, nproc, comm
-     type(chess_matrix), intent(in) :: A, B
-     real(mp) :: energy
-     !local variables
-     integer :: ispin
-        
-      call f_timing(TCAT_SMAT_MULTIPLICATION,'ON')
-      energy=0.0_mp
-      do ispin=1,B%metadata%nspin
-          energy = energy + trace_AB(iproc, nproc, comm, A%metadata, B%metadata,&
-                                     A%data, B%data, ispin)
-      end do
-      call f_timing(TCAT_SMAT_MULTIPLICATION,'OF')
-    end function
 
 end module sparsematrix

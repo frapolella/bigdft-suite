@@ -17,7 +17,8 @@ module bigdft_matrices
           use sparsematrix_init, only: get_sparsematrix_local_rows_columns, &
                                        check_projector_charge_analysis
           use communications_base, only: comms_linear
-          use module_types, only: linmat_auxiliary, orbitals_data
+          use module_types, only: orbitals_data
+          use chess_utils, only: linmat_auxiliary
           use module_bigdft_arrays
           use module_bigdft_profiling
           implicit none
@@ -162,7 +163,7 @@ module bigdft_matrices
     subroutine find_minmax_transposed(mat_ind_compr2,collcom,nfvctr,ind_min,ind_max)
       use futile
       use communications_base, only: comms_linear
-      use module_types, only: matrixindex_in_compressed_fortransposed2
+      use chess_utils, only: matrixindex_in_compressed_fortransposed2
       implicit none
       integer, intent(in) :: nfvctr
       type(comms_linear),intent(in) :: collcom
@@ -252,7 +253,7 @@ module bigdft_matrices
       use futile
       use communications_base, only: comms_linear
       use sparsematrix_init, only: matrixindex_in_compressed
-      use module_types, only: matrixindex_in_compressed_fortransposed2
+      use chess_utils, only: matrixindex_in_compressed_fortransposed2
       implicit none
       integer, intent(in) :: nfvctr
       type(comms_linear),intent(in) :: collcom_sr
@@ -323,7 +324,7 @@ module bigdft_matrices
       use sparsematrix_base, only: sparse_matrix
       use communications_base, only: comms_linear
       use sparsematrix_init, only: matrixindex_in_compressed
-      use module_types, only: linmat_auxiliary, matrixindex_in_compressed_fortransposed2_null, linmat_auxiliary_null
+      use chess_utils, only: linmat_auxiliary, matrixindex_in_compressed_fortransposed2_null, linmat_auxiliary_null
       use module_bigdft_arrays
       use module_bigdft_profiling
       implicit none
@@ -577,10 +578,12 @@ module bigdft_matrices
       use sparsematrix_init, only: sparse_matrix_metadata_init, init_matrix_taskgroups_wrapper
       use yaml_output
       use sparsematrix_memory, only: sparse_matrix_null
+      use sparsematrix_types
       use at_domain, only: domain_geocode
       use module_bigdft_arrays
       use module_bigdft_mpi
       use module_bigdft_profiling
+      use chess_utils
       implicit none
 
       ! Calling arguments

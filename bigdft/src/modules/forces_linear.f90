@@ -943,6 +943,7 @@ module forces_linear
       use locregs
       use locreg_operations
       use module_bigdft_arrays
+      use chess_utils
       implicit none
       integer,intent(in) :: iproc, nproc
       type(orbitals_data), intent(in) :: orbs

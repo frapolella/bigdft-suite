@@ -389,7 +389,7 @@ module rhopotential
       end if
       call timing(bigdft_mpi%iproc,'Pot_commun    ','OF')
          
-      ! Prepare orbital independant potential.
+      ! Prepare orbital independent potential.
       call timing(bigdft_mpi%iproc,'Pot_after_comm','ON')
       lt%ispot = f_malloc_ptr(orbs%norbp, id = "lt%ispot")
       lt%ownPot = .true.
@@ -578,7 +578,8 @@ module rhopotential
       use module_bigdft_mpi
       use yaml_output
       use sparsematrix_base, only: sparse_matrix, matrices
-      use module_types, only: linmat_auxiliary, comms_linear
+      use module_types, only: comms_linear
+      use chess_utils, only: linmat_auxiliary
       use module_bigdft_profiling
       implicit none
 

@@ -777,7 +777,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
   use constrained_dft
   use sparsematrix_base, only: sparsematrix_malloc, sparsematrix_malloc_ptr, DENSE_PARALLEL, SPARSE_FULL, &
                                assignment(=), deallocate_sparse_matrix, deallocate_matrices, DENSE_FULL, &
-                               SPARSE_TASKGROUP, ONESIDED_FULL
+                               SPARSE_TASKGROUP, ONESIDED_FULL, matrices
   use sparsematrix, only: compress_matrix_distributed_wrapper, uncompress_matrix, &
                           gather_matrix_from_taskgroups_inplace, extract_taskgroup_inplace, &
                           uncompress_matrix_distributed2, uncompress_matrix
@@ -791,6 +791,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
   use module_bigdft_arrays
   use module_bigdft_profiling
   use locregs
+  use chess_utils
   implicit none
 
   ! Calling arguments

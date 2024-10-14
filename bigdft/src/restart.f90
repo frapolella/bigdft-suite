@@ -246,6 +246,7 @@ subroutine tmb_overlap_onsite(iproc, nproc, imethod_overlap, at, tmb, rxyz)
   use compression
   use module_bigdft_arrays
   use module_bigdft_mpi
+  use chess_utils
   !!use bounds, only: ext_buffers
   !!use locreg_operations
   implicit none

@@ -103,8 +103,6 @@ Patterns to ignore:
  - delta
  - orbitals
 
-
-
 Expected Test CPUtime: #
  C: #[expected, error]
   athelas: [ 6.0, 1.0 ]
@@ -3439,3 +3437,110 @@ spin:
   spin occupations: 1.5e-06
   trace(KH): 2.e-07
   trace(Ktilde): 2.7e-09
+
+TCDFT_acetone_t300_000001_PBE_SF_S0:
+  C: 2.211e-11
+  EH: 7.001e-10
+  EXC: 2.001e-10
+  Ekin: 3.001e-10
+  EvXC: 2.001e-10
+  Force Norm (Hartree/Bohr): 1.307e-11
+  O: 6.963e-11
+  Tr(<phi|H|phi>): 6.001e-10
+  Tr(S^-1<phi|SH|phi>): 7.001e-10
+  e: 1.214e-10
+  maxval: 1.461e-11
+  trace(KH): 6.510000000000001e-10
+  z: 1.1909999999999998e-11
+  Epot: 3.001e-10
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_linear:
+  C: 1.825e-10
+  EH: 2.701e-09
+  EXC: 3.001e-10
+  Ekin: 3.001e-10
+  Epot: 5.101e-09
+  EvXC: 4.001e-10
+  Force Norm (Hartree/Bohr): 1.0859999999999999e-10
+  H: 2.618e-11
+  O: 2.494e-10
+  TRACE: 4.867e-11
+  Tr(<phi|H|phi>): 2.701e-09
+  Tr(S^-1<phi|SH|phi>): 2.601e-09
+  e: 1.418e-10
+  maxval: 4.6240000000000007e-11
+  multiplicator for the confinement: 1.027e-10
+  trace(KH): 2.614e-09  
+  total: 1.2009999999999997e-11
+  Keys to ignore:
+   - skip
+
+TCDFT_acetone_t300_000001_PBE_SF_S1_pure_HOMO_LUMO:
+  C: 8.020999999999999e-11
+  EH: 8.001e-10
+  ENERGY: 1.702e-11
+  Ekin: 3.001e-10
+  Energy (Hartree): 3.387e-11
+  Epot: 7.001e-10
+  EvXC: 2.001e-10
+  Force Norm (Hartree/Bohr): 6.634e-11
+  H: 1.3889999999999998e-11
+  O: 2.8009999999999996e-11
+  Tr(S^-1<phi|SH|phi>): 1.0001e-10
+  e: 3.001e-10
+  energy: 2.298e-10
+  fnrm2: 3.091e-11
+  maxval: 1.039e-10
+  number of corrected points: 393.00999999999993
+  trace(KH): 6.893000000000001e-10
+  z: 1.001e-10  
+  EXC: 1.001e-10
+  total charge correction: 4.659000000000001e-10
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_virtual:
+  C: 1.1809999999999999e-10
+  ENERGY: 7.901000000000001e-11
+  Ekin: 3.001e-10
+  Force Norm (Hartree/Bohr): 4.551e-11
+  O: 1.46e-10
+  e: 4.781000000000001e-11  
+  EH: 7.001e-10
+  EXC: 1.001e-10
+  Enl: 2.001e-11
+  Epot: 1.001e-09
+  EvXC: 1.001e-10
+  H: 2.707e-11
+  Tr(<phi|H|phi>): 7.001e-10
+  Tr(S^-1<phi|SH|phi>): 7.001e-10
+  eBS: 6.176e-10
+  maxval: 4.975e-11
+  total: 2.8009999999999996e-11
+  trace(KH): 6.177e-10
+  x: 1.4009999999999999e-11
+  y: 1.2009999999999997e-11
+  z: 2.651e-11
+  Keys to ignore:
+   - skip
+
+TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0:
+  C: 1.6569999999999998e-10
+  Ekin: 3.001e-10
+  Force Norm (Hartree/Bohr): 1.707e-10
+  H: 4.412e-11
+  O: 1.659e-10
+  e: 7.511e-11
+  fnrm2: 1.192e-11
+  maxval: 2.247e-10
+  total: 7.701e-11
+  x: 4.501e-11
+  y: 6.281000000000001e-11
+  z: 9.141e-11  
+  EH: 9.001e-10
+  EXC: 1.001e-10
+  Epot: 1.0001e-09
+  EvXC: 2.001e-10
+  Tr(<phi|H|phi>): 9.001e-10
+  Tr(S^-1<phi|SH|phi>): 9.001e-10
+  trace(KH): 8.934e-10
+  Keys to ignore:
+   - skip

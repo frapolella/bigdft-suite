@@ -112,7 +112,7 @@
   </autotools>
 
   <distutils id="PyBigDFT">
-    <branch repo="local" module="PyBigDFT-1.0.8.tar.gz" version="1.0.8" checkoutdir="PyBigDFT"/>
+    <branch repo="local" module="PyBigDFT-1.0.9.tar.gz" version="1.0.9" checkoutdir="PyBigDFT"/>
     <dependencies>
       <if condition-unset="no_upstream">
         <dep package="client-upstream-suite"/>

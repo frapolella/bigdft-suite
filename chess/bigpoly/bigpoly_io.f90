@@ -90,6 +90,7 @@ module bigpoly_io
     !> Write a matrix to matrix market.
     subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
         filename, binary, nspin)
+      use yaml_strings, only: f_strcpy
       !> Process information
       integer, intent(in) :: iproc, nproc, comm
       !> Input CheSS sparse matrix type
@@ -107,7 +108,7 @@ module bigpoly_io
       type(matrix_ps) :: ntinmat, summat
       logical :: serial
       integer :: ispin
-      character(len=100) :: sname
+      character(len=10) :: sname
 
       call f_routine(id='write_matrix_mtx')
 
@@ -116,25 +117,25 @@ module bigpoly_io
 
       serial = bigpoly_options//'serial_io' 
       if (nspin .eq. 1) then
-        sname = trim(trim(filename) // ".mtx")
+        !sname = trim(trim(filename) // ".mtx")
         call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, 1)
-        call bigpoly_write_helper(ntinmat, sname, iproc, serial, binary)
+        call bigpoly_write_helper(ntinmat, trim(filename) // ".mtx", iproc, serial, binary)
       else
         do ispin = 1, nspin
           call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, &
                                ispin)
           if (ispin .eq. 1) then
-            sname = trim(trim(filename) // "_alpha.mtx")
+            call f_strcpy(dest=sname, src="_alpha.mtx")
             call copymatrix(ntinmat, summat)
           else
-            sname = trim(trim(filename) // "_beta.mtx")
+            call f_strcpy(dest=sname, src="_beta.mtx")
             call incrementmatrix(ntinmat, summat)
           end if
-          call bigpoly_write_helper(ntinmat, sname, iproc, serial, binary)
+          call bigpoly_write_helper(ntinmat, trim(trim(filename) // sname), iproc, serial, binary)
         end do
         ! Write the sum
-        sname = trim(trim(filename) // ".mtx")
-        call bigpoly_write_helper(summat, sname, iproc, serial, binary)
+        !sname = trim(trim(filename) // ".mtx")
+        call bigpoly_write_helper(summat, trim(filename) // ".mtx", iproc, serial, binary)
       end if
 
       ! Cleanup
