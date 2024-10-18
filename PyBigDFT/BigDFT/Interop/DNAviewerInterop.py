@@ -383,7 +383,10 @@ class SequenceRecord():
                         ax.set_xlim((xlim[0]-self.lb, xlim[1]-self.rb))
                     continue
                 ax1 = axsd[stride*line+1][iline]
-                ax1.get_shared_x_axes().join(ax1, ax)
+                # the get_shared_x_axes function returns a GrouperView
+                # which is now immutable. To join new axis one has to create a
+                # internal function to access the Grouper
+                _join_x_axes(ax1, ax)
                 plot_field_vals(self, ax1, location)
                 if base:
                     ax1.set_xlim((xlim[0]-self.lb, xlim[1]-self.rb))
@@ -396,6 +399,14 @@ class SequenceRecord():
                         lg.remove()
                     ax1.set_xlabel('')
         return fig, axsd
+
+
+def _join_x_axes(ax1, ax):
+    view = ax1.get_shared_x_axes()
+    if hasattr(view, 'join'):
+        view.join(ax)
+    else:
+        ax1._shared_axes['x'].join(ax)
 
 
 def colordict_to_feature(colordict, sequence_fragments, start_index=0,
