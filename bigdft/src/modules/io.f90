@@ -36,7 +36,7 @@ module io
 
   public :: io_descriptor
   public :: io_read_description, io_deallocate_descriptor
-  public :: io_descr_files_exist
+  public :: io_descr_files_exist, io_descr_is_valid
   public :: io_descr_locrad, io_descr_onwhichatom
   public :: io_descr_phi, io_descr_phig, io_descr_rxyz
 
@@ -2549,7 +2549,7 @@ contains
      end if
    END SUBROUTINE writerhoij
 
-   subroutine io_descr_add_from_old_files(descr, filenames, lbin, parse, gdom)
+   subroutine io_descr_add_from_old_files(descr, filenames, lbin, parse, lstat, gdom)
      use module_precisions
      use dictionaries
      use f_utils
@@ -2561,11 +2561,11 @@ contains
      type(io_descriptor), intent(inout) :: descr
      character(max_field_length), dimension(:), intent(in) :: filenames
      logical, intent(in) :: lbin, parse
+     logical, intent(out) :: lstat
      type(domain), intent(in), optional :: gdom
 
      integer :: ispinor, iunit
      type(locreg_descriptors) :: lr
-     logical :: lstat
      character(len =256) :: error
      real(wp) :: eig
      type(dictionary), pointer :: onewave, onelr
@@ -2574,13 +2574,14 @@ contains
      nullify(onelr)
      if (parse) then
         do ispinor = 1, size(filenames)
+           call f_file_exists(trim(descr%path) // trim(filenames(ispinor)), exists = lstat)
+           if (.not. lstat) return
            iunit = 99
            call f_open_file(iunit, file = trim(descr%path) // trim(filenames(ispinor)), binary = lbin)
            call io_read_descr(iunit, .not. lbin, lstat, error, &
                 lr = lr, rxyz = descr%astruct%rxyz, gdom = gdom, eval = eig)
            call f_close(iunit)
-           if (f_err_raise(.not. lstat, &
-                trim(error), err_name = 'BIGDFT_RUNTIME_ERROR')) return
+           if (.not. lstat) return
 
            if (.not. associated(onelr)) then
               call dict_init(onelr)
@@ -2621,6 +2622,7 @@ contains
      type(io_descriptor) :: descr
 
      character(max_field_length), dimension(1) :: filenames
+     logical :: lstat
 
      descr = io_null_description(filename)
 
@@ -2629,7 +2631,10 @@ contains
      descr%astruct%rxyz = f_malloc_ptr((/ 3, nat /), id = "rxyz")
 
      filenames(1) = filename
-     call io_descr_add_from_old_files(descr, filenames, lbin, .true.)
+     call io_descr_add_from_old_files(descr, filenames, lbin, .true., lstat)
+     if (.not. lstat) then
+        call dict_free(descr%descr)
+     end if
    end function io_descr_from_old_file
 
    function io_descr_from_old_files(lbin, filename, orbs, nat, gdom) result(descr)
@@ -2648,7 +2653,7 @@ contains
      integer, intent(in), optional :: nat
      type(domain), intent(in), optional :: gdom
 
-     logical :: parse
+     logical :: parse, lstat
      integer :: islash, ikpt, iorb, ispinor
      character(max_field_length), dimension(4) :: filenames
 
@@ -2669,7 +2674,11 @@ contains
            parse = iorb + (ikpt-1)*orbs%norb > orbs%isorb .and. &
                 iorb + (ikpt-1)*orbs%norb <= orbs%isorb + orbs%norbp
            call io_descr_add_from_old_files(descr, filenames(1:orbs%nspinor), lbin, &
-                parse, gdom)
+                parse, lstat, gdom)
+           if (.not. lstat) then
+              call dict_free(descr%descr)
+              return
+           end if
         end do
      end do
    end function io_descr_from_old_files
@@ -2744,7 +2753,9 @@ contains
      case (WF_FORMAT_ETSF)
         descr = io_etsf_description(trim(out))
      case (WF_FORMAT_NONE)
+        ! File not found, return an invalid descriptor.
         descr = io_null_description(trim(out))
+        call dict_free(descr%descr)
      case default
         if (present(orbs)) then
            descr = io_descr_from_old_files(iformat == WF_FORMAT_BINARY, trim(out), &
@@ -2785,6 +2796,7 @@ contains
      use at_domain
      use locregs
      use f_enums
+     use f_utils
      implicit none
      character(len = *), intent(in) :: filename
      type(mpi_environment), intent(in), optional :: mpi_env
@@ -2794,6 +2806,7 @@ contains
      integer(kind = 8) :: cbuf, cbuf_len
      character, dimension(:), allocatable :: fbuf
      type(domain) :: dom
+     logical :: ok
      external :: getFileContent,copyCBuffer,freeCBuffer
 
      descr = io_null_description(filename)
@@ -2803,22 +2816,36 @@ contains
      call set(tags // TAG_ASTRUCT, "")
      if (present(mpi_env)) then
         if (mpi_env%iproc == 0) then
-           call getFileContent(cbuf, cbuf_len, filename, len(filename))
+           call f_file_exists(filename, exists = ok)
+           if (ok) then
+              call getFileContent(cbuf, cbuf_len, filename, len(filename))
+           else
+              cbuf_len = -1
+           end if
         end if
 
         if (mpi_env%nproc > 1) call fmpi_bcast(cbuf_len,comm=mpi_env%mpi_comm)
-        fbuf=f_malloc0_str(1,int(cbuf_len),id='fbuf')
 
+        if (cbuf_len < 0) then
+           call dict_free(descr%descr)
+           return
+        endif
+
+        fbuf=f_malloc0_str(1,int(cbuf_len),id='fbuf')
         if (mpi_env%iproc == 0) then
            call copyCBuffer(fbuf, cbuf, cbuf_len)
            call freeCBuffer(cbuf)
         end if
-
         if (mpi_env%nproc > 1) call fmpi_bcast(fbuf,comm=mpi_env%mpi_comm)
 
         call yaml_parse_from_char_array(allwaves, fbuf, tags)
         call f_free_str(1,fbuf)
      else
+        call f_file_exists(filename, exists = ok)
+        if (.not. ok) then
+           call dict_free(descr%descr)
+           return
+        endif
         call yaml_parse_from_file(allwaves, filename, tags)
      end if
      if (FUNCS .in. allwaves // 0) then
@@ -2869,6 +2896,14 @@ contains
      call deallocate_atomic_structure(descr%astruct)
      call deallocate_locreg_descriptors(descr%glr)
    end subroutine io_deallocate_descriptor
+
+   function io_descr_is_valid(descr) result(valid)
+     implicit none
+     type(io_descriptor), intent(in) :: descr
+     logical :: valid
+
+     valid = associated(descr%descr)
+   end function io_descr_is_valid
 
    function io_descr_files_exist(descr, mpi_env) result(ok)
      use dictionaries
@@ -3657,7 +3692,7 @@ contains
      logical :: output_wahba !< output all information relating to rototranslations, only relevant if nfrag>1
      logical, dimension(:,:), allocatable :: mpi_has_frag
      logical :: skip
-     integer :: imatformat_local
+     integer :: ierr, imatformat_local
      integer :: stat(fmpi_status_size)
 !!$ integer :: ierr
      logical :: plain
