@@ -1434,13 +1434,15 @@ subroutine input_wf_disk(iproc, nproc, &
      in, atoms, rxyz, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
   use module_precisions
   use module_types
-  use io, only: readmywaves
+  use io
   use public_enums
   use compression
   use locregs
   use module_bigdft_mpi
   use f_enums
+  use f_utils
   use module_bigdft_arrays
+  use module_bigdft_errors
   implicit none
 
   integer, intent(in) :: iproc, nproc
@@ -1456,23 +1458,37 @@ subroutine input_wf_disk(iproc, nproc, &
   type(DFT_PSP_projectors), intent(in) :: nlpsp
   type(DFT_local_fields), intent(inout) :: denspot
   !local variables
-  real(gp), dimension(:,:), allocatable :: rxyz_old !<this is read from the disk and not needed
-
-  rxyz_old=f_malloc([3,atoms%astruct%nat],id='rxyz_old')
+  type(io_descriptor) :: allwaves
+  integer :: unitwf
+  logical :: ok
 
   !restart from previously calculated wavefunctions, on disk
   !since each processor read only few eigenvalues, initialise them to zero for all
   !call to_zero(orbs%norb*orbs%nkpts,orbs%eval(1))
   call f_zero(orbs%eval)
 
+  allwaves = io_read_description(trim(in%dir_output) // "wavefunction", &
+       atoms%astruct%nat, orbs, lzd%glr%mesh_coarse%dom, bigdft_mpi)
+  if (f_err_raise(.not. io_descr_is_valid(allwaves), &
+       "invalid wavefunction description", err_name = "BIGDFT_RUNTIME_ERROR")) return
+
+  call readmywaves(allwaves,orbs,lzd%glr,atoms,rxyz,psi)
   if (paw%usepaw) then
-     call readmywaves(trim(in%dir_output) // "wavefunction", &
-          & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi,pawrhoij=paw%pawrhoij)
+     call f_file_exists(trim(in%dir_output) // "wavefunction-rhoij.bin", &
+          exists = ok)
+     unitwf=99
+     if (ok) then
+        call f_open_file(unitwf, file = trim(in%dir_output) // "wavefunction-rhoij.bin", binary = .true.)
+     else
+        call f_open_file(unitwf, file = trim(in%dir_output) // "wavefunction-rhoij", binary = .false.)
+     end if
+     call readrhoij(unitwf, ok, atoms%astruct%nat, paw%pawrhoij)
+     call f_close(unitwf)
+
      call input_wf_disk_paw(iproc, nproc, atoms, GPU, Lzd, orbs, psi, denspot, nlpsp, paw)
-  else
-     call readmywaves(trim(in%dir_output) // "wavefunction", &
-          & orbs,lzd%glr,atoms,rxyz_old,rxyz,psi)
   end if
+
+  call io_deallocate_descriptor(allwaves)
 
   !reduce the value for all the eigenvectors
   if (nproc > 1) call fmpi_allreduce(orbs%eval,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
@@ -1488,8 +1504,6 @@ subroutine input_wf_disk(iproc, nproc, &
      !        atoms%astruct%geocode,ngatherarr,Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,Lzd%Glr%d%n3i,n3p,in%nspin,hxh,hyh,hzh,rhopot)
      !end if
   end if
-
-  call f_free(rxyz_old)
 
 END SUBROUTINE input_wf_disk
 

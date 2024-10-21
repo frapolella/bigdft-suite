@@ -1155,12 +1155,11 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
            allwaves = io_read_description(trim(in%dir_perturbation)// "wavefunction", &
                 atoms%astruct%nat, KSwfn%orbs, KSwfn%Lzd%glr%mesh_coarse%dom, bigdft_mpi)
            if (io_descr_files_exist(allwaves, bigdft_mpi)) then
-              rxyz_tmp=f_malloc([3,atoms%astruct%nat],id='rxyz_old')
               psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='psi_perturbed')
               hpsi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
               h2psi_perturbed=f_malloc(max(KSwfn%orbs%npsidim_orbs,KSwfn%orbs%npsidim_comp),id='hpsi_perturbed')
-              call readmywaves(trim(in%dir_perturbation)// "wavefunction",KSwfn%orbs,&
-                   KSwfn%Lzd%Glr,atoms,rxyz_tmp,rxyz,psi_perturbed)
+              call readmywaves(allwaves,KSwfn%orbs,&
+                   KSwfn%Lzd%Glr,atoms,rxyz,psi_perturbed)
 
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box
@@ -1189,7 +1188,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
               call f_free(h2psi_perturbed)
               call f_free(hpsi_perturbed)
               call f_free(psi_perturbed)
-              call f_free(rxyz_tmp)
               nullify(denspot%pot_work)
               call orbital_basis_release(ob_prime)
               call orbital_basis_release(ob_virt)

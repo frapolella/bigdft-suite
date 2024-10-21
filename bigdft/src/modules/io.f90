@@ -20,6 +20,7 @@ module io
   public :: read_coeff_minbasis
   public :: read_matrix_local
   public :: get_sparse_matrix_format
+  public :: readrhoij
 
   public :: io_error, io_warning, io_open
   public :: plot_density
@@ -3453,8 +3454,8 @@ contains
 
    !> Reads wavefunction from file and transforms it properly if hgrid or size of simulation cell
    !!  have changed
-   subroutine readmywaves(filename,orbs,glr,at,rxyz_old,rxyz,  &
-        psi,pawrhoij,mask,log)
+   subroutine readmywaves(allwaves,orbs,glr,at,rxyz,  &
+        psi,rxyz_old,mask,log)
      use module_precisions
      use module_types
      use yaml_output
@@ -3462,52 +3463,44 @@ contains
      use locregs
      use m_pawrhoij
      use at_domain, only: domain_periodic_dims
-     use f_utils
      use dictionaries
      use module_bigdft_arrays
      use module_bigdft_mpi
      use at_domain
      implicit none
-     character(len = *), intent(in) :: filename
+     type(io_descriptor), intent(in) :: allwaves
      type(locreg_descriptors), intent(in) :: glr
      type(orbitals_data), intent(inout) :: orbs
      type(atoms_data), intent(in) :: at
      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
-     real(gp), dimension(3,at%astruct%nat), intent(out) :: rxyz_old
      real(wp), dimension(orbs%npsidim_orbs), intent(out) :: psi
-     type(pawrhoij_type), dimension(at%astruct%nat), intent(inout), optional :: pawrhoij
+     real(gp), dimension(3,at%astruct%nat), intent(out), optional :: rxyz_old
      logical, dimension(orbs%norbp), intent(out), optional :: mask
      logical, intent(in), optional :: log
      !Local variables
      character(len=*), parameter :: subname='readmywaves'
      logical :: ok, do_log
-     integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2,unitwf
+     integer :: ncount1,ncount_rate,ncount_max,iorb,ncount2
      integer :: ishift, iat
      real(kind=4) :: tr0,tr1
      real(gp) :: tel, displ
      real(gp), dimension(3) :: dxyz
      real(wp), dimension(:,:,:), allocatable :: psifscf
      real(gp), dimension(:,:), pointer :: frxyz
-     type(io_descriptor) :: mywaves
      !integer, dimension(orbs%norb) :: orblist2
 
      call cpu_time(tr0)
      call system_clock(ncount1,ncount_rate,ncount_max)
 
-     mywaves = io_read_description(filename, &
-          at%astruct%nat, orbs, glr%mesh_coarse%dom, bigdft_mpi)
-
-     frxyz => io_descr_rxyz(mywaves)
-
+     frxyz => io_descr_rxyz(allwaves)
      if (f_err_raise(size(frxyz, 2) /= at%astruct%nat, &
           "not the same number of atoms", err_name = "BIGDFT_RUNTIME_ERROR")) return
-     call f_memcpy(dest = rxyz_old, src = frxyz)
-     call f_free_ptr(frxyz)
+
      displ= 0._gp
      dxyz = 0._gp
      do iat=1,at%astruct%nat
-        displ=displ+distance(at%astruct%dom,rxyz(:,iat),rxyz_old(:,iat))**2
-        dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=rxyz_old(:,iat))
+        displ=displ+distance(at%astruct%dom,rxyz(:,iat),frxyz(:,iat))**2
+        dxyz=dxyz+closest_r(at%astruct%dom,rxyz(:,iat),center=frxyz(:,iat))
      enddo
      displ=sqrt(displ)
      dxyz=dxyz/real(at%astruct%nat,gp)
@@ -3515,32 +3508,23 @@ contains
      psifscf = f_malloc(glr%mesh_fine%ndims,id='psifscf')
      ishift = 1
      do iorb = 1, orbs%norbp
-        call io_descr_phi_for_glr(mywaves, orbs%isorb + iorb, psi(ishift), orbs%nspinor, &
+        call io_descr_phi_for_glr(allwaves, orbs%isorb + iorb, psi(ishift), orbs%nspinor, &
              glr, ok, displ, dxyz, psifscf)
         if (present(mask)) mask(iorb) = ok
-        if (EIGEN .in. mywaves%descr // (orbs%isorb + iorb - 1)) &
-             orbs%eval(orbs%isorb + iorb) = mywaves%descr // (orbs%isorb + iorb - 1) // EIGEN
+        if (EIGEN .in. allwaves%descr // (orbs%isorb + iorb - 1)) &
+             orbs%eval(orbs%isorb + iorb) = allwaves%descr // (orbs%isorb + iorb - 1) // EIGEN
         ishift = ishift + array_dim(glr) * orbs%nspinor
      end do
      call f_free(psifscf)
 
-     call io_deallocate_descriptor(mywaves)
-
-     if (present(pawrhoij)) then
-        call f_file_exists(filename // "-rhoij.bin", exists = ok)
-        unitwf=99
-        if (ok) then
-           call f_open_file(unitwf, file = filename // "-rhoij.bin", binary = .true.)
-        else
-           call f_open_file(unitwf, file = filename // "-rhoij", binary = .false.)
-        end if
-        call readrhoij(unitwf, ok, at%astruct%nat, pawrhoij)
-        call f_close(unitwf)
-     end if
-
      call cpu_time(tr1)
      call system_clock(ncount2,ncount_rate,ncount_max)
      tel=dble(ncount2-ncount1)/dble(ncount_rate)
+
+     if (present(rxyz_old)) then
+        call f_memcpy(dest = rxyz_old, src = frxyz)
+     end if
+     call f_free_ptr(frxyz)
 
      do_log = bigdft_mpi%iproc == 0
      if (present(log)) do_log = log
@@ -3692,7 +3676,7 @@ contains
      logical :: output_wahba !< output all information relating to rototranslations, only relevant if nfrag>1
      logical, dimension(:,:), allocatable :: mpi_has_frag
      logical :: skip
-     integer :: ierr, imatformat_local
+     integer :: imatformat_local
      integer :: stat(fmpi_status_size)
 !!$ integer :: ierr
      logical :: plain

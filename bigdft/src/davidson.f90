@@ -1489,7 +1489,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    logical, dimension(:), allocatable :: mask
    real(wp), dimension(:,:,:), allocatable :: gaucoeffs
    real(gp), dimension(:), allocatable :: work,ev
-   real(gp), dimension(:,:), allocatable :: ovrlp,rxyz_old
+   real(gp), dimension(:,:), allocatable :: ovrlp
    type(gaussian_basis) :: G
    real(wp), dimension(:), pointer :: gbd_occ,psiw,psi_ptr
    type(orbital_basis) :: ob
@@ -1498,13 +1498,15 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    type(workarr_precond) :: lin_prec_work
    logical :: ok,binary,chosen,notenough
    character(len=500) :: filename
+   type(io_descriptor) :: allwaves
    !type(cell) :: mesh
 
-   rxyz_old=f_malloc([3,at%astruct%nat],id='rxyz_old')
    mask = f_malloc(orbs%norbp,id='mask')
 
-   call readmywaves(filerad, orbs, lzd%glr, &
-        at, rxyz_old, rxyz, psivirt, mask = mask)
+   allwaves = io_read_description(filerad, at%astruct%nat, orbs, &
+        lzd%glr%mesh_coarse%dom, bigdft_mpi)
+   call readmywaves(allwaves, orbs, lzd%glr, at, rxyz, psivirt, mask = mask)
+   call io_deallocate_descriptor(allwaves)
    mask = .not. mask
 
    !initialise some coefficients in the gaussian basis
