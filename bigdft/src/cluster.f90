@@ -957,7 +957,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
      else if (inputpsi .hasattr. 'CUBIC') then
         call writemywaves(iproc,trim(in%dir_output) // trim(in%outputpsiid), toi(in%output_wf), &
-             KSwfn%Lzd,KSwfn%orbs,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw)
+             KSwfn%Lzd,KSwfn%orbs,atoms,rxyz,KSwfn%psi,paw = KSwfn%paw, &
+             exportGlr = trim(in%dir_output) // 'glr.dat')
      end if
   end if
 

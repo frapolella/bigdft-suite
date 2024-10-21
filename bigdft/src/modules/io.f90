@@ -3657,7 +3657,7 @@ contains
      logical :: output_wahba !< output all information relating to rototranslations, only relevant if nfrag>1
      logical, dimension(:,:), allocatable :: mpi_has_frag
      logical :: skip
-     integer :: ierr, imatformat_local
+     integer :: imatformat_local
      integer :: stat(fmpi_status_size)
 !!$ integer :: ierr
      logical :: plain
