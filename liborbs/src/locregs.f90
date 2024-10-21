@@ -3630,7 +3630,7 @@ contains
                call f_close(iunit)
             else if (KEY_BINKEYS .in. dict) then
                iunit = 65
-               call f_open_file(iunit, path // trim(dict_value(dict // KEY_KEYS)), binary = .true.)
+               call f_open_file(iunit, path // trim(dict_value(dict // KEY_BINKEYS)), binary = .true.)
                call read_wfd_bin(iunit, lr%wfd)
                call f_close(iunit)
             end if
