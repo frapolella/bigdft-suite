@@ -186,7 +186,7 @@ def omm_system(sys, ligand=None, *ff_list, **kwargs):
                 symm.modeller.add(ligt.to_topology().to_openmm(),
                                   ligt.conformers[0].to_openmm())
                 lig.append(ligt)
-        elif ligand is not None:
+        else:
             lig = ligand_molecule(ligand)
             symm.modeller.add(lig.to_topology().to_openmm(),
                               lig.conformers[0].to_openmm())

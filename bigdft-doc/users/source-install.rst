@@ -244,8 +244,8 @@ where you might find useful information on how the code has been
 compiled on different platforms and for different options.
 
 
-Linking external software with BigDFT packages
-==============================================
+Linking external software with BigDFT-suite libraries
+=====================================================
 
 Since version 1.8.0 the build system of BigDFT is "generic" in the
 sense that it does not only allow the compilation of the main BigDFT

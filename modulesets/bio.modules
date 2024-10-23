@@ -15,12 +15,12 @@
   <repository type="tarball" name="openmmforcefields" href="https://github.com/openmm/openmmforcefields/archive/refs/tags/" />
   <repository type="tarball" name="openff-toolkit" href="https://github.com/openforcefield/openff-toolkit/archive/refs/tags/" />
   <repository type="tarball" name="openff-units" href="https://github.com/openforcefield/openff-units/archive/refs/tags/" />
-  <repository type="tarball" name="openff-utilities" href="https://github.com/openforcefield/openff-utilities/archive/refs/tags/" />  
+  <repository type="tarball" name="openff-utilities" href="https://github.com/openforcefield/openff-utilities/archive/refs/tags/" />
   <repository type="tarball" name="pdbfixer" href="https://github.com/openmm/pdbfixer/archive/refs/tags/" />
   <include href="lowlevel.modules"/>
 
   <distutils id="pdbfixer">
-    <branch repo="pdbfixer" module="1.9.tar.gz" version="1.9" checkoutdir="pdbfixer" 
+    <branch repo="pdbfixer" module="1.9.tar.gz" version="1.9" checkoutdir="pdbfixer"
       rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="openmm"/>
@@ -43,7 +43,7 @@
     <branch repo="openff-toolkit" module="0.16.0.tar.gz" version="0.16.0" checkoutdir="openff-toolkit"
      rename-tarball="${name}-${version}.tar.gz" />
     <dependencies>
-      <dep package="openmm"/>
+      <dep package="simtk"/>
       <if condition-set="amber">
          <dep package="ambertools"/>
       </if>
@@ -61,8 +61,8 @@
   </distutils>
 
   <distutils id="simtk" supports-non-srcdir-builds='no' >
-    <branch repo="simtk" module="simtk-7.5.0.tar.gz"
-            version="7.5.0" checkoutdir="openmm/python"/>
+    <branch repo="simtk" module="simtk-8.1.1.tar.gz"
+            version="8.1.1" checkoutdir="openmm/python"/>
     <dependencies>
       <dep package="openmm"/>
     </dependencies>
