@@ -52,3 +52,11 @@ Install from Source
    source-install
    minimum-install
    errors-and-fixes
+
+Remote Compilation
+------------------
+
+.. toctree::
+   :maxdepth: 1
+
+   RemoteCompilation.ipynb
