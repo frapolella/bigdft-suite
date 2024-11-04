@@ -1004,7 +1004,7 @@ def calculate_pdos(inp):
     """
     previous_ipid = inp.get('dft', 'False')
     if previous_ipid:
-        previous_ipid = inp.get('inputpsiid', 0)
+        previous_ipid = previous_ipid.get('inputpsiid', 0)
     if previous_ipid < 100:
         __set__(inp, 'dft', 'inputpsiid', 10)
     else:
