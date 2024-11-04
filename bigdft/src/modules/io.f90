@@ -2978,7 +2978,7 @@ contains
      onwhichatom = orb // ON_WHICH_ATOM
    end function io_descr_onwhichatom
 
-   function io_descr_locreg(descr, iorbp, gdom) result(lr)
+   function io_descr_locreg(descr, iorbp, gdom, filename, lbin) result(lr)
      use f_precisions, only: UNINITIALIZED
      use module_precisions
      use dictionaries
@@ -2991,9 +2991,12 @@ contains
      integer, intent(in) :: iorbp
      type(locreg_descriptors) :: lr
      type(dictionary), pointer :: orb
-     type(domain), intent(in), optional :: gdom
+     type(domain), intent(in) :: gdom
+     character(len = *), intent(in) :: filename
+     logical, intent(in) :: lbin
 
      integer, dimension(2) :: nvctr
+     integer :: unitwf
 
      lr = locreg_null()
      orb => io_descr_get_orb(descr, iorbp)
@@ -3001,17 +3004,23 @@ contains
      if (LOCREG .notin. orb) then
         call copy_locreg_descriptors(descr%glr, lr)
      else
-        if (present(gdom)) then
-           call lr_set_from_dict(lr, orb // LOCREG, gdom = gdom, path = trim(descr%path))
-        else if (any(descr%glr%nboxi /= 0)) then
-           call lr_set_from_dict(lr, orb // LOCREG, gdom = descr%glr%mesh%dom, path = trim(descr%path))
-        else
-           call lr_set_from_dict(lr, orb // LOCREG, path = trim(descr%path))
-        end if
+        call lr_set_from_dict(lr, orb // LOCREG, gdom = gdom, path = trim(descr%path))
 
         if (WITHOUT_KEYS .in. orb) then
            nvctr = orb // WITHOUT_KEYS
            call init_sized(lr, nvctr(1), nvctr(2))
+        else
+           call f_open_file(unitwf, file = trim(descr%path)//trim(filename), &
+                binary = lbin)
+           if (WITH_HEADER .in. orb) then
+              call skip_old_header(unitwf, .not. lbin)
+           end if
+           if (lbin) then
+              call read_lr_bin(unitwf, lr)
+           else
+              call read_lr_txt(unitwf, lr)
+           end if
+           call f_close(unitwf)
         end if
      end if
    end function io_descr_locreg
@@ -3024,7 +3033,7 @@ contains
      logical, intent(in) :: lbin
      character(len = *), intent(in) :: filename
      logical, intent(in) :: has_lr_keys, has_old_header
-     type(locreg_descriptors), intent(inout) :: lr
+     type(locreg_descriptors), intent(in) :: lr
      real(wp), dimension(array_dim(lr)), intent(out) :: phi
 
      integer :: unitwf
@@ -3033,10 +3042,10 @@ contains
      call f_open_file(unitwf, file = filename, binary = lbin)
      if (has_old_header) call skip_old_header(unitwf, .not. lbin)
      if (lbin) then
-        if (has_lr_keys) call read_lr_bin(unitwf, lr)
+        if (has_lr_keys) call read_lr_bin(unitwf)
         call read_array_bin(lr, unitwf, phi)
      else
-        if (has_lr_keys) call read_lr_txt(unitwf, lr)
+        if (has_lr_keys) call read_lr_txt(unitwf)
         call read_array_txt(lr, unitwf, phi)
      end if
      call f_close(unitwf)
@@ -3050,7 +3059,7 @@ contains
      logical, intent(in) :: lbin
      character(len = *), intent(in) :: filename
      logical, intent(in) :: has_lr_keys, has_old_header
-     type(locreg_descriptors), intent(inout) :: lr
+     type(locreg_descriptors), intent(in) :: lr
      real(wp), dimension(:,:,:,:,:,:), intent(out) :: phi
 
      integer :: unitwf
@@ -3059,10 +3068,10 @@ contains
      call f_open_file(unitwf, file = filename, binary = lbin)
      if (has_old_header) call skip_old_header(unitwf, .not. lbin)
      if (lbin) then
-        if (has_lr_keys) call read_lr_bin(unitwf, lr)
+        if (has_lr_keys) call read_lr_bin(unitwf)
         call read_array_bin(lr, unitwf, phi)
      else
-        if (has_lr_keys) call read_lr_txt(unitwf, lr)
+        if (has_lr_keys) call read_lr_txt(unitwf)
         call read_array_txt(lr, unitwf, phi)
      end if
      call f_close(unitwf)
@@ -3152,7 +3161,7 @@ contains
         end do
      end if
 
-     lr_ = io_descr_locreg(descr, iorbp, gdom)
+     lr_ = io_descr_locreg(descr, iorbp, gdom, trim(fwave(1)), lbin)
      if (present(ispinor)) then
         phi = f_malloc_ptr(array_dim(lr_), id = "phi")
         call read_compressed(lbin, trim(descr%path)//trim(fwave(ispinor)), &
@@ -3277,7 +3286,7 @@ contains
         if (.not. lstat) return
      end do
 
-     lr = io_descr_locreg(descr, iorbp, glr%mesh%dom)
+     lr = io_descr_locreg(descr, iorbp, glr%mesh%dom, trim(fwave(1)), lbin)
 
      reformat = .false.
      unitwf = 99
@@ -3287,22 +3296,16 @@ contains
         if (WITH_HEADER .in. orb) then
            call skip_old_header(unitwf, .not. lbin)
         end if
-        if (i == 1) then
-           if (WITHOUT_KEYS .notin. orb) then
-              if (lbin) then
-                 call read_lr_bin(unitwf, lr)
-              else
-                 call read_lr_txt(unitwf, lr)
-              end if
-           end if
-           reformat = lr_do_reformat(lr, glr, displ, bigdft_mpi%iproc == 0 .and. iorbp == 1)
-           if (reformat) psigold = f_malloc(grid_dim(lr), id = 'psigold')
-        else if (WITHOUT_KEYS .notin. orb) then
+        if (WITHOUT_KEYS .notin. orb) then
            if (lbin) then
               call read_lr_bin(unitwf)
            else
               call read_lr_txt(unitwf)
            end if
+        end if
+        if (i == 1) then
+           reformat = lr_do_reformat(lr, glr, displ, bigdft_mpi%iproc == 0 .and. iorbp == 1)
+           if (reformat) psigold = f_malloc(grid_dim(lr), id = 'psigold')
         end if
         subphi => f_subptr(phi(1, i), size = array_dim(lr))
         if (reformat) then
@@ -3358,7 +3361,7 @@ contains
      call f_file_exists(file = trim(descr%path)//trim(fwave(ispinor)), exists = ok)
      if (.not. ok) return
 
-     lr_ = io_descr_locreg(descr, iorbp, gdom)
+     lr_ = io_descr_locreg(descr, iorbp, gdom, trim(fwave(ispinor)), lbin)
 
      phig = f_malloc_ptr(grid_dim(lr_), id = 'phig')
      call read_grid(lbin, trim(descr%path)//trim(fwave(ispinor)), &
