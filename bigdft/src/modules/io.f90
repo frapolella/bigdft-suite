@@ -3,6 +3,7 @@ module io
   use dictionaries, only: dictionary
   use module_atoms, only: atomic_structure
   use locregs, only: locreg_descriptors
+  use liborbs_io, only: liborbs_io_descriptor => io_descriptor
   implicit none
 
   private
@@ -29,25 +30,13 @@ module io
   public :: filename_of_iorbp
 
   type io_descriptor
-     type(dictionary), pointer :: descr => null()
-     character(256) :: path
+     type(liborbs_io_descriptor) :: parent
      type(atomic_structure) :: astruct
-     type(locreg_descriptors) :: glr
   end type io_descriptor
 
   public :: io_descriptor
   public :: io_read_description, io_deallocate_descriptor
-  public :: io_descr_files_exist, io_descr_is_valid
-  public :: io_descr_locrad, io_descr_onwhichatom
-  public :: io_descr_phi, io_descr_phig, io_descr_rxyz
-
-  interface io_descr_phi
-     module procedure io_descr_phi_iorbp, io_descr_phi_indices
-  end interface io_descr_phi
-
-  interface io_descr_phig
-     module procedure io_descr_phig_iorbp
-  end interface io_descr_phig
+  public :: io_descr_rxyz, io_descr_files_exist
 
   character(len = *), parameter :: LOCREG = "locreg"
   character(len = *), parameter :: TAG_ASTRUCT = "ASTRUCT"
@@ -1530,61 +1519,6 @@ contains
 
     END SUBROUTINE io_read_descr
 
-    subroutine skip_old_header(unitwf, formatted)
-      use module_precisions
-      use f_precisions, only: UNINITIALIZED
-      implicit none
-
-      integer, intent(in) :: unitwf
-      logical, intent(in) :: formatted
-
-      integer :: i, iat, i_stat, nat, n1, n2, n3, ival, ns1, ns2, ns3
-      real(wp) :: wval
-      real(gp) :: rxyz_(3), hgrids(3), centre(3), rad, fac
-      character(len = 256) :: line
-      logical :: legacy
-
-      if (formatted) then
-         read(unitwf,*,iostat=i_stat) ival, wval
-         read(unitwf,*,iostat=i_stat) hgrids(1),hgrids(2),hgrids(3)
-         read(unitwf,*,iostat=i_stat) n1, n2, n3
-         read(unitwf, "(A)",iostat=i_stat) line
-         read(line,*,iostat=i_stat) ns1,ns2,ns3
-         legacy = (i_stat /= 0)
-         if (.not. legacy) then
-            read(unitwf,*,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
-            read(unitwf,*,iostat=i_stat) nat
-         else
-            ! Legacy format used by the cubic code
-            ns1 = 0
-            ns2 = 0
-            ns3 = 0
-            centre = UNINITIALIZED(1._gp)
-            rad = UNINITIALIZED(rad)
-            iat = UNINITIALIZED(iat)
-            ival = UNINITIALIZED(ival)
-            fac = UNINITIALIZED(fac)
-            read(line,*,iostat=i_stat) nat
-         end if
-         do iat=1,nat
-            read(unitwf,*,iostat=i_stat)
-         enddo
-         if (legacy) read(unitwf,*,iostat=i_stat) n1, n2
-      else
-         read(unitwf,iostat=i_stat) ival, wval
-         read(unitwf,iostat=i_stat) hgrids(1),hgrids(2),hgrids(3)
-         read(unitwf,iostat=i_stat) n1, n2, n3
-         read(unitwf,iostat=i_stat) ns1,ns2,ns3
-         read(unitwf,iostat=i_stat) (centre(i),i=1,3),iat,rad,ival,fac
-         read(unitwf,iostat=i_stat) nat
-         do iat=1,nat
-            read(unitwf,iostat=i_stat) rxyz_
-            if (i_stat /= 0) return
-         enddo
-      end if
-    END SUBROUTINE skip_old_header
-
-
     subroutine io_error(error)
       use module_bigdft_mpi
 
@@ -2558,6 +2492,7 @@ contains
      use locregs
      use f_enums
      use f_precisions, only: UNINITIALIZED
+     use liborbs_io, only: io_descr_add_func
      implicit none
      type(io_descriptor), intent(inout) :: descr
      character(max_field_length), dimension(:), intent(in) :: filenames
@@ -2569,43 +2504,28 @@ contains
      type(locreg_descriptors) :: lr
      character(len =256) :: error
      real(wp) :: eig
-     type(dictionary), pointer :: onewave, onelr
 
-     eig = UNINITIALIZED(eig)
-     nullify(onelr)
      if (parse) then
+        eig = UNINITIALIZED(eig)
         do ispinor = 1, size(filenames)
-           call f_file_exists(trim(descr%path) // trim(filenames(ispinor)), exists = lstat)
+           call f_file_exists(trim(descr%parent%path) // trim(filenames(ispinor)), exists = lstat)
            if (.not. lstat) return
            iunit = 99
-           call f_open_file(iunit, file = trim(descr%path) // trim(filenames(ispinor)), binary = lbin)
-           call io_read_descr(iunit, .not. lbin, lstat, error, &
-                lr = lr, rxyz = descr%astruct%rxyz, gdom = gdom, eval = eig)
+           call f_open_file(iunit, file = trim(descr%parent%path) // trim(filenames(ispinor)), binary = lbin)
+           if (ispinor == 1) then
+              call io_read_descr(iunit, .not. lbin, lstat, error, &
+                   lr = lr, rxyz = descr%astruct%rxyz, gdom = gdom, eval = eig)
+           else
+              call io_read_descr(iunit, .not. lbin, lstat, error)
+           end if
            call f_close(iunit)
            if (.not. lstat) return
-
-           if (.not. associated(onelr)) then
-              call dict_init(onelr)
-              call lr_merge_to_dict(onelr, lr)
-              if (any(lr%mesh%dom%bc /= toi(FREE_BC))) &
-                   call domain_merge_to_dict(onelr, lr%mesh%dom)
-           end if
-           call deallocate_locreg_descriptors(lr)
         end do
-     end if
-     call dict_init(onewave)
-     if (size(filenames) == 1) then
-        call set(onewave // FUNC, filenames(1))
+        call io_descr_add_func(descr%parent, filenames, .false., eigenvalue = eig, lr = lr, withLegacyHeader = .true.)
+        call deallocate_locreg_descriptors(lr)
      else
-        call set(onewave // FUNC, filenames)
+        call io_descr_add_func(descr%parent, filenames, .false., withLegacyHeader = .true.)
      end if
-     if (associated(onelr)) call set(onewave // LOCREG, onelr)
-     call set(onewave // WITH_HEADER, .true.)
-     if (eig /= UNINITIALIZED(eig)) call set(onewave // EIGEN, eig)
-     if (parse .and. .not. associated(lr%wfd%keyglob)) then
-        call set(onewave // WITHOUT_KEYS, (/ lr%wfd%nvctr_c, lr%wfd%nvctr_f /))
-     end if
-     call add(descr%descr, onewave)
    end subroutine io_descr_add_from_old_files
 
    function io_descr_from_old_file(lbin, filename, nat) result(descr)
@@ -2616,6 +2536,7 @@ contains
      use f_utils
      use dictionaries
      use at_domain
+     use liborbs_io, only: io_descr_invalidate
      implicit none
      logical, intent(in) :: lbin
      character(len = *), intent(in) :: filename
@@ -2633,9 +2554,7 @@ contains
 
      filenames(1) = filename
      call io_descr_add_from_old_files(descr, filenames, lbin, .true., lstat)
-     if (.not. lstat) then
-        call dict_free(descr%descr)
-     end if
+     if (.not. lstat) call io_descr_invalidate(descr%parent)
    end function io_descr_from_old_file
 
    function io_descr_from_old_files(lbin, filename, orbs, nat, gdom) result(descr)
@@ -2646,6 +2565,7 @@ contains
      use at_domain
      use dictionaries
      use module_types
+     use liborbs_io, only: io_descr_invalidate
      implicit none
      logical, intent(in) :: lbin
      character(len = *), intent(in) :: filename
@@ -2677,7 +2597,7 @@ contains
            call io_descr_add_from_old_files(descr, filenames(1:orbs%nspinor), lbin, &
                 parse, lstat, gdom)
            if (.not. lstat) then
-              call dict_free(descr%descr)
+              call io_descr_invalidate(descr%parent)
               return
            end if
         end do
@@ -2691,6 +2611,7 @@ contains
      use f_utils
      use public_enums
      use dictionaries
+     use liborbs_io, only: io_descr_invalidate
      implicit none
      character(len = *), intent(in) :: filename
      integer, intent(in), optional :: nat
@@ -2756,7 +2677,7 @@ contains
      case (WF_FORMAT_NONE)
         ! File not found, return an invalid descriptor.
         descr = io_null_description(trim(out))
-        call dict_free(descr%descr)
+        call io_descr_invalidate(descr%parent)
      case default
         if (present(orbs)) then
            descr = io_descr_from_old_files(iformat == WF_FORMAT_BINARY, trim(out), &
@@ -2767,23 +2688,34 @@ contains
      end select
    end function io_read_description
 
-   function io_null_description(filename) result(descr)
-     use module_atoms
-     use locregs
+   function io_null_description(filename, allwaves, tags) result(descr)
      use dictionaries
+     use module_atoms
+     use liborbs_io, only: io_descriptor_from_dict
      implicit none
      character(len = *), intent(in) :: filename
+     type(dictionary), pointer, optional :: allwaves, tags
      type(io_descriptor) :: descr
 
      integer :: islash
+     type(dictionary), pointer :: w, glr
 
+     nullify(w)
+     if (present(allwaves)) w => allwaves
+     nullify(glr)
+     if (present(tags)) then
+       if (dict_isdict(tags // TAG_GLOBAL)) then
+          glr => tags // TAG_GLOBAL
+       end if
+     end if
+     
      islash = index(filename, "/", back = .true.)
-     descr%path = "./"
-     if (islash > 0) descr%path = filename(1:islash)
-
+     if (islash > 0) then
+        descr%parent = io_descriptor_from_dict(w, glr, filename(1:islash))
+     else
+        descr%parent = io_descriptor_from_dict(w, glr)
+     end if
      descr%astruct = atomic_structure_null()
-     descr%glr = locreg_null()
-     call dict_init(descr%descr)
    end function io_null_description
 
    function io_yaml_description(filename, mpi_env) result(descr)
@@ -2798,20 +2730,20 @@ contains
      use locregs
      use f_enums
      use f_utils
+     use liborbs_io, only: io_descriptor_from_dict
      implicit none
      character(len = *), intent(in) :: filename
      type(mpi_environment), intent(in), optional :: mpi_env
      type(io_descriptor) :: descr
 
-     type(dictionary), pointer :: allwaves, tags
+     type(dictionary), pointer :: allwaves, tags, glr, w
      integer(kind = 8) :: cbuf, cbuf_len
      character, dimension(:), allocatable :: fbuf
-     type(domain) :: dom
      logical :: ok
+     integer :: islash
      external :: getFileContent,copyCBuffer,freeCBuffer
 
-     descr = io_null_description(filename)
-
+     nullify(allwaves)
      call dict_init(tags)
      call set(tags // TAG_GLOBAL, "")
      call set(tags // TAG_ASTRUCT, "")
@@ -2827,40 +2759,54 @@ contains
 
         if (mpi_env%nproc > 1) call fmpi_bcast(cbuf_len,comm=mpi_env%mpi_comm)
 
-        if (cbuf_len < 0) then
-           call dict_free(descr%descr)
-           return
-        endif
+        if (cbuf_len > 0) then
+           fbuf=f_malloc0_str(1,int(cbuf_len),id='fbuf')
+           if (mpi_env%iproc == 0) then
+              call copyCBuffer(fbuf, cbuf, cbuf_len)
+              call freeCBuffer(cbuf)
+           end if
+           if (mpi_env%nproc > 1) call fmpi_bcast(fbuf,comm=mpi_env%mpi_comm)
 
-        fbuf=f_malloc0_str(1,int(cbuf_len),id='fbuf')
-        if (mpi_env%iproc == 0) then
-           call copyCBuffer(fbuf, cbuf, cbuf_len)
-           call freeCBuffer(cbuf)
+           call yaml_parse_from_char_array(allwaves, fbuf, tags)
+           call f_free_str(1,fbuf)
         end if
-        if (mpi_env%nproc > 1) call fmpi_bcast(fbuf,comm=mpi_env%mpi_comm)
-
-        call yaml_parse_from_char_array(allwaves, fbuf, tags)
-        call f_free_str(1,fbuf)
      else
         call f_file_exists(filename, exists = ok)
-        if (.not. ok) then
-           call dict_free(descr%descr)
-           return
-        endif
-        call yaml_parse_from_file(allwaves, filename, tags)
+        if (ok) then
+           call yaml_parse_from_file(allwaves, filename, tags)
+        end if
      end if
-     if (FUNCS .in. allwaves // 0) then
-        call dict_free(descr%descr)
-        descr%descr => allwaves // 0 .pop. FUNCS
-     end if
-     if (ATOM_STRUCT .in. allwaves // 0) then
-        call astruct_set_from_dict(allwaves // 0 // ATOM_STRUCT, descr%astruct)
-     end if
-     call dict_free(allwaves)
+
+     nullify(glr)
      if (dict_isdict(tags // TAG_GLOBAL)) then
-        call lr_set_from_dict(descr%glr, tags // TAG_GLOBAL, path = trim(descr%path))
+        glr => tags // TAG_GLOBAL
      end if
+     nullify(w)
+     if (associated(allwaves)) then
+        if (dict_islist(allwaves)) then
+           if (FUNCS .in. allwaves // 0) then
+              w => allwaves // 0 // FUNCS
+           end if
+        end if
+     end if
+
+     islash = index(filename, "/", back = .true.)
+     if (islash > 0) then
+        descr%parent = io_descriptor_from_dict(w, glr, filename(1:islash))
+     else
+        descr%parent = io_descriptor_from_dict(w, glr)
+     end if
+
      call dict_free(tags)
+
+     descr%astruct = atomic_structure_null()
+     if (associated(allwaves)) then
+        if (ATOM_STRUCT .in. allwaves // 0) then
+           call astruct_set_from_dict(allwaves // 0 // ATOM_STRUCT, descr%astruct)
+        end if
+
+        call dict_free(allwaves)
+     end if
    end function io_yaml_description
 
    function io_etsf_description(filename) result(descr)
@@ -2881,55 +2827,31 @@ contains
    end function io_etsf_description
 
    subroutine io_deallocate_descriptor(descr)
-     use dictionaries
-     use module_bigdft_arrays
      use module_atoms
-     use locregs
+     use liborbs_io, only: liborbs_io_deallocate_descriptor => io_deallocate_descriptor
      implicit none
      type(io_descriptor), intent(inout) :: descr
 
-     call dict_free(descr%descr)
+     call liborbs_io_deallocate_descriptor(descr%parent)
      call deallocate_atomic_structure(descr%astruct)
-     call deallocate_locreg_descriptors(descr%glr)
    end subroutine io_deallocate_descriptor
 
-   function io_descr_is_valid(descr) result(valid)
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     logical :: valid
-
-     valid = associated(descr%descr)
-   end function io_descr_is_valid
-
    function io_descr_files_exist(descr, mpi_env) result(ok)
-     use dictionaries
-     use f_utils
      use module_bigdft_mpi
+     use liborbs_io, only: liborbs_io_descr_files_exist => io_descr_files_exist
      implicit none
      type(io_descriptor), intent(in) :: descr
      type(mpi_environment), intent(in), optional :: mpi_env
      logical :: ok, test
 
-     type(dictionary), pointer :: onewave
-     integer :: iorb, iok, nspinor, i
-     character(len = max_field_length), dimension(4) :: fwaves
-     logical :: lbin
+     integer :: iok
 
      test = .true.
      if (present(mpi_env)) test = mpi_env%iproc == 0
 
      ok = .false.
-     if (test .and. associated(descr%descr)) then
-        iorb = 1
-        onewave => io_descr_get_filenames(descr, iorb, fwaves, nspinor, lbin)
-        loop_wave: do while (associated(onewave))
-           do i = 1, nspinor
-              call f_file_exists(trim(descr%path) // fwaves(i), exists = ok)
-              if (.not. ok) exit loop_wave
-           end do
-           iorb = iorb + 1
-           onewave => io_descr_get_filenames(descr, iorb, fwaves, nspinor, lbin)
-        end do loop_wave
+     if (test) then
+        ok = liborbs_io_descr_files_exist(descr%parent)
      end if
 
      if (present(mpi_env)) then
@@ -2955,455 +2877,6 @@ contains
         nullify(rxyz)
      end if
    end function io_descr_rxyz
-
-   function io_descr_get_orb(descr, iorbp) result(orb)
-     use module_precisions
-     use dictionaries
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorbp
-     type(dictionary), pointer :: orb
-
-     nullify(orb)
-     if (.not. associated(descr%descr)) return
-     if (iorbp < 1 .or. iorbp > dict_len(descr%descr)) return
-     orb => descr%descr // (iorbp - 1)
-   end function io_descr_get_orb
-
-   function io_descr_locrad(descr, iorbp) result(locrad)
-     use f_precisions, only: UNINITIALIZED
-     use module_precisions
-     use dictionaries
-     use locregs
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorbp
-     real(gp) :: locrad
-     type(dictionary), pointer :: orb
-     type(locreg_descriptors) :: lr
-
-     locrad = UNINITIALIZED(locrad)
-     orb => io_descr_get_orb(descr, iorbp)
-     if (.not. associated(orb)) return
-     locrad = 1d99
-     if (LOCREG .notin. orb) return
-     call lr_set_from_dict(lr, orb // LOCREG)
-     locrad = lr%locrad
-     call deallocate_locreg_descriptors(lr)
-   end function io_descr_locrad
-
-   function io_descr_onwhichatom(descr, iorbp) result(onwhichatom)
-     use f_precisions, only: UNINITIALIZED
-     use module_precisions
-     use dictionaries
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorbp
-     integer :: onwhichatom
-     type(dictionary), pointer :: orb
-
-     onwhichatom = UNINITIALIZED(onwhichatom)
-     orb => io_descr_get_orb(descr, iorbp)
-     if (.not. associated(orb)) return
-     if (ON_WHICH_ATOM .notin. orb) return
-     onwhichatom = orb // ON_WHICH_ATOM
-   end function io_descr_onwhichatom
-
-   function io_descr_locreg(descr, iorbp, gdom, filename, lbin) result(lr)
-     use f_precisions, only: UNINITIALIZED
-     use module_precisions
-     use dictionaries
-     use locregs
-     use at_domain
-     use f_utils
-     use f_enums
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorbp
-     type(locreg_descriptors) :: lr
-     type(dictionary), pointer :: orb
-     type(domain), intent(in) :: gdom
-     character(len = *), intent(in) :: filename
-     logical, intent(in) :: lbin
-
-     integer, dimension(2) :: nvctr
-     integer :: unitwf
-
-     lr = locreg_null()
-     orb => io_descr_get_orb(descr, iorbp)
-     if (.not. associated(orb)) return
-     if (LOCREG .notin. orb) then
-        call copy_locreg_descriptors(descr%glr, lr)
-     else
-        call lr_set_from_dict(lr, orb // LOCREG, gdom = gdom, path = trim(descr%path))
-
-        if (WITHOUT_KEYS .in. orb) then
-           nvctr = orb // WITHOUT_KEYS
-           call init_sized(lr, nvctr(1), nvctr(2))
-        else
-           call f_open_file(unitwf, file = trim(descr%path)//trim(filename), &
-                binary = lbin)
-           if (WITH_HEADER .in. orb) then
-              call skip_old_header(unitwf, .not. lbin)
-           end if
-           if (lbin) then
-              call read_lr_bin(unitwf, lr)
-           else
-              call read_lr_txt(unitwf, lr)
-           end if
-           call f_close(unitwf)
-        end if
-     end if
-   end function io_descr_locreg
-
-   subroutine read_compressed(lbin, filename, lr, phi, has_lr_keys, has_old_header)
-     use module_precisions
-     use locregs
-     use f_utils
-     implicit none
-     logical, intent(in) :: lbin
-     character(len = *), intent(in) :: filename
-     logical, intent(in) :: has_lr_keys, has_old_header
-     type(locreg_descriptors), intent(in) :: lr
-     real(wp), dimension(array_dim(lr)), intent(out) :: phi
-
-     integer :: unitwf
-
-     unitwf = 99
-     call f_open_file(unitwf, file = filename, binary = lbin)
-     if (has_old_header) call skip_old_header(unitwf, .not. lbin)
-     if (lbin) then
-        if (has_lr_keys) call read_lr_bin(unitwf)
-        call read_array_bin(lr, unitwf, phi)
-     else
-        if (has_lr_keys) call read_lr_txt(unitwf)
-        call read_array_txt(lr, unitwf, phi)
-     end if
-     call f_close(unitwf)
-   end subroutine read_compressed
-
-   subroutine read_grid(lbin, filename, lr, phi, has_lr_keys, has_old_header)
-     use module_precisions
-     use locregs
-     use f_utils
-     implicit none
-     logical, intent(in) :: lbin
-     character(len = *), intent(in) :: filename
-     logical, intent(in) :: has_lr_keys, has_old_header
-     type(locreg_descriptors), intent(in) :: lr
-     real(wp), dimension(:,:,:,:,:,:), intent(out) :: phi
-
-     integer :: unitwf
-
-     unitwf = 99
-     call f_open_file(unitwf, file = filename, binary = lbin)
-     if (has_old_header) call skip_old_header(unitwf, .not. lbin)
-     if (lbin) then
-        if (has_lr_keys) call read_lr_bin(unitwf)
-        call read_array_bin(lr, unitwf, phi)
-     else
-        if (has_lr_keys) call read_lr_txt(unitwf)
-        call read_array_txt(lr, unitwf, phi)
-     end if
-     call f_close(unitwf)
-   end subroutine read_grid
-
-   function io_descr_get_filenames(descr, iorb, filenames, nspinor, lbin) result(orb)
-     use dictionaries
-     use module_bigdft_errors
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorb
-     character(len = max_field_length), dimension(4), intent(out) :: filenames
-     integer, intent(out) :: nspinor
-     logical, intent(out) :: lbin
-     type(dictionary), pointer :: orb
-
-     type(dictionary), pointer :: onewave
-     integer :: i
-
-     orb => io_descr_get_orb(descr, iorb)
-     if (.not. associated(orb)) return
-
-     lbin = .false.
-     if (FUNC .in. orb) then
-        onewave => orb // FUNC
-     else if (BINFUNC .in. orb) then
-        onewave => orb // BINFUNC
-        lbin = .true.
-     else
-        call f_err_throw(FUNC // " key not in description for iorbp = " // yaml_toa(iorb), &
-             err_name = "BIGDFT_RUNTIME_ERROR")
-        nullify(orb)
-        return
-     end if
-     
-     if (.not. dict_islist(onewave)) then
-        nspinor = 1
-        filenames(1) = onewave
-     else
-        nspinor = dict_len(onewave)
-        do i = 1, nspinor
-           filenames(i) = onewave // (i - 1)
-        end do
-     end if
-   end function io_descr_get_filenames
-
-   function io_descr_phi_iorbp(descr, iorbp, lr, ispinor, gdom) result(phi)
-     use module_precisions
-     use dictionaries
-     use locregs
-     use f_utils
-     use module_bigdft_arrays
-     use yaml_strings
-     use at_domain
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorbp
-     real(wp), dimension(:), pointer :: phi
-     integer, intent(in), optional :: ispinor
-     type(locreg_descriptors), intent(out), optional :: lr
-     type(domain), intent(in), optional :: gdom
-
-     integer :: i, nspinor
-     real(wp), dimension(:), pointer :: subphi
-     character(len = max_field_length), dimension(4) :: fwave
-     type(locreg_descriptors) :: lr_
-     logical :: lbin, ok
-     type(dictionary), pointer :: orb
-
-     nullify(phi)
-     orb => io_descr_get_filenames(descr, iorbp, fwave, nspinor, lbin)
-     if (f_err_raise(.not. associated(orb), "orbital not found, iorb = " // yaml_toa(iorbp), &
-          err_name = "BIGDFT_RUNTIME_ERROR")) return
-
-     if (present(ispinor)) then
-        if (f_err_raise(ispinor < 1 .or. ispinor > nspinor, "inconsistent ispinor", &
-             err_name = "BIGDFT_RUNTIME_ERROR")) return
-     end if
-
-     if (present(ispinor)) then
-        call f_file_exists(file = trim(descr%path)//trim(fwave(ispinor)), exists = ok)
-        if (.not. ok) return
-     else
-        do i = 1, nspinor
-           call f_file_exists(file = trim(descr%path)//trim(fwave(i)), exists = ok)
-           if (.not. ok) return
-        end do
-     end if
-
-     lr_ = io_descr_locreg(descr, iorbp, gdom, trim(fwave(1)), lbin)
-     if (present(ispinor)) then
-        phi = f_malloc_ptr(array_dim(lr_), id = "phi")
-        call read_compressed(lbin, trim(descr%path)//trim(fwave(ispinor)), &
-             lr_, phi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
-     else
-        phi = f_malloc_ptr(array_dim(lr_) * nspinor, id = "phi")
-        do i = 1, nspinor
-           subphi => f_subptr(phi((i-1) * array_dim(lr_) + 1), size = array_dim(lr_))
-           call read_compressed(lbin, trim(descr%path)//trim(fwave(i)), &
-                lr_, subphi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
-        end do
-     end if
-     if (present(lr)) then
-        lr = lr_
-     else
-        call deallocate_locreg_descriptors(lr_)
-     end if
-   end function io_descr_phi_iorbp
-
-   function io_descr_phi_indices(descr, lr, ikpt, iband, ispin, ispinor) result(phi)
-     use module_precisions
-     use dictionaries
-     use locregs
-     use f_utils
-     use module_bigdft_arrays
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     real(wp), dimension(:), pointer :: phi
-     integer, intent(in), optional :: ikpt, iband, ispin, ispinor
-     type(locreg_descriptors), intent(out) :: lr
-
-     type(dictionary), pointer :: onewave
-     integer :: iorb, ikpt_, icur_kpt, icur_band, iband_, ispinor_
-     character(4) :: ispin_
-     character(max_field_length) :: icur_spin
-
-     if (.not. associated(descr%descr)) return
-
-     ikpt_ = 1
-     if (present(ikpt)) ikpt_ = ikpt
-     ispin_ = "up"
-     if (present(ispin)) then
-        if (ispin == 2) ispin_ = "down"
-     end if
-     iband_ = 1
-     if (present(iband)) iband_ = iband
-     ispinor_ = 1
-     if (present(ispinor)) ispinor_ = ispinor
-
-     icur_band = 1
-     iorb = 0
-     onewave => dict_iter(descr%descr)
-     do while (associated(onewave))
-        iorb = iorb + 1
-
-        if (KPT .in. onewave) then
-           icur_kpt = onewave // KPT // IND
-        else
-           icur_kpt = 1
-        end if
-        if (icur_kpt /= ikpt_) then
-           onewave => dict_next(onewave)
-           cycle
-        end if
-
-        if (SPIN .in. onewave) then
-           icur_spin = onewave // SPIN
-        else
-           icur_spin = "up"
-        end if
-        if (trim(icur_spin) /= trim(ispin_)) then
-           onewave => dict_next(onewave)
-           cycle
-        end if
-
-        if (icur_band == iband_) then
-           phi => io_descr_phi_iorbp(descr, iorb, lr, ispinor_)
-           return
-        end if
-
-        icur_band = icur_band + 1
-        onewave => dict_next(onewave)
-     end do
-   end function io_descr_phi_indices
-
-   subroutine io_descr_phi_for_glr(descr, iorbp, phi, nspinor, glr, lstat, &
-        displ, dxyz, psifscf)
-     use module_precisions
-     use locregs
-     use module_bigdft_mpi
-     use dictionaries
-     use module_bigdft_arrays
-     use f_utils
-     use yaml_strings
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorbp, nspinor
-     type(locreg_descriptors), intent(in) :: glr
-     real(wp), dimension(array_dim(glr), nspinor), intent(out) :: phi
-     logical, intent(out) :: lstat
-     real(gp), intent(in), optional :: displ
-     real(gp), dimension(3), intent(in), optional :: dxyz
-     real(wp), dimension(glr%mesh_fine%ndim), intent(out), optional :: psifscf
-
-     integer :: i, nspinor_, unitwf
-     character(max_field_length), dimension(4) :: fwave
-     real(wp), dimension(:), pointer :: subphi
-     type(locreg_descriptors) :: lr
-     logical :: reformat, lbin
-     real(wp), dimension(:,:,:,:,:,:), allocatable :: psigold
-     type(dictionary), pointer :: orb
-
-     orb => io_descr_get_filenames(descr, iorbp, fwave, nspinor_, lbin)
-     if (f_err_raise(.not. associated(orb), "orbital not found, iorb = " // yaml_toa(iorbp), &
-          err_name = "BIGDFT_RUNTIME_ERROR")) return
-
-     if (f_err_raise(nspinor /= nspinor_, "inconsistent nspinor", &
-          err_name = "BIGDFT_RUNTIME_ERROR")) return
-
-     do i = 1, nspinor
-        call f_file_exists(file = trim(descr%path)//trim(fwave(i)), exists = lstat)
-        if (.not. lstat) return
-     end do
-
-     lr = io_descr_locreg(descr, iorbp, glr%mesh%dom, trim(fwave(1)), lbin)
-
-     reformat = .false.
-     unitwf = 99
-     do i = 1, nspinor
-        call f_open_file(unitwf, file = trim(descr%path)//trim(fwave(i)), &
-             binary = lbin)
-        if (WITH_HEADER .in. orb) then
-           call skip_old_header(unitwf, .not. lbin)
-        end if
-        if (WITHOUT_KEYS .notin. orb) then
-           if (lbin) then
-              call read_lr_bin(unitwf)
-           else
-              call read_lr_txt(unitwf)
-           end if
-        end if
-        if (i == 1) then
-           reformat = lr_do_reformat(lr, glr, displ, bigdft_mpi%iproc == 0 .and. iorbp == 1)
-           if (reformat) psigold = f_malloc(grid_dim(lr), id = 'psigold')
-        end if
-        subphi => f_subptr(phi(1, i), size = array_dim(lr))
-        if (reformat) then
-           if (lbin) then
-              call read_array_bin(lr, unitwf, psigold)
-           else
-              call read_array_txt(lr, unitwf, psigold)
-           end if
-           call lr_reformat(glr, lr, psigold, subphi, shift = dxyz, &
-                force = .true., w_psifscf = psifscf)
-        else
-           if (lbin) then
-              call read_array_bin(lr, unitwf, subphi)
-           else
-              call read_array_txt(lr, unitwf, subphi)
-           end if
-        end if
-        call f_close(unitwf)
-     end do
-     if (reformat) call f_free(psigold)
-     call deallocate_locreg_descriptors(lr)
-   end subroutine io_descr_phi_for_glr
-   
-   function io_descr_phig_iorbp(descr, iorbp, ispinor, lr, gdom) result(phig)
-     use module_precisions
-     use dictionaries
-     use locregs
-     use f_utils
-     use module_bigdft_arrays
-     use yaml_strings
-     use at_domain
-     implicit none
-     type(io_descriptor), intent(in) :: descr
-     integer, intent(in) :: iorbp, ispinor
-     real(wp), dimension(:,:,:,:,:,:), pointer :: phig
-     type(locreg_descriptors), intent(out), optional :: lr
-     type(domain), intent(in), optional :: gdom
-
-     integer :: nspinor
-     character(len = max_field_length), dimension(4) :: fwave
-     type(locreg_descriptors) :: lr_
-     logical :: lbin, ok
-     type(dictionary), pointer :: orb
-
-     nullify(phig)
-     orb => io_descr_get_filenames(descr, iorbp, fwave, nspinor, lbin)
-     if (f_err_raise(.not. associated(orb), "orbital not found, iorb = " // yaml_toa(iorbp), &
-          err_name = "BIGDFT_RUNTIME_ERROR")) return
-
-     if (f_err_raise(ispinor < 1 .or. ispinor > nspinor, "inconsistent ispinor", &
-          err_name = "BIGDFT_RUNTIME_ERROR")) return
-
-     call f_file_exists(file = trim(descr%path)//trim(fwave(ispinor)), exists = ok)
-     if (.not. ok) return
-
-     lr_ = io_descr_locreg(descr, iorbp, gdom, trim(fwave(ispinor)), lbin)
-
-     phig = f_malloc_ptr(grid_dim(lr_), id = 'phig')
-     call read_grid(lbin, trim(descr%path)//trim(fwave(ispinor)), &
-          lr_, phig, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
-
-     if (present(lr)) then
-        lr = lr_
-     else
-        call deallocate_locreg_descriptors(lr_)
-     end if
-   end function io_descr_phig_iorbp
 
    subroutine readrhoij(unitf, lbin, nat, pawrhoij)
      use m_pawrhoij
@@ -3462,6 +2935,7 @@ contains
      use module_bigdft_arrays
      use module_bigdft_mpi
      use at_domain
+     use liborbs_io, only: io_descr_read_phi
      implicit none
      type(io_descriptor), intent(in) :: allwaves
      type(locreg_descriptors), intent(in) :: glr
@@ -3480,8 +2954,9 @@ contains
      real(kind=4) :: tr0,tr1
      real(gp) :: tel, displ
      real(gp), dimension(3) :: dxyz
-     real(wp), dimension(:,:,:), allocatable :: psifscf
+     real(wp), dimension(:), allocatable :: psifscf
      real(gp), dimension(:,:), pointer :: frxyz
+     real(wp), dimension(:), pointer :: subpsi
      !integer, dimension(orbs%norb) :: orblist2
 
      call cpu_time(tr0)
@@ -3500,14 +2975,13 @@ contains
      displ=sqrt(displ)
      dxyz=dxyz/real(at%astruct%nat,gp)
 
-     psifscf = f_malloc(glr%mesh_fine%ndims,id='psifscf')
+     psifscf = f_malloc(glr%mesh_fine%ndim,id='psifscf')
      ishift = 1
      do iorb = 1, orbs%norbp
-        call io_descr_phi_for_glr(allwaves, orbs%isorb + iorb, psi(ishift), orbs%nspinor, &
+        subpsi => f_subptr(psi, from = ishift, size = array_dim(glr) * orbs%nspinor)
+        call io_descr_read_phi(allwaves%parent, subpsi, orbs%eval(orbs%isorb + iorb), orbs%isorb + iorb, &
              glr, ok, displ, dxyz, psifscf)
         if (present(mask)) mask(iorb) = ok
-        if (EIGEN .in. allwaves%descr // (orbs%isorb + iorb - 1)) &
-             orbs%eval(orbs%isorb + iorb) = allwaves%descr // (orbs%isorb + iorb - 1) // EIGEN
         ishift = ishift + array_dim(glr) * orbs%nspinor
      end do
      call f_free(psifscf)
@@ -3633,6 +3107,7 @@ contains
      use at_domain, only: domain,change_domain_BC,domain_geocode
      use f_utils
      use module_bigdft_arrays
+     use liborbs_io, only: io_descr_phig
      implicit none
      integer, intent(in) :: iproc, nproc
      integer, intent(in) :: imatformat
@@ -3743,7 +3218,7 @@ contains
 
            do ispinor=1,tmb%orbs%nspinor
               ! in general this might point to a different tmb
-              phi_array_old(iorbp)%psig => io_descr_phig(mywaves, iforb, ispinor, &
+              phi_array_old(iorbp)%psig => io_descr_phig(mywaves%parent, iforb, ispinor, &
                    Lzd_old%Llr(ilr), gdom = tmb%lzd%glr%mesh%dom)
            end do
            call f_memcpy(rxyz_old(1, isfat+1), mywaves%astruct%rxyz(1,1), &

@@ -45,6 +45,7 @@ program utilities
    use multipole, only: multipole_analysis_driver_new, init_extract_matrix_lookup, extract_matrix, correct_multipole_origin
    use multipole_base, only: lmax
    use io
+   use liborbs_io, only: io_descr_phi
    use bigdft_run, only: bigdft_init
    use locregs
    ! It's very bad practice to oblige the use of module_interfaces.
@@ -516,7 +517,7 @@ program utilities
        if (bigdft_mpi%iproc==0) call yaml_comment('Reading from file '//trim(basis_file)//'*',hfill='~')
        
        waves = io_read_description(trim(basis_file), mpi_env = bigdft_mpi)
-       call copy_locreg_descriptors(lzd%glr, waves%glr)
+       call copy_locreg_descriptors(lzd%glr, waves%parent%glr)
        lzd%hgrids = lzd%glr%mesh_coarse%hgrids
 
        npsidim_orbs = 0
@@ -530,7 +531,7 @@ program utilities
              !   shift = shift + array_dim(Lzd%Llr(jlr))
              !end do
              ilr = in_which_locreg(iorb)
-             onephi => io_descr_phi(waves, iorb, lzd%llr(ilr))
+             onephi => io_descr_phi(waves%parent, iorb, lzd%llr(ilr))
 
              phi_tmp = f_malloc(phi, id='phi_tmp')
              call f_free(phi)

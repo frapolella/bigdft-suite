@@ -1435,6 +1435,7 @@ subroutine input_wf_disk(iproc, nproc, &
   use module_precisions
   use module_types
   use io
+  use liborbs_io, only: io_descr_is_valid
   use public_enums
   use compression
   use locregs
@@ -1469,7 +1470,7 @@ subroutine input_wf_disk(iproc, nproc, &
 
   allwaves = io_read_description(trim(in%dir_output) // "wavefunction", &
        atoms%astruct%nat, orbs, lzd%glr%mesh_coarse%dom, bigdft_mpi)
-  if (f_err_raise(.not. io_descr_is_valid(allwaves), &
+  if (f_err_raise(.not. io_descr_is_valid(allwaves%parent), &
        "invalid wavefunction description", err_name = "BIGDFT_RUNTIME_ERROR")) return
 
   call readmywaves(allwaves,orbs,lzd%glr,atoms,rxyz,psi)
