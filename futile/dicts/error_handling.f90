@@ -595,6 +595,13 @@
     end if
   end subroutine f_err_close_try
 
+  !> Returns if the code is running inside a try environment.
+  function f_err_trying()
+    implicit none
+    logical :: f_err_trying
+
+    f_err_trying = try_environment
+  end function f_err_trying
 
   !> Give all define errors in a dictionary
   function f_get_error_definitions()
