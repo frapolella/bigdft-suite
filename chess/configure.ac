@@ -76,13 +76,8 @@ dnl Test accelerators
 AX_ACC_CUDA()
 
 dnl NTPOLY
-AC_ARG_ENABLE(ntpoly, AS_HELP_STRING([--enable-ntpoly],
-            [Option to use NTPoly.]), ax_have_ntpoly="yes",
-            ax_have_ntpoly="no")
-if test $ax_have_ntpoly == "yes"; then
-  LIB_NTPOLY_LIBS="-lNTPoly"
-fi
-AM_CONDITIONAL(HAVE_NTPOLY, test $ax_have_ntpoly = "yes")
+AX_NTPOLY()
+AM_CONDITIONAL(HAVE_NTPOLY, test "$ax_have_NTPOLY" = "yes")
 
 dnl MINPACK
 AC_ARG_WITH(minpack, AS_HELP_STRING([--with-minpack],
@@ -155,6 +150,7 @@ Options:
    | MPI_INIT_THREAD avail:  $ac_with_mpinithread
    | MPI2 support:           $ac_with_mpi2
   With MINPACK:              $ax_have_minpack
+  With NTPoly:               $ax_have_NTPOLY
 
 Installation paths:
   Source code location:      ${srcdir}

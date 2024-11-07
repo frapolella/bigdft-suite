@@ -27,7 +27,8 @@ module bigpoly_io
   use psmatrixalgebramodule, only : incrementmatrix
   use psmatrixmodule, only : matrix_ps, constructmatrixfrommatrixmarket, &
      constructmatrixfrombinary, gathermatrixtoprocess, copymatrix, &
-     writematrixtomatrixmarket, writematrixtobinary, destructmatrix
+     writematrixtomatrixmarket, writematrixtobinary, destructmatrix, &
+     getmatrixslice
   use smatrixmodule, only : matrix_lsr, destructmatrix, printmatrix
   use sparsematrix_base, only : sparse_matrix, matrices
   use bigpoly, only : bigpoly_options
@@ -37,6 +38,7 @@ module bigpoly_io
   !> Public routines
   public :: bigpoly_read_to_dense
   public :: bigpoly_write_matrix
+  public :: bigpoly_write_submatrix
 
   contains
 
@@ -87,6 +89,32 @@ module bigpoly_io
       call destructprocessgrid()
     end subroutine bigpoly_read_to_dense
 
+    !> Write a subset of the matrix to matrix market.
+    subroutine bigpoly_write_submatrix(iproc, nproc, comm, inmat, inval, &
+        filename, binary, nspin, start_row, end_row, start_column, end_column)
+      use yaml_strings, only: f_strcpy
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
+      !> Input CheSS sparse matrix type
+      type(sparse_matrix), intent(in):: inmat
+      !> Input CheSS matrix of data.
+      type(matrices), intent(in) :: inval
+      !> The name of the file to write to.
+      character(len=*), intent(in) :: filename
+      !> True if it's a binary matrix.
+      logical, intent(in) :: binary
+      !> The spin of the system. We need to pass this explicitly because
+      !! the overlap matrix internally thinks it is spin=2
+      integer, intent(in) :: nspin
+      !> Indices of the submatrix to write out.
+      integer, intent(in) :: start_row, end_row, start_column, end_column
+      
+      call bigpoly_write_imp(iproc, nproc, comm, inmat, inval, &
+                             filename, binary, nspin, &
+                             start_row, end_row, start_column, end_column, &
+                             .true.)
+    end subroutine bigpoly_write_submatrix
+
     !> Write a matrix to matrix market.
     subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
         filename, binary, nspin)
@@ -104,47 +132,80 @@ module bigpoly_io
       !> The spin of the system. We need to pass this explicitly because
       !! the overlap matrix internally thinks it is spin=2
       integer, intent(in) :: nspin
-      ! Local variables
-      type(matrix_ps) :: ntinmat, summat
+
+      call bigpoly_write_imp(iproc, nproc, comm, inmat, inval, &
+                             filename, binary, nspin, &
+                             0, 0, 0, 0, &
+                             .false.)
+    end subroutine bigpoly_write_matrix
+
+    !> Implementation of the write routine
+    subroutine bigpoly_write_imp(iproc, nproc, comm, inmat, inval, &
+        filename, binary, nspin, start_row, end_row, start_column, end_column, &
+        submatrix)
+      use yaml_strings, only: f_strcpy
+      integer, intent(in) :: iproc, nproc, comm
+      type(sparse_matrix), intent(in):: inmat
+      type(matrices), intent(in) :: inval
+      character(len=*), intent(in) :: filename
+      logical, intent(in) :: binary
+      integer, intent(in) :: nspin
+      integer, intent(in) :: start_row, end_row, start_column, end_column
+      logical, intent(in) :: submatrix
+      type(matrix_ps) :: ntinmat, summat, slicemat
       logical :: serial
       integer :: ispin
       character(len=10) :: sname
 
-      call f_routine(id='write_matrix_mtx')
+      call f_routine(id='bigpoly_write_imp')
 
       ! Create the process grid
       call constructprocessgrid(comm, process_slices_in=1)
 
       serial = bigpoly_options//'serial_io' 
       if (nspin .eq. 1) then
-        !sname = trim(trim(filename) // ".mtx")
         call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, 1)
-        call bigpoly_write_helper(ntinmat, trim(filename) // ".mtx", iproc, serial, binary)
+        if (submatrix) then
+          call getmatrixslice(ntinmat, slicemat, &
+               & start_row, end_row, start_column, end_column)
+        else
+          call copymatrix(ntinmat, slicemat)
+        end if
+        call bigpoly_write_helper(slicemat, trim(filename) // ".mtx", &
+             & iproc, serial, binary)
       else
         do ispin = 1, nspin
           call chess_to_ntpoly(iproc, nproc, comm, inmat, inval, ntinmat, &
                                ispin)
+          if (submatrix) then
+            call getmatrixslice(ntinmat, slicemat, &
+                 & start_row, end_row, start_column, end_column)
+          else
+            call copymatrix(ntinmat, slicemat)
+          end if
           if (ispin .eq. 1) then
             call f_strcpy(dest=sname, src="_alpha.mtx")
-            call copymatrix(ntinmat, summat)
+            call copymatrix(slicemat, summat)
           else
             call f_strcpy(dest=sname, src="_beta.mtx")
-            call incrementmatrix(ntinmat, summat)
+            call incrementmatrix(slicemat, summat)
           end if
-          call bigpoly_write_helper(ntinmat, trim(trim(filename) // sname), iproc, serial, binary)
+          call bigpoly_write_helper(slicemat, trim(trim(filename) // sname), &
+               & iproc, serial, binary)
         end do
         ! Write the sum
-        !sname = trim(trim(filename) // ".mtx")
-        call bigpoly_write_helper(summat, trim(filename) // ".mtx", iproc, serial, binary)
+        call bigpoly_write_helper(summat, trim(filename) // ".mtx", &
+             & iproc, serial, binary)
       end if
 
       ! Cleanup
       call destructmatrix(ntinmat)
       call destructmatrix(summat)
+      call destructmatrix(slicemat)
       call destructprocessgrid()
 
       call f_release_routine()
-    end subroutine bigpoly_write_matrix
+    end subroutine bigpoly_write_imp
 
     subroutine bigpoly_write_helper(mat, filename, iproc, serial, binary)
       !> The matrix to write

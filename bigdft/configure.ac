@@ -188,9 +188,7 @@ fi
 AM_CONDITIONAL(HAVE_CP2K, test $ax_have_cp2k = "yes")
 
 dnl NTPOLY
-AC_ARG_ENABLE(ntpoly, AS_HELP_STRING([--enable-ntpoly],
-              [Option to use NTPoly.]), LIB_NTPOLY_LIBS="-lNTPoly",
-              LIB_NTPOLY_LIBS="")
+AX_NTPOLY()
 
 dnl Test the ABINIT library
 AC_ARG_WITH(libabinit-incs, AS_HELP_STRING([--with-libabinit-incs],
@@ -383,6 +381,9 @@ Options:
   With Intel MIC support:    $ax_have_acc_mic
   With AMBERTOOLS compiler:  $ax_have_amber
    | nab Compiler:           $NAB
+  With NTPoly:               $ax_have_NTPOLY
+   | C flags:                $LIB_NTPOLY_CFLAGS
+   | linked libraries:       $LIB_NTPOLY_LIBS
   With CP2K:                 $ax_have_cp2k
   With libXC:                $ac_use_libxc
    | internal built:         $ac_build_libxc
