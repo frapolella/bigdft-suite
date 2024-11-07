@@ -2858,12 +2858,7 @@ contains
      end if
      call dict_free(allwaves)
      if (dict_isdict(tags // TAG_GLOBAL)) then
-        if (TAG_ASTRUCT .in. tags) then
-           call domain_set_from_dict(tags // TAG_ASTRUCT, dom)
-           call lr_set_from_dict(descr%glr, tags // TAG_GLOBAL, ldom = dom, path = trim(descr%path))
-        else
-           call lr_set_from_dict(descr%glr, tags // TAG_GLOBAL, path = trim(descr%path))
-        end if
+        call lr_set_from_dict(descr%glr, tags // TAG_GLOBAL, path = trim(descr%path))
      end if
      call dict_free(tags)
    end function io_yaml_description

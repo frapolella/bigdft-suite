@@ -3537,6 +3537,7 @@ contains
     subroutine lr_merge_to_dict(dict, lr, export, lbin)
       use dictionaries
       use f_utils
+      use at_domain
       implicit none
       type(dictionary), pointer :: dict
       type(locreg_descriptors), intent(in) :: lr
@@ -3546,6 +3547,7 @@ contains
       integer :: iunit, islash
       logical :: lbin_
 
+      call domain_merge_to_dict(dict, lr%mesh%dom, withUnits = .false.)
       call set(dict // KEY_HGRIDS, lr%mesh_coarse%hgrids)
       call set(dict // KEY_NDIMS, lr%mesh_coarse%ndims)
       if (any(lr%nboxc(1, :) /= 0)) &
@@ -3579,14 +3581,14 @@ contains
       end if
     end subroutine lr_merge_to_dict
 
-    subroutine lr_set_from_dict(lr, dict, ldom, gdom, path)
+    subroutine lr_set_from_dict(lr, dict, gdom, path)
       use dictionaries
       use at_domain
       use f_utils
       implicit none
       type(dictionary), pointer :: dict
       type(locreg_descriptors), intent(out) :: lr
-      type(domain), intent(in), optional :: ldom, gdom
+      type(domain), intent(in), optional :: gdom
       character(len = *), intent(in), optional :: path
 
       integer :: iunit
@@ -3611,11 +3613,7 @@ contains
          nbox(2,:) = ns + ndims - 1
          nboxf(1,:) = nsf
          nboxf(2,:) = nsf + ndimsf - 1
-         if (present(ldom)) then
-            dom = ldom
-         else
-            call domain_set_from_dict(dict, dom)
-         end if
+         call domain_set_from_dict(dict, dom)
          dom%acell = hgrids * ndims
          hgridsh = 0.5_gp * hgrids
          call init_lr(lr, dom, hgridsh, nbox, nboxf, .false., global_dom = gdom)
