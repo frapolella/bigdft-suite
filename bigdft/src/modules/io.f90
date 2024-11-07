@@ -339,11 +339,10 @@ contains
       use module_bigdft_output
       use module_bigdft_errors
       use module_bigdft_arrays
-      use processgridmodule, only : constructprocessgrid, destructprocessgrid    
-      use psmatrixmodule, only : matrix_ps, destructmatrix, writematrixtomatrixmarket, writematrixtobinary, GetMatrixSlice  
       use locregs
       use sparsematrix_types
       use chess_utils
+      use bigpoly_io, only : bigpoly_write_submatrix
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
       integer, intent(in) :: iproc,iformat,npsidim,mat_format
@@ -378,7 +377,6 @@ contains
       logical :: calc_sks=.false.
       real(kind=8), dimension(:,:,:), pointer :: kernel_orthog
 
-      type(matrix_ps) :: ntinmat, ntoutmat
       logical :: write_dense, write_sparse
 
       if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename)//'.*')
@@ -640,34 +638,17 @@ contains
             end if
 
             if (write_sparse) then
-            
-               ! first we convert from CheSS to NTPoly
-               
-               ! create the process grid
-               call constructprocessgrid(bigdft_mpi%mpi_comm)
 
-               ! conversion of input matrix.
-               call chess_to_ntpoly(iproc, bigdft_mpi%nproc, &
-                                    bigdft_mpi%mpi_comm, linmat%smat(3), &
-                                    linmat%kernel_, ntinmat, 1)
-               
-               ! extract the relevant block of the kernel which corresponds to this fragment
-               call GetMatrixSlice(ntinmat, ntoutmat, frag_map(1,1), frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1, &
-                                   frag_map(1,1), frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1)  
-               
-               ! now we can write out the submatrix using NTPoly
-               full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim('density_kernel_sparse.mtx')
-
-               if (binary) then
-                  call writematrixtobinary(ntoutmat, full_filename)
-               else
-                 call writematrixtomatrixmarket(ntoutmat, full_filename)
-               end if
-
-               ! cleanup
-               call destructmatrix(ntinmat)
-               call destructmatrix(ntoutmat)
-               call destructprocessgrid()
+               full_filename=trim(dir_output) // &
+                             trim(input_frag%dirname(ifrag_ref)) // &
+                             trim('density_kernel_sparse')
+               call bigpoly_write_submatrix(iproc, bigdft_mpi%nproc, &
+                    bigdft_mpi%mpi_comm, linmat%smat(3), linmat%kernel_, &
+                    full_filename, binary, 1, &
+                    frag_map(1,1), &
+                    frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1, &
+                    frag_map(1,1), &
+                    frag_map(1,1)+ref_frags(ifrag_ref)%fbasis%forbs%norb-1)
                    
             end if 
 
