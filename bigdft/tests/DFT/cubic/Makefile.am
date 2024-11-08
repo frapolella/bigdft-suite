@@ -94,10 +94,11 @@ IO_write.out.post-out:
 	rm -rf data-read
 	mv -f data-write data-read
 
-kpts_GrapheneRestart.out.out: kpts_GrapheneRestart.out.out
+kpts_GrapheneRestart.out.out: kpts_Graphene.out.out
 kpts_Graphene.out.post-out:
 	rm -rf data-GrapheneRestart
 	mv -f data-Graphene data-GrapheneRestart
+	cat data-GrapheneRestart/wavefunction.yaml >> log-Graphene.yaml
 
 # Define the precision for specific directories.
 %.report: %.ref

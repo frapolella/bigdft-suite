@@ -1,39 +1,45 @@
 ---
  Code logo:
-   "__________________________________ A fast and precise DFT wavelet code
-   |     |     |     |     |     |
-   |     |     |     |     |     |      BBBB         i       gggggg
-   |_____|_____|_____|_____|_____|     B    B               g
-   |     |  :  |  :  |     |     |    B     B        i     g
-   |     |-0+--|-0+--|     |     |    B    B         i     g        g
-   |_____|__:__|__:__|_____|_____|___ BBBBB          i     g         g
-   |  :  |     |     |  :  |     |    B    B         i     g         g
-   |--+0-|     |     |-0+--|     |    B     B     iiii     g         g
-   |__:__|_____|_____|__:__|_____|    B     B        i      g        g
-   |     |  :  |  :  |     |     |    B BBBB        i        g      g
-   |     |-0+--|-0+--|     |     |    B        iiiii          gggggg
-   |_____|__:__|__:__|_____|_____|__BBBBB
-   |     |     |     |  :  |     |                           TTTTTTTTT
-   |     |     |     |--+0-|     |  DDDDDD          FFFFF        T
-   |_____|_____|_____|__:__|_____| D      D        F        TTTT T
-   |     |     |     |  :  |     |D        D      F        T     T
-   |     |     |     |--+0-|     |D         D     FFFF     T     T
-   |_____|_____|_____|__:__|_____|D___      D     F         T    T
-   |     |     |  :  |     |     |D         D     F          TTTTT
-   |     |     |--+0-|     |     | D        D     F         T    T
-   |_____|_____|__:__|_____|_____|          D     F        T     T
-   |     |     |     |     |     |         D               T    T
-   |     |     |     |     |     |   DDDDDD       F         TTTT
-   |_____|_____|_____|_____|_____|______                    www.bigdft.org   "
+   " ___________________________________A fast and precise DFT wavelet code__
+    |                                                                        |
+    |                               :-------::.                              |
+    |                               -==========-     .::.                    |
+    |               .               -===   .:===-   .====:                   |
+    |               ::              -===     -===.   -===.                   |
+    |              .::.             -===     -===      .         .....       |
+    |              :::.        .    -===..::-===.    -===.    :-=======:-=== |
+    |             .::::       .:.   -===========:.   -===.  .====-::::-===== |
+    |     ..      .::::.      .::   -===:::::-====:  -===. .====.      :==== |
+    |    .::.     :::::.      :::.  -===       -===. -===. :===:        -=== |
+    |    .::.    .::::::     .:::.  -===       :===: -===. :===:        :=== |
+    |    ::::    .::::::.    .::::  -===      :====. -===. .====.      .==== |
+    | ---====::::-======-::::-====--====----======.  -===.  .====-::::-===== |
+    | =======-::-========::::==================-.    -===.    :========:-=== |
+    | ........::..........::................          ...       ...:..  -=== |
+    |         ..          ::.                                           ===- |
+    | .......             .. .........................................:====. |
+    | ===========--:.       .============================================-.  |
+    | ====----=======-.     .====---------------=====------------------:.    |
+    | ====      ..-====-.   .===-               :===:                        |
+    | ====         .-====   .===-               :===:      .......           |
+    | ====           -===-  .===-........       :===:    .:::::::::.         |
+    | ====            ====  .============:      :===:   ::::::::::::.        |
+    | ====            -===  .====--------.      :===:  .:::::::::::::        |
+    | ====           .====  .===-               :===:   :::::::::::::        |
+    | ====           -===:  .===-               :===:   .:::::::::::.        |
+    | ====         :====-   .===-               :===:     ..:::::..          |
+    | ====   ...:-=====:    .===-               :===:                        |
+    | ==============-:      .===-               :===:                        |
+    | ======-----:..        .===-               :===:                        |
+    |________________________________________________________www.bigdft.org__| "
 
- Reference Paper                       : The Journal of Chemical Physics 129, 014109 (2008)
- Version Number                        : 1.9.3
- Timestamp of this run                 : 2023-08-08 16:28:04.424
+ Reference Paper                       : The Journal of Chemical Physics 152, 194110 (2020)
+ Version Number                        : 1.9.5.45-74131
+ Timestamp of this run                 : 2024-11-08 10:43:09.131
  Root process Hostname                 : myrte
- Number of MPI tasks                   :  3
- OpenMP parallelization                :  Yes
- Maximal OpenMP threads per MPI task   :  1
- MPI tasks of root process node        :  3
+ Number of MPI tasks                   :  4
+ OpenMP parallelization                :  No
+ MPI tasks of root process node        :  4
   #------------------------------------------------------------------ Code compiling options
  Compilation options:
    Configure arguments:
@@ -54,7 +60,7 @@
   #------------------------------------------------------------------------ Input parameters
  radical                               : GrapheneRestart
  outdir                                : ./
- logfile                               : No
+ logfile                               : Yes
  run_from_files                        : Yes
  skip                                  : No
  dft:
@@ -172,6 +178,7 @@
      maxproc_pdsyev                    : 4 #      SCALAPACK linear scaling max num procs
      maxproc_pdgemm                    : 4 #      SCALAPACK linear scaling max num procs
    ntpoly:
+     serial_io                         : no #     turn on serial IO if MPI is having problem on a machine.
      threshold_density                 : 0. #     threshold for flushing small matrix values of the density matrix.
      convergence_density               : 1.e-10 # threshold for convergence of ntpoly purification calculation.
      threshold_overlap                 : 0. #     threshold for flushing small matrix values of the overlap matrix.
@@ -508,28 +515,25 @@
      global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
      verbose                           : Yes #    Verbosity switch
      output                            : none #   Quantities to be plotted after the main solver routine
-   MPI tasks                           :  3
-   OpenMP threads per MPI task         :  1
+   MPI tasks                           :  4
  Poisson Kernel Creation:
    Boundary Conditions                 : Surface
    Memory Requirements per MPI task:
-     Density (MB)                      :  0.41
-     Kernel (MB)                       :  0.11
+     Density (MB)                      :  0.31
+     Kernel (MB)                       :  0.09
      Full Grid Arrays (MB)             :  1.18
      Load Balancing of calculations:
        Density:
-         MPI tasks 0- 2                : 100%
+         MPI tasks 0- 3                : 100%
        Kernel:
-         MPI tasks 0- 1                : 100%
-         MPI task 2                    :  95%
+         MPI tasks 0- 2                : 100%
+         MPI task 3                    :  90%
        Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
   #------------------------------------------------------- Electronic Orbital Initialization
  Total Number of Electrons             :  16
  Spin treatment                        : Collinear
  Orbitals Repartition:
-   MPI tasks  0- 0                     :  11
-   MPI tasks  1- 1                     :  10
-   MPI tasks  2- 2                     :  11
+   MPI tasks  0- 3                     :  8
  Total Number of Orbitals              :  16
  Input Occupation Numbers:
     #Kpt #0001  BZ coord. =  [  0.000000,  0.000000,  0.000000 ]
@@ -538,19 +542,22 @@
  - Occupation Numbers: {Orbitals No. 1-16:  1.0000}
  Direct and transposed data repartition:
    Process 0:
-     Orbitals and Components           :  [  11,  21980 ]
+     Orbitals and Components           :  [  8,  16485 ]
      Distribution: [ #Orbitals: [From, To], Components: [From, To]
-       Kpt 0001: [Orbitals:  [  1,  11 ], Components:  [  1,  21980 ]]]
+       Kpt 0001: [Orbitals:  [  1,  8 ], Components:  [  1,  16485 ]]]
    Process 1:
-     Orbitals and Components           :  [  10,  21980 ]
+     Orbitals and Components           :  [  8,  16485 ]
      Distribution: [ #Orbitals: [From, To], Components: [From, To]
-       Kpt 0001: [Orbitals:  [  12,  16 ], Components:  [  21981,  32970 ]], 
-       Kpt 0002: [Orbitals:  [  1,  5 ], Components:  [  1,  10990 ]]]
+       Kpt 0001: [Orbitals:  [  9,  16 ], Components:  [  16486,  32970 ]]]
    Process 2:
-     Orbitals and Components           :  [  11,  21980 ]
+     Orbitals and Components           :  [  8,  16485 ]
      Distribution: [ #Orbitals: [From, To], Components: [From, To]
-       Kpt 0002: [Orbitals:  [  6,  16 ], Components:  [  10991,  32970 ]]]
- Wavefunctions memory occupation for root MPI process:  5 MB 546 KB 736 B
+       Kpt 0002: [Orbitals:  [  1,  8 ], Components:  [  1,  16485 ]]]
+   Process 3:
+     Orbitals and Components           :  [  8,  16485 ]
+     Distribution: [ #Orbitals: [From, To], Components: [From, To]
+       Kpt 0002: [Orbitals:  [  9,  16 ], Components:  [  16486,  32970 ]]]
+ Wavefunctions memory occupation for root MPI process:  4 MB 25 KB 256 B
  NonLocal PSP Projectors Descriptors:
    Creation strategy                   : On-the-fly
    Total number of projectors          :  4
@@ -566,29 +573,29 @@
  Memory requirements for principal quantities (MiB.KiB):
    Subspace Matrix                     : 0.1 #    (Number of Orbitals: 16)
    Single orbital                      : 0.516 #  (Number of Components: 32970)
-   All (distributed) orbitals          : 16.617 # (Number of Orbitals per MPI task: 11)
-   Wavefunction storage size           : 83.9 #   (DIIS/SD workspaces included)
+   All (distributed) orbitals          : 12.77 #  (Number of Orbitals per MPI task: 8)
+   Wavefunction storage size           : 60.383 # (DIIS/SD workspaces included)
    Nonlocal Pseudopotential Arrays     : 0.103
    Full Uncompressed (ISF) grid        : 2.367
    Workspaces storage size             : 0.302
  Accumulated memory requirements during principal run stages (MiB.KiB):
-   Kernel calculation                  : 2.235
-   Density Construction                : 91.597
-   Poisson Solver                      : 93.72
-   Hamiltonian application             : 97.491
-   Orbitals Orthonormalization         : 97.491
- Estimated Memory Peak (MB)            :  97
+   Kernel calculation                  : 1.702
+   Density Construction                : 68.312
+   Poisson Solver                      : 67.968
+   Hamiltonian application             : 74.205
+   Orbitals Orthonormalization         : 74.205
+ Estimated Memory Peak (MB)            :  74
  Poisson Solver:
    BC                                  : Surface
    Box                                 :  [  28,  115,  48 ]
-   MPI tasks                           :  3
+   MPI tasks                           :  4
  Ion-Ion interaction energy            : -3.99188391349170E+01
   #---------------------------------------------------------------- Ionic Potential Creation
  Total ionic charge                    : -16.000000000000
  Poisson Solver:
    BC                                  : Surface
    Box                                 :  [  28,  115,  48 ]
-   MPI tasks                           :  3
+   MPI tasks                           :  4
  Interaction energy ions multipoles    :  0.0
  Interaction energy multipoles multipoles:  0.0
   #--------------------------------------------------------- Reading Wavefunctions from disk
@@ -596,7 +603,7 @@
    Policy                              : Reading Wavefunctions from disk
    Reformating Wavefunctions           :  No
    Reading Waves Time:
-   -  {Process:  0, Timing:  [  8.077E-01,  8.090E-01 ]}
+   -  {Process:  0, Timing:  [  4.131E-01,  4.140E-01 ]}
   #------------------------------------------------------------------- Self-Consistent Cycle
  Ground State Optimization:
  - Hamiltonian Optimization: &itrp001
@@ -604,86 +611,95 @@
        Wavefunctions Iterations:
        -  { #---------------------------------------------------------------------- iter: 1
  GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993257, 
- Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  3}, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
  Energies: {Ekin:  1.78255364016E+01, Epot: -2.74458760195E+01, Enl:  1.81069479082E+00, 
               EH: -2.28396366087E+01,  EXC: -6.98647572136E+00, EvXC: -9.14182584747E+00}, 
- iter:  1, EKS: -2.27334972272008287E+01, gnrm:  1.27E-03, 
+ iter:  1, EKS: -2.27334972272002602E+01, gnrm:  1.27E-03, 
  DIIS weights: [ 1.00E+00,  1.00E+00], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 2
  GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993259, 
- Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  3}, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  1.78262261035E+01, Epot: -2.74457315985E+01, Enl:  1.81033808538E+00, 
-              EH: -2.28391578024E+01,  EXC: -6.98646641349E+00, EvXC: -9.14181348676E+00}, 
- iter:  2, EKS: -2.27335016688718348E+01, gnrm:  7.53E-04, D: -4.44E-06, 
- DIIS weights: [-7.29E-01,  1.73E+00, -1.22E-07], Orthogonalization Method:  0}
+ Energies: {Ekin:  1.78263205723E+01, Epot: -2.74456690700E+01, Enl:  1.81040234036E+00, 
+              EH: -2.28389299679E+01,  EXC: -6.98648760250E+00, EvXC: -9.14184139421E+00}, 
+ iter:  2, EKS: -2.27335015326568950E+01, gnrm:  7.45E-04, D: -4.31E-06, 
+ DIIS weights: [-7.21E-01,  1.72E+00, -1.24E-07], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 3
  GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993260, 
- Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  3}, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  1.78271932715E+01, Epot: -2.74460727575E+01, Enl:  1.80989850832E+00, 
-              EH: -2.28389797755E+01,  EXC: -6.98642985961E+00, EvXC: -9.14176522406E+00}, 
- iter:  3, EKS: -2.27335049725739644E+01, gnrm:  4.34E-04, D: -3.30E-06, 
- DIIS weights: [-4.90E-01,  5.32E-01,  9.57E-01, -1.18E-08], Orthogonalization Method:  0}
+ Energies: {Ekin:  1.78269980763E+01, Epot: -2.74461658445E+01, Enl:  1.81000929871E+00, 
+              EH: -2.28391560610E+01,  EXC: -6.98643523927E+00, EvXC: -9.14177238341E+00}, 
+ iter:  3, EKS: -2.27335043992869643E+01, gnrm:  4.38E-04, D: -2.87E-06, 
+ DIIS weights: [-4.95E-01,  5.64E-01,  9.31E-01, -1.28E-08], Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 4
  GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993260, 
- Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  3}, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  1.78277396711E+01, Epot: -2.74461644197E+01, Enl:  1.80970158488E+00, 
-              EH: -2.28387204529E+01,  EXC: -6.98643289886E+00, EvXC: -9.14176920617E+00}, 
- iter:  4, EKS: -2.27335055384924232E+01, gnrm:  1.65E-04, D: -5.66E-07, 
- DIIS weights: [-6.97E-02,  1.21E-02,  2.01E-01,  8.57E-01, -4.33E-09], 
+ Energies: {Ekin:  1.78277668138E+01, Epot: -2.74461962960E+01, Enl:  1.80970412261E+00, 
+              EH: -2.28387224649E+01,  EXC: -6.98643346336E+00, EvXC: -9.14176995952E+00}, 
+ iter:  4, EKS: -2.27335055335233136E+01, gnrm:  1.79E-04, D: -1.13E-06, 
+ DIIS weights: [-1.32E-01,  7.68E-02,  3.11E-01,  7.44E-01, -5.10E-09], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 5
  GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993260, 
- Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  3}, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  1.78278927228E+01, Epot: -2.74462482452E+01, Enl:  1.80965068501E+00, 
-              EH: -2.28387023740E+01,  EXC: -6.98643180726E+00, EvXC: -9.14176776831E+00}, 
- iter:  5, EKS: -2.27335056372469069E+01, gnrm:  8.89E-05, D: -9.88E-08, 
- DIIS weights: [ 1.94E-01, -2.22E-01, -3.99E-01,  2.66E-01,  1.16E+00, -6.35E-10], 
+ Energies: {Ekin:  1.78278497133E+01, Epot: -2.74462294947E+01, Enl:  1.80966549667E+00, 
+              EH: -2.28387120315E+01,  EXC: -6.98643123454E+00, EvXC: -9.14176701358E+00}, 
+ iter:  5, EKS: -2.27335056090950651E+01, gnrm:  1.01E-04, D: -7.56E-08, 
+ DIIS weights: [ 1.79E-01, -2.11E-01, -3.95E-01,  2.32E-01,  1.19E+00, -9.26E-10], 
      Orthogonalization Method:  0}
        -  { #---------------------------------------------------------------------- iter: 6
  GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993260, 
- Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  3}, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
  Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
- Energies: {Ekin:  1.78279234293E+01, Epot: -2.74463138249E+01, Enl:  1.80964019341E+00, 
-              EH: -2.28387488236E+01,  EXC: -6.98642828115E+00, EvXC: -9.14176312536E+00}, 
- iter:  6, EKS: -2.27335056691925246E+01, gnrm:  4.48E-05, D: -3.19E-08, 
- DIIS weights: [ 3.80E-02, -3.16E-02, -7.58E-02, -1.01E-01,  1.75E-01,  9.95E-01, 
-                -8.51E-11],           Orthogonalization Method:  0}
-       -  &FINAL001  { #----------------------------------------------------------- iter: 7
+ Energies: {Ekin:  1.78278856304E+01, Epot: -2.74462942415E+01, Enl:  1.80964075256E+00, 
+              EH: -2.28387673477E+01,  EXC: -6.98642557868E+00, EvXC: -9.14175955605E+00}, 
+ iter:  6, EKS: -2.27335056683900341E+01, gnrm:  7.26E-05, D: -5.93E-08, 
+ DIIS weights: [ 7.96E-02, -7.24E-02, -1.67E-01, -3.27E-02,  3.02E-01,  8.91E-01, 
+                -1.35E-10],           Orthogonalization Method:  0}
+       -  { #---------------------------------------------------------------------- iter: 7
  GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993260, 
- Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  3}, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
+ Hamiltonian Applied:  Yes, Orthoconstraint:  Yes, Preconditioning:  Yes, 
+ Energies: {Ekin:  1.78278649463E+01, Epot: -2.74462842509E+01, Enl:  1.80965579647E+00, 
+              EH: -2.28387627067E+01,  EXC: -6.98642647264E+00, EvXC: -9.14176073424E+00}, 
+ iter:  7, EKS: -2.27335056747362927E+01, gnrm:  2.26E-05, D: -6.35E-09, 
+ DIIS weights: [-3.84E-03, -9.10E-03,  5.19E-02,  2.88E-03, -4.28E-01,  1.39E+00, 
+                -1.61E-11],           Orthogonalization Method:  0}
+       -  &FINAL001  { #----------------------------------------------------------- iter: 8
+ GPU acceleration:  No, Rho Commun: RED_SCT, Total electronic charge:  15.999999993260, 
+ Poisson Solver: {BC: Surface, Box:  [  28,  115,  48 ], MPI tasks:  4}, 
  Hamiltonian Applied:  Yes, 
- iter:  7, EKS: -2.27335056755060272E+01, gnrm:  4.48E-05, D: -6.31E-09,  #FINAL
- Energies: {Ekin:  1.78278678418E+01, Epot: -2.74462897036E+01, Enl:  1.80966015243E+00, 
-              EH: -2.28387607969E+01,  EXC: -6.98642681620E+00, EvXC: -9.14176118819E+00, 
+ iter:  8, EKS: -2.27335056766997816E+01, gnrm:  2.26E-05, D: -1.96E-09,  #FINAL
+ Energies: {Ekin:  1.78278303997E+01, Epot: -2.74462705634E+01, Enl:  1.80966315468E+00, 
+              EH: -2.28387767722E+01,  EXC: -6.98642470822E+00, EvXC: -9.14175840335E+00, 
             Eion: -3.99188391349E+01}, 
  }
-       Non-Hermiticity of Hamiltonian in the Subspace:  3.63E-31
+       Non-Hermiticity of Hamiltonian in the Subspace:  3.83E-31
        Total magnetization             :  0.000000
         #Eigenvalues and New Occupation Numbers
        Orbitals: [
   # Kpt #0001 BZ coord. =     0.000000    0.000000    0.000000
- {e: -8.761619E-01, f:  1.000, s:  1, k:  1},  {e: -8.761619E-01, f:  1.000, s: -1, k:  1},  # 00001
- {e: -6.699090E-01, f:  1.000, s:  1, k:  1},  {e: -6.699090E-01, f:  1.000, s: -1, k:  1},  # 00002
- {e: -6.580198E-01, f:  1.000, s:  1, k:  1},  {e: -6.580198E-01, f:  1.000, s: -1, k:  1},  # 00003
- {e: -4.462042E-01, f:  1.000, s:  1, k:  1},  {e: -4.462042E-01, f:  1.000, s: -1, k:  1},  # 00004
- {e: -3.937537E-01, f:  1.000, s:  1, k:  1},  {e: -3.937537E-01, f:  1.000, s: -1, k:  1},  # 00005
- {e: -2.743669E-01, f:  1.000, s:  1, k:  1},  {e: -2.743669E-01, f:  1.000, s: -1, k:  1},  # 00006
- {e: -2.639020E-01, f:  1.000, s:  1, k:  1},  {e: -2.639020E-01, f:  1.000, s: -1, k:  1},  # 00007
- {e: -2.436853E-01, f:  1.000, s:  1, k:  1},  {e: -2.436853E-01, f:  1.000, s: -1, k:  1},  # 00008
+ {e: -8.761628E-01, f:  1.000, s:  1, k:  1},  {e: -8.761628E-01, f:  1.000, s: -1, k:  1},  # 00001
+ {e: -6.699099E-01, f:  1.000, s:  1, k:  1},  {e: -6.699099E-01, f:  1.000, s: -1, k:  1},  # 00002
+ {e: -6.580209E-01, f:  1.000, s:  1, k:  1},  {e: -6.580209E-01, f:  1.000, s: -1, k:  1},  # 00003
+ {e: -4.462048E-01, f:  1.000, s:  1, k:  1},  {e: -4.462048E-01, f:  1.000, s: -1, k:  1},  # 00004
+ {e: -3.937548E-01, f:  1.000, s:  1, k:  1},  {e: -3.937548E-01, f:  1.000, s: -1, k:  1},  # 00005
+ {e: -2.743681E-01, f:  1.000, s:  1, k:  1},  {e: -2.743681E-01, f:  1.000, s: -1, k:  1},  # 00006
+ {e: -2.639031E-01, f:  1.000, s:  1, k:  1},  {e: -2.639031E-01, f:  1.000, s: -1, k:  1},  # 00007
+ {e: -2.436860E-01, f:  1.000, s:  1, k:  1},  {e: -2.436860E-01, f:  1.000, s: -1, k:  1},  # 00008
   # Kpt #0002 BZ coord. =     0.453934    0.000000    0.000000
- {e: -8.036943E-01, f:  1.000, s:  1, k:  2},  {e: -8.036943E-01, f:  1.000, s: -1, k:  2},  # 00001
- {e: -6.234855E-01, f:  1.000, s:  1, k:  2},  {e: -6.234855E-01, f:  1.000, s: -1, k:  2},  # 00002
- {e: -6.090144E-01, f:  1.000, s:  1, k:  2},  {e: -6.090144E-01, f:  1.000, s: -1, k:  2},  # 00003
- {e: -5.549562E-01, f:  1.000, s:  1, k:  2},  {e: -5.549562E-01, f:  1.000, s: -1, k:  2},  # 00004
- {e: -4.341073E-01, f:  1.000, s:  1, k:  2},  {e: -4.341072E-01, f:  1.000, s: -1, k:  2},  # 00005
- {e: -4.031292E-01, f:  1.000, s:  1, k:  2},  {e: -4.031292E-01, f:  1.000, s: -1, k:  2},  # 00006
- {e: -3.600522E-01, f:  1.000, s:  1, k:  2},  {e: -3.600522E-01, f:  1.000, s: -1, k:  2},  # 00007
- {e: -1.551309E-01, f:  1.000, s:  1, k:  2},  {e: -1.551309E-01, f:  1.000, s: -1, k:  2}] # 00008
+ {e: -8.036952E-01, f:  1.000, s:  1, k:  2},  {e: -8.036952E-01, f:  1.000, s: -1, k:  2},  # 00001
+ {e: -6.234866E-01, f:  1.000, s:  1, k:  2},  {e: -6.234866E-01, f:  1.000, s: -1, k:  2},  # 00002
+ {e: -6.090153E-01, f:  1.000, s:  1, k:  2},  {e: -6.090153E-01, f:  1.000, s: -1, k:  2},  # 00003
+ {e: -5.549571E-01, f:  1.000, s:  1, k:  2},  {e: -5.549571E-01, f:  1.000, s: -1, k:  2},  # 00004
+ {e: -4.341083E-01, f:  1.000, s:  1, k:  2},  {e: -4.341083E-01, f:  1.000, s: -1, k:  2},  # 00005
+ {e: -4.031304E-01, f:  1.000, s:  1, k:  2},  {e: -4.031304E-01, f:  1.000, s: -1, k:  2},  # 00006
+ {e: -3.600529E-01, f:  1.000, s:  1, k:  2},  {e: -3.600529E-01, f:  1.000, s: -1, k:  2},  # 00007
+ {e: -1.551317E-01, f:  1.000, s:  1, k:  2},  {e: -1.551317E-01, f:  1.000, s: -1, k:  2}] # 00008
  Last Iteration                        : *FINAL001
   #---------------------------------------------------------------------- Forces Calculation
  GPU acceleration                      :  No
@@ -692,49 +708,49 @@
  Poisson Solver:
    BC                                  : Surface
    Box                                 :  [  28,  115,  48 ]
-   MPI tasks                           :  3
+   MPI tasks                           :  4
  Multipole analysis origin             :  [  1.15347E+00,  7.350000E+00,  3.329775E+00 ]
  Electric Dipole Moment (AU):
-   P vector                            :  [ -1.255139E+00, -1.771431E-04,  1.984593E+00 ]
-   norm(P)                             :  2.34818757E+00
+   P vector                            :  [ -1.255141E+00, -1.771914E-04,  1.984593E+00 ]
+   norm(P)                             :  2.34818794E+00
  Electric Dipole Moment (Debye):
-   P vector                            :  [ -3.190246E+00, -4.502529E-04,  5.044332E+00 ]
-   norm(P)                             :  5.96849691E+00
+   P vector                            :  [ -3.190249E+00, -4.503756E-04,  5.044331E+00 ]
+   norm(P)                             :  5.96849783E+00
  Quadrupole Moment (AU):
    Q matrix:
-   -  [ 1.9405E-02, -4.1702E-05,  7.8849E+01]
-   -  [-4.1702E-05, -2.5612E+01,  5.3390E-05]
-   -  [ 7.8849E+01,  5.3390E-05,  2.5593E+01]
-   trace                               :  7.11E-15
- Spreads of the electronic density (AU):  [  1.327715E+00,  9.861465E-01,  2.378186E+00 ]
+   -  [ 1.9406E-02, -4.1589E-05,  7.8849E+01]
+   -  [-4.1589E-05, -2.5612E+01,  5.3409E-05]
+   -  [ 7.8849E+01,  5.3409E-05,  2.5593E+01]
+   trace                               :  4.97E-14
+ Spreads of the electronic density (AU):  [  1.327715E+00,  9.861469E-01,  2.378185E+00 ]
  Calculate local forces                :  Yes
  Calculate Non Local forces            :  Yes
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
-   CPU time (s)                        :  44.77
-   Elapsed time (s)                    :  44.83
+   CPU time (s)                        :  16.95
+   Elapsed time (s)                    :  16.96
  BigDFT infocode                       :  0
- Average noise forces: {x:  1.66875270E-07, y:  6.44462771E-06, z: -5.05684763E-08, 
-                    total:  6.44698619E-06}
- Clean forces norm (Ha/Bohr): {maxval:  1.337560566540E-01, fnrm2:  7.156270371116E-02}
- Raw forces norm (Ha/Bohr): {maxval:  1.337560566928E-01, fnrm2:  7.156270375269E-02}
+ Average noise forces: {x:  1.81727266E-07, y:  6.10835462E-06, z: -2.92558472E-08, 
+                    total:  6.11112730E-06}
+ Clean forces norm (Ha/Bohr): {maxval:  1.337546514825E-01, fnrm2:  7.156121152040E-02}
+ Raw forces norm (Ha/Bohr): {maxval:  1.337546515174E-01, fnrm2:  7.156121155771E-02}
   #-------------------------------------------------------------------- Atomic Forces (Ha/Bohr)
  Atomic Forces (Ha/Bohr):
- -  {C: [ 0.000000000000E+00,  0.000000000000E+00, -1.337560313697E-01]} # 0001
- -  {C: [-9.541280211615E-25,  0.000000000000E+00,  1.337560313697E-01]} # 0002
- -  {C: [ 0.000000000000E+00,  0.000000000000E+00, -1.337560313697E-01]} # 0003
- -  {C: [-9.541280211615E-25,  0.000000000000E+00,  1.337560313697E-01]} # 0004
- Energy (Hartree)                      : -2.27335056755060272E+01
- Force Norm (Hartree/Bohr)             :  2.67512062739471201E-01
+ -  {C: [-9.541280211615E-25,  0.000000000000E+00, -1.337546368545E-01]} # 0001
+ -  {C: [ 0.000000000000E+00,  0.000000000000E+00,  1.337546368545E-01]} # 0002
+ -  {C: [-9.541280211615E-25,  0.000000000000E+00, -1.337546368545E-01]} # 0003
+ -  {C: [ 0.000000000000E+00,  0.000000000000E+00,  1.337546368545E-01]} # 0004
+ Energy (Hartree)                      : -2.27335056766997816E+01
+ Force Norm (Hartree/Bohr)             :  2.67509273709085504E-01
  Memory Consumption Report:
-   Tot. No. of Allocations             :  3684
-   Tot. No. of Deallocations           :  3684
+   Tot. No. of Allocations             :  3674
+   Tot. No. of Deallocations           :  3674
    Remaining Memory (B)                :  0
    Memory occupation:
-     Peak Value (MB)                   :  97.508
+     Peak Value (MB)                   :  76.156
      for the array                     : w%x_c
-     in the routine                    : LocalHamiltonianApplication
-     Memory Peak of process            : 134.148 MB
- Walltime since initialization         :  00:00:45.159600673
- Max No. of dictionaries used          :  4985 #( 1151 still in use)
+     in the routine                    : null
+     Memory Peak of process            : 112.432 MB
+ Walltime since initialization         :  00:00:17.319438178
+ Max No. of dictionaries used          :  4924 #( 1156 still in use)
  Number of dictionary folders allocated:  1

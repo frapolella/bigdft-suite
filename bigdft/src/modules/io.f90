@@ -2444,9 +2444,9 @@ contains
         jlr = 0
         do ikpt = 1, orbs%nkpts
            do iorb = 1, orbs%norb
-              iat = orbs%onwhichatom(iorb + (ikpt - 1) * orbs%nkpts) - isat_
+              iat = orbs%onwhichatom(iorb + (ikpt - 1) * orbs%norb) - isat_
               if (iat < 1 .or. iat > astruct%nat) cycle
-              ilr = orbs%inwhichlocreg(iorb + (ikpt - 1) * orbs%nkpts)
+              ilr = orbs%inwhichlocreg(iorb + (ikpt - 1) * orbs%norb)
               if (ilr_map(ilr) == 0) then
                  jlr = jlr + 1
                  ilr_map(ilr) = jlr
@@ -2477,19 +2477,19 @@ contains
      do ikpt = 1, orbs%nkpts
         jorb = 0
         do iorb = 1, orbs%norb
-           iat = orbs%onwhichatom(iorb + (ikpt - 1) * orbs%nkpts) - isat_
+           iat = orbs%onwhichatom(iorb + (ikpt - 1) * orbs%norb) - isat_
            ! Only export orbital that has a matching atom in astruct
            if (withLocregs .and. (iat < 1 .or. iat > astruct%nat)) cycle
            jorb = jorb + 1
            
            call yaml_sequence(advance = "NO", unit = iunit)
            if (withLocregs) then
-              ilr = orbs%inwhichlocreg(iorb + (ikpt - 1) * orbs%nkpts)
+              ilr = orbs%inwhichlocreg(iorb + (ikpt - 1) * orbs%norb)
               call yaml_map(LOCREG, "*LOCREG" // &
                    adjustl(yaml_toa(ilr_map(ilr), fmt = "(I4.4)")), unit = iunit)
               call yaml_map(ON_WHICH_ATOM, iat, unit = iunit)
            else
-              call yaml_map(EIGEN, orbs%eval(iorb + (ikpt - 1) * orbs%nkpts), unit = iunit)
+              call yaml_map(EIGEN, orbs%eval(iorb + (ikpt - 1) * orbs%norb), unit = iunit)
            end if
            if (withKpts) &
                 call yaml_map(KPT, "*KPT" // adjustl(yaml_toa(ikpt, fmt = "(I3.3)")), unit = iunit)
