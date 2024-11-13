@@ -297,25 +297,28 @@ def compute_SFs_weights(evec, metadata, mapping):
 
     Args:
         evec (numpy.array): Array of eigenvectors
-        metadata (BigDFT.Spillage.MatrixMetadata): 
+        metadata (BigDFT.Spillage.MatrixMetadata): The information
+        on the matrices indexing
         mapping (dict): The instruction to fold the eigenvectors
 
     Returns:
         list of dict: A list where each element corresponds to an
         eigenvalue. Each element is a dict, mapping SFs to their
-        computed weights.  
+        computed weights.
     """
     from numpy import array, sum
 
     id_mat = [i.get('indices') for i in metadata.atoms]
     id_sym = [i.get('sym') for i in metadata.atoms]
-    weights = [{k:[] for k,v in mapping.items()} for _ in range(len(evec))]
+    weights = [{k: [] for k, v in mapping.items()} for _ in range(len(evec))]
     evec2 = evec**2
-    for k,v in mapping.items():
-        id_k = array([id_mat[i] for i,ai in enumerate(id_sym) if ai==k])
-        wg_k = array([sum(evec2[id_k[:,vi].flatten(),:],axis=0) for vi in v]).T
-        [weights[i].update({k:[float(w_ii)for w_ii in w_i]}) for i,w_i in enumerate(wg_k)]
+    for k, v in mapping.items():
+        id_k = array([id_mat[i] for i, ai in enumerate(id_sym) if ai == k])
+        wg_k = array([sum(evec2[id_k[:, vi].flatten(), :], 0) for vi in v])
+        [weights[i].update({k: [float(w_ii)for w_ii in w_i]})
+         for i, w_i in enumerate(wg_k.T)]
     return weights
+
 
 def _defaultdict_to_dict(d):
     """

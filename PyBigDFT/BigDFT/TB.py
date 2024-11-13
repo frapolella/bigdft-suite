@@ -10,6 +10,7 @@ system using the matrices produced by a linear scaling calculation in BigDFT
 
 AU_eV = 27.21138386
 
+
 class TightBinding():
     """
     Defines the tight-binding object associated to
