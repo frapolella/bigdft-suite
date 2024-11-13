@@ -19,7 +19,7 @@ MINHOP-test.post-in:
 # Additional NEB in.
 NEB-test.post-in:
 	if ! test -f NEB_include.sh ; then sed "s;%%abs_top_builddir%%;$(abs_top_builddir);g" NEB_include.sh.in > NEB_include.sh ; fi
-	if ! test -L NEB_driver.sh ; then ln -fs $(abs_top_srcdir)/spred/src/NEB_driver.sh ; fi
+	if ! test -L NEB_driver.sh ; then ln -fs $(abs_top_srcdir)/src/NEB_driver.sh ; fi
 	rm -f neb.NEB.restart
 NEB-test.post-clean:
 	rm -f NEB_include.sh NEB_driver.sh
@@ -42,7 +42,7 @@ global.mon.out : test.minhop.out
 	  lj_connect*)           prec="8e-9" ;; \
           *)                prec="1.1e-10" ;; \
         esac ; \
-	python $(pythondir)/fldiff.py $$mode --discrepancy=$$prec $*".out" $< | tee $@
+	$(PYTHON) @FUTILE_PYTHONDIR@/futile/fldiff.py $$mode --discrepancy=$$prec $*".out" $< | tee $@
 
 %.report.yaml: %.ref.yaml
 	@export PYTHONPATH=${PYTHONPATH} ; \
@@ -53,7 +53,7 @@ global.mon.out : test.minhop.out
 	fi;\
 	tols=`basename $< .out.ref.yaml` ;\
 	if test -n "$$name" ; then log=log-$$name.yaml ; else log=log.yaml ; fi ; \
-	python $(pythondir)/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/futile/fldiff_yaml.py \
 		-r $< -d $$log -t $(abs_top_srcdir)/tests/tols-BigDFT.yaml --label=$$tols -o $@
 
 

@@ -870,6 +870,7 @@ contains
     nullify(runObj%atoms)
     nullify(runObj%rst)
     nullify(runObj%mm_rst)
+    nullify(runObj%sirius_rst)
     nullify(runObj%py_hooks)
     nullify(runObj%sections)
     nullify(runObj%astruct_map)

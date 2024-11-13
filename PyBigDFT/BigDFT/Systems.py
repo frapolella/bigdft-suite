@@ -433,7 +433,9 @@ class System(MutableMapping):
     def electrostatic_interactions(self):
         """Dictionary of the Electrostatic interactions between fragments.
         """
-        return self.PointParticles.Eel_dict(self.dataframe_slicing())
+        if not hasattr(self, '_Eel'):
+            self._Eel = self.PointParticles.Eel_dict(self.dataframe_slicing())
+        return self._Eel
 
     @property
     def q0(self):
