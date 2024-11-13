@@ -82,10 +82,10 @@ report:
 	@if test $(MAKELEVEL) = 0 ; then python $(pythondir)/report.py ; fi
 
 #Binary dependencies
-%.NEB.out: $(abs_top_builddir)/spred/src/NEB NEB_include.sh NEB_driver.sh
+%.NEB.out: $(abs_top_builddir)/src/NEB NEB_include.sh NEB_driver.sh
 	rm -f neb.it*
 	if test -n "${LD_LIBRARY_PATH}" ; then export LD_LIBRARY_PATH=${LD_LIBRARY_PATH} ; fi ; \
-	$(run_serial) $(abs_top_builddir)/spred/src/NEB | tee $@
+	$(run_serial) $(abs_top_builddir)/src/NEB | tee $@
 	cat neb.NEB.0*/log.yaml | grep -v "Unable to read mpd.hosts" > log.yaml
 	echo "---" >> log.yaml
 	grep ":" NEB.NEB.out | grep -v "<BigDFT>" >> log.yaml
@@ -95,20 +95,23 @@ report:
 	rm -f gen_output_file velocities_file
 	name=`basename $@ .out` ; \
 	$(MAKE) -f ../Makefile $$name".post-out"
-%.splsad.out: $(abs_top_builddir)/spred/src/splsad
+
+%.splsad.out: $(abs_top_builddir)/src/splsad
 	if test -n "${LD_LIBRARY_PATH}" ; then export LD_LIBRARY_PATH=${LD_LIBRARY_PATH} ; fi ; \
-	$(run_parallel) $(abs_top_builddir)/spred/src/splsad -l yes > $@
+	$(run_parallel) $(abs_top_builddir)/src/splsad -l yes > $@
 	name=`basename $@ .out` ; \
 	$(MAKE) -f ../Makefile $$name".post-out"
-%.minhop.out: $(abs_top_builddir)/spred/src/global
+
+%.minhop.out: $(abs_top_builddir)/src/global
 	if test -n "${LD_LIBRARY_PATH}" ; then export LD_LIBRARY_PATH=${LD_LIBRARY_PATH} ; fi ; \
-	$(run_parallel) $(abs_top_builddir)/spred/src/global -l yes > $@
+	$(run_parallel) $(abs_top_builddir)/src/global -l yes > $@
 #	mv log-mdinput.yaml log.yaml
 	name=`basename $@ .out` ; \
 	$(MAKE) -f ../Makefile $$name".post-out"
-%.mhgps.out: $(abs_top_builddir)/spred/src/mhgps
+
+%.mhgps.out: $(abs_top_builddir)/src/mhgps
 	if test -n "${LD_LIBRARY_PATH}" ; then export LD_LIBRARY_PATH=${LD_LIBRARY_PATH} ; fi ; \
-	$(run_parallel) $(abs_top_builddir)/spred/src/mhgps -l yes > $@
+	$(run_parallel) $(abs_top_builddir)/src/mhgps -l yes > $@
 	name=`basename $@ .out` ; \
 	$(MAKE) -f ../Makefile $$name".post-out"
 

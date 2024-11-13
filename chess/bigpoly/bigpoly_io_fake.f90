@@ -29,6 +29,7 @@ module bigpoly_io
    !> Public routines
   public :: bigpoly_read_to_dense
   public :: bigpoly_write_matrix
+  public :: bigpoly_write_submatrix
 
   contains
 
@@ -48,7 +49,7 @@ module bigpoly_io
 
     !> Write a matrix to matrix market.
     subroutine bigpoly_write_matrix(iproc, nproc, comm, inmat, inval, &
-        filename, comm, binary, nspin)
+        filename, binary, nspin)
       !> Process information
       integer, intent(in) :: iproc, nproc, comm
       !> Input CheSS sparse matrix type
@@ -57,12 +58,37 @@ module bigpoly_io
       type(matrices), intent(in) :: inval
       !> The name of the file to write to.
       character(len=*), intent(in) :: filename
-      !> The communicator to distribute along.
-      integer, intent(in) :: comm
       !> True if it's a binary matrix.
       logical, intent(in) :: binary
+      !> The spin of the system. We need to pass this explicitly because
+      !! the overlap matrix internally thinks it is spin=2
+      integer, intent(in) :: nspin
 
       call f_err_throw('Not properly linked with ntpoly')
     end subroutine bigpoly_write_matrix
+
+
+
+    !> Write a subset of the matrix to matrix market.
+    subroutine bigpoly_write_submatrix(iproc, nproc, comm, inmat, inval, &
+        filename, binary, nspin, start_row, end_row, start_column, end_column)
+      !> Process information
+      integer, intent(in) :: iproc, nproc, comm
+      !> Input CheSS sparse matrix type
+      type(sparse_matrix), intent(in):: inmat
+      !> Input CheSS matrix of data.
+      type(matrices), intent(in) :: inval
+      !> The name of the file to write to.
+      character(len=*), intent(in) :: filename
+      !> True if it's a binary matrix.
+      logical, intent(in) :: binary
+      !> The spin of the system. We need to pass this explicitly because
+      !! the overlap matrix internally thinks it is spin=2
+      integer, intent(in) :: nspin
+      !> Indices of the submatrix to write out.
+      integer, intent(in) :: start_row, end_row, start_column, end_column
+
+      call f_err_throw('Not properly linked with ntpoly')
+    end subroutine bigpoly_write_submatrix
 
 end module bigpoly_io
