@@ -556,6 +556,22 @@ echo 'Compilation ended'"""
 
 
 computers_database="""
+localhost:
+   template: |
+      #!/bin/bash
+      # #cores_per_node:default=8#  #feature of the machine
+      export MPI=#mpi:optional=False#
+      export OMP_NUM_THREADS=#omp:optional=False#
+      export PREFIX=#prefix:default=/opt/bigdft/install#
+      export BIGDFT_MPIRUN="#mpirun:default=mpirun -np# $MPI"
+      export FUTILE_PROFILING_DEPTH=0
+      source $PREFIX/bin/bigdftvars.sh  
+      export GENESIS_ROOT=$BIGDFT_ROOT
+      export GENESIS_MPIRUN=$BIGDFT_MPIRUN
+      export I_MPI_FABRICS=shm #for oneapi container
+      export PYTHON=#python_interpreter:default=python3#
+      #extra_lines#
+
 irene: ### Irene TGCC
     submitter: ccc_msub
     template: |
