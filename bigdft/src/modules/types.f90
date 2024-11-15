@@ -130,8 +130,8 @@ module module_types
      real(wp), dimension(:), pointer :: eval
      real(gp), dimension(:), pointer :: occup,spinsgn,kwgts
      real(gp), dimension(:,:), pointer :: kpts
-     integer(f_long) :: npsidim_orbs  !< Number of elements inside psi in the orbitals distribution scheme
-     integer(f_long) :: npsidim_comp  !< Number of elements inside psi in the components distribution scheme
+     integer :: npsidim_orbs  !< Number of elements inside psi in the orbitals distribution scheme
+     integer :: npsidim_comp  !< Number of elements inside psi in the components distribution scheme
   end type orbitals_data
 
 
