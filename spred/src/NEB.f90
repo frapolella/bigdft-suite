@@ -169,7 +169,7 @@ MODULE NEB_routines
       INTEGER, PARAMETER :: unit = 10
       integer :: ierr
       type(mpi_environment) :: bigdft_mpi_svg
-      character(len=max_field_length) :: run_id, input_id, posinp_id,msg
+      character(len=max_field_length) :: run_id, input_id, posinp_id
       type(dictionary), pointer :: dict, dict_min, dict_pos
       REAL (gp) :: tolerance
 
@@ -229,8 +229,15 @@ MODULE NEB_routines
       end if
 
       !Loop over the images (replica)
+      if (bigdft_mpi%iproc == 0) then
+         call yaml_sequence_open("Images", unit = 6)
+      end if
       call dict_init(dict_pos)
       do i = 1, num_of_images
+         if (bigdft_mpi%iproc == 0) then
+            call yaml_sequence(unit = 6, advance = "no")
+            call yaml_mapping_open(flow=.true., unit = 6)
+         end if
          ! Set-up naming scheme for image i
          nullify(dict_min)
          call bigdft_set_run_properties(dict_min, &
@@ -252,7 +259,12 @@ MODULE NEB_routines
          !run images if provided
          call f_err_open_try()
          call user_dict_from_files(dict, trim(input_id), trim(posinp_id), bigdft_mpi)
-         ierr = f_get_last_error(msg)
+         if (bigdft_mpi%iproc == 0) then
+            call yaml_map("posinp", trim(posinp_id), unit = 6)
+            if (f_get_last_error() /= 0) then
+               call yaml_map("interpolated", .true., unit = 6)
+            end if
+         end if
          call f_err_close_try()
 
          !Ignore the error
@@ -277,8 +289,16 @@ MODULE NEB_routines
          call state_properties_set_from_dict(imgs(i)%outs, dict // POSINP)
 
          call dict_free(dict)
+         if (bigdft_mpi%iproc == 0) then
+            call yaml_mapping_close(unit = 6, advance = "no")
+            call yaml_comment(yaml_toa(i, fmt = "(I2.2)"), unit = 6)
+            call yaml_newline(unit = 6)
+         end if
       end do
       call dict_free(dict_pos)
+      if (bigdft_mpi%iproc == 0) then
+         call yaml_sequence_close(unit = 6)
+      end if
 
 !!$      IF ( restart ) THEN
 !!$        vel_file = TRIM( scratch_dir )//"/velocities_file"
