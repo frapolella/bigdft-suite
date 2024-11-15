@@ -132,6 +132,7 @@ module dynamic_memory_base
      module procedure i1_ptr_free_multi
      module procedure d1_ptr_free,d2_ptr_free,d3_ptr_free,d4_ptr_free,d5_ptr_free,d6_ptr_free
      module procedure l1_ptr_free, l2_ptr_free, l3_ptr_free
+     module procedure ll1_ptr_free, ll2_ptr_free, ll3_ptr_free
      module procedure li1_ptr_free, li2_ptr_free
      module procedure z1_ptr_free,z2_ptr_free
   end interface f_free_ptr
