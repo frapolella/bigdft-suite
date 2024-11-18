@@ -12,6 +12,7 @@
 module module_types
 
   use module_mixing, only : ab7_mixing_object
+  use f_precisions, only: f_long
   use module_precisions
   use module_xc, only : xc_info
   use gaussians, only: gaussian_basis

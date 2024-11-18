@@ -1861,10 +1861,10 @@ contains
       ie=f_err_pop(add_msg=msg)
       if (ie == INPUT_OUTPUT_ERROR .or. ie == BIGDFT_INPUT_FILE_ERROR .or. &
           ie == BIGDFT_INPUT_VARIABLES_ERROR) then
-          ierr = ie
-          msg_ierr = msg
-        call add(list_msg,msg)
-        !exit
+         ierr = ie
+         msg_ierr = msg
+         call add(list_msg,msg)
+         !exit
       else if (ie == 0) then
         !No error or we finish to catch the errors
         exit
@@ -1898,15 +1898,10 @@ contains
     !Check errors and actions
     if (ierr /= 0) then
 
-      ! Raise an error
-      call yaml_map('Found errors',list_msg)
+       ! List the errors
+       if (.not. f_err_trying()) call yaml_map('Found errors',list_msg)
 
-      !Found no file, raise an error
-      call f_strcpy(src='input',dest=radical)
-      !modify the radical name if it exists
-      call dict_get_run_properties(dict, input_id = radical)
-      !msg = "No section 'posinp' for the atomic positions in the file '"//&
-      !        & trim(radical) // ".yaml'. "
+      ! Re-throw the last error
       call f_err_throw(err_msg=msg_ierr,err_id=ierr)
 
     else

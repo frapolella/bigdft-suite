@@ -403,8 +403,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      !
      ! copy hv => g, as we keep hv for later
      !
-     call vcopy(max(orbsv%npsidim_orbs,orbsv%npsidim_comp),hv(1),1,g(1),1)  
-     !
+     call f_memcpy(src=hv,dest=g)
      ! substract g = g - v*<v|H|v>/<v|P|v>
      !
      ! starting index

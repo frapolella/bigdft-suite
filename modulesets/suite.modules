@@ -74,7 +74,6 @@
       <dep package="atlab"/>
       <dep package="ntpoly"/>
     </dependencies>
-    <autogenargs value="--enable-ntpoly"/>
   </autotools>
 
   <autotools id="liborbs" autogen-sh="autoreconf">
@@ -99,7 +98,6 @@
       <dep package="liborbs"/>
       <dep package="PyBigDFT"/>
     </dependencies>
-    <autogenargs value="--enable-ntpoly"/>
   </autotools>
 
   <autotools id="spred" autogen-sh="autoreconf">

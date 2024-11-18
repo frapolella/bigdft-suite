@@ -6,11 +6,10 @@ moduleset = 'suite'  # 'bigdft'
 conditions.add("testing")
 #List the module the this rcfile will build
 modules = ['spred',]
+skip = ['ntpoly',]
 #example of the potentialities of the python syntax in this file
 def env_configuration():
-    return """"FC=gfortran" "FCFLAGS=-O2 -fopenmp -m64" "--with-ext-linalg=-llapack" "--with-ext-blas=-lopenblas" """
-def shrt_configuration():
-    return """"FC=gfortran" "FCFLAGS=-O2 -fopenmp -m64" "--with-ext-linalg=-llapack" "--with-ext-blas=-lopenblas" """
+    return """"FC=gfortran" "FCFLAGS=-O2 -fopenmp -m64" "--with-ext-linalg=-llapack -lopenblas" """
 
 
 #here follow the configuration instructions for the modules built
