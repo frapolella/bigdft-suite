@@ -920,6 +920,7 @@ contains
     use locregs
     use module_interfaces
     use io
+    use liborbs_io, only: io_descr_phi
     implicit none
     character(len = *), intent(in) :: radical, filename_wfn
     integer, intent(in), optional :: iband, ikpt, ispin, ispinor
@@ -939,7 +940,7 @@ contains
     call dict_free(run)
 
     descr = io_read_description(filename_wfn, runObj%atoms%astruct%nat)
-    psi => io_descr_phi(descr, llr, ikpt, iband, ispin, ispinor)
+    psi => io_descr_phi(descr%parent, llr, ikpt, iband, ispin, ispinor)
     rxyz => io_descr_rxyz(descr)
     call io_deallocate_descriptor(descr)
 
@@ -971,12 +972,13 @@ contains
     use psp_projectors_base, only: free_DFT_PSP_projectors
     use io
     use orbitalbasis
+    use liborbs_io, only: io_descr_phi
     implicit none
     character(len = *), intent(in) :: radical, filename_proj
 
     type(dictionary), pointer :: run
     type(run_objects) :: runObj
-    integer :: input_wf_format, iat, icplx, ikpt, iproj, i
+    integer :: input_wf_format, icplx, i
     type(system_fragment), dimension(:), pointer :: ref_frags
     type(DFT_PSP_projectors) :: nlpsp
     type(f_enumerator) :: inputpsi
@@ -1016,7 +1018,7 @@ contains
     i = index(filename_proj, "-", back = .true.)+1
     if (i > 1 .and. filename_proj(i:i) == "R") icplx = 1
     if (i > 1 .and. filename_proj(i:i) == "I") icplx = 2
-    phi => io_descr_phi(descr, 1, plr, icplx)
+    phi => io_descr_phi(descr%parent, 1, plr, icplx)
     rxyz => io_descr_rxyz(descr)
     call plot_wf(.false.,trim(fileout),1,runObj%atoms,1.0_wp,plr, &
          & plr%mesh_coarse%hgrids,rxyz,phi)

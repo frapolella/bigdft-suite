@@ -817,22 +817,27 @@ contains
 
   end subroutine domain_set_from_dict
 
-  subroutine domain_merge_to_dict(dict,dom)
+  subroutine domain_merge_to_dict(dict,dom,withUnits)
     implicit none
     type(dictionary), pointer :: dict
     type(domain), intent(in) :: dom
+    logical, intent(in), optional :: withUnits
 
     type(f_enumerator) :: units
+    logical :: setUnits
 
     if (f_err_raise(.not. associated(dict), 'nullified dict argument')) return
 
     units = units_enum_from_int(dom%units)
-    call set(dict//DOMAIN_UNITS, toa(units))
 
+    setUnits = .true.
+    if (present(withUnits)) setUnits = withUnits
     ! Restore data with the user defined units from atomic units.
     if (all(dom%bc == PERIODIC)) then
+       call set(dict//DOMAIN_UNITS, toa(units))
        call set(dict//DOMAIN_ABC,dom%abc*factor_to_unit(ATOMIC_UNITS, units))
     else if (any(dom%bc == PERIODIC)) then
+       call set(dict//DOMAIN_UNITS, toa(units))
        call bc_and_cell_to_dict(dict//DOMAIN_CELL,bc_enums_from_int(dom%bc),dom%acell*factor_to_unit(ATOMIC_UNITS, units))
        if (dom%angrad(BC_) /= onehalf*pi) &
             call set(dict//DOMAIN_ALPHA,dom%angrad(BC_)*Radian_Degree)
@@ -840,6 +845,8 @@ contains
             call set(dict//DOMAIN_BETA,dom%angrad(AC_)*Radian_Degree)
        if (dom%angrad(AB_) /= onehalf*pi) &
             call set(dict//DOMAIN_GAMMA,dom%angrad(AB_)*Radian_Degree)
+    else if (setUnits) then
+       call set(dict//DOMAIN_UNITS, toa(units))
     end if
 
   end subroutine domain_merge_to_dict
