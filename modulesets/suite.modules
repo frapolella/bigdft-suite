@@ -49,10 +49,7 @@
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>
-      <if condition-set="sycl">
-         <dep package="dbfft"/>
-      </if>
-    </dependencies>
+   </dependencies>
   </autotools>
 
   <autotools id="atlab" autogen-sh="autoreconf">

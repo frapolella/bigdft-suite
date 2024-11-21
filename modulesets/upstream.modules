@@ -169,6 +169,9 @@
       <if condition-set="python">
         <dep package="pygobject"/>
       </if>
+      <if condition-set="sycl">
+         <dep package="dbfft"/>
+      </if>
     </dependencies>
   </metamodule>
 
