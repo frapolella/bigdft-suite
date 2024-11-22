@@ -226,7 +226,7 @@ class TightBinding():
             hb = zeros((No, Ns))                 # bit-wise history
             for i in range(No):                  # number of channels
                 cp_ji = sum(a_s[:, :i+1, j], axis=1)  # sites-resolved purity
-                si_ji = cp_ji > cp/a_n[:, j]          # sites index
+                si_ji = (cp_ji/a_n[:, j]) > cp        # sites index
                 sp_ji = sum(si_ji)/Ns                 # sites purity
                 hb[i] = logical_xor(si_ji, sum(hb[:i+1], axis=0))
                 if sp_ji > sp:

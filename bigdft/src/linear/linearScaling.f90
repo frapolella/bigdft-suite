@@ -45,7 +45,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
-  use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
+  use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond,workarr_sumrho, &
+                               initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho, lpsi_to_global2
   use locregs_init, only: small_to_large_locreg
   use locregs
   use public_enums
@@ -71,6 +72,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use module_bigdft_profiling
   use f_utils
   use f_enums
+  use IObox, only: dump_field
   implicit none
 
   ! Calling arguments
@@ -168,6 +170,11 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   !real(kind=gp), pointer, dimension(:) :: gpsi_all, gpsi_virt
   !type(orbitals_data) :: fakeorbs
   !type(comms_cubic) :: comms
+
+  integer :: ndim,ldim,gdim,ider,nbox
+  real(wp), dimension(:), allocatable :: psi_der,gpsi_der
+  real(wp), dimension(:,:), allocatable :: psir_der
+  type(workarr_sumrho) :: w
 
 
   !!rho_tmp = f_malloc(size(denspot%rhov),id='rho_tmp')
@@ -1096,7 +1103,65 @@ end if
 
   end if
 
+  !! matrix elements computations
+  if (.true.) then !! add momentum in input%output_wf
+    ! computes derivatives
+    ndim=0
+    do iorb=1,tmb%orbs%norbp
+        iiorb=tmb%orbs%isorb+iorb
+        ilr=tmb%orbs%inwhichlocreg(iiorb)
+        ndim=ndim+array_dim(tmb%lzd%llr(ilr))
+    end do
+    psi_der = f_malloc0(3*ndim,id='psi_der')
+    ! if (.not. associated(tmb%psi)) stop 'psi_old not associated in reformat_supportfunctions'
+    call get_derivative_supportfunctions(ndim, tmb%lzd%hgrids(1), tmb%lzd, tmb%orbs, tmb%psi, psi_der)
+    ! Daubechies to ISF
+    gdim = array_dim(tmb%lzd%glr)
+    gpsi_der = f_malloc0(gdim,id='gpsi_der')
+    nbox = int(tmb%lzd%glr%mesh%ndim)
+    psir_der = f_malloc0((/ nbox, tmb%orbs%norbp /),id='psir_der')
+    call initialize_work_arrays_sumrho(tmb%lzd%glr, .true., w)
+    ist=1
+    do iorb=1,tmb%orbs%norbp
+        iiorb=tmb%orbs%isorb+iorb
+        ilr=tmb%orbs%inwhichlocreg(iiorb)
+        ldim=array_dim(tmb%lzd%llr(ilr))
+        do ider=1,3
+            call lpsi_to_global2(ldim, gdim, 1, tmb%orbs%nspin, tmb%lzd%glr, &
+                 tmb%lzd%llr(ilr), psi_der(ist), gpsi_der)
+            call daub_to_isf(tmb%lzd%glr, w, gpsi_der, psir_der(1,iorb))
+            ! call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb)))// &
+            !      trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, psir_der(1,iorb), &
+            !      rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
+            ! call plot_wf(.false., 'SupFunDer'//trim(adjustl(yaml_toa(iorb))), & 
+            !    1, at, 1.0_gp, tmb%lzd%llr(ilr), tmb%lzd%hgrids, rxyz, psi_der(ist))
+            ist=ist+ldim
+        end do
+    end do 
+    call deallocate_work_arrays_sumrho(w)
+    ! deallocation
+    call f_free(psi_der)
+    call f_free(psir_der)
+  end if
 
+  ! nbox = int(tmb%lzd%Glr%mesh%ndim)
+  ! psir_der = f_malloc0((/ nbox, tmb%orbs%norbp /),id='psir_der')
+  ! ist=1
+  ! do iorb=1,tmb%orbs%norbp
+  !     iiorb=tmb%orbs%isorb+iorb
+  !     ilr=tmb%orbs%inwhichlocreg(iiorb)
+  !     call initialize_work_arrays_sumrho(tmb%lzd%llr(ilr),.true.,w)
+  !     do ider=1,3
+  !         call daub_to_isf(tmb%lzd%llr(ilr),w,psi_der(ist),psir_der(1,iorb))
+  !         call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb)))// &
+  !              trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%llr(ilr)%mesh,1,psir_der(1,iorb), &
+  !              rxyz,at%astruct%iatype,at%nzatom,at%nelpsp)
+  !         ! call plot_wf(.false.,'SupFunDer'//trim(adjustl(yaml_toa(iorb))), & 
+  !         !    1,at,1.0_gp,tmb%lzd%llr(ilr),tmb%lzd%hgrids,rxyz,psi_der(ist))
+  !         ist=ist+array_dim(tmb%lzd%llr(ilr))
+  !     end do
+  !     call deallocate_work_arrays_sumrho(w)
+  ! end do 
 
   ! only do if explicitly activated, but still check for fragment calculation
   if (input%coeff_weight_analysis .and. input%lin%fragment_calculation) then ! .and. input%frag%nfrag>1) then
