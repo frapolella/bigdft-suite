@@ -456,7 +456,8 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   if (ithread == 0) then
      !!$ if (unblock_comms_pot) call OMP_SET_NUM_THREADS(1)
      lt = local_operator_new(wfn%Lzd%glr, wfn%orbs, denspot%dpbox, &
-          denspot%xc, denspot%pkernelseq, wfn%SIC, denspot%rhov)
+          denspot%xc, denspot%pkernelseq, wfn%SIC, denspot%rhov, &
+          confdatarr = wfn%confdatarr)
      call local_operator_gather(lt, wfn%Lzd, wfn%orbs)
   end if
   !write(*,*) 'node:', iproc, ', thread:', ithread, 'mpi communication finished!!'
@@ -484,9 +485,9 @@ subroutine psitohpsi(iproc,nproc,atoms,scf,denspot,itrp,itwfn,scf_mode,alphamix,
   !choose to just add the potential if needed
   if (GPU%OCLconv) then
      call FullHamiltonianApplication(iproc,nproc,lt,atoms,wfn%orbs,wfn%Lzd, &
-          nlpsp,wfn%confdatarr,wfn%psi,wfn%hpsi,wfn%paw,energs%eH_KS,GPU)
+          nlpsp,wfn%psi,wfn%hpsi,wfn%paw,energs%eH_KS,GPU)
   else
-     call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
+     call orbital_basis_associate(psi_ob,orbs=wfn%orbs,&
           phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPotKin')
      call timing(iproc,'ApplyLocPotKin','ON')
      call apply_local_potential(psi_ob, lt, wfn%hpsi, &
@@ -2061,9 +2062,10 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
   nullify(G_Helmholtz%kernel)
 
-  lt = local_operator_new(wfn%Lzd%glr, wfn%orbs, dpbox, xc, G_Helmholtz, wfn%SIC, local_potential)
+  lt = local_operator_new(wfn%Lzd%glr, wfn%orbs, dpbox, xc, G_Helmholtz, wfn%SIC, &
+       local_potential, confdatarr = wfn%confdatarr)
   call local_operator_gather(lt, wfn%Lzd, wfn%orbs)
-  call orbital_basis_associate(psi_ob,orbs=wfn%orbs,confdatarr=wfn%confdatarr,&
+  call orbital_basis_associate(psi_ob,orbs=wfn%orbs,&
        phis_wvl=wfn%psi,Lzd=wfn%Lzd,id='LochamPot')
 
   call apply_local_potential(psi_ob, lt, vpsi, energs_tmp%epot, energs_tmp%evSIC, energs_tmp%eexctX, energs_tmp%econf)

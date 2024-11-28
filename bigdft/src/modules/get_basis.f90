@@ -174,10 +174,11 @@ module get_basis
       if (target_function == TARGET_FUNCTION_IS_HYBRID) then
          lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
               denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
-              vpsi_noconf = hpsi_tmp)
+              vpsi_noconf = hpsi_tmp, confdatarr = tmb%confdatarr)
       else
          lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
-              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
+              confdatarr = tmb%confdatarr)
       end if
 
       delta_energy_prev=1.d100
@@ -289,7 +290,7 @@ module get_basis
                wt_philarge)
 
           call FullHamiltonianApplication(iproc,nproc, lt, at, tmb%orbs, &
-               tmb%ham_descr%Lzd, nlpsp, tmb%confdatarr, &
+               tmb%ham_descr%Lzd, nlpsp, &
                tmb%ham_descr%psi, tmb%hpsi, tmb%paw, energs_base%eH_KS, GPU, &
                pspandkin = hphi_pspandkin)
           if (auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then

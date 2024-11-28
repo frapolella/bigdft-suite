@@ -179,7 +179,7 @@ contains
 
   !> Application of the Full Hamiltonian
   subroutine FullHamiltonianApplication(iproc,nproc,lt,at,orbs,&
-       Lzd,nlpsp,confdatarr,psi,hpsi,paw,&
+       Lzd,nlpsp,psi,hpsi,paw,&
        eH_KS,GPU,orbsocc,psirocc,pspandkin,restore)
     use module_precisions
     use module_types
@@ -188,7 +188,6 @@ contains
     use orbitalbasis
     use rhopotential
     use locregs
-    use locreg_operations, only: confpot_data
     use module_bigdft_profiling
     use module_bigdft_arrays
     use module_bigdft_errors
@@ -203,7 +202,6 @@ contains
     type(local_zone_descriptors),intent(in) :: Lzd
     type(DFT_PSP_projectors), intent(inout) :: nlpsp
     real(wp), dimension(:), intent(in) :: psi
-    type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
     type(band_structure_energies), intent(inout) :: eH_KS
     real(wp), target, dimension(:), intent(out) :: hpsi
     type(GPU_pointers), intent(inout) :: GPU
@@ -256,7 +254,6 @@ contains
        call orbital_basis_associate(&
             psi_ob,&
             orbs=orbs,&
-            confdatarr=confdatarr,&
             phis_wvl=psi,&
             Lzd=Lzd,&
             orbsocc=orbsocc,&

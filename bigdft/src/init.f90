@@ -1640,7 +1640,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use rhopotential
   use public_enums
   use psp_projectors, only: update_nlpsp
-  use locreg_operations, only: confpot_data
   use at_domain, only: domain_geocode
   use f_enums
   use f_precisions, only: UNINITIALIZED
@@ -1677,7 +1676,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !   real(wp), dimension(:), pointer :: pot,pot1
   real(wp), dimension(:,:,:), pointer :: psigau
   real(wp),dimension(:),allocatable::psi_
-  type(confpot_data), dimension(:), allocatable :: confdatarr
   type(local_zone_descriptors) :: Lzde
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
@@ -2006,8 +2004,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call set_exctx_treatment(energs%eH_KS%eexctX,input%exctxpar == 'OP2P')
 
   !change temporarily value of Lzd%npotddim
-  allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
-  call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
   lt = local_operator_new(Lzde%glr, orbse, denspot%dpbox, &
@@ -2018,7 +2014,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !update the locregs in the case of locreg for input guess
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
   call FullHamiltonianApplication(iproc,nproc,lt,at,orbse,&
-       Lzde,nlpsp,confdatarr,psi,hpsi,paw,energs%eH_KS,GPUe)
+       Lzde,nlpsp,psi,hpsi,paw,energs%eH_KS,GPUe)
 
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
 !!$   call  LocalHamiltonianApplication(iproc,nproc,at,orbse,&
@@ -2029,8 +2025,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !deallocate potential
   call local_operator_free(lt)
   nullify(denspot%pot_work)
-
-  deallocate(confdatarr)
 
   call total_energies(energs, denspot%xc, 0, iproc)
 

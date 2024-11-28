@@ -1019,7 +1019,6 @@ contains
     use gaussians, only: gaussian_basis
     use communications, only: transpose_v, untranspose_v
     use locregs
-    use locreg_operations, only: confpot_data
     use module_bigdft_arrays
     use wrapper_linalg
     use rhopotential
@@ -1030,7 +1029,6 @@ contains
     real(gp) :: ene, gamma
     !Local variables
     integer :: k
-    type(confpot_data), dimension(ha%orbs%norbp) :: confdatarr
     type(paw_objects) :: paw
     type(coulomb_operator) :: pkernel
     type(local_operator) :: lt
@@ -1056,14 +1054,12 @@ contains
        endif
     endif
 
-    call default_confinement_data(confdatarr,ha%orbs%norbp)
-
     paw%usepaw = .false.
     nullify(pkernel%kernel)
     lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
          pkernel, ha%SIC, potential = ha%potential)
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%Lzd,ha%nlpsp,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
@@ -1071,7 +1067,7 @@ contains
     !Qvect_tmp   =  wrk
 
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%Lzd,ha%nlpsp,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
 
     call local_operator_free(lt)
@@ -1129,7 +1125,6 @@ contains
   subroutine EP_Moltiplica(p,i)
     use module_bigdft_scf_cycle, only: FullHamiltonianApplication
     use communications, only: transpose_v, untranspose_v
-    use locreg_operations, only: confpot_data
     use wrapper_linalg
     use locregs
     use rhopotential
@@ -1139,7 +1134,6 @@ contains
     integer, intent(in) :: p,i
     !Local variables
     integer :: k
-    type(confpot_data), dimension(ha%orbs%norbp) :: confdatarr
     type(paw_objects) :: paw
     type(coulomb_operator) :: pkernel
     type(local_operator) :: lt
@@ -1171,14 +1165,12 @@ contains
             ha%Lzd%Glr%wfd%nvctr_c, Qvect_tmp )
     endif
 
-    call default_confinement_data(confdatarr,ha%orbs%norbp)
-
     paw%usepaw = .false.
     nullify(pkernel%kernel)
     lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
          pkernel, ha%SIC, potential = ha%potential)
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%Lzd,ha%nlpsp,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
     call local_operator_free(lt)
 

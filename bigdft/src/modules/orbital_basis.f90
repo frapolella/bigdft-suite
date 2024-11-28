@@ -16,7 +16,6 @@ module orbitalbasis
   use module_types, only: orbitals_data,local_zone_descriptors
   use communications_base, only: comms_linear, comms_cubic
   use dictionaries, only: f_err_throw
-  use locreg_operations, only: confpot_data
   use rhopotential, only: local_operator
   use f_utils
   use f_precisions
@@ -77,7 +76,6 @@ module orbitalbasis
      type(direct_descriptor), dimension(:), pointer :: dd
      type(transposed_descriptor) :: td
      type(orbitals_data), pointer :: orbs !<metadata for the application of the hamiltonian
-     type(confpot_data), dimension(:), pointer :: confdatarr !< data for the confinement potential
      real(wp), dimension(:), pointer :: phis_wvl !<coefficients in compact form for all the local sf
      real(wp), dimension(:), pointer :: phis_wvl_t !<coefficients in compact form for all the local sf, transposed form
 
@@ -100,7 +98,6 @@ end type orbital_basis
      integer :: n_ket
      real(gp), dimension(3) :: kpoint
      real(gp) :: kwgt,occup,spinval
-     type(confpot_data) :: confdata
      real(wp), dimension(:), pointer :: phi_wvl !<coefficient
      !> metadata for the progress bar 
      type(f_progress_bar) :: pbar
@@ -188,26 +185,25 @@ contains
     nullify(ob%dd)
     nullify(ob%orbs)
     call nullify_transposed_descriptor(ob%td)
-    nullify(ob%confdatarr)
     nullify(ob%phis_wvl,ob%phis_wvl_t)
     nullify(ob%orbsocc, ob%psirocc)
   end subroutine nullify_orbital_basis
 
   !>to determine the size that it is really allocated
-  function sizeof(dd)
+  function sizeof_dd(dd)
     use f_precisions
     implicit none
     type(direct_descriptor), dimension(:), pointer :: dd
-    integer :: sizeof
+    integer :: sizeof_dd
     !local variables
     type(direct_descriptor), dimension(3) :: ddtmp
     integer(f_address) :: a0,a1
 
     a1=f_loc(ddtmp(3))
     a0=f_loc(ddtmp(2))
-    sizeof=int(a1-a0)
-
-  end function sizeof
+    sizeof_dd=int(a1-a0)
+    if (associated(dd)) sizeof_dd = sizeof_dd * size(dd)
+  end function sizeof_dd
     
 
   !>this subroutine is not reinitializing each component of the
@@ -215,7 +211,6 @@ contains
   !pure 
   subroutine nullify_ket(k)
     use f_precisions, only: UNINITIALIZED
-    use locreg_operations, only: nullify_confpot_data
     use yaml_output, only: yaml_mapping_close
     implicit none
     type(ket), intent(inout) :: k
@@ -230,7 +225,6 @@ contains
     k%kwgt=UNINITIALIZED(k%kwgt)
     k%occup=UNINITIALIZED(k%occup)
     k%spinval=UNINITIALIZED(k%spinval)
-    call nullify_confpot_data(k%confdata)
     nullify(k%phi_wvl)
     nullify(k%ob)
     k%ket_dims=-1
@@ -249,7 +243,6 @@ contains
     type(ket) :: it
     !local variables
     logical :: pbyes
-    integer :: pbunt
     character(len=128) :: pbname
 
     call nullify_ket(it)
@@ -527,7 +520,6 @@ contains
     k%occup=k%ob%orbs%occup(k%iorb)
     k%spinval=k%ob%orbs%spinsgn(k%iorb)
     k%ispin=merge(1,2,k%spinval==1.0_gp)
-    if (associated(k%ob%confdatarr)) k%confdata=k%ob%confdatarr(k%iorbp)
     !find the psi shift for the association
     k%ispsi=1
     if (associated(k%ob%dd)) then
@@ -861,11 +853,11 @@ contains
     if (associated(pot%psir_noconf)) then
        call f_memcpy(src = pot%psir(1), dest = pot%psir_noconf(1), n = npoints*psi%nspinor)
        call psir_to_vpsi(pot%npot,psi%nspinor,psi%lr, &
-            pot%pot,pot%psir,epot,confdata=psi%confdata, &
+            pot%pot,pot%psir,epot,confdata=pot%confdata, &
             vpsir_noconf=pot%psir_noconf,econf=econf)
     else
        call psir_to_vpsi(pot%npot,psi%nspinor,psi%lr, &
-            pot%pot,pot%psir,epot,confdata=psi%confdata)
+            pot%pot,pot%psir,epot,confdata=pot%confdata)
     end if
 
     !ODP treatment (valid only for the nlr=1 case)
@@ -1083,7 +1075,7 @@ contains
 
   end subroutine apply_kinetic_operator
 
-  subroutine orbital_basis_associate(ob,orbs,Lzd,Glr,comms,confdatarr,&
+  subroutine orbital_basis_associate(ob,orbs,Lzd,Glr,comms,&
        nspin,phis_wvl,orbsocc,psirocc,id)
     use module_bigdft_arrays
     use f_precisions
@@ -1096,7 +1088,6 @@ contains
     type(orbitals_data), intent(in), optional, target :: orbs
     type(local_zone_descriptors), intent(in), optional, target :: Lzd
     type(locreg_descriptors), intent(in), optional, target :: Glr !< in the case where only one Lrr is needed
-    type(confpot_data), dimension(:), optional, intent(in), target :: confdatarr
     character(len=*), intent(in), optional :: id !<id of the calling routine
     real(wp), dimension(:), target, optional :: phis_wvl
     type(orbitals_data), intent(in), optional, target :: orbsocc
@@ -1128,10 +1119,10 @@ contains
        allocate(ob%dd(orbs%norbp))
        !the allocation did not crashed therefore update the database
        if (present(id)) then
-          call f_update_database(int(orbs%norbp,f_long),sizeof(ob%dd),1,&
+          call f_update_database(int(orbs%norbp,f_long),sizeof_dd(ob%dd),1,&
                f_loc(ob%dd),'dd',id,info='')
        else
-          call f_update_database(int(orbs%norbp,f_long),sizeof(ob%dd),1,&
+          call f_update_database(int(orbs%norbp,f_long),sizeof_dd(ob%dd),1,&
                f_loc(ob%dd),'dd','orbital_basis_associate',info='')
        end if
        
@@ -1148,8 +1139,6 @@ contains
        end do
        if (present(comms)) ob%td%Glr => Glr
     end if
-
-    if (present(confdatarr))  ob%confdatarr=>confdatarr
 
     if (present(phis_wvl)) ob%phis_wvl => phis_wvl
 
@@ -1179,9 +1168,9 @@ contains
     if (associated(ob%dd)) then
        isize=int(size(ob%dd),f_long)
        iadd=f_loc(ob%dd)
+       call f_purge_database(isize,sizeof_dd(ob%dd),iadd,'dd','orbital_basis_release')
        deallocate(ob%dd)
        nullify(ob%dd)
-       call f_purge_database(isize,sizeof(ob%dd),iadd,'dd','orbital_basis_release')
     end if
     call f_free_ptr(ob%td%ndim_ovrlp)
     if (bigdft_mpi%nproc >1) call f_free_ptr(ob%phis_wvl_t)

@@ -48,7 +48,6 @@ module get_kernel
       use sparsematrix_highlevel, only: matrix_fermi_operator_expansion
       use public_enums
       use locregs_init, only: small_to_large_locreg
-      use locreg_operations, only: confpot_data
       use foe_base, only: foe_data_get_real
       use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
       use orbitalbasis
@@ -101,7 +100,6 @@ module get_kernel
       real(kind=8),dimension(:,:),allocatable :: ovrlp_fullp, tempmat
       real(kind=8),dimension(:,:,:),allocatable :: matrixElements
       real(kind=8), dimension(:), pointer :: tmparr
-      type(confpot_data),dimension(:),allocatable :: confdatarrtmp
       logical :: update_kernel, auxiliary_arguments_present, update_kernel_actual
       character(len=*),parameter :: subname='get_coeff'
       real(kind=gp) :: tmprtr
@@ -155,9 +153,6 @@ module get_kernel
               call yaml_map('Hamiltonian application required',.true.)
           end if
 
-          allocate(confdatarrtmp(tmb%orbs%norbp))
-          call default_confinement_data(confdatarrtmp,tmb%orbs%norbp)
-
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)
@@ -186,7 +181,7 @@ module get_kernel
              energs%eH_KS%ekin = ekin
           end if
           call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
-               confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,energs%eH_KS,GPU, &
+               tmb%ham_descr%psi,tmb%hpsi,tmb%paw,energs%eH_KS,GPU, &
                pspandkin = hphi_pspandkin, restore = .not. calculate_pspandkin)
           if (calculate_pspandkin .and. auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
              eproj = energs%eH_KS%eproj
@@ -200,7 +195,6 @@ module get_kernel
              end if
           end if
           call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
-          deallocate(confdatarrtmp)
 
 
           !call energies_ensure(energs)
@@ -3670,7 +3664,6 @@ module get_kernel
       real(kind=8),dimension(:),intent(inout),optional :: hphi_pspandkin
 
       !local variables
-      type(confpot_data),dimension(:), allocatable :: confdatarrtmp
       type(local_operator) :: lt
       type(coulomb_operator) :: pkernelSIC !this seems not employed in the case of tmb
       real(kind=8),dimension(:),allocatable :: hpsit_c, hpsit_f
@@ -3682,18 +3675,14 @@ module get_kernel
          lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, dpbox, &
               xc, pkernelSIC, SIC, potential, comgp = tmb%ham_descr%comgp)
 
-          allocate(confdatarrtmp(tmb%orbs%norbp))
-          call default_confinement_data(confdatarrtmp,tmb%orbs%norbp)
-
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)
  
           call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
-               confdatarrtmp,tmb%ham_descr%psi,tmb%hpsi,tmb%paw,eH_KS,GPU, &
+               tmb%ham_descr%psi,tmb%hpsi,tmb%paw,eH_KS,GPU, &
                pspandkin = hphi_pspandkin, restore = .not. calculate_pspandkin)
           call local_operator_free(lt, comgp = tmb%ham_descr%comgp)
-          deallocate(confdatarrtmp)
 
           if (iproc==0) then
              if (calculate_pspandkin) then

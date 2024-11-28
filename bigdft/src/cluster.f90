@@ -1113,8 +1113,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
         VTwfn%Lzd = KSwfn%Lzd
         VTwfn%orthpar=KSwfn%orthpar
         VTwfn%SIC=SIC_data_null() !then fill it if needed
-        allocate(VTwfn%confdatarr(VTwfn%orbs%norbp))
-        call default_confinement_data(VTwfn%confdatarr,VTwfn%orbs%norbp)
 
         if (in%norbv < 0) then
            call direct_minimization(iproc,nproc,in,atoms,&
@@ -1143,8 +1141,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
                 KSwfn%orbs,VTwfn%orbs,rxyz,KSwfn%psi,VTwfn%psi)
         end if
 
-        deallocate(VTwfn%confdatarr)
-
         ! Write virtual wavefunctions in ETSF format
         if (in%output_wf /= ENUM_EMPTY  .and. abs(in%norbv) > 0) then
            call  writemywaves(iproc,trim(in%dir_output) // "virtuals", toi(in%output_wf), &
@@ -1164,14 +1160,14 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
               !apply the hamiltonian to the perturbed wavefunctions
               !allocate the potential in the full box
               lt = local_operator_new(KSwfn%Lzd%glr, KSwfn%orbs, denspot%dpbox, &
-                   denspot%xc, denspot%pkernelseq, in%SIC, denspot%rhov)
+                   denspot%xc, denspot%pkernelseq, in%SIC, denspot%rhov, confdatarr = KSwfn%confdatarr)
               call local_operator_gather(lt, KSwfn%Lzd, KSwfn%orbs)
               call FullHamiltonianApplication(iproc,nproc,lt,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,&
+                   KSwfn%Lzd,nlpsp,&
                    psi_perturbed,hpsi_perturbed,&
                    KSwfn%PAW,eH_KS_fake,GPU)
               call FullHamiltonianApplication(iproc,nproc,lt,atoms,KSwfn%orbs,&
-                   KSwfn%Lzd,nlpsp,KSwfn%confdatarr,&
+                   KSwfn%Lzd,nlpsp,&
                    hpsi_perturbed,h2psi_perturbed,&
                    KSwfn%PAW,eH_KS_fake,GPU)
               call local_operator_free(lt)

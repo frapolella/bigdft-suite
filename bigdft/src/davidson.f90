@@ -260,7 +260,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       !endloop=endloop .or. ndiis_sd_sw > 2
 
       call FullHamiltonianApplication(iproc,nproc,lt,at,VTwfn%orbs,&
-           VTwfn%Lzd,nlpsp,VTwfn%confdatarr,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
+           VTwfn%Lzd,nlpsp,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
            energs%eH_KS,GPU,KSwfn%orbs,psirocc)
 
       ! energs%ebs=energs%ekin+energs%epot+energs%eproj
@@ -454,7 +454,6 @@ subroutine davidson(iproc,nproc,in,at,&
    real(wp), dimension(:), allocatable :: hv,g,hg,ew
    real(wp), dimension(:,:,:), allocatable :: e
    real(wp), dimension(:), pointer :: psiw,psirocc,pot
-   type(confpot_data), dimension(:), allocatable :: confdatarr
    type(energy_terms) :: energs
    type(paw_objects) :: paw
    type(local_operator) :: lt
@@ -616,9 +615,6 @@ subroutine davidson(iproc,nproc,in,at,&
    lt = local_operator_new(Lzd%glr, orbsv, dpcom, xc, pkernel, in%SIC, rhopot)
    call local_operator_gather(lt, Lzd, orbsv)
 
-   allocate(confdatarr(orbsv%norbp))
-   call default_confinement_data(confdatarr,orbsv%norbp)
-
    !in the case of NK SIC, put the total density in the psirocc pointer, so that it could be reused for building the
    !Hamiltonian Application
    if (in%SIC%approach=='NK') then
@@ -640,7 +636,7 @@ subroutine davidson(iproc,nproc,in,at,&
    !call add_parabolic_potential(at%astruct%geocode,at%astruct%nat,Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,Lzd%Glr%d%n3i,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,12.0_gp,rxyz,pot)
 
    call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
-        Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
+        Lzd,nlpsp,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
    !if(iproc==0)write(*,'(1x,a)',advance="no")"done. Rayleigh quotients..."
 
@@ -934,7 +930,7 @@ subroutine davidson(iproc,nproc,in,at,&
       hg = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hg')
 
       call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
-           Lzd,nlpsp,confdatarr,g,hg,paw,energs%eH_KS,GPU,orbs,psirocc)
+           Lzd,nlpsp,g,hg,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  g and hg
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
@@ -1197,7 +1193,7 @@ subroutine davidson(iproc,nproc,in,at,&
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
       call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
-           Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
+           Lzd,nlpsp,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  v and hv
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
@@ -1228,7 +1224,6 @@ subroutine davidson(iproc,nproc,in,at,&
    end if
    !finalize: Retranspose, deallocate
 
-   deallocate(confdatarr)
    ! Send all eigenvalues to all procs.
    call broadcast_kpt_objects(nproc,orbsv%nkpts,orbsv%norb,e(1,1,1),orbsv%ikptproc)
 
@@ -1467,6 +1462,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use bounds
    use locregs
    use liborbs_io, only: io_descr_is_valid
+   use locreg_operations
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays
@@ -1501,6 +1497,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    logical :: ok,binary,chosen,notenough
    character(len=500) :: filename
    type(io_descriptor) :: allwaves
+   type(confpot_data) :: confdata
    !type(cell) :: mesh
 
    mask = f_malloc(orbs%norbp,id='mask')
@@ -1663,6 +1660,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    call f_free_ptr(gbd_occ)
    !add pseudo-random background to the wavefunctions
    if (randinp) then ! .and. G%ncoeff >= orbs%norb) then
+      call nullify_confpot_data(confdata)
       it=orbital_basis_iterator(ob)
       do while(ket_next_kpt(it))
          call allocate_work_arrays(it%lr, it%nspinor, lin_prec_work)
@@ -1678,7 +1676,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
             do inds=1,it%nspinor,ncplx
                psi_ptr=>ob_subket_ptr(it,inds,ncplx=ncplx)
                call randomize(ncplx,it%iorb,it%ob%orbs%norb*it%ob%orbs%nkpts,it%lr,psi_ptr)
-               call precondition_ket(10,it%confdata,ncplx,it%kpoint,it%lr,&
+               call precondition_ket(10,confdata,ncplx,it%kpoint,it%lr,&
                     it%ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake, &
                     lin_prec_work,lin_prec_conv_work)
             end do
