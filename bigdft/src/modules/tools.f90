@@ -1288,7 +1288,7 @@ contains
     use module_input_keys
     use module_dpbox
     use locregs
-    use locreg_operations, only: confpot_data
+    use liborbs_potentials, only: confpot_data
     use at_domain, only: domain_geocode
     use wrapper_linalg
     use module_bigdft_mpi
@@ -1795,6 +1795,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
   use module_xc
   use locregs
   use locreg_operations
+  use liborbs_potentials
   use module_bigdft_arrays
   use module_bigdft_profiling
   use wrapper_linalg

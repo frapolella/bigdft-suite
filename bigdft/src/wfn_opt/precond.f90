@@ -14,6 +14,7 @@ subroutine preconditionall(orbs,lr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
   use module_types
   use locregs
   use locreg_operations
+  use liborbs_potentials, only: confpot_data
   use at_domain, only: domain_geocode
   use wrapper_linalg
   use module_bigdft_mpi
@@ -189,6 +190,7 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,con
   use module_bigdft_output
   use locregs
   use locreg_operations
+  use liborbs_potentials, only: confpot_data
   use at_domain, only: domain_geocode
   use module_bigdft_mpi
   use module_bigdft_errors

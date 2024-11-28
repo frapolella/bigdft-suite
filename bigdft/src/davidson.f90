@@ -417,7 +417,7 @@ subroutine davidson(iproc,nproc,in,at,&
    use communications_base
    use communications, only: transpose_v, untranspose_v
    use rhopotential
-   use locreg_operations, only: confpot_data
+   use liborbs_potentials, only: confpot_data
    use module_bigdft_mpi
    use module_bigdft_arrays
    use wrapper_linalg
@@ -1463,6 +1463,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use locregs
    use liborbs_io, only: io_descr_is_valid
    use locreg_operations
+   use liborbs_potentials
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays

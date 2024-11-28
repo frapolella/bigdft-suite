@@ -1449,6 +1449,7 @@ module get_basis
       use module_precisions
       use module_types
       use locreg_operations
+      use liborbs_potentials
       implicit none
       ! Calling arguments
       type(orbitals_data),intent(in) :: orbs

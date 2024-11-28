@@ -1,5 +1,6 @@
 module setup
   use liborbs_precisions
+  use liborbs_potentials
   use locregs
   use locreg_operations
 

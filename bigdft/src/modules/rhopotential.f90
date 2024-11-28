@@ -15,7 +15,7 @@ module rhopotential
   use Poisson_Solver, only: coulomb_operator
   use module_xc, only: xc_info
   use locregs, only: locreg_descriptors
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   use communications_base, only: p2pcomms
   use module_dpbox, only: denspot_distribution
   use module_input_keys, only: SIC_data
@@ -540,7 +540,7 @@ module rhopotential
     
     function local_potential_iter_new(lt) result(pot_it)
       use module_bigdft_arrays
-      use locreg_operations, only: nullify_confpot_data
+      use liborbs_potentials, only: nullify_confpot_data
       implicit none
       type(local_potential_iterator) :: pot_it
       type(local_operator), intent(in), target :: lt
@@ -573,7 +573,7 @@ module rhopotential
 
     subroutine local_potential_iter_ensure_pot(pot, lr, iorbp, ilr, ispin)
       use module_bigdft_arrays
-      use locreg_operations
+      use liborbs_potentials
       use locregs
       implicit none
       type(local_potential_iterator), intent(inout) :: pot

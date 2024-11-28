@@ -119,7 +119,8 @@ modules = BOUNDS.@FC_MOD_EXT@ \
 	REFORMATTING.@FC_MOD_EXT@ \
 	ROTOTRANSLATIONS.@FC_MOD_EXT@ \
 	COMPRESSION.@FC_MOD_EXT@ \
-	LIBORBS_IO.@FC_MOD_EXT@
+	LIBORBS_IO.@FC_MOD_EXT@ \
+	LIBORBS_POTENTIALS.@FC_MOD_EXT@
 else
 modules = bounds.@FC_MOD_EXT@ \
 	locreg_operations.@FC_MOD_EXT@ \
@@ -127,7 +128,8 @@ modules = bounds.@FC_MOD_EXT@ \
 	reformatting.@FC_MOD_EXT@ \
 	rototranslations.@FC_MOD_EXT@ \
 	compression.@FC_MOD_EXT@ \
-	liborbs_io.@FC_MOD_EXT@
+	liborbs_io.@FC_MOD_EXT@ \
+	liborbs_potentials.@FC_MOD_EXT@
 endif
 
 CLEANFILES = *.@FC_MOD_EXT@ liborbs.so*
@@ -142,7 +144,7 @@ test_LDADD = $(liborbs_library)
 locregs.o: compression.o bounds.o profiling.o errors.o
 reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
-locreg_operations.o: locregs.o precisions.o
+locreg_operations.o: locregs.o precisions.o potential.o
 locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precisions.o
 daubisf.o: compression.o locregs.o locreg_operations.o precisions.o
 test.o: locregs.o
@@ -150,7 +152,7 @@ rototranslations.o: precisions.o
 initlocregs.o: locregs.o precisions.o errors.o
 reformatting.o: bounds.o locreg_operations.o locregs.o rototranslations.o precisions.o
 locregs.o: bounds.o compression.o precisions.o profiling.o
-potential.o: locreg_operations.o precisions.o
+potential.o: precisions.o locregs.o
 compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
@@ -185,7 +187,7 @@ kernel_slab_simple.o: precisions.o
 precond_hyb.o: precisions.o locregs.o
 precond_slab.o: precisions.o locregs.o
 precond_per_optim.o: precisions.o locregs.o
-precond.o: precisions.o locregs.o locreg_operations.o
+precond.o: precisions.o locregs.o locreg_operations.o potential.o
 scalprod.o: precisions.o
 convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
 convolutions.o: precisions.o

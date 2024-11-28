@@ -6,6 +6,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
   use compression
   use locregs
   use locreg_operations
+  use liborbs_potentials
   use at_domain, only: domain_geocode
   implicit none
   integer, intent(in) :: ncplx
@@ -794,6 +795,7 @@ subroutine precondition_ket(ncong,confdata,ncplx,kpoint,lr,eval,eval_zero,hpsi,s
   use wrapper_linalg, only: nrm2
   use locregs
   use locreg_operations
+  use liborbs_potentials
   use at_domain, only: domain_geocode
   implicit none
   integer, intent(in) :: ncong,ncplx
@@ -850,6 +852,7 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,kx,ky,kz,x,confdata,w,wq)
   use locreg_operations
   use dynamic_memory
   use wrapper_linalg
+  use liborbs_potentials
   ! Solves (KE+cprecr*I)*xx=yy by conjugate gradient method
   ! x is the right hand side on input and the solution on output
   implicit none

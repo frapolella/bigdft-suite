@@ -47,6 +47,7 @@ contains
 
   subroutine check_nocong(lr, confdata, ncplx, psi)
     use liborbs_precisions
+    use liborbs_potentials
     use locregs
     use locreg_operations
     use at_domain
@@ -81,6 +82,7 @@ contains
   subroutine check_cong(lr, confdata, ncplx, psi)
     use f_precisions, only: f_long
     use liborbs_precisions
+    use liborbs_potentials
     use locregs
     use locreg_operations
     use dynamic_memory

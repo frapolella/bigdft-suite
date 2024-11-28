@@ -209,7 +209,8 @@ module module_interfaces
                  linear_precond_convol_workarrays, linear_precond_workarrays)
         use module_precisions, only: gp,dp,wp
         use module_types
-        use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond,confpot_data
+        use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
+        use liborbs_potentials, only: confpot_data
         implicit none
         integer, intent(in) :: iproc,nproc,ncong,npsidim
         real(gp), intent(in) :: hx,hy,hz

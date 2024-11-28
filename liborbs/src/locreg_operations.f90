@@ -21,17 +21,6 @@ module locreg_operations
 
   integer,parameter,public :: NCPLX_MAX = 2
 
-  !> Information for the confining potential to be used in TMB scheme
-  !! The potential is supposed to be defined as prefac*(r-rC)**potorder
-  type, public :: confpot_data
-     integer :: potorder                !< Order of the confining potential
-     integer, dimension(3) :: ioffset   !< Offset for the coordinates of potential lr in global region
-     real(gp) :: prefac                 !< Prefactor
-     real(gp), dimension(3) :: hh       !< Grid spacings in ISF grid
-     real(gp), dimension(3) :: rxyzConf !< Confining potential center in global coordinates
-     real(gp) :: damping                !< Damping factor to be used after the restart
-  end type confpot_data
-
   !> Contains the work arrays needed for expressing wavefunction in real space
   !! with all the BC
   type, public :: workarr_sumrho
@@ -108,7 +97,6 @@ module locreg_operations
   public :: full_locham_ocl_async
   public :: precondition_residue_ocl
   public :: density_ocl
-  public :: nullify_confpot_data
   public :: Lpsi_to_global2
   public :: global_to_local_parallel
   public :: boundary_weight
@@ -2195,30 +2183,11 @@ module locreg_operations
 
     END SUBROUTINE global_to_local
 
-    pure subroutine nullify_confpot_data(c)
-      use f_precisions, only: UNINITIALIZED
-      implicit none
-      type(confpot_data), intent(out) :: c
-      c%potorder=0
-      !the rest is not useful
-      c%prefac     =UNINITIALIZED(c%prefac)
-      c%hh(1)      =UNINITIALIZED(c%hh(1))
-      c%hh(2)      =UNINITIALIZED(c%hh(2))
-      c%hh(3)      =UNINITIALIZED(c%hh(3))
-      c%rxyzConf(1)=UNINITIALIZED(c%rxyzConf(1))
-      c%rxyzConf(2)=UNINITIALIZED(c%rxyzConf(2))
-      c%rxyzConf(3)=UNINITIALIZED(c%rxyzConf(3))
-      c%ioffset(1) =UNINITIALIZED(c%ioffset(1))
-      c%ioffset(2) =UNINITIALIZED(c%ioffset(2))
-      c%ioffset(3) =UNINITIALIZED(c%ioffset(3))
-      c%damping    =UNINITIALIZED(c%damping)
-
-    end subroutine nullify_confpot_data
-
     !> apply the potential to the psir wavefunction and calculate potential energy
     subroutine psir_to_vpsi(npot,nspinor,lr,pot,vpsir,epot,confdata,vpsir_noconf,econf)
       use dynamic_memory
       use at_domain, only: domain_geocode
+      use liborbs_potentials, only: confpot_data
       implicit none
       integer, intent(in) :: npot,nspinor
       type(locreg_descriptors), intent(in) :: lr !< localization region of the wavefunction

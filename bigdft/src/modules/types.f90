@@ -33,6 +33,7 @@ module module_types
   use module_input_keys, only: SIC_data,orthon_data,input_variables
   use fragment_base, only: fragmentInputParameters
   use locreg_operations
+  use liborbs_potentials, only: confpot_data
   use module_cfd
   use module_asd
   use diis_sd_optimization, only: diis_objects
