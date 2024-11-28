@@ -10,12 +10,12 @@
 
 !> Construct a Self-Interaction-Corrected potential based on the 
 !! Perdew-Zunger prescription (Phys. Rev. B 23, 10, 5048 (1981))
-subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
-     pkernel,psir,vpsir,eSICi,eSIC_DCi)
+subroutine PZ_SIC_potential(npot,nspinor,hfac,ispin,lr,xc,&
+     pkernel,psir,potsic,eSIC_DCi)
   use module_precisions
   use module_bigdft_arrays
   use module_types
-  use module_interfaces, only: XC_potential, apply_potential, partial_density_free
+  use module_interfaces, only: XC_potential, partial_density_free
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_xc
   use locreg_operations
@@ -24,118 +24,69 @@ subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
   use module_bigdft_mpi
   use wrapper_linalg
   implicit none
-  integer, intent(in) :: nspinor,nspin
-  real(gp), intent(in) :: hfac,spinval
+  integer, intent(in) :: nspinor,npot,ispin
+  real(gp), intent(in) :: hfac
   type(locreg_descriptors), intent(in) :: lr
 !  type(orbitals_data), intent(in) :: orbs
-  real(wp), dimension(array_dim(lr),nspinor), intent(in) :: psir
+  real(wp), dimension(lr%mesh%ndim,nspinor), intent(in) :: psir
   type(xc_info), intent(in) :: xc
   type(coulomb_operator), intent(inout) :: pkernel
-  real(gp), intent(out) :: eSICi,eSIC_DCi
-  real(wp), dimension(lr%mesh%ndim,nspinor), intent(out) :: vpsir
+  real(gp), intent(out) :: eSIC_DCi
+  real(wp), dimension(lr%mesh%ndim,npot), intent(out) :: potsic
   !local variables
   character(len=*), parameter :: subname='PZ_SIC_potential' 
-  integer :: npsir,nspinn,ncomplex,ispin,icomplex,jproc,nproc
-  real(gp) :: vexi,eexi,ehi
+  integer :: ncomplex,icomplex,jproc,nproc
+  real(gp) :: vexi,eexi,ehi,spinval
   integer, dimension(:,:), allocatable :: nscarr_fake
-  real(dp), dimension(:,:), allocatable :: rhopoti,vSICi
+  real(dp), dimension(:,:), allocatable :: vSICi
   real(dp), dimension(:,:,:,:), pointer :: rhocore_fake
   real(dp), dimension(6) :: xcstr
-  logical, dimension(3) :: peri
-  integer, dimension(3) :: free
 
-  !fake nscatterarr array for compatibility with partial_density interface
-  !monoprocessor calculation
-  nproc=1
-  nscarr_fake = f_malloc((/ 0.to.nproc-1, 1.to.4 /),id='nscarr_fake')
-  !fill it just for completeness, even if not used
-  do jproc=0,nproc-1
-     nscarr_fake(jproc,1)=lr%mesh%ndims(3)
-     nscarr_fake(jproc,2)=lr%mesh%ndims(3)
-     nscarr_fake(jproc,3)=0
-     nscarr_fake(jproc,4)=0
-  end do
-  !fake rhocore array
-  nullify(rhocore_fake)
-  
-  !components of wavefunction in real space which must be considered simultaneously
-  !and components of the charge density
-  if (nspinor ==4) then
-     npsir=4
-     nspinn=4
-     ncomplex=0
-  else
-     npsir=1
-     nspinn=nspin
-     ncomplex=nspinor-1
-  end if
-  !with this definition (ncomplex+1)*npsir is always equal to nspinor
-
-  !npsir is equal to npot in local_hamiltonian
-
-  !wavefunction squares (spin dependent)
-  rhopoti = f_malloc((/ int(lr%mesh%ndim), nspinn /),id='rhopoti')
-  !initialize the charge density
-  !initialize the rho array at 10^-20 instead of zero, due to the invcb ABINIT routine
-  !otherwise use libXC routine
-  call xc_init_rho(xc,int(lr%mesh%ndim)*nspinn,rhopoti,nproc)
-
-  vSICi = f_malloc((/ int(lr%mesh%ndim), nspinn /),id='vSICi')
-
-  !occupation number and k-point weight of the given orbital
-  !fi=orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(orbs%isorb+iorb)
-
-  !hfac=fi/(hxh*hyh*hzh)
-  !value of the spin state
-  !spinval=orbs%spinsgn(orbs%isorb+iorb)
-  !spin up or down depending of spinval
-  if (spinval >0.0_gp) then
-     ispin=1
-  else
-     ispin=2
-  end if
-  eSICi=0.0_gp
   ehi=0.0_gp
   eexi=0.0_gp
   vexi=0.0_gp
   eSIC_DCi=0.0_gp
   if (hfac /=0.0_gp) then !fi /= 0.d0) then
 
-     !copy the psir function in the vpsir array
-     call vcopy(int(lr%mesh%ndim)*nspinor,psir(1,1),1,vpsir(1,1),1)
+     !wavefunction squares (spin dependent)
+     call xc_init_rho(xc, int(lr%mesh%ndim) * npot, potsic, 1)
+
+     !fake nscatterarr array for compatibility with partial_density interface
+     !monoprocessor calculation
+     nproc=1
+     nscarr_fake = f_malloc((/ 0.to.nproc-1, 1.to.4 /),id='nscarr_fake')
+     !fill it just for completeness, even if not used
+     do jproc=0,nproc-1
+        nscarr_fake(jproc,1)=lr%mesh%ndims(3)
+        nscarr_fake(jproc,2)=lr%mesh%ndims(3)
+        nscarr_fake(jproc,3)=0
+        nscarr_fake(jproc,4)=0
+     end do
 
      !here the psir_to_rhoi routine can be used
-     !accumulate the density in the rhopoti array, in the complex case
+     !components of wavefunction in real space which must be considered simultaneously
+     !and components of the charge density
+     if (nspinor ==4) then
+        ncomplex=0
+     else
+        ncomplex=nspinor-1
+     end if
+     spinval = 1._gp
+     if (ispin == 2) spinval = -1_gp
+     !with this definition (ncomplex+1)*npot is always equal to nspinor
+     !accumulate the density in the potsic array, in the complex case
      do icomplex=0,ncomplex
-
-        !print *,'iorb,nrm',iorb,&
-        !     nrm2(lr%d%n1i*lr%d%n2i*lr%d%n3i*npsir,psir(1,1),1)
-
-!!$        select case(lr%geocode)
-!!$        case('F')
-!!$           call partial_density_free(.false.,nproc,lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!$                npsir,nspinn,lr%d%n3i,&
-!!$                hfac,nscarr_fake,spinval,psir(1,icomplex*npsir+1),rhopoti,lr%bounds%ibyyzz_r)
-!!$        case('P')
-!!$           call partial_density(.false.,nproc,lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!$                npsir,nspinn,lr%d%n3i,&
-!!$                hfac,nscarr_fake,spinval,psir(1,icomplex*npsir+1),rhopoti)
-!!$        case('S')
-!!$           call partial_density(.false.,nproc,lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!$                npsir,nspinn,lr%d%n3i,&
-!!$                hfac,nscarr_fake,spinval,psir(1,icomplex*npsir+1),rhopoti)
-!!$        end select
-
         if (domain_geocode(lr%mesh%dom) == 'F') then
            call partial_density_free(.false.,nproc,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                npsir,nspinn,lr%mesh%ndims(3),&
-                hfac,nscarr_fake,spinval,psir(1,icomplex*npsir+1),rhopoti,lr%bounds%ibyyzz_r)
+                nspinor - ncomplex,npot,lr%mesh%ndims(3),&
+                hfac,nscarr_fake,spinval,psir(1,icomplex*npot+1),potsic,lr%bounds%ibyyzz_r)
         else
            call partial_density(.false.,nproc,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                npsir,nspinn,lr%mesh%ndims(3),&
-                hfac,nscarr_fake,spinval,psir(1,icomplex*npsir+1),rhopoti)
+                nspinor - ncomplex,npot,lr%mesh%ndims(3),&
+                hfac,nscarr_fake,spinval,psir(1,icomplex*npot+1),potsic)
         end if
      end do
+     call f_free(nscarr_fake)
 
      !here the density should be transformed into a potential which is associated to the orbital
      if(nspinor==4) then
@@ -143,77 +94,35 @@ subroutine PZ_SIC_potential(nspin,nspinor,hfac,spinval,lr,xc,&
         !call PSolverNC(domain_geocode(lr%mesh%dom),'D',0,1,lr%d%n1i,lr%d%n2i,lr%d%n3i,lr%d%n3i,&
         call PSolverNC(lr%mesh%dom,'D',0,1,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),lr%mesh%ndims(3),&
              xc,lr%mesh%hgrids,&
-             rhopoti,pkernel%kernel,rhopoti,ehi,eexi,vexi,0.d0,.false.,4)
+             potsic,pkernel%kernel,potsic,ehi,eexi,vexi,0.d0,.false.,4)
         !the potential is here ready to be applied to psir
      else
+        !fake rhocore array
+        nullify(rhocore_fake)
+        vSICi = f_malloc((/ int(lr%mesh%ndim), npot /),id='vSICi')
         call XC_potential(domain_geocode(lr%mesh%dom),'D',0,1,bigdft_mpi%mpi_comm,&
              lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),xc,lr%mesh%hgrids,&
-             rhopoti,eexi,vexi,nspin,rhocore_fake,rhocore_fake,vSICi,xcstr) 
+             potsic,eexi,vexi,npot,rhocore_fake,rhocore_fake,vSICi,xcstr) 
 
-        call H_potential('D',pkernel,rhopoti,rhopoti,ehi,0.0_dp,.false.,&
+        call H_potential('D',pkernel,potsic,potsic,ehi,0.0_dp,.false.,&
              quiet='YES') !optional argument
 
         !start to fill the potential with the hartree potential
 
-        !sum the two potentials in the potential array
-        !fill the other part, for spin polarised
-        if (nspin == 2) then
-           call vcopy(int(lr%mesh%ndim),rhopoti(1,1),1,&
-                rhopoti(1,2),1)
-        end if
-        call axpy(int(lr%mesh%ndim)*nspin,1.0_dp,vSICi(1,1),1,&
-             rhopoti(1,1),1)
+        !value of the spin state
+        call axpy(int(lr%mesh%ndim),1.0_dp,vSICi(1,ispin),1,&
+             potsic(1,1),1)
         !note: this filling is redundant since the orbital has one one of the spins by definition
+        call f_free(vSICi)
 
      end if
 
-!!$     select case(lr%geocode)
-!!$     case('F')
-!!$        call apply_potential(lr%d%n1,lr%d%n2,lr%d%n3,1,1,1,0,nspinor,npsir,vpsir,&
-!!$             rhopoti(1,ispin),eSICi,&
-!!$             lr%bounds%ibyyzz_r) !optional
-!!$
-!!$     case('P') 
-!!$        !here the hybrid BC act the same way
-!!$        call apply_potential(lr%d%n1,lr%d%n2,lr%d%n3,0,0,0,0,nspinor,npsir,vpsir,&
-!!$             rhopoti(1,ispin),eSICi)
-!!$
-!!$     case('S')
-!!$
-!!$        call apply_potential(lr%d%n1,lr%d%n2,lr%d%n3,0,1,0,0,nspinor,npsir,vpsir,&
-!!$             rhopoti(1,ispin),eSICi)
-!!$     end select
-
-     peri=domain_periodic_dims(lr%mesh%dom)
-     free=1
-     where (peri) free=0
-
-     !apply the potential to the psir wavefunction and calculate potential energy
-     if (domain_geocode(lr%mesh%dom) == 'F') then
-        call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,&
-             lr%mesh_coarse%ndims(3)-1,1,1,1,0,nspinor,npsir,vpsir,&
-             rhopoti(1,ispin),eSICi,&
-             lr%bounds%ibyyzz_r) !optional
-     else
-        !here the hybrid BC act the same way
-        call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,&
-             lr%mesh_coarse%ndims(3)-1,free(1),free(2),free(3),0,&
-             nspinor,npsir,vpsir,rhopoti(1,ispin),eSICi)
-     end if
-
-     !calculate the contribution to the double-counting SIC energy (to be multiplied by alphaSIC)
-     
      eSIC_DCi=-ehi-vexi+eexi
-
+     
   else
      !put to zero the corresponding potential
-     call f_zero(vpsir)
+     call f_zero(potsic)
   end if
-
-
-  call f_free(rhopoti)
-  call f_free(vSICi)
-  call f_free(nscarr_fake)
 
 end subroutine PZ_SIC_potential
 

@@ -1073,3 +1073,42 @@ module forces_linear
     END SUBROUTINE local_hamiltonian_stress_linear
 
 end module forces_linear
+
+!> Find the starting and ending orbital for kpoint ikpt, and the corresponding nspinor
+subroutine orbs_in_kpt(ikpt,orbs,isorb,ieorb,nspinor)
+  use module_types
+  implicit none
+  integer, intent(in) :: ikpt
+  type(orbitals_data), intent(in) :: orbs
+  integer, intent(out) :: isorb,ieorb,nspinor
+  !local variables
+  integer :: iorb
+
+  !disable starting and ending points for the case no orbitals on a given processor
+  if (orbs%norbp == 0) then
+     isorb=1
+     ieorb=0
+  end if
+
+  !find starting orbital
+  isorb=1 !default if orbs%norbp==0
+  do iorb=1,orbs%norbp
+     if (orbs%iokpt(iorb)==ikpt) then
+        isorb=iorb
+        exit
+     end if
+  end do
+
+  !find ending orbital
+  ieorb=0 !default if orbs%norbp==0
+  do iorb=orbs%norbp,1,-1
+     if (orbs%iokpt(iorb)==ikpt) then
+        ieorb=iorb
+        exit
+     end if
+  end do
+
+  !nspinor for this k-point
+  nspinor=orbs%nspinor
+
+END SUBROUTINE orbs_in_kpt

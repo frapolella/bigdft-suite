@@ -33,6 +33,7 @@ module rhopotential
 
   type, public :: local_operator
      integer :: npot = 1 !< number of potential components (1 or 4)
+     integer :: nhar = 1 !< number of hartree components (1, 2 or 4)
      real(wp), dimension(:), pointer :: pot => null() !< Orbital independant potential
      real(wp), dimension(:), pointer :: odp => null() !< Orbital dependant potential
      type(confpot_data), dimension(:), pointer :: confdatarr !< data for the confinement potential
@@ -59,7 +60,7 @@ module rhopotential
   public :: local_operator_gather
 
   type, public :: local_potential_iterator
-     integer :: npot, ispin, ilr
+     integer :: npot, nhar, ispin, ilr
      real(wp), dimension(:), pointer :: pot => null()
      real(wp), dimension(:), pointer :: potSIC => null()
      real(wp), dimension(:), pointer :: potExctX => null()
@@ -317,6 +318,9 @@ module rhopotential
       lt%npot = 1
       if (orbs%nspinor == 4) lt%npot = 4
 
+      lt%nhar = orbs%nspin
+      if (orbs%nspinor == 4) lt%nhar = 4
+
       nullify(lt%confdatarr)
       if (present(confdatarr)) lt%confdatarr => confdatarr
 
@@ -420,16 +424,20 @@ module rhopotential
       else
          lt%isexctX = 0
       end if
-      if (lt%SIC%alpha /= 0._gp) then
+      if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'NK') then
          lt%issic = potdim + 1
          ! Valid only in Glr case
-         potdim = potdim + lzd%glr%mesh%ndim * max(orbs%norbp, orbs%nspin)
+         potdim = potdim + lzd%glr%mesh%ndim * max(orbs%nspin, orbs%norbp * lt%npot)
+      else if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'PZ') then
+         lt%issic = potdim + 1
+         ! Valid only in Glr case
+         potdim = potdim + lzd%glr%mesh%ndim * lt%nhar
       else
          lt%issic = 0
       end if
 
       lt%odp = f_malloc_ptr(potdim, id = "lt%odp")
-      if (lt%SIC%alpha /= 0._gp .and. lt%dpbox%i3rho_add > 0) then
+      if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'NK' .and. lt%dpbox%i3rho_add > 0) then
          ! Copy the density from the second part of potential
          call timing(bigdft_mpi%iproc,'Pot_commun    ','ON')
          if (bigdft_mpi%nproc > 1) then
@@ -506,6 +514,8 @@ module rhopotential
       if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'NK') then
          pot => f_subptr(lt%odp(lt%issic + (iorbp-1) * lt%glr%mesh%ndim * lt%npot), &
               size = lt%glr%mesh%ndim * lt%npot)
+      else if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'PZ') then
+         pot => f_subptr(lt%odp(lt%issic), size = lt%glr%mesh%ndim * lt%nhar)
       else
          nullify(pot)
       end if
@@ -537,6 +547,7 @@ module rhopotential
 
       pot_it%parent => lt
       pot_it%npot = lt%npot
+      pot_it%nhar = lt%nhar
       call nullify_confpot_data(pot_it%confdata)
 
       ! Allocate work-arrays used by the local operator

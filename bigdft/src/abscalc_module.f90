@@ -1501,3 +1501,29 @@ subroutine hunt1(ascnd,xx,n,x,jlo)
   !print *,'good,jm:',jm,jlo,jhi
 
 END SUBROUTINE hunt1
+
+!>   Determine whether the k-point is complex of real
+!!   Find the starting and ending orbital for kpoint ikpt, and the corresponding nspinor
+subroutine ncplx_kpt(ikpt,orbs,ncplx)
+  use module_precisions
+  use module_types
+  implicit none
+  integer, intent(in) :: ikpt
+  type(orbitals_data), intent(in) :: orbs
+  integer, intent(out) :: ncplx
+  !local variables
+  real(gp) :: kx,ky,kz
+
+  !features of the k-point ikpt
+  kx=orbs%kpts(1,ikpt)
+  ky=orbs%kpts(2,ikpt)
+  kz=orbs%kpts(3,ikpt)
+
+  !evaluate the complexity of the k-point
+  if (kx**2 + ky**2 + kz**2 == 0.0_gp) then
+     ncplx=1
+  else
+     ncplx=2
+  end if
+
+END SUBROUTINE ncplx_kpt

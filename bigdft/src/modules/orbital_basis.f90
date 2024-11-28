@@ -837,8 +837,11 @@ contains
 !!$       hfac=fi/product(hh)
        hfac=fi/psi%lr%mesh%volume_element
 
-       call PZ_SIC_potential(psi%nspin,psi%nspinor,hfac,psi%spinval,psi%lr,pot%parent%xc,&
-            pot%parent%pkernel,pot%psir,pot%vsicpsir,eSICi,eSIC_DCi)
+       call PZ_SIC_potential(pot%nhar,psi%nspinor,hfac,pot%ispin,psi%lr,pot%parent%xc,&
+            pot%parent%pkernel,pot%psir,pot%potSIC,eSIC_DCi)
+       call f_memcpy(src=pot%psir(1),dest=pot%vsicpsir(1),n=npoints*psi%nspinor)
+       !for the moment the ODP is supposed to be valid only with one lr
+       call psir_to_vpsi(pot%npot,psi%nspinor,psi%lr,pot%potSIC,pot%vsicpsir,eSICi)
 
        !NonKoopmans' correction scheme
     else if (pot%parent%SIC%alpha /= 0._gp .and. pot%parent%SIC%approach == 'NK') then
