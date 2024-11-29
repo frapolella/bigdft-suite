@@ -38,6 +38,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                           delete_coupling_terms, transform_sparse_matrix, matrix_matrix_mult_wrapper, &
                           uncompress_matrix_distributed2
   use communications, only: transpose_localized
+  use communications_init, only: orbitals_communicators
   use sparsematrix_init, only: matrixindex_in_compressed
   use io, only: writemywaves, writemywaves_linear_fragments, write_linear_matrices, &
        plot_locreg_grids
@@ -123,7 +124,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   type(workarr_precond), dimension(:), pointer :: precond_workarrays
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
   integer, dimension(:,:), allocatable :: ioffset_isf
-  integer :: is1, is2, is3, ie1, ie2, ie3, i1, i2, i3, ii, jj, info, ist
+  integer :: is1, is2, is3, ie1, ie2, ie3, i1, i2, i3, ii, jj, info, ist, istd
   real(kind=8), dimension(:), pointer :: hpsit_c, hpsit_f
   real(kind=8),dimension(:,:),pointer :: mp_centers
 
@@ -169,13 +170,14 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   !real(kind=gp), allocatable, dimension(:) :: gpsi, psit_large_c, psit_large_f, kpsit_c, kpsit_f, kpsi, kpsi_small
   !real(kind=gp), pointer, dimension(:) :: gpsi_all, gpsi_virt
   !type(orbitals_data) :: fakeorbs
-  !type(comms_cubic) :: comms
-
+  
   integer :: ndim,ldim,gdim,ider,nbox
-  real(wp), dimension(:), allocatable :: psi_der,gpsi_der
-  real(wp), dimension(:,:), allocatable :: psir_der
+  real(wp), dimension(:), allocatable :: psi_der,gpsi,gpsi_der
+  real(wp), dimension(:,:), allocatable :: gpsir_der
+  character(len=*),parameter :: ksname='build_ks_orbitals'
   type(workarr_sumrho) :: w
-
+  type(comms_cubic) :: comms
+  type(orbitals_data) :: orbs
 
   !!rho_tmp = f_malloc(size(denspot%rhov),id='rho_tmp')
 
@@ -1102,24 +1104,56 @@ end if
     call local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs, input%apply_coeffs)
 
   end if
-
-  !! matrix elements computations
+  
+  !! Computations of momentum matrix elements
+  !! SD: implementation with extension & derivation in opposite order for comparison
   if (.true.) then !! add momentum in input%output_wf
-    ! computes derivatives
+    !!! (1) extend to whole box
+    !call nullify_orbitals_data(orbs)
+    !call copy_orbitals_data(tmb%orbs, orbs, ksname)
+    !call orbitals_communicators(iproc, nproc, tmb%lzd%glr, orbs, comms)
+    !gdim = max(tmb%orbs%norbp*array_dim(tmb%lzd%glr), &
+    !           tmb%orbs%norb*comms%nvctr_par(iproc,0)*orbs%nspinor)
+    !gpsi = f_malloc0(gdim, id='gpsi') 
+    !call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, &
+    !tmb%orbs%inwhichlocreg, tmb%npsidim_orbs, tmb%orbs%norbp*array_dim(tmb%lzd%glr), & 
+    !tmb%lzd, KSwfn%lzd, tmb%psi, gpsi, to_global=.true.)
+    !!! (2) apply derivatives
+    !nbox = int(tmb%lzd%glr%mesh%ndim)
+    !gpsir_der = f_malloc0((/ nbox, tmb%orbs%norbp /),id='gpsir_der')
+    !gpsi_der = f_malloc0(3*gdim, id='gpsi_der') 
+    !call ensure_locreg_bounds(tmb%lzd%glr)
+    !call initialize_work_arrays_sumrho(tmb%lzd%glr, .true., w)
+    !ist=1
+    !istd=1
+    !do iorb=1,tmb%orbs%norbp
+    !    iiorb=tmb%orbs%isorb+iorb
+    !    call get_one_derivative_supportfunction(tmb%lzd%glr, gpsi(ist), gpsi_der(istd))
+    !    ist = ist + array_dim(tmb%lzd%glr)
+    !    do ider=1,3
+    !        call daub_to_isf(tmb%lzd%glr, w, gpsi_der(istd), gpsir_der(1,iorb))
+    !        call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb)))// &
+    !             '_'//trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, gpsir_der(1,iorb), &
+    !             rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
+    !        istd = istd + array_dim(tmb%lzd%glr)
+    !    end do
+    !end do
+    ! call f_free(gpsi)
+    !! (1) apply derivatives
     ndim=0
     do iorb=1,tmb%orbs%norbp
         iiorb=tmb%orbs%isorb+iorb
         ilr=tmb%orbs%inwhichlocreg(iiorb)
         ndim=ndim+array_dim(tmb%lzd%llr(ilr))
     end do
-    psi_der = f_malloc0(3*ndim,id='psi_der')
-    ! if (.not. associated(tmb%psi)) stop 'psi_old not associated in reformat_supportfunctions'
+    psi_der = f_malloc0(3*ndim,id='psi_der')                          ! derivative on llr
     call get_derivative_supportfunctions(ndim, tmb%lzd%hgrids(1), tmb%lzd, tmb%orbs, tmb%psi, psi_der)
-    ! Daubechies to ISF
+    !! (2) extend to whole box
     gdim = array_dim(tmb%lzd%glr)
-    gpsi_der = f_malloc0(gdim,id='gpsi_der')
     nbox = int(tmb%lzd%glr%mesh%ndim)
-    psir_der = f_malloc0((/ nbox, tmb%orbs%norbp /),id='psir_der')
+    gpsi_der = f_malloc0(gdim,id='gpsi_der')                          ! derivative on glr
+    gpsir_der = f_malloc0((/ nbox, tmb%orbs%norbp /),id='gpsir_der')  ! gpsir_der on mesh
+    call ensure_locreg_bounds(tmb%lzd%glr)
     call initialize_work_arrays_sumrho(tmb%lzd%glr, .true., w)
     ist=1
     do iorb=1,tmb%orbs%norbp
@@ -1127,41 +1161,21 @@ end if
         ilr=tmb%orbs%inwhichlocreg(iiorb)
         ldim=array_dim(tmb%lzd%llr(ilr))
         do ider=1,3
+            call f_zero(gpsi_der)
             call lpsi_to_global2(ldim, gdim, 1, tmb%orbs%nspin, tmb%lzd%glr, &
                  tmb%lzd%llr(ilr), psi_der(ist), gpsi_der)
-            call daub_to_isf(tmb%lzd%glr, w, gpsi_der, psir_der(1,iorb))
-            ! call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb)))// &
-            !      trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, psir_der(1,iorb), &
-            !      rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
-            ! call plot_wf(.false., 'SupFunDer'//trim(adjustl(yaml_toa(iorb))), & 
-            !    1, at, 1.0_gp, tmb%lzd%llr(ilr), tmb%lzd%hgrids, rxyz, psi_der(ist))
+            call daub_to_isf(tmb%lzd%glr, w, gpsi_der, gpsir_der(1,iorb))
+            call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb)))// &
+                 '_'//trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, gpsir_der(1,iorb), &
+                 rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
             ist=ist+ldim
         end do
     end do 
-    call deallocate_work_arrays_sumrho(w)
-    ! deallocation
     call f_free(psi_der)
-    call f_free(psir_der)
+    call f_free(gpsi_der)
+    call f_free(gpsir_der)
+    call deallocate_work_arrays_sumrho(w)
   end if
-
-  ! nbox = int(tmb%lzd%Glr%mesh%ndim)
-  ! psir_der = f_malloc0((/ nbox, tmb%orbs%norbp /),id='psir_der')
-  ! ist=1
-  ! do iorb=1,tmb%orbs%norbp
-  !     iiorb=tmb%orbs%isorb+iorb
-  !     ilr=tmb%orbs%inwhichlocreg(iiorb)
-  !     call initialize_work_arrays_sumrho(tmb%lzd%llr(ilr),.true.,w)
-  !     do ider=1,3
-  !         call daub_to_isf(tmb%lzd%llr(ilr),w,psi_der(ist),psir_der(1,iorb))
-  !         call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb)))// &
-  !              trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%llr(ilr)%mesh,1,psir_der(1,iorb), &
-  !              rxyz,at%astruct%iatype,at%nzatom,at%nelpsp)
-  !         ! call plot_wf(.false.,'SupFunDer'//trim(adjustl(yaml_toa(iorb))), & 
-  !         !    1,at,1.0_gp,tmb%lzd%llr(ilr),tmb%lzd%hgrids,rxyz,psi_der(ist))
-  !         ist=ist+array_dim(tmb%lzd%llr(ilr))
-  !     end do
-  !     call deallocate_work_arrays_sumrho(w)
-  ! end do 
 
   ! only do if explicitly activated, but still check for fragment calculation
   if (input%coeff_weight_analysis .and. input%lin%fragment_calculation) then ! .and. input%frag%nfrag>1) then
