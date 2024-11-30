@@ -1510,7 +1510,7 @@ module foe_common
       real(kind=mp),dimension(:),allocatable :: fermi_new
       !integer :: icalc
       type(fmpi_win), dimension(:),allocatable :: windows
-      logical :: measure_unbalance = .true.
+      logical :: measure_unbalance = .false. !.true.
       real(kind=mp) :: t1, t2, time
       real(kind=mp),dimension(:,:),allocatable :: vectors_new
 
