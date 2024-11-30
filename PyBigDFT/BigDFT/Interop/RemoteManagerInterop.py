@@ -468,6 +468,9 @@ def code_compiler(builddir, **kwargs):
 
     ``$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION``
 
+    after having created a base computer that will be employed for the
+    compilation.
+
     Args:
 
         builddir: the remote build directory. Dataset will be executed there.
