@@ -10,10 +10,12 @@ module liborbs_errors
   integer, private, save :: COMPRESSION_ERROR = 0
   integer, private, save :: LOCREG_ERROR = 0
   integer, private, save :: OPERATION_ERROR = 0
+  integer, private, save :: IO_FORMAT_ERROR = 0
 
   public :: LIBORBS_COMPRESSION_ERROR
   public :: LIBORBS_LOCREG_ERROR
   public :: LIBORBS_OPERATION_ERROR
+  public :: LIBORBS_IO_FORMAT_ERROR
   
 contains
 
@@ -55,5 +57,18 @@ contains
     end if
     LIBORBS_OPERATION_ERROR = OPERATION_ERROR
   end function LIBORBS_OPERATION_ERROR
+
+  function LIBORBS_IO_FORMAT_ERROR()
+    use dictionaries
+    implicit none
+    integer :: LIBORBS_IO_FORMAT_ERROR
+
+    if (IO_FORMAT_ERROR == 0) then
+       call f_err_define('LIBORBS_IO_FORMAT_ERROR',&
+            'localisation region operation',&
+            IO_FORMAT_ERROR)
+    end if
+    LIBORBS_IO_FORMAT_ERROR = IO_FORMAT_ERROR
+  end function LIBORBS_IO_FORMAT_ERROR
 
 end module liborbs_errors

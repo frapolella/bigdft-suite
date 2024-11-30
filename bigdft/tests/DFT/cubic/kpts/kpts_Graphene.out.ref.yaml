@@ -822,3 +822,162 @@
  Walltime since initialization         :  00:00:49.654583456
  Max No. of dictionaries used          :  4983 #( 1147 still in use)
  Number of dictionary folders allocated:  1
+---
+ atomic structure: &ASTRUCT
+   units                               : atomic
+   cell: [ 4.61388, .inf,  7.99146]
+   positions:
+   - C: [0.0, 7.35, 0.0]
+   - C: [0.0, 7.35, 2.663819999733618]
+   - C: [2.30694, 7.35, 3.99573]
+   - C: [2.30694, 7.35, 6.659549999733619]
+   properties:
+     format                            : yaml
+     source                            : Graphene.yaml
+ locregs:
+ -  &GLOBAL
+     units                             : atomic
+     cell: [4.61388, .inf, 7.99146]
+     hgrids: [0.3295628571428572, 0.35, 0.3329775]
+     ndims: [14, 43, 24]
+     ndims (fine): [14, 11, 24]
+     offset (fine): [0, 16, 0]
+     keys                              : glr.dat
+ kpts:
+ -  &KPT001
+     coordinates                       :  [  0.0,  0.0,  0.0 ]
+     weight                            :  0.3333333333333333
+     index                             :  1
+ -  &KPT002
+     coordinates                       :  [  0.4539335878681706,  0.0,  0.0 ]
+     weight                            :  0.6666666666666666
+     index                             :  2
+ functions:
+ - function: [wavefunction-k001-UR.b000001, wavefunction-k001-UI.b000001]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.8762247112567276
+ - function: [wavefunction-k001-UR.b000002, wavefunction-k001-UI.b000002]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.6699441916020006
+ - function: [wavefunction-k001-UR.b000003, wavefunction-k001-UI.b000003]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.6581150900886368
+ - function: [wavefunction-k001-UR.b000004, wavefunction-k001-UI.b000004]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.446239597261454
+ - function: [wavefunction-k001-UR.b000005, wavefunction-k001-UI.b000005]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.3938169473403156
+ - function: [wavefunction-k001-UR.b000006, wavefunction-k001-UI.b000006]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.274438943964243
+ - function: [wavefunction-k001-UR.b000007, wavefunction-k001-UI.b000007]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.2639540495881595
+ - function: [wavefunction-k001-UR.b000008, wavefunction-k001-UI.b000008]
+   kpt                                 : *KPT001
+   spin                                : up
+   eigenvalue                          : -0.2437120664273175
+ - function: [wavefunction-k001-DR.b000001, wavefunction-k001-DI.b000001]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.8762247112567276
+ - function: [wavefunction-k001-DR.b000002, wavefunction-k001-DI.b000002]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.6699441916020006
+ - function: [wavefunction-k001-DR.b000003, wavefunction-k001-DI.b000003]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.6581150900886368
+ - function: [wavefunction-k001-DR.b000004, wavefunction-k001-DI.b000004]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.446239597261454
+ - function: [wavefunction-k001-DR.b000005, wavefunction-k001-DI.b000005]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.3938169473403156
+ - function: [wavefunction-k001-DR.b000006, wavefunction-k001-DI.b000006]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.274438943964243
+ - function: [wavefunction-k001-DR.b000007, wavefunction-k001-DI.b000007]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.2639540495881595
+ - function: [wavefunction-k001-DR.b000008, wavefunction-k001-DI.b000008]
+   kpt                                 : *KPT001
+   spin                                : down
+   eigenvalue                          : -0.2437120664273175
+ - function: [wavefunction-k002-UR.b000001, wavefunction-k002-UI.b000001]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.8037560311648329
+ - function: [wavefunction-k002-UR.b000002, wavefunction-k002-UI.b000002]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.6235707718928069
+ - function: [wavefunction-k002-UR.b000003, wavefunction-k002-UI.b000003]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.609051369815401
+ - function: [wavefunction-k002-UR.b000004, wavefunction-k002-UI.b000004]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.5550248175670949
+ - function: [wavefunction-k002-UR.b000005, wavefunction-k002-UI.b000005]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.4341503371084844
+ - function: [wavefunction-k002-UR.b000006, wavefunction-k002-UI.b000006]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.403210455312898
+ - function: [wavefunction-k002-UR.b000007, wavefunction-k002-UI.b000007]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.360088724736538
+ - function: [wavefunction-k002-UR.b000008, wavefunction-k002-UI.b000008]
+   kpt                                 : *KPT002
+   spin                                : up
+   eigenvalue                          : -0.1551583139605291
+ - function: [wavefunction-k002-DR.b000001, wavefunction-k002-DI.b000001]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.8037560311648329
+ - function: [wavefunction-k002-DR.b000002, wavefunction-k002-DI.b000002]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.6235707718928069
+ - function: [wavefunction-k002-DR.b000003, wavefunction-k002-DI.b000003]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.609051369815401
+ - function: [wavefunction-k002-DR.b000004, wavefunction-k002-DI.b000004]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.5550248175670949
+ - function: [wavefunction-k002-DR.b000005, wavefunction-k002-DI.b000005]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.4341503371084844
+ - function: [wavefunction-k002-DR.b000006, wavefunction-k002-DI.b000006]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.403210455312898
+ - function: [wavefunction-k002-DR.b000007, wavefunction-k002-DI.b000007]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.360088724736538
+ - function: [wavefunction-k002-DR.b000008, wavefunction-k002-DI.b000008]
+   kpt                                 : *KPT002
+   spin                                : down
+   eigenvalue                          : -0.1551583139605291
