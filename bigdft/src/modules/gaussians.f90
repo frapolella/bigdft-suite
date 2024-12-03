@@ -573,7 +573,7 @@ contains
        & projector_real, w, mp_order)
     use box
     use locregs
-    use locreg_operations
+    use liborbs_functions
     use f_utils, only: f_zero
     implicit none
     type(gaussian_basis_new), intent(in) :: G
@@ -584,7 +584,7 @@ contains
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
     real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
-    type(workarr_sumrho), intent(inout) :: w
+    type(wvf_manager), intent(inout) :: w
     integer, intent(in), optional :: mp_order
 
     !local variables
@@ -595,6 +595,7 @@ contains
     type(box_iterator) :: bit
     type(gaussian_basis_iter) :: iterG
     type(ylm_coefficients) :: ylm
+    type(wvf_daub_view) :: tmp
 
     call f_zero(psi)
     call ylm_coefficients_new(ylm, iter%n, iter%l - 1)
@@ -618,7 +619,7 @@ contains
           call three_dimensional_density(bit, grs, sqrt(lr%mesh%volume_element), &
                & rxyz - oxyz, projector_real)
        end do
-       call isf_to_daub(lr, w, projector_real, psi(1,1,ylm%m))
+       tmp = wvf_view_to_daub(wvf_view_on_mesh(w, lr, projector_real),  psi(1,1,ylm%m))
        !print *,'testRS:',sum(projector_real**2),sum(psi(:,:,ylm%m)**2)
     end do
   end subroutine gaussian_iter_to_wavelets_collocation

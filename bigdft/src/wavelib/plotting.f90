@@ -281,7 +281,7 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   use module_precisions
   use locregs
   use module_types, only: atoms_data
-  use locreg_operations
+  use liborbs_functions
   use IObox, only: dump_field
   use at_domain, only: domain_geocode
   use module_bigdft_arrays
@@ -301,8 +301,8 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   !Local variables
   character(len=*), parameter :: subname='plot_wf'
   integer :: n1i,n2i,n3i,n1s,n2s,n3s
-  type(workarr_sumrho) :: w
-  real(wp), dimension(:), allocatable :: psir
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: psir
   integer, dimension(3) :: ndims
   real(gp), dimension(3) :: hhgrids
   integer :: iunit0, iunitx, iunity, iunitz
@@ -333,14 +333,10 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   hhgrids(1)=0.5_gp*hgrids(1)
   hhgrids(2)=0.5_gp*hgrids(2)
   hhgrids(3)=0.5_gp*hgrids(3)
-  call initialize_work_arrays_sumrho(lr,w)
 
-  psir = f_malloc(lr%mesh%ndim,id='psir')
-  !initialisation
-!!$  if (lr%geocode == 'F') call f_zero(psir)
-  if (domain_geocode(lr%mesh%dom) == 'F') call f_zero(psir)
+  manager = wvf_manager_new()
 
-  call daub_to_isf(lr,w,psi,psir)
+  psir = wvf_view_on_daub(manager, lr, psi)
 
   if (units_provided) then
       iunit0 = unit0_
@@ -362,7 +358,7 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
 !!$       at,factor,rxyz,n1i,n2i,n3i,n1s,n2s,n3s,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,&
 !!$       1.0_gp,psir,nexpo,0.0_gp,psir)
 
-  call dump_field(trim(orbname)//'.cube',lr%mesh,1,psir,&
+  call dump_field(trim(orbname)//'.cube',lr%mesh,1,psir%c%mem,&
        rxyz,at%astruct%iatype,at%nzatom,at%nelpsp)
 
 
@@ -373,9 +369,7 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
       !close(unit=iunitz)
   end if
 
-  call f_free(psir)
-
-  call deallocate_work_arrays_sumrho(w)
+  call wvf_deallocate_manager(manager)
 
 END SUBROUTINE plot_wf
 

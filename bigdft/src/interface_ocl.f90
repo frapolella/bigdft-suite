@@ -278,29 +278,33 @@ subroutine finish_hamiltonian_OCL(orbs,ekin_sum,epot_sum,GPU)
 END SUBROUTINE finish_hamiltonian_OCL
 
 
-subroutine preconditionall_OCL(orbs,lr,ncong,hpsi,gnrm,gnrm_zero,GPU)
+subroutine preconditionall_OCL(orbs,lzd,ncong,hpsi,gnrm,gnrm_zero,GPU)
   use module_precisions
   use module_bigdft_profiling
   use module_bigdft_arrays
   use module_types
   use locreg_operations
   use locregs
+  use liborbs_functions
+  use orbitalbasis
   use wrapper_linalg
   implicit none
   type(orbitals_data), intent(in) :: orbs
   integer, intent(in) :: ncong
-  type(locreg_descriptors), intent(in) :: lr
+  type(local_zone_descriptors), intent(in) :: Lzd
   real(dp), intent(out) :: gnrm,gnrm_zero
-  real(wp), dimension(array_dim(lr),orbs%nspinor,orbs%norbp), intent(inout) :: hpsi
+  real(wp), dimension(array_dim(lzd%glr) * orbs%nspinor * orbs%norbp), intent(inout) :: hpsi
   !local variables
   character(len=*), parameter :: subname='preconditionall_OCL'
   logical, parameter :: pin=.false.
-  integer ::  iorb,jorb,ikpt,inds,ncplx
+  integer ::  jorb,ikpt,ncplx
   real(wp) :: scpr
   real(gp) :: eval_zero,evalmax,cprecr
   type(GPU_pointers), intent(inout) :: GPU
-  type(workarr_precond) :: w
-  real(wp), dimension(:), allocatable :: b
+  type(orbital_basis) :: psi_ob
+  type(ket) :: psi_it
+  type(wvf_manager) :: manager
+  type(wvf_daub_view) :: b
   real(kind=8) :: rqueue, rcontext, psicf(4)
   integer(f_address) :: queue, context, paddr(2), hpsiaddr
   equivalence(rcontext, context)
@@ -317,78 +321,55 @@ subroutine preconditionall_OCL(orbs,lr,ncong,hpsi,gnrm,gnrm_zero,GPU)
 
   call f_routine(id=subname)
 
-  !arrays for the CG procedure
-  b=f_malloc((/array_dim(lr) * orbs%nspinor/),id='b')
-
-  if (pin) then
-     call pin_ocl_precond_b(GPU%precond(1), context, queue, lr, b(1))
-     if(orbs%nspinor == 2) then
-        call pin_ocl_precond_b(GPU%precond(2), context, queue, lr, b(1 + array_dim(lr)))
-     end if
-  end if
   hpsiaddr = 0
   if (pin .and. orbs%norbp > 0) call ocl_create_write_buffer_host( GPU%context, &
-       orbs%norbp*orbs%nspinor*array_dim(lr)*8, hpsi, hpsiaddr )
+       orbs%norbp*orbs%nspinor*array_dim(lzd%glr)*8, hpsi, hpsiaddr )
 
-     gnrm=0.0_dp
-     gnrm_zero=0.0_dp
-!!$  call allocate_work_arrays(lr%geocode,lr%hybrid_on,orbs%nspinor,lr%d,w)
-  call allocate_work_arrays(lr,orbs%nspinor,w)
-  if (orbs%norbp >0) ikpt=orbs%iokpt(1)
-  do iorb=1,orbs%norbp
-     !if it is the first orbital or the k-point has changed calculate the max
-     if (orbs%iokpt(iorb) /= ikpt .or. iorb == 1) then
-        !the eval array contains all the values
-        !take the max for all k-points
-        !one may think to take the max per k-point
-        evalmax=orbs%eval((orbs%iokpt(iorb)-1)*orbs%norb+1)
-        do jorb=1,orbs%norb
-           evalmax=max(orbs%eval((orbs%iokpt(iorb)-1)*orbs%norb+jorb),evalmax)
-        enddo
-        eval_zero=evalmax
-        ikpt=orbs%iokpt(iorb)
-     end if
+  gnrm=0.0_dp
+  gnrm_zero=0.0_dp
 
-     if (orbs%kpts(1,orbs%iokpt(iorb))**2+orbs%kpts(2,orbs%iokpt(iorb))**2+ &
-          orbs%kpts(3,orbs%iokpt(iorb))**2 > 0.0_gp .or. orbs%nspinor==2) then
-        ncplx=2
-     else
-        ncplx=1
-     end if
+  call orbital_basis_associate(&
+       psi_ob,&
+       orbs=orbs,&
+       phis_wvl=hpsi,&
+       Lzd=Lzd,&
+       id='preconditionall2')
+  psi_it = orbital_basis_iterator(psi_ob, manager = manager)
 
-     do inds = 1, orbs%nspinor, ncplx !the streams should be more if nspinor>1
+  call wvf_manager_attach_gpu(manager, context, queue)
+  b = wvf_view_on_daub(manager, lzd%glr, pin = pin)
+  
+  loop_kpt: do while(ket_next_kpt(psi_it))
+     !the eval array contains all the values
+     !take the max for all k-points
+     !one may think to take the max per k-point
+     evalmax = orbs%eval((psi_it%ikpt-1)*orbs%norb+1)
+     do jorb = 2, orbs%norb
+        evalmax = max(orbs%eval((psi_it%ikpt-1)*orbs%norb+jorb), evalmax)
+     enddo
+     loop_psi: do while(ket_next(psi_it, ikpt = psi_it%ikpt))
+        ncplx = merge(2,1,any(psi_it%kpoint /= 0.0_gp) .or. psi_it%nspinor==2)
 
         psicf = 0
-        if (pin) psicf(1:2) = GPU%psicf_host(1:2,iorb)
-        if (pin .and. orbs%nspinor == 2) psicf(3:4) = GPU%psicf_host(3:4,iorb)
-
-        !the nrm2 function can be replaced here by ddot
-        scpr = nrm2(ncplx*array_dim(lr),hpsi(1,inds,iorb),1)
-        call cprecr_from_eval(lr%mesh_coarse, eval_zero, orbs%eval(orbs%isorb+iorb), cprecr)
-        call precondition_residue_ocl(lr, queue, &
-             orbs%kpts(:,orbs%iokpt(iorb)), &
-             hpsi(1,1,iorb), ncplx, &
-             ncong, cprecr, GPU%ekin(:, iorb), w, b, GPU%sumrho, GPU%precond, &
-             paddr, hpsiaddr, orbs%nspinor*(iorb-1) + (inds-1))
+        if (pin) psicf(1:2) = GPU%psicf_host(1:2,psi_it%iorbp)
+        if (pin .and. orbs%nspinor == 2) psicf(3:4) = GPU%psicf_host(3:4,psi_it%iorbp)
+        
+        call wvf_precondition_ocl(psi_it%phi, ncong, orbs%eval(psi_it%iorb), evalmax, scpr, &
+             GPU%ekin(:, psi_it%iorbp), b, GPU%sumrho, GPU%precond, paddr, hpsiaddr, &
+             orbs%nspinor*(psi_it%iorbp-1), psi_it%kpoint, ncplx)
      
-        if (orbs%occup(orbs%isorb+iorb) == 0.0_gp) then
-           gnrm_zero=gnrm_zero+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
+        if (psi_it%occup == 0.0_gp) then
+           gnrm_zero=gnrm_zero+psi_it%kwgt*scpr
         else
            !write(17,*)'iorb,gnrm',orbs%isorb+iorb,scpr**2
-           gnrm=gnrm+orbs%kwgts(orbs%iokpt(iorb))*scpr**2
+           gnrm=gnrm+psi_it%kwgt*scpr
         end if
-     end do
-  end do
+     end do loop_psi
+  end do loop_kpt
   
-  if (pin) then
-     call unpin_ocl_precond_b(GPU%precond(1))
-     if (orbs%nspinor == 2) call unpin_ocl_precond_b(GPU%precond(2))
-     if (orbs%norbp > 0) call ocl_release_mem_object(hpsiaddr)
-  end if
+  call wvf_deallocate_manager(manager)
 
-  call deallocate_work_arrays(lr%mesh,lr%hybrid_on,orbs%nspinor,w)
-
-  call f_free(b)
+  if (pin .and. orbs%norbp > 0) call ocl_release_mem_object(hpsiaddr)
 
   call f_release_routine()
 

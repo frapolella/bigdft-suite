@@ -576,7 +576,7 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   character(len=*), parameter :: subname='calculate_energy_and_gradient'
   logical :: lcs,tr_min
   integer :: ikpt,iorb
-  real(gp) :: rzeroorbs,tt,garray(2)
+  real(gp) :: rzeroorbs,garray(2)
   real(wp), dimension(:,:,:), pointer :: mom_vec
 
   call f_routine(id=subname)
@@ -673,14 +673,13 @@ subroutine calculate_energy_and_gradient(iter,iproc,nproc,GPU,ncong,scf_mode,&
   !and calculate the partial norm of the residue
   !switch between CPU and GPU treatment
   if (GPU%OCLconv) then
-     call preconditionall_OCL(wfn%orbs,wfn%Lzd%Glr,ncong,&
+     call preconditionall_OCL(wfn%orbs,wfn%Lzd,ncong,&
           wfn%hpsi,gnrm,gnrm_zero,GPU)
   else
      !this is the final routine, the confining potential has to be passed to
      !switch between the global and delocalized preconditioner
      call preconditionall2(iproc,nproc,wfn%orbs,wfn%Lzd,&
-          wfn%Lzd%hgrids(1),wfn%Lzd%hgrids(2),wfn%Lzd%hgrids(3),&
-          ncong,wfn%orbs%npsidim_orbs,wfn%hpsi,wfn%confdatarr,gnrm,gnrm_zero)
+          ncong,wfn%orbs%npsidim_orbs,wfn%hpsi,gnrm,gnrm_zero,wfn%confdatarr)
   end if
 
   call timing(iproc,'Precondition  ','OF')
@@ -2023,7 +2022,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   use module_bigdft_output
   use yaml_parse, only: yaml_load
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use orbitalbasis
   use rhopotential
   use at_domain, only: domain_geocode
@@ -2045,15 +2044,17 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   real(dp), dimension(:), pointer :: local_potential
   type(paw_objects), intent(inout) :: paw
   !local variables
-  integer :: iorb,nbox,ilr,ist
+  integer :: iorb,ilr,ist
   real(gp) :: eh_fake,eks
   type(band_structure_energies) :: energs_tmp
   type(coulomb_operator) :: G_Helmholtz
   type(dictionary), pointer :: dict
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: vpsir
+  type(wvf_daub_view) :: tmp
   type(orbital_basis) :: psi_ob
   type(local_operator) :: lt
-  real(wp), dimension(:), allocatable :: vpsi,vpsir
+  real(wp), dimension(:), allocatable :: vpsi
 
   call f_routine(id='helmholtz_equation')
 
@@ -2072,6 +2073,8 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
   call orbital_basis_release(psi_ob)
 
+  call local_operator_free(lt)
+
   call NonLocalHamiltonianApplication(iproc,atoms,wfn%orbs%npsidim_orbs,wfn%orbs,&
        wfn%Lzd,nlpsp,wfn%psi,vpsi,energs_tmp%eproj,paw)
 
@@ -2080,13 +2083,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
   call vscal(wfn%orbs%npsidim_orbs,-0.5_gp/pi,vpsi(1),1)
 
   !helmholtz-based preconditioning
-  ilr=1 !for the moment only cubic version
-  call initialize_work_arrays_sumrho(wfn%Lzd%Llr(ilr),w)
-  !box elements size
-  nbox=int(wfn%Lzd%Llr(ilr)%mesh%ndim)
-
-  ! Wavefunction in real space
-  vpsir=f_malloc0(nbox,id='vpsir')
+  manager = wvf_manager_new() !for the moment only cubic version
 
   !case for helmholtz-based preconditioning
   ist=0
@@ -2104,8 +2101,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
      call plot_wf(.false.,'Vpsi'//trim(adjustl(yaml_toa(iorb))),1,atoms,1.0_gp,wfn%Lzd%llr(ilr),&
           wfn%Lzd%hgrids,rxyz,vpsi(1+ist))
 
-
-     call daub_to_isf(wfn%Lzd%Llr(ilr),w,vpsi(1+ist),vpsir(1))
+     vpsir = wvf_view_on_daub(manager, wfn%Lzd%Llr(ilr), vpsi(1+ist))
 
      !sequential kernel
 
@@ -2120,10 +2116,10 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
      call pkernel_set(G_Helmholtz,verbose=.true.)
 
      !apply it to the gradient to smooth it
-     call H_potential('D',G_Helmholtz,vpsir(1),vpsir(1),eh_fake,0.d0,.false.)
+     call H_potential('D',G_Helmholtz,vpsir%c%mem,vpsir%c%mem,eh_fake,0.d0,.false.)
 
      !convert the gradient back to the locreg
-     call isf_to_daub(wfn%Lzd%Llr(ilr),w,vpsir(1),vpsi(1+ist))
+     tmp = wvf_view_to_daub(vpsir, vpsi(1+ist))
 !     call vscal(ncplx*array_dim(Lzd%Llr(ilr)),1.0_gp/(16.0_gp*atan(1.0_gp)),hpsi(1+ist),1)
      print *,'iorb,gradient',iorb,nrm2(array_dim(wfn%Lzd%Llr(ilr)),vpsi(1+ist),1),eh_fake
 !!$     call plot_wf('GVpsi'//trim(adjustl(yaml_toa(iorb))),1,atoms,1.0_gp,wfn%Lzd%llr(ilr),&
@@ -2134,13 +2130,11 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
      call pkernel_free(G_Helmholtz)
 
+     call wvf_manager_release(manager)
   end do
-  call deallocate_work_arrays_sumrho(w)
-
-  call local_operator_free(lt)
+  call wvf_deallocate_manager(manager)
 
   call f_free(vpsi)
-  call f_free(vpsir)
 
   call f_release_routine()
 

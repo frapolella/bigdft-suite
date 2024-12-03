@@ -908,7 +908,8 @@ subroutine davidson(iproc,nproc,in,at,&
       !        stop
       !     end if
 
-      call preconditionall(orbsv,Lzd%Glr,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),in%ncong,g,gnrm_fake,gnrm_fake)
+      call preconditionall2(iproc,nproc,orbsv,Lzd,in%ncong,orbsv%npsidim_orbs,g, &
+           gnrm_fake,gnrm_fake)
 
       call timing(iproc,'Precondition  ','OF')
       !if (iproc==0)write(*,'(1x,a)')'done.'
@@ -1463,7 +1464,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use locregs
    use liborbs_io, only: io_descr_is_valid
    use locreg_operations
-   use liborbs_potentials
+   use liborbs_functions
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays
@@ -1484,7 +1485,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    logical ::  randinp
    integer :: iorb,icoeff,i_all,i_stat,nwork,info,jorb,ikpt,korb,ncplx,inds
    integer :: iseg,i0,i1,i2,i3,jj,ispinor,i,ind_c,ind_f,jcoeff,unitwf,iorb_out
-   real(wp) :: rfreq,gnrm_fake, psi_fake,evalmax,eval_zero,totnorm,scpr
+   real(wp) :: rfreq,gnrm_fake, psi_fake,evalmax,totnorm,scpr
    logical, dimension(:), allocatable :: mask
    real(wp), dimension(:,:,:), allocatable :: gaucoeffs
    real(gp), dimension(:), allocatable :: work,ev
@@ -1493,12 +1494,10 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    real(wp), dimension(:), pointer :: gbd_occ,psiw,psi_ptr
    type(orbital_basis) :: ob
    type(ket) :: it
-   type(workarrays_quartic_convolutions) :: lin_prec_conv_work
-   type(workarr_precond) :: lin_prec_work
+   type(wvf_manager) :: manager
    logical :: ok,binary,chosen,notenough
    character(len=500) :: filename
    type(io_descriptor) :: allwaves
-   type(confpot_data) :: confdata
    !type(cell) :: mesh
 
    mask = f_malloc(orbs%norbp,id='mask')
@@ -1661,32 +1660,21 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    call f_free_ptr(gbd_occ)
    !add pseudo-random background to the wavefunctions
    if (randinp) then ! .and. G%ncoeff >= orbs%norb) then
-      call nullify_confpot_data(confdata)
-      it=orbital_basis_iterator(ob)
+      it=orbital_basis_iterator(ob, manager = manager)
       do while(ket_next_kpt(it))
-         call allocate_work_arrays(it%lr, it%nspinor, lin_prec_work)
          evalmax=ob%orbs%eval((it%ikpt-1)*orbs%norb+1)
          do jorb=2,ob%orbs%norb
             evalmax=max(ob%orbs%eval((it%ikpt-1)*orbs%norb+jorb),evalmax)
          enddo
-         eval_zero=evalmax
          do while(ket_next(it,ikpt=it%ikpt))
             if (.not. mask(it%iorbp) .or. it%iorb <= G%ncoeff) cycle
+            call wvf_add_noise(it%phi, real(it%iorb, wp) / real(it%ob%orbs%norb*it%ob%orbs%nkpts, wp), it%iorb)
             ncplx= merge(2,1,any(it%kpoint /= 0.0_gp) .or. it%nspinor==2)
-            !normalize wfn
-            do inds=1,it%nspinor,ncplx
-               psi_ptr=>ob_subket_ptr(it,inds,ncplx=ncplx)
-               call randomize(ncplx,it%iorb,it%ob%orbs%norb*it%ob%orbs%nkpts,it%lr,psi_ptr)
-               call precondition_ket(10,confdata,ncplx,it%kpoint,it%lr,&
-                    it%ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake, &
-                    lin_prec_work,lin_prec_conv_work)
-            end do
-            psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
-            totnorm = wnrm(it%lr, it%nspinor, psi_ptr)
-            call vscal(array_dim(it%lr) * it%nspinor, 1.0_wp / totnorm, psi_ptr(1), 1)
+            call wvf_precondition(it%phi, 10, it%ob%orbs%eval(it%iorb), evalmax, gnrm_fake, kpt = it%kpoint, ncplx = ncplx)
+            call wvf_normalize(it%phi)
          end do
-         call deallocate_work_arrays(it%lr%mesh,it%lr%hybrid_on,it%nspinor,lin_prec_work)
       end do
+      call wvf_deallocate_manager(manager)
 !!$      do iorb=1,orbs%norbp
 !!$         if (.not. mask(iorb)) cycle
 !!$         jorb=iorb+orbs%isorb
@@ -1721,36 +1709,6 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    call f_free_ptr(psiw)
 
 END SUBROUTINE psivirt_from_gaussians
-
-!>add small pseudo random noise to the initial function
-subroutine randomize(ncplx,jorb,ntot,lr,psi)
-  use module_precisions
-  use numerics, only: twopi
-  use locregs
-  use module_bigdft_arrays
-  implicit none
-  integer, intent(in) :: jorb,ntot,ncplx
-  type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(array_dim(lr),ncplx), intent(inout) :: psi
-  !local variables
-  real(wp), dimension(:,:,:,:), allocatable :: ww
-  integer :: iseg,i0,i1,i2,i3,jj,i,ind_c,ind_f,icplx,j
-  real(wp) :: rfreq,noise,scal,scal2
-
-  !pseudo-random frequency (from 0 to 10*2pi)
-  rfreq=real(jorb,wp)/real(ntot,wp)*10.0_wp*twopi
-  scal = 0.5_wp ** (1._wp / 3._wp)
-  scal2 = 0.15_wp ** (1._wp / 3._wp)
-  ww = f_malloc((/1, maxval(lr%mesh_coarse%ndims), 2, 1/), id = 'ww')
-  do i = 1, size(ww, 1), 1
-     ww(1,i,1,1) = scal * sin(rfreq*(i+real(jorb,wp)))
-     ww(1,i,2,1) = scal2 * sin(rfreq*(i+real(jorb,wp)))
-  end do
-  do icplx=1,ncplx
-     call lr_accumulate(lr, 1, 1, ww, ww, ww, 1, psi(:, icplx))
-  end do
-  call f_free(ww)
-end subroutine randomize
 
 !> Write eigenvalues and related quantities
 !! @todo: must add the writing directory to the files

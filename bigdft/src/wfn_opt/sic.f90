@@ -18,7 +18,6 @@ subroutine PZ_SIC_potential(npot,nspinor,hfac,ispin,lr,xc,&
   use module_interfaces, only: XC_potential, partial_density_free
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_xc
-  use locreg_operations
   use locregs
   use at_domain, only: domain_geocode,domain_periodic_dims
   use module_bigdft_mpi
@@ -139,7 +138,7 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
   use module_xc
   use module_interfaces, only: XC_potential
   use Poisson_Solver, except_dp => dp, except_gp => gp
-  use locreg_operations
+  use liborbs_functions
   use locregs
   use at_domain, only: domain_geocode
   use module_bigdft_mpi
@@ -163,8 +162,9 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
   logical :: virtual,savewxd
   integer :: npot,ispin,i,jspin,ierr,iorb,ispinor,i1,i2,i3,nproc
   real(gp) :: spinval,fi,oneoh,vexi,eexi,ehi,eexu,vexu,eSIC_DCi,fac1,fac2,rnorboccp,constadd
-  type(workarr_sumrho) :: w
-  real(dp), dimension(:,:), allocatable :: ni,deltarho,vxci,rho,psir,wxd
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: psir
+  real(dp), dimension(:,:), allocatable :: ni,deltarho,vxci,rho,wxd
   real(dp), dimension(:,:,:,:), allocatable :: fxci
   real(dp), dimension(:,:,:,:), pointer :: rhocore_fake
   real(dp), dimension(6) :: xcstr
@@ -196,9 +196,6 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
 
      !fake rhocore array
      nullify(rhocore_fake)
-
-     !reals-space wavefunction
-     psir = f_malloc((/ int(lr%mesh%ndim), orbs%nspinor /),id='psir')
 
      !total density of the system (for the virtual wfns it is already in density)
      if (.not. virtual) then
@@ -247,9 +244,10 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
              rho(1,1),1)
      end if
 
+     manager = wvf_manager_new(orbs%nspinor)
+
      !initalize the double-counting SIC corrections
      eSIC_DC=0.0_gp
-     call initialize_work_arrays_sumrho(lr,w)
 
      do iorb=1,orbs%norbp
 
@@ -274,11 +272,9 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
         end if
 
         !do something also if the occupation number is  zero
-        do ispinor=1,orbs%nspinor
-           call daub_to_isf(lr,w,psi(1,ispinor,iorb),psir(1,ispinor))
-        end do
+        psir = wvf_view_to_mesh(wvf_view_on_daub(manager, lr, psi(1,1,iorb)))
 
-        call psir_to_rhoi(oneoh,spinval,orbs%nspin,orbs%nspinor,lr,psir,ni)
+        call psir_to_rhoi(oneoh,spinval,orbs%nspin,orbs%nspinor,lr,psir%c,ni)
 
         !---STEP 1
         !print *,'step1',iorb+orbs%isorb
@@ -413,12 +409,12 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
            if (virtual) call axpy(int(lr%mesh%ndim)*npot,1.0_wp,potandrho(1,ispin),1,poti(1,iorb),1)
         end if
         
-
+        call wvf_manager_release(manager)
      end do
 
-     call deallocate_work_arrays_sumrho(w)
-
   end if
+
+  call wvf_deallocate_manager(manager)
 
   if (.not. virtual) then
      !sum up the results of the off diagonal term
@@ -449,7 +445,6 @@ subroutine NK_SIC_potential(lr,orbs,xc,fref,hgrids,pkernel,psi,poti,eSIC_DC,pota
   call f_free(ni)
   call f_free(vxci)
   call f_free(wxd)
-  call f_free(psir)
   call f_free(fxci)
   if (.not. virtual) then
      call f_free(rho)

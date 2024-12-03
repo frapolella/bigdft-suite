@@ -1223,7 +1223,7 @@ subroutine wf_iorbp_to_psi(psir, psi, lr)
   use module_precisions
   use module_bigdft_arrays
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use at_domain, only: domain_geocode
   implicit none
   type(locreg_descriptors), intent(in) :: lr
@@ -1231,9 +1231,8 @@ subroutine wf_iorbp_to_psi(psir, psi, lr)
   real(wp), dimension(lr%mesh%ndim), intent(out) :: psir
   
   character(len=*), parameter :: subname='wf_orb_to_psi'
-  type(workarr_sumrho) :: w
-
-  call initialize_work_arrays_sumrho(lr,w)
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: tmp
 
   !initialisation
   !if (lr%geocode == 'F') then
@@ -1241,9 +1240,9 @@ subroutine wf_iorbp_to_psi(psir, psi, lr)
      call f_zero(psir)
   end if
 
-  call daub_to_isf(lr,w,psi,psir)
-
-  call deallocate_work_arrays_sumrho(w)
+  manager = wvf_manager_new()
+  tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, lr, psi), psir)
+  call wvf_deallocate_manager(manager)
 
 END SUBROUTINE wf_iorbp_to_psi
 

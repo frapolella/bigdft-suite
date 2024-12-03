@@ -205,22 +205,18 @@ module module_interfaces
       end interface
 
       interface
-        subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,confdatarr,gnrm,gnrm_zero, &
-                 linear_precond_convol_workarrays, linear_precond_workarrays)
+        subroutine preconditionall2(iproc,nproc,orbs,Lzd,ncong,npsidim,hpsi,gnrm,gnrm_zero, &
+             confdatarr)
         use module_precisions, only: gp,dp,wp
         use module_types
-        use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
         use liborbs_potentials, only: confpot_data
         implicit none
         integer, intent(in) :: iproc,nproc,ncong,npsidim
-        real(gp), intent(in) :: hx,hy,hz
         type(local_zone_descriptors), intent(in) :: Lzd
         type(orbitals_data), intent(in) :: orbs
         real(dp), intent(out) :: gnrm,gnrm_zero
         real(wp), dimension(npsidim), intent(inout) :: hpsi
-        type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
-        type(workarrays_quartic_convolutions),dimension(orbs%norbp),intent(inout),optional :: linear_precond_convol_workarrays !< convolution workarrays for the linear case
-        type(workarr_precond),dimension(orbs%norbp),intent(inout),optional :: linear_precond_workarrays !< workarrays for the linear case
+        type(confpot_data), dimension(orbs%norbp), intent(in), optional :: confdatarr
         END SUBROUTINE preconditionall2
       end interface
 

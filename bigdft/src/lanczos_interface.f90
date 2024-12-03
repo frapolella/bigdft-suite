@@ -869,13 +869,11 @@ contains
     integer :: k
 !!$ real(wp), parameter :: b2=24.8758460293923314d0,a2=3.55369228991319019d0
     integer :: nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b 
-    type(workarr_precond) :: w
     logical :: dopcproj
     dopcproj=.true.
 
 
 !!$    call allocate_work_arrays('P',.true.,1,ha%Lzd%Glr%d,w)
-    call allocate_work_arrays(ha%Lzd%Glr,1,w)
 
     if (domain_geocode(ha%Lzd%Glr%mesh%dom) /= 'P') &
        call f_err_throw("Only Periodic BC should work here",err_name='BIGDFT_RUNTIME_ERROR')
@@ -962,12 +960,12 @@ contains
     endif
 
 
-    call prec_fft_fast_spectra(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-         ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-         &   ha%Lzd%Glr%wfd, &
-         &   ene, gamma,ha%hx,ha%hy,ha%hz,wrk(1:,1),&
-         &   w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
-         &   nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
+!!$    call prec_fft_fast_spectra(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+!!$         ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
+!!$         &   ha%Lzd%Glr%wfd, &
+!!$         &   ene, gamma,ha%hx,ha%hy,ha%hz,wrk(1:,1),&
+!!$         &   w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
+!!$         &   nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
 
 
 
@@ -1007,9 +1005,6 @@ contains
           enddo
        endif
     endif
-
-!!$    call deallocate_work_arrays('P',.true.,1,w)
-    call deallocate_work_arrays(ha%Lzd%Glr%mesh,.true.,1,w)
 
   END SUBROUTINE EP_precondition
 

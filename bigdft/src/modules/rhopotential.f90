@@ -43,8 +43,6 @@ module rhopotential
      integer(f_long) :: isexctX !< Starting index in odp for exact exchange odp
      integer(f_long) :: issic !< Starting index in odp for sic odp
 
-     integer(f_long) :: psirDim !< Maximum size to expand psi on mesh
-
      real(wp), dimension(:), pointer :: vpsi_noconf => null() !< Stores the result of local operator without confinement
      real(wp), dimension(:), pointer :: distributedPotential => null() !< Typically rhov
      type(locreg_descriptors) :: glr
@@ -66,15 +64,10 @@ module rhopotential
      real(wp), dimension(:), pointer :: potExctX => null()
      type(confpot_data) :: confdata
 
-     !> workarrays for local potential application
-     real(wp), dimension(:), pointer :: psir => null()
-     real(wp), dimension(:), pointer :: psir_noconf => null()
-     real(wp), dimension(:), pointer :: vsicpsir => null()
-     
      type(local_operator), pointer :: parent
   end type local_potential_iterator
 
-  public :: local_potential_iter_new, local_potential_iter_free
+  public :: local_potential_iter_new
   public :: local_potential_iter_ensure_pot
 
   contains
@@ -313,8 +306,6 @@ module rhopotential
       real(wp), dimension(:), intent(inout), optional, target :: vpsi_noconf
       type(confpot_data), dimension(orbs%norbp), intent(in), target, optional :: confdatarr
 
-      integer :: ilr, iorb
-
       lt%npot = 1
       if (orbs%nspinor == 4) lt%npot = 4
 
@@ -374,7 +365,7 @@ module rhopotential
       type(local_zone_descriptors), intent(in) :: lzd
       type(orbitals_data), intent(in) :: orbs
 
-      integer :: ispin, ilr, iorb
+      integer :: ispin
       integer(f_long) :: potdim, isfull, ispotential
       real(wp), dimension(:), pointer :: subpot, subfull
       real(wp), dimension(:), pointer :: full
@@ -459,15 +450,6 @@ module rhopotential
       end if
 
       nullify(lt%distributedPotential)
-
-      ! Compute work-arrays sizes used by the local operator
-      ! to expand the wavefunctions into mesh grid.
-      lt%psirDim = 0
-      do iorb = 1, orbs%norbp
-         ilr = orbs%inwhichlocreg(iorb + orbs%isorb)
-         lt%psirDim = max(lt%psirDim, lzd%Llr(ilr)%mesh%ndim)
-      end do
-      lt%psirDim = lt%psirDim * orbs%nspinor
     end subroutine local_operator_gather
 
     subroutine local_operator_free(lt, comgp)
@@ -549,27 +531,7 @@ module rhopotential
       pot_it%npot = lt%npot
       pot_it%nhar = lt%nhar
       call nullify_confpot_data(pot_it%confdata)
-
-      ! Allocate work-arrays used by the local operator
-      ! to expand the wavefunctions into mesh grid.
-      pot_it%psir = f_malloc_ptr(lt%psirDim, id = 'psir')
-      if (associated(lt%vpsi_noconf)) then
-         pot_it%psir_noconf = f_malloc_ptr(lt%psirDim, id = 'psir_noconf')
-      end if
-      if (lt%SIC%alpha /= 0._gp) then
-         pot_it%vsicpsir = f_malloc_ptr(lt%psirDim, id = 'vsicpsir')
-      end if
     end function local_potential_iter_new
-
-    subroutine local_potential_iter_free(pot_it)
-      use module_bigdft_arrays
-      implicit none
-      type(local_potential_iterator), intent(inout) :: pot_it
-
-      if (associated(pot_it%psir)) call f_free_ptr(pot_it%psir)
-      if (associated(pot_it%psir_noconf)) call f_free_ptr(pot_it%psir_noconf)
-      if (associated(pot_it%vsicpsir)) call f_free_ptr(pot_it%vsicpsir)
-    end subroutine local_potential_iter_free
 
     subroutine local_potential_iter_ensure_pot(pot, lr, iorbp, ilr, ispin)
       use module_bigdft_arrays

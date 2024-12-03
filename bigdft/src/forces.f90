@@ -160,7 +160,7 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
         call local_hamiltonian_stress(ob%orbs,Glr,ob%phis_wvl,strtens(1,3))
      else
         call local_hamiltonian_stress_linear(iproc, nproc, tmb%orbs, tmb%ham_descr%lzd, &
-             tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3), tmb%ham_descr%npsidim_orbs, &
+             tmb%ham_descr%npsidim_orbs, &
              tmb%ham_descr%psi, &!tmb%ham_descr%psit_c, tmb%ham_descr%psit_f, &
              tmb%ham_descr%collcom, tmb%linmat%smat(2), tmb%linmat%auxm, tmb%linmat%ham_, &
              tmb%linmat%smat(3), tmb%linmat%kernel_, strtens(1,3))
@@ -1536,78 +1536,46 @@ subroutine symmetrise_forces(fxyz, astruct)
 end subroutine symmetrise_forces
 
 
-subroutine local_hamiltonian_stress(orbs,lr,psi,tens)
+subroutine local_hamiltonian_stress(orbs,glr,psi,tens)
   use module_precisions
   use module_types
   use module_xc
-  use locreg_operations
+  use liborbs_functions
   use locregs
   use module_bigdft_arrays
   use module_bigdft_profiling
   implicit none
   type(orbitals_data), intent(in) :: orbs
-  type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(array_dim(lr),orbs%nspinor*orbs%norbp), intent(in) :: psi
+  type(locreg_descriptors), intent(in) :: glr
+  real(wp), dimension(array_dim(glr),orbs%nspinor*orbs%norbp), intent(in) :: psi
   real(gp), intent(inout) :: tens(6)
-  real(gp) :: ekin_sum,epot_sum
   !local variables
   character(len=*), parameter :: subname='local_hamiltonian_stress'
-  integer :: iorb,npot,oidx
-  real(wp) :: kinstr(6)
-  real(gp) :: ekin,kx,ky,kz,etest
-  type(workarr_locham) :: wrk_lh
-  real(wp), dimension(:,:), allocatable :: psir,hpsi
+  integer :: iorb,oidx
+  real(gp) :: kinstr(6)
+  type(wvf_manager) :: manager
+  type(wvf_daub_view) :: hpsi
 
   call f_routine(id='local_hamiltonian_stress')
 
   !initialise the work arrays
-  call initialize_work_arrays_locham(lr,orbs%nspinor,wrk_lh)
+  manager = wvf_manager(orbs%nspinor)
 
   tens=0.d0
 
-  !components of the potential
-  npot=orbs%nspinor
-  if (orbs%nspinor == 2) npot=1
-
-  hpsi = f_malloc((/ array_dim(lr) , orbs%nspinor*orbs%norbp /),id='hpsi')
-  hpsi=0.0_wp
-  ! Wavefunction in real space
-  psir = f_malloc0((/ int(lr%mesh%ndim), orbs%nspinor /),id='psir')
-  !call to_zero(lr%d%n1i*lr%d%n2i*lr%d%n3i*orbs%nspinor,psir)
-
-
-
-  ekin_sum=0.0_gp
-  epot_sum=0.0_gp
-
-  etest=0.0_gp
-
-
   do iorb=1,orbs%norbp
-     kinstr=0._wp
      oidx=(iorb-1)*orbs%nspinor+1
+     hpsi = wvf_kinetic_operator(wvf_view_on_daub(manager, glr, psi(1, oidx)), &
+          stress = kinstr, kpt = orbs%kpts(:, orbs%iokpt(iorb)))
 
-     call daub_to_isf_locham(orbs%nspinor,lr,wrk_lh,psi(1,oidx),psir)
-
-     kx=orbs%kpts(1,orbs%iokpt(iorb))
-     ky=orbs%kpts(2,orbs%iokpt(iorb))
-     kz=orbs%kpts(3,orbs%iokpt(iorb))
-
-     call isf_to_daub_kinetic(lr,kx,ky,kz,orbs%nspinor,wrk_lh,&
-          psir,hpsi(1,oidx),ekin,k_strten=kinstr)
-
-     kinstr = -kinstr/lr%mesh%volume_element/real(lr%mesh%ndim,gp)
+     kinstr = -kinstr/glr%mesh%volume_element/real(glr%mesh%ndim,gp)
      tens=tens+kinstr*2.0_gp*&
           orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)
 
+     call wvf_manager_release(manager)
   end do !loop over orbitals: finished
 
-  !deallocations of work arrays
-  call f_free(psir)
-
-  call f_free(hpsi)
-
-  call deallocate_work_arrays_locham(wrk_lh)
+  call wvf_deallocate_manager(manager)
 
   call f_release_routine()
 

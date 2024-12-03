@@ -3639,7 +3639,6 @@ module get_kernel
       use chess_utils
       use rhopotential
       use module_precisions
-      use locreg_operations
       use module_bigdft_scf_cycle
       use communications_base, only: TRANSPOSE_FULL
       use dynamic_memory
