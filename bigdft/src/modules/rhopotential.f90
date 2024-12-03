@@ -621,14 +621,13 @@ module rhopotential
       logical,intent(in),optional :: print_results
 
       ! Local variables
-      integer :: ipt, ii, i0, iiorb, jjorb, iorb, jorb, i, j, ierr, ind, ispin, ishift, ishift_mat, iorb_shift, ia, ib
+      integer :: ipt, ii, i0, iiorb, jjorb, i, j, ind, ispin, ishift, ishift_mat, iorb_shift, ia, ib
       real(8) :: tt, total_charge, hxh, hyh, hzh, factor, tt1, tt2, rho_neg
       integer,dimension(:),allocatable :: isend_total
-      integer,dimension(:),pointer :: moduloarray
       real(kind=8),dimension(:),allocatable :: rho_local
       character(len=*),parameter :: subname='sumrho_for_TMBs'
       logical :: print_local
-      integer :: size_of_double, mpisource, istsource, istdest, nsize, jproc, ishift_dest, ishift_source
+      integer :: mpisource, istsource, istdest, nsize, jproc, ishift_dest, ishift_source
       !integer :: info
 
       call f_routine('sumrho_for_TMBs')
@@ -686,7 +685,7 @@ module rhopotential
           iorb_shift=(ispin-1)*denskern%nfvctr
           ishift_mat=(ispin-1)*denskern%nvctr
           !$omp parallel default(private) &
-          !$omp shared(total_charge, collcom_sr, factor, denskern, aux, denskern_, rho_local, moduloarray) &
+          !$omp shared(total_charge, collcom_sr, factor, denskern, aux, denskern_, rho_local) &
           !$omp shared(rho_neg, ispin, ishift, ishift_mat, iorb_shift)
           !$omp do schedule(static,200) reduction(+:total_charge, rho_neg)
           do ipt=1,collcom_sr%nptsp_c
@@ -879,7 +878,7 @@ module rhopotential
     end subroutine sumrho_for_TMBs
 
 
-    subroutine corrections_for_negative_charge(iproc, nproc, at, denspot)
+    subroutine corrections_for_negative_charge(iproc, nproc, denspot)
       use module_types
       use yaml_output
       use module_bigdft_profiling
@@ -887,7 +886,6 @@ module rhopotential
 
       ! Calling arguments
       integer, intent(in) :: iproc, nproc
-      type(atoms_data), intent(in) :: at
       type(DFT_local_fields), intent(inout) :: denspot
 
       call f_routine(id='corrections_for_negative_charge')
@@ -974,7 +972,7 @@ module rhopotential
       type(p2pComms),intent(in):: comgp
 
       ! Local variables
-      integer :: ishift, i1s, i1e, i2s, i2e, i3s, i3e, ni1, ni2, ni3, i1shift, i2shift, i3shift
+      integer :: ishift, i1s, i1e, i2s, i2e, i3s, i3e, ni1, ni2, i1shift, i2shift, i3shift
 
       ! spin shift of the potential in the receive buffer
       ishift=(ispin-1)*comgp%nrecvBuf
@@ -1108,9 +1106,8 @@ module rhopotential
        real(dp), dimension(6), intent(out) :: xcstr
        real(dp), dimension(:,:,:,:), target, intent(out), optional :: dvxcdrho
        !local variables
-       integer :: ierr,i,j,i3s_fake,i3xcsh_fake
-       integer :: i1,i2,i3,iwarn,i3start,jend,jproc
-       integer :: nxc,nwbl,nwbr,nxt,nwb,nxcl,nxcr,ispin,istden,istglo
+       integer :: i3s_fake,i3xcsh_fake
+       integer :: nxc,nwbl,nwbr,nxt,nwb,nxcl,nxcr
        integer :: ndvxc,order
        real(dp) :: eexcuLOC,vexcuLOC,vexcuRC
        real(dp), dimension(6) :: wbstr, rhocstr

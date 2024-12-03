@@ -359,7 +359,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
      !!call f_free(tmparr)
 
      if (rho_negative) then
-         call corrections_for_negative_charge(iproc, nproc, at, denspot)
+         call corrections_for_negative_charge(iproc, nproc, denspot)
          !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
          !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
          !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -1278,7 +1278,7 @@ end if
                tmb%collcom_sr, tmb%linmat%smat(3), tmb%linmat%auxl, tmb%linmat%kernel_, denspot%dpbox%ndimrhopot, &
                denspot%rhov, rho_negative)
           if (rho_negative) then
-              call corrections_for_negative_charge(iproc, nproc, at, denspot)
+              call corrections_for_negative_charge(iproc, nproc, denspot)
           end if
           !!call multipole_analysis_driver(iproc, nproc, lmax, input%ixc, tmb%linmat%smmd, &
           !!     tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
@@ -1533,7 +1533,7 @@ end if
   !!call vcopy(tmb%linmat%smat(3)%nvctr, tmparr(1), 1, tmb%linmat%kernel_%matrix_compr(1), 1)
   !!call f_free(tmparr)
   if (rho_negative) then
-      call corrections_for_negative_charge(iproc, nproc, at, denspot)
+      call corrections_for_negative_charge(iproc, nproc, denspot)
       !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
       !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
       !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -1826,7 +1826,7 @@ end if
            !!call vcopy(tmb%linmat%smat(3)%nvctr, tmparr(1), 1, tmb%linmat%kernel_%matrix_compr(1), 1)
            !!call f_free(tmparr)
            if (rho_negative) then
-               call corrections_for_negative_charge(iproc, nproc, at, denspot)
+               call corrections_for_negative_charge(iproc, nproc, denspot)
                !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
                !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
                !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -1865,7 +1865,7 @@ end if
               call check_negative_rho(input%nspin, KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d, &
                    denspot%rhov, rho_negative)
               if (rho_negative) then
-                  call corrections_for_negative_charge(iproc, nproc, at, denspot)
+                  call corrections_for_negative_charge(iproc, nproc, denspot)
               end if
 
               if ((pnrm<convCritMix .or. it_scc==nit_scc)) then
@@ -2461,7 +2461,7 @@ end if
       !!call vcopy(tmb%linmat%smat(3)%nvctr, tmparr(1), 1, tmb%linmat%kernel_%matrix_compr(1), 1)
       !!call f_free(tmparr)
       if (rho_negative) then
-          call corrections_for_negative_charge(iproc, nproc, at, denspot)
+          call corrections_for_negative_charge(iproc, nproc, denspot)
           !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
           !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
           !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
