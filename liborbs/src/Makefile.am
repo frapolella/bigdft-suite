@@ -51,6 +51,7 @@ endif
 
 liborbs_a_SOURCES = $(CONV_SOURCES) \
 	$(OCL_SOURCES) \
+	wavefunction.f90 \
 	profiling.f90 \
 	precisions.f90 \
 	errors.f90 \
@@ -120,6 +121,7 @@ modules = BOUNDS.@FC_MOD_EXT@ \
 	REFORMATTING.@FC_MOD_EXT@ \
 	ROTOTRANSLATIONS.@FC_MOD_EXT@ \
 	COMPRESSION.@FC_MOD_EXT@ \
+	LIBORBS_FUNCTIONS.@FC_MOD_EXT@ \
 	LIBORBS_IO.@FC_MOD_EXT@ \
 	LIBORBS_POTENTIALS.@FC_MOD_EXT@
 else
@@ -129,6 +131,7 @@ modules = bounds.@FC_MOD_EXT@ \
 	reformatting.@FC_MOD_EXT@ \
 	rototranslations.@FC_MOD_EXT@ \
 	compression.@FC_MOD_EXT@ \
+	liborbs_functions.@FC_MOD_EXT@ \
 	liborbs_io.@FC_MOD_EXT@ \
 	liborbs_potentials.@FC_MOD_EXT@
 endif
@@ -158,6 +161,7 @@ compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
 io.o: locregs.o precisions.o errors.o
+wavefunction.o: locregs.o locreg_operations.o potential.o
 workarrays.o: precisions.o errors.o locregs.o bounds.o
 
 convolut_new_per.o: precisions.o locregs.o

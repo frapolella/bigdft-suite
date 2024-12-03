@@ -37,8 +37,6 @@ module locreg_operations
      integer(f_address) :: psi_c_r, psi_f_r
      integer(f_address) :: psi_c_b, psi_f_b
      integer(f_address) :: psi_c_d, psi_f_d
-
-     integer(f_address), dimension(2) :: b_host
   end type workarrays_ocl_precond
 
   type, public :: workarrays_tolr
@@ -66,7 +64,6 @@ module locreg_operations
   public :: get_ocl_sumrho_sync, get_ocl_sumrho_async
 
   public :: create_ocl_precond, deallocate_ocl_precond
-  public :: set_ocl_precond_b, pin_ocl_precond_b, unpin_ocl_precond_b
 
   public :: create_workarrays_tolr, deallocate_workarrays_tolr, workarrays_tolr_add_plr, workarrays_tolr_allocate
   interface create_workarrays_tolr
@@ -2062,9 +2059,6 @@ module locreg_operations
       call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8, GPU%psi_f_b)
       call ocl_create_read_write_buffer(context, lr%wfd%nvctr_c*8, GPU%psi_c_d)
       call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8, GPU%psi_f_d)
-
-      GPU%b_host(1) = 0_f_address
-      GPU%b_host(2) = 0_f_address
     end subroutine create_ocl_precond
 
     subroutine set_ocl_precond_b(GPU, queue, lr, b)
@@ -2080,27 +2074,6 @@ module locreg_operations
            b(lr%wfd%nvctr_c + 1))
     end subroutine set_ocl_precond_b
 
-    subroutine pin_ocl_precond_b(GPU, context, queue, lr, b)
-      implicit none
-      type(workarrays_ocl_precond), intent(inout) :: GPU
-      integer(f_address), intent(in) :: context, queue
-      type(locreg_descriptors), intent(in) :: lr
-      real(wp), dimension(array_dim(lr)), intent(in) :: b
-
-      call ocl_pin_read_buffer(context, queue, lr%wfd%nvctr_c*8, b(1), GPU%b_host(1))
-      if (lr%wfd%nvctr_f > 0) &
-           call ocl_pin_read_buffer(context, queue, 7*lr%wfd%nvctr_f*8, &
-           b(lr%wfd%nvctr_c + 1), GPU%b_host(2))
-    end subroutine pin_ocl_precond_b
-
-    subroutine unpin_ocl_precond_b(GPU)
-      implicit none
-      type(workarrays_ocl_precond), intent(inout) :: GPU
-
-      if (GPU%b_host(1) /= 0_f_address) call ocl_release_mem_object(GPU%b_host(1))
-      if (GPU%b_host(2) /= 0_f_address) call ocl_release_mem_object(GPU%b_host(2))
-    end subroutine unpin_ocl_precond_b
-
     subroutine deallocate_ocl_precond(GPU)
       implicit none
       type(workarrays_ocl_precond), intent(inout) :: GPU
@@ -2111,7 +2084,6 @@ module locreg_operations
       call ocl_release_mem_object(GPU%psi_f_b)
       call ocl_release_mem_object(GPU%psi_c_d)
       call ocl_release_mem_object(GPU%psi_f_d)
-      call unpin_ocl_precond_b(GPU)
     end subroutine deallocate_ocl_precond
 
     subroutine precondition_residue_ocl(lr, queue, kxyz, hpsi, ncplx, &
