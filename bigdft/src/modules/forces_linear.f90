@@ -32,7 +32,6 @@ module forces_linear
       character(len=*), parameter :: subname='erf_stress'
       real(dp),allocatable :: rhog(:,:,:,:,:)
       real(dp),dimension(:),pointer :: rhor
-      integer :: ierr
       real(dp) :: p(3),g2,rloc,setv,fac
       real(dp) :: rx,ry,rz,sfr,sfi,rhore,rhoim
       real(dp) :: potg,potg2
@@ -926,7 +925,7 @@ module forces_linear
     end subroutine calculate_forces_kernel
 
 
-    subroutine local_hamiltonian_stress_linear(iproc, nproc, orbs, lzd, hx, hy, hz, npsidim, &
+    subroutine local_hamiltonian_stress_linear(iproc, nproc, orbs, lzd, npsidim, &
          psi, &!psit_c, psit_f, &
          collcom, msmat, maux, mmat, lsmat, lmat, tens)
       use module_precisions
@@ -941,7 +940,7 @@ module forces_linear
       use communications, only: transpose_localized
       use transposed_operations, only: calculate_overlap_transposed
       use locregs
-      use locreg_operations
+      use liborbs_functions
       use module_bigdft_arrays
       use chess_utils
       implicit none
@@ -953,7 +952,6 @@ module forces_linear
       type(sparse_matrix),intent(in) :: msmat
       type(linmat_auxiliary),intent(in) :: maux
       type(matrices),intent(inout) :: mmat, lmat
-      real(gp), intent(in) :: hx,hy,hz
       integer,intent(in) :: npsidim
       real(wp), dimension(npsidim), intent(in) :: psi
       !real(kind=8),dimension(collcom%ndimind_c),intent(inout) :: psit_c
@@ -964,7 +962,8 @@ module forces_linear
       integer :: iorb, iiorb, ilr, ist, idir, ispin
       !real(wp) :: kinstr(6)
       real(gp) :: tt
-      type(workarr_locham) :: w
+      type(wvf_manager) :: manager
+      type(wvf_daub_view), dimension(3) :: tmp
       real(kind=8),dimension(:,:),allocatable :: hpsit_c, hpsit_f, hpsi
       real(kind=8),dimension(:),allocatable :: psit_c, psit_f
     
@@ -972,23 +971,20 @@ module forces_linear
     
       !@ NEW ####################################################
     
-      hpsi = f_malloc((/npsidim,3/),id='hpsi')
+      hpsi = f_malloc((/npsidim*orbs%nspinor,3/),id='hpsi')
+      manager = wvf_manager_new(lzd%llr, orbs%nspinor)
     
-      call initialize_work_arrays_locham(lzd%nlr, lzd%llr, w)
       ist = 1
       do iorb=1,orbs%norbp
          iiorb = orbs%isorb + iorb
          ilr = orbs%inwhichlocreg(iiorb)
-    
-         !!psir = f_malloc0((/lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i,orbs%nspinor/),id='psir')
-         call reset_work_arrays_locham(w, Lzd%Llr(ilr), orbs%nspinor)
 
-         call psi_to_tpsi_dir(lzd%llr(ilr), psi(ist), w, &
+         tmp = wvf_kinetic_operator_dir(wvf_view_on_daub(manager, Lzd%Llr(ilr), psi(ist)), &
               hpsi(ist, 1), hpsi(ist, 2), hpsi(ist, 3))
               
-         ist = ist + array_dim(lzd%llr(ilr))
+         ist = ist + array_dim(lzd%llr(ilr)) * orbs%nspinor
       end do
-      call deallocate_work_arrays_locham(w)
+      call wvf_deallocate_manager(manager)
     
       psit_c = f_malloc(collcom%ndimind_c,id='psit_c')
       psit_f = f_malloc(7*collcom%ndimind_f,id='psit_f')
@@ -1005,7 +1001,7 @@ module forces_linear
             !tt = trace_sparse(iproc, nproc, msmat, lsmat, mmat%matrix_compr, lmat%matrix_compr, 1)
             tt = trace_AB(iproc, nproc, bigdft_mpi%mpi_comm, msmat, lsmat, mmat, lmat, ispin)
             !tens(idir) = tens(idir) + -8.0_gp/(hx*hy*hz)/real(lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i,gp)*tt
-            tens(idir) = tens(idir) - 2.0_gp*8.0_gp/(hx*hy*hz)/real(lzd%glr%mesh%ndim,gp)*tt
+            tens(idir) = tens(idir) - 2.0_gp/lzd%glr%mesh%volume_element/real(lzd%glr%mesh%ndim,gp)*tt
          end do
          tens(idir) = tens(idir)/real(nproc,kind=8) !divide by nproc since an allreduce will follow
       end do

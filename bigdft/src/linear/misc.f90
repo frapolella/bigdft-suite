@@ -14,7 +14,7 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
            filename, npsidim, psi, orbs, lzd_g, at, rxyz, dens, iorb_shift, lzd_l, in_which_locreg)
   use module_types
   !use module_interface2, except_this_one => write_orbital_density
-  use locreg_operations, only: lpsi_to_global2
+  use liborbs_functions
   use public_enums
   use locregs
   use module_bigdft_arrays
@@ -38,7 +38,8 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
 
   ! Local variables
   logical :: binary
-  real(kind=8),dimension(:),pointer :: psi_g
+  type(wvf_manager) :: manager
+  type(wvf_daub_view) :: psi_g
   integer :: iunit0, iunitx, iunity, iunitz, iorb, ispinor, ist, ncount, iiorb, ilr
   integer :: iorb_out0, iorb_outx, iorb_outy, iorb_outz, sdim, ldim, iorb_shift_
   character(len=500) :: filebase0, filebasex, filebasey, filebasez
@@ -73,8 +74,7 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
   !!    psi_g => psi
   !!end if
 
-  psi_g = f_malloc_ptr(array_dim(lzd_g%glr), id='psi_g')
-
+  manager = wvf_manager_new(orbs%nspinor)
 
   binary = (iformat==WF_FORMAT_BINARY)
 
@@ -89,20 +89,14 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
       !ilr = orbs%inwhichlocreg(iiorb)
       ilr = in_which_locreg_(iiorb)
       if (transform_to_global) then
-          sdim=array_dim(lzd_l%llr(ilr))
-          ldim=array_dim(lzd_l%glr)
-          call f_zero(psi_g)
-          call lpsi_to_global2(sdim, ldim, orbs%norb, 1, lzd_l%glr, &
-               lzd_l%llr(ilr), psi(ist:), psi_g)
+         psi_g = wvf_view_on_daub_glr(manager, lzd_l%glr, lzd_l%llr(ilr), psi(ist))
       else
-          sdim=array_dim(lzd_g%glr)
-          call vcopy(sdim, psi(ist), 1, psi_g(1), 1)
+         psi_g = wvf_view_on_daub(manager, lzd_l%glr, psisrc = psi(ist))
       end if
-      ist = ist + sdim
+      ist = ist + array_dim(lzd_l%llr(ilr)) * orbs%nspinor
       do ispinor=1,orbs%nspinor
-          if (orbs%nspinor/=1) stop 'write_orbital_density not implemented for nspinor/=1'
           call plot_one_orbdens(lzd_g%glr, at, orbs, rxyz, lzd_g%hgrids, filename, &
-               iorb, iorb_shift_, ispinor, binary, psi_g, dens)
+               iorb, iorb_shift_, ispinor, binary, psi_g%c%mem(1, ispinor), dens)
           !iunit0 = 101
           !iunit0 = 102
           !iunit0 = 103
@@ -134,13 +128,14 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
           !call f_close(iunity)
           !call f_close(iunitz)
           !!ist = ist + ncount
-      end do
+       end do
+       call wvf_manager_release(manager)
   end do
 
   !call deallocate_bounds(lzd_g%glr%geocode, lzd_g%glr%hybrid_on, lzd_g%glr%bounds)
 
   !if (transform_to_global) then
-      call f_free_ptr(psi_g)
+  call wvf_deallocate_manager(manager)
   call f_free(in_which_locreg_)
   !end if
 
@@ -213,7 +208,7 @@ end subroutine plot_one_orbdens
 !> Plots the orbitals
 subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
    use module_types
-   use locreg_operations
+   use liborbs_functions
    use locregs
    use module_bigdft_arrays
    implicit none
@@ -233,12 +228,12 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
    integer :: ixx, iyy, izz, maxid, i, ixmin, ixmax, iymin, iymax, izmin, izmax
    integer :: ilr
    real(kind=8) :: dixx, diyy, dizz, prevdiff, maxdiff, diff, dnrm2
-   real(kind=8), dimension(:), allocatable :: phir
    !real(kind=8), dimension(:,:,:), allocatable :: psig_c
    real(kind=8),dimension(3) :: rxyzdiff
    real(kind=8),dimension(3,11) :: rxyzref
    integer,dimension(4) :: closeid
-   type(workarr_sumrho) :: w
+   type(wvf_manager) :: manager
+   type(wvf_mesh_view) :: phir
    character(len=10) :: c1, c2, c3
    character(len=50) :: file1, file2, file3, file4, file5, file6, file7, file8, file9, file10, file11, file12
    logical :: dowrite, plot_axis, plot_diagonals, plot_neighbors
@@ -247,9 +242,8 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
    plot_diagonals=.false.!.true.
    plot_neighbors=.false.
 
-   phir = f_malloc(tmb%lzd%glr%mesh%ndim,id='phir')
+   manager = wvf_manager_new()
 
-   call initialize_work_arrays_sumrho(tmb%lzd%glr,w)
    rxyzref=-555.55d0
 
    istart=0
@@ -270,8 +264,7 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
    !write(*,*) 'write, tmb%orbs%nbasisp', tmb%orbs%norbp
     orbLoop: do iorb=1,tmb%orbs%norbp
         !!phir=0.d0
-        call f_zero(phir)
-        call daub_to_isf(tmb%lzd%glr,w,phi(istart+1),phir(1))
+        phir = wvf_view_on_daub(manager, tmb%lzd%glr, phi(istart+1))
         ilr=tmb%orbs%inwhichlocreg(tmb%orbs%isorb+iorb)
         iiAt=tmb%orbs%onwhichatom(tmb%orbs%isorb+iorb)
         ix0=nint(rxyz(1,iiAt)/hxh)!-15
@@ -420,14 +413,14 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
                    iy=iy-14
                    iz=iz-14
                    
-                   if (phir(jj)/=0.d0) then
+                   if (phir%c%mem(jj,1)/=0.d0) then
                        if (ix>ixmax) ixmax=ix
                        if (ix<ixmin) ixmin=ix
                        if (iy>iymax) iymax=iy
                        if (iy<iymin) iymin=iy
                        if (iz>izmax) izmax=iz
                        if (iz<izmin) izmin=iz
-                   end if
+                    end if
 
                    ixx=ix-ix0
                    iyy=iy-iy0
@@ -438,34 +431,34 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
 
                    if (plot_axis) then
                        ! Write along x-axis
-                       if(iyy==0 .and. izz==0) write(unit1,'(2es18.10)') dixx, phir(jj)
+                       if(iyy==0 .and. izz==0) write(unit1,'(2es18.10)') dixx, phir%c%mem(jj, 1)
 
                        ! Write along y-axis
-                       if(ixx==0 .and. izz==0) write(unit2,'(2es18.10)') diyy, phir(jj)
+                       if(ixx==0 .and. izz==0) write(unit2,'(2es18.10)') diyy, phir%c%mem(jj, 1)
 
                        ! Write along z-axis
-                       if(ixx==0 .and. iyy==0) write(unit3,'(2es18.10)') dizz, phir(jj)
+                       if(ixx==0 .and. iyy==0) write(unit3,'(2es18.10)') dizz, phir%c%mem(jj, 1)
                    end if
 
                    if (plot_diagonals) then
                        ! Write diagonal in octant +x,+y,+z
                        if (ixx==iyy .and. ixx==izz .and. iyy==izz) then
-                           write(unit4,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit4,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
 
                        ! Write diagonal in octant -x,+y,+z
                        if (-ixx==iyy .and. -ixx==izz .and. iyy==izz) then
-                           write(unit5,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit5,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
 
                        ! Write diagonal in octant -x,-y,+z
                        if (-ixx==-iyy .and. -ixx==izz .and. -iyy==izz) then
-                           write(unit6,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit6,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
 
                        ! Write diagonal in octant +x,-y,+z
                        if (ixx==-iyy .and. ixx==izz .and. -iyy==izz) then
-                           write(unit7,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit7,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
                    end if
 
@@ -474,28 +467,28 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
                        dowrite=gridpoint_close_to_straightline(ix, iy, iz, &
                            rxyz(1,iiat), rxyz(1,closeid(1)), hxh, hyh, hzh)
                        if (dowrite) then
-                           write(unit8,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit8,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
 
                        ! Write along line in direction of the second closest atom
                        dowrite=gridpoint_close_to_straightline(ix, iy, iz, &
                            rxyz(1,iiat), rxyz(1,closeid(2)), hxh, hyh, hzh)
                        if (dowrite) then
-                           write(unit9,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit9,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
 
                        ! Write along line in direction of the third closest atom
                        dowrite=gridpoint_close_to_straightline(ix, iy, iz, &
                            rxyz(1,iiat), rxyz(1,closeid(3)), hxh, hyh, hzh)
                        if (dowrite) then
-                           write(unit10,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit10,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
 
                        ! Write along line in direction of the fourth closest atom
                        dowrite=gridpoint_close_to_straightline(ix, iy, iz, &
                            rxyz(1,iiat), rxyz(1,closeid(4)), hxh, hyh, hzh)
                        if (dowrite) then
-                           write(unit11,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir(jj)
+                           write(unit11,'(2es18.10)') sqrt(dixx**2+diyy**2+dizz**2)*dsign(1.d0,dizz), phir%c%mem(jj, 1)
                        end if
                    end if
 
@@ -602,11 +595,10 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
 
         istart=istart+array_dim(tmb%lzd%glr)*tmb%orbs%nspinor
 
+        call wvf_manager_release(manager)
     end do orbLoop
 
-call deallocate_work_arrays_sumrho(w)
-call f_free(phir)
-
+    call wvf_deallocate_manager(manager)
 
 contains
 
@@ -1082,7 +1074,7 @@ end subroutine analyze_wavefunctions
 subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, sigma)
   use module_precisions
   use module_types
-  use locreg_operations
+  use liborbs_functions
   use locregs
   use at_domain, only: domain_geocode
   use module_bigdft_arrays
@@ -1097,20 +1089,15 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   real(kind=8),dimension(3),intent(out) :: center, sigma
 
   ! Local variables
-  type(workarr_sumrho) :: w
-  real(kind=8),dimension(:),allocatable :: psir
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: psir
   integer :: ind, i1, i2, i3
   real(kind=8) :: x, y, z, q
   real(kind=8),dimension(3) :: hhgrids, var
 
-  call initialize_work_arrays_sumrho(lr, w)
+  manager = wvf_manager_new()
 
-  psir = f_malloc(lr%mesh%ndim,id='psir')
-  ! Initialisation
-!!$  if (lr%geocode == 'F') call f_zero(psir)
-  if (domain_geocode(lr%mesh%dom) == 'F') call f_zero(psir)
-
-  call daub_to_isf(lr, w, psi, psir)
+  psir = wvf_view_on_daub(manager, lr, psi)
 
   hhgrids(1:3) = 0.5d0*hgrids(1:3)
 
@@ -1124,10 +1111,10 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
           do i1=1,lr%mesh%ndims(1)
               x = real(i3+ioffset(1),wp)*hhgrids(1)
               ind = ind + 1
-              center(1) = center(1) + psir(ind)**2*x
-              center(2) = center(2) + psir(ind)**2*y
-              center(3) = center(3) + psir(ind)**2*z
-              q = q + psir(ind)**2
+              center(1) = center(1) + psir%c%mem(ind,1)**2*x
+              center(2) = center(2) + psir%c%mem(ind,1)**2*y
+              center(3) = center(3) + psir%c%mem(ind,1)**2*z
+              q = q + psir%c%mem(ind,1)**2
           end do
       end do
   end do
@@ -1144,9 +1131,9 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
           do i1=1,lr%mesh%ndims(1)
               x = real(i3+ioffset(1),wp)*hhgrids(1)
               ind = ind + 1
-              var(1) = var(1) + psir(ind)**2*(x-center(1))**2
-              var(2) = var(2) + psir(ind)**2*(y-center(2))**2
-              var(3) = var(3) + psir(ind)**2*(z-center(3))**2
+              var(1) = var(1) + psir%c%mem(ind,1)**2*(x-center(1))**2
+              var(2) = var(2) + psir%c%mem(ind,1)**2*(y-center(2))**2
+              var(3) = var(3) + psir%c%mem(ind,1)**2*(z-center(3))**2
           end do
       end do
   end do
@@ -1157,8 +1144,7 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   sigma(2) = sqrt(var(2))
   sigma(3) = sqrt(var(3))
 
-  call f_free(psir)
-  call deallocate_work_arrays_sumrho(w)
+  call wvf_deallocate_manager(manager)
   !write(*,'(a,es16.8,5x,3(3es16.8,3x))') 'q, center(1:3), var(1:3), locregcenter',q, center(1:3), var(1:3), lr%locregcenter
 
 end subroutine analyze_one_wavefunction

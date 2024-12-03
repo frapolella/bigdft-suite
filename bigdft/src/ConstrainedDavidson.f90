@@ -53,7 +53,7 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
   use module_precisions
   use module_dpbox
   use module_types
-  use module_interfaces, only: orthogonalize
+  use module_interfaces, only: orthogonalize, preconditionall2
   use module_xc
   use locregs
   use yaml_output
@@ -473,7 +473,8 @@ subroutine constrained_davidson(iproc,nproc,in,at,&
      !
      ! apply preconditionner
      !
-     call preconditionall(orbsv,Lzd%Glr,hx,hy,hz,in%ncong,g,gnrm_fake,gnrm_fake)
+     call preconditionall2(iproc,nproc,orbsv,Lzd,in%ncong,orbsv%npsidim_orbs, &
+          g,gnrm_fake,gnrm_fake)
      !
      ! transpose gradients for orthogonalization and norm computation
      !

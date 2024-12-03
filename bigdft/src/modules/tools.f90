@@ -1281,7 +1281,7 @@ contains
     use module_types
     use module_bigdft_arrays
     use module_bigdft_config
-    use module_interfaces, only: gaussian_pswf_basis
+    use module_interfaces, only: gaussian_pswf_basis, preconditionall2
     use Poisson_Solver, except_dp => dp, except_gp => gp
     use gaussians, only: gaussian_basis, deallocate_gwf
     use module_xc
@@ -1581,7 +1581,8 @@ contains
     !the input function is psi
     call nanosec(itsc0)
     do j=1,ntimes
-       call preconditionall(orbs,Lzd%Glr,hx,hy,hz,ncong,hpsi,gnrm,gnrm_zero)
+       call preconditionall2(iproc,nproc,orbs,Lzd,ncong,orbs%npsidim_orbs,hpsi, &
+            gnrm,gnrm_zero)
     end do
     call nanosec(itsc1)
 
@@ -1794,7 +1795,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
   use module_types
   use module_xc
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use liborbs_potentials
   use module_bigdft_arrays
   use module_bigdft_profiling
@@ -1828,9 +1829,10 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
   integer :: iorb,npot,ispot,ispsi,ilr,ilr_orb,nhar,ispin!,jproc,ierr
   real(wp) :: exctXcoeff
   real(gp) :: ekin,epot,kx,ky,kz,eSICi,eSIC_DCi,hfac !n(c) etest
-  type(workarr_locham) :: wrk_lh
+  type(wvf_manager) :: manager
   real(wp), dimension(:,:), allocatable :: vsicpsir, vsic
-  real(wp), dimension(:,:), allocatable :: psir
+  type(wvf_mesh_view) :: psir
+  type(wvf_daub_view) :: tmp
   !!write(*,*) 'condition',(present(dpbox) .and. present(potential) .and. present(comgp))
 
   call f_routine(id='local_hamiltonian')
@@ -1852,6 +1854,8 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
           'ERROR (local_hamiltonian): potential method not compatible with SIC'
      stop
   end if
+
+  manager = wvf_manager_new(Lzd%llr, orbs%nspinor)
 
   ekin_sum=0.0_gp
   epot_sum=0.0_gp
@@ -1875,11 +1879,6 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
     nhar = orbs%nspin
     if (orbs%nspinor == 4) nhar=4
    
-    ! Wavefunction in real space
-    psir = f_malloc0((/ int(Lzd%Llr(ilr)%mesh%ndim), orbs%nspinor /),id='psir')
-
-    call initialize_work_arrays_locham(Lzd%Llr(ilr),orbs%nspinor,wrk_lh)  
-  
     ! wavefunction after application of the self-interaction potential
     if (ipotmethod == 2 .or. ipotmethod == 3) then
       vsicpsir = f_malloc((/ int(Lzd%Llr(ilr)%mesh%ndim), orbs%nspinor /),id='vsicpsir')
@@ -1900,8 +1899,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
 !!$                sum(psi(ispsi:&
 !!$                ispsi+array_dim(Lzd%Llr(ilr_orb))*orbs%nspinor-1))
 
-        
-      call daub_to_isf_locham(orbs%nspinor,Lzd%Llr(ilr),wrk_lh,psi(ispsi),psir(1,1))
+      psir = wvf_view_to_mesh(wvf_view_on_daub(manager, Lzd%Llr(ilr), psi(ispsi)), store = .true.)
 
       !calculate the ODP, to be added to VPsi array
    
@@ -1909,7 +1907,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       if (ipotmethod == 2 .or. ipotmethod == 3) then 
          !in this scheme first we have calculated the potential then we apply it
          call vcopy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,&
-              psir(1,1),1,vsicpsir(1,1),1)
+              psir%c%mem(1,1),1,vsicpsir(1,1),1)
          if (ipotmethod == 2) then
             !Perdew-Zunger SIC scheme
             hfac = orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb) / &
@@ -1918,7 +1916,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
             if (iorb+orbs%isorb > orbs%norbu) ispin = 2
             !in this scheme the application of the potential is already done
             call PZ_SIC_potential(nhar,orbs%nspinor,hfac,ispin,Lzd%Llr(ilr),xc,&
-                 pkernel,psir,vsic,eSIC_DCi)
+                 pkernel,psir%c,vsic,eSIC_DCi)
             call psir_to_vpsi(npot,orbs%nspinor,Lzd%Llr(ilr),&
                  vsic, vsicpsir,eSICi)
          else
@@ -1932,7 +1930,7 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       end if
    
       call psir_to_vpsi(npot,orbs%nspinor,Lzd%llr(ilr),&
-           pot(1),psir(1,1),epot,confdata=confdatarr(iorb))
+           pot(1),psir%c%mem,epot,confdata=confdatarr(iorb))
 
 !!$      !this ispot has to be better defined inside denspot structure
 !!$      print *,'orbs, epot',orbs%isorb+iorb,epot,orbs%ispot(iorb),&
@@ -1942,30 +1940,24 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       if (ipotmethod==1) then !Exact Exchange
          ispot=1+int(Lzd%Llr(ilr)%mesh%ndim)*(orbs%nspin+iorb-1)
          !add to the psir function the part of the potential coming from the exact exchange
-         call axpy(int(Lzd%Llr(ilr)%mesh%ndim),exctXcoeff,pot(ispot),1,psir(1,1),1)
+         call axpy(int(Lzd%Llr(ilr)%mesh%ndim),exctXcoeff,pot(ispot),1,psir%c%mem(1,1),1)
       else if (ipotmethod == 2) then !PZ scheme
          !subtract the sic potential from the vpsi function
-         call axpy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,-alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
+         call axpy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,-alphaSIC,vsicpsir(1,1),1,psir%c%mem(1,1),1)
          !add the SIC correction to the potential energy
          epot=epot-alphaSIC*eSICi
          !accumulate the Double-Counted SIC energy
          eSIC_DC=eSIC_DC+alphaSIC*eSIC_DCi
       else if (ipotmethod == 3) then !NK scheme
          !add the sic potential from the vpsi function
-         call axpy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,alphaSIC,vsicpsir(1,1),1,psir(1,1),1)
+         call axpy(int(Lzd%Llr(ilr)%mesh%ndim)*orbs%nspinor,alphaSIC,vsicpsir(1,1),1,psir%c%mem(1,1),1)
          epot=epot+alphaSIC*eSICi
          !accumulate the Double-Counted SIC energy
          eSIC_DC=eSIC_DC+alphaSIC*orbs%kwgts(orbs%iokpt(iorb))*orbs%occup(iorb+orbs%isorb)*eSICi
       end if
    
       !apply the kinetic term, sum with the potential and transform back to Daubechies basis
-      !k-point values, if present
-      kx=orbs%kpts(1,orbs%iokpt(iorb))
-      ky=orbs%kpts(2,orbs%iokpt(iorb))
-      kz=orbs%kpts(3,orbs%iokpt(iorb))
- 
-      call isf_to_daub_kinetic(Lzd%Llr(ilr),kx,ky,kz,orbs%nspinor,wrk_lh,&
-           psir(1,1),hpsi(ispsi),ekin)
+      tmp = wvf_kinetic_operator(psir, hpsi(ispsi), ekin = ekin, kpt = orbs%kpts(:,orbs%iokpt(iorb)))
 
 !!$      print *,'iorb+orbs%isorb,AFTER',iorb+orbs%isorb,&
 !!$                sum(hpsi(ispsi:&
@@ -1978,16 +1970,16 @@ subroutine local_hamiltonian_old(iproc,nproc,npsidim_orbs,orbs,Lzd,hx,hy,hz,&
       ispsi=ispsi+array_dim(Lzd%Llr(ilr))*orbs%nspinor
       !print *,'iorb,epot',orbs%isorb+iorb,epot
 
+      call wvf_manager_release(manager)
     enddo loop_orbs
    
     !deallocations of work arrays
-    call f_free(psir)
+    call wvf_deallocate_manager(manager)
 
     if (ipotmethod == 2 .or. ipotmethod ==3) then
        call f_free(vsicpsir)
     end if
     if (ipotmethod == 2) call f_free(vsic)
-    call deallocate_work_arrays_locham(wrk_lh)
    
   end do loop_lr
 !!$end if

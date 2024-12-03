@@ -28,7 +28,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   use Poisson_Solver, only: pkernel_allocate_cavity
   use public_enums
   use f_enums
-  use locreg_operations
   use locregs_init, only: initLocregs,lr_set
   use orbitalbasis
   use chess_base, only: chess_init
@@ -535,6 +534,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      !this routine should go in the locreg_operation module
      subroutine test_preconditioning()
        use locregs
+       use locreg_operations
        use mpif_module, only: mpi_wtime
        implicit none
 
@@ -542,8 +542,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
        integer :: iorb, iiorb, ilr, ncplx, ist, i, ierr, ii, jj
        logical :: with_confpot
        real(gp) :: kx, ky, kz
-       type(workarrays_quartic_convolutions),dimension(:),allocatable :: precond_convol_workarrays
-       type(workarr_precond),dimension(:),allocatable :: precond_workarrays
        real(kind=8),dimension(:),allocatable :: phi
        real(kind=8) :: t1, t2, time, tt, maxtime
        integer,parameter :: nit=5
@@ -567,27 +565,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
        phi = f_malloc(lnpsidim_orbs,id='phi')
        phi=1.d-5
-
-      allocate(precond_convol_workarrays(lorbs%norbp))
-      allocate(precond_workarrays(lorbs%norbp))
-      do iorb=1,lorbs%norbp
-          iiorb=lorbs%isorb+iorb
-          ilr=lorbs%inwhichlocreg(iiorb)
-          with_confpot = .true.
-          call init_local_work_arrays(lzd_lin%llr(ilr), with_confpot, &
-               precond_convol_workarrays(iorb))
-          kx=lorbs%kpts(1,lorbs%iokpt(iorb))
-          ky=lorbs%kpts(2,lorbs%iokpt(iorb))
-          kz=lorbs%kpts(3,lorbs%iokpt(iorb))
-          if (kx**2+ky**2+kz**2 > 0.0_gp .or. lorbs%nspinor==2 ) then
-             ncplx=2
-          else
-             ncplx=1
-          end if
-!!$          call allocate_work_arrays(lzd_lin%llr(ilr)%geocode, lzd_lin%llr(ilr)%hybrid_on, &
-          call allocate_work_arrays(lzd_lin%llr(ilr), ncplx, precond_workarrays(iorb))
-      end do
-
 
       call f_zero(times_convol)
 
@@ -613,7 +590,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
                     lzd_lin%hgrids(1), lzd_lin%hgrids(2), lzd_lin%hgrids(3), &
                     lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), &
                     phi(1+ist), lzd_lin%llr(ilr)%locregCenter,&
-                    1.d-3, 4, precond_convol_workarrays(iorb), precond_workarrays(iorb))
+                    1.d-3, 4)
                t2 = mpi_wtime()
                times(i) = t2-t1
            end do
@@ -633,25 +610,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
            ist = ist + array_dim(lzd_lin%llr(ilr))*ncplx
        end do
        write(20000+iproc,'(a)') '==========================='
-
-       do iorb=1,lorbs%norbp
-           iiorb=lorbs%isorb+iorb
-           ilr=lorbs%inwhichlocreg(iiorb)
-           call deallocate_workarrays_quartic_convolutions(precond_convol_workarrays(iorb))
-           kx=lorbs%kpts(1,lorbs%iokpt(iorb))
-           ky=lorbs%kpts(2,lorbs%iokpt(iorb))
-           kz=lorbs%kpts(3,lorbs%iokpt(iorb))
-           if (kx**2+ky**2+kz**2 > 0.0_gp .or. lorbs%nspinor==2 ) then
-              ncplx=2
-           else
-              ncplx=1
-           end if
-!!$           call deallocate_work_arrays(lzd_lin%llr(ilr)%geocode, lzd_lin%llr(ilr)%hybrid_on, &
-           call deallocate_work_arrays(lzd_lin%llr(ilr)%mesh, lzd_lin%llr(ilr)%hybrid_on, &
-                ncplx, precond_workarrays(iorb))
-       end do
-       deallocate(precond_convol_workarrays)
-       deallocate(precond_workarrays)
 
        call f_free(phi)
 

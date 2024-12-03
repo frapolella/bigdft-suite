@@ -5,6 +5,7 @@ module psp_projectors_base
   use locregs
   use compression
   use locreg_operations
+  use liborbs_functions, only: wvf_manager
   use pspiof_m, only: pspiof_projector_t
   use m_pawrad, only: pawrad_type
   use m_pawtab, only: pawtab_type
@@ -114,7 +115,7 @@ module psp_projectors_base
      type(locreg_descriptors), pointer :: glr
      type(workarrays_projectors) :: wpr
      type(locreg_descriptors), pointer :: lr
-     type(workarr_sumrho) :: wcol
+     type(wvf_manager) :: wcol
   end type atomic_projector_iter
 
   type, public :: DFT_PSP_projector_iter
@@ -383,7 +384,6 @@ contains
     call atomic_projector_iter_start(iter)
 
     call nullify_workarrays_projectors(iter%wpr)
-    call nullify_work_arrays_sumrho(iter%wcol)
   end subroutine atomic_projector_iter_new
 
   subroutine atomic_projector_iter_set_destination(iter, proj)
@@ -398,6 +398,7 @@ contains
     use module_bigdft_arrays
     use f_precisions
     use dictionaries
+    use liborbs_functions
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
     type(f_enumerator), intent(in) :: method
@@ -407,6 +408,7 @@ contains
     nullify(iter%proj_tmp)
     nullify(iter%glr)
     call nullify_workarrays_projectors(iter%wpr)
+    iter%wcol = wvf_manager()
     if (iter%method == PROJECTION_1D_SEPARABLE) then
        if (iter%lmax > 0 .and. iter%nc > 0) then
           iter%proj_tmp = f_malloc_ptr(iter%nc * (2*iter%lmax-1), id = 'proj_tmp')
@@ -421,7 +423,7 @@ contains
          & iter%method == PROJECTION_MP_COLLOCATION) then
        iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim, kind=f_long), &
             & id = 'proj_tmp')
-       call initialize_work_arrays_sumrho(iter%lr, iter%wcol)
+       iter%wcol = wvf_manager_new()
     else
        call f_err_throw("Unknown projection method.", &
             & err_name = 'BIGDFT_RUNTIME_ERROR')
@@ -430,12 +432,13 @@ contains
 
   subroutine atomic_projector_iter_free(iter)
     use module_bigdft_arrays
+    use liborbs_functions
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
 
     if (associated(iter%proj_tmp)) call f_free_ptr(iter%proj_tmp)
     call deallocate_workarrays_projectors(iter%wpr)
-    call deallocate_work_arrays_sumrho(iter%wcol)
+    call wvf_deallocate_manager(iter%wcol)
   end subroutine atomic_projector_iter_free
 
   subroutine atomic_projector_iter_start(iter)
@@ -689,6 +692,7 @@ contains
     use pspiof_m, only: pspiof_projector_eval
     use f_utils, only: f_zero
     use gaussians, only: ylm_coefficients, ylm_coefficients_new
+    use liborbs_functions
     implicit none
     type(pspiof_projector_t), intent(in) :: rfunc
     integer, intent(in) :: ider !<direction in which to perform the derivative (0 if any)
@@ -699,7 +703,7 @@ contains
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
     real(wp), dimension(array_dim(lr),ncplx_p, 2 * l - 1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
-    type(workarr_sumrho), intent(inout) :: w
+    type(wvf_manager), intent(inout) :: w
     integer, intent(in), optional :: mp_order
 
     !local variables
@@ -710,6 +714,7 @@ contains
     integer, dimension(2,3) :: nbox
     double precision, parameter :: radius=10.d0
     double precision, parameter :: eps_mach=1.d-12
+    type(wvf_daub_view) :: tmp
     !$ integer, external :: omp_get_thread_num, omp_get_num_threads
 
     call f_zero(psi)
@@ -742,7 +747,7 @@ contains
        end do
        call box_iter_merge(boxit)
        !$omp end parallel
-       call isf_to_daub(lr, w, projector_real, psi(1,1, ylm%m))
+       tmp = wvf_view_to_daub(wvf_view_on_mesh(w, lr, projector_real),  psi(1,1,ylm%m))
     end do
   end subroutine rfuncs_to_wavelets_collocation
 
@@ -798,6 +803,7 @@ contains
     use f_utils, only: f_zero
     use gaussians, only: ylm_coefficients, ylm_coefficients_new
     use module_bigdft_arrays
+    use liborbs_functions
     implicit none
     type(pawrad_type), intent(in) :: pawrad
     real(dp), dimension(pawrad%mesh_size), intent(in) :: tproj
@@ -809,7 +815,7 @@ contains
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
     real(wp), dimension(array_dim(lr),ncplx_p, 2 * l - 1), intent(out) :: psi
     real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
-    type(workarr_sumrho), intent(inout) :: w
+    type(wvf_manager), intent(inout) :: w
     integer, intent(in), optional :: mp_order
 
     !local variables
@@ -821,6 +827,7 @@ contains
     real(gp), dimension(:), allocatable :: d2
     integer, dimension(2,3) :: nbox
     double precision, parameter :: eps_mach=1.d-12
+    type(wvf_daub_view) :: tmp
     !$ integer, external :: omp_get_thread_num, omp_get_num_threads
 
     call f_zero(psi)
@@ -861,7 +868,7 @@ contains
        end do
        call box_iter_merge(boxit)
        !$omp end parallel
-       call isf_to_daub(lr, w, projector_real, psi(1,1, ylm%m))
+       tmp = wvf_view_to_daub(wvf_view_on_mesh(w, lr, projector_real),  psi(1,1,ylm%m))
     end do
     call f_free(d2)
   end subroutine paw_to_wavelets_collocation

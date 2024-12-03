@@ -18,7 +18,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   use module_precisions
   use module_interfaces, only: inputguess_gaussian_orbitals, &
        & write_eigenvalues_data
-  use get_basis, only: getLocalizedBasis, allocate_precond_arrays, deallocate_precond_arrays
+  use get_basis, only: getLocalizedBasis
   use get_kernel, only: get_coeff
   use module_bigdft_scf_cycle, only: write_energies
   use module_types
@@ -93,8 +93,6 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   real(kind=8),dimension(:),allocatable :: tmparr, prefactor_inguess
   real(kind=8) :: prefac
   character(len=20) :: atomname
-  type(workarrays_quartic_convolutions),dimension(:),pointer :: precond_convol_workarrays
-  type(workarr_precond),dimension(:),pointer :: precond_workarrays
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
   !type(work_mpiaccumulate) :: energs_work
   type(aoig_data),dimension(:),allocatable :: aoig_default
@@ -883,7 +881,6 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
      end if
      order_taylor=input%lin%order_taylor ! since this is intent(inout)
      !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
-     call allocate_precond_arrays(tmb%orbs, tmb%lzd, tmb%confdatarr, precond_convol_workarrays, precond_workarrays)
      wt_philarge = work_transpose_null()
      wt_hphi = work_transpose_null()
      wt_phi = work_transpose_null()
@@ -903,11 +900,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           input%lin%gnrm_dynamic, input%lin%min_gnrm_for_dynamic, &
           can_use_ham, order_taylor, input%lin%max_inversion_error, input%kappa_conv, &
           input%correction_co_contra, &
-          precond_convol_workarrays, precond_workarrays, &
           wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
           input%lin%reset_DIIS_history, input%store_overlap_matrices, input)
      ! call deallocate_work_mpiaccumulate(fnrm_work)
-     call deallocate_precond_arrays(tmb%orbs, tmb%lzd, precond_convol_workarrays, precond_workarrays)
      call deallocate_work_transpose(wt_philarge)
      call deallocate_work_transpose(wt_hphi)
      call deallocate_work_transpose(wt_phi)

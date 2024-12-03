@@ -3448,7 +3448,7 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   use ao_inguess, only: atomic_info
   use module_types
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use at_domain, only: domain_geocode
   use module_bigdft_arrays
   use module_bigdft_mpi
@@ -3468,11 +3468,14 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   !Local Variables
   character(len = *), parameter :: subname = "input_wf_memory"
   integer :: iorb,nbox,npsir,ist,i,l,k,i1,i2,i3,l1,l2,l3,p1,p2,p3,ii1,ii2,ii3
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: tmp
+  type(wvf_daub_view) :: tmp2
   real(wp), dimension(:,:,:), allocatable :: psir,psir_old
   real(wp) :: hhx_old,hhy_old,hhz_old,hhx,hhy,hhz,dgrid1,dgrid2,dgrid3,expfct,x,y,z,s1,s2,s3
   real(wp) :: s1d1,s1d2,s1d3,s2d1,s2d2,s2d3,s3d1,s3d2,s3d3,norm_1,norm_2,norm_3,norm,radius,jacdet
   real(wp), dimension(-1:1) :: coeff,ipv,ipv2
+  real(wp), dimension(:), pointer :: sub_psiold, sub_psi
 
 
   !To reduce the size, use real(kind=4)
@@ -3497,7 +3500,6 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
 
  ! Daubechies to ISF
   npsir=1
-  call initialize_work_arrays_sumrho(Lzd_old%Glr,w)
   nbox = int(lzd_old%Glr%mesh%ndim)
 
   psir_old = f_malloc0((/ nbox, npsir, orbs%norbp /),id='psir_old')
@@ -3510,12 +3512,14 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
 
   !call to_zero(lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i*5, shift(1,1))
 
+  manager = wvf_manager_new()
   ist=1
   loop_orbs: do iorb=1,orbs%norbp
-     call daub_to_isf(Lzd_old%Glr,w,psi_old(ist),psir_old(1,1,iorb))
+     sub_psiold => f_subptr(psi_old, from = ist, size = array_dim(Lzd_old%Glr))
+     tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, Lzd_old%Glr, sub_psiold), psir_old(1,1,iorb))
      ist=ist+array_dim(Lzd_old%Glr)
   end do loop_orbs
-  call deallocate_work_arrays_sumrho(w)
+  call wvf_deallocate_manager(manager)
 
   hhx_old = 0.5*hx_old
   hhy_old = 0.5*hy_old
@@ -3764,15 +3768,16 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   !$OMP END PARALLEL DO
   end do
 
-  call initialize_work_arrays_sumrho(Lzd%Glr,w)
-
+  manager = wvf_manager_new()
   ist=1
   loop_orbs_back: do iorb=1,orbs%norbp
-        call isf_to_daub(Lzd%Glr,w,psir(1,1,iorb),psi(ist))
-        ist=ist+array_dim(Lzd%Glr)
-  end do loop_orbs_back
+     tmp = wvf_view_on_mesh(manager, Lzd%Glr, psir(1,1,iorb))
 
-  call deallocate_work_arrays_sumrho(w)
+     sub_psi => f_subptr(psi, from = ist, size = array_dim(Lzd%Glr))
+     tmp2 = wvf_view_to_daub(tmp, sub_psi)
+     ist=ist+array_dim(Lzd%Glr)
+  end do loop_orbs_back
+  call wvf_deallocate_manager(manager)
 
   call f_free(psir_old)
   call f_free(psir)
