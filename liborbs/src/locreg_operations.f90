@@ -46,7 +46,7 @@ module locreg_operations
      integer, dimension(:), pointer :: nbsegs_cf, keyag_lin_cf
   end type workarrays_tolr
 
-  public :: psir_to_vpsi,isf_to_daub_kinetic, daub_to_isf_locham
+  public :: isf_to_daub_kinetic, daub_to_isf_locham, psi_to_tpsi
   public :: daub_to_isf_ocl, isf_to_daub_ocl
   public :: full_locham_ocl_async
   public :: precondition_residue_ocl
@@ -1125,98 +1125,6 @@ module locreg_operations
 
     END SUBROUTINE global_to_local
 
-    !> apply the potential to the psir wavefunction and calculate potential energy
-    subroutine psir_to_vpsi(npot,nspinor,lr,pot,vpsir,epot,confdata,vpsir_noconf,econf)
-      use dynamic_memory
-      use at_domain, only: domain_geocode
-      use liborbs_potentials, only: confpot_data
-      implicit none
-      integer, intent(in) :: npot,nspinor
-      type(locreg_descriptors), intent(in) :: lr !< localization region of the wavefunction
-      real(wp), dimension(lr%mesh%ndim,npot), intent(in) :: pot
-      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout) :: vpsir
-      real(gp), intent(out) :: epot
-      type(confpot_data), intent(in), optional :: confdata !< data for the confining potential
-      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout), optional :: vpsir_noconf !< wavefunction with  the potential without confinement applied
-      real(gp), intent(out),optional :: econf !< confinement energy
-      !local variables
-      logical :: confining
-      integer, dimension(3) :: ishift !temporary variable in view of wavefunction creation
-
-      call f_routine(id='psir_to_vpsi')
-
-      !write(*,'(a,a4,2l5)') 'in psir_to_vpsi: lr%geocode, present(vpsir_noconf), present(econf)', lr%geocode, present(vpsir_noconf), present(econf)
-
-      epot=0.0_gp
-      ishift=(/0,0,0/)
-      confining=present(confdata)
-      if (confining) confining= (confdata%potorder /=0)
-
-      if (confining) then
-!!$         if (lr%geocode == 'F') then
-         if (domain_geocode(lr%mesh%dom) == 'F') then
-            if (present(vpsir_noconf)) then
-               if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
-               !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf_noconf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                    nspinor,npot,vpsir,pot,epot,&
-                    confdata,lr%bounds%ibyyzz_r,vpsir_noconf,econf)
-               !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r,psir_noconf=vpsir_noconf,econf=econf)
-            else
-               !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                    nspinor,npot,vpsir,pot,epot,&
-                    confdata,lr%bounds%ibyyzz_r)
-               !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r)
-            end if
-         else
-!!!if (present(vpsir_noconf)) then
-!!!if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
-!!!!call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!!    call apply_potential_lr_conf_noconf_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!!         lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!!         ishift,lr%d%n2,lr%d%n3,&
-!!!         nspinor,npot,vpsir,pot,epot,&
-!!!         confdata,vpsir_noconf,econf)
-!!!         !confdata=confdata)
-!!!else
-            call apply_potential_lr_conf_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 ishift,&
-                 nspinor,npot,vpsir,pot,epot,&
-                 confdata)
-            !confdata=confdata)
-!!! end if
-         end if
-
-      else
-
-!!$         if (lr%geocode == 'F') then
-         if (domain_geocode(lr%mesh%dom) == 'F') then
-            !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_bounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                 nspinor,npot,vpsir,pot,epot,&
-                 lr%bounds%ibyyzz_r)
-            !     ibyyzz_r=lr%bounds%ibyyzz_r)
-         else
-            !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 ishift,&
-                 nspinor,npot,vpsir,pot,epot)
-         end if
-      end if
-
-      call f_release_routine()
-
-    end subroutine psir_to_vpsi
-    
     subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
       use liborbs_precisions
       use compression
@@ -1584,6 +1492,286 @@ module locreg_operations
       end select
 
     END SUBROUTINE isf_to_daub_kinetic
+    
+    subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
+      use liborbs_precisions
+      use locregs
+      use workarrays
+      use at_domain, only: domain_geocode
+      use wrapper_linalg
+      use f_utils, only: f_zero
+      implicit none
+      integer, intent(in) :: nspinor
+      real(gp), dimension(3), intent(in) :: kptv
+      type(locreg_descriptors), intent(in) :: lr
+      type(workarr_locham), intent(inout) :: w
+      real(wp), dimension(array_dim(lr),nspinor), intent(in) :: psi
+      real(gp), intent(out) :: ekin
+      real(wp), dimension(array_dim(lr),nspinor), intent(inout) :: hpsi
+      real(wp), dimension(6), optional :: k_strten
+      !Local variables
+      logical, parameter :: transpose=.false.
+      logical :: usekpts
+      integer :: idx
+      real(gp) :: ekino
+      real(wp), dimension(0:7), parameter :: scal = (/ 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp /)
+      real(wp), dimension(6) :: kstrten,kstrteno
+
+
+      !control whether the k points are to be used
+      !real k-point different from Gamma still not implemented
+      usekpts = nrm2(3,kptv(1),1) > 0.0_gp .or. nspinor == 2
+
+      !call MPI_COMM_RANK(bigdft_mpi%mpi_comm,iproc,ierr)
+      ekin=0.0_gp
+
+      kstrten=0.0_wp
+!!$  select case(lr%geocode)
+      select case(domain_geocode(lr%mesh%dom))
+      case('F')
+
+         !here kpoints cannot be used (for the moment, to be activated for the 
+         !localisation region scheme
+         if (usekpts) stop 'K points not allowed for Free BC locham'
+
+         do idx=1,nspinor
+            call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+                 w%x_c(1,idx), w%x_f(1,idx), psi(1,idx), scal, &
+                 w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
+
+            call f_zero(w%y_c(1,idx),w%nyc)
+            call f_zero(w%y_f(1,idx),w%nyf)
+
+            call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
+                 lr%mesh_coarse%hgrids(1),lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3), &
+                 lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
+                 lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
+                 w%x_c(1,idx),w%x_f(1,idx),&
+                 w%y_c(1,idx),w%y_f(1,idx),ekino, &
+                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),111)
+            ekin=ekin+ekino
+
+            !new compression routine in standard form
+            call compress_and_accumulate_standard(lr%wfd, lr%nboxc, lr%nboxf, &
+                 hpsi(1,idx), w%y_c(1,idx), w%y_f(1,idx))
+
+         end do
+
+      case('S')
+
+         if (usekpts) then
+            !first calculate the proper arrays then transpose them before passing to the
+            !proper routine
+            do idx=1,nspinor
+               call uncompress_slab_scal(lr%wfd, lr%nboxc, lr%mesh_fine, &
+                    w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+            end do
+
+            !Transposition of the work arrays (use y_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%x_c,w%y_c,.true.)
+            call f_zero(w%y_c)
+
+            ! compute the kinetic part and add  it to psi_out
+            ! the kinetic energy is calculated at the same time
+            ! do this thing for both components of the spinors
+            do idx=1,nspinor,2
+               call convolut_kinetic_slab_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino,kptv(1),kptv(2),kptv(3))
+               ekin=ekin+ekino        
+            end do
+
+            !re-Transposition of the work arrays (use x_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%y_c,w%x_c,.false.)
+
+            do idx=1,nspinor
+               !new compression routine in mixed form
+               call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+
+            end do
+
+         else
+            do idx=1,nspinor
+               call uncompress_slab_scal(lr%wfd, lr%nboxc, lr%mesh_fine, &
+                    w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+
+               call f_zero(w%y_c(1,idx),w%nyc)
+               ! compute the kinetic part and add  it to psi_out
+               ! the kinetic energy is calculated at the same time
+               call convolut_kinetic_slab_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino)
+               ekin=ekin+ekino
+
+               !new compression routine in mixed form
+               call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+            end do
+         end if
+
+      case('P')
+
+         if (lr%hybrid_on) then
+
+            !here kpoints cannot be used, such BC are used in general to mimic the Free BC
+            if (usekpts) stop 'K points not allowed for hybrid BC locham'
+
+            !here the grid spacing is not halved
+            do idx=1,nspinor
+               call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, w%x_c(1,idx), w%x_f(1,idx), &
+                    psi(1,idx), scal, w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
+
+               call f_zero(w%y_c(1,idx),w%nyc)
+               call f_zero(w%y_f(1,idx),w%nyf)
+
+               call convolut_kinetic_hyb_T(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
+                    lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
+                    lr%mesh_coarse%hgrids,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
+                    w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),lr%bounds%kb%ibyz_f,&
+                    lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
+               kstrten=kstrten+kstrteno
+               !ekin=ekin+ekino
+
+               call compress_and_accumulate_standard(lr%wfd, lr%nboxc, lr%nboxf, &
+                    hpsi(1,idx), w%y_c(1,idx), w%y_f(1,idx))
+
+            end do
+         else
+
+            if (usekpts) then
+
+               do idx=1,nspinor
+                  call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+               end do
+
+               if (transpose) then
+                  !Transposition of the work arrays (use psir as workspace)
+                  call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                       w%x_c,w%y_c,.true.)
+
+                  call f_zero(w%y_c)
+                  ! compute the kinetic part and add  it to psi_out
+                  ! the kinetic energy is calculated at the same time
+                  do idx=1,nspinor,2
+                     !print *,'AAA',2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,hgridh
+
+                     call convolut_kinetic_per_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                          lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kptv(1),kptv(2),kptv(3))
+                     kstrten=kstrten+kstrteno
+                     !ekin=ekin+ekino
+                  end do
+
+                  !Transposition of the work arrays (use psir as workspace)
+                  call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                       w%y_c,w%x_c,.false.)
+
+               else
+                  call f_zero(w%y_c)
+                  do idx=1,nspinor,2
+                     call convolut_kinetic_per_T_k_notranspose( &
+                          lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                          lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kptv(1),kptv(2),kptv(3))
+                     kstrten=kstrten+kstrteno
+                  end do
+               end if
+
+               do idx=1,nspinor
+
+                  call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                       w%y_c(1,idx),w%x_c(1,idx))
+                  call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                       hpsi(1,idx), w%x_c(1,idx))
+
+               end do
+            else
+               !first calculate the proper arrays then transpose them before passing to the
+               !proper routine
+               do idx=1,nspinor
+                  call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+
+                  call f_zero(w%y_c(1,idx),w%nyc)
+                  ! compute the kinetic part and add  it to psi_out
+                  ! the kinetic energy is calculated at the same time
+                  call convolut_kinetic_per_t(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                       lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
+                  kstrten=kstrten+kstrteno
+
+                  call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                       w%y_c(1,idx),w%x_c(1,idx))
+                  call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                       hpsi(1,idx), w%x_c(1,idx))
+
+               end do
+            end if
+
+         end if
+         ekin=ekin+kstrten(1)+kstrten(2)+kstrten(3)
+         if (present(k_strten)) k_strten=kstrten 
+
+      case('W')
+
+
+         if (usekpts) then
+            !first calculate the proper arrays then transpose them before passing to the
+            !proper routine
+            do idx=1,nspinor
+               call uncompress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+            end do
+
+            !Transposition of the work arrays (use y_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%x_c,w%y_c,.true.)
+            call f_zero(w%y_c(1,1),nspinor*w%nyc)
+
+            ! compute the kinetic part and add  it to psi_out
+            ! the kinetic energy is calculated at the same time
+            ! do this thing for both components of the spinors
+            do idx=1,nspinor,2
+               call convolut_kinetic_wire_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino,kptv(1),kptv(2),kptv(3))
+               ekin=ekin+ekino        
+            end do
+
+            !re-Transposition of the work arrays (use x_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%y_c,w%x_c,.false.)
+
+            do idx=1,nspinor
+               !new compression routine in mixed form
+               call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+
+            end do
+
+         else
+            do idx=1,nspinor
+               call uncompress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+
+               call f_zero(w%y_c(1,idx),w%nyc)
+               ! compute the kinetic part and add  it to psi_out
+               ! the kinetic energy is calculated at the same time
+               call convolut_kinetic_wire_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino)
+               ekin=ekin+ekino
+
+               !new compression routine in mixed form
+               call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+            end do
+         end if
+      end select
+
+    END SUBROUTINE psi_to_tpsi
 
     subroutine daub_to_isf_ocl(lr, queue, psi_r, psi, w)
       use f_precisions, only: f_address
