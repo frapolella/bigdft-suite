@@ -40,6 +40,7 @@ subroutine checkDiff(mdiff, n1, n2, n3, per, acell)
   use f_functions
   use locregs
   use locreg_operations
+  use workarrays
   use numerics
   use at_domain
   use dynamic_memory
@@ -182,6 +183,7 @@ subroutine isf_to_daub_kinetic_clone(hx,hy,hz,kx,ky,kz,nspinor,lr,w,psir,hpsi,ek
   use liborbs_precisions
   use locregs
   use locreg_operations
+  use workarrays
   use at_domain
   implicit none
   !include 'libconvf.h'

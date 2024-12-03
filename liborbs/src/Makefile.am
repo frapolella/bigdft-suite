@@ -71,6 +71,7 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	locreg_operations.f90 \
 	locregs_basics.f90 \
 	bounds.f90 \
+	workarrays.f90 \
 	scalar_product.f90 \
 	rototranslations.f90 \
 	initlocregs.f90 \
@@ -144,9 +145,9 @@ test_LDADD = $(liborbs_library)
 locregs.o: compression.o bounds.o profiling.o errors.o
 reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
-locreg_operations.o: locregs.o precisions.o potential.o
+locreg_operations.o: locregs.o precisions.o potential.o workarrays.o
 locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precisions.o
-daubisf.o: compression.o locregs.o locreg_operations.o precisions.o
+daubisf.o: compression.o locregs.o workarrays.o precisions.o
 test.o: locregs.o
 rototranslations.o: precisions.o
 initlocregs.o: locregs.o precisions.o errors.o
@@ -156,7 +157,8 @@ potential.o: precisions.o locregs.o
 compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
-io.f90: locregs.o precisions.o errors.o
+io.o: locregs.o precisions.o errors.o
+workarrays.o: precisions.o errors.o locregs.o bounds.o
 
 convolut_new_per.o: precisions.o locregs.o
 combined_shrink_optim.o: precisions.o

@@ -49,7 +49,7 @@ contains
     use liborbs_precisions
     use liborbs_potentials
     use locregs
-    use locreg_operations
+    use workarrays
     use at_domain
     implicit none
     type(locreg_descriptors), intent(in) :: lr
@@ -57,11 +57,11 @@ contains
     integer, intent(in) :: ncplx
     real(wp), dimension(:), intent(in) :: psi
 
-    type(workarrays_quartic_convolutions) :: lin_w
+    type(workarr_quartic_convolutions) :: lin_w
     type(workarr_precond) :: w
     real(wp) :: scpr, ref
 
-    call allocate_work_arrays(lr, ncplx, w)
+    call initialize_work_arrays_precond(lr, ncplx, w)
     call precondition_ket(0, confdata, ncplx, (/ 0._gp, 0._gp, 0._gp /), &
          lr, -0.5_gp, -0.4_gp, psi, scpr, w, lin_w)
     call compare(scpr, 1._wp, "norm", tol = 2.d-5)
@@ -76,7 +76,7 @@ contains
        ref = 0.99998226983_wp
     end select
     call compare(sum(psi**2), ref, "after preconditioning", tol = 1d-11)
-    call deallocate_work_arrays(lr%mesh, lr%hybrid_on, ncplx, w)
+    call deallocate_work_arrays_precond(w)
   end subroutine check_nocong
 
   subroutine check_cong(lr, confdata, ncplx, psi)
@@ -85,6 +85,7 @@ contains
     use liborbs_potentials
     use locregs
     use locreg_operations
+    use workarrays
     use dynamic_memory
     use at_domain
     implicit none
@@ -93,7 +94,7 @@ contains
     integer, intent(in) :: ncplx
     real(wp), dimension(:), intent(in) :: psi
 
-    type(workarrays_quartic_convolutions) :: lin_w
+    type(workarr_quartic_convolutions) :: lin_w
     type(workarr_precond) :: w
     real(wp) :: scpr, ref
     real(wp), dimension(:), allocatable :: psi_
@@ -101,11 +102,11 @@ contains
 
     if (ncplx > 1) then
        psi_ = f_malloc(psi, id = "psi")
-       call allocate_work_arrays(lr, ncplx, w)
+       call initialize_work_arrays_precond(lr, ncplx, w)
        call memspace_work_arrays_precond(lr, ncplx, memwork)
        call precondition_ket(6, confdata, ncplx, (/ 0.1_gp, 0.2_gp, 0.3_gp /), &
             lr, -0.5_gp, -0.4_gp, psi_, scpr, w, lin_w)
-       call deallocate_work_arrays(lr%mesh, lr%hybrid_on, ncplx, w)
+       call deallocate_work_arrays_precond(w)
        call compare(scpr, 1._wp, "norm", tol = 2.d-5)
        select case(domain_geocode(lr%mesh_coarse%dom))
        case('W')
@@ -123,17 +124,17 @@ contains
     end if
     psi_ = f_malloc(psi(1:array_dim(lr)), id = "psi")
     psi_ = psi_ * sqrt(real(ncplx))
-    call allocate_work_arrays(lr, 1, w)
+    call initialize_work_arrays_precond(lr, 1, w)
     call memspace_work_arrays_precond(lr, 1, memwork)
     if (confdata%potorder > 0) then
-       call init_local_work_arrays(lr, .true., lin_w)
+       call initialize_work_arrays_quartic(lr, .true., lin_w)
     end if
     call precondition_ket(6, confdata, 1, (/ 0._gp, 0._gp, 0._gp /), &
          lr, -0.5_gp, -0.4_gp, psi_, scpr, w, lin_w)
     if (confdata%potorder > 0) then
-       call deallocate_workarrays_quartic_convolutions(lin_w)
+       call deallocate_work_arrays_quartic(lin_w)
     end if
-    call deallocate_work_arrays(lr%mesh, lr%hybrid_on, 1, w)
+    call deallocate_work_arrays_precond(w)
     call compare(scpr, 1._wp, "norm", tol = 2.d-5)
     select case(domain_geocode(lr%mesh_coarse%dom))
     case('F')

@@ -5,7 +5,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
   use liborbs_errors
   use compression
   use locregs
-  use locreg_operations
+  use workarrays
   use liborbs_potentials
   use at_domain, only: domain_geocode
   implicit none
@@ -15,7 +15,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
   real(gp), dimension(0:7), intent(in) :: scal
   real(wp), dimension(array_dim(lr),ncplx), intent(in) ::  x
   type(workarr_precond), intent(inout) :: w
-  type(workarrays_quartic_convolutions), intent(inout) :: wq
+  type(workarr_quartic_convolutions), intent(inout) :: wq
   real(wp), dimension(array_dim(lr),ncplx), intent(out) ::  y
   type(confpot_data), intent(in) :: confdata
   !local variables
@@ -24,7 +24,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
   if (domain_geocode(lr%mesh%dom) == 'F' .and. confdata%prefac <= 0._gp .and. confdata%potorder <= 0) then
      do idx=1,ncplx
         call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
-                w%xpsig_c, w%xpsig_f, x(1,idx), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
+                w%x_c, w%x_f, x(1,idx), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
 
            !commented out, not working correctly        
 !!$        if (sseprecond) then
@@ -39,11 +39,11 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), & 
                 cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
                 lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
-                w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,w%x_f1,w%x_f2,w%x_f3)
+                w%x_c,w%x_f,w%y_c,w%y_f,w%x_f1,w%x_f2,w%x_f3)
 !!$        end if
 
         call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
-             y(1,idx), w%ypsig_c, w%ypsig_f, scal)
+             y(1,idx), w%y_c, w%y_f, scal)
      end do
   else if (domain_geocode(lr%mesh%dom) == 'F') then
      do idx=1,ncplx        
@@ -95,7 +95,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
      if (lr%hybrid_on) then
         do idx=1,ncplx
            call apply_hp_hyb(lr, cprecr, x(1,idx), y(1,idx), &
-                w%x_f, w%x_c, w%x_f1, w%x_f2, w%x_f3, w%y_f, w%ypsig_c)
+                w%x_f, w%x_c, w%x_f1, w%x_f2, w%x_f3, w%y_f, w%y_c)
         end do
      else
         if (ncplx == 1) then
@@ -379,7 +379,7 @@ subroutine precong(lr, ncong,cprecr,hpsi)
   use dynamic_memory
   use wrapper_linalg
   use locregs
-  use locreg_operations
+  use workarrays
   implicit none
   integer, intent(in) :: ncong
   real(gp), intent(in) :: cprecr
@@ -396,7 +396,7 @@ subroutine precong(lr, ncong,cprecr,hpsi)
   real(wp), dimension(:), allocatable :: rpsi,ppsi,wpsi
   type(workarr_precond) :: w
 
-  call allocate_work_arrays(lr, 1, w)
+  call initialize_work_arrays_precond(lr, 1, w)
 
   rpsi = f_malloc(array_dim(lr),id='rpsi')
   call precondition_preconditioner(lr, 1, scal, cprecr, w, hpsi, rpsi)
@@ -405,16 +405,16 @@ subroutine precong(lr, ncong,cprecr,hpsi)
   wpsi = f_malloc(array_dim(lr),id='wpsi')
 
   call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
-       w%xpsig_c, w%xpsig_f, hpsi(1), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
+       w%x_c, w%x_f, hpsi(1), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
 
   call Convolkinetic(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
        lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), & 
        cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
        lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
-       w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,w%x_f1,w%x_f2,w%x_f3)
+       w%x_c,w%x_f,w%y_c,w%y_f,w%x_f1,w%x_f2,w%x_f3)
 
   call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
-       wpsi, w%ypsig_c, w%ypsig_f, scal)
+       wpsi, w%y_c, w%y_f, scal)
 
   !$omp parallel default(shared)&   !*
   !$omp private(i,tt)
@@ -430,16 +430,16 @@ subroutine precong(lr, ncong,cprecr,hpsi)
   loop_precond: do icong=2,ncong
 
      call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
-          w%xpsig_c, w%xpsig_f, ppsi(1), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
+          w%x_c, w%x_f, ppsi(1), scal(0:3), w%x_f1, w%x_f2, w%x_f3)
 
      call Convolkinetic(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
           lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3), & 
           cprecr,lr%mesh_coarse%hgrids(1),lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
           lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
-          w%xpsig_c,w%xpsig_f,w%ypsig_c,w%ypsig_f,w%x_f1,w%x_f2,w%x_f3)
+          w%x_c,w%x_f,w%y_c,w%y_f,w%x_f1,w%x_f2,w%x_f3)
 
      call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
-          wpsi, w%ypsig_c, w%ypsig_f, scal)
+          wpsi, w%y_c, w%y_f, scal)
 
      alpha1=0.0_wp 
      alpha2=0.0_wp
@@ -548,14 +548,14 @@ subroutine precong(lr, ncong,cprecr,hpsi)
   call f_free(ppsi)
   call f_free(wpsi)
 
-  call deallocate_work_arrays(lr%mesh_coarse, .false., 1, w)
+  call deallocate_work_arrays_precond(w)
      
 END SUBROUTINE precong
 
 subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
   use liborbs_precisions
   use locregs
-  use locreg_operations
+  use workarrays
   use at_domain, only: domain_geocode
   use dynamic_memory
   use f_utils
@@ -629,10 +629,10 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
      call f_zero(w%x_f1)
      call f_zero(w%x_f2)
      call f_zero(w%x_f3)
-     call f_zero(w%xpsig_c)
-     call f_zero(w%xpsig_f)
-     call f_zero(w%ypsig_c)
-     call f_zero(w%ypsig_f)
+     call f_zero(w%x_c)
+     call f_zero(w%x_f)
+     call f_zero(w%y_c)
+     call f_zero(w%y_f)
 
 !!$  else if (lr%geocode == 'P') then
   else if (domain_geocode(lr%mesh%dom) == 'P') then
@@ -664,7 +664,7 @@ subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
         call f_zero(w%x_f1)
         call f_zero(w%x_f2)
         call f_zero(w%x_f3)
-        call f_zero(w%ypsig_c)
+        call f_zero(w%y_c)
         call f_zero(w%y_f)
 
      else
@@ -794,7 +794,7 @@ subroutine precondition_ket(ncong,confdata,ncplx,kpoint,lr,eval,eval_zero,hpsi,s
   use liborbs_precisions
   use wrapper_linalg, only: nrm2
   use locregs
-  use locreg_operations
+  use workarrays
   use liborbs_potentials
   use at_domain, only: domain_geocode
   implicit none
@@ -806,7 +806,7 @@ subroutine precondition_ket(ncong,confdata,ncplx,kpoint,lr,eval,eval_zero,hpsi,s
   real(wp), intent(out) :: scpr
   real(wp), dimension(ncplx*array_dim(lr)), intent(inout) :: hpsi
   !> convolution workarrays for the linear case
-  type(workarrays_quartic_convolutions), intent(inout) :: lin_prec_conv_work
+  type(workarr_quartic_convolutions), intent(inout) :: lin_prec_conv_work
   type(workarr_precond), intent(inout) :: prec_work
   !local variables
   real(wp) :: cprecr
@@ -831,8 +831,7 @@ subroutine precondition_ket(ncong,confdata,ncplx,kpoint,lr,eval,eval_zero,hpsi,s
   else !normal preconditioner
      !case active only in the linear scaling case
      if(confdata%prefac > 0.0_gp .or. confdata%potorder > 0)then
-        call zero_local_work_arrays(lr%mesh_coarse%ndims(1)-1, lr%mesh_coarse%ndims(2)-1, &
-             lr%mesh_coarse%ndims(3)-1, .true., lin_prec_conv_work)
+        call reset_work_arrays_quartic(lin_prec_conv_work, lr, .true.)
         ! When preconditioning the support functions, take as eigenvalue -0.5, as the Kohn-Sham
         ! eigenvalues do not really have a meaning for the support functions
         call cprecr_from_eval(lr%mesh_coarse,eval_zero,-0.5d0,cprecr)
@@ -849,7 +848,7 @@ end subroutine precondition_ket
 subroutine precondition_residue(lr,ncplx,ncong,cprecr,kx,ky,kz,x,confdata,w,wq)
   use liborbs_precisions
   use locregs
-  use locreg_operations
+  use workarrays
   use dynamic_memory
   use wrapper_linalg
   use liborbs_potentials
@@ -861,7 +860,7 @@ subroutine precondition_residue(lr,ncplx,ncong,cprecr,kx,ky,kz,x,confdata,w,wq)
   type(locreg_descriptors), intent(in) :: lr
   real(wp), dimension(array_dim(lr)*ncplx), intent(inout) :: x
   type(workarr_precond), intent(inout) :: w
-  type(workarrays_quartic_convolutions), intent(inout) :: wq
+  type(workarr_quartic_convolutions), intent(inout) :: wq
   type(confpot_data), intent(in) :: confdata
   ! local variables
   character(len=*), parameter :: subname='precondition_residue'

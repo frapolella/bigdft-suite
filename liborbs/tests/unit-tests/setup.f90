@@ -251,6 +251,7 @@ contains
   subroutine setup_psi(data, ncplx)
     use liborbs_precisions
     use dynamic_memory
+    use workarrays
     implicit none
     type(setup_data), intent(inout) :: data
     integer, intent(in), optional :: ncplx
@@ -278,6 +279,7 @@ contains
   subroutine setup_tmb(data, ilr, ncplx)
     use liborbs_precisions
     use dynamic_memory
+    use workarrays
     implicit none
     type(setup_data), intent(inout) :: data
     integer, intent(in) :: ilr
