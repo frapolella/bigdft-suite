@@ -263,7 +263,7 @@ contains
 
     if (.not. associated(data%psir)) call setup_psir(data)
 
-    call initialize_work_arrays_sumrho(data%lr, .true., w)
+    call initialize_work_arrays_sumrho(data%lr, w)
     data%psi = f_malloc0_ptr(ncplx_ * array_dim(data%lr), id = "psi")
     do i = 1, ncplx_
        psiref_copy = f_malloc(data%psir, id = "psiref_copy")
@@ -291,7 +291,7 @@ contains
 
     if (.not. associated(data%psir)) call setup_psir(data, ilr)
 
-    call initialize_work_arrays_sumrho(data%llr(ilr), .true., w)
+    call initialize_work_arrays_sumrho(data%llr(ilr), w)
     data%tmb = f_malloc0_ptr(ncplx_ * array_dim(data%llr(ilr)), id = "psi")
     do i = 1, ncplx_
        psiref_copy = f_malloc(data%psir, id = "psiref_copy")

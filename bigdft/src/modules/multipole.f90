@@ -1907,7 +1907,7 @@ module multipole
       !iterate over the orbital_basis
       psi_it=orbital_basis_iterator(psi_ob)
       do while(ket_next_locreg(psi_it))
-         call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
+         call initialize_work_arrays_sumrho(psi_it%lr,w)
          !minval((psi_it%lr%mesh_coarse%ndims-1)*0.5d0*hgrids)+1.e-3_gp*maxval(hgrids)
          rmax = min((psi_it%lr%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
               (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
@@ -2019,7 +2019,7 @@ module multipole
       !iterate over the orbital_basis
       psi_it=orbital_basis_iterator(psi_ob)
       do while(ket_next_locreg(psi_it))
-         call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
+         call initialize_work_arrays_sumrho(psi_it%lr,w)
          rmax = min((psi_it%lr%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
               (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
               (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
@@ -3775,7 +3775,7 @@ module multipole
    do iorb=1,orbs%norbp
       iiorb=orbs%isorb+iorb
       ilr=orbs%inwhichlocreg(iiorb)
-      call initialize_work_arrays_sumrho(lzd%llr(ilr),.true.,w)
+      call initialize_work_arrays_sumrho(lzd%llr(ilr),w)
       call isf_to_daub(lzd%llr(ilr), w, phi2r(istr), phi2(ist))
       call deallocate_work_arrays_sumrho(w)
       ist = ist + array_dim(lzd%llr(ilr))
@@ -4048,10 +4048,10 @@ module multipole
       iiorb=tmb%orbs%isorb+iorb
       ilr=tmb%orbs%inwhichlocreg(iiorb)
       iat=tmb%orbs%onwhichatom(iiorb)
-      call initialize_work_arrays_sumrho(tmb%lzd%Llr(ilr),.true.,w)
+      call initialize_work_arrays_sumrho(tmb%lzd%Llr(ilr),w)
       ! Transform the support function to real space
       call daub_to_isf(tmb%lzd%llr(ilr), w, phi_ortho(ist), phir(istr))
-      call initialize_work_arrays_sumrho(tmb%lzd%llr(ilr),.false.,w)
+      call reset_work_arrays_sumrho(w,tmb%lzd%llr(ilr))
       ! Transform the functions which is constantly one to wavelets
       call isf_to_daub(tmb%lzd%llr(ilr), w, phi1r(istr), phi1(ist))
       call deallocate_work_arrays_sumrho(w)

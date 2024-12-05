@@ -177,7 +177,7 @@ program kinetic_operator
       call initialize_real_space_conversion(isf_m=16)
     
       projector_real=f_malloc(lr%mesh%ndim,id='projector_real') 
-      call initialize_work_arrays_sumrho(lr,.true.,w)
+      call initialize_work_arrays_sumrho(lr,w)
 
       if (iproc==0) then
          call yaml_mapping_open('Some checks')

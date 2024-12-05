@@ -64,20 +64,20 @@ contains
     real(wp) :: ref
     integer(f_long) :: memwork
 
-    call initialize_work_arrays_sumrho(lr, .true., w)
+    call initialize_work_arrays_sumrho(lr, w)
     call memspace_work_arrays_sumrho(lr, memwork)
     select case(domain_geocode(lr%mesh_coarse%dom))
     case('F')
        call compare(memwork, int(182782, f_long), "memory")
     case('W')
-       call compare(memwork, int(246799, f_long), "memory")
+       call compare(memwork, int(246796, f_long), "memory")
     case('S')
-       call compare(memwork, int(139043, f_long), "memory")
+       call compare(memwork, int(139040, f_long), "memory")
     case('P')
        if (lr%hybrid_on) then
-          call compare(memwork, int(74795, f_long), "memory")
+          call compare(memwork, int(76675, f_long), "memory")
        else
-          call compare(memwork, int(84483, f_long), "memory")
+          call compare(memwork, int(84480, f_long), "memory")
        end if
     end select
 
@@ -122,8 +122,9 @@ contains
     real(wp), dimension(:), allocatable :: psi
     real(wp), dimension(:), allocatable :: psir
     real(wp) :: ref
-    integer(f_long), parameter :: nspinor = 2
-    integer(f_long) :: i, memwork
+    integer, parameter :: nspinor = 2
+    integer :: i
+    integer(f_long) :: memwork
 
     call initialize_work_arrays_locham(lr, int(nspinor), w)
     call memspace_work_arrays_locham(lr, memwork)
@@ -149,7 +150,7 @@ contains
     ! filter out non representable frequencies.
     do i = 1, nspinor
        psiref_copy = f_malloc(psiref, id = "psiref_copy")
-       call initialize_work_arrays_sumrho(lr, .true., ws)
+       call initialize_work_arrays_sumrho(lr, ws)
        call isf_to_daub(lr, ws, psiref_copy, psi(1 + (i-1) * array_dim(lr)))
        call deallocate_work_arrays_sumrho(ws)
        call f_free(psiref_copy)

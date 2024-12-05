@@ -2078,7 +2078,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
   !helmholtz-based preconditioning
   ilr=1 !for the moment only cubic version
-  call initialize_work_arrays_sumrho(wfn%Lzd%Llr(ilr),.true.,w)
+  call initialize_work_arrays_sumrho(wfn%Lzd%Llr(ilr),w)
   !box elements size
   nbox=int(wfn%Lzd%Llr(ilr)%mesh%ndim)
 

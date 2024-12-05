@@ -45,7 +45,7 @@ subroutine exact_exchange_potential(psi_ob,iproc,nproc,glr,dpbox,&
 
   eexctX=0.0_gp
 
-  call initialize_work_arrays_sumrho(glr,.true.,w)
+  call initialize_work_arrays_sumrho(glr,w)
   
   !save the value of the previous offset of the kernel
   !kerneloff=pkernel(1)
@@ -344,7 +344,7 @@ subroutine prepare_psirocc(iproc,nproc,glr,orbsocc,dpbox,psiocc,psirocc)
   integer, dimension(:,:), allocatable :: ncommocc
   real(wp), dimension(:), allocatable :: psiwocc
 
-  call initialize_work_arrays_sumrho(glr,.true.,w)
+  call initialize_work_arrays_sumrho(glr,w)
 
   psiwocc = f_malloc0(max(dpbox_exctx_dim(dpbox, orbsocc%norb, orbsocc%norbp), 1),id='psiwocc')
 
@@ -469,7 +469,7 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   !iterate over the orbital_basis
   psi_it=orbital_basis_iterator(psi_ob)
   do while(ket_next_locreg(psi_it))
-     call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
+     call initialize_work_arrays_sumrho(psi_it%lr,w)
      do while(ket_next(psi_it,ilr=psi_it%ilr))
         call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,psir((psi_it%iorbp-1)*psi_it%lr%mesh%ndim + 1))
      end do
@@ -636,7 +636,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,glr,orbsocc,orbsvirt,
 
   !call timing(iproc,'Exchangecorr  ','ON')
 
-  call initialize_work_arrays_sumrho(glr,.true.,w)
+  call initialize_work_arrays_sumrho(glr,w)
   
 !!$  if (geocode == 'F') then
   if (domain_geocode(glr%mesh%dom) == 'F') then

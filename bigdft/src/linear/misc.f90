@@ -249,7 +249,7 @@ subroutine plotOrbitals(iproc, tmb, phi, nat, rxyz, hxh, hyh, hzh, it, basename)
 
    phir = f_malloc(tmb%lzd%glr%mesh%ndim,id='phir')
 
-   call initialize_work_arrays_sumrho(tmb%lzd%glr,.true.,w)
+   call initialize_work_arrays_sumrho(tmb%lzd%glr,w)
    rxyzref=-555.55d0
 
    istart=0
@@ -1103,7 +1103,7 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   real(kind=8) :: x, y, z, q
   real(kind=8),dimension(3) :: hhgrids, var
 
-  call initialize_work_arrays_sumrho(lr, .true., w)
+  call initialize_work_arrays_sumrho(lr, w)
 
   psir = f_malloc(lr%mesh%ndim,id='psir')
   ! Initialisation

@@ -1948,7 +1948,7 @@ module communications
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inWhichLocreg(iiorb)
-          call initialize_work_arrays_sumrho(lzd%Llr(ilr),.true.,w)
+          call initialize_work_arrays_sumrho(lzd%Llr(ilr),w)
           call daub_to_isf(lzd%Llr(ilr), w, lphi(ist), psir(istr))
           call deallocate_work_arrays_sumrho(w)
           ist = ist + array_dim(lzd%Llr(ilr))

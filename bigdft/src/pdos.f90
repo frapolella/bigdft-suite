@@ -39,7 +39,7 @@ subroutine spatially_resolved_dos(ob,output_dir)
   loop_glr: do while(ket_next_locreg(psi_it))
      call f_assert(assert_cubic,&
           'Spatially resolved density of states only valid with nlr=1')
-     call initialize_work_arrays_sumrho(psi_it%lr,.true.,w)
+     call initialize_work_arrays_sumrho(psi_it%lr,w)
      !real space basis function, per orbital components
      psir = f_malloc(1.to.psi_it%ket_dims,id='psir')
      !hpsir = f_malloc(1.to.psi_it%ket_dims,id='hpsir')
