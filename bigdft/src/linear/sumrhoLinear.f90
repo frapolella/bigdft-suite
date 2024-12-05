@@ -81,7 +81,7 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
      Lnscatterarr(:,2) = Lzd%Llr(ilr)%mesh%ndims(3) 
 
 
-     call initialize_work_arrays_sumrho(Lzd%Llr(ilr),.true.,w)
+     call initialize_work_arrays_sumrho(Lzd%Llr(ilr),w)
      rho_p = f_malloc0(Lzd%Llr(ilr)%mesh%ndim*nspinn,id='rho_p')
      psir = f_malloc((/ int(Lzd%Llr(ilr)%mesh%ndim), npsir /),id='psir')
   
