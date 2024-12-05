@@ -1558,7 +1558,7 @@ contains
        if (exist_list) then
           call dict_init(dict_run)
           call f_err_open_try()
-          call merge_input_file_to_dict(dict_run,posinp_id,bigdft_mpi)
+          call merge_input_file_to_dict(dict_run,trim(posinp_id),bigdft_mpi)
           !verify if yaml_parsing found errors
           if (f_err_check()) ierr = f_get_last_error(err_msg)
           call f_err_close_try()

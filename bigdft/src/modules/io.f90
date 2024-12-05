@@ -2729,45 +2729,13 @@ contains
      type(io_descriptor) :: descr
 
      type(dictionary), pointer :: allwaves, tags, glr, w
-     integer(kind = 8) :: cbuf, cbuf_len
-     character, dimension(:), allocatable :: fbuf
-     logical :: ok
      integer :: islash
-     external :: getFileContent,copyCBuffer,freeCBuffer
 
      nullify(allwaves)
      call dict_init(tags)
      call set(tags // TAG_GLOBAL, "")
      call set(tags // TAG_ASTRUCT, "")
-     if (present(mpi_env)) then
-        if (mpi_env%iproc == 0) then
-           call f_file_exists(filename, exists = ok)
-           if (ok) then
-              call getFileContent(cbuf, cbuf_len, filename, len(filename))
-           else
-              cbuf_len = -1
-           end if
-        end if
-
-        if (mpi_env%nproc > 1) call fmpi_bcast(cbuf_len,comm=mpi_env%mpi_comm)
-
-        if (cbuf_len > 0) then
-           fbuf=f_malloc0_str(1,int(cbuf_len),id='fbuf')
-           if (mpi_env%iproc == 0) then
-              call copyCBuffer(fbuf, cbuf, cbuf_len)
-              call freeCBuffer(cbuf)
-           end if
-           if (mpi_env%nproc > 1) call fmpi_bcast(fbuf,comm=mpi_env%mpi_comm)
-
-           call yaml_parse_from_char_array(allwaves, fbuf, tags)
-           call f_free_str(1,fbuf)
-        end if
-     else
-        call f_file_exists(filename, exists = ok)
-        if (ok) then
-           call yaml_parse_from_file(allwaves, filename, tags)
-        end if
-     end if
+     call yaml_parse_from_file(allwaves, filename, tags, mpi_env)
 
      nullify(glr)
      if (dict_isdict(tags // TAG_GLOBAL)) then

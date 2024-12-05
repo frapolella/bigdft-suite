@@ -16,7 +16,7 @@ module dynamic_memory_base
   use yaml_strings!, only: yaml_toa,yaml_date_and_time_toa,operator(//),f_string
   use module_f_malloc
   use f_precisions
-  use yaml_parse, only: yaml_load
+  use yaml_parse_base, only: yaml_load
   use yaml_output, only: yaml_map
   use f_utils, only: f_time,f_zero,f_sizeof,f_get_option,f_size
   use iso_c_binding

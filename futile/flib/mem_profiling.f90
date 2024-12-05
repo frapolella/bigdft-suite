@@ -195,7 +195,7 @@ contains
   !> Test the existence of /proc/<pid>/status and read it (yaml format)
   !! for linux architecture
   subroutine get_proc_status_dict(dict)
-    use yaml_parse
+    use yaml_parse_base
     use f_utils
     use yaml_strings, only: f_strcpy,yaml_toa
     use dictionaries
