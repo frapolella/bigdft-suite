@@ -32,7 +32,7 @@ END SUBROUTINE bind_dict_dump_to_file
 
 subroutine bind_dict_parse(dict, buf)
   use dictionaries, only: dictionary, operator(//), dict_len,operator(.pop.),dict_free
-  use yaml_parse, only: yaml_parse_from_string
+  use yaml_parse_base, only: yaml_parse_from_string
   implicit none
   type(dictionary), pointer :: dict
   character(len = *), intent(in) :: buf

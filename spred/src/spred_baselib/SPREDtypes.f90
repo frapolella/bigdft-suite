@@ -99,7 +99,7 @@ contains
     use SPREDbase
     use dictionaries
     !use yaml_output, only :yaml_map
-    use yaml_parse, only: yaml_parse_from_char_array
+    use yaml_parse, only: yaml_parse_from_file
     use yaml_output
     implicit none
     !Arguments
@@ -107,38 +107,14 @@ contains
     character(len = *), intent(in) :: fname      !< Name of the file where the dictionary has to be read from
     type(mpi_environment), intent(in) :: mpi_env !< Environment of the reading. Used for broadcasting the result
     !local variables
-    integer(kind = 8) :: cbuf, cbuf_len
     integer :: ierr
     character(len = max_field_length) :: val
-    character, dimension(:), allocatable :: fbuf
     type(dictionary), pointer :: udict
-    external :: getFileContent,copyCBuffer,freeCBuffer
 
     call f_routine(id='merge_input_file_to_dict')
-    if (mpi_env%iproc == 0) then
-       call getFileContent(cbuf, cbuf_len, fname, len_trim(fname))
-    end if
-
-    if (mpi_env%nproc > 1) call fmpi_bcast(cbuf_len,comm=mpi_env%mpi_comm)
-    fbuf=f_malloc0_str(1,int(cbuf_len),id='fbuf')
-
-    if (mpi_env%iproc == 0) then
-       call copyCBuffer(fbuf, cbuf, cbuf_len)
-       call freeCBuffer(cbuf)
-!!       if (mpi_env%nproc > 1 .and. cbuf_len > 0) &
-!!            & call mpi_bcast(fbuf(1), int(cbuf_len), MPI_CHARACTER, 0,
-!!            mpi_env%mpi_comm, ierr)
-!!    else
-!!       if (cbuf_len > 0) call mpi_bcast(fbuf(1), int(cbuf_len), MPI_CHARACTER,
-!!       0, mpi_env%mpi_comm, ierr)
-    end if
-
-    !this call can be replaced with the size of the character array
-    if (mpi_env%nproc > 1) call fmpi_bcast(fbuf,comm=mpi_env%mpi_comm)
 
     call f_err_open_try()
-    call yaml_parse_from_char_array(udict, fbuf)
-    call f_free_str(1,fbuf)
+    call yaml_parse_from_file(udict, fname, mpi_env = mpi_env)
     ! Handle with possible partial dictionary.
     if (dict_len(udict) > 0) then
        call dict_update(dict, udict // 0)

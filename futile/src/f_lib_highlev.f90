@@ -40,7 +40,8 @@ subroutine initialize_flib_errors()
   use dictionaries, only: dictionaries_errors
   use yaml_output, only: yaml_output_errors
   use f_utils, only: f_utils_errors
-  use yaml_parse, only: yaml_parse_errors
+  use yaml_parse_base, only: yaml_parse_errors
+  use yaml_parse, only: yaml_cl_errors
   use dynamic_memory, only: dynamic_memory_errors
   use f_refcnts, only: refcnts_errors
   use time_profiling, only: timing_errors
@@ -52,6 +53,7 @@ subroutine initialize_flib_errors()
   call yaml_output_errors()
   !Initialize the error to parse yaml documents
   call yaml_parse_errors()
+  call yaml_cl_errors()
   call refcnts_errors()
   call dynamic_memory_errors()
   call timing_errors()
@@ -126,7 +128,7 @@ subroutine f_lib_finalize()
   use dictionaries, only: f_err_finalize,dict_get_num,dictionary_check_leak
   use dynamic_memory, only: f_malloc_finalize
   use yaml_output, only: yaml_close_all_streams,yaml_map,yaml_comment!,yaml_walltime_toa
-  use yaml_parse, only: yaml_parse_errors_finalize
+  use yaml_parse_base, only: yaml_parse_errors_finalize
   use time_profiling, only: f_timing_finalize,f_clock
   use yaml_strings, only: operator(//)
   use f_utils, only: f_humantime
@@ -162,7 +164,7 @@ subroutine f_lib_finalize_noreport()
   use dynamic_memory, only: f_malloc_finalize
   use dictionaries, only: f_err_finalize
   use yaml_output, only: yaml_close_all_streams
-  use yaml_parse, only: yaml_parse_errors_finalize
+  use yaml_parse_base, only: yaml_parse_errors_finalize
   use time_profiling, only: f_timing_finalize
   use f_bibliography, only: f_bib_finalize
   implicit none

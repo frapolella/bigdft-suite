@@ -32,16 +32,6 @@ else
 minpack_sources = minpack_fake.f90
 endif
 
-# C objects
-c_level = chess_input_variables_fetch.c
-
-chess_input_variables_fetch.o: chess_input_variables_definition-inc.h
-# build the fortran include file with the stream of input variables into a
-# local string the sed command below will transform the entire yaml document 
-# into a c string, to be passed to fortran
-chess_input_variables_definition-inc.h: chess_input_variables_definition.yaml
-	$(SED) -e "s/^/\"/;s/$$/\\\n\"/" $< > $@
-
 libCheSS_1_a_SOURCES = chebyshev.f90 \
 	  foe_base.f90 \
 	  foe_common.f90 \
@@ -54,7 +44,7 @@ libCheSS_1_a_SOURCES = chebyshev.f90 \
 	  highlevel_wrappers.f90 \
 	  chess_base.f90 \
 	  $(minpack_sources) \
-	  $(c_level)
+	  $(DATABASE_SOURCES)
 
 # Module files.
 if CAPITALIZE
@@ -77,7 +67,7 @@ modules =  chebyshev.@MODULE_EXT@ \
 	  foe_common.@MODULE_EXT@ \
 	  fermi_level.@MODULE_EXT@ \
 	  foe.@MODULE_EXT@ \
-      module_func.@MODULE_EXT@ \
+	  module_func.@MODULE_EXT@ \
 	  ice.@MODULE_EXT@ \
 	  coeffs.@MODULE_EXT@ \
 	  matrix_operations.@MODULE_EXT@ \
@@ -88,7 +78,7 @@ modules =  chebyshev.@MODULE_EXT@ \
 endif
 
 EXTRA_DIST = \
-    chess_input_variables_definition.yaml \
+	chess_input_variables_definition.yaml \
 	configure.inc.in
 
 subs_static_library = $(top_builddir)/sparsematrix/libsparsematrix.a \
@@ -101,6 +91,9 @@ CLEANFILES = *.@MODULE_EXT@ $(chess_dynamic_library) \
              $(chess_library_soname) libCheSS-1.so
 clean-local:
 	rm -rf tmp-libCheSS
+
+YAML_DATABASE = chess_input_variables_definition.yaml
+include $(srcdir)/import_database.mk
 
 AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/includes @LIB_ATLAB_CFLAGS@ \
              @MPI_INCLUDE@
