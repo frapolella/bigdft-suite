@@ -4,7 +4,7 @@ LOG_DRIVER = RUN_PARALLEL="$(run_parallel)" $(prefix)/bin/f_unit_test_driver.py
 TESTS = compression daubisf io precond rototranslations
 
 AM_FCFLAGS = -I$(top_builddir)/src @LIB_FUTILE_CFLAGS@
-AM_LIBS = $(top_builddir)/src/liborbs.a @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
+AM_LIBS = $(top_builddir)/src/liborbs.a @LIB_ORBS_DEPS@ @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
 
 compression_SOURCES = compression.f90
 compression_LDADD = $(AM_LIBS)
