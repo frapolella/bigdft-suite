@@ -182,12 +182,9 @@ Installing from a ``configure`` line
 
 As written above, packages were already configured and compiled with a
 previous BigDFT version. Therefore we have prepared a compilation method
-to compile the 1.8.x build system from a configure line. See in the
-`examples <examples of compilations on different architectures>`__ page
-some of the configure lines which were already tested on different
-machines.
+to compile the 1.8.x build system from a configure line.
 
-The principle of this installer is to execute, in a build directory
+The principle is to execute, in a build directory
 different of the source one, instead of the configure script, the
 following command::
 

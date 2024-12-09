@@ -7,12 +7,22 @@ In general, the preferred installation way depends on the reason for the usage o
 In a supercomputer, we advise to install :ref:`from source<Install from Source>` first, in order to identify the correct installation environment, which would trigger the :ref:`remote compilation<Remote Compilation>` approach.
 
 For instructions of a minimal install for Ubuntu see
-:ref:`minimum install`
-
+:ref:`minimum install`.
 If you run into errors during the install process, you may be able to find a
 solution to your problem on the :ref:`errors and fixes` page.
 
 There are also other installation methods, which are more adapted for local workstations and small laboratory clusters, which are listed below.
+
+Install via pip
+---------------
+
+pip can be used to install the client version of BigDFT. The client version
+can't be used to run actual calculations, but can be used to generate input
+files and perform postprocessing.
+
+.. code:: bash
+
+    pip install PyBigDFT
 
 
 Install via Docker
@@ -43,16 +53,6 @@ compiler bugs). It can be used to install BigDFT:
 
     conda install -c conda-forge bigdft-suite
 
-Install via pip
----------------
-
-pip can be used to install the client version of BigDFT. The client version
-can't be used to run actual calculations, but can be used to generate input
-files and perform postprocessing.
-
-.. code:: bash
-
-    pip install PyBigDFT
 
 Install from Source
 -------------------

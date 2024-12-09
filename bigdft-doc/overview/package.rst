@@ -23,7 +23,7 @@ efforts.
 Native packages
 ---------------
 
--  ```futile``  <https://gitlab.com/l_sim/bigdft-suite/>`:  a library
+-  `futile <https://futile.bigdft.org>`_:  a library
    handling most common FORTRAN low-level operations like memory
    management, profiling routines, I/O operations. It also supports yaml
    output and parsing for fortran programs. It further provides wrappers
