@@ -3,6 +3,17 @@ Installation
 
 BigDFT can be installed directly using a package manager or compiled from 
 source.
+In general, the preferred installation way depends on the reason for the usage of the code.
+In a supercomputer, we advise to install :ref:`from source<Install from Source>` first, in order to identify the correct installation environment, which would trigger the :ref:`remote compilation<Remote Compilation>` approach.
+
+For instructions of a minimal install for Ubuntu see
+:ref:`minimum install`
+
+If you run into errors during the install process, you may be able to find a
+solution to your problem on the :ref:`errors and fixes` page.
+
+There are also other installation methods, which are more adapted for local workstations and small laboratory clusters, which are listed below.
+
 
 Install via Docker
 ------------------

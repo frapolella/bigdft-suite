@@ -9,8 +9,8 @@ the BigDFT-suite.
 * ``atlab``: GPLv3
 * ``bigdft``: GPLv2
 * ``bundler``: GPLv2
-* ``chess``: GPLv2
-* ``futile``: GPLv3
+* ``chess``: LGPLv3
+* ``futile``: LGPLv3
 * ``GaIN``: GPLv3
 * ``libABINIT``: GPLv3
 * ``liborbs``: GPLv2

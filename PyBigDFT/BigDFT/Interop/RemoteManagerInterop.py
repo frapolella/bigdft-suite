@@ -524,7 +524,7 @@ def code_compiler(builddir, **kwargs):
     """
     from remotemanager import BaseComputer,Dataset
     
-    frontend_compilation_template="""#!/bin/bash
+    frontend_compilation_template="""
 export BIGDFT_SUITE_SOURCES=#sourcedir#
 export BIGDFT_SUITE_TARBALLDIR=#tarballdir#
 export BIGDFT_SUITE_CHECKOUTROOT=#checkoutroot# && mkdir -p $BIGDFT_SUITE_CHECKOUTROOT
@@ -545,7 +545,10 @@ echo "from os.path import abspath" >> $ACTUAL_RCFILE; echo "extra_prefixes=[" >>
 
 echo 'Compilation ended'"""
 
-    url = BaseComputer(template=frontend_compilation_template, **kwargs)
+    template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
+    template += frontend_compilation_template
+
+    url = BaseComputer(template=template, **kwargs)
 
     compile = Dataset(None, name='compile', url=url, remote_dir=builddir, **kwargs)
     compile.wipe_runs()

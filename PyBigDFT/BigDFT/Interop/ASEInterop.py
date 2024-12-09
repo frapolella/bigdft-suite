@@ -133,6 +133,8 @@ class BigASECalculator(Calculator):
         self.parameters = parameters
         self.rundir = directory
         self.name_gen = name_gen
+        if not hasattr(self, 'label'):
+            self.label = label
 
         if calc.get_global_option("skip") and name_gen is None:
             raise ValueError("BigDFT Calculator Should Have Skip Off"
