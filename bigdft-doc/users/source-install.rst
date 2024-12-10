@@ -4,11 +4,11 @@ Installing BigDFT From Source
 Since BigDFT is made up of a suite of packages (see :ref:`suite description<The BigDFT-suite Package>`), we have provided an installer
 script which manages dependencies and passing configuration options to the
 build systems of each different package. As already mentioned, this ``Installer.py`` script is based
-on the `Jhbuild <https://gnome.pages.gitlab.gnome.org/jhbuild/index.html>` package.
+on the `Jhbuild <https://gnome.pages.gitlab.gnome.org/jhbuild/index.html>`_ package.
 
 Such an installer require a *recipe* file, which contains the configure line instructions to be applied
 to each of the packages. Depending from the compiler and architecture, different compilation instructions can be given to the various libraries which belong to the program suite. Of course,
-the source can be previously downloaded from the `git <https://gitlab.com/l_sim/bigdft-suite>` repository of the suite.
+the source can be previously downloaded from the `git <https://gitlab.com/l_sim/bigdft-suite>`_ repository of the suite.
 
 A standard compilation might look something like this:
 
@@ -250,7 +250,7 @@ For advanced features, the different possible options are detailed in the corres
 
 At the end of a successful compilation, you find in the build directory
 a file named ``buildrc`` that may be used for future compilation and to
-specify more flexible configurations options. See the :ref:`rcfile<Using a configuration file>` section for details.
+specify more flexible configurations options. See the :ref:`rcfile<Manipulating the configuration file>` section for details.
 
 
 Linking external software with BigDFT-suite libraries
