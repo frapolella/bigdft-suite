@@ -1430,6 +1430,7 @@ contains
     integer, dimension(2,3) :: nbox
     real(gp), dimension(3) :: oxyz
     type(f_scalar) :: expo
+    type(box_iterator) :: boxit
     real(gp) :: gaussian_radial_value, prefactor
     !$ integer, external :: omp_get_thread_num,omp_get_num_threads
 
@@ -1463,20 +1464,20 @@ contains
     do icomp = 1, view%manager%nspinor / min(2, view%manager%nspinor)
        ithread=0
        nthread=1
+       boxit = view%lr%bit
        !$omp parallel default(shared) &
        !$omp private(ithread) &
-       !$omp firstprivate(view)
+       !$omp firstprivate(boxit)
        !$ ithread=omp_get_thread_num()
        !$ nthread=omp_get_num_threads()
-       call box_iter_split(view%lr%bit, nthread, ithread)
-       do while(box_next_point(view%lr%bit))
+       call box_iter_split(boxit, nthread, ithread)
+       do while(box_next_point(boxit))
           ispinor = icomp * min(2, view%manager%nspinor)
-          view%c%mem(view%lr%bit%ind, ispinor) = &
-               view%c%mem(view%lr%bit%ind, ispinor) + &
+          view%c%mem(boxit%ind, ispinor) = &
+               view%c%mem(boxit%ind, ispinor) + &
                prefactor * gaussian_radial_value(expo, oxyz, &
-               nterms, factors(1, icomp), lxyz, view%lr%bit, mp_isf)
+               nterms, factors(1, icomp), lxyz, boxit, mp_isf)
        end do
-       call box_iter_merge(view%lr%bit)
        !$omp end parallel
     end do
 

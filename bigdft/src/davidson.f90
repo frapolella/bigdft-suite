@@ -1653,7 +1653,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    !call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psivirt)
 
    call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psivirt)
-   call gaussians_to_wavelets_mask(ob,lzd%hgrids,G,gaucoeffs,mask)
+   call gaussians_to_wavelets(ob,G,gaucoeffs,mask)
 
    !deallocate gaussian array
    call f_free(gaucoeffs)

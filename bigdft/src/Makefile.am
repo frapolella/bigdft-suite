@@ -24,8 +24,6 @@ SUBDIRS = helpers \
 
 EXTRA_DIST = \
 	wavelib/intots.inc \
-	wavelib/recs16.inc \
-	wavelib/sym_16.inc \
 	init/pspconf.in.f90
 
 # Build targets, binaries and libraries.
@@ -152,7 +150,6 @@ low_level = \
 	wfn_opt/coupling_matrix.f90 \
 	wavelib/transwaves.f90 \
 	wavelib/plotting.f90 \
-	wavelib/gauss_to_daub.f90 \
 	$(etsf_files) \
 	profiling/memoryestimator.f90 \
 	linear/cleanup.f90 \

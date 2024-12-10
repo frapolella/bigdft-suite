@@ -520,6 +520,10 @@ contains
     real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: proj_tmp
 
     type(f_scalar) :: coeff, expo
+    type(ylm_coefficients) :: ylm
+    type(gaussian_real_space) :: grs
+    type(wvf_daub_view) :: daub
+    integer :: iterm
 
     ! Loop on contraction, treat the first gaussian separately for performance reasons.
     if (gaussian_iter_next_gaussian(G, iter, coeff, expo)) &
@@ -528,46 +532,18 @@ contains
          lr, wpr,psi)
     do
        if (.not. gaussian_iter_next_gaussian(G, iter, coeff, expo)) exit
-         call gaussian_projector(ider, iter%l, iter%n, coeff, expo, &
-         distance_cutoff, rxyz, kpoint, ncplx_p,G%ncplx, &
-         lr, wpr,proj_tmp)
-         call axpy(array_dim(lr)*ncplx_p*(2*iter%l-1), &
-              & 1._wp, proj_tmp(1,1,1), 1, psi(1,1,1), 1)
+       call ylm_coefficients_new(ylm, iter%n, iter%l - 1)
+       do while(ylm_coefficients_next_m(ylm))
+          daub = wvf_view_on_daub(manager, lr, psi(1,1,ylm%m))
+          grs = ylm_coefficients_to_gaussian(ylm, coeff, expo, ider, 0)
+          do iterm = 1, grs%nterms
+             call wvf_accumulate_gaussian(daub, grs%sigma, rxyz, &
+                  (/ grs%factors(iterm) /), grs%lxyz(:, iterm), kpoint, distance_cutoff)
+          end do
+          call wvf_finish_accumulate_gaussians(daub)
+       enddo
     end do
   end subroutine gaussian_iter_to_wavelets_separable
-
-  subroutine gaussian_projector(idir,l,i,factor,gau_a,rpaw,rxyz,&
-       kpoint,ncplx_k,ncplx_g,lr,wpr,proj)
-    use locregs
-    use locreg_operations, only: workarrays_projectors
-    implicit none
-    type(locreg_descriptors), intent(in) :: lr !<projector descriptors for wavelets representation
-    integer, intent(in) :: idir,l,i,ncplx_k,ncplx_g
-    real(gp), intent(in) :: rpaw
-    type(f_scalar),intent(in)::gau_a,factor
-    real(gp), dimension(3), intent(in) :: rxyz, kpoint
-    type(workarrays_projectors),intent(inout) :: wpr
-    real(wp), dimension(array_dim(lr), ncplx_k, 2*l-1), intent(out) :: proj
-    !Local variables
-    integer, parameter :: nterm_max = 20
-    integer :: iterm
-    real(gp), dimension(ncplx_g) :: gau_c, gau_b, fac_b
-    integer, dimension(2*l-1) :: nterms
-    integer, dimension(nterm_max,3,2*l-1) :: lxyz
-    real(gp), dimension(ncplx_g,nterm_max,2*l-1) :: factors
-
-    type(ylm_coefficients) :: ylm
-    type(gaussian_real_space) :: g
-
-    call ylm_coefficients_new(ylm, i, l - 1)
-
-    !start of the projectors expansion routine
-    do while(ylm_coefficients_next_m(ylm))
-       g = ylm_coefficients_to_gaussian(ylm, factor, gau_a, idir, 0)
-       call crtproj(kpoint(1),kpoint(2),kpoint(3),&
-            ncplx_k,g,rxyz(1),rxyz(2),rxyz(3),lr,proj(1,1,ylm%m),wpr,rpaw)
-    enddo
-  END SUBROUTINE gaussian_projector
 
   subroutine gaussian_iter_to_wavelets_collocation(G, iter, ider, lr, rxyz, ncplx_p, psi, &
        & projector_real, w, mp_order)

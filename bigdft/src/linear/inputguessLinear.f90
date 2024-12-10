@@ -44,6 +44,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
   use module_bigdft_profiling
+  use orbitalbasis
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc
@@ -96,6 +97,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
   !type(work_mpiaccumulate) :: energs_work
   type(aoig_data),dimension(:),allocatable :: aoig_default
+  type(orbital_basis) :: ob
 
 
   call f_routine(id=subname)
@@ -494,9 +496,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   end if
   orbs_gauss%inwhichlocreg=tmb%orbs%inwhichlocreg
   call wavefunction_dimension(tmb%lzd,orbs_gauss)
-  call f_zero(tmb%psi)
-  call gaussians_to_wavelets_new(iproc,nproc,tmb%lzd,orbs_gauss,G,&
-       psigau(1,1,1),tmb%psi)
+  call orbital_basis_associate(ob, orbs = orbs_gauss, Lzd = tmb%lzd, phis_wvl = tmb%psi)
+  call gaussians_to_wavelets(ob,G,psigau)
+  call orbital_basis_release(ob)
   tmb%can_use_transposed=.false.
 
   !!!call random_number(tmb%psi)
