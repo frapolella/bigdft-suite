@@ -534,7 +534,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      !this routine should go in the locreg_operation module
      subroutine test_preconditioning()
        use locregs
-       use locreg_operations
        use mpif_module, only: mpi_wtime
        implicit none
 

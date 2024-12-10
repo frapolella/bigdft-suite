@@ -4,7 +4,6 @@ module psp_projectors_base
   use gaussians
   use locregs
   use compression
-  use locreg_operations
   use liborbs_functions, only: wvf_manager
   use pspiof_m, only: pspiof_projector_t
   use m_pawrad, only: pawrad_type
@@ -608,6 +607,7 @@ contains
   end subroutine atomic_projectors_set_position
 
   subroutine psp_update_positions(nlpsp, lr, lr0, rxyz)
+    use locregs
     implicit none
     type(DFT_PSP_projectors), intent(inout) :: nlpsp
     type(locreg_descriptors), intent(in) :: lr, lr0

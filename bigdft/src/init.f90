@@ -89,7 +89,6 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, &
        & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO
   use ao_inguess, only: lmax_ao
-  use locreg_operations
   use locregs
   use f_ternary
   use pspiof_m, only: pspiof_pspdata_get_projector, pspiof_pspdata_get_n_projectors

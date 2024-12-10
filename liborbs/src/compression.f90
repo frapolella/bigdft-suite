@@ -53,6 +53,11 @@ module compression
      integer, dimension(:,:), pointer :: mask=>null() !<mask array of dimesion 3,nmseg_c+nmseg_f for psp application
   end type wfd_to_wfd
 
+  type, public :: workarrays_tolr
+     integer :: nseg
+     integer, dimension(:), pointer :: nbsegs_cf, keyag_lin_cf
+  end type workarrays_tolr
+
   ! API used outside liborbs:
   public :: deallocate_wfd
   public :: init_wfd_from_full_grids, init_wfd_from_sub_grids
@@ -84,11 +89,13 @@ module compression
   public :: wfd_is_global, wfd_to_logrids
   public :: print_wfd
 
-  public :: deallocate_wfd_to_wfd
+  public :: deallocate_wfd_to_wfd, deallocate_wfd_to_wfd_ptr
   public :: nullify_wfd_to_wfd,tolr_set_strategy
   public :: init_tolr
   public :: wfd_to_wfd_keys, wfd_to_wfd_keys_pack, wfd_to_wfd_mask, wfd_to_wfd_mask_pack
   public :: wfd_to_wfd_null
+
+  public :: set_workarrays_tolr, deallocate_workarrays_tolr, workarrays_tolr_add_wfd, workarrays_tolr_allocate
 
   public :: operator(==)
 
@@ -255,6 +262,55 @@ contains
     wfd_to_wfd_keys = tolr%strategy == STRATEGY_KEYS
   end function wfd_to_wfd_keys
 
+  subroutine deallocate_wfd_to_wfd_ptr(tolr)
+    implicit none
+    type(wfd_to_wfd), dimension(:), pointer :: tolr
+    !local variables
+    integer :: ilr
+    if (.not. associated(tolr)) return
+    do ilr=lbound(tolr,1),ubound(tolr,1)
+       call deallocate_wfd_to_wfd(tolr(ilr))
+    end do
+    deallocate(tolr)
+    nullify(tolr)
+  end subroutine deallocate_wfd_to_wfd_ptr
+
+  subroutine set_workarrays_tolr(w, wfd)
+    use dynamic_memory
+    implicit none
+    type(workarrays_tolr), intent(out) :: w
+    type(wavefunctions_descriptors), intent(in) :: wfd
+
+    w%keyag_lin_cf = f_malloc_ptr(wfd%nseg_c + wfd%nseg_f, id="nbsegs_cf")
+    nullify(w%nbsegs_cf)
+    w%nseg = 0
+  end subroutine set_workarrays_tolr
+  
+  subroutine workarrays_tolr_add_wfd(w, wfd)
+    use dynamic_memory
+    implicit none
+    type(workarrays_tolr), intent(inout) :: w
+    type(wavefunctions_descriptors), intent(in) :: wfd
+
+    w%nseg = max(w%nseg, wfd%nseg_c + wfd%nseg_f)
+  end subroutine workarrays_tolr_add_wfd
+
+  subroutine workarrays_tolr_allocate(w)
+    use dynamic_memory
+    implicit none
+    type(workarrays_tolr), intent(inout) :: w
+
+    w%nbsegs_cf = f_malloc_ptr(w%nseg, id = "nbsegs_cf")
+  end subroutine workarrays_tolr_allocate
+
+  subroutine deallocate_workarrays_tolr(w)
+    use dynamic_memory
+    implicit none
+    type(workarrays_tolr), intent(inout) :: w
+
+    call f_free_ptr(w%nbsegs_cf)
+    call f_free_ptr(w%keyag_lin_cf)
+  end subroutine deallocate_workarrays_tolr
 
   !> here we should have already defined the number of segments
   subroutine allocate_wfd(wfd,global)

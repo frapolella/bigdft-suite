@@ -153,8 +153,7 @@ contains
   !> routine to update the PSP descriptors as soon as the localization regions
   ! are modified
   subroutine update_nlpsp(nl,nlr,lrs,Glr,lr_mask)
-    use locreg_operations
-    use compression
+    use locregs
     use module_bigdft_profiling
     implicit none
     integer, intent(in) :: nlr

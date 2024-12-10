@@ -1456,14 +1456,12 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
    use communications_base, only: comms_cubic
    use communications, only: transpose_v
-   use locreg_operations
    use orbitalbasis
    use io
    use box
    use bounds
    use locregs
    use liborbs_io, only: io_descr_is_valid
-   use locreg_operations
    use liborbs_functions
    use yaml_output !debug
    use module_bigdft_mpi

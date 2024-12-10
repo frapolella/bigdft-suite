@@ -17,7 +17,6 @@ subroutine preconditionall2(iproc,nproc,orbs,Lzd,ncong,npsidim,hpsi,gnrm,gnrm_ze
   use module_bigdft_output
   use locregs
   use liborbs_functions
-  use locreg_operations
   use orbitalbasis
   use liborbs_potentials
   use at_domain, only: domain_geocode
