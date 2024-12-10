@@ -1527,3 +1527,17 @@ subroutine ncplx_kpt(ikpt,orbs,ncplx)
   end if
 
 END SUBROUTINE ncplx_kpt
+
+subroutine plr_segs_and_vctrs(plr,nseg_c,nseg_f,nvctr_c,nvctr_f)
+  use locregs
+  implicit none
+  type(locreg_descriptors), intent(in) :: plr
+  integer, intent(out) :: nseg_c,nseg_f,nvctr_c,nvctr_f
+  !local variables
+
+  nseg_c=plr%wfd%nseg_c
+  nseg_f=plr%wfd%nseg_f
+  nvctr_c=plr%wfd%nvctr_c
+  nvctr_f=plr%wfd%nvctr_f
+
+end subroutine plr_segs_and_vctrs

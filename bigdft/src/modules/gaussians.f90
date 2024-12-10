@@ -500,11 +500,12 @@ contains
   end subroutine three_dimensional_density
 
   subroutine gaussian_iter_to_wavelets_separable(G, iter, ider, lr, &
-       & distance_cutoff, rxyz, kpoint, ncplx_p, wpr, psi, proj_tmp)
+       & distance_cutoff, rxyz, kpoint, ncplx_p, manager, psi)
     use box
     use locregs
-    use locreg_operations
+    use liborbs_functions
     use wrapper_linalg
+    use f_utils
     implicit none
     type(gaussian_basis_new), intent(in) :: G
     type(gaussian_basis_iter), intent(inout) :: iter
@@ -513,11 +514,10 @@ contains
     real(gp), intent(in) :: distance_cutoff !< 1d-distance starting from which the gaussian is assumed to be zero
     real(gp), dimension(3), intent(in) :: rxyz !<center of the Gaussian
     real(gp), dimension(3), intent(in) :: kpoint !<coordinate of the kpoint in reciprocal space
-    type(workarrays_projectors),intent(inout) :: wpr
+    type(wvf_manager),intent(inout) :: manager
     !> wavelet expression, @todo: create a routine that accumulates instead of overwriting
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
     real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: psi
-    real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: proj_tmp
 
     type(f_scalar) :: coeff, expo
     type(ylm_coefficients) :: ylm
@@ -525,11 +525,7 @@ contains
     type(wvf_daub_view) :: daub
     integer :: iterm
 
-    ! Loop on contraction, treat the first gaussian separately for performance reasons.
-    if (gaussian_iter_next_gaussian(G, iter, coeff, expo)) &
-         call gaussian_projector(ider, iter%l, iter%n, coeff, expo, &
-         distance_cutoff, rxyz, kpoint, ncplx_p,G%ncplx, &
-         lr, wpr,psi)
+    call f_zero(psi)
     do
        if (.not. gaussian_iter_next_gaussian(G, iter, coeff, expo)) exit
        call ylm_coefficients_new(ylm, iter%n, iter%l - 1)
@@ -546,7 +542,7 @@ contains
   end subroutine gaussian_iter_to_wavelets_separable
 
   subroutine gaussian_iter_to_wavelets_collocation(G, iter, ider, lr, rxyz, ncplx_p, psi, &
-       & projector_real, w, mp_order)
+       & w, mp_order)
     use box
     use locregs
     use liborbs_functions
@@ -559,7 +555,6 @@ contains
     real(gp), dimension(3), intent(in) :: rxyz !<center of the Gaussian
     integer, intent(in) :: ncplx_p !< 2 if the projector is supposed to be complex, 1 otherwise
     real(wp), dimension(array_dim(lr),ncplx_p,2*iter%l-1), intent(out) :: psi
-    real(wp), dimension(lr%mesh%ndim), intent(inout) :: projector_real
     type(wvf_manager), intent(inout) :: w
     integer, intent(in), optional :: mp_order
 
@@ -572,12 +567,14 @@ contains
     type(gaussian_basis_iter) :: iterG
     type(ylm_coefficients) :: ylm
     type(wvf_daub_view) :: tmp
+    type(wvf_mesh_view) :: projector_real
 
     call f_zero(psi)
     call ylm_coefficients_new(ylm, iter%n, iter%l - 1)
 
     do while(ylm_coefficients_next_m(ylm))
-       call f_zero(projector_real)
+       projector_real = wvf_view_on_mesh(w, lr)
+       call f_zero(projector_real%c%mem)
 
        iterG = iter
        do while (gaussian_iter_next_gaussian(G, iterG, coeff, expo))
@@ -593,10 +590,11 @@ contains
                & cell_r(lr%mesh, lr%nboxi(1,3) + 1, 3)]
           bit = lr%bit !use here the real space mesh of the projector locreg
           call three_dimensional_density(bit, grs, sqrt(lr%mesh%volume_element), &
-               & rxyz - oxyz, projector_real)
+               & rxyz - oxyz, projector_real%c%mem)
        end do
-       tmp = wvf_view_to_daub(wvf_view_on_mesh(w, lr, projector_real),  psi(1,1,ylm%m))
+       tmp = wvf_view_to_daub(projector_real,  psi(1,1,ylm%m))
        !print *,'testRS:',sum(projector_real**2),sum(psi(:,:,ylm%m)**2)
+       call wvf_manager_release(w)
     end do
   end subroutine gaussian_iter_to_wavelets_collocation
 
