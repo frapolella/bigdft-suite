@@ -856,7 +856,6 @@ contains
     !use module_base
     use communications, only: transpose_v, untranspose_v
     use locregs
-    use locreg_operations
     use at_domain, only: domain_geocode
     use module_bigdft_errors
     use module_bigdft_arrays

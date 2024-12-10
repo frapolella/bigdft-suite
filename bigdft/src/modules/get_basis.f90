@@ -43,7 +43,6 @@ module get_basis
       use transposed_operations, only: calculate_overlap_transposed, build_linear_combination_transposed
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       use public_enums
-      use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
       use orbitalbasis
@@ -1466,7 +1465,6 @@ module get_basis
       use public_enums
       use orthonormalization, only: orthoconstraintNonorthogonal
       use locregs
-      use locreg_operations
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
       use wrapper_linalg

@@ -210,7 +210,7 @@ module rhopotential
       use module_bigdft_arrays
       use module_types
       use locregs
-      use locreg_operations
+      use locreg_operations, only: global_to_local
       implicit none
       real(wp), dimension(:), pointer :: pot
       type(orbitals_data), intent(in) :: orbs

@@ -92,6 +92,13 @@ module locregs
   public :: nullify_interacting_locreg, deallocate_interacting_locreg
   public :: lr_resize
 
+  public :: workarrays_tolr, workarrays_tolr_allocate, deallocate_workarrays_tolr
+  public :: workarrays_tolr_add_plr, create_workarrays_tolr
+  interface create_workarrays_tolr
+     module procedure create_workarrays_tolr_1d, create_workarrays_tolr_0d
+  end interface create_workarrays_tolr
+  public :: set_lr_to_lr
+
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
   end interface read_array_txt
@@ -3637,4 +3644,157 @@ contains
          end if
       end if
     end subroutine lr_set_from_dict
+
+  subroutine create_workarrays_tolr_0d(w, lr)
+    use dynamic_memory
+    implicit none
+    type(workarrays_tolr), intent(out) :: w
+    type(locreg_descriptors), intent(in) :: lr
+
+    call set_workarrays_tolr(w, lr%wfd)
+  end subroutine create_workarrays_tolr_0d
+
+  subroutine create_workarrays_tolr_1d(w, lrs)
+    use dynamic_memory
+    implicit none
+    type(workarrays_tolr), intent(out) :: w
+    type(locreg_descriptors), dimension(:), intent(in) :: lrs
+
+    integer :: nseg, i
+
+    nseg = 0
+    do i = 1, size(lrs)
+       nseg = max(nseg, lrs(i)%wfd%nseg_c + lrs(i)%wfd%nseg_f)
+    end do
+
+    w%keyag_lin_cf = f_malloc_ptr(nseg, id="nbsegs_cf")
+    nullify(w%nbsegs_cf)
+    w%nseg = 0
+  end subroutine create_workarrays_tolr_1d
+
+  subroutine workarrays_tolr_add_plr(w, plr)
+    use dynamic_memory
+    implicit none
+    type(workarrays_tolr), intent(inout) :: w
+    type(locreg_descriptors), intent(in) :: plr
+
+    call workarrays_tolr_add_wfd(w, plr%wfd)
+  end subroutine workarrays_tolr_add_plr
+  
+  !> initialize the information for matching the localisation region
+  !! of each projector to all the localisation regions of the system
+  subroutine set_lr_to_lr(Plr,Glr,w,lrs,lr_mask)
+    use compression
+    use liborbs_errors
+    implicit none
+    type(interacting_locreg), intent(inout) :: Plr
+    type(locreg_descriptors), intent(in) :: Glr !<global simulation domain
+    type(workarrays_tolr), intent(inout) :: w
+    !> mask array which is associated to the localization regions of interest in this processor
+    logical, dimension(:), optional, intent(in) :: lr_mask
+    !> descriptors of all the localization regions of the simulation domain
+    !! susceptible to interact with the projector
+    type(locreg_descriptors), dimension(:), optional, intent(in) :: lrs
+    !local variables
+    logical :: overlap
+    integer :: ilr, iilr, ioverlap
+
+    call f_routine(id='set_wfd_to_wfd')
+
+    call deallocate_wfd_to_wfd_ptr(Plr%tolr)
+    call f_free_ptr(Plr%lut_tolr)
+
+    if (Plr%plr%wfd%nseg_c + Plr%plr%wfd%nseg_f == 0) return
+
+    ! Determine the size of tolr and initialize the corresponding lookup table
+    Plr%nlr=1
+    overlap=.true.
+    if (present(lrs)) then
+       Plr%nlr=size(lrs)
+    end if
+    if (Plr%nlr <=0) return
+
+    ! Count how many overlaps exist
+    Plr%noverlap=0
+    do ilr=1,Plr%nlr
+       !control if the projector overlaps with this locreg
+       if (present(lrs)) then
+          overlap=.true.
+          if (present(lr_mask)) overlap=lr_mask(ilr)
+          if (overlap) call check_overlap(lrs(ilr),Plr%plr,Glr,overlap)
+          !if there is overlap, activate the strategy for the application
+          if (overlap) then
+             Plr%noverlap=Plr%noverlap+1
+          end if
+       else
+          Plr%noverlap=Plr%noverlap+1
+       end if
+    end do
+    Plr%lut_tolr = f_malloc0_ptr(Plr%noverlap,id='lut_tolr')
+
+    ! Now assign the values
+    ioverlap=0
+    do ilr=1,Plr%nlr
+       !control if the projector overlaps with this locreg
+       if (present(lrs)) then
+          overlap=.true.
+          if (present(lr_mask)) overlap=lr_mask(ilr)
+          if (overlap) call check_overlap(lrs(ilr),Plr%plr,Glr,overlap)
+          !if there is overlap, activate the strategy for the application
+          if (overlap) then
+             ioverlap=ioverlap+1
+             Plr%lut_tolr(ioverlap)=ilr
+          end if
+       else
+          ioverlap=ioverlap+1
+          Plr%lut_tolr(ioverlap)=ilr
+       end if
+    end do
+    if (ioverlap/=Plr%noverlap) stop 'ioverlap/=Plr%noverlap'
+
+    if (present(lrs) .and. present(lr_mask)) then
+       if (f_err_raise(Plr%nlr /= size(lr_mask), &
+            'The sizes of lr_mask and lrs should coincide',&
+            err_id = LIBORBS_LOCREG_ERROR())) return
+    end if
+    !allocate the pointer with the good size
+    allocate(Plr%tolr(Plr%noverlap))
+    !then for any of the localization regions check the strategy
+    !for applying the projectors
+    !ioverlap=0
+    do ilr=1,Plr%noverlap
+       iilr=Plr%lut_tolr(ilr)
+       !this will set to PSP_APPLY_STRATEGY_SKIP the projector application
+       call nullify_wfd_to_wfd(Plr%tolr(ilr))
+       !now control if the projector overlaps with this locreg
+       if (present(lrs)) then
+          overlap=.true.
+          if (present(lr_mask)) overlap=lr_mask(iilr)
+          if (overlap) call check_overlap(lrs(iilr),Plr%plr,Glr,overlap)
+          !if there is overlap, activate the strategy for the application
+          if (overlap) then
+             call init_tolr(Plr%tolr(ilr),lrs(iilr)%wfd,Plr%plr%wfd,w%keyag_lin_cf,w%nbsegs_cf)
+          end if
+       else
+          call init_tolr(Plr%tolr(ilr),Glr%wfd,Plr%plr%wfd,w%keyag_lin_cf,w%nbsegs_cf)
+       end if
+       !then the best strategy can be decided according to total number of
+       !common points
+       !complete stategy, the packing array is created after first projector
+!!$         if (overlap) tolr(ilr)%strategy=STRATEGY_MASK_PACK
+       if (overlap) call tolr_set_strategy(Plr%tolr(ilr),'MASK_PACK')
+       !masking is used but packing is not created,
+       !useful when only one projector has to be applied
+       !tolr(ilr)%strategy=PSP_APPLY_STRATEGY_MASK
+       !old scheme, even though mask arrays is created it is never used.
+       !most likely this scheme is useful for debugging purposes
+       !tolr(ilr)%strategy=PSP_APPLY_STRATEGY_KEYS
+    end do
+
+    !!if (ioverlap/=Plr%noverlap) stop 'ioverlap/=Plr%noverlap'
+
+    call f_release_routine()
+
+  end subroutine set_lr_to_lr
+
 end module locregs
