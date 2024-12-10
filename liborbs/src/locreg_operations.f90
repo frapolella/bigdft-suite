@@ -20,14 +20,6 @@ module locreg_operations
 
   private
 
-  integer,parameter,public :: NCPLX_MAX = 2
-
-  type,public :: workarrays_projectors
-     real(wp),pointer,dimension(:,:,:,:) :: wprojx,wprojy,wprojz
-     real(wp),pointer,dimension(:) :: wproj
-     real(wp),pointer,dimension(:,:,:) :: work
-  end type workarrays_projectors
-
   type, public :: workarrays_ocl_sumrho
      integer(f_address) :: psi_c, psi_f
      integer(f_address) :: work1, work2, work3, d
@@ -55,9 +47,7 @@ module locreg_operations
   public :: psi_to_locreg2
   public :: global_to_local
   public :: memspace_work_arrays_sumrho,memspace_work_arrays_locham,memspace_work_arrays_precond
-  public :: nullify_workarrays_projectors, allocate_workarrays_projectors, deallocate_workarrays_projectors
   public :: set_lr_to_lr
-  public :: workarrays_projectors_null
 
   public :: create_ocl_sumrho, deallocate_ocl_sumrho
   public :: set_ocl_sumrho_sync, set_ocl_sumrho_async
@@ -71,45 +61,6 @@ module locreg_operations
   end interface create_workarrays_tolr
 
   contains
-
-    pure function workarrays_projectors_null() result(wp)
-      implicit none
-      type(workarrays_projectors) :: wp
-      call nullify_workarrays_projectors(wp)
-    end function workarrays_projectors_null
-
-    pure subroutine nullify_workarrays_projectors(wp)
-      implicit none
-      type(workarrays_projectors),intent(out) :: wp
-      nullify(wp%wprojx)
-      nullify(wp%wprojy)
-      nullify(wp%wprojz)
-      nullify(wp%wproj)
-      nullify(wp%work)
-    end subroutine nullify_workarrays_projectors
-
-    subroutine allocate_workarrays_projectors(ndims, wp)
-      implicit none
-      integer, dimension(3), intent(in) :: ndims
-      type(workarrays_projectors),intent(inout) :: wp
-      integer,parameter :: nterm_max=20
-      integer,parameter :: nw=65536
-      wp%wprojx = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(1)-1, 1.to.2, 1.to.nterm_max /),id='wprojx')
-      wp%wprojy = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(2)-1, 1.to.2, 1.to.nterm_max /),id='wprojy')
-      wp%wprojz = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(3)-1, 1.to.2, 1.to.nterm_max /),id='wprojz')
-      wp%wproj = f_malloc_ptr(NCPLX_MAX*maxval(ndims)*2,id='wprojz')
-      wp%work = f_malloc_ptr((/ 0.to.nw, 1.to.2, 1.to.2 /),id='work')
-    end subroutine allocate_workarrays_projectors
-
-    subroutine deallocate_workarrays_projectors(wp)
-      implicit none
-      type(workarrays_projectors),intent(inout) :: wp
-      call f_free_ptr(wp%wprojx)
-      call f_free_ptr(wp%wprojy)
-      call f_free_ptr(wp%wprojz)
-      call f_free_ptr(wp%wproj)
-      call f_free_ptr(wp%work)
-    end subroutine deallocate_workarrays_projectors
 
     subroutine free_tolr_ptr(tolr)
       use compression
