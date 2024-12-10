@@ -131,7 +131,7 @@ push:
     - git status
     - git branch -v
     - git merge-base --is-ancestor $LOCAL_BRANCH $REMOTE_BRANCH || can_be_fast_forwarded=$?
-    - if test $can_be_fast_forwarded==1; then git merge --ff-only $REMOTE_BRANCH; else echo "No fast forward possible between $LOCAL_BRANCH and $REMOTE_BRANCH; fi
+    - if test $can_be_fast_forwarded==1; then git merge --ff-only $REMOTE_BRANCH; else echo "No fast forward possible between $LOCAL_BRANCH and $REMOTE_BRANCH"; fi
 
   variables:
     LOCAL_BRANCH: $CI_COMMIT_BRANCH
