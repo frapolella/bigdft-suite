@@ -129,7 +129,6 @@ high_level = cluster.f90 \
 
 #objects which can be compiled only with module_base
 low_level = \
-	init/projectors.f90  \
 	init/kswfn.f90 \
 	init/ionicpot.f90 \
 	init/gridmanipulation.f90 \
