@@ -189,19 +189,19 @@ end subroutine dump_sdos_line
 
 
 !> Perform all the projection associated to local variables
-subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
+subroutine local_analysis(iproc,nproc,dir_output,at,rxyz,lzd,&
   orbs,orbsv,psi,psivirt)
    use module_precisions
    use module_types
    use module_interfaces, only: gaussian_pswf_basis
    use gaussians, only: deallocate_gwf
    use locregs
+   use orbitalbasis
    use module_bigdft_arrays
    implicit none
    integer, intent(in) :: iproc,nproc
    character(len=*), intent(in) :: dir_output
-   real(gp), intent(in) :: hx,hy,hz
-   type(locreg_descriptors), intent(in) :: lr
+   type(local_zone_descriptors), intent(in) :: Lzd
    type(orbitals_data), intent(in) :: orbs,orbsv
    type(atoms_data), intent(in) :: at
    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
@@ -212,6 +212,7 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !type(input_variables) :: inc
    !type(atoms_data) :: atc
    type(gaussian_basis) :: G
+   type(orbital_basis) :: ob
    real(wp), dimension(:,:), allocatable :: allpsigau,dualcoeffs
    real(gp), dimension(:,:), allocatable :: thetaphi
    real(gp), dimension(:), pointer :: Gocc
@@ -249,17 +250,15 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !call to_zero(2*G%nat,thetaphi)
    allpsigau = f_malloc((/ G%ncoeff*orbs%nspinor, orbs%norbp+norbpv /),id='allpsigau')
 !print *,'there'
-   !this routine should be simplified like gaussians_to_wavelets
-!!$   call wavelets_to_gaussians(lr%geocode,orbs%norbp,orbs%nspinor,&
-   call wavelets_to_gaussians(lr,orbs%norbp,orbs%nspinor,&
-        G,thetaphi,psi,allpsigau)
+   call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psi)
+   call wavelets_to_gaussians(ob,G,thetaphi,allpsigau)
+   call orbital_basis_release(ob)
 !print *,'here'
    !the same can be done for virtual orbitals if orbsv%norb > 0
    if (orbsv%norb > 0) then
-!!$      call wavelets_to_gaussians(lr%geocode,norbpv,orbsv%nspinor,&
-      call wavelets_to_gaussians(lr,norbpv,orbsv%nspinor,&
-           G,thetaphi,psivirt,&
-           allpsigau(1,orbs%norbp+min(1,norbpv)))
+      call orbital_basis_associate(ob,orbs=orbsv,Lzd=Lzd,phis_wvl=psivirt)
+      call wavelets_to_gaussians(ob,G,thetaphi,allpsigau(1,orbs%norbp+min(1,norbpv)))
+      call orbital_basis_release(ob)
    end if
    !calculate dual coefficients
    dualcoeffs = f_malloc(src=allpsigau,id='dualcoeffs')
@@ -267,7 +266,7 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !    call vcopy(G%ncoeff*orbs%nspinor*(orbs%norbp+norbpv),allpsigau(1,1),1,dualcoeffs(1,1),1)
    !end if
    !build dual coefficients
-   call dual_gaussian_coefficients(lr%mesh,orbs%nspinor*(orbs%norbp+norbpv),G,dualcoeffs)
+   call dual_gaussian_coefficients(lzd%glr%mesh,orbs%nspinor*(orbs%norbp+norbpv),G,dualcoeffs)
 
    !here we can calculate the Mulliken charge population
    !for any of the elements of the basis, ordered by angular momentum

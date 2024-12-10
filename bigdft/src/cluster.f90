@@ -927,9 +927,9 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 
      thetaphi = f_malloc0((/ 2, KSwfn%gbd%nat /),id='thetaphi')
      !thetaphi=0.0_gp
-!!$     call wavelets_to_gaussians(atoms%astruct%geocode,KSwfn%orbs%norbp,KSwfn%orbs%nspinor,&
-     call wavelets_to_gaussians(KSwfn%Lzd%Glr,KSwfn%orbs%norbp,KSwfn%orbs%nspinor,&
-          KSwfn%gbd,thetaphi,KSwfn%psi,KSwfn%gaucoeffs)
+     call orbital_basis_associate(ob,orbs=KSwfn%orbs,Lzd=KSwfn%Lzd,phis_wvl=KSwfn%psi)
+     call wavelets_to_gaussians(ob,KSwfn%gbd,thetaphi,KSwfn%gaucoeffs)
+     call orbital_basis_release(ob)
 
      call f_free(thetaphi)
      call timing(iproc,'gauss_proj','OF')
@@ -1365,8 +1365,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
            VTwfn%orbs%norb=0
            VTwfn%orbs%norbp=0
         end if
-        call local_analysis(iproc,nproc,trim(in%dir_output),KSwfn%Lzd%hgrids(1),KSwfn%Lzd%hgrids(2),KSwfn%Lzd%hgrids(3),&
-             atoms,rxyz,KSwfn%Lzd%Glr,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)
+        call local_analysis(iproc,nproc,trim(in%dir_output),&
+             atoms,rxyz,KSwfn%Lzd,KSwfn%orbs,VTwfn%orbs,KSwfn%psi,VTwfn%psi)
      else if (optLoop%itrpmax /= 1 .and. get_verbose_level() >= 2) then
         ! Do a full DOS calculation.
         if (iproc == 0) call global_analysis(KSwfn%orbs, in%Tel,in%occopt,trim(in%dir_output) // "dos.gnuplot")

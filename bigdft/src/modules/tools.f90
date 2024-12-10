@@ -1289,6 +1289,7 @@ contains
     use module_dpbox
     use locregs
     use liborbs_potentials, only: confpot_data
+    use orbitalbasis
     use at_domain, only: domain_geocode
     use wrapper_linalg
     use module_bigdft_mpi
@@ -1315,12 +1316,14 @@ contains
     type(xc_info) :: xc
     real(wp), dimension(:,:,:,:), allocatable :: pot,rho
     real(wp), dimension(:), pointer:: pottmp
-    real(wp), dimension(:,:), allocatable :: gaucoeffs,psi,hpsi
+    real(wp), dimension(:), allocatable :: psi
+    real(wp), dimension(:,:), allocatable :: gaucoeffs,hpsi
     real(wp), dimension(:,:,:), allocatable :: overlap
     real(wp), dimension(:), pointer :: gbd_occ
     type(coulomb_operator) :: fake_pkernelSIC
     type(confpot_data), dimension(orbs%norbp) :: confdatarr
     type(denspot_distribution) :: dpbox
+    type(orbital_basis) :: ob
 
     call default_confinement_data(confdatarr,orbs%norbp)
 
@@ -1343,11 +1346,13 @@ contains
     end do
 
     !allocate the wavefunctions
-    psi = f_malloc0((/ array_dim(Lzd%Glr), orbs%nspinor*orbs%norbp /),id='psi')
+    psi = f_malloc0((/ array_dim(Lzd%Glr)*orbs%nspinor*orbs%norbp /),id='psi')
     hpsi = f_malloc0((/ array_dim(Lzd%Glr) , orbs%nspinor*orbs%norbp /),id='hpsi')
 
     !convert the gaussians in wavelets
-    call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psi)
+    call orbital_basis_associate(ob, orbs = orbs, Lzd = Lzd, phis_wvl = psi)
+    call gaussians_to_wavelets(ob,G,gaucoeffs)
+    call orbital_basis_release(ob)
 
     call f_free(gaucoeffs)
     call f_free_ptr(gbd_occ)
@@ -1524,7 +1529,7 @@ contains
     call nanosec(itsc0)
     do j=1,ntimes
        call DGEMM('T','N',orbs%norbp,orbs%norbp,array_dim(Lzd%Glr),1.0_wp,&
-            &   psi(1,1),array_dim(Lzd%Glr),&
+            &   psi(1),array_dim(Lzd%Glr),&
             hpsi(1,1),array_dim(Lzd%Glr),0.0_wp,&
             &   overlap(1,1,1),orbs%norbp)
     end do
@@ -1535,7 +1540,7 @@ contains
     call nanosec(itsc0)
     do j=1,ntimes
        call GEMMSY('T','N',orbs%norbp,orbs%norbp,array_dim(Lzd%Glr),1.0_wp,&
-            &   psi(1,1),array_dim(Lzd%Glr),&
+            &   psi(1),array_dim(Lzd%Glr),&
             hpsi(1,1),array_dim(Lzd%Glr),0.0_wp,&
             &   overlap(1,1,2),orbs%norbp)
     end do
@@ -1552,7 +1557,7 @@ contains
 
     call nanosec(itsc0)
     do j=1,ntimes
-       call dsyrk('L','T',orbs%norbp,nvctrp,1.0_wp,psi(1,1),nvctrp,0.0_wp,&
+       call dsyrk('L','T',orbs%norbp,nvctrp,1.0_wp,psi(1),nvctrp,0.0_wp,&
             &   overlap(1,1,1),orbs%norbp)
     end do
     call nanosec(itsc1)
@@ -1561,7 +1566,7 @@ contains
 
     call nanosec(itsc0)
     do j=1,ntimes
-       call syrk('L','T',orbs%norbp,nvctrp,1.0_wp,psi(1,1),nvctrp,0.0_wp,&
+       call syrk('L','T',orbs%norbp,nvctrp,1.0_wp,psi(1),nvctrp,0.0_wp,&
             &   overlap(1,1,2),orbs%norbp)
     end do
     call nanosec(itsc1)

@@ -274,7 +274,7 @@ module module_interfaces
          type(orbitals_data), intent(in) :: orbs
          type(local_zone_descriptors), intent(in) :: Lzd
          type(gaussian_basis), intent(inout) :: G
-         real(wp), dimension(array_dim(Lzd%Glr),orbs%norbp), intent(out) :: psi
+         real(wp), dimension(array_dim(Lzd%Glr)*orbs%norbp*orbs%nspinor), intent(out) :: psi
          real(wp), dimension(:,:), pointer :: coeffs
         END SUBROUTINE restart_from_gaussians
       end interface
@@ -424,7 +424,7 @@ module module_interfaces
 
 
       interface
-        subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
+        subroutine local_analysis(iproc,nproc,dir_output,at,rxyz,lzd,&
           orbs,orbsv,psi,psivirt)
         use module_precisions, only: gp,wp
         use module_types
@@ -432,8 +432,7 @@ module module_interfaces
          implicit none
          integer, intent(in) :: iproc,nproc
          character(len=*), intent(in) :: dir_output
-         real(gp), intent(in) :: hx,hy,hz
-         type(locreg_descriptors), intent(in) :: lr
+         type(local_zone_descriptors), intent(in) :: Lzd
          type(orbitals_data), intent(in) :: orbs,orbsv
          type(atoms_data), intent(in) :: at
          real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz

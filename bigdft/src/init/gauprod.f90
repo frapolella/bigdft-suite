@@ -13,17 +13,19 @@ subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,psi,G,coeffs)
   use module_precisions
   use module_types
   use gaussians, only: gaussian_basis, deallocate_gwf
-  use module_bigdft_arrays
+  use orbitalbasis
   use locregs
+  use module_bigdft_arrays
   implicit none
   integer, intent(in) :: iproc,nproc
   type(orbitals_data), intent(in) :: orbs
   type(local_zone_descriptors), intent(in) :: Lzd
   type(gaussian_basis), intent(inout) :: G
-  real(wp), dimension(array_dim(Lzd%Glr),orbs%norbp*orbs%nspinor), intent(out) :: psi
+  real(wp), dimension(array_dim(Lzd%Glr)*orbs%norbp*orbs%nspinor), intent(out) :: psi
   real(wp), dimension(:,:), pointer :: coeffs
   !local variables
   character(len=*), parameter :: subname='restart_from_gaussians'
+  type(orbital_basis) :: ob
 
   !the atomic positions corresponds to the new values
   !calculate the dual coefficients with the new positions
@@ -32,7 +34,9 @@ subroutine restart_from_gaussians(iproc,nproc,orbs,Lzd,psi,G,coeffs)
 
   call dual_gaussian_coefficients(Lzd%Glr%mesh,orbs%norbp,G,coeffs)
 
-  call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,coeffs,psi)
+  call orbital_basis_associate(ob, orbs = orbs, Lzd = Lzd, phis_wvl = psi)
+  call gaussians_to_wavelets(ob,G,coeffs)
+  call orbital_basis_release(ob)
 
   !deallocate gaussian structure and coefficients
   call deallocate_gwf(G)
@@ -674,77 +678,128 @@ END SUBROUTINE gaussian_pswf_basis_for_paw
 !>   Calculate the projection of norb wavefunctions on a gaussian basis set
 !!
 !!
-subroutine wavelets_to_gaussians(lr,norbp,nspinor,G,thetaphi,psi,coeffs)
+subroutine wavelets_to_gaussians(ob,G,thetaphi,coeffs)
   use module_precisions
   use module_types
   use locregs
+  use liborbs_functions
+  use orbitalbasis
+  use f_arrays
+  use f_utils
+  use gaussians
   implicit none
-!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: norbp,nspinor
+  type(orbital_basis) :: ob
   type(gaussian_basis), intent(in) :: G
   real(gp), dimension(2,G%nat), intent(in) :: thetaphi
-  real(wp), dimension(array_dim(lr),nspinor,norbp), intent(in) :: psi
-  real(wp), dimension(G%ncoeff,nspinor,norbp), intent(out) :: coeffs
+  real(wp), dimension(G%ncoeff,ob%orbs%nspinor,ob%orbs%norbp), intent(out) :: coeffs
   !local variables
-  integer :: iorb,ispinor
+  type(ket) :: it
+  type(wvf_manager) :: manager
+  type(wvf_daub_view) :: daub
+  integer :: ishell,iexpo,icoeff,iat,isat,ng,l,m,ig
+  integer, parameter :: nterm_max=3 !to be enlarged for generic theta and phi
+  integer :: nterm,iterm
+  integer, dimension(nterm_max) :: lx,ly,lz
+  real(gp), dimension(nterm_max) :: fac_arr
+  type(f_scalar) :: gau_a, gau_f
+  type(f_scalar), dimension(2) :: factors
 
-  do iorb=1,norbp
-     do ispinor=1,nspinor
-        call orbital_projection(lr,G%nat,G%rxyz,thetaphi,&
-             G%nshell,G%ndoc,G%nam,G%xp(1,:),G%psiat(1,:),G%nshltot,G%nexpo,G%ncoeff,&
-             psi(1,ispinor,iorb),coeffs(1,ispinor,iorb))
-        !print *,'iorb, coeffs',iorb,coeffs(:,1,iorb)
+  it=orbital_basis_iterator(ob, manager = manager)
+  do while (ket_next(it))
+     ishell=0
+     iexpo=1
+     icoeff=1
+     do iat=1,G%nat
+        do isat=1,G%nshell(iat)
+           ishell=ishell+1
+           ng=G%ndoc(ishell)
+           l=G%nam(ishell)
+           do m=1,2*l-1
+              !for the moment theta and phi are ignored but a new routine should be made
+              call calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
+
+              daub = wvf_view_on_daub(manager, it%lr)
+              call f_zero(daub%c%mem)
+              do ig=1,ng
+                 if (G%ncplx == 1) then
+                    gau_a=G%xp(1,iexpo+ig-1)
+                    gau_f=G%psiat(1,iexpo+ig-1)
+                 else
+                    gau_a=f_scalar(G%xp(1,iexpo+ig-1), G%xp(2,iexpo+ig-1))
+                    gau_f=f_scalar(G%psiat(1,iexpo+ig-1), G%psiat(2,iexpo+ig-1))
+                 end if
+                 do iterm=1,nterm
+                    factors(1) = fac_arr(iterm) * gau_f
+                    if (manager%nspinor == 4) factors(2) = factors(1)
+                    call wvf_accumulate_gaussian(daub, gau_a, G%rxyz(:, iat), &
+                         factors, (/ lx(iterm), ly(iterm), lz(iterm) /))
+
+                 end do
+              end do
+              call wvf_finish_accumulate_gaussians(daub)
+
+              coeffs(icoeff, :, it%iorbp) = it%phi .dot. daub
+
+              call wvf_manager_release(manager, daub)
+              !print '(a,2(i4),5(1pe12.5))','l,m,rxyz,coeffs(m)',l,m,rxyz(:),coeffs(m)
+
+              icoeff=icoeff+1
+           end do
+
+           !here we should modify the coefficients following the direction of the axis
+           call lsh_rotation(l-1,thetaphi(1,iat),thetaphi(2,iat),coeffs)
+
+           iexpo=iexpo+ng
+        end do
      end do
+
+     call gaudim_check(iexpo,icoeff,ishell,G%nexpo,G%ncoeff,G%nshltot)
   end do
 
+  call wvf_deallocate_manager(manager)
 END SUBROUTINE wavelets_to_gaussians
 
-
-
-!>   Calculate the projection of a given orbital on a gaussian basis centered on
-!!   a set of points
-!!
-!!
-subroutine orbital_projection(lr,nat,rxyz,thetaphi,nshell,ndoc,nam,xp,psiat,&
-     nshltot,nexpo,ncoeff,psi,coeffs)
+!>
+subroutine lsh_rotation(l,theta,phi,coeffs)
   use module_precisions
-  use module_types
-  use gaussians
-  use locregs
   implicit none
-!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: nat,nshltot,nexpo,ncoeff
-  integer, dimension(nat), intent(in) :: nshell
-  integer, dimension(nshltot), intent(in) :: ndoc,nam
-  real(gp), dimension(nexpo), intent(in) :: xp,psiat
-  real(gp), dimension(2,nat), intent(in) :: thetaphi
-  real(gp), dimension(3,nat), intent(in) :: rxyz
-  real(wp), dimension(array_dim(lr)), intent(in) :: psi
-  real(wp), dimension(ncoeff), intent(out) :: coeffs
+  integer, intent(in) :: l !beware the change in notation
+  real(gp), intent(in) :: theta,phi
+  real(wp), dimension(2*l+1), intent(inout) :: coeffs
   !local variables
-  integer :: ishell,iexpo,icoeff,iat,isat,ng,l
+  real(gp), parameter :: degrad=0.0174532925199432957692369076849_gp
+  integer :: m,m1
+  real(gp) :: t,p,res
+  real(gp), dimension(7) :: incoef ! calculated projection
+  real(gp), dimension(7,7) :: hrot ! rotation coefficients
 
-  ishell=0
-  iexpo=1
-  icoeff=1
-  do iat=1,nat
-     do isat=1,nshell(iat)
-        ishell=ishell+1
-        ng=ndoc(ishell)
-        l=nam(ishell)
-        call lsh_projection(lr,l,ng,xp(iexpo),psiat(iexpo),rxyz(1,iat),&
-             thetaphi(1,iat),psi,coeffs(icoeff))
-        iexpo=iexpo+ng
-        icoeff=icoeff+2*l-1
-     end do
+  !quick return if possible
+  if (theta == 0._gp .and. phi == 0._gp) then
+     return
+  end if
+
+  !angles in radiants
+  t=theta*degrad
+  p=phi*degrad
+
+  !extract coefficients for the rotation
+  call rotation_matrix(l+1,t,p,hrot)
+
+  !copy input variables
+  do m=1,2*l+1
+     incoef(m)=real(coeffs(m),gp)
   end do
 
-  call gaudim_check(iexpo,icoeff,ishell,nexpo,ncoeff,nshltot)
+  !apply rotation matrix
+  do m=1,2*l+1
+     res=0._gp
+     do m1=1,2*l+1
+        res=res+incoef(m1)*hrot(m,m1) !sense to be verified
+     end do
+     coeffs(m)=real(res,wp)
+  end do
 
-END SUBROUTINE orbital_projection
-
+END SUBROUTINE lsh_rotation
 
 subroutine dual_gaussian_coefficients(bcell,norbp,G,coeffs)
   use module_precisions
@@ -1090,165 +1145,6 @@ subroutine plot_gatom_basis(filename,iat,ngx,G,Gocc,rhocoeff,rhoexpo)
 !!$stop
 
 END SUBROUTINE plot_gatom_basis
-
-!>   Calculate the projection of a gaussian for a given eigenspace of spherical harmonics
-!!   centered on a given point and rotated by theta(along z) and phi(along x)
-!!
-!!
-subroutine lsh_projection(lr,l,ng,xp,psiat,rxyz,thetaphi,&
-     psi,coeffs)
-  use module_precisions
-  use module_types
-  use locregs
-  implicit none
-!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: l,ng
-  real(gp), dimension(2), intent(in) :: thetaphi
-  real(gp), dimension(3), intent(in) :: rxyz
-  real(gp), dimension(ng), intent(in) :: xp,psiat
-  real(wp), dimension(array_dim(lr)), intent(in) :: psi
-  real(wp), dimension(2*l-1), intent(out) :: coeffs
-  !local variables
-  integer, parameter :: nterm_max=3 !to be enlarged for generic theta and phi
-  integer :: nterm,m
-  integer, dimension(nterm_max) :: lx,ly,lz
-  real(gp), dimension(nterm_max) :: fac_arr
-
-  do m=1,2*l-1
-     !for the moment theta and phi are ignored but a new routine should be made
-     call calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
-
-     call wavetogau(lr,ng,nterm,lx,ly,lz,fac_arr,xp,psiat,&
-          rxyz(1),rxyz(2),rxyz(3),psi,coeffs(m))
-
-     !print '(a,2(i4),5(1pe12.5))','l,m,rxyz,coeffs(m)',l,m,rxyz(:),coeffs(m)
-  end do
-
-  !here we should modify the coefficients following the direction of the axis
-  call lsh_rotation(l-1,thetaphi(1),thetaphi(2),coeffs)
-
-END SUBROUTINE lsh_projection
-
-
-!>
-subroutine lsh_rotation(l,theta,phi,coeffs)
-  use module_precisions
-  implicit none
-  integer, intent(in) :: l !beware the change in notation
-  real(gp), intent(in) :: theta,phi
-  real(wp), dimension(2*l+1), intent(inout) :: coeffs
-  !local variables
-  real(gp), parameter :: degrad=0.0174532925199432957692369076849_gp
-  integer :: m,m1
-  real(gp) :: t,p,res
-  real(gp), dimension(7) :: incoef ! calculated projection
-  real(gp), dimension(7,7) :: hrot ! rotation coefficients
-
-  !quick return if possible
-  if (theta == 0._gp .and. phi == 0._gp) then
-     return
-  end if
-
-  !angles in radiants
-  t=theta*degrad
-  p=phi*degrad
-
-  !extract coefficients for the rotation
-  call rotation_matrix(l+1,t,p,hrot)
-
-  !copy input variables
-  do m=1,2*l+1
-     incoef(m)=real(coeffs(m),gp)
-  end do
-
-  !apply rotation matrix
-  do m=1,2*l+1
-     res=0._gp
-     do m1=1,2*l+1
-        res=res+incoef(m1)*hrot(m,m1) !sense to be verified
-     end do
-     coeffs(m)=real(res,wp)
-  end do
-
-END SUBROUTINE lsh_rotation
-
-
-!>   Calculate the scalar product between a sum of gaussians times polynomials and a wavefunction
-!!   @f$\int dx dy dz
-!!             \sum_i=1..ntp fac_arr(i) {
-!!                  \sum_j=1..nterm psiat(j) [exp(-r^2/(2*(xp(j)^2)))]
-!!                      *((x-rx)^lx(i) *(y-ry)^ly(i) * (z-rz)^lz(i) ))} psi(x,y,z)@f$
-!!   Expressed in Daubechies Basis in the arrays psi_c, psi_f
-subroutine wavetogau(lr,nterm,ntp,lx,ly,lz,fac_arr,xp,psiat,rx,ry,rz, &
-     psi,overlap)
-  use module_precisions
-  use module_bigdft_arrays
-  use locregs
-  use compression
-  use at_domain, only: domain_periodic_dims
-  implicit none
-!!$  character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-  type(locreg_descriptors), intent(in) :: lr
-  integer, intent(in) :: nterm,ntp
-  real(gp), intent(in) :: rx,ry,rz
-  integer, dimension(ntp), intent(in) :: lx,ly,lz
-  real(gp), dimension(ntp), intent(in) :: fac_arr
-  real(gp), dimension(nterm), intent(in) :: xp,psiat
-  real(wp), dimension(array_dim(lr)), intent(in) :: psi
-  real(wp), intent(out) :: overlap
-  !local variables
-  character(len=*), parameter :: subname='wavetogau'
-  integer, parameter ::nw=32000
-  logical :: perx,pery,perz
-  integer:: iterm,itp,n_gau,ml1,mu1,ml2,mu2,ml3,mu3
-  real(gp) :: gau_a,te
-  real(wp), dimension(0:nw,2) :: work
-  real(wp), dimension(:,:), allocatable :: wprojx,wprojy,wprojz
-  logical, dimension(3) :: peri
-
-  !conditions for periodicity in the three directions
-!!$  perx=(geocode /= 'F')
-!!$  pery=(geocode == 'P')
-!!$  perz=(geocode /= 'F')
-  peri=domain_periodic_dims(lr%mesh%dom)
-  perx=peri(1)
-  pery=peri(2)
-  perz=peri(3)
-
-  wprojx = f_malloc((/ lr%mesh_coarse%ndims(1), 2 /),id='wprojx')
-  wprojy = f_malloc((/ lr%mesh_coarse%ndims(2), 2 /),id='wprojy')
-  wprojz = f_malloc((/ lr%mesh_coarse%ndims(3), 2 /),id='wprojz')
-
-  overlap=0.0_wp
-
-  do itp=1,ntp
-
-     do iterm=1,nterm
-        gau_a=xp(iterm)
-        n_gau=lx(itp)
-        call gauss_to_daub(lr%mesh_coarse%hgrids(1),fac_arr(itp),rx,gau_a,n_gau,&
-             lr%mesh_coarse%ndims(1)-1,ml1,mu1,wprojx,te,work,nw,perx)
-        n_gau=ly(itp)
-        call gauss_to_daub(lr%mesh_coarse%hgrids(2),1.0_gp,ry,gau_a,n_gau,&
-             lr%mesh_coarse%ndims(2)-1,ml2,mu2,wprojy,te,work,nw,pery)
-        n_gau=lz(itp)
-        call gauss_to_daub(lr%mesh_coarse%hgrids(3),psiat(iterm),rz,gau_a,n_gau,&
-             lr%mesh_coarse%ndims(3)-1,ml3,mu3,wprojz,te,work,nw,perz)
-
-        !scalar product (in wavefunction precision)
-        overlap=overlap+lr_wpdot(lr, psi, wprojx, wprojy, wprojz)
-
-     end do
-
-  end do
-
-  call f_free(wprojx)
-  call f_free(wprojy)
-  call f_free(wprojz)
-
-END SUBROUTINE wavetogau
-
 
 !>   Coefficients of the rotation matrix
 subroutine rotation_matrix(l,t,p,hrot)

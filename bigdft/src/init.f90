@@ -400,6 +400,7 @@ subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
   use module_types
   use module_bigdft_arrays
   use yaml_output
+  use orbitalbasis
   use gaussians, only: deallocate_gwf
   use module_interfaces, only: parse_cp2k_files
   implicit none
@@ -414,6 +415,7 @@ subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
   character(len = *), parameter :: subname = "input_wf_cp2k"
   type(gaussian_basis) :: gbd
   real(wp), dimension(:,:), pointer :: gaucoeffs
+  type(orbital_basis) :: ob
 
   !import gaussians form CP2K (data in files gaubasis.dat and gaucoeff.dat)
   !and calculate eigenvalues
@@ -431,7 +433,9 @@ subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
   call parse_cp2k_files(iproc,'gaubasis.dat','gaucoeff.dat',&
        atoms%astruct%nat,atoms%astruct%ntypes,orbs,atoms%astruct%iatype,rxyz,gbd,gaucoeffs)
 
-  call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,gbd,gaucoeffs,psi)
+  call orbital_basis_associate(ob, orbs = orbs, Lzd = Lzd, phis_wvl = psi)
+  call gaussians_to_wavelets(ob,gbd,gaucoeffs)
+  call orbital_basis_release(ob)
 
   !deallocate gaussian structure and coefficients
   call deallocate_gwf(gbd)
@@ -1644,6 +1648,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use f_enums
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
+  use orbitalbasis
   use locregs
   implicit none
   !Arguments
@@ -1681,6 +1686,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   logical,dimension(:), allocatable :: lr_mask
   type(local_operator) :: lt
   integer, dimension(:), pointer :: basedist
+  type(orbital_basis) :: ob
 
   type(paw_objects) :: paw
 
@@ -1781,8 +1787,9 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   call timing(iproc,'wavefunction  ','ON')
   !use only the part of the arrays for building the hamiltonian matrix
-  call gaussians_to_wavelets_new(iproc,nproc,Lzde,orbse,G,&
-       psigau(1,1,1),psi)
+  call orbital_basis_associate(ob, orbs = orbse, Lzd = Lzde, phis_wvl = psi)
+  call gaussians_to_wavelets(ob,G,psigau)
+  call orbital_basis_release(ob)
   call timing(iproc,'wavefunction  ','OF')
   call f_free(locrad)
 

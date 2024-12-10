@@ -13,6 +13,7 @@ subroutine check_gaussian_expansion(iproc,nproc,orbs,Lzd,psi,G,coeffs)
   use module_precisions
   use module_bigdft_mpi
   use module_types
+  use orbitalbasis
   use yaml_output
   use module_bigdft_arrays
   use locregs
@@ -26,14 +27,17 @@ subroutine check_gaussian_expansion(iproc,nproc,orbs,Lzd,psi,G,coeffs)
   real(wp), dimension(G%ncoeff,orbs%norbp), intent(in) :: coeffs
   !local variables
   character(len=*), parameter :: subname='check_gaussian_expansion'
-  integer :: iorb,i,j,ierr
+  integer :: iorb,i,j
 !! integer :: i_stat,i_all,
   real(wp) :: maxdiffp,maxdiff,orbdiff
   real(wp), dimension(:), allocatable :: workpsi
+  type(orbital_basis) :: ob
 
   workpsi = f_malloc(array_dim(Lzd%Glr)*orbs%norbp,id='workpsi')
 
-  call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,coeffs,workpsi)
+  call orbital_basis_associate(ob, orbs = orbs, Lzd = Lzd, phis_wvl = workpsi)
+  call gaussians_to_wavelets(ob, G, coeffs)
+  call orbital_basis_release(ob)
 
   maxdiffp=0.0_wp
   do iorb=1,orbs%norbp
@@ -396,224 +400,39 @@ subroutine parse_cp2k_files(iproc,basisfile,orbitalfile,nat,ntypes,orbs,iatype,r
 
 END SUBROUTINE parse_cp2k_files
 
-
-subroutine gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,wfn_gau,psi)
-  use module_precisions
-  use module_types
-  use module_bigdft_output
-  use module_bigdft_mpi
-  use locregs
-  use wrapper_linalg
-  implicit none
-  integer, intent(in) :: iproc,nproc
-  type(local_zone_descriptors), intent(in) :: Lzd
-  type(orbitals_data), intent(in) :: orbs
-  type(gaussian_basis), intent(in) :: G
-  real(wp), dimension(G%ncoeff,orbs%nspinor,orbs%norbp), intent(in) :: wfn_gau
-  real(wp), dimension(orbs%npsidim_orbs), intent(out) :: psi
-
-  !local variables
-  integer :: iorb,ierr,ispinor,ncplx,ind,ind2,ilr
-  real(dp) :: normdev,tt
-  real(wp) :: totnorm
-  real(gp) :: kx,ky,kz
-
-  !if(iproc == 0 .and. verbose > 1) write(*,'(1x,a)',advance='no')&
-  !     'Writing wavefunctions in wavelet form...'
-
-  normdev=0.0_dp
-  tt=0.0_dp
-  ind = 1
-  ind2 = 1
-  do iorb=1,orbs%norbp
-     ilr = orbs%inWhichLocreg(iorb+orbs%isorb)
-    !features of the k-point ikpt
-     kx=orbs%kpts(1,orbs%iokpt(iorb))
-     ky=orbs%kpts(2,orbs%iokpt(iorb))
-     kz=orbs%kpts(3,orbs%iokpt(iorb))
-
-     !evaluate the complexity of the k-point
-     if (kx**2 + ky**2 + kz**2 == 0.0_gp) then
-        ncplx=1
-     else
-        ncplx=2
-     end if
-     do ispinor=1,orbs%nspinor,ncplx
-        !if (iproc == 0)print *,'start',ispinor,ncplx,iorb+orbs%isorb,orbs%nspinor
-        !the Block wavefunctions are exp(-Ikr) psi(r) (with MINUS k)
-        call gaussians_to_wavelets_orb(ncplx,Lzd%Llr(ilr),&
-             Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),kx,ky,kz,G,&
-             wfn_gau(1,ispinor,iorb),psi(ind))
-
-        !if (iproc == 0)print *,'end',ispinor,ncplx,iorb+orbs%isorb,orbs%nspinor
-        ind = ind + array_dim(Lzd%Llr(ilr))*ncplx
-     end do
-     totnorm = wnrm(Lzd%Llr(ilr), orbs%nspinor, psi(ind2))
-     !write(*,'(1x,a,i5,1pe14.7,i3)')'norm of orbital ',iorb,totnorm,ncplx
-     call vscal(orbs%nspinor * array_dim(Lzd%Llr(ilr)), 1._wp / totnorm, psi(ind2), 1)
-     ind2 = ind2 + orbs%nspinor * array_dim(Lzd%Llr(ilr))
-     tt=max(tt,abs(1.0_dp-totnorm*totnorm))
-     !print *,'iorb,norm',totnorm
-  end do
-
-!  if (iproc ==0  .and. verbose > 1) write(*,'(1x,a)')'done.'
-  if (iproc ==0  .and. get_verbose_level() > 1) then
-     call yaml_map('Wavelet conversion succeeded',.true.)
-     !write(*,'(1x,a)')'done.'
-  end if
-
-  !renormalize the orbitals
-  !calculate the deviation from 1 of the orbital norm
-  if (nproc > 1) then
-     normdev = fmpi_reduce(tt,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
-     !call MPI_REDUCE(tt,normdev,1,mpidtypd,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
-     !call mpireduce(sendbuf=tt,recvbuf=normdev,count=1,op=MPI_MAX,comm=bigdft_mpi%mpi_comm)
-  else
-     normdev=tt
-  end if
-  if (iproc ==0) then
-     !write(*,'(1x,a,1pe12.2)')&
-     !  'Deviation from normalization of the imported orbitals',normdev
-     call yaml_map('Deviation from normalization',normdev,fmt='(1pe12.2)')
-  end if
-
-END SUBROUTINE gaussians_to_wavelets_new
-
-!> routine with lookup array on the Gaussians
-subroutine gaussians_to_wavelets_mask(ob,hgrids,G,wfn_gau,mask)
-  use module_precisions
-  use module_types
-  use orbitalbasis
-  use yaml_output
-  use f_ternary !to test
-  use module_bigdft_mpi
-  use module_bigdft_output
-  use locregs
-  use wrapper_linalg
-  implicit none
-  real(gp), dimension(3), intent(in) :: hgrids
-  type(orbital_basis), intent(in) :: ob
-  type(gaussian_basis), intent(in) :: G
-  real(wp), dimension(G%ncoeff,ob%orbs%nspinor,ob%orbs%norbp), intent(in) :: wfn_gau
-  logical, dimension(ob%orbs%norbp), intent(in) :: mask !<mask array, only convert into gaussians the wfn for which the value is .true.
-  !local variables
-  integer :: ispinor,ncplx,ierr
-  real(dp) :: normdev,tt
-  real(wp) :: totnorm
-  type(ket) :: it
-  real(wp), dimension(:), pointer :: psi_ptr
-
-  !if(iproc == 0 .and. verbose > 1) write(*,'(1x,a)',advance='no')&
-  !     'Writing wavefunctions in wavelet form...'
-
-  normdev=0.0_dp
-  tt=0.0_dp
-  it=orbital_basis_iterator(ob)
-  do while (ket_next(it))
-     if (.not. mask(it%iorbp)) cycle
-     !evaluate the complexity of the k-point
-     !new syntax to test
-     ncplx = .if. all(it%kpoint==0.0_gp) .then. 1 .else. 2
-
-!!$     if (all(it%kpoint==0.0_gp)) then
-!!$        ncplx=1
-!!$     else
-!!$        ncplx=2
-!!$     end if
-     do ispinor=1,it%nspinor,ncplx
-        psi_ptr=> ob_subket_ptr(it,ispinor,ncplx=ncplx)
-        call gaussians_to_wavelets_orb(ncplx,it%lr,&
-             hgrids(1),hgrids(2),hgrids(3),&
-             it%kpoint(1),it%kpoint(2),it%kpoint(3),G,&
-             wfn_gau(1,ispinor,it%iorbp),psi_ptr)
-     end do
-     psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
-     totnorm = wnrm(it%lr, it%nspinor, psi_ptr)
-     call vscal(array_dim(it%lr) * it%nspinor, 1.0_wp/totnorm, psi_ptr(1), 1)
-     tt=max(tt,abs(1.0_dp-totnorm*totnorm))
-  end do
-
-  if (bigdft_mpi%iproc ==0  .and. get_verbose_level() > 1) then
-     call yaml_map('Wavelet conversion succeeded',.true.)
-  end if
-
-  !renormalize the orbitals
-  !calculate the deviation from 1 of the orbital norm
-  if (bigdft_mpi%nproc > 1) then
-     normdev = fmpi_reduce(tt,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
-     !call MPI_REDUCE(tt,normdev,1,mpidtypd,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
-  else
-     normdev=tt
-  end if
-  if (bigdft_mpi%iproc ==0) then
-     call yaml_map('Deviation from normalization',normdev,fmt='(1pe12.2)')
-  end if
-
-END SUBROUTINE gaussians_to_wavelets_mask
-
-
-subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
+subroutine gaussians_to_wavelets_orb(daub,kpt,G,wfn_gau)
   use module_precisions
   use gaussians
   use locregs
+  use liborbs_functions
   use f_arrays
-  use at_domain, only: domain_periodic_dims
   use module_bigdft_arrays
   implicit none
-  integer, intent(in) :: ncplx
-  real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
-  type(locreg_descriptors), intent(in) :: lr
+  type(wvf_daub_view), intent(inout) :: daub
+  real(gp), dimension(3), intent(in) :: kpt
   type(gaussian_basis), intent(in) :: G
-  real(wp), dimension(G%ncoeff), intent(in) :: wfn_gau
-  real(wp), dimension(array_dim(lr)*ncplx), intent(out) :: psi
+  real(wp), dimension(G%ncoeff,daub%manager%nspinor), intent(in) :: wfn_gau
   !local variables
   character(len=*), parameter :: subname='gaussians_to_wavelets_orb'
-  integer, parameter :: nterm_max=3,maxsizeKB=2048,nw=65536
-!!  logical :: perx,pery,perz
+  integer, parameter :: nterm_max=3
   integer :: ishell,iexpo,icoeff,iat,isat,ng,l,m,i,nterm,ig
-!! integer :: i_stat,i_all,
-  integer :: nterms_max,nterms,iterm,n_gau,ml1,mu1,ml2,mu2,ml3,mu3 !n(c) iscoeff
-  real(gp) :: rx,ry,rz,gau_cut
-  type(f_scalar) :: gau_a, factor
+  type(f_scalar) :: gau_a, gau_f, c
+  type(f_scalar), dimension(2) :: factor
+  real(gp), dimension(3) :: rxyz
   integer, dimension(nterm_max) :: lx,ly,lz
   real(gp), dimension(nterm_max) :: fac_arr
-  real(wp), allocatable, dimension(:,:,:) :: work
-  real(wp), allocatable, dimension(:,:,:,:) :: wx,wy,wz
-  logical, dimension(3) :: peri
-
-  !calculate nterms_max:
-  !allows only maxsizeKB per one-dimensional array
-  !(for a grid of dimension 100 nterms_max=655)
-  !but with at least ngx*nterm_max ~= 100 elements
-  nterms_max=max(maxsizeKB*1024/(2*ncplx*(maxval(lr%mesh_coarse%ndims)-1)),100)
-
-  work = f_malloc((/ 0.to.nw, 1.to.2, 1.to.2 /),id='work')
-  wx = f_malloc((/ 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(1)-1, 1.to.2, 1.to.nterms_max /),id='wx')
-  wy = f_malloc((/ 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(2)-1, 1.to.2, 1.to.nterms_max /),id='wy')
-  wz = f_malloc((/ 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(3)-1, 1.to.2, 1.to.nterms_max /),id='wz')
-
-  !conditions for periodicity in the three directions
-!!$  perx=(lr%geocode /= 'F')
-!!$  pery=(lr%geocode == 'P')
-!!$  perz=(lr%geocode /= 'F')
-  peri=domain_periodic_dims(lr%mesh_coarse%dom)
 
   !initialize the wavefunction
-  call f_zero(psi)
+  call f_zero(daub%c%mem)
 
-  gau_cut=1.0_gp !only meaningful for PAW
   !calculate the number of terms for this orbital
-  nterms=0
   !loop over the atoms
   ishell=0
   iexpo=1
   icoeff=1
   !n(c) iscoeff=1
-  iterm=1
   do iat=1,G%nat
-     rx=G%rxyz(1,iat)
-     ry=G%rxyz(2,iat)
-     rz=G%rxyz(3,iat)
+     rxyz = G%rxyz(:,iat)
      !loop over the number of shells of the atom type
      do isat=1,G%nshell(iat)
         ishell=ishell+1
@@ -629,44 +448,34 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
            call calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
            !control whether the basis element may be
            !contribute to some of the orbital of the processor
-           if (wfn_gau(icoeff) /= 0.0_wp) then
-              if (nterms + nterm*ng > nterms_max) then
-                 !accumulate wavefuncton
-                 call lr_accumulate(lr,ncplx,nterms,wx,wy,wz,ncplx,psi)
-                 iterm=1
-                 nterms=0
-              end if
+           if (any(wfn_gau(icoeff, :) /= 0.0_wp)) then
               !assign the arrays
               !make sure that the coefficients returned by
               !gauss_to_daub are zero outside [ml:mr]
               do ig=1,ng
-                 do i=1,nterm
-                    !print *,iat,ig,i,fac_arr(i),wfn_gau(icoeff),G%xp(1,iexpo+ig-1)
+                 if (G%ncplx == 1) then
                     gau_a=G%xp(1,iexpo+ig-1)
-                    factor=fac_arr(i)
-                    n_gau=lx(i)
-                    call gauss_to_daub_k(hx,kx*hx,ncplx,ncplx,factor,rx,gau_a,n_gau,&
-                         lr%nboxc(1,1),lr%mesh_coarse%ndims(1)-1,ml1,mu1,&
-                         wx(1,0,1,iterm),work,nw,peri(1),gau_cut)
-                    !write(*,'(a,2i7,f9.2,i7)') 'iat, m, rx, n1', iat, m, rx, lr%d%n1
-                    !print *,'x',gau_a,nterm,ncplx,kx,ky,kz,ml1,mu1,lr%d%n1
-                    factor=wfn_gau(icoeff)
-                    n_gau=ly(i)
-                    call gauss_to_daub_k(hy,ky*hy,ncplx,ncplx,factor,ry,gau_a,n_gau,&
-                         lr%nboxc(1,2),lr%mesh_coarse%ndims(2)-1,ml2,mu2,&
-                         wy(1,0,1,iterm),work,nw,peri(2),gau_cut)
-                    !print *,'y',ml2,mu2,lr%d%n2
-                    factor=G%psiat(:,iexpo+ig-1)
-                    n_gau=lz(i)
-                    call gauss_to_daub_k(hz,kz*hz,ncplx,ncplx,factor,rz,gau_a,n_gau,&
-                         lr%nboxc(1,3),lr%mesh_coarse%ndims(3)-1,ml3,mu3,&
-                         wz(1,0,1,iterm),work,nw,peri(3),gau_cut)
-                    !print *,'z',ml3,mu3,lr%d%n3
-                    iterm=iterm+1
+                    gau_f=G%psiat(1,iexpo+ig-1)
+                 else
+                    gau_a=f_scalar(G%xp(1,iexpo+ig-1), G%xp(2,iexpo+ig-1))
+                    gau_f=f_scalar(G%psiat(1,iexpo+ig-1), G%psiat(2,iexpo+ig-1))
+                 end if
+                 do i=1,nterm
+                    if (daub%manager%nspinor == 1) then
+                       factor(1) = wfn_gau(icoeff,1) * fac_arr(i) * gau_f
+                    else if (daub%manager%nspinor == 2) then
+                       c = f_scalar(wfn_gau(icoeff,1), wfn_gau(icoeff,2))
+                       factor(1) = c * fac_arr(i) * gau_f
+                    else if (daub%manager%nspinor == 4) then
+                       c = f_scalar(wfn_gau(icoeff,1), wfn_gau(icoeff,2))
+                       factor(1) = c * fac_arr(i) * gau_f
+                       c = f_scalar(wfn_gau(icoeff,3), wfn_gau(icoeff,4))
+                       factor(2) = c * fac_arr(i) * gau_f
+                    end if
+                    call wvf_accumulate_gaussian(daub, gau_a, rxyz, &
+                         factor, (/ lx(i), ly(i), lz(i) /), kpt)
                  end do
               end do
-              nterms=nterms+nterm*ng
-              !print *,'nterms',nterms,nterms_max
            end if
            icoeff=icoeff+1
         end do
@@ -677,178 +486,10 @@ subroutine gaussians_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi)
   call gaudim_check(iexpo,icoeff,ishell,G%nexpo,G%ncoeff,G%nshltot)
 
   !accumulate wavefunction
-  call lr_accumulate(lr,ncplx,nterms,wx,wy,wz,ncplx,psi)
-!psi=1.d0
-
-  call f_free(wx)
-  call f_free(wy)
-  call f_free(wz)
-  call f_free(work)
+  call wvf_finish_accumulate_gaussians(daub)
 
 END SUBROUTINE gaussians_to_wavelets_orb
 
-
-subroutine gaussians_c_to_wavelets_orb(ncplx,lr,hx,hy,hz,kx,ky,kz,G,wfn_gau,psi, cutoff)
-  use module_precisions
-  use module_types
-  use gaussians
-  use locregs
-  use at_domain, only: domain_periodic_dims
-  use module_bigdft_arrays
-  implicit none
-  integer, intent(in) :: ncplx
-  real(gp), intent(in) :: hx,hy,hz,kx,ky,kz
-  type(locreg_descriptors), intent(in) :: lr
-  type(gaussian_basis_c), intent(in) :: G
-  real(wp), dimension(G%ncoeff), intent(in) :: wfn_gau
-  real(wp), dimension(array_dim(lr)*ncplx), intent(out) :: psi
-  real(gp) cutoff
-
-  !local variables
-  character(len=*), parameter :: subname='gaussians_to_wavelets_orb'
-  integer, parameter :: nterm_max=3,maxsizeKB=2048,nw=65536
-  logical :: perx,pery,perz
-  integer :: ishell,iexpo,icoeff,iat,isat,ng,l,m,i,nterm,ig
-!! integer :: i_stat,i_all,
-  integer :: nterms_max,nterms,iscoeff,iterm,n_gau,ml1,mu1,ml2,mu2,ml3,mu3
-  real(gp) :: rx,ry,rz,gau_a, gau_bf
-  integer, dimension(nterm_max) :: lx,ly,lz
-  real(gp), dimension(nterm_max) :: fac_arr
-  real(wp), allocatable, dimension(:,:,:, :) :: work
-  real(wp), allocatable, dimension(:,  :,:,:,:) :: wx,wy,wz
-  real(wp), allocatable, dimension(:,:) :: cossinfacts
-  integer :: ncplxC
-  logical, dimension(3) :: peri
-
-  ncplxC=2
-
-  ! if ( ncplx.ne.1) then
-  !    stop ' ncplx must be 1 in  actual version of  gaussians_c_to_wavelets_orb'
-  ! end if
-
-  !calculate nterms_max:
-  !allows only maxsizeKB per one-dimensional array
-  !(for a grid of dimension 100 nterms_max=655)
-  !but with at least ngx*nterm_max ~= 100 elements
-  nterms_max=max(maxsizeKB*1024/(2*ncplxC*(maxval(lr%mesh_coarse%ndims)-1)),100)
-
-  work = f_malloc((/ 0.to.nw, 1.to.2, 1.to.2, 1.to.ncplx /),id='work')
-  wx = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(1)-1, 1.to.2, 1.to.nterms_max /),id='wx')
-  wy = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(2)-1, 1.to.2, 1.to.nterms_max /),id='wy')
-  wz = f_malloc((/ 1.to.ncplxC, 1.to.ncplx, 0.to.lr%mesh_coarse%ndims(3)-1, 1.to.2, 1.to.nterms_max /),id='wz')
-  cossinfacts = f_malloc((/ 1.to.2, 1.to.nterms_max /),id='cossinfacts')
-
-
-  !conditions for periodicity in the three directions
-!!$  perx=(lr%geocode /= 'F')
-!!$  pery=(lr%geocode == 'P')
-!!$  perz=(lr%geocode /= 'F')
-  peri=domain_periodic_dims(lr%mesh%dom)
-  perx=peri(1)
-  pery=peri(2)
-  perz=peri(3)
-
-  !initialize the wavefunction
-  call f_zero(psi)
-
-  !calculate the number of terms for this orbital
-  nterms=0
-  !loop over the atoms
-  ishell=0
-  iexpo=1
-  icoeff=1
-  iscoeff=1
-  iterm=1
-  do iat=1,G%nat
-
-     rx=G%rxyz(1,iat)
-     ry=G%rxyz(2,iat)
-     rz=G%rxyz(3,iat)
-     !loop over the number of shells of the atom type
-     do isat=1,G%nshell(iat)
-
-        ishell=ishell+1
-        !the degree of contraction of the basis function
-        !is the same as the ng value of the createAtomicOrbitals routine
-        ng=G%ndoc(ishell)
-
-        !angular momentum of the basis set(shifted for compatibility with BigDFT routines
-        l=abs(G%nam(ishell)  )
-        !print *,iproc,iat,ishell,G%nam(ishell),G%nshell(iat)
-        !multiply the values of the gaussian contraction times the orbital coefficient
-
-        do m=1,2*l-1
-           call calc_coeff_inguess(l,m,nterm_max,nterm,lx,ly,lz,fac_arr)
-           !control whether the basis element may be
-           !contribute to some of the orbital of the processor
-
-           if (wfn_gau(icoeff) /= 0.0_wp) then
-              if (nterms + nterm*ng > nterms_max) then
-                 call lr_accumulate(lr, ncplx,cossinfacts , nterms,wx,wy,wz,psi)
-                 iterm=1
-                 nterms=0
-              end if
-              !assign the arrays
-              !make sure that the coefficients returned by
-              !gauss_to_daub are zero outside [ml:mr]
-              do ig=1,ng
-
-                 gau_a= sqrt( 1.0_gp/REAL(2.0_gp*G%expof(iexpo+ig-1))   )
-                 gau_bf = AIMAG ( G%expof(iexpo+ig-1) )
-
-                 do i=1,nterm
-
-                    n_gau=lx(i)
-
-                    call gauss_c_to_daub_k(hx,kx,ncplx,gau_bf ,ncplxC,fac_arr(i), &
-                         rx,gau_a,  n_gau,&
-                         lr%mesh_coarse%ndims(1)-1,ml1,mu1,&
-                         wx(1,1,0,1,iterm),work,nw,perx, cutoff)
-
-                    n_gau=ly(i)
-                    !print *,'y',ml2,mu2,lr%d%n2
-                    call gauss_c_to_daub_k(hy,ky,ncplx,gau_bf,ncplxC,wfn_gau(icoeff), &
-                         ry,gau_a,n_gau,&
-                         lr%mesh_coarse%ndims(2)-1,ml2,mu2,&
-                         wy(1,1,0,1,iterm),work,nw,pery, cutoff)
-                    n_gau=lz(i)
-                    !print *,'z',ml3,mu3,lr%d%n3
-                    call gauss_c_to_daub_k(hz,kz,ncplx,gau_bf,ncplxC,  1.0_wp,  &
-                         rz,gau_a,n_gau,&
-                         lr%mesh_coarse%ndims(3)-1,ml3,mu3,&
-                         wz(1,1,0,1,iterm),work,nw,perz, cutoff)
-
-                    cossinfacts(1,iterm)= REAL( G%psiat(iexpo+ig-1))
-                    cossinfacts(2,iterm)= AIMAG(G%psiat(iexpo+ig-1))
-
-                    iterm=iterm+1
-                 end do
-              end do
-
-
-              nterms=nterms+nterm*ng
-           end if
-           icoeff=icoeff+1
-        end do
-        iexpo=iexpo+ng
-     end do
-  end do
-
-  call gaudim_check(iexpo,icoeff,ishell,G%nexpo,G%ncoeff,G%nshltot)
-
-  !accumulate wavefuncton
-
-  call lr_accumulate(lr, ncplx,  cossinfacts    ,nterms,wx,wy,wz,psi)
-
-!psi=1.d0
-
-  call f_free(wx)
-  call f_free(wy)
-  call f_free(wz)
-  call f_free(cossinfacts)
-  call f_free(work)
-
-END SUBROUTINE gaussians_c_to_wavelets_orb
 
 !temporary creation, better to put in standby
 !!!subroutine sumrho_gaussians(geocode,iproc,nproc,norb,norbp,nspin,nspinor,&

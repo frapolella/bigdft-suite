@@ -115,6 +115,7 @@ end type orbital_basis
 
   public :: ob_ket_map,orbital_basis_iterator,ket_next_locreg,ket_next
   public :: apply_local_potential, apply_kinetic_operator
+  public :: gaussians_to_wavelets
   public :: orbital_basis_associate,orbital_basis_release,test_iterator,ket_next_kpt,ob_transpose,ob_untranspose
   public :: ob_subket_ptr,ob_ss_psi_map
   public :: subspace_next,subspace_iterator_zip,ob_ss_matrix_map,subspace_iterator
@@ -1765,5 +1766,58 @@ contains
 
   end subroutine probe_iterator
 
+  !> routine with lookup array on the Gaussians
+  subroutine gaussians_to_wavelets(ob,G,wfn_gau,mask)
+    use module_precisions
+    use gaussians
+    use yaml_output
+    use module_bigdft_mpi
+    use module_bigdft_output
+    use liborbs_functions
+    implicit none
+    type(orbital_basis), intent(in) :: ob
+    type(gaussian_basis), intent(in) :: G
+    real(wp), dimension(G%ncoeff,ob%orbs%nspinor,ob%orbs%norbp), intent(in) :: wfn_gau
+    logical, dimension(ob%orbs%norbp), intent(in), optional :: mask !<mask array, only convert into gaussians the wfn for which the value is .true.
+    !local variables
+    real(dp) :: normdev,tt
+    real(wp) :: totnorm
+    type(ket) :: it
+    type(wvf_manager) :: manager
+
+    !if(iproc == 0 .and. verbose > 1) write(*,'(1x,a)',advance='no')&
+    !     'Writing wavefunctions in wavelet form...'
+
+    normdev=0.0_dp
+    tt=0.0_dp
+    it=orbital_basis_iterator(ob, manager = manager)
+    do while (ket_next(it))
+       if (present(mask)) then
+          if (.not. mask(it%iorbp)) cycle
+       end if
+
+       call gaussians_to_wavelets_orb(it%phi, it%kpoint, G, wfn_gau(1,1,it%iorbp))
+       call wvf_normalize(it%phi, oldnrm = totnorm)
+       tt=max(tt,abs(1.0_dp-totnorm*totnorm))
+    end do
+    call wvf_deallocate_manager(manager)
+
+    if (bigdft_mpi%iproc ==0 .and. get_verbose_level() > 1) then
+       call yaml_map('Wavelet conversion succeeded',.true.)
+    end if
+
+    !renormalize the orbitals
+    !calculate the deviation from 1 of the orbital norm
+    if (bigdft_mpi%nproc > 1) then
+       normdev = fmpi_reduce(tt,op=FMPI_MAX,comm=bigdft_mpi%mpi_comm)
+       !call MPI_REDUCE(tt,normdev,1,mpidtypd,MPI_MAX,0,bigdft_mpi%mpi_comm,ierr)
+    else
+       normdev=tt
+    end if
+    if (bigdft_mpi%iproc ==0) then
+       call yaml_map('Deviation from normalization',normdev,fmt='(1pe12.2)')
+    end if
+
+  END SUBROUTINE gaussians_to_wavelets
 
 end module orbitalbasis
