@@ -82,6 +82,7 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	precond_slab.f90 \
 	precond_per_optim.f90 \
 	scalprod.f90 \
+	gauss.f90 \
 	precond.f90 \
 	io.f90 \
 	filterModule.f90 \
@@ -111,7 +112,7 @@ liborbs_deps += @LIB_ORBS_DEPS@ @LINALG_LIBS@
 liborbs_library += liborbs.a $(liborbs_deps)
 endif
 
-EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90 v.inc v_long.inc v_17.inc
+EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90 v.inc v_long.inc v_17.inc recs16.inc sym_16.inc
 
 # Module files.
 if FC_MOD_CAPITALIZE
@@ -163,6 +164,7 @@ scalar_product.o: precisions.o
 io.o: locregs.o precisions.o errors.o
 wavefunction.o: locregs.o locreg_operations.o potential.o
 workarrays.o: precisions.o errors.o locregs.o bounds.o
+gauss.o: precisions.o recs16.inc sym_16.inc errors.o
 
 convolut_new_per.o: precisions.o locregs.o
 combined_shrink_optim.o: precisions.o

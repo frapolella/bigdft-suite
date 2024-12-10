@@ -3,7 +3,8 @@ module liborbs_functions
   use f_arrays, only: f_scalar
   use liborbs_precisions
   use locregs, only: locreg_descriptors
-  use workarrays, only: workarr_sumrho, workarr_locham, workarr_precond, workarr_quartic_convolutions
+  use workarrays, only: workarr_sumrho, workarr_locham, workarr_precond, &
+       workarr_quartic_convolutions, workarr_tensor_prod
   use liborbs_potentials, only: confpot_data
   implicit none
 
@@ -23,6 +24,8 @@ module liborbs_functions
      type(workarr_locham), pointer :: w_locham => null()
      type(workarr_precond), pointer :: w_precond => null()
      type(workarr_quartic_convolutions), pointer :: w_quartic => null()
+     type(workarr_tensor_prod), pointer :: w_tensp => null()
+     integer :: w_tensp_iterm = 0
 
      integer :: i_mesh = 0
      type(wvf_mem_buffer) :: w_mesh_1
@@ -81,6 +84,10 @@ module liborbs_functions
      module procedure mesh_kinetic_operator, mesh1d_kinetic_operator, meshadd_kinetic_operator
      module procedure daub_kinetic_operator, daub1d_kinetic_operator
   end interface wvf_kinetic_operator
+
+  interface wvf_accumulate_gaussian
+     module procedure daub_accumulate_gaussian, mesh_accumulate_gaussian
+  end interface wvf_accumulate_gaussian
   
   interface wvf_add
      module procedure mesh_add, daub_add
@@ -94,6 +101,7 @@ module liborbs_functions
   public :: wvf_precondition, wvf_precondition_ocl
   public :: wvf_add_noise, wvf_normalize
   public :: wvf_add
+  public :: wvf_accumulate_gaussian, wvf_finish_accumulate_gaussians
 
   interface operator(*)
      module procedure alpha_mesh, alpha_daub, scalar_mesh, scalar_daub
@@ -188,6 +196,8 @@ contains
     call initialize_work_arrays_precond(llr, ncplx_, manager%w_precond)
     allocate(manager%w_quartic)
     call initialize_work_arrays_quartic(llr, manager%w_quartic)
+    allocate(manager%w_tensp)
+    call initialize_work_arrays_tensor_prod(llr, manager%w_tensp)
   end function wvf_manager_llr
 
   subroutine wvf_manager_attach_gpu(manager, context, queue)
@@ -250,6 +260,11 @@ contains
        call deallocate_work_arrays_quartic(manager%w_quartic)
        deallocate(manager%w_quartic)
        nullify(manager%w_quartic)
+    end if
+    if (associated(manager%w_tensp)) then
+       call deallocate_work_arrays_tensor_prod(manager%w_tensp)
+       deallocate(manager%w_tensp)
+       nullify(manager%w_tensp)
     end if
     call deallocate_mesh(manager)
     call deallocate_daub(manager)
@@ -392,6 +407,87 @@ contains
     end if
     w => manager%w_quartic
   end function work_array_quartic
+
+  function work_array_tensor_prod(manager, lr, ncplx, maxkbsize, nterms) result(w)
+    use workarrays
+    implicit none
+    type(wvf_manager), intent(inout) :: manager
+    type(locreg_descriptors), intent(in) :: lr
+    integer, intent(in) :: ncplx
+    integer, intent(in), optional :: maxkbsize, nterms
+
+    type(workarr_tensor_prod), pointer :: w
+
+    if (manager%w_tensp_iterm > 0) then
+       w => manager%w_tensp
+       return
+    end if
+
+    if (.not. associated(manager%w_tensp)) then
+       allocate(manager%w_tensp)
+       call initialize_work_arrays_tensor_prod(lr, manager%nspinor, ncplx, manager%w_tensp, &
+            maxkbsize, nterms)
+    else
+       call reset_work_arrays_tensor_prod(manager%w_tensp, lr, manager%nspinor, ncplx, &
+            maxkbsize, nterms)
+    end if
+    w => manager%w_tensp
+  end function work_array_tensor_prod
+
+  subroutine next_work_array_tensor_prod(manager, isfull)
+    implicit none
+    type(wvf_manager), intent(inout) :: manager
+    logical, intent(out) :: isfull
+
+    manager%w_tensp_iterm = manager%w_tensp_iterm + 1
+    isfull = manager%w_tensp_iterm > manager%w_tensp%nterms
+    if (isfull) manager%w_tensp_iterm = 1
+  end subroutine next_work_array_tensor_prod
+
+  subroutine lr_accumulate_(lr,ncplx,nterm,wx,wy,wz,ncplx_psi,psi)
+    use liborbs_precisions
+    use locregs
+    implicit none
+    integer, intent(in) :: ncplx,nterm,ncplx_psi
+    type(locreg_descriptors), intent(in) :: lr
+    real(wp), dimension(ncplx,lr%mesh_coarse%ndims(1),2,nterm), intent(in) :: wx
+    real(wp), dimension(ncplx,lr%mesh_coarse%ndims(2),2,nterm), intent(in) :: wy
+    real(wp), dimension(ncplx,lr%mesh_coarse%ndims(3),2,nterm), intent(in) :: wz
+    real(wp), dimension(array_dim(lr)*ncplx_psi), intent(inout) :: psi
+
+    call lr_accumulate(lr, ncplx, nterm, wx, wy, wz, ncplx_psi, psi)
+  end subroutine lr_accumulate_
+
+  subroutine release_work_array_tensor_prod(manager, view)
+    use workarrays
+    use liborbs_precisions
+    use dynamic_memory
+    use locregs
+    implicit none
+    type(wvf_manager), intent(inout) :: manager
+    type(wvf_daub_view), intent(inout) :: view
+
+    integer :: ispinor, ncplx_k, nterm
+    real(wp), dimension(:), pointer :: fullpsi, projx
+
+    if (manager%w_tensp_iterm > 1) then
+       nterm = manager%w_tensp_iterm - 1
+    else
+       nterm = manager%w_tensp%nterms
+    end if
+
+    ncplx_k = min(2, manager%nspinor)
+    do ispinor = 1, manager%nspinor, ncplx_k
+       fullpsi => f_subptr(view%c%mem(1, ispinor), &
+            size = ncplx_k * array_dim(view%lr))
+       projx => f_subptr(manager%w_tensp%wprojx(1, (ispinor - 1) / ncplx_k + 1), &
+            size = 2 * manager%w_tensp%ncplx * view%lr%mesh_coarse%ndims(1) * nterm)
+       call lr_accumulate_(view%lr, manager%w_tensp%ncplx, nterm, &
+            projx, manager%w_tensp%wprojy, manager%w_tensp%wprojz, ncplx_k, fullpsi)
+    end do
+
+    manager%w_tensp_iterm = 0
+  end subroutine release_work_array_tensor_prod
 
   function work_array_mesh(manager, lr) result(w)
     use dynamic_memory
@@ -1201,5 +1297,190 @@ contains
     totnorm = wnrm(view%lr, view%manager%nspinor, view%c%mem)
     call vscal(array_dim(view%lr) * view%manager%nspinor, 1.0_wp / totnorm, view%c%mem(1,1), 1)
   end subroutine wvf_normalize
+
+  subroutine daub_accumulate_gaussian(view, sigma, rxyz, &
+       factors, lxyz, kpt, gau_cut)
+    use liborbs_precisions
+    use liborbs_errors
+    use workarrays
+    use locregs
+    use f_arrays
+    use at_domain, only: domain_periodic_dims
+    use dynamic_memory
+    use wrapper_linalg
+    implicit none
+    type(wvf_daub_view), intent(inout) :: view
+    type(f_scalar), intent(in) :: sigma
+    real(gp), dimension(3), intent(in) :: rxyz
+    type(f_scalar), dimension(view%manager%nspinor / min(2, view%manager%nspinor)), intent(in), target, optional :: factors
+    integer, dimension(3), intent(in), target, optional :: lxyz
+    real(gp), dimension(3), intent(in), optional :: kpt
+    real(gp), intent(in), optional :: gau_cut
+
+    real(gp) :: kx, ky, kz, cut
+    integer :: ncplx_g, ncplx_k, ispinor
+    type(f_scalar), dimension(1), target :: one
+    type(f_scalar), dimension(:), pointer :: factors_
+    integer, dimension(3), target :: zeros
+    integer, dimension(:), pointer :: lxyz_
+    logical, dimension(3) :: peri
+    logical :: isfull
+    integer :: ml1,ml2,ml3,mu1,mu2,mu3
+    integer, dimension(3) :: sh
+    type(workarr_tensor_prod), pointer :: wpr
+
+    kx = 0._gp
+    if (present(kpt)) kx = kpt(1)
+    ky = 0._gp
+    if (present(kpt)) ky = kpt(2)
+    kz = 0._gp
+    if (present(kpt)) kz = kpt(3)
+
+    cut = 10._gp
+    if (present(gau_cut)) cut = gau_cut
+
+    one = 1._f_double
+    if (present(factors)) then
+       factors_ => factors
+    else
+       factors_ => one
+    end if
+    if (present(lxyz)) then
+       lxyz_ => lxyz
+    else
+       zeros = 0
+       lxyz_ => zeros
+    end if
+
+    ncplx_k = min(2, view%manager%nspinor)
+    if (kx /= 0._gp .or. ky /= 0._gp .or. kz /= 0._gp) then
+       if (f_err_raise(ncplx_k < 2, "wrong spinor size for complex k point.", &
+            err_id = LIBORBS_OPERATION_ERROR())) return
+    end if
+
+    ncplx_g = max(ncplx_k, 1)
+    if (imag(sigma) /= 0._f_double) ncplx_g = 2
+
+    peri = domain_periodic_dims(view%lr%mesh%dom)
+
+    wpr => work_array_tensor_prod(view%manager, view%lr, ncplx_g, maxkbsize = 2048)
+    if (view%manager%w_tensp_iterm == 0) view%manager%w_tensp_iterm = 1
+
+    sh = ncplx_g * view%lr%mesh_coarse%ndims * 2
+    sh = sh * (view%manager%w_tensp_iterm - 1) + 1
+
+    do ispinor = 1, view%manager%nspinor / ncplx_k
+       call gauss_to_daub_k(view%lr%mesh_coarse%hgrids(1), &
+            kx*view%lr%mesh_coarse%hgrids(1), &
+            ncplx_g, ncplx_k, factors_(ispinor), rxyz(1), sigma, &
+            lxyz_(1), view%lr%nboxc(1,1), view%lr%mesh_coarse%ndims(1)-1, &
+            ml1, mu1, wpr%wprojx(sh(1), ispinor), &
+            wpr%work, size(wpr%work, 1)-1, peri(1), cut)
+    end do
+    call gauss_to_daub_k(view%lr%mesh_coarse%hgrids(2), &
+         ky*view%lr%mesh_coarse%hgrids(2), &
+         ncplx_g, ncplx_k, one, rxyz(2), sigma, &
+         lxyz_(2), view%lr%nboxc(1,2), view%lr%mesh_coarse%ndims(2)-1, &
+         ml2, mu2, wpr%wprojy(sh(2)), &
+         wpr%work, size(wpr%work, 1)-1, peri(2), cut)
+    call gauss_to_daub_k(view%lr%mesh_coarse%hgrids(3), &
+         kz*view%lr%mesh_coarse%hgrids(3), &
+         ncplx_g, ncplx_k, one, rxyz(3), sigma, &
+         lxyz_(3), view%lr%nboxc(1,3), view%lr%mesh_coarse%ndims(3)-1, &
+         ml3, mu3, wpr%wprojz(sh(3)), &
+         wpr%work, size(wpr%work, 1)-1, peri(3), cut)
+    
+    call next_work_array_tensor_prod(view%manager, isfull)
+    if (isfull) then
+       call release_work_array_tensor_prod(view%manager, view)
+    end if
+  end subroutine daub_accumulate_gaussian
+
+  subroutine wvf_finish_accumulate_gaussians(view)
+    use dynamic_memory
+    use locregs
+    implicit none
+    type(wvf_daub_view), intent(inout) :: view
+
+    call release_work_array_tensor_prod(view%manager, view)
+  end subroutine wvf_finish_accumulate_gaussians
+
+  subroutine mesh_accumulate_gaussian(view, sigma, rxyz, &
+       nterms, factors, lxyz, gau_cut, mp_isf_order)
+    use liborbs_precisions
+    use liborbs_errors
+    use numerics
+    use box
+    use locregs
+    use f_arrays
+    use multipole_preserving
+    implicit none
+    type(wvf_mesh_view), intent(inout) :: view
+    type(f_scalar), intent(in) :: sigma
+    integer, intent(in) :: nterms
+    real(gp), dimension(3), intent(in) :: rxyz
+    type(f_scalar), dimension(nterms, view%manager%nspinor / min(2, view%manager%nspinor)), intent(in) :: factors
+    integer, dimension(3, nterms), intent(in) :: lxyz
+    real(gp), intent(in), optional :: gau_cut
+    integer, intent(in), optional :: mp_isf_order
+
+    real(gp) :: cut
+    integer :: mp_isf, ispinor, icomp
+    integer :: ithread, nthread
+    integer, dimension(2,3) :: nbox
+    real(gp), dimension(3) :: oxyz
+    type(f_scalar) :: expo
+    real(gp) :: gaussian_radial_value, prefactor
+    !$ integer, external :: omp_get_thread_num,omp_get_num_threads
+
+    cut = 10._gp * abs(sigma)
+    if (present(gau_cut)) cut = gau_cut
+
+    mp_isf = 0
+    if (present(mp_isf_order)) mp_isf = mp_isf_order
+
+    oxyz = rxyz - [cell_r(view%lr%mesh, view%lr%nboxi(1,1) + 1, 1), &
+         & cell_r(view%lr%mesh, view%lr%nboxi(1,2) + 1, 2), &
+         & cell_r(view%lr%mesh, view%lr%nboxi(1,3) + 1, 3)]
+
+    expo = 0.5_gp / sigma / sigma
+    prefactor = sqrt(view%lr%mesh%volume_element)
+
+    !first calculate the box that the gaussian would have without MP treatment
+    nbox = box_nbox_from_cutoff(view%lr%mesh, oxyz + view%lr%bit%oxyz, cut)
+    !then further enlarge such box in each dimension in the case of separable MP treatment
+    if (mp_initialized()) then
+       nbox(1,:) = nbox(1,:) - mp_isf
+       nbox(2,:) = nbox(2,:) + mp_isf
+    end if
+    !we might increase the box in each direction for multipole preserving and pass such box to the set_nbox routine
+    call box_iter_set_nbox(view%lr%bit, nbox = nbox)
+    if (mp_isf > 0) then
+       call mp_gaussian_workarrays(nterms, nbox, abs(expo), lxyz, &
+            oxyz, view%lr%mesh%hgrids)
+    end if
+
+    do icomp = 1, view%manager%nspinor / min(2, view%manager%nspinor)
+       ithread=0
+       nthread=1
+       !$omp parallel default(shared) &
+       !$omp private(ithread) &
+       !$omp firstprivate(view)
+       !$ ithread=omp_get_thread_num()
+       !$ nthread=omp_get_num_threads()
+       call box_iter_split(view%lr%bit, nthread, ithread)
+       do while(box_next_point(view%lr%bit))
+          ispinor = icomp * min(2, view%manager%nspinor)
+          view%c%mem(view%lr%bit%ind, ispinor) = &
+               view%c%mem(view%lr%bit%ind, ispinor) + &
+               prefactor * gaussian_radial_value(expo, oxyz, &
+               nterms, factors(1, icomp), lxyz, view%lr%bit, mp_isf)
+       end do
+       call box_iter_merge(view%lr%bit)
+       !$omp end parallel
+    end do
+
+    call box_iter_expand_nbox(view%lr%bit)
+  end subroutine mesh_accumulate_gaussian
 
 end module liborbs_functions

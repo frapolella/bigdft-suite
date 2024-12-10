@@ -2045,7 +2045,9 @@ contains
       implicit none
       integer, intent(in) :: ncplx,nterm,ncplx_psi
       type(locreg_descriptors), intent(in) :: lr
-      real(wp), dimension(:,:,:,:), intent(in) :: wx, wy, wz ! may come at a larger size that the required one because of working array sizes.
+      real(wp), dimension(ncplx,lr%mesh_coarse%ndims(1),2,nterm), intent(in) :: wx
+      real(wp), dimension(ncplx,lr%mesh_coarse%ndims(2),2,nterm), intent(in) :: wy
+      real(wp), dimension(ncplx,lr%mesh_coarse%ndims(3),2,nterm), intent(in) :: wz
       real(wp), dimension(array_dim(lr)*ncplx_psi), intent(inout) :: psi
       !local variables
       integer :: iseg,i,i0,i1,i2,i3,jj,ind_c,ind_f,iterm,i0jj,cshift,n1p1,np
