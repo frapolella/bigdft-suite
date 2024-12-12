@@ -2,32 +2,24 @@
 #This is a python script which is executed by the build suite
 
 #Add the condition testing to run tests and includes PyYaml
-conditions=set(list(conditions)+["sirius",
-                      "python",
-                      "bio",
-                      "ase",
-                      "vdw",
-                      "devdoc",
-                      "simulation",
-                      "dill",
-                      "boost",
-                      "amber",
-                      "spg",
-                      "sycl"])
+#conditions=set(list(conditions)+["sirius",
+#                      "python",
+#                      "bio",
+#                      "ase",
+#                      "vdw",
+#                      "devdoc",
+#                      "simulation",
+#                      "dill",
+#                      "boost",
+#                      "amber",
+#                      "spg",
+#                      "sycl"])
 #List the module the this rcfile will build
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
-def env_configuration():
-    return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" FC="mpif90 -fc=ifx" CC=icx CFLAGS=-fPIC --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_scalapack_lp64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -lmkl_blacs_intelmpi_lp64 -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes  --enable-dynamic-libraries CXX=icpx"""
-#the following command sets the environment variable to give these settings
-#to all the modules
+
 import os
-os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
-#here follow the configuration instructions for the modules built
-#we specify the configurations for the modules to customize the options if needed
-autogenargs = env_configuration()
-os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
-os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
+
 os.environ['I_MPI_F90']='ifx'
 os.environ['I_MPI_CC']='icx'
 os.environ['I_MPI_CXX']='icpx'
@@ -35,6 +27,36 @@ os.environ['FC']='mpif90'
 os.environ['CC']='mpicc'
 os.environ['CXX']='mpicxx'
 
+
+def env_configuration():
+    return """  """
+
+def mkl_configuration():
+    return """ --with-ext-linalg="-lmkl_sycl -lmkl_intel_lp64 -lsycl -lmkl_intel_thread -lmkl_core -liomp5 -lmkl_blacs_intelmpi_lp64 -lpthread -lm -ldl -lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir " --with-ext-linalg-path="-L${MKLROOT}/lib/intel64 " """
+
+def gpu_configuration():
+    return """ FCLIBS='-lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir'  CXXFLAGS='-Wall -O2 -fsycl -fsycl-device-code-split=per_kernel' FCFLAGS='-O2 -qopenmp -fsycl -fsycl-device-code-split=per_kernel' --enable-opencl  CFLAGS='-Wall -O2 -I/opt/intel/oneapi/compiler/2024.0/include/sycl ' """
+
+import os
+#os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()+mkl_configuration()
+autogenargs = env_configuration() + mkl_configuration() + gpu_configuration()
+
+# Specific configure arguments for each module
+ 
+module_cmakeargs['ntpoly'] = "--DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' "
+
+module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=NO" #YES
+
+def env_configuration():
+    return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" FC="mpif90 -fc=ifx" CC=icx CFLAGS=-fPIC --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_scalapack_lp64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -lmkl_blacs_intelmpi_lp64 -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes  --enable-dynamic-libraries CXX=icpx"""
+#the following command sets the environment variable to give these settings
+#to all the modules
+os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
+#here follow the configuration instructions for the modules built
+#we specify the configurations for the modules to customize the options if needed
+autogenargs = env_configuration()
+os.environ['OPENMM_INCLUDE_PATH']=os.path.join(prefix,'include')
+os.environ['OPENMM_LIB_PATH']=os.path.join(prefix,'lib')
 def get_include_dir():
     from subprocess import check_output
     from os import environ
@@ -67,18 +89,12 @@ module_autogenargs.update({
 'v_sim-dev': "PYTHON=$PYTHON CC=icx"
 })
 
-
-
 module_cmakeargs.update({
-    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='mpif90' -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' ",
     'rdkit': "-DCMAKE_CXX_FLAGS_RELEASE='-Wno-error=enum-constexpr-conversion' -DRDK_INSTALL_COMIC_FONTS=OFF -DPYTHON_EXECUTABLE=${PYTHON} -DPYTHON_LIBRARY=${INTELPYTHON}/lib -DPYTHON_INCLUDE_DIR="+get_include_dir(),
-    'dbfft': "-DCMAKE_CXX_COMPILER=icpx", 'openbabel': "-DCMAKE_CXX_COMPILER=g++",
+    'openbabel': "-DCMAKE_CXX_COMPILER=g++",
     'dftd3': '-Dpython=true -Dpython_version=${PYTHON} -DBLAS_LIBRARIES="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl -lstdc++"',
     'ambertools' : "-DCOMPILER=AUTO -DMPI=FALSE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE"
 })
-
-
-module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=YES"
 
 
 #pygobject suite
@@ -97,4 +113,4 @@ module_cmakeargs.update({
 })
 
 
-#prefix='/opt/upstream'
+prefix='/opt/upstream'

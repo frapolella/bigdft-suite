@@ -1,8 +1,3 @@
-conditions.add("testing")
-#conditions.add("python")
-
-#build_policy = "all"
-
 # List of modules to be built by default
 moduleset = 'suite'  # 'bigdft'
 modules = ['bigdft',]
