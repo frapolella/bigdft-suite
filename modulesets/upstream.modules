@@ -147,8 +147,13 @@
   </metamodule>
 
   <metamodule id="client-upstream-suite">
-    <dependencies>
-      <dep package="PyYAML"/>
+     <dependencies>
+        <if condition-set="python37">
+          <dep package="PyYAML37"/>
+        </if>
+         <if condition-unset="python37">
+          <dep package="PyYAML"/>
+        </if>
       <dep package="client-plugins"/>
     </dependencies>
   </metamodule>

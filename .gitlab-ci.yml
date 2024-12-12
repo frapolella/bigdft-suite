@@ -58,7 +58,7 @@ Basic:
     - mkdir tmp
     - cd tmp/
     - export PYTHON=python3
-    - ../Installer.py -y -f ../rcfiles/jhbuildrc build spred
+    - ../Installer.py -a python37 -y -f ../rcfiles/jhbuildrc build spred
   artifacts:
     expire_in: 1 hour
     paths:
@@ -318,7 +318,7 @@ Sphinx:
   stage: build
   script:
     - export PYTHON=python3
-    - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
+    - python3 bundler/jhbuild.py --conditions=+devdoc,+python37 -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
     - sphinx-apidoc -fe -t ${CI_PROJECT_DIR}/PyBigDFT/source/templates -o ${CI_PROJECT_DIR}/PyBigDFT/source ${CI_PROJECT_DIR}/PyBigDFT/ *AiidaCalc* *setup.py
     - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
