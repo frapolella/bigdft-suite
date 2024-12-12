@@ -12,7 +12,8 @@ conditions=set(list(conditions)+["sirius",
                       "dill",
                       "boost",
                       "amber",
-                      "spg"])
+                      "spg",
+                      "sycl"])
 #List the module the this rcfile will build
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
@@ -96,4 +97,4 @@ module_cmakeargs.update({
 })
 
 
-prefix='/opt/upstream'
+#prefix='/opt/upstream'

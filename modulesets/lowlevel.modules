@@ -55,7 +55,7 @@
   </distutils>
 
   <distutils id="PyYAML">
-    <branch repo="pyyaml" module="PyYAML-6.0.1.tar.gz" version="6.0.1" checkoutdir="PyYAML"/>
+    <branch repo="pyyaml" module="PyYAML-6.0.2.tar.gz" version="6.0.2" checkoutdir="PyYAML"/>
     <dependencies>
       <dep package="libyaml"/>
       <if condition-set="cython3">
