@@ -565,7 +565,7 @@ contains
 
        call f_free(psig)
     else
-       call initialize_work_arrays_sumrho(llr,.true.,w)
+       call initialize_work_arrays_sumrho(llr,w)
        call f_zero(psi)
 !!$     write(*,*) 'iproc,norm psirnew ',dnrm2(llr%d%n1i*llr%d%n2i*llr%d%n3i,psir,1),llr%d%n1i,llr%d%n2i,llr%d%n3i
        call isf_to_daub(llr,w,psir,psi)

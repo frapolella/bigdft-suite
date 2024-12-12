@@ -96,7 +96,7 @@ libflib_a_SOURCES = utils.c utils.h utilsadd.c f_plugin.c malloc_repad.c \
 	f_utils.f90 f_refcnts.f90 f_trees.f90 performances.f90 \
 	yaml_output.f90 mem_profiling.f90 dynamic_memory.f90 \
 	razero.f90 getadd.f90 time.f90 f_bibliography.f90 f_iostream.f90 \
-	yaml_parser.c yaml_parse.f90 f_jmp.f90 \
+	yaml_parser.c yaml_parse_base.f90 f_jmp.f90 \
 	f_input_file.f90 randomData.f90 \
 	f_ternary.f90 f_objects.f90 fpython.f90 f_python_external.f90 f_environment.f90 f_arrays.f90 \
 	$(flush_files) $(getarg_files) $(CUDA_PROF) $(SIMGRID_SHARED_SOURCE) $(CUDA_SOURCES) $(DPCPP_SOURCES)
@@ -132,7 +132,7 @@ if CAPITALIZE
 modules = YAML_OUTPUT.@MODULE_EXT@ \
 	F_ENUMS.@MODULE_EXT@ \
 	F_ENVIRONMENT.@MODULE_EXT@ \
-	YAML_PARSE.@MODULE_EXT@ \
+	YAML_PARSE_BASE.@MODULE_EXT@ \
 	METADATA_INTERFACES.@MODULE_EXT@ \
 	MODULE_F_MALLOC.@MODULE_EXT@ \
 	DYNAMIC_MEMORY.@MODULE_EXT@ \
@@ -158,7 +158,7 @@ else
 modules = f_enums.@MODULE_EXT@ \
 	f_environment.@MODULE_EXT@ \
 	yaml_output.@MODULE_EXT@ \
-	yaml_parse.@MODULE_EXT@ \
+	yaml_parse_base.@MODULE_EXT@ \
 	metadata_interfaces.@MODULE_EXT@ \
 	module_f_malloc.@MODULE_EXT@ \
 	dynamic_memory.@MODULE_EXT@ \
@@ -206,19 +206,18 @@ NVCC_FLAGS = @NVCC_FLAGS@
 $(modules): $(libflib_a_OBJECTS)
 
 yaml_output.o : f_utils.o f_enums.o f_bibliography.o $(YAML_INCLUDES)
-yaml_parse.o : yaml_output.o
+yaml_parse_base.o : yaml_output.o
 f_utils.o: razero.o f_malloc.o
 f_objects.o: yaml_output.o
 $(NVTX_DEP): $(NOOMP_INCLUDES)
 $(SIMGRID_DEP): $(NOOMP_INCLUDES)
 f_malloc.o: $(SIMGRID_DEP) $(F_MALLOC_INCLUDES)
 f_input_file.o: yaml_output.o dynamic_memory.o f_utils.o
-dynamic_memory.o: getadd.o yaml_output.o yaml_parse.o mem_profiling.o f_malloc.o f_utils.o $(DYN_INCLUDES) f_environment.o performances.o\
+dynamic_memory.o: getadd.o yaml_output.o yaml_parse_base.o mem_profiling.o f_malloc.o f_utils.o $(DYN_INCLUDES) f_environment.o performances.o\
 	$(SIMGRID_SHARED_DEP)
-mem_profiling.o: yaml_output.o yaml_parse.o f_environment.o
-f_lib_highlev.o: yaml_output.o dynamic_memory.o yaml_parse.o $(NVTX_DEP) $(SIMGRID_DEP) time.o f_utils.o f_input_file.o
+mem_profiling.o: yaml_output.o yaml_parse_base.o f_environment.o
 f_refcnts.o: yaml_output.o
-f_trees.o: f_refcnts.o yaml_output.o yaml_parse.o
+f_trees.o: f_refcnts.o yaml_output.o yaml_parse_base.o
 getadd.o: $(GETADD_INCLUDES) f_malloc.o razero.o
 razero.o: randomData.o
 f_arrays.o: dynamic_memory.o f_refcnts.o

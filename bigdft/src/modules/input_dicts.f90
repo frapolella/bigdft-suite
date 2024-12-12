@@ -1890,11 +1890,8 @@ contains
   !! Update the input dictionary with the result of yaml_parse
   subroutine merge_input_file_to_dict(dict, fname, mpi_env,document_id)
     use dictionaries
-    !use yaml_output, only :yaml_map
-    use yaml_parse, only: yaml_parse_from_char_array
-    use yaml_output
+    use yaml_parse, only: yaml_parse_from_file
     use module_bigdft_mpi
-    use module_bigdft_arrays
     use module_bigdft_profiling
     use module_bigdft_errors
     implicit none
@@ -1904,39 +1901,17 @@ contains
     type(mpi_environment), intent(in) :: mpi_env !< Environment of the reading. Used for broadcasting the result
     integer, intent(in), optional :: document_id !< if the file has several yaml_documents, read the document_id. Defaults to zero
     !local variables
-    integer(kind = 8) :: cbuf, cbuf_len
     integer :: ierr,id
     character(len = max_field_length) :: val
-    character, dimension(:), allocatable :: fbuf
     type(dictionary), pointer :: udict
-    external :: getFileContent,copyCBuffer,freeCBuffer
 
 
     call f_routine(id='merge_input_file_to_dict')
-    if (mpi_env%iproc == 0) then
-       call getFileContent(cbuf, cbuf_len, fname, len_trim(fname))
-       !if (mpi_env%nproc > 1) &
-       !     & call mpi_bcast(cbuf_len, 1, MPI_INTEGER8, 0, mpi_env%mpi_comm, ierr)
-    !else
-       !call mpi_bcast(cbuf_len, 1, MPI_INTEGER8, 0, mpi_env%mpi_comm, ierr)
-    end if
-
-    if (mpi_env%nproc > 1) call fmpi_bcast(cbuf_len,comm=mpi_env%mpi_comm)
-    fbuf=f_malloc0_str(1,int(cbuf_len),id='fbuf')
-
-    if (mpi_env%iproc == 0) then
-       call copyCBuffer(fbuf, cbuf, cbuf_len)
-       call freeCBuffer(cbuf)
-    end if
-
-    !this call can be replaced with the size of the character array
-    if (mpi_env%nproc > 1) call fmpi_bcast(fbuf,comm=mpi_env%mpi_comm)
 
     id=0
     if (present(document_id)) id=document_id
     call f_err_open_try()
-    call yaml_parse_from_char_array(udict, fbuf)
-    call f_free_str(1,fbuf)
+    call yaml_parse_from_file(udict, fname, mpi_env = mpi_env)
     ! Handle with possible partial dictionary.
     if (dict_len(udict) > id) then
        call dict_update(dict, udict // id)

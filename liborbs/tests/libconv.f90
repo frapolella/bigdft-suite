@@ -117,7 +117,7 @@ subroutine checkDiff(mdiff, n1, n2, n3, per, acell)
   call separable_3d_laplacian(bit,funcs,-2.0_f_double,tpsir)
 
   !initalize workspaces
-  call initialize_work_arrays_sumrho(lr,.true.,w)
+  call initialize_work_arrays_sumrho(lr,w)
   call initialize_work_arrays_locham(lr,1,wrk_lh)
 
   !from real space to wavelet

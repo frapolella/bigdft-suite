@@ -551,7 +551,7 @@ contains
     indr=1
 
     gpsi=f_malloc0(array_dim(tmb%Lzd%glr),id='gpsi')
-    call initialize_work_arrays_sumrho(tmb%lzd%glr,.true.,w)
+    call initialize_work_arrays_sumrho(tmb%lzd%glr,w)
     psir=f_malloc(tmb%lzd%glr%mesh%ndim*frag%fbasis%forbs%norb,id='psir')
 
     do iiorb=1,tmb%orbs%norb

@@ -974,14 +974,14 @@ module forces_linear
     
       hpsi = f_malloc((/npsidim,3/),id='hpsi')
     
-      call initialize_work_arrays_locham(lzd%nlr, lzd%llr, orbs%nspinor, w)
+      call initialize_work_arrays_locham(lzd%nlr, lzd%llr, w)
       ist = 1
       do iorb=1,orbs%norbp
          iiorb = orbs%isorb + iorb
          ilr = orbs%inwhichlocreg(iiorb)
     
          !!psir = f_malloc0((/lzd%llr(ilr)%d%n1i*lzd%llr(ilr)%d%n2i*lzd%llr(ilr)%d%n3i,orbs%nspinor/),id='psir')
-         call reset_work_arrays_locham(w, Lzd%Llr(ilr))
+         call reset_work_arrays_locham(w, Lzd%Llr(ilr), orbs%nspinor)
 
          call psi_to_tpsi_dir(lzd%llr(ilr), psi(ist), w, &
               hpsi(ist, 1), hpsi(ist, 2), hpsi(ist, 3))

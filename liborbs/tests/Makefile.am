@@ -6,13 +6,13 @@ TESTS = libconv
 check_PROGRAMS = libconv locreg kinetic_operator
 
 libconv_SOURCES = libconv.f90
-libconv_LDADD = $(top_builddir)/src/liborbs.a @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
+libconv_LDADD = $(top_builddir)/src/liborbs.a @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@ @LINALG_LIBS@
 
 locreg_SOURCES = locreg.f90
 locreg_LDADD = $(top_builddir)/src/liborbs.a @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
 
 kinetic_operator_SOURCES = kinetic_operator.f90
-kinetic_operator_LDADD = $(top_builddir)/src/liborbs.a @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
+kinetic_operator_LDADD = $(top_builddir)/src/liborbs.a @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@ @LINALG_LIBS@
 
 AM_FCFLAGS = -I$(top_builddir)/src @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@
 if BUILD_DYNAMIC_LIBS
