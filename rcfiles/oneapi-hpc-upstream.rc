@@ -77,21 +77,24 @@ def dump_boost_config():
      : """+path.join(environ['INTELPYTHON'],'lib')+"""
      ;
 
-    using clang 
-     : 2025.0.0.20241008 
-     : /opt/intel/oneapi/compiler/latest/bin/compiler/clang++
-     : 
-     ;   
+    using intel-linux
+     : 2025.0.0.20241008
+     : /opt/intel/oneapi/compiler/latest/bin/icpx
+     :
+     ;
+
+
 
     """
     with open(path.join(environ['BIGDFT_SUITE_CHECKOUTROOT'],'boost-user-config.jam'),'w') as ofile:
         ofile.write(config)
     return ""
 
+
 module_autogenargs.update({
 'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "",
 'dill': "", 'dnaviewer': "", 'lsim-f2py': "",
-'boost': dump_boost_config(),
+'boost': dump_boost_config() + "--with-libraries=python,serialization,timer,chrono,filesystem,graph,program_options,regex --with-python=$PYTHON --without-icu --with-toolset=intel-linux",
 'v_sim-dev': "PYTHON=$PYTHON CC=icx"
 })
 
