@@ -1,7 +1,7 @@
 Description: Add '#include <ctime>' as 'clock' is defined there (#1016227).
 Author: Andrius Merkys <merkys@debian.org>
---- a/include/openbabel/obutil.h
-+++ b/include/openbabel/obutil.h
+--- include/openbabel/obutil.h
++++ include/openbabel/obutil.h
 @@ -37,6 +37,7 @@
  #endif
  

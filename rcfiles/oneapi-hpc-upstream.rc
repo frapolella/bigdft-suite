@@ -77,6 +77,12 @@ def dump_boost_config():
      : """+path.join(environ['INTELPYTHON'],'lib')+"""
      ;
 
+    using clang 
+     : 2025.0.0.20241008 
+     : /opt/intel/oneapi/compiler/latest/bin/compiler/clang++
+     : 
+     ;   
+
     """
     with open(path.join(environ['BIGDFT_SUITE_CHECKOUTROOT'],'boost-user-config.jam'),'w') as ofile:
         ofile.write(config)
