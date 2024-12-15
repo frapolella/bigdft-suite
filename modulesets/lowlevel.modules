@@ -6,7 +6,7 @@
   <repository type="tarball" name="libyaml" href="http://pyyaml.org/download/libyaml/"/>
   <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
   <!--  <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/> -->
-  <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.87.0/source/"/>
+  <repository type="tarball" name="boost" href="https://github.com/boostorg/boost/releases/download/boost-1.87.0/"/>
 
   <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
   <repository type="tarball" name="cmake-rep"
@@ -102,16 +102,9 @@
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
 
-  <autotools id="boost" autogen-sh="bootstrap.sh"
-	  autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization,timer,chrono,filesystem,graph,program_options,regex --with-python=$PYTHON --without-icu --with-toolset=intel-linux"
-          makeargs='|| ./b2 --user-config=../boost-user-config.jam install threading=multi variant=release link=shared stage -q'
-          supports-non-srcdir-builds='no'
-          force-non-srcdir-builds='no' skip-install='yes'>
-    <branch repo="boost" module="boost_1_87_0.tar.bz2" version="1.87.0"
-      checkoutdir="boost" >
-	    <!--      <patch file="boost-gcc.patch"/> -->
-    </branch>
-  </autotools>
+  <cmake id="boost" use-ninja="no">
+    <branch repo="boost" module="boost-1.87.0-cmake.tar.gz" checkoutdir="boost" version="1.87.0"/>
+  </cmake>
 
   <systemmodule id="intltool">
     <branch repo="system"/>
