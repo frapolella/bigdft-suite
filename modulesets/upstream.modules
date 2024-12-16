@@ -167,6 +167,12 @@
 
   <metamodule id="futile-plugins">
     <dependencies>
+      <if condition-set="python37">
+         <dep package="PyYAML601"/>
+      </if>
+      <if condition-unset="python37">
+          <dep package="PyYAML"/>
+      </if>
       <if condition-set="simulation">
         <dep package="simgrid-dev"/>
       </if>
