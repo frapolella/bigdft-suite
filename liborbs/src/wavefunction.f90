@@ -124,6 +124,10 @@ module liborbs_functions
      module procedure ass_to_mesh, ass_to_daub
   end interface assignment(=)
 
+  interface operator(.dot.)
+     module procedure dot_daub
+  end interface operator(.dot.)
+
   public :: confpot_data
 
 contains
@@ -1540,5 +1544,59 @@ contains
 
     call box_iter_expand_nbox(view%lr%bit)
   end subroutine mesh_accumulate_gaussian
+
+  function dot_daub(daub1, daub2) result(val)
+    use liborbs_errors
+    use wrapper_linalg
+    use locregs
+    use f_arrays
+    implicit none
+    type(wvf_daub_view), intent(in) :: daub1, daub2
+    real(wp), dimension(daub1%manager%nspinor) :: val
+
+    type(f_scalar) :: F, D, P
+
+    val = 0._wp
+    if (f_err_raise(daub1%manager%nspinor /= daub2%manager%nspinor, &
+         "incompatible nspinor value in dot product", &
+         err_id = LIBORBS_OPERATION_ERROR())) return
+    if (f_err_raise(.not. associated(daub1%lr, target = daub2%lr), &
+         "incompatible locreg in dot product", &
+         err_id = LIBORBS_OPERATION_ERROR())) return
+
+    F = daub1%factor * daub2%factor
+    if (daub1%manager%nspinor == 1) then
+       val(1) = real(F) * dot(array_dim(daub1%lr), daub1%c%mem(1,1), 1, daub2%c%mem(1,1), 1)
+    else if (daub1%manager%nspinor == 2) then
+       D = f_scalar( &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,1), 1, daub2%c%mem(1,1), 1) - &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,2), 1, daub2%c%mem(1,2), 1), &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,1), 1, daub2%c%mem(1,2), 1) + &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,2), 1, daub2%c%mem(1,1), 1))
+       P = F * D
+       val(1) = real(P)
+       val(2) = imag(P)
+    else if (daub1%manager%nspinor == 4) then
+       D = f_scalar( &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,1), 1, daub2%c%mem(1,1), 1) - &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,2), 1, daub2%c%mem(1,2), 1), &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,1), 1, daub2%c%mem(1,2), 1) + &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,2), 1, daub2%c%mem(1,1), 1))
+       P = F * D
+       val(1) = real(P)
+       val(2) = imag(P)
+       D = f_scalar( &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,3), 1, daub2%c%mem(1,3), 1) - &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,4), 1, daub2%c%mem(1,4), 1), &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,3), 1, daub2%c%mem(1,4), 1) + &
+            dot(array_dim(daub1%lr), daub1%c%mem(1,4), 1, daub2%c%mem(1,3), 1))
+       P = F * D
+       val(3) = real(P)
+       val(4) = imag(P)
+    else
+       call f_err_throw("unknown spinor value.", &
+            err_id = LIBORBS_OPERATION_ERROR())
+    end if
+  end function dot_daub
 
 end module liborbs_functions
