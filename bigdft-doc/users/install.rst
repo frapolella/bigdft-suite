@@ -53,12 +53,13 @@ be used to install BigDFT on Linux / Mac platforms.
     conda install -c conda-forge bigdft-suite
 
 BigDFT packages are also available for the more HPC-centric
-[spack](https://spack.io/):
+`Spack <https://spack.io/>`_:
 
 .. code:: bash
+
     spack install bigdft-suite
 
-and [Guix-HPC](https://hpc.guix.info/).
+and `Guix-HPC <https://hpc.guix.info/>`_.
 
 Install from Source
 -------------------
