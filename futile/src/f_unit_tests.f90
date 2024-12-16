@@ -9,6 +9,7 @@ module f_unittests
      module procedure compare_ai, compare_af, compare_ad
      module procedure compare_ai2, compare_ad2
      module procedure compare_ad3
+     module procedure compare_scalar
   end interface compare
 
   interface run
@@ -286,6 +287,57 @@ contains
     ok = val == expected
     include 'compare-scalar-inc.f90'
   end subroutine compare_s
+
+  function scalar_toa(s) result(a)
+    use dictionaries
+    use f_arrays
+    use yaml_strings
+    use f_precisions, only: f_double
+    implicit none
+    type(f_scalar), intent(in) :: s
+    character(len = max_field_length) :: a
+
+    if (imag(s) > 0._f_double) then
+       a = trim(yaml_toa(real(s))) // "+" // trim(yaml_toa(imag(s))) // "*i"
+    else if (imag(s) < 0._f_double) then
+       a = trim(yaml_toa(real(s))) // "-" // trim(yaml_toa(-imag(s))) // "*i"
+    else
+       a = trim(yaml_toa(real(s)))
+    end if
+  end function scalar_toa
+
+  subroutine compare_scalar(val, expected, label, tol)
+    use dictionaries
+    use f_arrays
+    use f_precisions, only: f_double
+    use yaml_strings
+    implicit none
+    type(f_scalar), intent(in) :: val, expected
+    character(len = *), intent(in), optional :: label
+    real(f_double), intent(in), optional :: tol
+    logical :: ok
+    type(dictionary), pointer :: diff
+    if (present(tol)) then
+       ok = abs(val - expected) < tol
+       if (ok .and. present(label)) then
+          diff => dict_new()
+          call set(diff // "diff", abs(val - expected), fmt = "(1G10.4)")
+          call set(diff // "tol", tol, fmt = "(1G14.2)")
+          call log(label, diff)
+       end if
+    else
+       ok = (real(val) == real(expected)) .and. (imag(val) == imag(expected))
+    end if
+    if (.not. ok) then
+       if (present(label)) then
+          call f_err_throw('"' // label // ": expected " // &
+               trim(scalar_toa(expected)) // ", value " // trim(scalar_toa(val)) // '"')
+       else
+          call f_err_throw('"' // "expected " // &
+               trim(scalar_toa(expected)) // ", value " // trim(scalar_toa(val)) // '"')
+       end if
+    end if
+  end subroutine compare_scalar
 
   subroutine compare_dict(dict, expected, label)
     use dictionaries
