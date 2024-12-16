@@ -84,7 +84,6 @@ module locregs
   public :: array_dim, grid_dim
   public :: lr_merge_to_dict, lr_set_from_dict
   public :: print_lr_compression
-  public :: wnrm
   public :: read_lr_txt, read_lr_bin
   public :: read_array_txt, read_array_bin
   public :: dump_array_txt, dump_array_bin
@@ -1968,19 +1967,6 @@ contains
 
       call print_wfd(lr%wfd)
     end subroutine print_lr_compression
-
-    function wnrm(lr, nspinor, arr)
-      use compression
-      use liborbs_precisions
-      use wrapper_linalg
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      integer, intent(in) :: nspinor
-      real(wp), dimension(array_dim(lr) * nspinor) :: arr
-      real(wp) :: wnrm
-
-      wnrm = nrm2(array_dim(lr) * nspinor, arr(1), 1)
-    end function wnrm
 
     subroutine lr_broadcast_wfd(lr, source, mpi_comm, global)
       use wrapper_MPI

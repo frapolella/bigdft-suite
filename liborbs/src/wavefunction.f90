@@ -93,13 +93,22 @@ module liborbs_functions
      module procedure mesh_add, daub_add
   end interface wvf_add
 
+  interface wvf_nrm
+     module procedure daub_nrm, mesh_nrm
+  end interface wvf_nrm
+
+  interface wvf_normalize
+     module procedure daub_normalize, mesh_normalize
+  end interface wvf_normalize
+
   public :: wvf_view_on_daub, wvf_view_on_mesh
   public :: wvf_view_on_daub_glr
   public :: wvf_view_to_daub, wvf_view_to_mesh
   public :: wvf_potential_operator, wvf_potential_inplace
   public :: wvf_kinetic_operator, wvf_kinetic_operator_dir
   public :: wvf_precondition, wvf_precondition_ocl
-  public :: wvf_add_noise, wvf_normalize
+  public :: wvf_add_noise
+  public :: wvf_nrm, wvf_normalize
   public :: wvf_add
   public :: wvf_accumulate_gaussian, wvf_finish_accumulate_gaussians
 
@@ -1285,18 +1294,66 @@ contains
     call f_free(ww)
   end subroutine wvf_add_noise
 
-  subroutine wvf_normalize(view)
+  function daub_nrm(view) result(wnrm)
+    use liborbs_precisions
+    use locregs
+    use wrapper_linalg
+    use f_arrays
+    implicit none
+    type(wvf_daub_view), intent(in) :: view
+    real(wp) :: wnrm
+
+    wnrm = abs(view%factor) * nrm2(array_dim(view%lr) * view%manager%nspinor, view%c%mem(1,1), 1)
+  end function daub_nrm
+
+  function mesh_nrm(view) result(wnrm)
+    use liborbs_precisions
+    use locregs
+    use liborbs_errors
+    use wrapper_linalg
+    use f_arrays
+    implicit none
+    type(wvf_mesh_view), intent(in) :: view
+    real(wp) :: wnrm
+
+    wnrm = 0._wp
+    if (f_err_raise(view%lr%mesh%ndim > 2_f_long ** 31, &
+         "NRM2 overflow", err_id = LIBORBS_OPERATION_ERROR())) return
+    wnrm = abs(view%factor) * nrm2(int(view%lr%mesh%ndim) * view%manager%nspinor, view%c%mem(1,1), 1)
+  end function mesh_nrm
+
+  subroutine daub_normalize(view, oldnrm)
     use liborbs_precisions
     use locregs
     use wrapper_linalg
     implicit none
     type(wvf_daub_view), intent(inout) :: view
+    real(wp), intent(out), optional :: oldnrm
 
-    real(wp) :: totnorm
+    real(wp) :: nrm
 
-    totnorm = wnrm(view%lr, view%manager%nspinor, view%c%mem)
-    call vscal(array_dim(view%lr) * view%manager%nspinor, 1.0_wp / totnorm, view%c%mem(1,1), 1)
-  end subroutine wvf_normalize
+    nrm = daub_nrm(view)
+    call vscal(array_dim(view%lr) * view%manager%nspinor, 1.0_wp / nrm, view%c%mem(1,1), 1)
+    if (present(oldnrm)) oldnrm = nrm
+  end subroutine daub_normalize
+
+  subroutine mesh_normalize(view, oldnrm)
+    use liborbs_precisions
+    use liborbs_errors
+    use locregs
+    use wrapper_linalg
+    implicit none
+    type(wvf_mesh_view), intent(inout) :: view
+    real(wp), intent(out), optional :: oldnrm
+
+    real(wp) :: nrm
+
+    nrm = mesh_nrm(view)
+    if (f_err_raise(view%lr%mesh%ndim > 2_f_long ** 31, &
+         "VSCAL overflow", err_id = LIBORBS_OPERATION_ERROR())) return
+    call vscal(int(view%lr%mesh%ndim * view%manager%nspinor), 1.0_wp / nrm, view%c%mem(1,1), 1)
+    if (present(oldnrm)) oldnrm = nrm
+  end subroutine mesh_normalize
 
   subroutine daub_accumulate_gaussian(view, sigma, rxyz, &
        factors, lxyz, kpt, gau_cut)
@@ -1372,7 +1429,7 @@ contains
     do ispinor = 1, view%manager%nspinor / ncplx_k
        call gauss_to_daub_k(view%lr%mesh_coarse%hgrids(1), &
             kx*view%lr%mesh_coarse%hgrids(1), &
-            ncplx_g, ncplx_k, factors_(ispinor), rxyz(1), sigma, &
+            ncplx_g, ncplx_k, factors_(min(ispinor, size(factors_))), rxyz(1), sigma, &
             lxyz_(1), view%lr%nboxc(1,1), view%lr%mesh_coarse%ndims(1)-1, &
             ml1, mu1, wpr%wprojx(sh(1), ispinor), &
             wpr%work, size(wpr%work, 1)-1, peri(1), cut)

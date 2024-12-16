@@ -497,9 +497,10 @@ contains
   function atomic_projector_iter_wnrm2(iter, m) result(nrm2)
     use module_bigdft_errors
     use locregs
+    use liborbs_functions
     use dynamic_memory
     implicit none
-    type(atomic_projector_iter), intent(in) :: iter
+    type(atomic_projector_iter), intent(inout) :: iter
     integer, intent(in) :: m
     real(wp) :: nrm2
     real(wp), dimension(:), pointer :: proj
@@ -509,7 +510,7 @@ contains
          & 'm > mproj', err_name = 'BIGDFT_RUNTIME_ERROR')) return
 
     proj => f_subptr(iter%proj, from = 1 + (m - 1) * iter%nc, size = iter%nc)
-    nrm2 = wnrm(iter%lr, iter%cplx, proj)
+    nrm2 = wvf_nrm(wvf_view_on_daub(iter%manager, iter%lr, proj))
     nrm2 = nrm2 * nrm2
   end function atomic_projector_iter_wnrm2
 
