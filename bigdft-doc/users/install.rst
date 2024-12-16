@@ -42,17 +42,23 @@ along with detailed instructions, is available here_.
 
 .. _here: https://hub.docker.com/r/bigdft/runtime//
 
-Install via Conda
------------------
+Install via Package Mangers
+---------------------------
 
 Conda is a cross-platform package and environment management system which can
-be used to install BigDFT on Linux platforms (Mac is not available due to
-compiler bugs). It can be used to install BigDFT:
+be used to install BigDFT on Linux / Mac platforms.
 
 .. code:: bash
 
     conda install -c conda-forge bigdft-suite
 
+BigDFT packages are also available for the more HPC-centric
+[spack](https://spack.io/):
+
+.. code:: bash
+    spack install bigdft-suite
+
+and [Guix-HPC](https://hpc.guix.info/).
 
 Install from Source
 -------------------
