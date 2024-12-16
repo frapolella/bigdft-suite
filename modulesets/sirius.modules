@@ -66,7 +66,7 @@
     </dependencies>
   </cmake>
 
-<cmake id="umpire" use-ninja="no">
+  <cmake id="umpire" use-ninja="no">
   <branch repo="umpire"  module="v2024.07.0.tar.gz" version="2024.07.0" checkoutdir="Umpire"
           rename-tarball="${name}-${version}.tar.gz"/>
   <dependencies>
@@ -85,8 +85,6 @@
    <branch repo="camp"  module="camp-v2024.07.0.tar.gz" version="2024.07.0" checkoutdir="camp"
           rename-tarball="${name}-${version}.tar.gz"/>
  </cmake>
-
-
 
   <metamodule id="sirius-suite">
     <dependencies>
