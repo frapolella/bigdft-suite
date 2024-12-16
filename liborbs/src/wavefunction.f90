@@ -96,7 +96,7 @@ module liborbs_functions
   public :: wvf_add
 
   interface operator(*)
-     module procedure alpha_mesh, alpha_daub
+     module procedure alpha_mesh, alpha_daub, scalar_mesh, scalar_daub
   end interface operator(*)
 
   interface operator(-)
@@ -985,6 +985,18 @@ contains
     out%factor = out%factor * alpha
   end function alpha_mesh
 
+  function scalar_mesh(alpha, mesh) result(out)
+    use f_arrays
+    implicit none
+    type(wvf_mesh_view), intent(in) :: mesh
+    type(f_scalar), intent(in) :: alpha
+
+    type(wvf_mesh_view) :: out
+
+    out = mesh
+    out%factor = out%factor * alpha
+  end function scalar_mesh
+
   function alpha_daub(alpha, daub) result(out)
     use f_arrays
     implicit none
@@ -996,6 +1008,18 @@ contains
     out = daub
     out%factor = out%factor * alpha
   end function alpha_daub
+
+  function scalar_daub(alpha, daub) result(out)
+    use f_arrays
+    implicit none
+    type(wvf_daub_view), intent(in) :: daub
+    type(f_scalar), intent(in) :: alpha
+
+    type(wvf_daub_view) :: out
+
+    out = daub
+    out%factor = out%factor * alpha
+  end function scalar_daub
 
   function minus_mesh(mesh) result(out)
     use f_arrays
