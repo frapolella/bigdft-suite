@@ -344,6 +344,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    call f_free_ptr(psiw)
 
    !!!!! end point of the direct minimisation procedure
+   call broadcast_kpt_objects(nproc,VTwfn%orbs%nkpts,VTwfn%orbs%norb, &
+        VTwfn%orbs%eval,VTwfn%orbs%ikptproc)
 
    !deallocate potential
    call local_operator_free(lt)   
