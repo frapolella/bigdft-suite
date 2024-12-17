@@ -1466,12 +1466,12 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use box
    use bounds
    use locregs
+   use liborbs_io, only: io_descr_is_valid
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays
    use wrapper_linalg
    use f_utils
-   use io
    use public_enums
    implicit none
    character(len=*), intent(in) :: filerad
@@ -1507,7 +1507,11 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
 
    allwaves = io_read_description(filerad, at%astruct%nat, orbs, &
         lzd%glr%mesh_coarse%dom, bigdft_mpi)
-   call readmywaves(allwaves, orbs, lzd%glr, at, rxyz, psivirt, mask = mask)
+   if (io_descr_is_valid(allwaves%parent)) then
+      call readmywaves(allwaves, orbs, lzd%glr, at, rxyz, psivirt, mask = mask)
+   else
+      mask = .false.
+   end if
    call io_deallocate_descriptor(allwaves)
    mask = .not. mask
 
