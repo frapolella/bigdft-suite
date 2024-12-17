@@ -1,3 +1,4 @@
+prefix='/opt/upstream'
 #This is the configuration file for the BigDFT installer
 #This is a python script which is executed by the build suite
 
@@ -117,9 +118,8 @@ module_autogenargs.update({
 module_cmakeargs.update({
     'hdf5': "-DCMAKE_CXX_COMPILER='icpx' -DCMAKE_Fortran_COMPILER='ifx' -DCMAKE_C_COMPILER='gcc'",
     'spfft': "-DCMAKE_CXX_COMPILER='mpicxx' -DCMAKE_BUILD_TYPE=RELEASE -DSPFFT_SINGLE_PRECISION=OFF -DSPFFT_MPI=ON -DSPFFT_OMP=ON ", # -DSPFFT_STATIC=ON " # -DSPFFT_GPU_BACKEND=CUDA  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-10.1/bin/nvcc -DCMAKE_CUDA_FLAGS=-ccbin=gcc-8,
-    'sirius': "-DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64",
-    'costa': "-DCMAKE_CXX_FLAGS=-fPIC"
+    'sirius': "-DCMAKE_CXX_COMPILER='g++' -DUSE_MKL=ON -DMKL_DEF_LIBRARY=${MKLROOT}/lib/intel64", 'umpire': "-Dcamp_DIR="+prefix+" -DBLT_SOURCE_DIR="+prefix+"/lib/cmake/blt  -Dfmt_DIR="+prefix, 'costa': '-DBUILD_SHARED_LIBS=Yes'
 })
 
 
-prefix='/opt/upstream'
+
