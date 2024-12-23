@@ -187,17 +187,17 @@ contains
           end select
        end do
        if (len(trim(messXC)) > 0) then
-          write(name, "(2A)")    "XC: ", trim(messXC)
+          write(name, "(2A)")    "XC= ", trim(messXC)
        else
           if (len(trim(messC)) == 0) then
-             write(name, "(2A)") "X-: ", trim(messX)
+             write(name, "(2A)") "X= ", trim(messX)
           else if (len(trim(messX)) == 0) then
-             write(name, "(2A)") "-C: ", trim(messC)
+             write(name, "(2A)") "C= ", trim(messC)
           else
              if (trim(messX) == trim(messC)) then
-                write(name, "(2A)") "XC: ", trim(messX)
+                write(name, "(2A)") "XC= ", trim(messX)
              else
-                write(name, "(4A)") "XC: ", trim(messX), ", ", trim(messC)
+                write(name, "(4A)") "XC= ", trim(messX), "+ ", trim(messC)
              end if
           end if
        end if

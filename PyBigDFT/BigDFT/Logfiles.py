@@ -126,34 +126,6 @@ def get_logs(files):
     :param files: List of filenames indicating the logfiles
     :returns: List of Logfile instances associated to filename
     """
-    # if dictionary is not None:
-    #     # Read the dictionary or a list of dictionaries or from a generator
-    #     # Need to return a list
-    #     dicts = [dictionary] if isinstance(dictionary, dict) else [
-    #         d for d in dictionary]
-    # else if arch is not None:
-    #     dicts = YamlIO.load(archive=arch, member=member, safe_mode=True,
-    #                         doc_lists=True)
-    #
-    # if arch:
-    #     # An archive is detected
-    #     import tarfile
-    #     from futile import YamlIO
-    #     tar = tarfile.open(arch)
-    #     members = [tar.getmember(member)] if member else tar.getmembers()
-    #     # print members
-    #     for memb in members:
-    #         f = tar.extractfile(memb)
-    #         dicts += YamlIO.load(stream=f.read())
-    #         # Add the label (name of the file)
-    #         # dicts[-1]['label'] = memb.name
-    # elif dictionary:
-    # elif args:
-    #     # Read the list of files (member replaces load_only...)
-    #     dicts = get_logs(args)
-    #
-    #
-    #
     from futile import YamlIO
     logs = []
     for filename in files:
@@ -207,12 +179,6 @@ def perform_operations(variables, ops, debug=False):
        This routine was designed for the previous parse_log.py script and it is
        here only for backward compatibility purposes.
     """
-# glstr=''
-# if globs is not None:
-# for var in globs:
-#            glstr+= "global "+var+"\n"
-# if debug: print '###Global Strings: \n',glstr
-# first evaluate the given variables
     for key in variables:
         command = key+"="+str(variables[key])
         if debug:
@@ -279,6 +245,28 @@ def find_iterations(log):
             rpnrm.append(numpy.array(gnrm_sp))
     rpnrm = numpy.array(rpnrm)
     return rpnrm
+
+
+def find_timefile(log):
+    """Find the filename of the log which is associated to the timefile."""
+    from os.path import isfile, dirname, basename, join
+    from os import system
+    from itertools import product
+    radical = log.log.get('radical')
+    if radical is None:  # sometimes it is None in the yaml file
+        radical = ''
+    logname = basename(log.label)
+    basedir = dirname(log.label)
+    datadir = log.data_directory
+    run_datadir = log.datadir
+    possible_dirs = [run_datadir, join(basedir, datadir)]
+    possible_radicals = [radical, logname.replace('log-', '').replace('.yaml', '')]
+    for directory, rad in product(possible_dirs, possible_radicals):
+        timefile = join(directory, 'time' + ('-'+rad if len(rad) > 0 else '') + '.yaml')
+        if isfile(timefile):
+            # to solve yaml compliancy for old runs
+            system("sed -i s/^\ *\:\ null/\ \ \ \ null/g "+timefile)
+            return timefile
 
 
 def build_tuple(inp):
@@ -363,14 +351,10 @@ class Logfile:
 
     Todo:
        Document the automatically generated attributes, perhaps via an inner
-       function in futile python module
-
+       function in futile python module.
     """
 
     def __init__(self, *args, **kwargs):
-        """
-        Initialize the class
-        """
         import os
         dicts = []
         # Read the dictionary kwargs
@@ -552,6 +536,9 @@ class Logfile:
             self.datadir = datadir
         else:
             self.datadir = None
+
+        self.timefile = find_timefile(self)
+
 
     def _fermi_level_from_evals(self, evals):
         import numpy

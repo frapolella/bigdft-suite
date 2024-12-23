@@ -78,6 +78,7 @@ module public_keys
   character(len = *), parameter :: CHESS = "chess"
   character(len = *), parameter :: NTPOLY = "ntpoly"
 
+  character(len = *), parameter :: CODE_LOGO = "Code logo"
   character(len = *), parameter :: OUTPUT_VARIABLES = "output"
   character(len = *), parameter :: ATOMIC_DENSITY_MATRIX = "atomic_density_matrix"
   character(len = *), parameter :: SPATIAL_DOS = "sdos"

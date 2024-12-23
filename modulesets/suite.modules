@@ -20,7 +20,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="futile" autogen-sh="autoreconf">
+  <autotools id="futile" autogen-sh="autoreconf" uninstall-before-install="yes" >
     <branch repo="local" module="futile-1.9.tar.gz" version="1.9" checkoutdir="futile"/>
     <dependencies>
      <if condition-unset="no_upstream">
@@ -39,7 +39,7 @@
     </dependencies>
   </distutils>
 
-  <autotools id="psolver" autogen-sh="autoreconf">
+  <autotools id="psolver" autogen-sh="autoreconf" uninstall-before-install="yes">
     <branch repo="local" module="psolver-1.9.tar.gz" version="1.9" checkoutdir="psolver"/>
     <dependencies>
       <dep package="futile"/>
@@ -47,7 +47,7 @@
    </dependencies>
   </autotools>
 
-  <autotools id="atlab" autogen-sh="autoreconf">
+  <autotools id="atlab" autogen-sh="autoreconf" uninstall-before-install="yes">
     <branch repo="local" module="atlab-1.0.tar.gz" version="1.0.0" checkoutdir="atlab"/>
     <dependencies>
       <dep package="futile"/>
@@ -59,7 +59,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="chess" autogen-sh="autoreconf">
+  <autotools id="chess" autogen-sh="autoreconf" uninstall-before-install="yes">
     <branch repo="local" module="CheSS-0.2.4.tar.gz" version="0.2.4" checkoutdir="chess"/>
     <dependencies>
       <dep package="futile"/>
@@ -68,7 +68,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="liborbs" autogen-sh="autoreconf">
+  <autotools id="liborbs" autogen-sh="autoreconf" uninstall-before-install="yes">
     <branch repo="local" module="liborbs-0.1.tar.gz" version="0.1" checkoutdir="liborbs"/>
     <dependencies>
       <dep package="futile"/>
@@ -76,7 +76,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="bigdft" autogen-sh="autoreconf">
+  <autotools id="bigdft" autogen-sh="autoreconf" uninstall-before-install="yes">
     <branch repo="local" module="bigdft-1.9.5*.tar.gz" version="1.9.5" checkoutdir="bigdft"/>
     <dependencies>
       <dep package="futile"/>
@@ -92,7 +92,7 @@
     </dependencies>
   </autotools>
 
-  <autotools id="spred" autogen-sh="autoreconf">
+  <autotools id="spred" autogen-sh="autoreconf" uninstall-before-install="yes">
     <branch repo="local" module="spred-1.8.tar.gz" version="1.8.0" checkoutdir="spred"/>
     <dependencies>
       <dep package="futile"/>

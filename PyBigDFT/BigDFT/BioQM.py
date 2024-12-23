@@ -134,9 +134,11 @@ class BioSystemSerialization():
                           'log.json': jsonfile}
             timeyaml = basename(yamlfile).replace('log-', 'time-')
             ld = log if len(log) == 0 else log[0]
-            timefile = join(ld.datadir, timeyaml)
-            if isfile(timefile):
-                self.files['time.yaml'] = timefile
+            # timefile = join(ld.datadir, timeyaml)
+            # if isfile(timefile):
+            #     self.files['time.yaml'] = timefile        
+            if ld.timefile is not None:
+                self.files['time.yaml'] = ld.timefile
 
         self.true_version = version if version is not None else self.version
 

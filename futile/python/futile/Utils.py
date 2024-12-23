@@ -116,6 +116,13 @@ def dict_get(inp, *subfields):
     return tmp
 
 
+def dict_diff(d1, d2):
+    """Returns the part of two dictionaries which is not common between the two."""
+    return {k : diff_dict(v,d2.get(k,{}))
+            if isinstance(v, dict) and isinstance(d2.get(k),dict) else d2.get(k)
+            for k, v in d1.items() if d2.get(k) != v}
+
+
 def sort_lists(sort_by, ascending, *lists):
     """
     Sort lists altogether following the lists indicated by the ``sort_by``
