@@ -29,6 +29,10 @@ module module_xc
   integer, public, parameter :: XC_HARTREE_FOCK = 100 !< IXC code for Hartree-Fock
   integer, public, parameter :: XC_NO_HARTREE = 1000  !< IXC code for no Hartree and no functional (ex. hydrogen atom)
 
+  character(len=*), parameter :: XC_ = "XC= "
+  character(len=*), parameter :: C_ = "C= "
+  character(len=*), parameter :: X_ = "X= "
+  character(len=*), parameter :: AND_ = "+ "
 
   !> Structure containing the information to call the routines for the calculation of the xc functionals
   type, public :: libxc_functional
@@ -187,17 +191,17 @@ contains
           end select
        end do
        if (len(trim(messXC)) > 0) then
-          write(name, "(2A)")    "XC= ", trim(messXC)
+          write(name, "(2A)") XC_, trim(messXC)
        else
           if (len(trim(messC)) == 0) then
-             write(name, "(2A)") "X= ", trim(messX)
+             write(name, "(2A)") X_, trim(messX)
           else if (len(trim(messX)) == 0) then
-             write(name, "(2A)") "C= ", trim(messC)
+             write(name, "(2A)") C_, trim(messC)
           else
              if (trim(messX) == trim(messC)) then
-                write(name, "(2A)") "XC= ", trim(messX)
+                write(name, "(2A)") XC_, trim(messX)
              else
-                write(name, "(4A)") "XC= ", trim(messX), "+ ", trim(messC)
+                write(name, "(4A)") XC_, trim(messX), AND_, trim(messC)
              end if
           end if
        end if
@@ -730,26 +734,26 @@ contains
   subroutine obj_init_abinit_xc_names_()
     if (abinit_init) return
 
-    write(ABINIT_XC_NAMES( 0), "(A)") "XC: NO Semilocal XC (Hartree only)"
-    write(ABINIT_XC_NAMES( 1), "(A)") "XC: Teter 93"
-    write(ABINIT_XC_NAMES( 2), "(A)") "XC: Slater exchange, Perdew & Zunger"
-    write(ABINIT_XC_NAMES( 3), "(A)") "XC: Teter 91"
-    write(ABINIT_XC_NAMES( 4), "(A)") "XC: Slater exchange, Wigner"
-    write(ABINIT_XC_NAMES( 5), "(A)") "XC: Slater exchange, Hedin & Lundqvist"
-    write(ABINIT_XC_NAMES( 6), "(A)") "-C: Slater's Xalpha"
-    write(ABINIT_XC_NAMES( 7), "(A)") "XC: Slater exchange, Perdew & Wang"
-    write(ABINIT_XC_NAMES( 8), "(A)") "X-: Slater exchange"
-    write(ABINIT_XC_NAMES( 9), "(A)") "XC: Slater exchange, Random Phase Approximation (RPA)"
-    write(ABINIT_XC_NAMES(11), "(A)") "XC: Perdew, Burke & Ernzerhof"
-    write(ABINIT_XC_NAMES(12), "(A)") "X-: Perdew, Burke & Ernzerhof"
-    write(ABINIT_XC_NAMES(13), "(A)") "XC: van Leeuwen & Baerends"
-    write(ABINIT_XC_NAMES(14), "(A)") "XC: Revised PBE from Zhang & Yang, Perdew, Burke & Ernzerhof"
-    write(ABINIT_XC_NAMES(15), "(A)") "XC: Hammer, Hansen, and Nørskov, Perdew, Burke & Ernzerhof"
-    write(ABINIT_XC_NAMES(16), "(A)") "XC: HCTH/93"
-    write(ABINIT_XC_NAMES(17), "(A)") "XC: HCTH/120"
-    write(ABINIT_XC_NAMES(23), "(A)") "X-: Wu & Cohen"
-    write(ABINIT_XC_NAMES(26), "(A)") "XC: HCTH/147"
-    write(ABINIT_XC_NAMES(27), "(A)") "XC: HCTH/407"
+    write(ABINIT_XC_NAMES( 0), "(A)") XC_//"NO Semilocal XC (Hartree only)"
+    write(ABINIT_XC_NAMES( 1), "(A)") XC_//"Teter 93"
+    write(ABINIT_XC_NAMES( 2), "(A)") XC_//"Slater exchange"//AND_//"Perdew & Zunger"
+    write(ABINIT_XC_NAMES( 3), "(A)") XC_//"Teter 91"
+    write(ABINIT_XC_NAMES( 4), "(A)") XC_//"Slater exchange"//AND_//"Wigner"
+    write(ABINIT_XC_NAMES( 5), "(A)") XC_//"Slater exchange"//AND_//"Hedin & Lundqvist"
+    write(ABINIT_XC_NAMES( 6), "(A)") C_//"Slater's Xalpha"
+    write(ABINIT_XC_NAMES( 7), "(A)") XC_//"Slater exchange"//AND_//"Perdew & Wang"
+    write(ABINIT_XC_NAMES( 8), "(A)") X_//"Slater exchange"
+    write(ABINIT_XC_NAMES( 9), "(A)") XC_//"Slater exchange"//AND_//"Random Phase Approximation (RPA)"
+    write(ABINIT_XC_NAMES(11), "(A)") XC_//"Perdew, Burke & Ernzerhof"
+    write(ABINIT_XC_NAMES(12), "(A)") X_//"Perdew, Burke & Ernzerhof"
+    write(ABINIT_XC_NAMES(13), "(A)") XC_//"van Leeuwen & Baerends"
+    write(ABINIT_XC_NAMES(14), "(A)") XC_//"Revised PBE from Zhang & Yang"//AND_//"Perdew, Burke & Ernzerhof"
+    write(ABINIT_XC_NAMES(15), "(A)") XC_//"Hammer, Hansen, and Nørskov"//AND_//"Perdew, Burke & Ernzerhof"
+    write(ABINIT_XC_NAMES(16), "(A)") XC_//"HCTH/93"
+    write(ABINIT_XC_NAMES(17), "(A)") XC_//"HCTH/120"
+    write(ABINIT_XC_NAMES(23), "(A)") X_//"Wu & Cohen"
+    write(ABINIT_XC_NAMES(26), "(A)") XC_//"HCTH/147"
+    write(ABINIT_XC_NAMES(27), "(A)") XC_//"HCTH/407"
     write(ABINIT_XC_NAMES(28), "(A)") "No Hartree and XC terms"
     !Hartree-Fock (always the last - ixc=100)
     write(ABINIT_XC_NAMES(29), "(A)") "Hartree-Fock Exchange only"

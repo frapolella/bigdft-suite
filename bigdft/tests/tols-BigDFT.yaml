@@ -88,6 +88,7 @@ Keys to ignore:
  - cdft_type
  - BigDFT infocode
  - Wavefunction Optimization Finished, exit signal
+ - PSP XC
  #- adjustment required
  #- new value
  #- avg pot difference (actual/min)
@@ -2729,7 +2730,7 @@ QMMM:
   EKS: 1.2e-11
 
 Cavity_H2OfsccsPCG:
- Dispersion energy: &EDispSCCS 2.894e-5 
+ Dispersion energy: &EDispSCCS 2.894e-5
  Atomic Forces (Ha/Bohr): 9.4e-7
  Iteration quality: 6.8e-7
  Energies: 4.01e-9
@@ -3470,7 +3471,7 @@ TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_linear:
   e: 1.418e-10
   maxval: 4.6240000000000007e-11
   multiplicator for the confinement: 1.027e-10
-  trace(KH): 2.614e-09  
+  trace(KH): 2.614e-09
   total: 1.2009999999999997e-11
   Keys to ignore:
    - skip
@@ -3493,7 +3494,7 @@ TCDFT_acetone_t300_000001_PBE_SF_S1_pure_HOMO_LUMO:
   maxval: 1.039e-10
   number of corrected points: 393.00999999999993
   trace(KH): 6.893000000000001e-10
-  z: 1.001e-10  
+  z: 1.001e-10
   EXC: 1.001e-10
   total charge correction: 4.659000000000001e-10
 
@@ -3503,7 +3504,7 @@ TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_virtual:
   Ekin: 3.001e-10
   Force Norm (Hartree/Bohr): 4.551e-11
   O: 1.46e-10
-  e: 4.781000000000001e-11  
+  e: 4.781000000000001e-11
   EH: 7.001e-10
   EXC: 1.001e-10
   Enl: 2.001e-11
@@ -3534,7 +3535,7 @@ TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_S0:
   total: 7.701e-11
   x: 4.501e-11
   y: 6.281000000000001e-11
-  z: 9.141e-11  
+  z: 9.141e-11
   EH: 9.001e-10
   EXC: 1.001e-10
   Epot: 1.0001e-09
