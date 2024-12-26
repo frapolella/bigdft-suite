@@ -258,6 +258,8 @@ kpts_C2-chain:
  Epot: 1.1e-10
  Clean forces norm (Ha/Bohr): 1.6e-10
  Average noise forces: 1.5e-10
+ Patterns to ignore:
+   - PSP generated with a different XC
 
 TiMix:
  Epsilon: 1.e-10
@@ -319,6 +321,9 @@ FeHyb:
  EKS: 6.e-11
  y: 1.51e-11
  Energy (Hartree): 5.8e-11
+ Patterns to ignore:
+   - PSP generated with a different XC
+
 
 
 Li+:
@@ -3412,6 +3417,9 @@ occupancy_uo2:
   Epot: 1.001e-09
   FKS: 1.4329999999999997e-11
   Total electronic charge: 1.5e-11
+  Patterns to ignore:
+    - PSP generated with a different XC
+
 
 IO_write:
   Epot: 1.1e-10

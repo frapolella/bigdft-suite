@@ -103,7 +103,7 @@ class BioSystemSerialization():
                                  'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys, version=None):
-        from os.path import isfile, basename, join
+        from os.path import isfile, basename
         from BigDFT.Logfiles import Logfile
         import tarfile
         if hasattr(biosys, 'archive'):
@@ -132,11 +132,11 @@ class BioSystemSerialization():
             self.files = {'posinp.pdb': biosys.structure_file_path,
                           'log.yaml': yamlfile,
                           'log.json': jsonfile}
-            timeyaml = basename(yamlfile).replace('log-', 'time-')
+            # timeyaml = basename(yamlfile).replace('log-', 'time-')
             ld = log if len(log) == 0 else log[0]
             # timefile = join(ld.datadir, timeyaml)
             # if isfile(timefile):
-            #     self.files['time.yaml'] = timefile        
+            #     self.files['time.yaml'] = timefile
             if ld.timefile is not None:
                 self.files['time.yaml'] = ld.timefile
 

@@ -260,12 +260,15 @@ def find_timefile(log):
     datadir = log.data_directory
     run_datadir = log.datadir
     possible_dirs = [run_datadir, join(basedir, datadir)]
-    possible_radicals = [radical, logname.replace('log-', '').replace('.yaml', '')]
+    possible_radicals = [radical, logname.replace('log-',
+                                                  '').replace('.yaml',
+                                                              '')]
     for directory, rad in product(possible_dirs, possible_radicals):
-        timefile = join(directory, 'time' + ('-'+rad if len(rad) > 0 else '') + '.yaml')
+        filename = 'time' + ('-'+rad if len(rad) > 0 else '') + '.yaml'
+        timefile = join(directory, filename)
         if isfile(timefile):
             # to solve yaml compliancy for old runs
-            system("sed -i s/^\ *\:\ null/\ \ \ \ null/g "+timefile)
+            system(r"sed -i s/^\ *\:\ null/\ \ \ \ null/g "+timefile)
             return timefile
 
 
@@ -539,7 +542,6 @@ class Logfile:
 
         self.timefile = find_timefile(self)
 
-
     def _fermi_level_from_evals(self, evals):
         import numpy
         # this works when the representation of the evals is only with
@@ -781,8 +783,8 @@ class Logfile:
         """
         Gathers all the intermediary energy values and puts them in a list.
 
-        For the case of mixing, this is the FKS values. 
-        For linear scaling, it is the energies computed during kernel 
+        For the case of mixing, this is the FKS values.
+        For linear scaling, it is the energies computed during kernel
         optimization.
 
         Returns:
