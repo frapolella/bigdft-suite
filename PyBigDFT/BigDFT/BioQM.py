@@ -103,7 +103,7 @@ class BioSystemSerialization():
                                  'cached_refragment': '_cached_refragment'}}
 
     def __init__(self, biosys, version=None):
-        from os.path import isfile, basename
+        from os.path import isfile
         from BigDFT.Logfiles import Logfile
         import tarfile
         if hasattr(biosys, 'archive'):

@@ -79,8 +79,8 @@ class Inputfile(dict):
         """
 
         valid_dict = {k: v for k, v in log.log.items()
-                      if not (any([c.isupper() for c in k]) or ' ' in k)
-                      or 'psppar' in k}
+                      if not (any([c.isupper() for c in k]) or ' ' in k) or
+                      'psppar' in k}
         for purge in ['radical', 'outdir', 'logfile',
                       'run_from_files', 'skip']:
             if purge in valid_dict:
