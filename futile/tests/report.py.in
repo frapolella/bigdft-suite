@@ -20,7 +20,7 @@ import yaml
 import yaml_hl
 
 #Regular expressions
-re_discrepancy = re.compile("Max [dD]iscrepancy[^:]*:[ ]+([^ ]+)[ ]+\(([^ ]+)")
+re_discrepancy = re.compile(r"Max [dD]iscrepancy[^:]*:[ ]+([^ ]+)[ ]+\(([^ ]+)")
 re_time = re.compile("-- time[ ]+([0-9.]+)")
 
 # path of the script (to find default yaml highlights)

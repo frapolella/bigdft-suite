@@ -1172,7 +1172,7 @@ contains
     use f_input_file, only: input_file_dump
     use module_bigdft_arrays
     use module_bigdft_profiling
-    use public_keys, only: POSINP,ASTRUCT_PROPERTIES,ASTRUCT_POSITIONS
+    use public_keys, only: POSINP,ASTRUCT_PROPERTIES,ASTRUCT_POSITIONS,CODE_LOGO
 
     implicit none
     type(dictionary), pointer :: dict   !< Dictionary to dump
@@ -1195,7 +1195,7 @@ contains
     if (present(userOnly)) userOnly_ = userOnly
 
     !create nodump_list
-    tmp => list_new(.item. POSINP)
+    tmp => list_new(.item. POSINP, .item. CODE_LOGO)
     call input_file_dump(dict, useronly=userOnly_,nodump_list=tmp)
 
     call dict_free(tmp)

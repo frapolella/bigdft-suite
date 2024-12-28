@@ -1211,7 +1211,7 @@ def system_from_log(log, fragmentation=None):
         for iat, tupl in enumerate(zip(posinp['positions'],
                                        full_system[name])):
             at, obj = tupl
-            fragid = at.get('frag', 'ATOM:' + str(iat))
+            fragid = at.get('frag', 'ATM:' + str(iat+1))
             if isinstance(fragid, list):
                 fragid = ':'.join(map(str, fragid))
             if fragid not in frag_dict:

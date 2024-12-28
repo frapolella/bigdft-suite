@@ -2496,6 +2496,7 @@ contains
      character(len =256) :: error
      real(wp) :: eig
 
+     lstat=.true.
      if (parse) then
         eig = UNINITIALIZED(eig)
         do ispinor = 1, size(filenames)

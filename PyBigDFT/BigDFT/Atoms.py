@@ -51,7 +51,9 @@ _atomic_number = {"H": 1, "D": 1, "He": 2,
                   "Lu": 71, "Hf": 72, "Ta": 73, "W": 74,
                   "Re": 75, "Os": 76, "Ir": 77, "Pt": 78,
                   "Au": 79, "Hg": 80, "Tl": 81, "Pb": 82,
-                  "Bi": 83, "Po": 84, "At": 85, "Rn": 86}
+                  "Bi": 83, "Po": 84, "At": 85, "Rn": 86,
+                  "Fr": 87, "Ra": 88, "Ac": 89, "Th": 90,
+                  "Pa": 91, "U": 92}
 
 _atomic_weight = {"H": 1.00794, "D": 2.0141, "He": 4.003,
                   "Li": 6.941, "Be": 9.012182, "B": 10.811,
@@ -537,6 +539,15 @@ def _GetSymbol(atom):
     raise ValueError
 
 
+def _get_units(units, valid):
+    """Returns False if no valid units is defined."""
+    if hasattr(units, 'store'):
+        check = units.store.get("units")
+    else:
+        check = units
+    return (check is not None) and check in valid
+
+
 def IsReduced(units):
     """
     Checks if a string or atom has reduced as its units.
@@ -544,13 +555,7 @@ def IsReduced(units):
     Args:
       units(BigDFT.Atoms.Atom, str): either a string or a Atom.
     """
-    if hasattr(units, 'store'):
-        check = units.store.get("units")
-        if not check:
-            return False
-    else:
-        check = units
-    return check == "reduced"
+    return _get_units(units, valid=["reduced"])
 
 
 def IsAngstroem(units):
@@ -560,13 +565,7 @@ def IsAngstroem(units):
     Args:
       units: either a string or a (BigDFT.Atoms.Atom).
     """
-    if hasattr(units, 'store'):
-        check = units.store.get("units")
-        if not check:
-            return False
-    else:
-        check = units
-    return check in ["angstroem", "angstroemd0"]
+    return _get_units(units, valid=["angstroem", "angstroemd0"])
 
 
 def IsBohr(units):
@@ -576,13 +575,7 @@ def IsBohr(units):
     Args:
       units: either a string or a (BigDFT.Atoms.Atom).
     """
-    if hasattr(units, 'store'):
-        check = units.store.get("units")
-        if not check:
-            return False
-    else:
-        check = units
-    return check in ["bohr", "bohrd0"]
+    return _get_units(units, valid=["bohr", "bohrd0", "atomic", "atomicd0"])
 
 
 def _example():

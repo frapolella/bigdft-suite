@@ -15,6 +15,7 @@ subroutine print_logo()
   use yaml_output, scl => yaml_scalar
   use module_bigdft_mpi
   use module_bigdft_config
+  use public_keys , only: CODE_LOGO
   implicit none
   ! integer :: namelen,ierr
   ! character(len=MPI_MAX_PROCESSOR_NAME) :: nodename_local
@@ -24,7 +25,7 @@ subroutine print_logo()
 
 !  call yaml_comment('Daubechies Wavelets for DFT Pseudopotential Calculations',hfill='=')
 
-  call yaml_mapping_open('Code logo')
+  call yaml_mapping_open(CODE_LOGO)
   !logo of BigDFT, >1.9.4 version
    call scl('" ___________________________________A fast and precise DFT wavelet code__  ')
    call scl(' |                                                                        | ')

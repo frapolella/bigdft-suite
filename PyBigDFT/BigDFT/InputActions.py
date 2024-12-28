@@ -145,7 +145,7 @@ def remove(inp, action):
     Args:
        inp (dict): dictionary to remove the action from.
        action (func): one of the actions of this module. It does not need to be
-       specified before, in which case it produces no effect.
+           specified before, in which case it produces no effect.
 
     Example:
        >>> from Calculators import SystemCalculator as C

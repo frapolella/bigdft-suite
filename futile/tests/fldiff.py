@@ -28,7 +28,7 @@ if  version < (2,3,0):
     sys.exit(1)
 
 #Match the version number ex. 1.1.9
-re_version = re.compile("[(]ver[ ]+[0-9.\-a-z]+[)]",re.IGNORECASE)
+re_version = re.compile(r"[(]ver[ ]+[0-9.\-a-z]+[)]",re.IGNORECASE)
 #Match a floating number (d or D are not permitted)
 re_float = re.compile("([- ]?[0-9]+[.][0-9]*([DEde][-+]?[0-9]+)?)")
 
