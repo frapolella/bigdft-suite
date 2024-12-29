@@ -6,6 +6,7 @@
 [subrepo]
 	remote = futile
 	branch = upstream
+	commit = 569ecd96c6585a98efad247b99589ec8bac576b3
 	method = merge
 	cmdver = 0.4.3
 	parent = 65390747fb2eb36cb465bf25287805e32bc54f05
