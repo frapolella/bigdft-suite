@@ -435,10 +435,13 @@ class Logfile:
     def __getitem__(self, index):
         if hasattr(self, '_instances'):
             return self._instances[index]
+        elif isinstance(index, str):
+            raise ValueError(
+                'No multiple instances and string used in getitem.')
         else:
             # print('index not available')
             raise ValueError(
-                'This instance of Logfile has no multiple instances')
+                'This instance of Logfile has no multiple instances.')
 
     def __str__(self):
         """Display short information about the logfile"""
@@ -721,28 +724,63 @@ class Logfile:
            outfile (str): Path of the JSON output file.
         """
         import json
+
+        def clean_timestamp(dt):
+            timestr = str(dt['Timestamp of this run'])
+            dt['Timestamp of this run'] = timestr
+
         if len(self) == 0:
             jsondict = self.log.copy()
-            timestr = str(jsondict['Timestamp of this run'])
-            jsondict['Timestamp of this run'] = timestr
+            clean_timestamp(jsondict)
         else:
             jsondict = []
             for lf in self:
                 dt = lf.log.copy()
-                timestr = str(dt['Timestamp of this run'])
-                dt['Timestamp of this run'] = timestr
+                clean_timestamp(dt)
                 jsondict.append(dt)
         with open(outfile, 'w') as ofl:
             json.dump(jsondict, ofl)
 
-    def _print_information(self):
-        """Display short information about the logfile (used by str)."""
-        import yaml
-        # summary=[{'Atom types':
-        #          numpy.unique([at.keys()[0] for at in
-        #                       self.astruct['positions']]).tolist()},
-        #          {'cell':
-        #           self.astruct.get('cell', 'Free BC')}]
+    def get_performance_info(self):
+        """Retrieve a dictionary of the information about code performance."""
+        from numpy import nan, isnan
+
+        ks_first = {'Hostname': 'Root process Hostname',
+              'Date': 'Timestamp of this run',
+              'MPI':'Number of MPI tasks',
+              'OMP': 'Maximal OpenMP threads per MPI task',
+              'SF': 'Total No. Support Functions',
+              'Orbitals': 'Total Number of Orbitals',
+              'Electrons': 'Total Number of Electrons'}
+        ks_last = {'Mem': 'Memory Consumption Report',
+              'Walltime': 'Walltime since initialization'}
+        if len(self) == 0:
+            first = self
+            last = self
+        else:
+            first = log[0]
+            last = log[-1]
+        df = {k: first.log.get(v,nan) for k,v in ks_first.items()}
+        df.update({k: last.log.get(v,nan) for k,v in ks_last.items()})
+        if ks_last['Mem'] in last.log:
+            peak = df['Mem']['Memory occupation']['Memory Peak of process']
+            df['Mem'] = float(peak.rstrip('MB'))
+        df['Nat'] = len(self.astruct['positions'])
+        df['cores'] = df['MPI']*df['OMP']
+        df['TotMem'] = df['MPI']*df['Mem']
+        df['MPI/Node'] = df.get('MPI tasks of root process node', 1)
+        df['Nodes'] = int((df['MPI'] - 1)/df['MPI/Node']) + 1
+        df['NodeMem'] = df['MPI/Node']*df['Mem']
+        df['CPUhours'] = df['cores']*df['Walltime']/3600.0
+        df['CPUmin/at'] = df['CPUhours']*60.0/df['Nat']
+        df['Memory/at'] = df['TotMem']/df['Nat']
+        for k in ['SF', 'Orbitals']:
+            key = k + '/Node'
+            df[key]=df[k]/df['Nodes']
+        return df
+
+    def get_summary(self):
+        """Get a dictionary of the physical content of the logfile."""
         summary = []
         if 'Atomic System Properties' in self.log:
             summary.append(
@@ -765,6 +803,12 @@ class Logfile:
             cmt = (' per k-point' if hasattr(self, 'kpts') else '')
             summary.append(
                 {'No. of KS orbitals'+cmt: self.evals[0].info[0:nspin]})
+        return summary
+
+    def _print_information(self):
+        """Display short information about the logfile (used by str)."""
+        import yaml
+        summary = self.get_summary()
         return yaml.dump(summary, default_flow_style=False)
 
     def get_is_linear(self):
