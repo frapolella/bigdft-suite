@@ -75,8 +75,6 @@ module compression
      module procedure decompress, decompress_c, decompress_1d, decompress_cf_1d
   end interface wfd_decompress
   
-  public :: wfd_to_wfd_skip
-
   public :: cproj_dot,cproj_pr_p_psi,pr_dot_psi
 
   public :: create_ocl_wfd, deallocate_ocl_wfd
@@ -94,6 +92,8 @@ module compression
   public :: init_tolr
   public :: wfd_to_wfd_keys, wfd_to_wfd_keys_pack, wfd_to_wfd_mask, wfd_to_wfd_mask_pack
   public :: wfd_to_wfd_null
+  public :: wfd_to_wfd_skip
+
 
   public :: set_workarrays_tolr, deallocate_workarrays_tolr, workarrays_tolr_add_wfd, workarrays_tolr_allocate
 

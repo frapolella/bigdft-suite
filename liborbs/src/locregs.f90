@@ -96,7 +96,7 @@ module locregs
   interface create_workarrays_tolr
      module procedure create_workarrays_tolr_1d, create_workarrays_tolr_0d
   end interface create_workarrays_tolr
-  public :: set_lr_to_lr
+  public :: set_lr_to_lr, get_lr_to_lr
 
   interface read_array_txt
      module procedure read_array_plain_txt, read_array_compress_txt
@@ -3729,5 +3729,27 @@ contains
     call f_release_routine()
 
   end subroutine set_lr_to_lr
+
+  function get_lr_to_lr(Plr, ilr, lr, glr) result(tolr)
+    implicit none
+    type(interacting_locreg), intent(in) :: Plr
+    integer, intent(in) :: ilr
+    type(locreg_descriptors), intent(in) :: lr, glr
+
+    type(wfd_to_wfd), pointer :: tolr
+    integer :: jlr
+    logical :: overlap
+
+    nullify(tolr)
+    do jlr = 1, Plr%noverlap
+       if (Plr%lut_tolr(jlr) == ilr) then
+          if (.not. wfd_to_wfd_skip(Plr%tolr(jlr))) then
+             call check_overlap(lr, Plr%plr, glr, overlap)
+             if (overlap) tolr => Plr%tolr(jlr)
+          end if
+          return
+       end if
+    end do
+  end function get_lr_to_lr
 
 end module locregs
