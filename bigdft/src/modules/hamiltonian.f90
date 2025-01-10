@@ -318,6 +318,7 @@ contains
     use psp_projectors
     use module_atoms
     use orbitalbasis
+    use liborbs_functions
     use ao_inguess, only: lmax_ao
     use module_bigdft_profiling
     use module_bigdft_arrays
@@ -337,6 +338,7 @@ contains
     type(ket) :: psi_it
     type(orbital_basis) :: psi_ob
     type(DFT_PSP_projector_iter) :: psp_it
+    type(wvf_manager) :: manager
     real(wp) :: eproj
 
     !integer :: ierr
@@ -365,7 +367,7 @@ contains
 
     !apply the projectors  k-point of the processor
     !iterate over the orbital_basis
-    psi_it=orbital_basis_iterator(psi_ob)
+    psi_it=orbital_basis_iterator(psi_ob, manager = manager)
     loop_kpt: do while(ket_next_kpt(psi_it))
        loop_lr: do while(ket_next_locreg(psi_it,ikpt=psi_it%ikpt))
           call DFT_PSP_projectors_iter_new(psp_it, nl)
@@ -379,6 +381,7 @@ contains
           end do loop_proj
        end do loop_lr
     end do loop_kpt
+    call wvf_deallocate_manager(manager)
 
     call orbital_basis_release(psi_ob)
 

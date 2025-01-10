@@ -477,6 +477,7 @@ module forces_linear
       use module_types, only: orbitals_data, local_zone_descriptors, &
                               atoms_data, DFT_PSP_projectors
       use locregs
+      use liborbs_functions
       use orbitalbasis
       use module_bigdft_arrays
       use psp_projectors_base
@@ -497,6 +498,7 @@ module forces_linear
     
       ! Local variables
       type(ket) :: psi_it
+      type(wvf_manager) :: manager
       type(DFT_PSP_projector_iter) :: psp_it
       integer :: iii, nwarnings
       integer :: idir
@@ -521,7 +523,7 @@ module forces_linear
       is_supfun_per_atom_tmp = f_malloc(nlpsp%nregions,id='is_supfun_per_atom_tmp')
       call vcopy(nlpsp%nregions, is_supfun_per_atom(1), 1, is_supfun_per_atom_tmp(1), 1)
     
-      psi_it = orbital_basis_iterator(ob)
+      psi_it = orbital_basis_iterator(ob, manager = manager)
       loop_kpt: do while(ket_next_kpt(psi_it))
          loop_psi: do while(ket_next(psi_it,ikpt=psi_it%ikpt))
             call DFT_PSP_projectors_iter_new(psp_it, nlpsp)
@@ -554,6 +556,7 @@ module forces_linear
             end do loop_proj
          end do loop_psi
       end do loop_kpt
+      call wvf_deallocate_manager(manager)
       call f_free(is_supfun_per_atom_tmp)
     
       if (extra_timing) call cpu_time(trt1)

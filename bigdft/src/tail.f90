@@ -219,6 +219,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      psi_it%n_ket = 1
      psi_it%lr => lr
      psi_it%phi_wvl => f_subptr(psib%c%mem(1, 1), size = array_dim(lr))
+     psi_it%phi = psib
      psi_it%ispin = ispin
      psi_it%ispsi = 1
      psi_it%nphidim = array_dim(lr)

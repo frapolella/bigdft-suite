@@ -346,14 +346,14 @@ contains
     use module_types
     use orbitalbasis
     use pseudopotentials
-    use compression
+    use liborbs_functions
     use ao_inguess, only: lmax_ao
     implicit none
     !Arguments
     type(DFT_PSP_projector_iter), intent(in) :: psp_it
     type(ket), intent(in) :: psi_it
     type(atoms_data), intent(in) :: at
-    real(wp), dimension(psi_it%ncplx, psi_it%n_ket, psp_it%ncplx, psp_it%mproj), intent(out) :: scpr
+    real(wp), dimension(psi_it%ncplx * psi_it%n_ket, psp_it%ncplx * psp_it%mproj), intent(out) :: scpr
     real(wp), dimension(max(psi_it%ncplx, psp_it%ncplx), psi_it%n_ket, psp_it%mproj), intent(out), optional :: hcproj_out
     type(paw_objects), intent(inout), optional :: paw
 
@@ -362,19 +362,14 @@ contains
     real(gp), dimension(3,3,4) :: hij
     type(atomic_proj_matrix) :: prj
 
-    call pr_dot_psi(psp_it%ncplx, psp_it%mproj, psp_it%pspd%plr%wfd, &
-         & psp_it%coeff, psi_it%ncplx, psi_it%n_ket, psi_it%lr%wfd, &
-         & psi_it%phi_wvl, psp_it%tolr, psp_it%parent%wpack, &
-         & scpr, psp_it%parent%cproj)
+    scpr = wvf_scal_proj(psi_it%phi, psp_it%ncplx * psp_it%mproj, psp_it%pspd%plr, &
+         & psp_it%coeff, psp_it%tolr, psp_it%parent%w_manager)
 
-    !here the cproj can be extracted to update the density matrix for the atom iat 
-    if (associated(psp_it%parent%iagamma) .and. present(hcproj_out)) then
-       call cproj_to_gamma(psp_it%parent%pbasis(psp_it%iregion), &
-            & psi_it%n_ket, psp_it%mproj, lmax_ao, max(psi_it%ncplx, psp_it%ncplx), &
-            & psp_it%parent%cproj, psi_it%kwgt * psi_it%occup, &
-            & psp_it%parent%iagamma(0, psp_it%iregion), &
-            & psp_it%parent%gamma_mmp(1,1,1,1,psi_it%ispin))
-    end if
+    !first create the coefficients for the application of the matrix
+    !pdpsi = < p_i | psi >
+    call full_coefficients('C',psp_it%ncplx,psp_it%mproj, &
+         'N',psi_it%ncplx,psi_it%n_ket,scpr,'N',psp_it%parent%cproj)
+
     usepaw = .false.
     if (present(paw)) usepaw = paw%usepaw
     if (usepaw) then
@@ -389,7 +384,15 @@ contains
     end if
 
     if (present(hcproj_out)) then
-       nc = max(psi_it%ncplx, psp_it%ncplx) * psi_it%n_ket
+       nc = max(psi_it%ncplx, psp_it%ncplx)
+       !here the cproj can be extracted to update the density matrix for the atom iat 
+       if (associated(psp_it%parent%iagamma)) then
+          call cproj_to_gamma(psp_it%parent%pbasis(psp_it%iregion), &
+               & psi_it%n_ket, psp_it%mproj, lmax_ao, nc, &
+               & psp_it%parent%cproj, psi_it%kwgt * psi_it%occup, &
+               & psp_it%parent%iagamma(0, psp_it%iregion), &
+               & psp_it%parent%gamma_mmp(1,1,1,1,psi_it%ispin))
+       end if
        ! Compute hcproj.
        if (.not. usepaw) then
           ityp = at%astruct%iatype(psp_it%iregion)
@@ -401,13 +404,13 @@ contains
              call allocate_atomic_proj_matrix(hij, psi_it%ispin, prj)
           end if
 
-          call apply_hij_coeff(prj, nc, psp_it%mproj, psp_it%parent%cproj, &
+          call apply_hij_coeff(prj, nc * psi_it%n_ket, psp_it%mproj, psp_it%parent%cproj, &
                & hcproj_out)
 
           call free_atomic_proj_matrix(prj)
        else
           call apply_paw_coeff(paw%paw_ij(psp_it%iregion)%dij, &
-               & paw%paw_ij(psp_it%iregion)%cplex_dij, nc, psp_it%mproj, &
+               & paw%paw_ij(psp_it%iregion)%cplex_dij, nc * psi_it%n_ket, psp_it%mproj, &
                & psp_it%parent%cproj, hcproj_out)
        end if
     end if
@@ -442,7 +445,7 @@ contains
     use module_types
     use orbitalbasis
     use pseudopotentials
-    use compression
+    use liborbs_functions
     implicit none
     !Arguments
     type(DFT_PSP_projector_iter), intent(in) :: psp_it
@@ -452,6 +455,7 @@ contains
     real(wp), dimension(:), intent(inout) :: hpsi !the dimension of the hpsi should be specified differently
     type(paw_objects), intent(inout), optional :: paw
 
+    type(wvf_daub_view) :: view
     logical :: usepaw
     integer :: ityp, nc
     real(wp), dimension(:), pointer :: hpsi_ptr, spsi_ptr
@@ -460,11 +464,15 @@ contains
          psp_it%parent%hcproj, paw)
     eproj = DFT_PSP_projectors_iter_dot(psp_it, psi_it, psp_it%parent%scpr, psp_it%parent%hcproj)
 
+    !then the coefficients have to be transformed for the projectors
+    call reverse_coefficients(psp_it%ncplx, psp_it%mproj, &
+         psi_it%ncplx, psi_it%n_ket, psp_it%parent%hcproj, psp_it%parent%scpr)
+
     hpsi_ptr => ob_ket_map(hpsi, psi_it)
-    call cproj_pr_p_psi(psp_it%parent%hcproj, psp_it%ncplx, psp_it%mproj, &
-         psp_it%pspd%plr%wfd, psp_it%coeff, psi_it%ncplx, psi_it%n_ket, &
-         psi_it%lr%wfd, hpsi_ptr, psp_it%tolr, &
-         psp_it%parent%wpack, psp_it%parent%scpr)
+    view = wvf_view_on_daub(psi_it%phi%manager, psi_it%phi%lr, hpsi_ptr)
+    call wvf_non_local_inplace(view, psp_it%parent%scpr, &
+         psp_it%ncplx * psp_it%mproj, psp_it%pspd%plr, psp_it%coeff, &
+         psp_it%tolr, psp_it%parent%w_manager)
 
     usepaw = .false.
     if (present(paw)) usepaw = paw%usepaw
@@ -474,13 +482,159 @@ contains
        call apply_paw_coeff(at%pawtab(ityp)%sij, 1, nc, psp_it%mproj, &
             & psp_it%parent%cproj, psp_it%parent%hcproj)
 
+       call reverse_coefficients(psp_it%ncplx, psp_it%mproj, &
+            psi_it%ncplx, psi_it%n_ket, psp_it%parent%hcproj, psp_it%parent%scpr)
+
        spsi_ptr => ob_ket_map(paw%spsi, psi_it)
-       call cproj_pr_p_psi(psp_it%parent%hcproj, psp_it%ncplx, psp_it%mproj, &
-            & psp_it%pspd%plr%wfd, psp_it%coeff, psi_it%ncplx, psi_it%n_ket, &
-            & psi_it%lr%wfd, spsi_ptr, psp_it%tolr, &
-            & psp_it%parent%wpack, psp_it%parent%scpr)
+       view = wvf_view_on_daub(psi_it%phi%manager, psi_it%phi%lr, spsi_ptr)
+       call wvf_non_local_inplace(view, psp_it%parent%scpr, &
+            psp_it%ncplx * psp_it%mproj, psp_it%pspd%plr, psp_it%coeff, &
+            psp_it%tolr, psp_it%parent%w_manager)
     end if
   end subroutine DFT_PSP_projectors_iter_apply
+
+  !>perform the scalar product between two cproj arrays.
+  !useful to calculate the nl projector energy
+  subroutine cproj_dot(ncplx_p,n_p,ncplx_w,n_w,scpr,a,b,eproj)
+    use wrapper_linalg, only: dot
+    implicit none
+    integer, intent(in) :: ncplx_p !< number of complex components of the projector
+    integer, intent(in) :: n_p !< number of elements of the projector
+    integer, intent(in) :: ncplx_w !< number of complex components of the wavefunction
+    integer, intent(in) :: n_w !< number of elements of the wavefunction
+    !> array of the scalar product between the projectors and the wavefunctions
+    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(in) :: scpr
+    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(out) :: a !<cproj, conjugated in output
+    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(in) :: b !<cproj arrays
+    real(wp), intent(out) :: eproj
+  
+    !then create the coefficients for the evaluation of the projector energy
+    !pdpsi= < psi | p_i> = conj(< p_i | psi >)
+    call full_coefficients('N',ncplx_p,n_p,'C',ncplx_w,n_w,scpr,'C',a)
+
+    !the energy can be calculated here
+      ! eproj=dot(max(ncplx_p,ncplx_w)*n_w*n_p,a(1,1,1),1,b(1,1,1),1)
+    eproj=my_dot(max(ncplx_p,ncplx_w)*n_w*n_p,a,b)
+  
+    contains
+
+    pure function my_dot(n,x,y) result(tt)
+       implicit none
+       integer , intent(in) :: n
+       real(wp) :: tt
+       real(wp), dimension(n), intent(in) :: x,y
+       !local variables
+       integer :: i
+
+       tt=0.d0
+       do i=1,n
+          tt=tt+x(i)*y(i)
+       end do
+     end function
+
+  end subroutine cproj_dot
+
+  pure subroutine reverse_coefficients(ncplx_p,n_p,ncplx_w,n_w,pdpsi,scpr)
+    implicit none
+    integer, intent(in) :: ncplx_p,ncplx_w,n_p,n_w
+    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(in) :: pdpsi
+    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(out) :: scpr
+    !local variables
+    logical :: cplx_p,cplx_w,cplx_pw
+    integer :: iw,ip,icplx
+
+    cplx_p=ncplx_p==2
+    cplx_w=ncplx_w==2
+    cplx_pw=cplx_p .and. cplx_w
+
+    if (cplx_pw) then
+       do ip=1,n_p
+          do iw=1,n_w
+             scpr(1,iw,1,ip)=pdpsi(1,iw,ip)
+             scpr(2,iw,1,ip)=pdpsi(2,iw,ip)
+             scpr(1,iw,2,ip)=-pdpsi(2,iw,ip)
+             scpr(2,iw,2,ip)=pdpsi(1,iw,ip)
+          end do
+       end do
+       !copy the values, only one of the two might be 2
+    else if (cplx_p) then
+       do ip=1,n_p
+          do icplx=1,ncplx_p
+             do iw=1,n_w
+                scpr(1,iw,icplx,ip)=pdpsi(icplx,iw,ip)
+             end do
+          end do
+       end do
+    else if (cplx_w) then
+       do ip=1,n_p
+          do iw=1,n_w
+             do icplx=1,ncplx_w
+                scpr(icplx,iw,1,ip)=pdpsi(icplx,iw,ip)
+             end do
+          end do
+       end do
+    else !real case
+       do ip=1,n_p
+          do iw=1,n_w
+             scpr(1,iw,1,ip)=pdpsi(1,iw,ip)
+          end do
+       end do
+
+    end if
+  end subroutine reverse_coefficients
+
+  !> Identify the coefficients
+  pure subroutine full_coefficients(trans_p,ncplx_p,n_p,trans_w,ncplx_w,n_w,scpr,trans,pdpsi)
+    implicit none
+    integer, intent(in) :: ncplx_p,ncplx_w,n_p,n_w
+    character(len=1), intent(in) :: trans_p,trans_w,trans
+    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(in) :: scpr
+    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(out) :: pdpsi
+    !local variables
+    logical :: cplx_p,cplx_w,cplx_pw
+    integer :: iw,ip,ieps_p,ieps_w,ieps
+    real(wp) :: prfr,prfi,pifr,pifi
+
+    cplx_p=ncplx_p==2
+    cplx_w=ncplx_w==2
+    cplx_pw=cplx_p .and. cplx_w
+
+    ieps_p=1
+    if (trans_p=='C' .and. cplx_p) ieps_p=-1
+    ieps_w=1
+    if (trans_w=='C' .and. cplx_w) ieps_w=-1
+    ieps=1
+    if (trans=='C' .and. (cplx_p .or. cplx_w)) ieps=-1
+
+
+    !the coefficients have to be transformed to the complex version
+    if ((.not. cplx_p) .and. (.not.  cplx_w)) then
+       !real case, simply copy the values
+       do ip=1,n_p
+          do iw=1,n_w
+             pdpsi(1,iw,ip)=scpr(1,iw,1,ip)
+          end do
+       end do
+    else
+       !complex case, build real and imaginary part when applicable
+       prfi=0.0_wp
+       pifr=0.0_wp
+       pifi=0.0_wp
+       do ip=1,n_p
+          do iw=1,n_w
+             prfr=scpr(1,iw,1,ip)
+             if (cplx_p) pifr=scpr(1,iw,2,ip)
+             if (cplx_w) prfi=scpr(2,iw,1,ip)
+             if (cplx_pw) pifi=scpr(2,iw,2,ip)
+             !real part
+             pdpsi(1,iw,ip)=prfr-ieps_p*ieps_w*pifi
+             !imaginary part
+             pdpsi(2,iw,ip)=ieps*ieps_w*prfi+ieps*ieps_p*pifr
+          end do
+       end do
+    end if
+
+  end subroutine full_coefficients
 
 end module psp_projectors
 

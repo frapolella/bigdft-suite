@@ -90,6 +90,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
        & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO
   use ao_inguess, only: lmax_ao
   use locregs
+  use liborbs_functions
   use f_ternary
   use pspiof_m, only: pspiof_pspdata_get_projector, pspiof_pspdata_get_n_projectors
   use yaml_output, only: yaml_warning
@@ -111,7 +112,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   logical,intent(in) :: init_projectors_completely !< decide if the projectors has to be filled
   !local variables
   character(len=*), parameter :: subname='createProjectorsArrays'
-  integer :: nel_tot,n,i
+  integer :: nel_tot,n,i,nplr
   integer :: ireg,isat,natp,ityp,iat, ikpt, ikptp, nkptsproj
   integer :: igamma,l,nmat
   real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad,zerovol
@@ -119,6 +120,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   type(locreg_descriptors) :: plr
   type(locreg_storage) :: lr_storage
   type(workarrays_tolr) :: w
+  type(locreg_descriptors), dimension(:), allocatable :: plrs
   logical(f_byte), dimension(:,:,:), allocatable :: logridc, logridf
   integer, dimension(1) :: onevec
 
@@ -243,7 +245,8 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   if (init_projectors_completely .and. .not. dry_run) then
      call create_workarrays_tolr(w, lr)
      do ireg = 1, nl%nregions
-        if (nl%projs(ireg)%mproj > 0) call workarrays_tolr_add_plr(w, nl%projs(ireg)%region%plr)
+        if (nl%projs(ireg)%mproj > 0) &
+             call workarrays_tolr_add_plr(w, nl%projs(ireg)%region%plr)
      end do
      call workarrays_tolr_allocate(w)
      do ireg = 1, nl%nregions
@@ -293,6 +296,16 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   nl%nprojel = nkptsproj * nl%nprojel
 
   if (.not. dry_run) then
+     allocate(plrs(nl%nregions))
+     nplr = 0
+     do ireg = 1, nl%nregions
+        if (nl%projs(ireg)%mproj > 0) then
+           nplr = nplr + 1
+           plrs(nplr) = nl%projs(ireg)%region%plr
+        end if
+     end do
+     nl%w_manager = wvf_manager_new(nplr, plrs, orbs%nspinor)
+     deallocate(plrs)
      call allocate_DFT_PSP_projectors(nl)
   end if
 
@@ -2609,6 +2622,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call f_free(npspcode)
         atoms%psppar = psppar
         call f_free(psppar)
+     else
+        nlpsp = nl
      end if
 
 

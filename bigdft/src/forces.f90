@@ -884,6 +884,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
   use module_atoms
   use orbitalbasis
   use locregs
+  use liborbs_functions
   use psp_projectors_base
   use psp_projectors
   use at_domain, only: domain_volume
@@ -900,6 +901,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
   !local variables--------------
   integer :: i, ndir, idir, nwarnings
   type(ket) :: psi_it
+  type(wvf_manager) :: manager
   type(DFT_PSP_projector_iter) :: psp_it
   real(wp), dimension(:,:), allocatable :: hcproj0
   real(gp) :: falpha, Enl, vol
@@ -920,7 +922,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
   !vol=real(at%astruct%cell_dim(1)*at%astruct%cell_dim(2)*at%astruct%cell_dim(3),gp)
   vol=domain_volume(at%astruct%cell_dim,at%astruct%dom)
   hcproj0 = f_malloc([size(nlpsp%hcproj), ob%orbs%norbp], id = 'hcproj0')
-  psi_it=orbital_basis_iterator(ob)
+  psi_it=orbital_basis_iterator(ob, manager = manager)
   loop_kpt: do while(ket_next_kpt(psi_it))
      loop_lr: do while(ket_next_locreg(psi_it,ikpt=psi_it%ikpt))
         call DFT_PSP_projectors_iter_new(psp_it, nlpsp)
@@ -966,6 +968,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
      end do loop_lr
   end do loop_kpt
   call f_free(hcproj0)
+  call wvf_deallocate_manager(manager)
   !write(*,*) Enl
 
   if (calculate_strten) then
