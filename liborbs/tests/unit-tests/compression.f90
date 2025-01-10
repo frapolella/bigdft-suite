@@ -37,7 +37,6 @@ program test_compression
   
   if (env%iproc == 0) call yaml_sequence_open("Testing operations")
   call run(prDotPsi)
-  call run(cprojDot)
   call run(cprojPrPsi)
   if (env%iproc == 0) call yaml_sequence_close()
 
@@ -741,7 +740,6 @@ contains
     real(wp), dimension(:, :, :), allocatable :: psi, proj
     real(wp), dimension(:, :), allocatable :: work
     real(wp), dimension(ncplx, npsi, ncplx, nproj) :: scpr
-    real(wp), dimension(ncplx, npsi, nproj) :: cproj
 
     label = "Proj . Psi"
 
@@ -754,32 +752,24 @@ contains
     proj = 1_wp
 
     call tolr_set_strategy(tolr, "MASK_PACK")
-    call pr_dot_psi(ncplx, nproj, wfdp, proj, ncplx, npsi, wfd, psi, tolr, &
-         work, scpr, cproj)
+    call proj_dot_psi(ncplx * nproj, wfdp, proj, ncplx * npsi, wfd, psi, tolr, &
+         work, scpr)
     call verify(all(scpr == 9_wp), "scpr mask pack")
-    call verify(all(cproj(1, :, :) == 18_wp), "real(cproj) mask pack")
-    call verify(all(cproj(2, :, :) == 0_wp), "imag(cproj) mask pack")
 
     call tolr_set_strategy(tolr, "MASK")
-    call pr_dot_psi(ncplx, nproj, wfdp, proj, ncplx, npsi, wfd, psi, tolr, &
-         work, scpr, cproj)
+    call proj_dot_psi(ncplx * nproj, wfdp, proj, ncplx * npsi, wfd, psi, tolr, &
+         work, scpr)
     call verify(all(scpr == 9_wp), "scpr mask")
-    call verify(all(cproj(1, :, :) == 18_wp), "real(cproj) mask")
-    call verify(all(cproj(2, :, :) == 0_wp), "imag(cproj) mask")
 
     call tolr_set_strategy(tolr, "KEYS_PACK")
-    call pr_dot_psi(ncplx, nproj, wfdp, proj, ncplx, npsi, wfd, psi, tolr, &
-         work, scpr, cproj)
+    call proj_dot_psi(ncplx * nproj, wfdp, proj, ncplx * npsi, wfd, psi, tolr, &
+         work, scpr)
     call verify(all(scpr == 9_wp), "scpr key pack")
-    call verify(all(cproj(1, :, :) == 18_wp), "real(cproj) key pack")
-    call verify(all(cproj(2, :, :) == 0_wp), "imag(cproj) key pack")
 
     call tolr_set_strategy(tolr, "KEYS")
-    call pr_dot_psi(ncplx, nproj, wfdp, proj, ncplx, npsi, wfd, psi, tolr, &
-         work, scpr, cproj)
+    call proj_dot_psi(ncplx * nproj, wfdp, proj, ncplx * npsi, wfd, psi, tolr, &
+         work, scpr)
     call verify(all(scpr == 9_wp), "scpr key")
-    call verify(all(cproj(1, :, :) == 18_wp), "real(cproj) key")
-    call verify(all(cproj(2, :, :) == 0_wp), "imag(cproj) key")
 
     call f_free(proj)
     call f_free(psi)
@@ -790,28 +780,6 @@ contains
     call deallocate_wfd(wfd)
   end subroutine prDotPsi
   
-  subroutine cprojDot(label)
-    use liborbs_precisions
-    use compression
-    use dynamic_memory
-    implicit none
-    character(len = *), intent(out) :: label
-
-    integer, parameter :: nproj = 3, npsi = 2
-    integer, parameter :: ncplx = 1
-    real(wp), dimension(ncplx, npsi, ncplx, nproj) :: scpr
-    real(wp), dimension(ncplx, npsi, nproj) :: cproj1, cproj2
-    real(wp) :: energy
-
-    label = "Cproj . Cproj"
-
-    cproj1 = 1_wp
-    cproj2 = 2_wp
-    scpr = 5_wp
-    call cproj_dot(ncplx, nproj, ncplx, npsi, scpr, cproj1, cproj2, energy)
-    call compare(energy, 60._wp, "energy")
-  end subroutine cprojDot
-
   subroutine cprojPrPsi(label)
     use liborbs_precisions
     use compression
@@ -824,36 +792,35 @@ contains
 
     integer, parameter :: nproj = 2, npsi = 1
     integer, parameter :: ncplx = 2
-    real(wp), dimension(:, :, :), allocatable :: psi, proj
+    real(wp), dimension(:, :, :), allocatable :: hpsi, proj
     real(wp), dimension(:, :), allocatable :: work
-    real(wp), dimension(ncplx, npsi, ncplx, nproj) :: scpr
-    real(wp), dimension(ncplx, npsi, nproj) :: cproj
+    real(wp), dimension(ncplx * npsi * ncplx * nproj) :: scpr
 
-    label = "Cproj . Proj . Psi"
+    label = "Proj . Cproj . Proj . Psi"
 
     call sampleTolr(tolr, wfd, wfdp)
 
     proj = f_malloc((/wfdp%nvctr_c + 7 * wfdp%nvctr_f, ncplx, nproj/), "proj")
-    psi = f_malloc((/wfd%nvctr_c + 7 * wfd%nvctr_f, ncplx, npsi/), "psi")
+    hpsi = f_malloc0((/wfd%nvctr_c + 7 * wfd%nvctr_f, ncplx, npsi/), "hpsi")
     work = f_malloc((/wfd%nvctr_c + 7 * wfd%nvctr_f, ncplx * npsi/), "work")
-    psi = 1_wp
     proj = 1_wp
-    cproj = 2_wp
+    scpr = (/ 2._wp, -2._wp, -2._wp, 2._wp, &
+         2._wp, -2._wp, -2._wp, 2._wp /)
 
     call tolr_set_strategy(tolr, "MASK_PACK")
-    call cproj_pr_p_psi(cproj, ncplx, nproj, wfdp, proj, ncplx, npsi, wfd, psi, tolr, &
-         work, scpr)
-    call compare(reshape(scpr, (/size(scpr)/)), (/ 2._wp, 2._wp, -2._wp, 2._wp, &
-         2._wp, 2._wp, -2._wp, 2._wp /), "scpr")
+    call scpr_proj_p_hpsi(ncplx * nproj, wfdp, proj, ncplx * npsi, wfd, tolr, &
+         work, scpr, hpsi)
+    call verify(all(hpsi(:, 1, 1) == 0._wp), "real(hpsi)")
+    call verify(all(hpsi(:, 2, 1) == 0._wp), "imag(hpsi)")
 
     call tolr_set_strategy(tolr, "KEYS_PACK")
-    call cproj_pr_p_psi(cproj, ncplx, nproj, wfdp, proj, ncplx, npsi, wfd, psi, tolr, &
-         work, scpr)
-    call compare(reshape(scpr, (/size(scpr)/)), (/ 2._wp, 2._wp, -2._wp, 2._wp, &
-         2._wp, 2._wp, -2._wp, 2._wp /), "scpr")
+    call scpr_proj_p_hpsi(ncplx * nproj, wfdp, proj, ncplx * npsi, wfd, tolr, &
+         work, scpr, hpsi)
+    call verify(all(hpsi(:, 1, 1) == 0._wp), "real(hpsi)")
+    call verify(all(hpsi(:, 2, 1) == 0._wp), "imag(hpsi)")
 
     call f_free(proj)
-    call f_free(psi)
+    call f_free(hpsi)
     call f_free(work)
 
     call deallocate_wfd_to_wfd(tolr)

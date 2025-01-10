@@ -75,8 +75,6 @@ module compression
      module procedure decompress, decompress_c, decompress_1d, decompress_cf_1d
   end interface wfd_decompress
   
-  public :: cproj_dot,cproj_pr_p_psi,pr_dot_psi
-
   public :: create_ocl_wfd, deallocate_ocl_wfd
 
   ! API used within liborbs:
@@ -94,6 +92,7 @@ module compression
   public :: wfd_to_wfd_null
   public :: wfd_to_wfd_skip
 
+  public :: proj_dot_psi, scpr_proj_p_hpsi
 
   public :: set_workarrays_tolr, deallocate_workarrays_tolr, workarrays_tolr_add_wfd, workarrays_tolr_allocate
 
@@ -679,111 +678,6 @@ contains
 
   end subroutine init_mask
 
-  subroutine pr_dot_psi(ncplx_p,n_p,wfd_p,pr,ncplx_w,n_w,wfd_w,psi,tolr,&
-       wpack,scpr,cproj)
-    use f_utils
-    implicit none
-    integer, intent(in) :: ncplx_p !< number of complex components of the projector
-    integer, intent(in) :: n_p !< number of elements of the projector
-    integer, intent(in) :: ncplx_w !< number of complex components of the wavefunction
-    integer, intent(in) :: n_w !< number of complex components of the wavefunction
-    type(wavefunctions_descriptors), intent(in) :: wfd_p !< descriptors of projectors
-    type(wavefunctions_descriptors), intent(in) :: wfd_w !< descriptors of wavefunction
-    !> interaction between the wavefunction and the psp projector
-    type(wfd_to_wfd), intent(in) :: tolr
-    !> components of the projectors, real and imaginary parts
-    real(wp), dimension(wfd_p%nvctr_c+7*wfd_p%nvctr_f,ncplx_p,n_p), intent(in) :: pr
-    !> components of wavefunctions, real and imaginary parts
-    real(wp), dimension(wfd_w%nvctr_c+7*wfd_w%nvctr_f,ncplx_w,n_w), intent(in) :: psi
-    !> workspaces for the packing array
-    real(wp), dimension(wfd_p%nvctr_c+7*wfd_p%nvctr_f,n_w*ncplx_w), intent(out) :: wpack
-    !> array of the scalar product between the projectors and the wavefunctions
-    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(out) :: scpr
-    !> array of the coefficients of the hgh projectors
-    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(out) :: cproj
-
-    call f_zero(wpack)
-    !here also the strategy can be considered
-    call proj_dot_psi(n_p*ncplx_p,wfd_p,pr,n_w*ncplx_w,wfd_w,psi,&
-         tolr,wpack,scpr)
-    !first create the coefficients for the application of the matrix
-    !pdpsi = < p_i | psi >
-    call full_coefficients('C',ncplx_p,n_p,'N',ncplx_w,n_w,scpr,'N',cproj)
-
-  end subroutine pr_dot_psi
-
-  !>perform the scalar product between two cproj arrays.
-  !useful to calculate the nl projector energy
-  subroutine cproj_dot(ncplx_p,n_p,ncplx_w,n_w,scpr,a,b,eproj)
-    use wrapper_linalg, only: dot
-    implicit none
-    integer, intent(in) :: ncplx_p !< number of complex components of the projector
-    integer, intent(in) :: n_p !< number of elements of the projector
-    integer, intent(in) :: ncplx_w !< number of complex components of the wavefunction
-    integer, intent(in) :: n_w !< number of elements of the wavefunction
-    !> array of the scalar product between the projectors and the wavefunctions
-    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(in) :: scpr
-    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(out) :: a !<cproj, conjugated in output
-    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(in) :: b !<cproj arrays
-    real(wp), intent(out) :: eproj
-  
-    !then create the coefficients for the evaluation of the projector energy
-    !pdpsi= < psi | p_i> = conj(< p_i | psi >)
-    call full_coefficients('N',ncplx_p,n_p,'C',ncplx_w,n_w,scpr,'C',a)
-
-    !the energy can be calculated here
-      ! eproj=dot(max(ncplx_p,ncplx_w)*n_w*n_p,a(1,1,1),1,b(1,1,1),1)
-    eproj=my_dot(max(ncplx_p,ncplx_w)*n_w*n_p,a,b)
-  
-    contains
-
-    pure function my_dot(n,x,y) result(tt)
-       implicit none
-       integer , intent(in) :: n
-       real(wp) :: tt
-       real(wp), dimension(n), intent(in) :: x,y
-       !local variables
-       integer :: i
-
-       tt=0.d0
-       do i=1,n
-          tt=tt+x(i)*y(i)
-       end do
-     end function
-
-  end subroutine cproj_dot
-
-  !> update of the psi
-  subroutine cproj_pr_p_psi(cproj,ncplx_p,n_p,wfd_p,pr,ncplx_w,n_w,wfd_w,psi,tolr,&
-       wpack,scpr)
-    implicit none
-    integer, intent(in) :: ncplx_p !< number of complex components of the projector
-    integer, intent(in) :: n_p !< number of elements of the projector
-    integer, intent(in) :: ncplx_w !< number of complex components of the wavefunction
-    integer, intent(in) :: n_w !< number of complex components of the wavefunction
-    type(wavefunctions_descriptors), intent(in) :: wfd_p !< descriptors of projectors
-    type(wavefunctions_descriptors), intent(in) :: wfd_w !< descriptors of wavefunction
-    !> interaction between the wavefuntion and the psp projector
-    type(wfd_to_wfd), intent(in) :: tolr
-    !> array of the coefficients of the hgh projectors
-    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(in) :: cproj
-    !> components of the projectors, real and imaginary parts
-    real(wp), dimension(wfd_p%nvctr_c+7*wfd_p%nvctr_f,ncplx_p,n_p), intent(in) :: pr
-    !> components of wavefunctions, real and imaginary parts
-    real(wp), dimension(wfd_w%nvctr_c+7*wfd_w%nvctr_f,ncplx_w,n_w), intent(inout) :: psi
-    !> workspaces for the packing array
-    real(wp), dimension(wfd_p%nvctr_c+7*wfd_p%nvctr_f,n_w*ncplx_w), intent(out) :: wpack
-    !> array of the scalar product between the projectors and the wavefunctions
-    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(out) :: scpr
-
-    !then the coefficients have to be transformed for the projectors
-    call reverse_coefficients(ncplx_p,n_p,ncplx_w,n_w,cproj,scpr)
-
-    call scpr_proj_p_hpsi(n_p*ncplx_p,wfd_p,pr,n_w*ncplx_w,wfd_w,&
-         tolr,wpack,scpr,psi)
-  end subroutine cproj_pr_p_psi
-
-
   !> Performs the scalar product of a projector with a wavefunction each one writeen in Daubechies basis
   !! with its own descriptors.
   !! A masking array is then calculated to avoid the calculation of bitonic search for the scalar product
@@ -964,108 +858,6 @@ contains
     end if
 
   end subroutine scpr_proj_p_hpsi
-
-  pure subroutine reverse_coefficients(ncplx_p,n_p,ncplx_w,n_w,pdpsi,scpr)
-    implicit none
-    integer, intent(in) :: ncplx_p,ncplx_w,n_p,n_w
-    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(in) :: pdpsi
-    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(out) :: scpr
-    !local variables
-    logical :: cplx_p,cplx_w,cplx_pw
-    integer :: iw,ip,icplx
-
-    cplx_p=ncplx_p==2
-    cplx_w=ncplx_w==2
-    cplx_pw=cplx_p .and. cplx_w
-
-    if (cplx_pw) then
-       do ip=1,n_p
-          do iw=1,n_w
-             scpr(1,iw,1,ip)=pdpsi(1,iw,ip)
-             scpr(2,iw,1,ip)=pdpsi(2,iw,ip)
-             scpr(1,iw,2,ip)=-pdpsi(2,iw,ip)
-             scpr(2,iw,2,ip)=pdpsi(1,iw,ip)
-          end do
-       end do
-       !copy the values, only one of the two might be 2
-    else if (cplx_p) then
-       do ip=1,n_p
-          do icplx=1,ncplx_p
-             do iw=1,n_w
-                scpr(1,iw,icplx,ip)=pdpsi(icplx,iw,ip)
-             end do
-          end do
-       end do
-    else if (cplx_w) then
-       do ip=1,n_p
-          do iw=1,n_w
-             do icplx=1,ncplx_w
-                scpr(icplx,iw,1,ip)=pdpsi(icplx,iw,ip)
-             end do
-          end do
-       end do
-    else !real case
-       do ip=1,n_p
-          do iw=1,n_w
-             scpr(1,iw,1,ip)=pdpsi(1,iw,ip)
-          end do
-       end do
-
-    end if
-  end subroutine reverse_coefficients
-
-  !> Identify the coefficients
-  pure subroutine full_coefficients(trans_p,ncplx_p,n_p,trans_w,ncplx_w,n_w,scpr,trans,pdpsi)
-    implicit none
-    integer, intent(in) :: ncplx_p,ncplx_w,n_p,n_w
-    character(len=1), intent(in) :: trans_p,trans_w,trans
-    real(wp), dimension(ncplx_w,n_w,ncplx_p,n_p), intent(in) :: scpr
-    real(wp), dimension(max(ncplx_w,ncplx_p),n_w,n_p), intent(out) :: pdpsi
-    !local variables
-    logical :: cplx_p,cplx_w,cplx_pw
-    integer :: iw,ip,ieps_p,ieps_w,ieps
-    real(wp) :: prfr,prfi,pifr,pifi
-
-    cplx_p=ncplx_p==2
-    cplx_w=ncplx_w==2
-    cplx_pw=cplx_p .and. cplx_w
-
-    ieps_p=1
-    if (trans_p=='C' .and. cplx_p) ieps_p=-1
-    ieps_w=1
-    if (trans_w=='C' .and. cplx_w) ieps_w=-1
-    ieps=1
-    if (trans=='C' .and. (cplx_p .or. cplx_w)) ieps=-1
-
-
-    !the coefficients have to be transformed to the complex version
-    if ((.not. cplx_p) .and. (.not.  cplx_w)) then
-       !real case, simply copy the values
-       do ip=1,n_p
-          do iw=1,n_w
-             pdpsi(1,iw,ip)=scpr(1,iw,1,ip)
-          end do
-       end do
-    else
-       !complex case, build real and imaginary part when applicable
-       prfi=0.0_wp
-       pifr=0.0_wp
-       pifi=0.0_wp
-       do ip=1,n_p
-          do iw=1,n_w
-             prfr=scpr(1,iw,1,ip)
-             if (cplx_p) pifr=scpr(1,iw,2,ip)
-             if (cplx_w) prfi=scpr(2,iw,1,ip)
-             if (cplx_pw) pifi=scpr(2,iw,2,ip)
-             !real part
-             pdpsi(1,iw,ip)=prfr-ieps_p*ieps_w*pifi
-             !imaginary part
-             pdpsi(2,iw,ip)=ieps*ieps_w*prfi+ieps*ieps_p*pifr
-          end do
-       end do
-    end if
-
-  end subroutine full_coefficients
 
   subroutine init_wfd_from_full_grids(wfd, n1, n2, n3, logrid_c, logrid_f)
     use f_precisions, only: f_byte

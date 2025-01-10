@@ -61,7 +61,7 @@ module liborbs_functions
   end type wvf_mesh_view
 
   interface wvf_manager_new
-     module procedure wvf_manager_new, wvf_manager_llr
+     module procedure wvf_manager_new, wvf_manager_llr, wvf_manager_nlr
   end interface wvf_manager_new
 
   interface wvf_manager_release
@@ -106,7 +106,9 @@ module liborbs_functions
   public :: wvf_view_to_daub, wvf_view_to_mesh
   public :: wvf_potential_operator, wvf_potential_inplace
   public :: wvf_kinetic_operator, wvf_kinetic_operator_dir
+  public :: wvf_non_local_inplace
   public :: wvf_precondition, wvf_precondition_ocl
+  public :: wvf_scal_proj
   public :: wvf_add_noise
   public :: wvf_nrm, wvf_normalize
   public :: wvf_add
@@ -186,6 +188,7 @@ contains
   function wvf_manager_llr(llr, nspinor, ncplx) result(manager)
     use locregs
     use workarrays
+    use at_domain
     implicit none
     type(locreg_descriptors), dimension(:), intent(in) :: llr
     integer, intent(in) :: nspinor
@@ -193,25 +196,45 @@ contains
 
     type(wvf_manager) :: manager
     integer :: ilr, ncplx_
+    logical :: identical
 
     manager%nspinor = nspinor
     ncplx_ = 1
     if (present(ncplx)) ncplx_ = ncplx
+    identical = .true.
     do ilr = 1, size(llr)
        manager%max_daub = max(manager%max_daub, array_dim(llr(ilr)))
        manager%max_mesh = max(manager%max_mesh, llr(ilr)%mesh%ndim)
+       if (any(domain_periodic_dims(llr(ilr)%mesh%dom) .neqv. &
+            domain_periodic_dims(llr(1)%mesh%dom))) identical = .false.
     end do
-    allocate(manager%w_locham)
-    call initialize_work_arrays_locham(size(llr), llr, manager%w_locham)
-    allocate(manager%w_sumrho)
-    call initialize_work_arrays_sumrho(size(llr), llr, manager%w_sumrho)
-    allocate(manager%w_precond)
-    call initialize_work_arrays_precond(llr, ncplx_, manager%w_precond)
-    allocate(manager%w_quartic)
-    call initialize_work_arrays_quartic(llr, manager%w_quartic)
+    if (identical) then
+       allocate(manager%w_locham)
+       call initialize_work_arrays_locham(size(llr), llr, manager%w_locham)
+       allocate(manager%w_sumrho)
+       call initialize_work_arrays_sumrho(size(llr), llr, manager%w_sumrho)
+       allocate(manager%w_precond)
+       call initialize_work_arrays_precond(llr, ncplx_, manager%w_precond)
+       allocate(manager%w_quartic)
+       call initialize_work_arrays_quartic(llr, manager%w_quartic)
+    end if
     allocate(manager%w_tensp)
     call initialize_work_arrays_tensor_prod(llr, manager%w_tensp)
   end function wvf_manager_llr
+
+  function wvf_manager_nlr(nlr, llr, nspinor, ncplx) result(manager)
+    use locregs
+    use workarrays
+    implicit none
+    integer, intent(in) :: nlr
+    type(locreg_descriptors), dimension(1:nlr), intent(in) :: llr
+    integer, intent(in) :: nspinor
+    integer, intent(in), optional :: ncplx
+
+    type(wvf_manager) :: manager
+
+    manager = wvf_manager_llr(llr, nspinor, ncplx)
+  end function wvf_manager_nlr
 
   subroutine wvf_manager_attach_gpu(manager, context, queue)
     implicit none
@@ -1598,5 +1621,54 @@ contains
             err_id = LIBORBS_OPERATION_ERROR())
     end if
   end function dot_daub
+
+  function wvf_scal_proj(view, n_p, lr_p, pr, tolr, w_manager) result(scpr)
+    use locregs
+    use compression
+    use f_utils
+    implicit none
+    type(wvf_daub_view), intent(in) :: view
+    integer, intent(in) :: n_p !< number of elements of the projector
+    type(locreg_descriptors), intent(in) :: lr_p !< descriptors of projectors
+    !> components of the projectors, real and imaginary parts
+    real(wp), dimension(array_dim(lr_p), n_p), intent(in) :: pr
+    type(wfd_to_wfd), intent(in) :: tolr
+    type(wvf_manager), intent(inout) :: w_manager
+    !> array of the scalar product between the projectors and the wavefunctions
+    real(wp), dimension(view%manager%nspinor, n_p) :: scpr
+
+    !> workspaces for the packing array
+    type(wvf_daub_view) :: wpack
+
+    wpack = wvf_view_on_daub(w_manager, lr_p)
+    call f_zero(wpack%c%mem)
+    !here also the strategy can be considered
+    call proj_dot_psi(n_p, lr_p%wfd, pr, &
+         view%manager%nspinor, view%lr%wfd, view%c%mem, &
+         tolr, wpack%c%mem, scpr)
+    call wvf_manager_release(w_manager, wpack)
+  end function wvf_scal_proj
+
+  subroutine wvf_non_local_inplace(view, scpr, n_p, lr_p, pr, &
+       tolr, w_manager)
+    use locregs
+    use compression
+    implicit none
+    type(wvf_daub_view), intent(inout) :: view
+    integer, intent(in) :: n_p
+    real(wp), dimension(view%manager%nspinor, n_p), intent(in) :: scpr
+    type(locreg_descriptors), intent(in) :: lr_p
+    real(wp), dimension(array_dim(lr_p), n_p), intent(in) :: pr
+    type(wfd_to_wfd), intent(in) :: tolr
+    type(wvf_manager), intent(inout) :: w_manager
+
+    ! Work arrays
+    type(wvf_daub_view) :: wpack
+
+    wpack = wvf_view_on_daub(w_manager, lr_p)
+    call scpr_proj_p_hpsi(n_p, lr_p%wfd, pr, view%manager%nspinor, &
+         view%lr%wfd, tolr, wpack%c%mem, scpr, view%c%mem)
+    call wvf_manager_release(w_manager, wpack)
+  end subroutine wvf_non_local_inplace
 
 end module liborbs_functions
