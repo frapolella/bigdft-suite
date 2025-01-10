@@ -173,17 +173,15 @@ contains
     call create_workarrays_tolr(w, lrs)
     call DFT_PSP_projectors_iter_new(iter, nl)
     do while(DFT_PSP_projectors_iter_next(iter))
-       if (iter%mproj > 0) call workarrays_tolr_add_plr(w, iter%pspd%plr)
+       call workarrays_tolr_add_plr(w, iter%pspd%plr)
     end do
     call workarrays_tolr_allocate(w)
 
     !reconstruct the projectors for any of the atoms
     call DFT_PSP_projectors_iter_new(iter, nl)
     do while(DFT_PSP_projectors_iter_next(iter))
-       if (iter%mproj > 0) then
-          !then fill it again, if the locreg is demanded
-          call set_lr_to_lr(iter%pspd, Glr, w, lrs, lr_mask)
-       end if
+       !then fill it again, if the locreg is demanded
+       call set_lr_to_lr(iter%pspd, Glr, w, lrs, lr_mask)
     end do
 
     call deallocate_workarrays_tolr(w)
@@ -241,37 +239,13 @@ contains
 !!$    !call to_zero(max(ncplx_w,ncplx_p)*n_w*n_p,pdpsi(1,1,1))
 !!$    pdpsi=0.0_wp
 
-  !> find the locreg that is associated to the given projector of atom iat
-  !! for a locreg of label ilr. Shoudl the locreg not be found, the result is zero.
-  function get_proj_locreg(pspd,ilr) result(iilr)
-    implicit none
-    integer, intent(in) :: ilr
-    type(interacting_locreg),intent(in) :: pspd
-    integer :: iilr
-    !local variables
-    integer :: jlr
-
-    iilr=0
-    do jlr=1, pspd%noverlap
-       if (pspd%lut_tolr(jlr) == ilr) then
-          iilr=jlr
-          exit
-       end if
-    end do
-
-  end function get_proj_locreg
-
   recursive function DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop) result(ok)
-    use compression, only: wfd_to_wfd_skip
     implicit none
     type(DFT_PSP_projector_iter), intent(inout) :: iter
     integer, intent(in), optional :: ilr
     type(locreg_descriptors), intent(in), optional :: lr, glr
     integer, intent(in), optional :: istop
     logical :: ok
-
-    logical :: overlap
-    integer :: iilr
 
     ok = .false.
     nullify(iter%coeff)
@@ -286,12 +260,9 @@ contains
     iter%mproj = iter%current%mproj
     if (iter%mproj == 0) ok = DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop)
     if (present(ilr) .and. present(lr) .and. present(glr)) then
-       iilr = get_proj_locreg(iter%pspd, ilr)
-       if (iilr > 0) iter%tolr => iter%pspd%tolr(iilr)
-       overlap = (iilr > 0)
-       if (overlap) overlap = .not. wfd_to_wfd_skip(iter%pspd%tolr(iilr))
-       if (overlap) call check_overlap(lr, iter%pspd%plr, glr, overlap)
-       if (.not. overlap) ok = DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop)
+       iter%tolr => get_lr_to_lr(iter%pspd, ilr, lr, glr)
+       if (.not. associated(iter%tolr)) &
+            ok = DFT_PSP_projectors_iter_next(iter, ilr, lr, glr, istop)
     end if
 
   end function DFT_PSP_projectors_iter_next
