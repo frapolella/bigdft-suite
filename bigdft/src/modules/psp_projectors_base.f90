@@ -73,8 +73,8 @@ module psp_projectors_base
      integer, dimension(:,:), pointer :: iagamma
      !> density matrix for the required atoms, allocated from 1 to maxval(iagamma)
      real(wp), dimension(:,:,:,:,:), pointer :: gamma_mmp
-     !>workspace for packing the wavefunctions in the case of multiple projectors
-     real(wp), dimension(:), pointer :: wpack
+     !> manager to express wvf in plr
+     type(wvf_manager) :: w_manager
      !> scalar product of the projectors and the wavefuntions, term by term (raw data)
      real(wp), dimension(:), pointer :: scpr
      !> full data of the scalar products
@@ -222,7 +222,6 @@ contains
     nullify(nl%gamma_mmp)
     nullify(nl%shared_proj)
     nullify(nl%projs)
-    nullify(nl%wpack)
     nullify(nl%scpr)
     nullify(nl%cproj)
     nullify(nl%hcproj)
@@ -297,18 +296,14 @@ contains
     implicit none
     type(DFT_PSP_projectors), intent(inout) :: nl
 
-    integer :: npack_dim, mproj_max, ireg
+    integer :: mproj_max, ireg
     
-    npack_dim=0
     mproj_max=0
     do ireg = 1, nl%nregions
        mproj_max = max(mproj_max, nl%projs(ireg)%mproj)
-       if (nl%projs(ireg)%mproj > 0) &
-            npack_dim = max(npack_dim, array_dim(nl%projs(ireg)%region%plr))
     end do
 
     !for the work arrays assume always the maximum components
-    nl%wpack=f_malloc_ptr(4*npack_dim,id='wpack')
     nl%scpr=f_malloc_ptr(4*2*mproj_max,id='scpr')
     nl%cproj=f_malloc_ptr(4*mproj_max,id='cproj')
     nl%hcproj=f_malloc_ptr(4*mproj_max,id='hcproj')
@@ -320,6 +315,7 @@ contains
 
   subroutine deallocate_DFT_PSP_projectors(nl)
     use module_bigdft_arrays
+    use liborbs_functions
     implicit none
     type(DFT_PSP_projectors), intent(inout) :: nl
 
@@ -328,7 +324,7 @@ contains
     call f_free_ptr(nl%iagamma)
     call f_free_ptr(nl%gamma_mmp)
     call f_free_ptr(nl%shared_proj)
-    call f_free_ptr(nl%wpack)
+    call wvf_deallocate_manager(nl%w_manager)
     call f_free_ptr(nl%scpr)
     call f_free_ptr(nl%cproj)
     call f_free_ptr(nl%hcproj)
