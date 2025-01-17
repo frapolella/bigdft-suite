@@ -5,20 +5,6 @@ commodity functions which are used on the context of PyBigDFT.
 """
 from remotemanager import Dataset
 
-class RemoteFunction(Dataset):
-    """A function which is executed remotely.
-
-    This class subclasses `Dataset` and provides facilities to run
-    a single function. The approach is useful for functions which
-    have to be executed once.
-
-    """
-
-    def run(self, *args, **kwargs):
-        super().run(*args, **kwargs)
-
-
-
 def computerparser(resources):
     """Function to define a generic computer as a resource_parser.
 
@@ -522,7 +508,11 @@ def code_compiler(builddir, **kwargs):
            The results of this single runner contains the last lines of the stdout file.
 
     """
-    from remotemanager import BaseComputer,Dataset
+    from remotemanager import Dataset
+    try:
+        from remotemanager import Computer
+    except Exception as e:
+        from remotemanager import BaseComputer as Computer
     
     frontend_compilation_template="""
 export BIGDFT_SUITE_SOURCES=#sourcedir#
@@ -548,11 +538,10 @@ echo 'Compilation ended'"""
     template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
     template += frontend_compilation_template
 
-    url = BaseComputer(template=template, **kwargs)
+    url = Computer(template=template, **kwargs)
 
     compile = Dataset(None, name='compile', url=url, remote_dir=builddir, **kwargs)
     compile.wipe_runs()
-    #compile.append_run()
 
     return compile
        
@@ -970,11 +959,54 @@ leonardo:
 """
 
 
-def get_host_specs(host):
-    """Retrieve the dictionary of the spec and resources of a computer."""
-    import yaml
-    computers = yaml.load(computers_database, Loader=yaml.Loader)
-    return computers[host]
+def get_host_specs(host=None, uri=None, **extra_platform_kwargs):
+    """Retrieve the dictionary of the spec and resources of a computer.
+
+    With this function the specification of a host are retrieved.
+    A dictionary which presents the available platforms and applications
+    is then provided. 
+
+    The platform dictionary can be employed for the instantiation
+    of a `py:class:remotemanager:Computer` class, whereas the application
+    dictionary can be used in the dataset runner arguments
+    (globally or locally).
+
+    Arguments:
+        host (str): the name of the yaml file containing the specification.
+
+        uri (str): path of the directory where the yaml files are defined.
+
+        **extra_platform_kwargs (dict): dictionary of extra arguments which can be
+            employed to update the platform dictionary. This is useful to specify
+            the hostname or the project to be employed in the platform instantiation
+
+    Returns: 
+        tuple: (platforms, applications) the dictionary of
+                the platforms and of the applications available for this host.
+    """
+    from yaml import load, Loader
+    from os.path import abspath, realpath, join, dirname
+    if uri is None:
+        basedir = abspath(dirname(realpath(__file__)))
+    else:
+        basedir = uri
+    with open(join(basedir, host+'.yaml')) as ifile:
+        hostname_dict = load(ifile, Loader=Loader)
+    platforms = {}
+    employed_keys = ['platforms']
+    for platform, cargs in hostname_dict['platforms'].items():
+        employed_keys.append(platform)
+        kwargs = {k:v for k, v in cargs.items() if k != 'kwargs'}
+        for kwarg, key in cargs.get('kwargs',{}).items():
+            employed_keys.append(key)
+            kwargs[kwarg] = hostname_dict[key]
+        kwargs.update(extra_platform_kwargs)
+        platforms[platform] = {k:v for k, v in kwargs.items()}
+
+    applications = {k: v for k, v in hostname_dict.items()
+                    if k not in employed_keys}
+
+    return platforms, applications
 
 
 def get_computer_resources(host=None, computer_spec=None, flavour=None, environment=None):
@@ -1106,30 +1138,30 @@ def recompile_locally(asynchronous=False, **kwargs):
     and the sources are in `$BIGDFT_SUITE_SOURCES`
 
     Args:
-        asynchronous (bool): wait for the compilation to finish
+        asynchronous (bool): do not wait for the compilation to finish
         **kwargs: the args of code_compiler
 
     Returns:
-        str, Dataset: the last lines of output of the compilation or the compilation Dataset,
+        str, Dataset: the output of the compilation or the compilation Dataset,
            if `asynchronous` is False or True respectively.
 
     """
     from os import environ, path, pardir
     from futile.Utils import kw_pop
-    lh=get_computer('localhost')
     kwargs_tmp, builddir = kw_pop('builddir',
                                   path.abspath(path.join(environ['BIGDFT_ROOT'],pardir, pardir)),
                                   **kwargs)
-    kwargs_tmp, sourcedir = kw_pop('sourcedir',
-                                    path.abspath(environ['BIGDFT_SUITE_SOURCES']),
-                                    **kwargs_tmp)
-    ds=code_compiler(url=lh,builddir=builddir,
-                     sourcedir=sourcedir, **kwargs_tmp)
+    kwargs_tmp, action = kw_pop('action',
+                                'buildone -f pybigdft',
+                                **kwargs_tmp)
+    ds = code_compiler(builddir=builddir, **kwargs_tmp)
+    ds.append_run(action=action)
     ds.run(asynchronous=asynchronous)
     if not asynchronous:
         ds.fetch_results()
         output = ds.results[0]
+        errors = ds.errors[0]
         ds.hard_reset()
-        return output
+        return '\n'.join([output, 'Errors:', errors])
     else:
         return ds

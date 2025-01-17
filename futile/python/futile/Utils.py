@@ -515,7 +515,7 @@ def option_line_generator(separator='--', **kwargs):
 
 def floatify(scalar):
     """
-    Useful to make float from strings compatible from fortran
+    Useful to make float from strings compatible from fortran or yaml
 
     Args:
        scalar (str, float): When string representing a float that might be
@@ -527,10 +527,14 @@ def floatify(scalar):
        >>> # this would be the same with "1.e-4" or with 0.0001
        >>> floatify('1.d-4')
        1.e-4
+       >>> floatify('.inf') == float('inf')
+       True
 
     """
     if isinstance(scalar, str):
-        return float(scalar.replace('d', 'e').replace('D', 'E'))
+        fortran_s = scalar.replace('d', 'e').replace('D', 'E')
+        yaml_s = fortran_s.replace('.inf', 'inf') 
+        return float(yaml_s)
     else:
         return scalar
 

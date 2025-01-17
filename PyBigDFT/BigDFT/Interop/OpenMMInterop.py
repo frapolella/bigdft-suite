@@ -323,7 +323,8 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     from futile.Utils import unique_filename
 
     if system is not None and not isfile(filename):
-        IO.write_pdb(ofile=open(filename, 'w'), system=system)
+        with open(filename, 'w') as ofile:
+            IO.write_pdb(ofile=ofile, system=system)
     if filename is not None:
         if convert_from_charmm_format:
             fileout = unique_filename(prefix='charmm_conversion_') + '.pdb'

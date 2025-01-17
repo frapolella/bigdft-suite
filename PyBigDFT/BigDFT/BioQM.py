@@ -1922,10 +1922,21 @@ class BioSystem(System):
                          node_edge_colors=node_edge_colors,
                          axs=ax, **display_kwargs)
 
-    def display(self, cartoon=False, **kwargs):
+    def display(self, cartoon=False, by_types=False, **kwargs):
+        """Display the Biosystem along the same lines of `py:func:colordict`.
+
+        Arguments:
+
+            cartoon(bool): define the cartoon representation.
+
+            by_types(bool): when true, atoms are colorized by types.
+
+            **kwargs: arguments of the `py:func:colordict` function.
+
+        """
 
         System.display(self, colordict=self.colordict(**kwargs),
-                       cartoon=cartoon)
+                       by_types=by_types, cartoon=cartoon)
 
     def _colordict_for_labelling(self, colord, **kwargs):
         from futile.Utils import kw_pop
