@@ -1,7 +1,7 @@
-check_PROGRAMS = compression daubisf io precond rototranslations
+check_PROGRAMS = compression daubisf io precond rototranslations wvf
 
 LOG_DRIVER = RUN_PARALLEL="$(run_parallel)" $(prefix)/bin/f_unit_test_driver.py
-TESTS = compression daubisf io precond rototranslations
+TESTS = compression daubisf io precond rototranslations wvf
 
 AM_FCFLAGS = -I$(top_builddir)/src @LIB_FUTILE_CFLAGS@
 AM_LIBS = $(top_builddir)/src/liborbs.a @LIB_ORBS_DEPS@ @LIB_ATLAB_LIBS@ @LIB_FUTILE_LIBS@
@@ -21,6 +21,9 @@ precond_LDADD = $(AM_LIBS) @LINALG_LIBS@
 rototranslations_SOURCES = rototranslations.f90
 rototranslations_LDADD = $(AM_LIBS) @LINALG_LIBS@
 
+wvf_SOURCES = wvf.f90 setup.f90
+wvf_LDADD = $(AM_LIBS)
+
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS = @FC_RPATH@$(prefix)/lib
 endif
@@ -32,6 +35,7 @@ CLEANFILES = fort.* io.txt io.dat io.wave
 daubisf.o: setup.o
 io.o: setup.o io.wave
 precond.o: setup.o
+wvf.o: setup.o
 
 io.wave: io.ref
 	cp $(srcdir)/io.ref $(builddir)/io.wave
