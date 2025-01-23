@@ -218,35 +218,6 @@ def process_logfiles(files, instructions, debug=False):
                 perform_operations(doc_res, instructions[EVAL], debug=debug)
 
 
-def find_iterations(log):
-    """
-    Identify the different block of the iterations of the wavefunctions
-    optimization.
-
-    .. todo::
-       Should be generalized and checked for mixing calculation and O(N)
-       logfiles
-
-    :param log: logfile load
-    :type log: dictionary
-    :returns: wavefunction residue per iterations, per each subspace
-      diagonalization
-    :rtype: numpy array of rank two
-    """
-    import numpy
-    for itrp in log['Ground State Optimization']:
-        rpnrm = []
-        for itsp in itrp['Hamiltonian Optimization']:
-            gnrm_sp = []
-            for it in \
-                    itsp['Subspace Optimization']['Wavefunctions Iterations']:
-                if 'gnrm' in it:
-                    gnrm_sp.append(it['gnrm'])
-            rpnrm.append(numpy.array(gnrm_sp))
-    rpnrm = numpy.array(rpnrm)
-    return rpnrm
-
-
 def find_timefile(log):
     """Find the filename of the log which is associated to the timefile."""
     from os.path import isfile, dirname, basename, join
@@ -301,20 +272,20 @@ def build_tuple(inp):
 
 
 def get_scf_curves(iters):
-    xy={}
-    it=0
+    xy = {}
+    it = 0 
     for itout in iters:
-        for k in ['wfn','rho','outer']:
-            lxy={}
+        for k in ['wfn', 'rho', 'outer']:
+            lxy = {}
             for i, dtt in enumerate(itout[k]):
-                lxy.setdefault('x',[]).append(it)
-                lxy.setdefault('y',[]).append(dtt)
-                lxy.setdefault('label',[]).append(i+1)
+                lxy.setdefault('x', []).append(it)
+                lxy.setdefault('y', []).append(dtt)
+                lxy.setdefault('label', []).append(i+1)
                 it += 1
             if len(lxy) > 0:
-                xy.setdefault(k,[]).append(lxy)
+                xy.setdefault(k, []).append(lxy)
     if 'outer' in xy:
-        xy['outer']={k:[v[k][0] for v in xy['outer']]
+        xy['outer']={k: [v[k][0] for v in xy['outer']]
                      for k in 'xy'}
     return xy
 
@@ -340,12 +311,12 @@ def find_iterations(log):
     """Identify the different block of the iterations of the SCF cycle.
 
     Arguments:
-            log (dictionary): logfile load
+            log (dictionary): logfile to be loaded.
 
     Returns:
-           2-array: wavefunction residue per iterations, per each outer loop iteration
+           2-array: wavefunction residue per iterations,
+                per each outer loop iteration.
     """
-    import numpy
     outer = []
     inner_rho = []
     outer_rho = []
@@ -354,7 +325,8 @@ def find_iterations(log):
     for itrp in iteration_list(log, ['Ground State Optimization']):
         # cubic scaling version
         for itsp in iteration_list(itrp,['Hamiltonian Optimization']):
-            for it in iteration_list(itsp, ['Subspace Optimization', 'Wavefunctions Iterations']):
+            for it in iteration_list(itsp, ['Subspace Optimization',
+                                            'Wavefunctions Iterations']):
                 extend_list(gnrm_sp, it, ['gnrm'])
                 extend_list(outer_rho, it, ['RhoPot delta per volume unit'])
                 cubic = True
@@ -371,8 +343,6 @@ def find_iterations(log):
             inner_rho = []
             outer_rho = []
             gnrm_sp = []
-    # print(rpnrm)
-    #rpnrm = numpy.array(rpnrm)
     return outer
 
 

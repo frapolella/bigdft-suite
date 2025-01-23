@@ -4,6 +4,10 @@
 from BigDFT.Systems import System
 
 
+# conversion names on nonstandard residues for BioPython
+_extra_conversions = {'HSD': 'HIS', 'HID': 'HIS'}
+
+
 def load(archive, serialization_version=None, options={}):
     """
     Create a Biosystem from a serialization archive.
@@ -249,7 +253,7 @@ class Sequence():
                 continue
             removed = False
             label = None if labels is None or labels[i] is None else labels[i]
-            fc = "none" if colors is None or colors[i] is None else colors[i]
+            fc = "k" if colors is None or colors[i] is None else colors[i]
 
             if isinstance(fc, tuple):
                 lc = fc[1]
@@ -298,16 +302,48 @@ class Sequence():
         return axs
 
 
+def name_letter(resname):
+    """Return the residue letter associated with the name.
+
+    Arguments:
+        resname (str): Three letter name of the residue. Can be nonstandard.
+
+    Returns:
+        str: Letter of the Residue. Returns 'X' if not found/valid.
+
+    Example:
+
+        >>> name_letter('HIS')
+        'H'
+
+        >>> name_letter('BCP')
+        'X''
+    """
+    from Bio.PDB import Polypeptide as P
+
+    name = _extra_conversions.get(resname, resname)
+
+    if P.is_aa(name):
+        three_to_one = P.protein_letters_3to1_extended
+    elif P.is_nucleic(name):
+        three_to_one = P.nucleic_letters_3to1_extended
+    else:
+        three_to_one = {name: 'X'}
+
+    return three_to_one[name]
+
+
 def order_chains(fragments):
-    from Bio.PDB.Polypeptide import three_to_index, index_to_one
+    # from Bio.PDB.Polypeptide import three_to_index, index_to_one
     chains = {}
     for f in fragments:
         ch, res, num = construct_frag_tuple(f)
         resnum = ':'.join([res, str(num)])
-        try:
-            lett = index_to_one(three_to_index(res))
-        except KeyError:
-            lett = 'X'
+        lett = name_letter(res)
+        # try:
+        #     lett = index_to_one(three_to_index(res))
+        # except KeyError:
+        #     lett = 'X'
         chains.setdefault(ch, {})[resnum] = lett
     return chains
 
@@ -335,13 +371,15 @@ def chains_to_sequences(chlett):
     chains_to_residues = []
     for ch in sorted(chlett.keys()):
         chain = chlett[ch]
-        strseq = ''.join([chain[i+1][0] for i in range(len(chain))])
+        numbers = sorted(chain.keys())
+        # strseq = ''.join([chain[i+1][0] for i in range(len(chain))])
+        strseq = ''.join([chain[i][0] for i in numbers])
         if noalph:
             seq = Sequence(Seq(strseq))
         else:
             seq = Sequence(Seq(strseq, alphabet=ProteinAlphabet))
         seqs.append(seq)
-        chains_to_residues.append([chain[i+1][1] for i in range(len(chain))])
+        chains_to_residues.append([chain[i][1] for i in numbers])
     return seqs, chains_to_residues
 
 
@@ -418,7 +456,7 @@ def residue_list(structure, system, strict=True):
     return reslist, original_residues
 
 
-def sequences_to_residues(reslist, chains):
+def sequences_to_residues(reslist, chains, valid_chains):
     """
     Identify for each element of the chains which are the residues that may be
     associated to them.
@@ -431,16 +469,38 @@ def sequences_to_residues(reslist, chains):
        list: a list of length of the chains indicating the lookup array for the
            sequence
     """
-    lookup = [[None for k in c.sequence] for c in chains]
-    chain_letters = []
+    # lookup = [[None for k in c.sequence] for c in chains]
+    # chain_letters = []
+    # for ires, res in enumerate(reslist):
+    #     chain_id = res.full_id[2]
+    #     if chain_id not in chain_letters:
+    #         chain_letters.append(chain_id)
+    #     ch = chain_letters.index(chain_id)
+    #     pos = res.full_id[3][1] - 1
+    #     if ch < len(lookup) and ch >= 0 and pos < len(lookup[ch]) and pos >= 0:
+    #         lookup[ch][pos] = ires
+
+    ch_keys = list(valid_chains.keys())
+    assert len(chains) == len(ch_keys), 'Calculated vs. parsed unmatching.'
+    for seq, ch in zip(chains, ch_keys):
+        word = ''.join([lt for lt in str(seq.sequence) if lt != 'X']) 
+        reword = ''.join(valid_chains[ch][res][0] 
+                         for res in sorted(valid_chains[ch].keys()))
+        assert word == reword, 'Sequences on chain '+ ch + ' unmatching.'
+
+    lookup_dict = {}
     for ires, res in enumerate(reslist):
         chain_id = res.full_id[2]
-        if chain_id not in chain_letters:
-            chain_letters.append(chain_id)
-        ch = chain_letters.index(chain_id)
-        pos = res.full_id[3][1] - 1
-        if ch < len(lookup) and ch >= 0 and pos < len(lookup[ch]) and pos >= 0:
-            lookup[ch][pos] = ires
+        if chain_id not in ch_keys:
+            continue
+        pos = res.full_id[3][1]
+        jres = valid_chains[chain_id][pos][1]
+        assert ires == jres, 'residue list and valid_chains are not coherent'
+        lookup_dict.setdefault(chain_id, {}).setdefault(pos, ires)
+
+    lookup = [[lookup_dict[ch][pos]
+               for pos in sorted(lookup_dict[ch].keys())]
+              for ch in ch_keys]
     return lookup
 
 
@@ -728,14 +788,13 @@ def biosystem_fragmentation(sys, structure):
 
 
 def sequences_to_fragments(chains_to_residues, frag_to_residues):
-    """
-    Defines the lookup array of the sequences to the fragments
+    """Defines the lookup array of the sequences to the fragments.
 
     Args:
-       chains_to_residues(list): lookup of the chains to the list of recogized
-             residues
+       chains_to_residues(list): lookup of the chains to the list of recognized
+             residues.
        frag_to_residues (list): name of the associated fragments in the order
-             of residues list
+             of residues list.
 
     Returns:
        list: array of the name of the fragments in the same representation of
@@ -750,6 +809,59 @@ def sequences_to_fragments(chains_to_residues, frag_to_residues):
             frag = frag_to_residues[ires]
             c[i] = frag
     return lookup
+
+
+def fragment_name_conversion(fragments):
+    """Dictionary of fragments for conversion.
+
+    This function is useful to define a dictionary to be used to reform
+    the fragment of a system such that the resulting PDB
+    can be more easily read as a BioSystem.
+    Such function can be used in conjunction with 
+    `py:func:Systems.reform_superunits` and 
+    `py:func:Systems.to_file` in order to define a better pdb for
+    Bioystem instantiation.
+
+    Arguments:
+        fragments (list): list of the original fragments
+
+    Returns:
+        dict: keys are the original fragments, values are the
+           renamed ones.
+
+    Example:
+        >>> mapping = fragment_name_conversions(sys)
+        >>> newsys = sys.reform_superunits(mapping=mapping)
+        >>> newsys.to_file('newfile.pdb')
+
+    """
+
+    from string import ascii_uppercase as alphabet
+    from futile.Utils import split_contiguous
+    dt = {}
+    for frag in fragments:
+        ch, res, num = construct_frag_tuple(frag)
+        newres = _extra_conversions.get(res, res)
+        letter = name_letter(newres)
+        dt.setdefault(ch, {}).setdefault(num, (frag, newres, letter))
+        
+    #now reorder. 
+    hetchains = sorted([ch for ch in dt if all(v[2]=='X'
+                        for v in dt[ch].values())])
+    neworder = sorted([ch for ch in dt if ch not in hetchains]) + hetchains
+    mapping = {}
+    ialpha = 0
+    for ch in neworder:
+        chain = dt[ch]
+        subchs = split_contiguous(sorted(chain))
+        for sch in subchs:
+            cha = alphabet[ialpha]
+            for num in sch:
+                frag, newres, letter = chain[num]
+                key = frag_tuple_name(FragmentTuple(cha, newres, num))
+                mapping[frag] = key
+            ialpha += 1
+    return mapping
 
 
 def _aggregate_values(fragments, data, view, op=sum):
@@ -845,16 +957,16 @@ class BioSystem(System):
                                         strict=not sequence_from_fragments)
 
     def _sequence_identification(self, sequence_from_fragments):
+        chdict = order_chains(self.keys())
+        chlett = residue_to_chains(chdict, self.residues)        
         # identify sequences
         if sequence_from_fragments:
-            chdict = order_chains(self.keys())
-            chlett = residue_to_chains(chdict, self.residues)
             self.chains, self.chains_to_residues = chains_to_sequences(chlett)
         else:
             self.chains = pdb_sequences(self.structure_file_path)  # filename)
             # convert the element of the sequences to residues (if possible)
             self.chains_to_residues = sequences_to_residues(
-                self.residues, self.chains)
+                self.residues, self.chains, chlett)
         # associate to each of the chain elements the corresponding fragment
         # names
         self.sequences_to_fragments = sequences_to_fragments(
@@ -3259,13 +3371,15 @@ def rename_residue(res):
     Warning:
         Only put letters to residues which have letter associated
     """
-    from Bio.PDB.Polypeptide import three_to_index, index_to_one
+    from Bio.PDB.Polypeptide import protein_letters_3to1_extended
     ch, namepos = res.split('-')
     name, pos = namepos.split(':')
-    try:
-        letter = index_to_one(three_to_index(name))
-    except Exception:
-        letter = name
+    lt = name_letter(name)
+    letter = name if lt == 'X' else lt
+    # try:
+    #     letter = index_to_one(three_to_index(name))
+    # except Exception:
+    #     letter = name
     rename = ch+'-'+str(pos).zfill(3)+':'+letter
     return rename
 

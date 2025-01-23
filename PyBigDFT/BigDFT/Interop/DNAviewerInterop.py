@@ -527,7 +527,7 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
         dict: dictionary of {label: `SequenceRecord`}, one per system sequence.
     """
     from numpy import nanmin, nanmax
-    from BigDFT.BioQM import filter_field_vals
+    from BigDFT.BioQM import filter_field_vals, construct_frag_tuple
     yM = -1e100
     ym = 1e100
     for label, fv in field_vals.items():
@@ -541,7 +541,8 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
               for f in frags]
         ch = get_chain_id(frags)
         title = chain_labels.get(ch, 'Chain: '+ch)
-        start_index = shift.get(ch, 0) + 1
+        default_shift = construct_frag_tuple(frags[0]).id - 1
+        start_index = shift.get(ch, 0) + default_shift + 1
         record = SequenceRecord(str(seq.sequence),
                                 line_length=line_length,
                                 start_index=start_index)
