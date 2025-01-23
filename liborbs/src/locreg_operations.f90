@@ -301,15 +301,8 @@ module locreg_operations
       points_boundary = 0.d0
       ind = 0
       do iseg=1,lr%wfd%nseg_c
-         jj=lr%wfd%keyvglob(iseg)
-         j0=lr%wfd%keyglob(1,iseg)
-         j1=lr%wfd%keyglob(2,iseg)
-         ii=j0-1
-         i3=ii/glr%mesh_coarse%ndims(1)/glr%mesh_coarse%ndims(2)
-         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
-         i2=ii/glr%mesh_coarse%ndims(1)
-         i0=ii-i2*glr%mesh_coarse%ndims(1)
-         i1=i0+j1-j0
+         call segment_to_grid(lr%wfd, iseg, glr%mesh_coarse%ndims(1), &
+              glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
          do i=i0,i1
             ind = ind + 1
             on_boundary = .false.
@@ -345,15 +338,8 @@ module locreg_operations
       end do
       ! fine part, to be done only if nseg_f is nonzero
       do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
-         jj=lr%wfd%keyvglob(iseg)
-         j0=lr%wfd%keyglob(1,iseg)
-         j1=lr%wfd%keyglob(2,iseg)
-         ii=j0-1
-         i3=ii/glr%mesh_coarse%ndims(1)/glr%mesh_coarse%ndims(2)
-         ii=ii-i3*glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2)
-         i2=ii/glr%mesh_coarse%ndims(1)
-         i0=ii-i2*glr%mesh_coarse%ndims(1)
-         i1=i0+j1-j0
+         call segment_to_grid(lr%wfd, iseg, glr%mesh_coarse%ndims(1), &
+              glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
          do i=i0,i1
             ind = ind + 7
             on_boundary = .false.
@@ -409,12 +395,11 @@ module locreg_operations
     end function boundary_weight
 
     !> Tranform one wavefunction between Global region and localisation region
-    subroutine psi_to_locreg2(iproc, ldim, gdim, Llr, Glr, gpsi, lpsi)
+    subroutine psi_to_locreg2(ldim, gdim, Llr, Glr, gpsi, lpsi)
 
      implicit none
 
       ! Subroutine Scalar Arguments
-      integer,intent(in) :: iproc                  ! process ID
       integer,intent(in) :: ldim          ! dimension of lpsi
       integer,intent(in) :: gdim          ! dimension of gpsi
       type(locreg_descriptors),intent(in) :: Llr  ! Local grid descriptor
@@ -566,7 +551,7 @@ module locreg_operations
 
      !! Check if the number of elements in loc_psi is valid
       if(icheck .ne. Llr%wfd%nvctr_f+Llr%wfd%nvctr_c) then
-        write(*,'(a,i0,a,i0)')'process ',iproc,': There is an error in psi_to_locreg: number of fine points used ',icheck
+        write(*,'(a,i0)')'There is an error in psi_to_locreg: number of fine points used ',icheck
         write(*,'(a,i0)')'is not equal to the number of fine points in the region ',Llr%wfd%nvctr_f+Llr%wfd%nvctr_c
       end if
 
