@@ -875,7 +875,7 @@ module unitary_tests
        use sparsematrix, only : compress_matrix_distributed_wrapper, gather_matrix_from_taskgroups_inplace
        use transposed_operations, only: calculate_overlap_transposed
        use locregs, lr_check_overlap => check_overlap
-       use locreg_operations, only: Lpsi_to_global2
+       use liborbs_functions
        use module_bigdft_mpi
        use module_bigdft_errors
        use module_bigdft_arrays
@@ -904,9 +904,11 @@ module unitary_tests
        logical :: abort, isoverlap
        integer :: jjorb, ilr, jlr, ldim, gdim, jjspin, ist, niorb, njorb, jjjorb, is, ie
        !integer :: iispin
-       real(kind=8),dimension(:),allocatable :: psii, psij, psiig, psijg, mat_compr
+       real(kind=8),dimension(:),allocatable :: psii, psij, mat_compr
        real(kind=8),dimension(:,:),allocatable :: matp
        real(kind=8) :: ddot
+       type(wvf_manager) :: manager
+       type(wvf_daub_view) :: daubi, daubj
 
        call f_routine(id='check_communications_locreg')
 
@@ -1069,9 +1071,8 @@ module unitary_tests
                !!    write(6000+iproc,'(a,2i8,es16.7)') 'i, mod(i-1,nvctr)+1, val', i, mod(i-1,smat%nvctr)+1, mat%matrix_compr(i)
                !!end do
                ! Alternative calculation of the overlap matrix
+               manager = wvf_manager_new()
                gdim = array_dim(lzd%glr)
-               psiig = f_malloc(gdim,id='psiig')
-               psijg = f_malloc(gdim,id='psijg')
                matp = f_malloc((/smat%nfvctr,smat%nfvctrp/),id='matp')
                mat_compr = f_malloc(smat%nvctr*smat%nspin,id='mat_compr')
                do ispin=1,smat%nspin
@@ -1098,9 +1099,7 @@ module unitary_tests
                           call test_value_locreg(1,iiorb,1,i,psival)
                           psii(i)=psival
                        end do
-                       call f_zero(psiig)
-                       call Lpsi_to_global2(ldim, gdim, orbs%norb, 1, lzd%glr, &
-                                            lzd%llr(ilr), psii, psiig)
+                       daubi = wvf_view_on_daub_glr(manager, lzd%glr, lzd%llr(ilr), psii(1))
                        do jjorb=1,orbs%norb
                            if (orbs%spinsgn(jjorb)>0) then
                                jjspin=1
@@ -1123,13 +1122,13 @@ module unitary_tests
                               call test_value_locreg(1,jjorb,1,i,psival)
                               psij(i)=psival
                            end do
-                           call f_zero(psijg)
-                           call Lpsi_to_global2(ldim, gdim, orbs%norb, 1, lzd%glr, &
-                                                lzd%llr(jlr), psij, psijg)
-                           matp(jjjorb,niorb)=ddot(gdim, psiig, 1, psijg, 1)
+                           daubj = wvf_view_on_daub_glr(manager, lzd%glr, lzd%llr(jlr), psij(1))
+                           matp(jjjorb,niorb)=ddot(gdim, daubi%c%mem, 1, daubj%c%mem, 1)
                            call f_free(psij)
+                           call wvf_manager_release(manager, daubj)
                        end do
                        call f_free(psii)
+                       call wvf_manager_release(manager, daubi)
                    end do
                    !ist=(ispin-1)*smat%nvctr+smat%isvctrp_tg+1
                    ist=(ispin-1)*smat%nvctrp_tg+smat%isvctrp_tg+1
@@ -1137,8 +1136,7 @@ module unitary_tests
                         matp, ONESIDED_FULL, mat_compr(ist:))
                end do
                maxdiff=0.d0
-               call f_free(psiig)
-               call f_free(psijg)
+               call wvf_deallocate_manager(manager)
                call f_free(matp)
                !write(*,'(3(a,i0))') 'task ',iproc,' checks the values from ',1+smat%isvctrp_tg,' to ',smat%nvctrp_tg+smat%isvctrp_tg
                !write(*,'(3(a,i0))') 'task ',iproc,' checks the values from ',smat%istartend_local(1),' to ',smat%istartend_local(2)

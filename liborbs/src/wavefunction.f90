@@ -76,6 +76,10 @@ module liborbs_functions
      module procedure view_on_daub_glr, view_on_daub_glr_add
   end interface wvf_view_on_daub_glr
 
+  interface wvf_view_on_daub_llr
+     module procedure view_on_daub_llr, view_on_daub_llr_add
+  end interface wvf_view_on_daub_llr
+
   interface wvf_view_to_mesh
      module procedure to_mesh, from_mesh, to_mesh_1d, to_mesh_add
   end interface wvf_view_to_mesh
@@ -102,7 +106,7 @@ module liborbs_functions
   end interface wvf_normalize
 
   public :: wvf_view_on_daub, wvf_view_on_mesh
-  public :: wvf_view_on_daub_glr
+  public :: wvf_view_on_daub_glr, wvf_view_on_daub_llr
   public :: wvf_view_to_daub, wvf_view_to_mesh
   public :: wvf_potential_operator, wvf_potential_inplace
   public :: wvf_kinetic_operator, wvf_kinetic_operator_dir
@@ -642,7 +646,7 @@ contains
     end select
   end function work_array_daub
 
-  function view_on_daub_glr(manager, glr, lr, psi) result(view)
+  function view_on_daub_glr(manager, glr, lr, psi, gpsi) result(view)
     use locregs
     use locreg_operations
     use f_utils
@@ -651,19 +655,17 @@ contains
     type(locreg_descriptors), intent(in), target :: glr
     type(locreg_descriptors), intent(in) :: lr
     real(wp), dimension(array_dim(lr), manager%nspinor), intent(in) :: psi
+    real(wp), dimension(array_dim(glr), manager%nspinor), intent(in), target, optional :: gpsi
 
     type(wvf_daub_view) :: view
 
-    view%manager => manager
-    view%lr => glr
-    view%c%mem => work_array_daub(manager, glr)
-
+    view = wvf_view_on_daub(manager, glr, gpsi)
     call f_zero(view%c%mem)
     call Lpsi_to_global2(array_dim(lr) * manager%nspinor, &
          array_dim(glr) * manager%nspinor, 1, 1, glr, lr, psi, view%c%mem)
   end function view_on_daub_glr
 
-  function view_on_daub_glr_add(manager, glr, lr, psiadd) result(view)
+  function view_on_daub_glr_add(manager, glr, lr, psiadd, gpsiadd) result(view)
     use dynamic_memory
     use locregs
     implicit none
@@ -671,13 +673,58 @@ contains
     type(locreg_descriptors), intent(in), target :: glr
     type(locreg_descriptors), intent(in) :: lr
     real(wp), intent(in) :: psiadd
+    real(wp), intent(in), optional :: gpsiadd
 
     type(wvf_daub_view) :: view
-    real(wp), dimension(:), pointer :: psi
+    real(wp), dimension(:), pointer :: psi, gpsi
 
     psi => f_subptr(psiadd, size = array_dim(lr) * manager%nspinor)
-    view = view_on_daub_glr(manager, glr, lr, psi)
+    if (present(gpsiadd)) then
+       gpsi => f_subptr(gpsiadd, size = array_dim(glr) * manager%nspinor)
+       view = view_on_daub_glr(manager, glr, lr, psi, gpsi)
+    else
+       view = view_on_daub_glr(manager, glr, lr, psi)
+    end if
   end function view_on_daub_glr_add
+
+  function view_on_daub_llr(manager, glr, lr, gpsi, psi) result(view)
+    use locregs
+    use locreg_operations
+    implicit none
+    type(wvf_manager), intent(inout), target :: manager
+    type(locreg_descriptors), intent(in), target :: lr
+    type(locreg_descriptors), intent(in) :: glr
+    real(wp), dimension(array_dim(glr), manager%nspinor), intent(in) :: gpsi
+    real(wp), dimension(array_dim(lr), manager%nspinor), intent(in), target, optional :: psi
+
+    type(wvf_daub_view) :: view
+
+    view = wvf_view_on_daub(manager, lr, psi)
+    call psi_to_locreg2(array_dim(lr) * manager%nspinor, &
+         array_dim(glr) * manager%nspinor, lr, glr, gpsi, view%c%mem)
+  end function view_on_daub_llr
+
+  function view_on_daub_llr_add(manager, glr, lr, gpsiadd, psiadd) result(view)
+    use dynamic_memory
+    use locregs
+    implicit none
+    type(wvf_manager), intent(inout), target :: manager
+    type(locreg_descriptors), intent(in), target :: lr
+    type(locreg_descriptors), intent(in) :: glr
+    real(wp), intent(in) :: gpsiadd
+    real(wp), intent(in), optional :: psiadd
+
+    type(wvf_daub_view) :: view
+    real(wp), dimension(:), pointer :: psi, gpsi
+
+    gpsi => f_subptr(gpsiadd, size = array_dim(glr) * manager%nspinor)
+    if (present(psiadd)) then
+       psi => f_subptr(psiadd, size = array_dim(lr) * manager%nspinor)
+       view = view_on_daub_llr(manager, glr, lr, gpsi, psi)
+    else
+       view = view_on_daub_llr(manager, glr, lr, gpsi)
+    end if
+  end function view_on_daub_llr_add
 
   function wvf_view_on_daub(manager, lr, psi, psisrc, pin) result(view)
     use locregs
