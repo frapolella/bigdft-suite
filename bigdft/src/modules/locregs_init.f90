@@ -26,7 +26,7 @@ module locregs_init
   contains
 
     !> form a locreg given atoms. Should be used to create the Glr localisation region
-    subroutine lr_set(lr,iproc,GPU,dump,crmult,frmult,hgrids,rxyz,atoms,calculate_bounds,output_grid)
+    subroutine lr_set(lr,iproc,GPU,dump,crmult,frmult,hgrids,rxyz,atoms,output_grid)
       use f_precisions, only: f_address
       use module_interfaces
       use locregs
@@ -43,7 +43,7 @@ module locregs_init
       real(gp), intent(in) :: crmult,frmult
       real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
       real(gp), dimension(3), intent(inout) :: hgrids
-      logical, intent(in) :: calculate_bounds,output_grid
+      logical, intent(in) :: output_grid
 
       real(kind=8) :: rqueue, rcontext
       integer(f_address) :: queue, context
@@ -59,7 +59,7 @@ module locregs_init
            hgrids(1),hgrids(2),hgrids(3))
       call lr_attach_gpu(lr, context, queue)
       call createWavefunctionsDescriptors(iproc,hgrids(1),hgrids(2),hgrids(3),atoms,&
-           rxyz,crmult,frmult,calculate_bounds,lr, output_grid)
+           rxyz,crmult,frmult,lr, output_grid)
       if (iproc == 0 .and. dump) then
          call yaml_mapping_open('Wavefunctions Descriptors, full simulation domain')
          call print_lr_compression(lr)

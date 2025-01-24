@@ -82,7 +82,7 @@ module locregs
   public :: deallocate_locreg_descriptors
   public :: draw_locregs
   public :: check_overlap
-  public :: get_isf_offset,ensure_locreg_bounds, lr_broadcast_wfd
+  public :: get_isf_offset, lr_broadcast_wfd
   public :: array_dim, grid_dim
   public :: lr_merge_to_dict, lr_set_from_dict
   public :: print_lr_compression
@@ -124,6 +124,7 @@ module locregs
   public :: lr_loc_weights, lr_n_c_points, lr_n_f_points
   
   ! Used only in liborbs:
+  public :: ensure_locreg_bounds
   public :: store_lr
   public :: lr_is_stored, lr_is_stolen
   public :: lr_accumulate
@@ -1026,29 +1027,43 @@ contains
     use dynamic_memory
     use f_precisions, only: f_byte
     use compression
-    use bounds, only: locreg_bounds_from_grids
+    use bounds
+    use at_domain, only: domain_geocode
     implicit none
     type(locreg_descriptors), intent(inout) :: lr
     logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
+    character(len = 1) :: geocode
 
     !take this as exemple of already associated bounds
-    if (associated(lr%bounds%kb%ibyz_c)) return
+    if (associated(lr%bounds%kb%ibyz_f)) return
+
+    geocode = domain_geocode(lr%mesh%dom)
+    if (.not. (geocode == 'F' .or. (geocode == 'P' .and. lr%hybrid_on)) ) return
 
     call f_routine(id='ensure_locreg_bounds')
 
-    !define logrids
-    logrid_c = f_malloc(lr%mesh_coarse%ndims, id='logrid_c')
-    logrid_f = f_malloc(lr%mesh_coarse%ndims, id='logrid_f')
+    if (geocode == 'F') then
+       !define logrids
+       logrid_c = f_malloc(lr%mesh_coarse%ndims, id='logrid_c')
+       logrid_f = f_malloc(lr%mesh_coarse%ndims, id='logrid_f')
 
-    call wfd_to_logrids(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2), &
-         lr%mesh_coarse%ndims(3), lr%wfd, logrid_c, logrid_f)
+       call wfd_to_logrids(lr%mesh_coarse%ndims(1),lr%mesh_coarse%ndims(2), &
+            lr%mesh_coarse%ndims(3), lr%wfd, logrid_c, logrid_f)
 
-    call locreg_bounds_from_grids(lr%mesh_coarse%ndims(1)-1, &
-         lr%mesh_coarse%ndims(2)-1, lr%mesh_coarse%ndims(3)-1, &
-         lr%nboxf, logrid_c, logrid_f, lr%bounds)
+       call locreg_bounds_from_grids(lr%mesh_coarse%ndims(1)-1, &
+            lr%mesh_coarse%ndims(2)-1, lr%mesh_coarse%ndims(3)-1, &
+            lr%nboxf, logrid_c, logrid_f, lr%bounds)
 
-    call f_free(logrid_c)
-    call f_free(logrid_f)
+       call f_free(logrid_c)
+       call f_free(logrid_f)
+    else if (geocode == 'P' .and. lr%hybrid_on) then
+       call make_bounds_per(lr%mesh_coarse%ndims(1)-1, lr%mesh_coarse%ndims(2)-1, &
+            lr%mesh_coarse%ndims(3)-1, lr%nboxf, lr%bounds, lr%wfd)
+       call make_all_ib_per(lr%mesh_coarse%ndims(1)-1, lr%mesh_coarse%ndims(2)-1, &
+            lr%mesh_coarse%ndims(3)-1, lr%nboxf, &
+            lr%bounds%kb%ibxy_f, lr%bounds%sb%ibxy_ff, lr%bounds%sb%ibzzx_f, lr%bounds%sb%ibyyzz_f, &
+            lr%bounds%kb%ibyz_f, lr%bounds%gb%ibyz_ff, lr%bounds%gb%ibzxx_f, lr%bounds%gb%ibxxyy_f)
+    endif
 
     call f_release_routine()
   end subroutine ensure_locreg_bounds
@@ -1359,17 +1374,15 @@ contains
 
     END SUBROUTINE init_lr
 
-    subroutine init_glr_from_grids(Glr, logrid_c, logrid_f, calculate_bounds, warn, pin)
+    subroutine init_glr_from_grids(Glr, logrid_c, logrid_f, warn, pin)
       use f_precisions, only: f_byte
       use compression
-      use bounds, only: locreg_bounds_from_grids, make_bounds_per, make_all_ib_per
       use at_domain, only: domain_geocode
       use liborbs_errors
       use yaml_output
       implicit none
       !Arguments
       type(locreg_descriptors), intent(inout) :: Glr
-      logical, intent(in) :: calculate_bounds
       logical(f_byte), dimension(Glr%mesh_coarse%ndims(1),&
            Glr%mesh_coarse%ndims(2),Glr%mesh_coarse%ndims(3)), intent(in) :: logrid_c,logrid_f
       logical, intent(in), optional :: warn
@@ -1391,19 +1404,6 @@ contains
       if (Glr%gpu_queue /= 0_f_address .and. Glr%gpu_context /= 0_f_address) then
          call create_ocl_wfd(Glr%ocl_wfd, Glr%gpu_context, Glr%gpu_queue, Glr%wfd, pin)
       end if
-
-      !for free BC admits the bounds arrays
-      if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'F' ) then
-         call locreg_bounds_from_grids(n1,n2,n3,Glr%nboxf, &
-              logrid_c,logrid_f,Glr%bounds)
-      end if
-
-      if (calculate_bounds .and. domain_geocode(Glr%mesh%dom) == 'P' .and. Glr%hybrid_on) then
-         call make_bounds_per(n1,n2,n3,Glr%nboxf,Glr%bounds,Glr%wfd)
-         call make_all_ib_per(n1,n2,n3,Glr%nboxf,&
-              &   Glr%bounds%kb%ibxy_f,Glr%bounds%sb%ibxy_ff,Glr%bounds%sb%ibzzx_f,Glr%bounds%sb%ibyyzz_f,&
-              &   Glr%bounds%kb%ibyz_f,Glr%bounds%gb%ibyz_ff,Glr%bounds%gb%ibzxx_f,Glr%bounds%gb%ibxxyy_f)
-      endif
 
       if (present(warn) .and. domain_geocode(Glr%mesh%dom) == 'P' .and. .not. Glr%hybrid_on &
            .and. Glr%wfd%nvctr_c /= int(Glr%mesh_coarse%ndim) ) then
@@ -1600,19 +1600,6 @@ contains
             Llr(ilr)%gpu_context = Glr%gpu_context
             Llr(ilr)%gpu_queue = Glr%gpu_queue
             call create_ocl_wfd(Llr(ilr)%ocl_wfd, Llr(ilr)%gpu_context, Llr(ilr)%gpu_queue, Llr(ilr)%wfd)
-         end if
-
-         ! Sould check if nfu works properly... also relative to locreg!!
-         !if the localisation region is isolated build also the bounds
-!!$         if (Llr(ilr)%geocode=='F') then
-         if (domain_geocode(Llr(ilr)%mesh%dom) == 'F') then
-            ! Check whether the bounds shall be calculated. Do this only if the currect process handles
-            ! orbitals in the current localization region.
-            call ensure_locreg_bounds(Llr(ilr))
-            !call locreg_bounds(Llr(ilr)%d%n1,Llr(ilr)%d%n2,Llr(ilr)%d%n3,&
-            !       Llr(ilr)%d%nfl1,Llr(ilr)%d%nfu1,Llr(ilr)%d%nfl2,Llr(ilr)%d%nfu2,&
-            !Llr(ilr)%d%nfl3,Llr(ilr)%d%nfu3,Llr(ilr)%wfd,Llr(ilr)%bounds)
-            !end if
          end if
       end do !on iilr
 

@@ -944,7 +944,6 @@ contains
     rxyz => io_descr_rxyz(descr)
     call io_deallocate_descriptor(descr)
 
-    call ensure_locreg_bounds(llr)
     call plot_wf(.false., filename_wfn, 1, runObj%atoms, 1.0_wp, llr, &
          & llr%mesh_coarse%hgrids, rxyz, psi)
     call f_free_ptr(rxyz)

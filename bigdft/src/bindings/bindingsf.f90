@@ -355,7 +355,7 @@ subroutine glr_set_wave_descriptors(iproc,hx,hy,hz,atoms,rxyz,&
    type(locreg_descriptors), intent(inout) :: Glr
 
    call createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
-        crmult,frmult,.true.,Glr)
+        crmult,frmult,Glr)
 end subroutine glr_set_wave_descriptors
 
 
@@ -365,7 +365,7 @@ subroutine glr_set_bounds(lr)
   implicit none
   type(locreg_descriptors), intent(inout) :: lr
   
-  call ensure_locreg_bounds(lr)
+  !call ensure_locreg_bounds(lr)
   !call locreg_bounds(lr%d%n1,lr%d%n2,lr%d%n3, &
   !     & lr%d%nfl1,lr%d%nfu1,lr%d%nfl2,lr%d%nfu2,lr%d%nfl3,lr%d%nfu3, &
   !     & lr%wfd,lr%bounds)

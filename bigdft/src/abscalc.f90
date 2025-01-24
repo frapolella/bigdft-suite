@@ -431,7 +431,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    ! Determine size alat of overall simulation cell and shift atom positions
    ! then calculate the size in units of the grid space
    call lr_set(KSwfn%Lzd%Glr,iproc,GPU,.true.,crmult,frmult,&
-        KSwfn%Lzd%hgrids,rxyz,atoms,.true.,.false.)
+        KSwfn%Lzd%hgrids,rxyz,atoms,.false.)
 !!$   call system_size(atoms,rxyz,crmult,frmult,hx,hy,hz,.false.,KSwfn%Lzd%Glr)
 !!$   if (iproc == 0) call print_atoms_and_grid(KSwfn%Lzd%Glr, atoms, rxyz, hx, hy, hz)
 
