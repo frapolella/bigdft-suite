@@ -1473,7 +1473,6 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use orbitalbasis
    use io
    use box
-   use bounds
    use locregs
    use liborbs_io, only: io_descr_is_valid, io_descr_invalidate
    use liborbs_functions

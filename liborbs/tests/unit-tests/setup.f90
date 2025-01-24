@@ -168,7 +168,7 @@ contains
           end do
        end do
     end do
-    call init_glr_from_grids(data%lr, logrid_c, logrid_f, .true., warn = .true.)
+    call init_glr_from_grids(data%lr, logrid_c, logrid_f, warn = .true.)
     call f_free(logrid_c)
     call f_free(logrid_f)
   end subroutine setup_lr
@@ -265,6 +265,7 @@ contains
 
     if (.not. associated(data%psir)) call setup_psir(data)
 
+    call ensure_locreg_bounds(data%lr)
     call initialize_work_arrays_sumrho(data%lr, w)
     data%psi = f_malloc0_ptr(ncplx_ * array_dim(data%lr), id = "psi")
     do i = 1, ncplx_
@@ -294,6 +295,7 @@ contains
 
     if (.not. associated(data%psir)) call setup_psir(data, ilr)
 
+    call ensure_locreg_bounds(data%lr)
     call initialize_work_arrays_sumrho(data%llr(ilr), w)
     data%tmb = f_malloc0_ptr(ncplx_ * array_dim(data%llr(ilr)), id = "psi")
     do i = 1, ncplx_

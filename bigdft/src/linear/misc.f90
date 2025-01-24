@@ -78,8 +78,6 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
 
   binary = (iformat==WF_FORMAT_BINARY)
 
-  ! Need to create the convolution bounds
-  call ensure_locreg_bounds(lzd_g%glr)
 !!$  ! check first if already allocated - maybe should be more thorough than just checking one array?
 
   ist = 1
@@ -1179,10 +1177,6 @@ subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffse
   real(kind=8),dimension(:),allocatable :: sigma_arr
   real(kind=8) :: dnrm2
 
-
-  if (trim(region)=='global') then
-     call ensure_locreg_bounds(lzd%glr)
-  end if
 
   sigma_arr = f_malloc0(orbs%norb,id='sigma_arr')
 

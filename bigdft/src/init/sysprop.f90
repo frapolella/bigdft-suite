@@ -16,7 +16,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
   use module_precisions
   use module_types
-  use module_interfaces, only: createWavefunctionsDescriptors, &
+  use module_interfaces, only: &
        & init_orbitals_data_for_linear, orbitals_descriptors
   use module_xc
   use module_fragments
@@ -61,7 +61,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   !local variables
   character(len = *), parameter :: subname = "system_initialization"
   integer :: nB,nKB,nMB,ii,iat,iorb,nspin_ig,norbe,norbsc,ifrag,nspinor
-  logical:: present_inwhichlocreg_old, present_onwhichatom_old, output_grid_, frag_allocated, calculate_bounds
+  logical:: present_inwhichlocreg_old, present_onwhichatom_old, output_grid_, frag_allocated
   integer, dimension(:,:), allocatable :: norbsc_arr
   integer, dimension(:), allocatable :: norb_par, norbu_par, norbd_par
   real(kind=8), dimension(:), allocatable :: locrad, times_convol
@@ -86,9 +86,8 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   !call lzd_set_hgrids(Lzd,h_input)
   Lzd%hgrids=(/ in%hx, in%hy, in%hz /) !to be adjusted with the constraints of the box
   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
-  calculate_bounds = .not. (inputpsi .hasattr. 'LINEAR')
   call lr_set(lzd%Glr,iproc,GPU,dump,in%crmult,in%frmult,lzd%hgrids,rxyz,atoms,&
-       calculate_bounds,output_grid_)
+       output_grid_)
 
   if (present(locregcenters)) then
       do iat=1,atoms%astruct%nat

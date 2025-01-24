@@ -20,7 +20,6 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use psp_projectors_base
   use gaussians, only: gaussian_basis
   use public_enums
-  use bounds
   use locregs
   use liborbs_functions
   use compression
@@ -167,7 +166,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call fill_logrid(mesh,0,nb1,0,nb2,0,nb3,0,at%astruct%nat,at%astruct%ntypes,at%astruct%iatype,txyz, & 
        at%radii_cf(1,2),frmult,logrid_f)
 
-  call init_glr_from_grids(lr, logrid_c, logrid_f, .true., iproc == 0)
+  call init_glr_from_grids(lr, logrid_c, logrid_f, iproc == 0)
   if (iproc == 0) call print_lr_compression(lr)
 
   ! Create the file grid.xyz to visualize the grid of functions

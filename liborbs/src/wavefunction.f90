@@ -793,6 +793,7 @@ contains
     if (.not. present(psir) .and. .not. store_ .and. &
         domain_geocode(view%lr%mesh%dom) == 'F') call f_zero(out%c%mem)
 
+    call ensure_locreg_bounds(view%lr)
     if (store_) then
        w_locham => work_array_locham(view%manager, view%lr)
        call daub_to_isf_locham(view%manager%nspinor, view%lr, &
@@ -960,6 +961,8 @@ contains
 
   function wvf_potential_operator(view, pot, npot, epot, vpsi) result(out)
     use liborbs_potentials
+    use locregs
+    use at_domain, only: domain_geocode
     implicit none
     type(wvf_mesh_view), intent(in) :: view
     integer, intent(in) :: npot
@@ -970,11 +973,14 @@ contains
     type(wvf_mesh_view) :: out
 
     out = wvf_view_to_mesh(view, vpsi)
+    if (domain_geocode(view%lr%mesh%dom) == 'F') call ensure_locreg_bounds(view%lr)
     call psir_to_vpsi(npot, view%manager%nspinor, view%lr, pot, out%c%mem, epot)
   end function wvf_potential_operator
   
   subroutine wvf_potential_inplace(view, pot, npot, epot, confdata, noconf, enoconf)
     use liborbs_potentials
+    use locregs
+    use at_domain, only: domain_geocode
     implicit none
     type(wvf_mesh_view), intent(inout) :: view
     integer, intent(in) :: npot
@@ -984,6 +990,7 @@ contains
     type(wvf_mesh_view), intent(out), optional :: noconf
     real(gp), intent(out), optional :: enoconf
 
+    if (domain_geocode(view%lr%mesh%dom) == 'F') call ensure_locreg_bounds(view%lr)
     if (present(noconf) .and. present(confdata)) then
        noconf = wvf_view_to_mesh(view)
        call psir_to_vpsi(npot, view%manager%nspinor, view%lr, &
@@ -1019,6 +1026,7 @@ contains
     if (present(kpt)) kpt_ = kpt
     out = wvf_view_on_daub(view%manager, view%lr, tpsi)
     if (.not. present(tpsi)) call f_zero(out%c%mem)
+    call ensure_locreg_bounds(view%lr)
     call isf_to_daub_kinetic(view%lr, kpt_(1), kpt_(2), kpt_(3), &
          view%manager%nspinor, view%manager%w_locham, view%c%mem, out%c%mem, ekin_, stress_)
     if (present(ekin)) ekin = ekin_
@@ -1164,6 +1172,7 @@ contains
 
     out = wvf_view_on_daub(view%manager, view%lr, psi)
     if (.not. present(psi)) call f_zero(out%c%mem)
+    call ensure_locreg_bounds(view%lr)
     do ispinor = 1, view%manager%nspinor
        call isf_to_daub(view%lr, work_array_sumrho(view%manager, view%lr), &
             view%c%mem(1, ispinor), out%c%mem(1, ispinor))
@@ -1243,6 +1252,7 @@ contains
   subroutine wvf_precondition(view, ncong, eval, eval_zero, scpr2, kpt, ncplx, confdata)
     use liborbs_precisions
     use liborbs_potentials
+    use at_domain, only: domain_geocode
     use locregs
     use dynamic_memory
     implicit none
@@ -1287,6 +1297,8 @@ contains
        if (confdata%prefac > 0.0_gp .or. confdata%potorder > 0) &
             q => work_array_quartic(view%manager, view%lr, .true.)
     end if
+
+    if (domain_geocode(view%lr%mesh%dom) == 'F') call ensure_locreg_bounds(view%lr)
 
     scpr2 = 0._wp
     do inds = 1, view%manager%nspinor, ncplx_
