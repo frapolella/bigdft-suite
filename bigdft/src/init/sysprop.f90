@@ -28,6 +28,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   use Poisson_Solver, only: pkernel_allocate_cavity
   use public_enums
   use f_enums
+  use io
   use locregs_init, only: initLocregs,lr_set
   use orbitalbasis
   use chess_base, only: chess_init
