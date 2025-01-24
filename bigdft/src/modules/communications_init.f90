@@ -21,8 +21,191 @@ module communications_init
   public :: orbitals_communicators
   public :: write_memory_requirements_collcom
 
+  interface get_extent_of_overlap
+    module procedure get_extent_of_overlap_int
+    module procedure get_extent_of_overlap_long
+  end interface get_extent_of_overlap
 
   contains
+    
+    !> Checks whether a segment with bounds i1,i2 (where i2 might be smaller
+    !! than i1 due to periodic boundary conditions) overlaps with a segment with
+    !! bounds j1,2 (where j1<=j2). Is so, it gives the starting point, ending
+    !! point and the extent of the (possibly two) overlaps.
+    subroutine get_extent_of_overlap_int(i1, i2, j1, j2, n, ks, ke, nlen)
+      use module_bigdft_errors
+      implicit none
+      ! Calling arguments
+      integer(kind=4),intent(in) :: i1, i2, j1, j2
+      integer(kind=4),intent(out) :: n !<number of overlaps
+      integer(kind=4),dimension(2),intent(out) :: ks, ke, nlen
+      ! Local variables
+      integer :: ks1, ke1, ks2, ke2
+      logical :: case1, case2
+
+      n = 0
+      ks(:) = 0
+      ke(:) = 0
+      nlen(:) = 0
+
+      if (j2<j1) then
+         call f_err_throw('j2<j1: '//&
+              'i1='//i1//', i2='//i2//&
+              ', j1='//j1//', j2='//j2,&
+              err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (i2<i1) then
+         ! If the end is smaller than the start, we have a periodic wrap around
+         case1 = (i2>=j1)
+         if (case1) then
+            ks1 = j1 !don't need to check i1 due to periodic wrap around
+            ke1 = min(i2,j2)
+         else
+            ks1=huge(i2)
+            ke1=-huge(i2)
+         end if
+         case2 = (i1<=j2)
+         if (case2) then
+            ks2 = max(i1,j1)
+            ke2 = j2 !don't need to check i2 due to periodic wrap around
+         else
+            ks2=huge(i1)
+            ke2=-huge(i1)
+         end if
+         if (case1 .and. case2) then
+            ! There are two overlaps
+            n = 2
+            ks(1) = ks1
+            ke(1) = ke1
+            nlen(1) = ke(1) - ks(1) + 1
+            ks(2) = ks2
+            ke(2) = ke2
+            nlen(2) = ke(2) - ks(2) + 1
+         else if (case1 .or. case2) then
+            n = 1
+            ks = min(ks1,ks2)
+            ke = max(ke1,ke2)
+            nlen = ke(1) - ks(1) + 1
+         end if
+      else if (j2 >= i1 .and. j1 <= i2) then
+         n = 1
+         ks(1) = max(i1,j1)
+         ke(1) = min(i2,j2)
+         nlen(1) = ke(1) - ks(1) + 1
+      end if
+      !write(*,'(a,7i8)') 'i1, i2, j1, j2, is, ie, n', i1, i2, j1, j2, is, ie, n
+
+      if (nlen(1)<0) then
+         call f_err_throw('nlen(1)<0: '//&
+              &'i1='//  i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2//&
+              &', ks='//ks(1)//&
+              &', ke='//ke(1)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (nlen(2)<0) then
+         call f_err_throw('nlen(2)<0: i1='//  i1//&
+              ', i2='//i2//&
+              ', j1='//j1//&
+              ', j2='//j2//&
+              ', ks='//ks(2)//&
+              ', ke='//ke(2)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+    end subroutine get_extent_of_overlap_int
+
+
+    subroutine get_extent_of_overlap_long(i1, i2, j1, j2, n, ks, ke, nlen)
+      use module_bigdft_errors
+      implicit none
+      ! Calling arguments
+      integer(kind=8),intent(in) :: i1, i2, j1, j2
+      integer(kind=8),intent(out) :: n
+      integer(kind=8),dimension(2),intent(out) :: ks, ke, nlen
+      ! Local variables
+      integer(kind=8) :: ks1, ke1, ks2, ke2
+      logical :: case1, case2
+
+      n = 0
+      ks(:) = 0
+      ke(:) = 0
+      nlen(:) = 0
+
+      if (j2<j1) then
+         call f_err_throw('j2<j1: '//&
+              &'i1='  //i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (i2<i1) then
+         ! If the end is smaller than the start, we have a periodic wrap around
+         case1 = (i2>=j1)
+         if (case1) then
+            ks1 = j1 !don't need to check i1 due to periodic wrap around
+            ke1 = min(i2,j2)
+         else
+            ks1=huge(i2)
+            ke1=-huge(i2)
+         end if
+         case2 = (i1<=j2)
+         if (case2) then
+            ks2 = max(i1,j1)
+            ke2 = j2 !don't need to check i2 due to periodic wrap around
+         else
+            ks2=huge(i1)
+            ke2=-huge(i1)
+         end if
+         if (case1 .and. case2) then
+            ! There are two overlaps
+            n = 2
+            ks(1) = ks1
+            ke(1) = ke1
+            nlen(1) = ke(1) - ks(1) + 1
+            ks(2) = ks2
+            ke(2) = ke2
+            nlen(2) = ke(2) - ks(2) + 1
+         else if (case1 .or. case2) then
+            n = 1
+            ks = min(ks1,ks2)
+            ke = max(ke1,ke2)
+            nlen = ke(1) - ks(1) + 1
+         end if
+      else if (j2 >= i1 .and. j1 <= i2) then
+         n = 1
+         ks(1) = max(i1,j1)
+         ke(1) = min(i2,j2)
+         nlen(1) = ke(1) - ks(1) + 1
+      end if
+
+      if (nlen(1)<0) then
+         call f_err_throw('nlen(1)<0: i1='//  i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2//&
+              &', ks='//ks(1)//&
+              &', ke='//ke(1)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (nlen(2)<0) then
+         call f_err_throw('nlen(2)<0: i1='//  i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2//&
+              &', ks='//ks(2)//&
+              &', ke='//ke(2)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+    end subroutine get_extent_of_overlap_long
 
     subroutine init_comms_linear(iproc, nproc, imethod_overlap, npsidim_orbs, orbs, lzd, nspin, collcom)
       use module_types
@@ -3055,7 +3238,6 @@ module communications_init
     subroutine communication_arrays_repartitionrho_general(iproc, nproc, lzd, nscatterarr, istartend, &
                ncomms_repartitionrho, commarr_repartitionrho)
       use module_types
-      use bounds, only: get_extent_of_overlap
       use module_bigdft_arrays
       use module_bigdft_profiling
       implicit none
@@ -3288,7 +3470,6 @@ module communications_init
     subroutine initialize_communication_potential(iproc, nproc, nscatterarr, orbs, lzd, nspin, comgp)
       use module_types
       use communications_base, only: p2pComms_null, bgq
-      use bounds, only: get_extent_of_overlap, check_whether_bounds_overlap
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_bigdft_arrays
@@ -3504,7 +3685,7 @@ module communications_init
               !SHOULD TAKE INTO ACCOUNT THE PERIODICITY HERE
               !Need to split the region
               !if(is3j<=ie3k .and. ie3j>=is3k) then
-              if(check_whether_bounds_overlap(is3j, iie3j, is3k, ie3k)) then
+!              if(check_whether_bounds_overlap(is3j, iie3j, is3k, ie3k)) then
                   !is3=max(is3j,is3k) ! starting index in z dimension for data to be sent
                   !ie3=min(ie3j,ie3k) ! ending index in z dimension for data to be sent
                   call get_extent_of_overlap(is3j, iie3j, is3k, ie3k, n3, iis3, iie3, nlen3)
@@ -3781,7 +3962,7 @@ module communications_init
               !!         end if
               !!     end if
               end do
-              end if
+              !end if
           end do
           !!comgp%ise3(1,jproc)=is3min
           !!comgp%ise3(2,jproc)=ie3max
@@ -4177,7 +4358,6 @@ module communications_init
       use module_bigdft_arrays
       use module_bigdft_mpi
       use wrapper_linalg
-      use bounds, only: get_extent_of_overlap
       use module_bigdft_profiling
       implicit none
 
