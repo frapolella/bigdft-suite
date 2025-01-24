@@ -2655,7 +2655,6 @@ subroutine output_fragment_rotations(iproc,nat,rxyz,iformat,filename,input_frag,
 
 end subroutine output_fragment_rotations
 
-
 !> Check the relative weight which the support functions have at the
 !! boundaries of the localization regions.
 subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi, psi, crit)
@@ -2666,7 +2665,6 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
-  use locreg_operations, only: boundary_weight
   use locregs
   implicit none
 
@@ -2714,7 +2712,7 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
 
         nsf_per_type(iatype) = nsf_per_type(iatype ) + 1
 
-        weight_normalized = boundary_weight(lzd%hgrids,lzd%glr,lzd%llr(ilr),rad,psi(ind))
+        call boundary_weight_one(weight_normalized, lzd%hgrids,lzd%glr,lzd%llr(ilr),rad,psi(ind))
 
         ind = ind + array_dim(lzd%llr(ilr))
 

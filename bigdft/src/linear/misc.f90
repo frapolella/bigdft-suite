@@ -936,7 +936,164 @@ subroutine cut_at_boundaries(cut, tmb)
 end subroutine cut_at_boundaries
 
 
+subroutine boundary_weight_one(weight_normalized, hgrids,glr,lr,rad,psi)
+  use module_precisions
+  use at_domain, only: domain_periodic_dims
+  use locregs
+  use compression
+  implicit none
+  real(gp), intent(in) :: rad
+  real(gp), dimension(3) :: hgrids
+  type(locreg_descriptors), intent(in) :: glr,lr
+  real(wp), dimension(array_dim(lr)), intent(in) :: psi
+  real(gp), intent(out) :: weight_normalized
+  !local variables
+  integer :: iseg, jj, i3, i2, i0, i1, i, ind
+  integer :: ij3, ij2, ij1, jj3, jj2, jj1, ijs3, ijs2, ijs1, ije3, ije2, ije1
+  !integer :: iorb, iiorb, ilr
+  real(kind=8) :: h, x, y, z, d, weight_inside, weight_boundary, points_inside, points_boundary, ratio
+  real(kind=8) :: boundary
+  logical :: perx, pery, perz, on_boundary
+  logical, dimension(3) :: peri
 
+
+  ! mean value of the grid spacing
+  h = sqrt(hgrids(1)**2+hgrids(2)**2+hgrids(3)**2)
+
+  ! periodicity in the three directions
+!!$      perx=(glr%geocode /= 'F')
+!!$      pery=(glr%geocode == 'P')
+!!$      perz=(glr%geocode /= 'F')
+  peri=domain_periodic_dims(glr%mesh%dom)
+  perx=peri(1)
+  pery=peri(2)
+  perz=peri(3)
+
+  ! For perdiodic boundary conditions, one has to check also in the neighboring
+  ! cells (see in the loop below)
+  if (perx) then
+     ijs1 = -1
+     ije1 = 1
+  else
+     ijs1 = 0
+     ije1 = 0
+  end if
+  if (pery) then
+     ijs2 = -1
+     ije2 = 1
+  else
+     ijs2 = 0
+     ije2 = 0
+  end if
+  if (perz) then
+     ijs3 = -1
+     ije3 = 1
+  else
+     ijs3 = 0
+     ije3 = 0
+  end if
+
+
+  boundary = min(rad,lr%locrad)
+
+  weight_boundary = 0.d0
+  weight_inside = 0.d0
+  points_inside = 0.d0
+  points_boundary = 0.d0
+  ind = 0
+  do iseg=1,lr%wfd%nseg_c
+     call segment_to_grid(lr%wfd, iseg, glr%mesh_coarse%ndims(1), &
+          glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
+     do i=i0,i1
+        ind = ind + 1
+        on_boundary = .false.
+        do ij3=ijs3,ije3!-1,1
+           jj3=i3+ij3*glr%mesh_coarse%ndims(3)
+           z = real(jj3,kind=8)*hgrids(3)
+           do ij2=ijs2,ije2!-1,1
+              jj2=i2+ij2*glr%mesh_coarse%ndims(2)
+              y = real(jj2,kind=8)*hgrids(2)
+              do ij1=ijs1,ije1!-1,1
+                 jj1=i+ij1*glr%mesh_coarse%ndims(1)
+                 x = real(i,kind=8)*hgrids(1)
+                 d = sqrt((x-lr%locregcenter(1))**2 + &
+                      (y-lr%locregcenter(2))**2 + &
+                      (z-lr%locregcenter(3))**2)
+                 if (abs(d-boundary)<h) then
+                    on_boundary=.true.
+                 end if
+              end do
+           end do
+        end do
+        if (on_boundary) then
+           ! This value is on the boundary
+           !write(*,'(a,2f9.2,3i8,3es16.8)') 'on boundary: boundary, d, i1, i2, i3, x, y, z', &
+           !    boundary, d, i, i2, i3, x, y, z
+           weight_boundary = weight_boundary + psi(ind)**2
+           points_boundary = points_boundary + 1.d0
+        else
+           weight_inside = weight_inside + psi(ind)**2
+           points_inside = points_inside + 1.d0
+        end if
+     end do
+  end do
+  ! fine part, to be done only if nseg_f is nonzero
+  do iseg=lr%wfd%nseg_c+1,lr%wfd%nseg_c+lr%wfd%nseg_f
+     call segment_to_grid(lr%wfd, iseg, glr%mesh_coarse%ndims(1), &
+          glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
+     do i=i0,i1
+        ind = ind + 7
+        on_boundary = .false.
+        do ij3=ijs3,ije3!-1,1
+           jj3=i3+ij3*glr%mesh_coarse%ndims(3)
+           z = real(jj3,kind=8)*hgrids(3)
+           do ij2=ijs2,ije2!-1,1
+              jj2=i2+ij2*glr%mesh_coarse%ndims(2)
+              y = real(jj2,kind=8)*hgrids(2)
+              do ij1=ijs1,ije1!-1,1
+                 jj1=i+ij1*glr%mesh_coarse%ndims(1)
+                 x = real(i,kind=8)*hgrids(1)
+                 d = sqrt((x-lr%locregcenter(1))**2 + &
+                      (y-lr%locregcenter(2))**2 + &
+                      (z-lr%locregcenter(3))**2)
+                 if (abs(d-boundary)<h) then
+                    on_boundary=.true.
+                 end if
+              end do
+           end do
+        end do
+        if (on_boundary) then
+           ! This value is on the boundary
+           !write(*,'(a,f9.2,3i8,3es16.8)') 'on boundary: d, i1, i2, i3, x, y, z', d, i, i2, i3, x, y, z
+           weight_boundary = weight_boundary + psi(ind-6)**2
+           weight_boundary = weight_boundary + psi(ind-5)**2
+           weight_boundary = weight_boundary + psi(ind-4)**2
+           weight_boundary = weight_boundary + psi(ind-3)**2
+           weight_boundary = weight_boundary + psi(ind-2)**2
+           weight_boundary = weight_boundary + psi(ind-1)**2
+           weight_boundary = weight_boundary + psi(ind-0)**2
+           points_boundary = points_boundary + 7.d0
+        else
+           weight_inside = weight_inside + psi(ind-6)**2
+           weight_inside = weight_inside + psi(ind-5)**2
+           weight_inside = weight_inside + psi(ind-4)**2
+           weight_inside = weight_inside + psi(ind-3)**2
+           weight_inside = weight_inside + psi(ind-2)**2
+           weight_inside = weight_inside + psi(ind-1)**2
+           weight_inside = weight_inside + psi(ind-0)**2
+           points_inside = points_inside + 7.d0
+        end if
+     end do
+  end do
+  ! Ratio of the points on the boundary with resepct to the total number of points
+  ratio = points_boundary/(points_boundary+points_inside)
+  weight_normalized = weight_boundary/ratio
+  !write(*,'(a,2f9.1,4es16.6)') 'iiorb, pi, pb, weight_inside, weight_boundary, ratio, xi', &
+  !    points_inside, points_boundary, weight_inside, weight_boundary, &
+  !    points_boundary/(points_boundary+points_inside), &
+  !    weight_boundary/ratio
+
+end subroutine boundary_weight_one
 
 
 subroutine charge_center(n1i, n2i, n3i, hgrids, phir, charge_center_elec)
