@@ -58,16 +58,10 @@ module bounds
   public :: make_all_ib_per
   public :: isf_box_buffers!geocode_buffers
   public :: locreg_mesh_origin
-  public :: check_whether_bounds_overlap
   public :: nullify_convolutions_bounds
   public :: deallocate_convolutions_bounds
   public :: copy_convolutions_bounds
   public :: locreg_mesh_coarse_origin
-
-  interface check_whether_bounds_overlap
-    module procedure check_whether_bounds_overlap_int
-    module procedure check_whether_bounds_overlap_long
-  end interface check_whether_bounds_overlap
 
   contains
 
@@ -256,80 +250,6 @@ module bounds
       gbout%ibxxyy_f= f_malloc_ptr(src_ptr=gbin%ibxxyy_f,id='gbout%ibxxyy_f')
 
     end subroutine copy_grow_bounds
-!!!> Checks whether a segment with bounds i1,i2 (where i2 might be smaller
-!!!! than i1 due to periodic boundary conditions) overlaps with a segment with
-!!!! bounds j1,2 (where j1<=j2)
-    !> Checks whether a segment with bounds i1,i2 (where i2 might be smaller
-    !! than i1 due to periodic boundary conditions) overlaps with a segment with
-    !! bounds j1,2 (where j2 might be smaller than j1)
-    function check_whether_bounds_overlap_int(i1, i2, j1, j2) result(overlap)
-      use f_precisions, only: f_integer
-      implicit none
-      ! Calling arguments
-      integer(f_integer),intent(in) :: i1, i2, j1, j2
-      logical :: overlap
-      ! Local variables
-      integer :: periodic
-
-      ! If the end is smaller than the start, we have a periodic wrap around
-      periodic = 0
-      if (i2<i1) then
-         periodic = periodic + 1
-      end if
-      if (j2<j1) then
-         periodic = periodic + 1
-      end if
-
-      ! Check whether there is an overlap
-      select case(periodic)
-      case(2)
-         ! If both segments have a wrap around, they necessarily overlap
-         overlap = .true.
-      case(1)
-         overlap = (i1<=j2 & !i2>=j1 due to periodic wrap around
-              .or. i2>=j1)   !i1<=j2 due to periodic wrap around
-      case(0)
-         overlap = (i2>=j1 .and. i1<=j2)
-      case default
-         stop 'wrong value of periodic'
-      end select
-
-    end function check_whether_bounds_overlap_int
-
-
-    function check_whether_bounds_overlap_long(i1, i2, j1, j2) result(overlap)
-      use f_precisions, only: f_long
-      implicit none
-      ! Calling arguments
-      integer(f_long),intent(in) :: i1, i2, j1, j2
-      logical :: overlap
-      ! Local variables
-      integer :: periodic
-
-      ! If the end is smaller than the start, we have a periodic wrap around
-      periodic = 0
-      if (i2<i1) then
-         periodic = periodic + 1
-      end if
-      if (j2<j1) then
-         periodic = periodic + 1
-      end if
-
-      ! Check whether there is an overlap
-      select case(periodic)
-      case(2)
-         ! If both segments have a wrap around, they necessarily overlap
-         overlap = .true.
-      case(1)
-         overlap = (i1<=j2 & !i2>=j1 due to periodic wrap around
-              .or. i2>=j1)   !i1<=j2 due to periodic wrap around
-      case(0)
-         overlap = (i2>=j1 .and. i1<=j2)
-      case default
-         stop 'wrong value of periodic'
-      end select
-
-    end function check_whether_bounds_overlap_long
 
     subroutine locreg_bounds_from_grids(n1,n2,n3,nboxf, &
          logrid_c,logrid_f,bounds)

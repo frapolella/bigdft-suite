@@ -344,10 +344,6 @@ module multipole
       perif(1) = .false.
       perif(2) = .false.
       perif(3) = .false.
-      nbuf=isf_box_buffers(perif, domain_periodic_dims(denspot%dpbox%mesh%dom))
-      nl1=nbuf(1)
-      nl2=nbuf(2)
-      nl3=nbuf(3)
       !! This will not works for wires bc.
       !call geocode_buffers('F', cell_geocode(lzd%glr%mesh), nl1, nl2, nl3)
       call calculate_gaussian_1D(is1, ie1, 1, &
@@ -549,6 +545,11 @@ module multipole
               (denspot%dpbox%mesh%ndims(3)-31)*0.25d0*denspot%dpbox%mesh%hgrids(3))
       end do
 
+
+      nbuf=isf_box_buffers(perif, domain_periodic_dims(denspot%dpbox%mesh%dom))
+      nl1=nbuf(1)
+      nl2=nbuf(2)
+      nl3=nbuf(3)
 
       norm_check = 0.d0
       monopole = 0.d0
