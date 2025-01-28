@@ -385,7 +385,7 @@ contains
          do ikpt=iskpt,iekpt
             call DFT_PSP_projectors_iter_new(psp_it, nl)
             loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it))
-               call DFT_PSP_projectors_iter_ensure(psp_it, orbs%kpts(:,ikpt), 0, nwarnings, glr)
+               call DFT_PSP_projectors_iter_ensure(psp_it, orbs%kpts(:,ikpt), 0, glr, nwarnings)
                istart = 0
                do iproj = 1, psp_it%mproj
                   do icplx = 1, psp_it%ncplx

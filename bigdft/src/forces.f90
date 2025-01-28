@@ -928,7 +928,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
              & lr = psi_it%lr, glr = lr))
 
            ! Specific treatment of proj, before derivatives.
-           call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, nwarnings, lr)
+           call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, lr, nwarnings)
            loop_psi_kpt0: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
               call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, nlpsp%scpr, &
                    & hcproj0(1, psi_it%iorbp), paw = paw)
@@ -938,7 +938,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
 
            ! Compute the force arising from region psp_it%iat
            loop_dir: do idir = 1, ndir
-              call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, nwarnings, lr)
+              call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, lr, nwarnings)
               loop_psi_kpt: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
                  call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, nlpsp%scpr, paw = paw)
 
