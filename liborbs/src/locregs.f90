@@ -1304,7 +1304,7 @@ contains
 
     !> Create the localisation region information for cubic code
     !subroutine init_lr(lr,geocode,hgridsh,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
-    subroutine init_lr(lr,dom,hgridsh,nbox,nboxf,hybrid_flag,global_dom,boxit)
+    subroutine init_lr(lr,dom,hgridsh,nbox,nboxf,hybrid_flag,boxit)
       use compression
       use bounds
       use box
@@ -1315,14 +1315,12 @@ contains
       type(domain), intent(in) :: dom !<data type for the simulation domain
       integer, dimension(2, 3), intent(in) :: nbox, nboxf
       real(gp), dimension(3), intent(in) :: hgridsh
-      type(domain), intent(in), optional :: global_dom
       type(locreg_descriptors), intent(inout) :: lr
       logical, intent(in), optional :: boxit
       !local variables
       integer, parameter :: S0_GROW_BUFFER=14
-      integer :: Gnbl1,Gnbl2,Gnbl3,Gnbr1,Gnbr2,Gnbr3
       integer :: Lnbl1,Lnbl2,Lnbl3,Lnbr1,Lnbr2,Lnbr3
-      logical, dimension(3) :: peri,peri_glob
+      logical, dimension(3) :: peri
       integer, dimension(3) :: ndims
       real(gp), dimension(3) :: oxyz,hgrids
       type(domain) :: dom_tmp
@@ -1351,22 +1349,13 @@ contains
       if (lr%nboxf(2,2) < lr%nboxf(1,2)) lr%nboxf(:,2) = ndims(2) / 2
       if (lr%nboxf(2,3) < lr%nboxf(1,3)) lr%nboxf(:,3) = ndims(3) / 2
 
-      lr%nboxi(1,1)=0
-      lr%nboxi(1,2)=0
-      lr%nboxi(1,3)=0
       peri=domain_periodic_dims(dom)
       call ext_buffers(peri(1),Lnbl1,Lnbr1)
       call ext_buffers(peri(2),Lnbl2,Lnbr2)
       call ext_buffers(peri(3),Lnbl3,Lnbr3)
-      if (present(global_dom)) then
-         peri_glob=domain_periodic_dims(global_dom)
-         call ext_buffers(peri_glob(1),Gnbl1,Gnbr1)
-         call ext_buffers(peri_glob(2),Gnbl2,Gnbr2)
-         call ext_buffers(peri_glob(3),Gnbl3,Gnbr3)
-         lr%nboxi(1,1)= 2 * lr%nboxc(1,1) - (Lnbl1 - Gnbl1)
-         lr%nboxi(1,2)= 2 * lr%nboxc(1,2) - (Lnbl2 - Gnbl2)
-         lr%nboxi(1,3)= 2 * lr%nboxc(1,3) - (Lnbl3 - Gnbl3)
-      end if
+      lr%nboxi(1,1)= 2 * lr%nboxc(1,1) - Lnbl1
+      lr%nboxi(1,2)= 2 * lr%nboxc(1,2) - Lnbl2
+      lr%nboxi(1,3)= 2 * lr%nboxc(1,3) - Lnbl3
       lr%nboxi(2,1) = 2 * lr%mesh_coarse%ndims(1) + Lnbl1 + Lnbr1 + lr%nboxi(1,1)
       lr%nboxi(2,2) = 2 * lr%mesh_coarse%ndims(2) + Lnbl2 + Lnbr2 + lr%nboxi(1,2)
       lr%nboxi(2,3) = 2 * lr%mesh_coarse%ndims(3) + Lnbl3 + Lnbr3 + lr%nboxi(1,3)
@@ -1378,6 +1367,9 @@ contains
       dom_tmp=dom
       dom_tmp%acell=ndims*hgridsh
       lr%mesh=cell_new(dom_tmp,ndims,hgridsh)
+      oxyz(1)=cell_r(lr%mesh,Lnbl1+1,dim=1)
+      oxyz(2)=cell_r(lr%mesh,Lnbl2+1,dim=2)
+      oxyz(3)=cell_r(lr%mesh,Lnbl3+1,dim=3)
 
       !this is the mesh in the fine scaling function
       call ext_buffers_coarse(peri(1),Lnbl1)
@@ -1398,7 +1390,6 @@ contains
       !here we have to put the modifications of the origin for the
       !iterator of the lr. get_isf_offset should be used as
       !soon as global_geocode is replaced
-      oxyz=locreg_mesh_origin(lr%mesh)
       lr%bit=box_iter(lr%mesh,origin=oxyz)
       if (present(boxit)) then
          if (boxit) call box_iter_validate(lr%bit)
@@ -1889,7 +1880,7 @@ contains
 
       !hgridsh=0.5_gp*hgrids
       !call init_lr(lr,geocode,hgridsh,nbox_lr(2,1),nbox_lr(2,2),nbox_lr(2,3),&
-      call init_lr(lr,dom,Glr%mesh%hgrids,nbox_lr,Glr%nboxf,.false.,Glr%mesh%dom)
+      call init_lr(lr,dom,Glr%mesh%hgrids,nbox_lr,Glr%nboxf,.false.)
 
       ! Make sure that the extent of the interpolating functions grid for the
       ! locreg is not larger than the that of the global box.
@@ -3570,14 +3561,13 @@ contains
       end if
     end subroutine lr_merge_to_dict
 
-    subroutine lr_set_from_dict(lr, dict, gdom, path)
+    subroutine lr_set_from_dict(lr, dict, path)
       use dictionaries
       use at_domain
       use f_utils
       implicit none
       type(dictionary), pointer :: dict
       type(locreg_descriptors), intent(out) :: lr
-      type(domain), intent(in), optional :: gdom
       character(len = *), intent(in), optional :: path
 
       integer :: iunit
@@ -3605,7 +3595,7 @@ contains
          call domain_set_from_dict(dict, dom)
          dom%acell = hgrids * ndims
          hgridsh = 0.5_gp * hgrids
-         call init_lr(lr, dom, hgridsh, nbox, nboxf, .false., global_dom = gdom)
+         call init_lr(lr, dom, hgridsh, nbox, nboxf, .false.)
          if (KEY_RADIUS .in. dict) lr%locrad = dict // KEY_RADIUS
          if (KEY_CENTER .in. dict) lr%locregCenter = dict // KEY_CENTER
 

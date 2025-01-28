@@ -128,7 +128,7 @@ contains
        end if
        hgridsh=0.5_gp * gmesh%hgrids
        onearr = [1]
-       call init_lr(plr, dom, hgridsh, nbox, nboxf, .false., gmesh%dom, full)
+       call init_lr(plr, dom, hgridsh, nbox, nboxf, .false., full)
 
        ! coarse grid quantities
        call fill_logrid(gmesh, pnbox(1,1), pnbox(2,1), pnbox(1,2), pnbox(2,2), pnbox(1,3), pnbox(2,3), &

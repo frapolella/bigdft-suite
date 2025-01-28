@@ -56,7 +56,7 @@ contains
 
   end subroutine nullify_confpot_data
   
-  function confinement_data(confpotorder, potentialprefac, lr, rxyz, gmesh) result(confdata)
+  function confinement_data(confpotorder, potentialprefac, lr, rxyz) result(confdata)
     use liborbs_precisions
     use locregs
     use box, only: cell
@@ -65,14 +65,13 @@ contains
     real(gp), intent(in) :: potentialprefac
     type(locreg_descriptors), intent(in) :: lr
     real(gp), dimension(3), intent(in) :: rxyz
-    type(cell), intent(in) :: gmesh
     type(confpot_data) :: confdata
 
     confdata%potorder = confpotorder
     confdata%prefac = potentialprefac
     confdata%hh = lr%mesh%hgrids
     confdata%rxyzConf = rxyz
-    confdata%ioffset = get_isf_offset(lr, gmesh)
+    confdata%ioffset = lr%nboxi(1,:) - 1
     confdata%damping = 1.0_gp
   end function confinement_data
   
@@ -108,22 +107,22 @@ contains
        do ispin=1,npot
           ! WARNING: I added the factors 2.
           do i3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
-             iz=(i3-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
+             iz=(i3-Glr%nboxi(1,3)-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
              do i2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
-                iy=(i2-1)*Glr%mesh%ndims(1)
+                iy=(i2-Glr%nboxi(1,2)-1)*Glr%mesh%ndims(1)
                 m=mod(Llr%nboxi(2,1)-Llr%nboxi(1,1),4)
                 if(m/=0) then
                    do i1=Llr%nboxi(1,1)+1,Llr%nboxi(1,1)+m
                       indSmall=indSmall+1
-                      indLarge=iz+iy+i1
+                      indLarge=iz+iy+i1-Glr%nboxi(1,1)
                       Lrho(indSmall)=rho(indLarge+indSpin)
                    end do
                 end if
                 do i1=Llr%nboxi(1,1)+1+m,Llr%nboxi(2,1),4
-                   Lrho(indSmall+1)=rho(iz+iy+i1+0+indSpin)
-                   Lrho(indSmall+2)=rho(iz+iy+i1+1+indSpin)
-                   Lrho(indSmall+3)=rho(iz+iy+i1+2+indSpin)
-                   Lrho(indSmall+4)=rho(iz+iy+i1+3+indSpin)
+                   Lrho(indSmall+1)=rho(iz+iy+i1-Glr%nboxi(1,3)+0+indSpin)
+                   Lrho(indSmall+2)=rho(iz+iy+i1-Glr%nboxi(1,3)+1+indSpin)
+                   Lrho(indSmall+3)=rho(iz+iy+i1-Glr%nboxi(1,3)+2+indSpin)
+                   Lrho(indSmall+4)=rho(iz+iy+i1-Glr%nboxi(1,3)+3+indSpin)
                    indSmall=indSmall+4
                 end do
              end do
@@ -137,15 +136,15 @@ contains
        do ispin=1,npot
           ! WARNING: I added the factors 2.
           do ii3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
-             i3 = mod(ii3-1,Glr%mesh%ndims(3))+1
+             i3 = mod(ii3-Glr%nboxi(1,3)-1,Glr%mesh%ndims(3))+1
              z_inside = (i3>0 .and. i3<=Glr%mesh%ndims(3)+1)
              iz=(i3-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
              do ii2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
-                i2 = mod(ii2-1,Glr%mesh%ndims(2))+1
+                i2 = mod(ii2-Glr%nboxi(1,2)-1,Glr%mesh%ndims(2))+1
                 y_inside = (i2>0 .and. i2<=Glr%mesh%ndims(2)+1)
                 iy=(i2-1)*Glr%mesh%ndims(1)
                 do ii1=Llr%nboxi(1,1)+1,Llr%nboxi(2,1)
-                   i1 = mod(ii1-1,Glr%mesh%ndims(1))+1
+                   i1 = mod(ii1-Glr%nboxi(1,1)-1,Glr%mesh%ndims(1))+1
                    x_inside = (i1 > 0 .and. i1 <= Glr%mesh%ndims(1)+1)
                    ! indSmall is the index in the local localization region
                    indSmall=indSmall+1
@@ -201,11 +200,11 @@ contains
 
     !THIS ROUTINE NEEDS OPTIMIZING
     ! Extract the part of the potential which is needed for the current localization region.
-    i3s=modulo(Llr%nboxi(1,3)-1,glr%mesh%ndims(3))+1-nbox(1,3)+2 ! starting index of localized  potential with respect to total potential in recvBuf
+    i3s=modulo(Llr%nboxi(1,3)-Glr%nboxi(1,3)-1,glr%mesh%ndims(3))+1-nbox(1,3)+2 ! starting index of localized  potential with respect to total potential in recvBuf
     i3e=i3s+Llr%mesh%ndims(3)-1 ! ending index of localized potential with respect to total potential in recvBuf
-    i2s=modulo(Llr%nboxi(1,2)-1,glr%mesh%ndims(2))+1-nbox(1,2)+2
+    i2s=modulo(Llr%nboxi(1,2)-Glr%nboxi(1,2)-1,glr%mesh%ndims(2))+1-nbox(1,2)+2
     i2e=i2s+Llr%mesh%ndims(2)-1
-    i1s=modulo(Llr%nboxi(1,1)-1,glr%mesh%ndims(1))+1-nbox(1,1)+2
+    i1s=modulo(Llr%nboxi(1,1)-Glr%nboxi(1,1)-1,glr%mesh%ndims(1))+1-nbox(1,1)+2
     i1e=i1s+Llr%mesh%ndims(1)-1
 !!!! Make sure that the length is not larger than the global box (only possible for non-free BC)
     if (nbox(2,1)>=nbox(1,1)) then

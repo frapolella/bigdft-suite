@@ -1622,9 +1622,9 @@ contains
            nbox(2,2) = ns2 + n2
            nbox(2,3) = ns3 + n3
            if (present(nboxf)) then
-              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nboxf, .false., gdom)
+              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nboxf, .false.)
            else
-              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nbox, .false., gdom)
+              call init_lr(lr, dom, 0.5_gp * hgrids, nbox, nbox, .false.)
            end if
            lr%locregCenter = centre
            lr%locrad = rad
@@ -3341,7 +3341,7 @@ contains
            do ispinor=1,tmb%orbs%nspinor
               ! in general this might point to a different tmb
               phi_array_old(iorbp)%psig => io_descr_phig(mywaves%parent, iforb, ispinor, &
-                   Lzd_old%Llr(ilr), gdom = tmb%lzd%glr%mesh%dom)
+                   Lzd_old%Llr(ilr))
            end do
            call f_memcpy(rxyz_old(1, isfat+1), mywaves%astruct%rxyz(1,1), &
                 3 * ref_frags(ifrag_ref)%astruct_frg%nat)

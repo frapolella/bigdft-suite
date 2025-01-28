@@ -2381,14 +2381,14 @@ module communications_init
       call f_zero(norbs)
       do iorb = 1, orbs%norbu
          ilr = orbs%inwhichlocreg(iorb)
-         is3=modulo(1+Llr(ilr)%nboxi(1,3)-1, glr%mesh%ndims(3))+1
-         ie3=modulo(Llr(ilr)%nboxi(2,3)-1, glr%mesh%ndims(3))+1
+         is3=modulo(1+Llr(ilr)%nboxi(1,3)-glr%nboxi(1,3)-1, glr%mesh%ndims(3))+1
+         ie3=modulo(Llr(ilr)%nboxi(2,3)-glr%nboxi(2,3)-1, glr%mesh%ndims(3))+1
          if ((is3 > ie3 .and. i3 < is3 .and. i3 > ie3) .or. &
               (is3 <= ie3 .and. (i3 < is3 .or. i3 > ie3))) cycle
 
-         is1=modulo(1+Llr(ilr)%nboxi(1,1)-1, glr%mesh%ndims(1))+1
+         is1=modulo(1+Llr(ilr)%nboxi(1,1)-glr%nboxi(1,1)-1, glr%mesh%ndims(1))+1
          ie1=is1+llr(ilr)%mesh%ndims(1)-1
-         is2=modulo(1+Llr(ilr)%nboxi(1,2)-1, glr%mesh%ndims(2))+1
+         is2=modulo(1+Llr(ilr)%nboxi(1,2)-glr%nboxi(1,2)-1, glr%mesh%ndims(2))+1
          ie2=is2+llr(ilr)%mesh%ndims(2)-1
          !$omp parallel default(none) &
          !$omp shared(is2, ie2, is1, ie1, norbs, glr) &
@@ -2424,14 +2424,14 @@ module communications_init
       call f_zero(norbs)
       do iorb = 1, orbs%norbu
          ilr = orbs%inwhichlocreg(iorb)
-         is3=modulo(1+Llr(ilr)%nboxi(1,3)-1, glr%mesh%ndims(3))+1
-         ie3=modulo(Llr(ilr)%nboxi(2,3)-1, glr%mesh%ndims(3))+1
+         is3=modulo(1+Llr(ilr)%nboxi(1,3)-glr%nboxi(1,3)-1, glr%mesh%ndims(3))+1
+         ie3=modulo(Llr(ilr)%nboxi(2,3)-glr%nboxi(2,3)-1, glr%mesh%ndims(3))+1
          if ((is3 > ie3 .and. i3 < is3 .and. i3 > ie3) .or. &
               (is3 <= ie3 .and. (i3 < is3 .or. i3 > ie3))) cycle
 
-         is1=modulo(1+Llr(ilr)%nboxi(1,1)-1, glr%mesh%ndims(1))+1
+         is1=modulo(1+Llr(ilr)%nboxi(1,1)-glr%nboxi(1,1)-1, glr%mesh%ndims(1))+1
          ie1=is1+llr(ilr)%mesh%ndims(1)-1
-         is2=modulo(1+Llr(ilr)%nboxi(1,2)-1, glr%mesh%ndims(2))+1
+         is2=modulo(1+Llr(ilr)%nboxi(1,2)-glr%nboxi(1,2)-1, glr%mesh%ndims(2))+1
          ie2=is2+llr(ilr)%mesh%ndims(2)-1
          !$omp parallel default(none) &
          !$omp shared(is2, ie2, is1, ie1, iorb, norbs, iorbs, iorbmin, iorbmax, glr) &
@@ -2698,8 +2698,8 @@ module communications_init
               ilr=orbs%inwhichlocreg(iorb)
               !is3=1+lzd%Llr(ilr)%nsi3
               !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
-              ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
+              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+              ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-lzd%glr%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
               !if (is3>i3 .or. i3>ie3) cycle
 
               if ((is3 > ie3 .and. i3 < is3 .and. i3 > ie3) .or. &
@@ -2708,10 +2708,10 @@ module communications_init
               !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
               !is1=1+lzd%Llr(ilr)%nsi1
               !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
-              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
               !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
               ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
-              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
               !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
               ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
               !$omp parallel default(none) &
@@ -2809,13 +2809,13 @@ module communications_init
           !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
           !is3=1+lzd%Llr(ilr)%nsi3
           !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-          is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+          is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
           !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
           ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
-          is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+          is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
           !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
           ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
-          is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+          is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
           !ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
           ie3=is3+lzd%llr(ilr)%mesh%ndims(3)-1
           do jproc=0,nproc-1
@@ -2970,13 +2970,13 @@ module communications_init
               !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
               !is3=1+lzd%Llr(ilr)%nsi3
               !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
               !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
               ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
-              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
               !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
               ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
-              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
               !ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
               ie3=is3+lzd%llr(ilr)%mesh%ndims(3)-1
               itotadd=(ie2-is2+1)*(ie1-is1+1)
@@ -3533,7 +3533,7 @@ module communications_init
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
 
-          is=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
           if(is < is1) then
               is1=is
           end if
@@ -3543,7 +3543,7 @@ module communications_init
               ie1=ie
           end if
 
-          is=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
           if(is < is2) then
               is2=is
           end if
@@ -3554,7 +3554,7 @@ module communications_init
           end if
 
           !ii=1+lzd%Llr(ilr)%nboxi(1,3
-          is=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
           if(is < is3) then
               is3=is
           end if

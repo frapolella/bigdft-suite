@@ -1154,7 +1154,7 @@ end subroutine charge_center
 
 
 
-subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffset)
+subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi)
   use module_types
   use module_bigdft_output
   use module_bigdft_errors
@@ -1169,7 +1169,6 @@ subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffse
   type(orbitals_data),intent(in) :: orbs
   integer,intent(in) :: npsidim
   real(kind=8),dimension(npsidim),intent(in) :: psi
-  integer,dimension(3,orbs%norbp),intent(in) :: ioffset
   
   ! Local variables
   integer :: ist, iorb, iiorb, ilr, ncount
@@ -1186,10 +1185,10 @@ subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffse
       ilr = orbs%inwhichlocreg(iiorb)
       if (trim(region)=='local') then
           ncount = array_dim(lzd%llr(ilr))
-          call analyze_one_wavefunction(lzd%llr(ilr), lzd%hgrids, ncount, psi(ist), ioffset(1,iorb), center, sigma)
+          call analyze_one_wavefunction(lzd%llr(ilr), lzd%hgrids, ncount, psi(ist), center, sigma)
       else if (trim(region)=='global') then
           ncount = array_dim(lzd%glr)
-          call analyze_one_wavefunction(lzd%glr, lzd%hgrids, ncount, psi(ist), ioffset(1,iorb), center, sigma)
+          call analyze_one_wavefunction(lzd%glr, lzd%hgrids, ncount, psi(ist), center, sigma)
       else
           call f_err_throw('wrong value of region',err_name='BIGDFT_RUNTIME_ERROR')
       end if
@@ -1223,7 +1222,7 @@ subroutine analyze_wavefunctions(output, region, lzd, orbs, npsidim, psi, ioffse
 end subroutine analyze_wavefunctions
 
 
-subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, sigma)
+subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, center, sigma)
   use module_precisions
   use module_types
   use liborbs_functions
@@ -1237,7 +1236,6 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   type(locreg_descriptors),intent(in) :: lr
   real(kind=8),dimension(3),intent(in) :: hgrids
   real(kind=8),dimension(npsidim),intent(in) :: psi
-  integer,dimension(3),intent(in) :: ioffset
   real(kind=8),dimension(3),intent(out) :: center, sigma
 
   ! Local variables
@@ -1257,11 +1255,11 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   center(1:3) = 0.d0
   q = 0.d0
   do i3=1,lr%mesh%ndims(3)
-      z = real(i3+ioffset(3),wp)*hhgrids(3)
+     z = real(i3+lr%nboxi(1,3)-1,wp)*hhgrids(3)
       do i2=1,lr%mesh%ndims(2)
-          y = real(i3+ioffset(2),wp)*hhgrids(2)
+          y = real(i2+lr%nboxi(1,2)-1,wp)*hhgrids(2)
           do i1=1,lr%mesh%ndims(1)
-              x = real(i3+ioffset(1),wp)*hhgrids(1)
+              x = real(i1+lr%nboxi(1,1)-1,wp)*hhgrids(1)
               ind = ind + 1
               center(1) = center(1) + psir%c%mem(ind,1)**2*x
               center(2) = center(2) + psir%c%mem(ind,1)**2*y
@@ -1277,11 +1275,11 @@ subroutine analyze_one_wavefunction(lr, hgrids, npsidim, psi, ioffset, center, s
   ind = 0
   var(1:3) = 0.d0
   do i3=1,lr%mesh%ndims(3)
-      z = real(i3+ioffset(3),wp)*hhgrids(3)
+      z = real(i3+lr%nboxi(1,3)-1,wp)*hhgrids(3)
       do i2=1,lr%mesh%ndims(2)
-          y = real(i3+ioffset(2),wp)*hhgrids(2)
+          y = real(i2+lr%nboxi(1,2)-1,wp)*hhgrids(2)
           do i1=1,lr%mesh%ndims(1)
-              x = real(i3+ioffset(1),wp)*hhgrids(1)
+              x = real(i1+lr%nboxi(1,1)-1,wp)*hhgrids(1)
               ind = ind + 1
               var(1) = var(1) + psir%c%mem(ind,1)**2*(x-center(1))**2
               var(2) = var(2) + psir%c%mem(ind,1)**2*(y-center(2))**2

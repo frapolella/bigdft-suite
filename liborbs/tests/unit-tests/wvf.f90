@@ -1155,7 +1155,7 @@ contains
     call compare(wvf_nrm(view), 6.60887988e-3_wp, "norm^2", tol = 1.e-10_wp)
     call compare(scpr2, 1._wp, "scpr^2", tol = 1.e-6_wp)
 
-    confpot = confinement_data(4, 1._gp, data%lr, (/ 1.5_gp, 1.2_gp, 0.8_gp /), data%lr%mesh)
+    confpot = confinement_data(4, 1._gp, data%lr, (/ 1.5_gp, 1.2_gp, 0.8_gp /))
     call wvf_precondition(view, 10, 1._gp, 1._gp, scpr2, kpt, 2, confpot)
 
     call daub_check(view, manager, data%lr)
