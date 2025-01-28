@@ -9,30 +9,28 @@
 
 
 !> Calculate the array of the core density for the atom iat
-subroutine calc_rhocore_iat(dpbox,iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
-     n1i,n2i,n3i,i3s,n3d,charge,rhocore)
+subroutine calc_rhocore_iat(dpbox,atoms,ityp,rx,ry,rz,cutoff,&
+     charge,rhocore)
   use module_dpbox, only: denspot_distribution
   use module_precisions
   use module_types
   use yaml_output
-  use bounds, only: ext_buffers
   use numerics, only: oneo4pi => oneofourpi
   use gaussians
   use at_domain, only: domain_periodic_dims
   implicit none
   type(denspot_distribution), intent(inout) :: dpbox
-  integer, intent(in) :: n1i,n2i,n3i,i3s,n3d,iproc,ityp 
-  real(gp), intent(in) :: rx,ry,rz,cutoff,hxh,hyh,hzh
+  integer, intent(in) :: ityp 
+  real(gp), intent(in) :: rx,ry,rz,cutoff
   type(atoms_data), intent(in) :: atoms
-  real(dp), dimension(n1i*n2i*n3d,0:9), intent(inout) :: rhocore
+  real(dp), dimension(dpbox%ndimrho,0:9), intent(inout) :: rhocore
   real(gp),intent(out) :: charge
   !local variables
   !n(c) character(len=*), parameter :: subname='calc_rhocore'
 !  real(gp), parameter :: oneo4pi=.079577471545947_wp
-  type(gaussian_real_space) :: g
   logical :: gox,goy,perx,pery,perz
   integer :: ig,ngv,ngc,isx,isy,isz,iex,iey,iez
-  integer :: nbl1,nbl2,nbl3,nbr1,nbr2,nbr3,ilcc,islcc
+  integer :: ilcc,islcc
   integer :: i1,i2,i3,j1,j2,j3,ind
   real(gp) :: x,y,z,r2,rhov,rhoc,chv,chc
   real(gp) :: charge_from_gaussians,spherical_gaussian_value
@@ -63,9 +61,6 @@ subroutine calc_rhocore_iat(dpbox,iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
 
   !close(unit=79)
 
-  if (iproc == 0) &
-       & call yaml_map('NLCC, Calculate core density for atom',trim(atoms%astruct%atomnames(ityp)))
-
 !  if (iproc == 0) call yaml_map('Analytic core charge',chc-chv,fmt='(f12.6)')
   charge=chc-chv
   !if (iproc == 0) write(*,'(1x,a,f12.6)',advance='no')' analytic core charge: ',chc-chv
@@ -79,11 +74,7 @@ subroutine calc_rhocore_iat(dpbox,iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
   pery=peri(2)
   perz=peri(3)
 
-  call ext_buffers(perx,nbl1,nbr1)
-  call ext_buffers(pery,nbl2,nbr2)
-  call ext_buffers(perz,nbl3,nbr3)
-
-  if (n3d >0) then
+  if (dpbox%n3d >0) then
 
 ! Start new giuseppe ----------------------------------------------------------------------------
 !            call nlcc_spherical_gaussian_set(g,atoms)
@@ -137,38 +128,38 @@ subroutine calc_rhocore_iat(dpbox,iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
 !
 ! End new giuseppe ----------------------------------------------------------------------------
 ! Start old ----------------------------------------------------------------------------
-     isx=floor((rx-cutoff)/hxh)
-     isy=floor((ry-cutoff)/hyh)
-     isz=floor((rz-cutoff)/hzh)
+     isx=floor((rx-cutoff)/dpbox%mesh%hgrids(1))
+     isy=floor((ry-cutoff)/dpbox%mesh%hgrids(2))
+     isz=floor((rz-cutoff)/dpbox%mesh%hgrids(3))
 
-     iex=ceiling((rx+cutoff)/hxh)
-     iey=ceiling((ry+cutoff)/hyh)
-     iez=ceiling((rz+cutoff)/hzh)
+     iex=ceiling((rx+cutoff)/dpbox%mesh%hgrids(1))
+     iey=ceiling((ry+cutoff)/dpbox%mesh%hgrids(2))
+     iez=ceiling((rz+cutoff)/dpbox%mesh%hgrids(3))
 
      do i3=isz,iez
-        z=real(i3,kind=8)*hzh-rz
+        z=real(i3,kind=8)*dpbox%mesh%hgrids(3)-rz
         !call ind_positions(perz,i3,n3,j3,goz)
         if (perz) then
-           j3=modulo(i3,n3i)
-           if (j3 -n3i >= i3s-1 ) j3=j3-n3i !to wrap with negative values
-           if (j3 + n3i < i3s+n3d-1) j3=j3+n3i
+           j3=modulo(i3,dpbox%mesh%ndims(3))
+           if (j3 - dpbox%mesh%ndims(3) >= dpbox%i3s-1 ) j3=j3-dpbox%mesh%ndims(3) !to wrap with negative values
+           if (j3 + dpbox%mesh%ndims(3) < dpbox%i3s+dpbox%n3d-1) j3=j3+dpbox%mesh%ndims(3)
         else
            j3=i3
         end if
         !in periodic case nbl3=0
-        j3=j3+nbl3+1
+        j3=j3-dpbox%nbox(1,3)+1
 
         !if (atoms%astruct%geocode /= 'F' .and. j3 >= modulo(i3s,n3i) .and. i3s < 0) j3=j3-n3i
-        if (j3 >= i3s .and. j3 <= i3s+n3d-1) then
+        if (j3 >= dpbox%i3s .and. j3 <= dpbox%i3s+dpbox%n3d-1) then
            do i2=isy,iey
-              y=real(i2,kind=8)*hyh-ry
+              y=real(i2,kind=8)*dpbox%mesh%hgrids(2)-ry
               !call ind_positions(pery,i2,n2,j2,goy)
-              call ind_positions_new(pery,i2,n2i,j2,goy)
+              call ind_positions_new(pery,i2,dpbox%nbox(:,2),j2,goy)
               if (goy) then
                  do i1=isx,iex
-                    x=real(i1,kind=8)*hxh-rx
+                    x=real(i1,kind=8)*dpbox%mesh%hgrids(1)-rx
                     !call ind_positions(perx,i1,n1,j1,gox)
-                    call ind_positions_new(perx,i1,n1i,j1,gox)
+                    call ind_positions_new(perx,i1,dpbox%nbox(:,1),j1,gox)
                     if (gox) then
                        r2=x**2+y**2+z**2
                        !here we can sum up the gaussians for the
@@ -203,7 +194,8 @@ subroutine calc_rhocore_iat(dpbox,iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
                        end do
 
                        !if (j3 >= i3s .and. j3 <= i3s+n3d-1  .and. goy  .and. gox ) then
-                       ind=j1+1+nbl1+(j2+nbl2)*n1i+(j3-i3s+1-1)*n1i*n2i
+                       ind=j1+1+j2*dpbox%mesh%ndims(1)+ &
+                            (j3-dpbox%i3s+1-1)*dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)
                        rhocore(ind,0)=rhocore(ind,0)+oneo4pi*(rhoc-rhov)
                        drhodr2=drhoc-drhov
                        rhocore(ind,1)=rhocore(ind,1)+x*drhodr2*oneo4pi
@@ -262,9 +254,10 @@ subroutine nlcc_gaussian_set(g,at,ilcc)
 end subroutine nlcc_gaussian_set
 
 !> Accumulate the contribution of atom iat to core density for PAW atoms.
-subroutine mkcore_paw_iat(iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
-     n1i,n2i,n3i,i3s,n3d,core_mesh,rhocore, ncmax, ifftsph, rr, rcart, raux)
+subroutine mkcore_paw_iat(dpbox,atoms,ityp,rx,ry,rz,cutoff, &
+     core_mesh,rhocore, ncmax, ifftsph, rr, rcart, raux)
   use module_precisions
+  use module_dpbox
   use numerics, only: pi_param => pi
   use module_dpbox, only: denspot_distribution
   use module_atoms
@@ -274,17 +267,17 @@ subroutine mkcore_paw_iat(iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
   use at_domain, only: domain_periodic_dims
   use m_pawrad,  only : pawrad_type, pawrad_init, pawrad_free
   use m_paw_numeric, only: paw_sort_dp, paw_splint
-  use bounds, only: ext_buffers
 
   implicit none
 
   !Arguments ---------------------------------------------
   !scalars
-  integer, intent(in) :: n1i,n2i,n3i,i3s,n3d,iproc,ityp, ncmax
-  real(gp), intent(in) :: rx,ry,rz,cutoff,hxh,hyh,hzh
+  type(denspot_distribution), intent(in) :: dpbox
+  integer, intent(in) :: ityp, ncmax
+  real(gp), intent(in) :: rx,ry,rz,cutoff
   type(atoms_data), intent(in) :: atoms
   type(pawrad_type), intent(in) ::core_mesh
-  real(dp), dimension(n1i*n2i*n3d,0:9), intent(inout) :: rhocore
+  real(dp), dimension(dpbox%ndimrho,0:9), intent(inout) :: rhocore
   integer, dimension(ncmax), intent(inout) :: ifftsph
   real(gp), dimension(ncmax), intent(inout) :: rr, raux
   real(gp), dimension(3,ncmax), intent(inout) :: rcart
@@ -294,7 +287,6 @@ subroutine mkcore_paw_iat(iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
   !buffer to be added at the end of the last dimension of an array to control bounds_check
   integer :: i1,i2,i3,ii,jj
   integer :: iex,iey,iez,isx,isy,isz,ind,j1,j2,j3
-  integer :: nbl1,nbr1,nbl2,nbr2,nbl3,nbr3
   integer :: nfgd,nfgd_r0
   real(gp) :: factor, ucvol,rr2,r2shp
   real(gp) :: xx,yy,zz
@@ -305,7 +297,7 @@ subroutine mkcore_paw_iat(iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
   ! *************************************************************************
 
   !mpi
-  ucvol = n1i * n2i * n3i / hxh / hyh / hzh
+  ucvol = real(dpbox%mesh%ndim, gp) / dpbox%mesh%hgrids(1) / dpbox%mesh%hgrids(2) / dpbox%mesh%hgrids(3)
 
   !Conditions for periodicity in the three directions
 !!$  perx=(atoms%astruct%geocode /= 'F')
@@ -317,44 +309,40 @@ subroutine mkcore_paw_iat(iproc,atoms,ityp,rx,ry,rz,cutoff,hxh,hyh,hzh,&
   pery=peri(2)
   perz=peri(3)
 
-  !Compute values of external buffers
-  call ext_buffers(perx,nbl1,nbr1) 
-  call ext_buffers(pery,nbl2,nbr2)
-  call ext_buffers(perz,nbl3,nbr3)
-
   iperm = f_malloc(ncmax, id = "iperm")
 
-  if (n3d >0) then
-     isx=floor((rx-cutoff)/hxh)
-     isy=floor((ry-cutoff)/hyh)
-     isz=floor((rz-cutoff)/hzh)
+  if (dpbox%n3d >0) then
+     isx=floor((rx-cutoff)/dpbox%mesh%hgrids(1))
+     isy=floor((ry-cutoff)/dpbox%mesh%hgrids(2))
+     isz=floor((rz-cutoff)/dpbox%mesh%hgrids(3))
 
-     iex=ceiling((rx+cutoff)/hxh)
-     iey=ceiling((ry+cutoff)/hyh)
-     iez=ceiling((rz+cutoff)/hzh)
+     iex=ceiling((rx+cutoff)/dpbox%mesh%hgrids(1))
+     iey=ceiling((ry+cutoff)/dpbox%mesh%hgrids(2))
+     iez=ceiling((rz+cutoff)/dpbox%mesh%hgrids(3))
      
      r2shp = cutoff * cutoff
      !    
      do i3=isz,iez
-        zz=real(i3,gp)*hzh-rz
-        call ind_positions_new(perz,i3,n3i,j3,goz)
-        j3=j3+nbl3+1
-        if (j3 < i3s .or. j3 > i3s+n3d-1) cycle
+        zz=real(i3,gp)*dpbox%mesh%hgrids(3)-rz
+        call ind_positions_new(perz,i3,dpbox%nbox(:,3),j3,goz)
+        j3=j3+1
+        if (j3 < dpbox%i3s .or. j3 > dpbox%i3s+dpbox%n3d-1) cycle
 
         !      Initialize counters
         nfgd=0
         nfgd_r0=0
         !      
         do i2=isy,iey
-           yy=real(i2,gp)*hyh-ry
-           call ind_positions_new(pery,i2,n2i,j2,goy)
+           yy=real(i2,gp)*dpbox%mesh%hgrids(2)-ry
+           call ind_positions_new(pery,i2,dpbox%nbox(:,2),j2,goy)
            !        
            do i1=isx,iex
-              xx=real(i1,gp)*hxh-rx
-              call ind_positions_new(perx,i1,n1i,j1,gox)
+              xx=real(i1,gp)*dpbox%mesh%hgrids(1)-rx
+              call ind_positions_new(perx,i1,dpbox%nbox(:,1),j1,gox)
               rr2=xx**2+yy**2+zz**2
               if (goy .and. gox .and. rr2<=r2shp) then
-                 ind=j1+1+nbl1+(j2+nbl2)*n1i+(j3-i3s)*n1i*n2i
+                 ind=j1+1+j2*dpbox%mesh%ndims(1)+&
+                      (j3-dpbox%i3s)*dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)
 
                  nfgd=nfgd+1
                  rr(nfgd)=(rr2)**0.5
@@ -465,8 +453,8 @@ subroutine XC_potential(geocode,datacode,iproc,nproc,mpi_comm,n01,n02,n03,xcObj,
   logical :: wrtmsg
   !n(c) integer, parameter :: nordgr=4 !the order of the finite-difference gradient (fixed)
   integer :: m1,m2,m3,md1,md2,md3,n1,n2,n3,nd1,nd2,nd3
-  integer :: ierr,i,j,i3s_fake,i3xcsh_fake
-  integer :: i1,i2,i3,istart,iend,iwarn,i3start,jend,jproc
+  integer :: i,j,i3s_fake,i3xcsh_fake
+  integer :: i1,i2,i3,istart,iend,i3start,jend,jproc
   integer :: nxc,nwbl,nwbr,nxt,nwb,nxcl,nxcr,ispin,istden,istglo
   integer :: ndvxc,order
   real(dp) :: eexcuLOC,vexcuLOC,vexcuRC

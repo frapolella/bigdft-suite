@@ -810,7 +810,6 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   use pspiof_m, only: pspiof_pspdata_get_vlocal, pspiof_potential_t, &
        & pspiof_potential_eval_deriv, pspiof_potential_eval_deriv2, &
        & pspiof_potential_eval, pspiof_pspdata_get_zvalence
-  use bounds, only: ext_buffers
   use box
   use gaussians
   use dictionaries
@@ -845,7 +844,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   logical :: htoobig=.false.,check_potion=.false.!use_iterator=.false.
   integer :: i1,i2,i3,ierr !n(c) nspin
   integer :: nloc,iloc
-  integer  :: i3s,n3pi,nbl1,nbr1,nbl2,nbl3,nbr2,nbr3
+  integer  :: i3s,n3pi
   real(kind=8) :: raux1(1),rr1(1)
   integer :: iex,iey,iez,ind,indj3,indj23,isx,isy,isz,j1,j2,j3
   integer :: n1i,n2i,n3i,mpnx,mpny,mpnz
@@ -900,16 +899,6 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   if (any(at%npspcode == PSPCODE_PAW) .or. any(at%npspcode == PSPCODE_PSPIO)) then
      pot_add = f_malloc0(n1i*n2i*dpbox%n3pi, id = "pot_add")
   end if
-
-  !conditions for periodicity in the three directions
-  peri=domain_periodic_dims(dpbox%mesh%dom)
-  perx=peri(1)!(dpbox%geocode /= 'F')
-  pery=peri(2)!(dpbox%geocode == 'P')
-  perz=peri(3)!(dpbox%geocode /= 'F')
-
-  call ext_buffers(perx,nbl1,nbr1)
-  call ext_buffers(pery,nbl2,nbr2)
-  call ext_buffers(perz,nbl3,nbr3)
 
   if (dpbox%n3pi >0 .and. .not. htoobig) then
 
@@ -1083,9 +1072,9 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   tt=0.d0
   do j3=1,n3pi
      indj3=(j3-1)*n1i*n2i
-     do i2= -nbl2,n2i-nbl2-1!2*n2+1+nbr2
-        indj23=1+nbl1+(i2+nbl2)*n1i+indj3
-        do i1= -nbl1,n1i-nbl1-1!2*n1+1+nbr1
+     do i2= 1,n2i
+        indj23=(i2-1)*n1i+indj3
+        do i1= 1,n1i
            ind=i1+indj23
            tt=tt+pot_ion(ind)
         enddo
@@ -1288,11 +1277,16 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
 
            !do not add the local part for the vacancy
            if (nloc /= 0) then
+              !conditions for periodicity in the three directions
+              peri=domain_periodic_dims(dpbox%mesh%dom)
+              perx=peri(1)!(dpbox%geocode /= 'F')
+              pery=peri(2)!(dpbox%geocode == 'P')
+              perz=peri(3)!(dpbox%geocode /= 'F')
 
               do i3=isz,iez
                  !call ind_positions(perz,i3,n3,j3,goz)
-                 call ind_positions_new(perz,i3,n3i,j3,goz)
-                 j3=j3+nbl3+1
+                 call ind_positions_new(perz,i3,dpbox%nbox(:,3),j3,goz)
+                 j3=j3+1
                  indj3=(j3-i3s)*n1i*n2i
                  if (goz .and. j3 >= i3s .and. j3 <=  i3s+n3pi-1) then
                     zp = mpz(i3-isz)
@@ -1301,8 +1295,8 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
                     zsq=z**2
                     do i2=isy,iey
                        !call ind_positions(pery,i2,n2,j2,goy)
-                       call ind_positions_new(pery,i2,n2i,j2,goy)
-                       indj23=1+nbl1+(j2+nbl2)*n1i+indj3
+                       call ind_positions_new(pery,i2,dpbox%nbox(:,2),j2,goy)
+                       indj23=1+j2*n1i+indj3
                        if (goy) then
                           yp = zp*mpy(i2-isy)
                           if (abs(yp) < mp_tiny) cycle
@@ -1310,7 +1304,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
                           yzsq=y**2+zsq
                           do i1=isx,iex
                              !call ind_positions(perx,i1,n1,j1,gox)
-                             call ind_positions_new(perx,i1,n1i,j1,gox)
+                             call ind_positions_new(perx,i1,dpbox%nbox(:,1),j1,gox)
                              if (gox) then
                                 xp = yp*mpx(i1-isx)
                                 if (abs(xp) < mp_tiny) cycle
@@ -1544,20 +1538,17 @@ END SUBROUTINE createIonicPotential
 subroutine ind_positions_new(periodic,i,ni,j,go)
   implicit none
   logical, intent(in) :: periodic
-  integer, intent(in) :: i,ni
+  integer, intent(in) :: i
+  integer, dimension(2), intent(in) :: ni
   logical, intent(out) :: go
   integer, intent(out) :: j
 
   if (periodic) then
      go=.true.
-     j=modulo(i,ni)
+     j=modulo(i,ni(2)-ni(1))
   else
-     j=i
-     if (i >= -14 .and. i <= ni-15) then
-        go=.true.
-     else
-        go=.false.
-     end if
+     go = (i >= ni(1) .and. i < ni(2))
+     j=i-ni(1)
   end if
 
 END SUBROUTINE ind_positions_new
@@ -1689,7 +1680,6 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
   use module_atoms
   use module_dpbox
 !!$  use multipole, only: gaussian_density
-  use bounds, only: ext_buffers
   use pseudopotentials, only: psp_dict_fill_all
   use at_domain, only: domain_periodic_dims
   use gaussians
@@ -1706,10 +1696,9 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
   !Local variables
   real(gp), parameter :: mp_tiny = 1.e-30_gp
   logical, parameter :: htoobig=.false.,check_potion=.false.,use_iterator=.false.
-  logical :: perx,pery,perz
   integer :: j3,nmpx,nmpy,nmpz
   integer :: i1,i2,i3,ityp,nspin,indj3,indj23,n1i,n2i,n3i
-  integer :: ind,nbl1,nbr1,nbl2,nbr2,n3pi,nbl3,nbr3,i3s
+  integer :: ind,n3pi,i3s
   real(kind=8) :: cutoff,tt,rx,ry,rz
   real(kind=8) :: x,y,z,rholeaked,rholeaked_tot
   real(kind=8) :: hxh,hyh,hzh,tt_tot,potxyz
@@ -1717,7 +1706,6 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
   real(gp) :: ehart
   type(atoms_data) :: at
   type(dictionary), pointer :: dict
-  logical, dimension(3) :: peri
   real(dp), dimension(2) :: charges_mpi
   real(dp), dimension(:), allocatable :: potion_corr
   real(dp), dimension(:), allocatable  :: mpx,mpy,mpz
@@ -1777,20 +1765,6 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
 
   !Creates charge density arising from the ionic PSP cores
   call f_zero(pot_ion(1),dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3pi)
-
-
-  if (.not. use_iterator) then
-     peri=domain_periodic_dims(dpbox%mesh%dom)
-     !conditions for periodicity in the three directions
-     perx=peri(1)!(dpbox%geocode /= 'F')
-     pery=peri(2)!(dpbox%geocode == 'P')
-     perz=peri(3)!(dpbox%geocode /= 'F')
-
-     !Calculate external buffers for each direction
-     call ext_buffers(perx,nbl1,nbr1)
-     call ext_buffers(pery,nbl2,nbr2)
-     call ext_buffers(perz,nbl3,nbr3)
-  end if
 
   if (dpbox%n3pi >0 .and. .not. htoobig) then
 
@@ -1966,9 +1940,9 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
   else
      do j3=1,n3pi
         indj3=(j3-1)*n1i*n2i
-        do i2= -nbl2,n2i-nbl2-1!2*n2+1+nbr2
-           indj23=1+nbl1+(i2+nbl2)*n1i+indj3
-           do i1= -nbl1,n1i-nbl1-1!2*n1+1+nbr1
+        do i2= 1,n2i
+           indj23=(i2-1)*n1i+indj3
+           do i1= 1,n1i
               ind=i1+indj23
               tt=tt+pot_ion(ind)
            enddo
@@ -2029,11 +2003,11 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
            !calculate pot_ion with an explicit error function to correct in the case of big grid spacings
            !for the moment works only in the isolated BC case
            do i3=1,n3pi
-              z=real(i3+i3s-1-nbl3-1,gp)*hzh
+              z=real(i3+i3s-1+dpbox%nbox(1,3)-1,gp)*hzh
               do i2=1,n2i
-                 y=real(i2-nbl2-1,gp)*hyh
+                 y=real(i2+dpbox%nbox(1,2)-1,gp)*hyh
                  do i1=1,n1i
-                    x=real(i1-nbl1-1,gp)*hxh
+                    x=real(i1+dpbox%nbox(1,1)-1,gp)*hxh
                     ind=i1+(i2-1)*n1i+(i3-1)*n1i*n2i
                     !if (i1==49 .and. i2==46 .and. i3==44) then
                     call sum_erfcr(at%astruct%nat,at%astruct%ntypes,x,y,z,at%astruct%iatype,at%nelpsp,at%psppar,&
@@ -2086,11 +2060,11 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
         !add to pot_ion an explicit error function to correct in the case of big grid spacing
         !for the moment works only in the isolated BC case
         do i3=1,n3pi
-           z=real(i3+i3s-1-nbl3-1,gp)*hzh
+           z=real(i3+i3s-1+dpbox%nbox(1,3)-1,gp)*hzh
            do i2=1,n2i
-              y=real(i2-nbl2-1,gp)*hyh
+              y=real(i2+dpbox%nbox(1,2)-1,gp)*hyh
               do i1=1,n1i
-                 x=real(i1-nbl1-1,gp)*hxh
+                 x=real(i1+dpbox%nbox(1,1)-1,gp)*hxh
                  ind=i1+(i2-1)*n1i+(i3-1)*n1i*n2i
                  call sum_erfcr(at%astruct%nat,at%astruct%ntypes,x,y,z,at%astruct%iatype,at%nelpsp,at%psppar,at%astruct%rxyz,potxyz)
                  pot_ion(ind)=pot_ion(ind)+potxyz

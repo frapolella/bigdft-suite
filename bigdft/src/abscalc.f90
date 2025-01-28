@@ -483,7 +483,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
    if (iproc==0 .and. get_verbose_level() > 0) call print_memory_estimation(mem)
 
    !complete dpbox initialization
-   call dpbox_set(dpcom,KSwfn%Lzd%Glr%mesh,xc,iproc,nproc,FMPI_COMM_WORLD,&
+   call dpbox_set(dpcom,KSwfn%Lzd%Glr%mesh,KSwfn%Lzd%Glr%nboxi,xc,iproc,nproc,FMPI_COMM_WORLD,&
         !in%PSolver_groupsize, &
         in%SIC%approach,nspin)!
    !,in%matacc%PSolver_igpu)
