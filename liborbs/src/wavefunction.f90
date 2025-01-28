@@ -1589,7 +1589,6 @@ contains
     integer :: mp_isf, ispinor, icomp
     integer :: ithread, nthread
     integer, dimension(2,3) :: nbox
-    real(gp), dimension(3) :: oxyz
     type(f_scalar) :: expo
     type(box_iterator) :: boxit
     real(gp) :: gaussian_radial_value, prefactor
@@ -1601,15 +1600,11 @@ contains
     mp_isf = 0
     if (present(mp_isf_order)) mp_isf = mp_isf_order
 
-    oxyz = rxyz - [cell_r(view%lr%mesh, view%lr%nboxi(1,1) + 1, 1), &
-         & cell_r(view%lr%mesh, view%lr%nboxi(1,2) + 1, 2), &
-         & cell_r(view%lr%mesh, view%lr%nboxi(1,3) + 1, 3)]
-
     expo = 0.5_gp / sigma / sigma
     prefactor = sqrt(view%lr%mesh%volume_element)
 
     !first calculate the box that the gaussian would have without MP treatment
-    nbox = box_nbox_from_cutoff(view%lr%mesh, oxyz + view%lr%bit%oxyz, cut)
+    nbox = box_nbox_from_cutoff(view%lr%mesh, rxyz + view%lr%bit%oxyz, cut)
     !then further enlarge such box in each dimension in the case of separable MP treatment
     if (mp_initialized()) then
        nbox(1,:) = nbox(1,:) - mp_isf
@@ -1619,7 +1614,7 @@ contains
     call box_iter_set_nbox(view%lr%bit, nbox = nbox)
     if (mp_isf > 0) then
        call mp_gaussian_workarrays(nterms, nbox, abs(expo), lxyz, &
-            oxyz, view%lr%mesh%hgrids)
+            rxyz, view%lr%mesh%hgrids)
     end if
 
     do icomp = 1, view%manager%nspinor / min(2, view%manager%nspinor)
@@ -1636,7 +1631,7 @@ contains
           ispinor = icomp * min(2, view%manager%nspinor)
           view%c%mem(boxit%ind, ispinor) = &
                view%c%mem(boxit%ind, ispinor) + &
-               prefactor * gaussian_radial_value(expo, oxyz, &
+               prefactor * gaussian_radial_value(expo, rxyz, &
                nterms, factors(1, icomp), lxyz, boxit, mp_isf)
        end do
        !$omp end parallel

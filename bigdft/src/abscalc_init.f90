@@ -813,7 +813,7 @@ subroutine localize_projectors(iproc,nproc,mesh,cpmult,fpmult,rxyz,&
         dom=change_domain_BC(mesh%dom,geocode='F')
         !call init_lr(nl%projs(iat)%region%plr, 'F', 0.5_gp * mesh%hgrids, &
         call init_lr(nl%projs(iat)%region%plr, dom, 0.5_gp * mesh%hgrids, &
-             nb, nbox, .false., at%astruct%dom, .false.)
+             nb, nbox, .false., .false.)
 
         nl%projs(iat)%region%plr%wfd%nseg_f=mseg
         nl%projs(iat)%region%plr%wfd%nvctr_f=mvctr

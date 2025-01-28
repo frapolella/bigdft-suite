@@ -130,12 +130,12 @@ module unitary_tests
 
             !ind=tmb%orbs%ispot(iorb)-1
             ind=0
-            i3s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,3)+1
-            i3e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,3)
-            i2s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,2)+1
-            i2e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,2)
-            i1s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,1)+1
-            i1e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,1)
+            i3s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,3)-tmb%ham_descr%Lzd%Glr%nboxi(1,3)+1
+            i3e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,3)-tmb%ham_descr%Lzd%Glr%nboxi(2,3)
+            i2s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,2)-tmb%ham_descr%Lzd%Glr%nboxi(1,2)+1
+            i2e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,2)-tmb%ham_descr%Lzd%Glr%nboxi(2,2)
+            i1s=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(1,1)-tmb%ham_descr%Lzd%Glr%nboxi(1,1)+1
+            i1e=tmb%ham_descr%Lzd%Llr(ilr)%nboxi(2,1)-tmb%ham_descr%Lzd%Glr%nboxi(2,1)
             !do i3=1,tmb%ham_descr%Lzd%Llr(ilr)%d%n3i
             do i3=i3s,i3e
                ii3=modulo(i3-1,tmb%ham_descr%Lzd%glr%mesh%ndims(3))+1
@@ -314,11 +314,11 @@ module unitary_tests
           !!end do
           !!$omp end do
           !!$omp end parallel
-          is3 = modulo(1+lzd%llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+          is3 = modulo(1+lzd%llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
           ie3 = is3+lzd%llr(ilr)%mesh%ndims(3)-1
-          is2 = modulo(1+lzd%llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+          is2 = modulo(1+lzd%llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
           ie2 = is2+lzd%llr(ilr)%mesh%ndims(2)-1
-          is1 = modulo(1+lzd%llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+          is1 = modulo(1+lzd%llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
           ie1 = is1+lzd%llr(ilr)%mesh%ndims(1)-1
           i = 0
           !$omp parallel default(none) &

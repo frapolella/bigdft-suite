@@ -39,7 +39,7 @@ subroutine define_lr(lr,tree_posinp,crmult,frmult,hgrids)
 
   rxyz=f_malloc(src=atoms%astruct%rxyz,id='rxyz')
 
-  call lr_set(lr,0,GPU,.true.,crmult,frmult,hgrids,rxyz,atoms,.true.,.false.)
+  call lr_set(lr,0,GPU,.true.,crmult,frmult,hgrids,rxyz,atoms,.false.)
 
   call f_free(rxyz)
 

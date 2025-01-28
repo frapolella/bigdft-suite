@@ -434,7 +434,7 @@ subroutine define_confinement_data(confdatarr,orbs,rxyz,at,hx,hy,hz,&
      icenter=confinementCenter(orbs%isorb+iorb)
      confdatarr(iorb) = confinement_data(confpotorder, &
           potentialprefac(at%astruct%iatype(icenter)), lzd%llr(ilr), &
-          rxyz(1,icenter), lzd%glr%mesh)
+          rxyz(1,icenter))
   end do
 
 end subroutine define_confinement_data
