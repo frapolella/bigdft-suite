@@ -56,12 +56,9 @@ module bounds
   public :: ext_buffers,ext_buffers_coarse
   public :: make_bounds_per
   public :: make_all_ib_per
-  public :: isf_box_buffers!geocode_buffers
-  public :: locreg_mesh_origin
   public :: nullify_convolutions_bounds
   public :: deallocate_convolutions_bounds
   public :: copy_convolutions_bounds
-  public :: locreg_mesh_coarse_origin
 
   contains
 
@@ -1000,117 +997,5 @@ module bounds
       enddo
 
     END SUBROUTINE make_logrid_f
-
-    pure function isf_box_buffers(peri_local,peri_global) result(nl)
-      implicit none
-      logical, dimension(3), intent(in) :: peri_local,peri_global
-      integer, dimension(3) :: nl
-      !local variables
-      integer, dimension(3) :: nr
-
-      call ext_buffers(peri_local,nl,nr)
-      ! If the global box has non-free boundary conditions, the shift is already
-      ! contained in nsi1,nsi2,nsi3 and does not need to be subtracted.
-      where(peri_global) nl=0
-    end function isf_box_buffers
-
-!!$    !should not be used anymore
-!!$    subroutine geocode_buffers(geocode_local, geocode_global, nl1, nl2, nl3)
-!!$      implicit none
-!!$      character(len=1), intent(in) :: geocode_local, geocode_global !< @copydoc poisson_solver::doc::geocode
-!!$      integer, intent(out) :: nl1, nl2, nl3
-!!$      !local variables
-!!$      logical :: perx_local, pery_local, perz_local
-!!$      logical :: perx_global,pery_global,perz_global
-!!$      integer :: nr1, nr2, nr3
-!!$
-!!$      !conditions for periodicity in the three directions
-!!$      perx_local=(geocode_local /= 'F')
-!!$      pery_local=(geocode_local == 'P')
-!!$      perz_local=(geocode_local /= 'F')
-!!$      perx_global=(geocode_global /= 'F')
-!!$      pery_global=(geocode_global == 'P')
-!!$      perz_global=(geocode_global /= 'F')
-!!$
-!!$      call ext_buffers(perx_local, nl1, nr1)
-!!$      call ext_buffers(pery_local, nl2, nr2)
-!!$      call ext_buffers(perz_local, nl3, nr3)
-!!$
-!!$      ! If the global box has non-free boundary conditions, the shift is already
-!!$      ! contained in nsi1,nsi2,nsi3 and does not need to be subtracted.
-!!$      if (perx_global) then
-!!$          nl1 = 0
-!!$      end if
-!!$      if (pery_global) then
-!!$          nl2 = 0
-!!$      end if
-!!$      if (perz_global) then
-!!$          nl3 = 0
-!!$      end if
-!!$
-!!$    end subroutine geocode_buffers
-
-    pure function locreg_mesh_coarse_origin(mesh) result(or)
-      use box, only: cell,cell_r
-      use at_domain, only: domain_periodic_dims
-      use f_precisions, only: f_double
-      implicit none
-      type(cell), intent(in) :: mesh
-      real(f_double), dimension(3) :: or
-      !local variables
-      logical, dimension(3) :: peri
-      integer :: nbli,i
-
-      !buffers associated to the geocode
-      !conditions for periodicity in the three directions
-      peri=domain_periodic_dims(mesh%dom)
-      do i=1,3
-         call ext_buffers_coarse(peri(i),nbli)
-         or(i)=cell_r(mesh,nbli+1,dim=i)
-      end do
-
-    end function locreg_mesh_coarse_origin
-
-
-    pure function locreg_mesh_origin(mesh) result(or)
-      use box, only: cell,cell_r
-      use at_domain, only: domain_periodic_dims
-      use f_precisions, only: f_double
-      implicit none
-      type(cell), intent(in) :: mesh
-      real(f_double), dimension(3) :: or
-      !local variables
-      logical, dimension(3) :: peri
-      integer :: nbli,nbri,i
-
-      !buffers associated to the geocode
-      !conditions for periodicity in the three directions
-      peri=domain_periodic_dims(mesh%dom)
-      do i=1,3
-         call ext_buffers(peri(i),nbli,nbri)
-         or(i)=cell_r(mesh,nbli+1,dim=i)
-      end do
-
-    end function locreg_mesh_origin
-
-!!$    pure function locreg_mesh_origin(mesh) result(or)
-!!$      use box, only: cell,cell_r,cell_periodic_dims
-!!$      use module_defs, only: gp
-!!$      implicit none
-!!$      type(cell), intent(in) :: mesh
-!!$      real(gp), dimension(3) :: or
-!!$      !local variables
-!!$      logical, dimension(3) :: peri
-!!$      integer :: nbli,nbri,i
-!!$
-!!$      !buffers associated to the geocode
-!!$      !conditions for periodicity in the three directions
-!!$      peri=cell_periodic_dims(mesh)
-!!$      do i=1,3
-!!$         call ext_buffers(peri(i),nbli,nbri)
-!!$         or(i)=cell_r(mesh,nbli+1,dim=i)
-!!$      end do
-!!$
-!!$    end function locreg_mesh_origin
 
 end module bounds

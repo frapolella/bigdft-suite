@@ -82,13 +82,11 @@ module locregs
   public :: deallocate_locreg_descriptors
   public :: draw_locregs
   public :: check_overlap
-  public :: get_isf_offset, lr_broadcast_wfd
+  public :: lr_broadcast_wfd
   public :: array_dim, grid_dim
   public :: lr_merge_to_dict, lr_set_from_dict
   public :: print_lr_compression
   public :: read_lr_txt, read_lr_bin
-  public :: read_array_txt, read_array_bin
-  public :: dump_array_txt, dump_array_bin
   public :: lr_reformat, lr_do_reformat, lr_rewrap
   public :: nullify_interacting_locreg, deallocate_interacting_locreg
   public :: lr_resize
@@ -125,6 +123,8 @@ module locregs
   
   ! Used only in liborbs:
   public :: ensure_locreg_bounds
+  public :: read_array_txt, read_array_bin
+  public :: dump_array_txt, dump_array_bin
   public :: store_lr
   public :: lr_is_stored, lr_is_stolen
   public :: lr_accumulate
@@ -132,7 +132,6 @@ module locregs
   interface lr_accumulate
      module procedure acc_from_tensprod, acc_from_tensprod_cossin
   end interface lr_accumulate
-
 
   character(len = *), parameter :: KEY_HGRIDS = "hgrids"
   character(len = *), parameter :: KEY_NDIMS = "ndims"
@@ -1897,34 +1896,6 @@ contains
 
     end subroutine lr_box
 
-    !>get the offset of the isf description of the support function
-    pure function get_isf_offset(lr,mesh_global) result(ioffset)
-      use box, only: cell
-      use at_domain, only: domain_periodic_dims
-      use bounds, only: isf_box_buffers
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      type(cell), intent(in) :: mesh_global
-      integer, dimension(3) :: ioffset
-      !local variables
-      logical, dimension(3) :: peri_local,peri_global
-      integer, dimension(3) :: nli
-      !integer :: nl1, nl2, nl3, nr1, nr2, nr3
-
-      !geocode_buffers
-      !conditions for periodicity in the three directions
-      peri_local=domain_periodic_dims(lr%mesh%dom)
-      peri_global=domain_periodic_dims(mesh_global%dom)
-
-      nli=isf_box_buffers(peri_local,peri_global)
-
-      ! offset
-      ioffset(1) = lr%nboxi(1,1) - nli(1) - 1
-      ioffset(2) = lr%nboxi(1,2) - nli(2) - 1
-      ioffset(3) = lr%nboxi(1,3) - nli(3) - 1
-
-    end function get_isf_offset
-    
     subroutine draw_locregs(nlr,hx,hy,hz,Llr)
       use liborbs_precisions
       use compression
