@@ -1370,7 +1370,7 @@ contains
     rho = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='rho')
 
     !here the potential can be used for building the density
-    call dpbox_set(dpbox, Lzd%Glr%mesh, xc, iproc, nproc, bigdft_mpi%mpi_comm, &
+    call dpbox_set(dpbox, Lzd%Glr%mesh, Lzd%Glr%nboxi, xc, iproc, nproc, bigdft_mpi%mpi_comm, &
          "NONE", nspin)
 
     !components of the charge density

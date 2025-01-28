@@ -107,20 +107,20 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      call initialize_DFT_local_fields(denspot, in%ixc, in%nspin, in%alpha_hartree_fock)
 
      !here the initialization of dpbox can be set up
-     call dpbox_set(denspot%dpbox,Lzd%Glr%mesh,denspot%xc,iproc,nproc,bigdft_mpi%mpi_comm, &
+     call dpbox_set(denspot%dpbox,Lzd%Glr%mesh,Lzd%Glr%nboxi,denspot%xc,iproc,nproc,bigdft_mpi%mpi_comm, &
           in%SIC%approach, in%nspin)
 
      ! Create the Poisson solver kernels.
      call system_initKernels(.true.,iproc,nproc,domain_geocode(atoms%astruct%dom),in,denspot)
      call system_createKernels(in,denspot, (get_verbose_level() > 1))
      if (denspot%pkernel%method .hasattr. 'rigid') then
-        call epsilon_cavity(atoms,rxyz,denspot%pkernel)
+        call epsilon_cavity(denspot%dpbox,atoms,rxyz,denspot%pkernel)
         !allocate cavity, in the case of nonvacuum treatment
      else if (denspot%pkernel%method /= 'VAC') then
           call pkernel_allocate_cavity(denspot%pkernel,&
           vacuum=.not. (denspot%pkernel%method .hasattr. 'sccs'))
 
-          call epsinnersccs_cavity(atoms,rxyz,denspot%pkernel)
+          call epsinnersccs_cavity(denspot%dpbox,atoms,rxyz,denspot%pkernel)
 
      end if
   end if

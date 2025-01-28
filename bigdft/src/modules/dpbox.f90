@@ -46,6 +46,7 @@ module module_dpbox
      integer :: ndimrho               !< n1i*n2i*n3i = dpbox%ndims(1)*dpbox%ndims(2)*dpbox%ndims(3)
      integer :: ndimrhopot            !< dpbox%ndims(1)*dpbox%ndims(2)*dpbox%n3d*dpbox%nrhodim
      type(cell) :: mesh !<defines the cell of the system
+     integer, dimension(2, 3) :: nbox !< defines the position of the cell in the global indexing
      !>iterator over the potential degrees of freedom
      type(box_iterator) :: bitp 
      !>iterator for the density
@@ -67,12 +68,8 @@ module module_dpbox
     !private
     integer, dimension(2,3) :: nbox      !< Specify a sub-box to iterate over the points (ex. around atoms)
                                          !! start and end points for each direction
-    integer :: n1i,n2i,n3i               !< 3D dimension of the whole grid
     integer :: i3s                       !< Index of the first z plane for the mpi process i.e. from i3s:i3s+n3pi-1 
     integer :: n3_iter                   !< Indicate Z dimension when iter depending on should be n3pi,n3p,n3d
-    integer :: nbl1,nbr1                 !< Size of left and right buffers in x direction
-    integer :: nbl2,nbr2                 !< Size of left and right buffers in y direction
-    integer :: nbl3,nbr3                 !< Size of left and right buffers in z direction
     logical :: perx,pery,perz            !< Conditions for periodicity in the three directions
     logical :: whole                     !< Iterate over the whole box or not
     type(denspot_distribution), pointer :: dpbox_ptr !< Private pointer to the original dpbox on which we are iterating
@@ -157,15 +154,15 @@ contains
   END SUBROUTINE dpbox_free
 
   !> Initialize dpbox from the local zone descriptors
-  subroutine dpbox_set(dpbox,mesh,xc,iproc,nproc,mpi_comm,&
+  subroutine dpbox_set(dpbox,mesh,nbox,xc,iproc,nproc,mpi_comm,&
        SICapproach,nspin)!
     use module_xc
-    use bounds, only: locreg_mesh_origin
     use wrapper_MPI, only: mpi_environment_set
     implicit none
     integer, intent(in) :: iproc,nproc,mpi_comm,nspin
     character(len=4), intent(in) :: SICapproach
     type(cell), intent(in) :: mesh
+    integer, dimension(2, 3), intent(in) :: nbox
     type(xc_info), intent(in) :: xc
     type(denspot_distribution), intent(out) :: dpbox
     !local variables
@@ -178,6 +175,7 @@ contains
 
     !the reference mesh should be copied from the Glr
     dpbox%mesh=mesh
+    dpbox%nbox = nbox
 
     !if the taskgroup size is not a divisor of nproc do not create taskgroups
 !!$  if (nproc > 1 .and. PS_groupsize > 0 .and. &
@@ -200,7 +198,9 @@ contains
 
 !!$    dpbox%bitd=box_iter(dpbox%mesh,&
 !!$       origin=locreg_mesh_origin(dpbox%mesh),i3s=i3sd,n3p=n3d)
-    or = locreg_mesh_origin(dpbox%mesh)
+    or = (/ cell_r(dpbox%mesh, 1 - dpbox%nbox(1,1), dim = 1), &
+       cell_r(dpbox%mesh, 1 - dpbox%nbox(1,2), dim = 2), &
+       cell_r(dpbox%mesh, 1 - dpbox%nbox(1,3), dim = 3) /)
     dpbox%bitp=box_iter(dpbox%mesh,origin=or,i3s=i3sp,n3p=n3p)
 
   end subroutine dpbox_set
@@ -381,16 +381,7 @@ contains
     boxit%ind = -1
     boxit%ibox(:) = -1
     boxit%nbox(:,:) = -1
-    boxit%n1i = -1
-    boxit%n2i = -1
-    boxit%n3i = -1
     boxit%i3s = -1
-    boxit%nbl1 = -1
-    boxit%nbr1 = -1
-    boxit%nbl2 = -1
-    boxit%nbr2 = -1
-    boxit%nbl3 = -1
-    boxit%nbr3 = -1
     boxit%x = 0.0_gp
     boxit%y = 0.0_gp
     boxit%z = 0.0_gp
@@ -427,10 +418,6 @@ contains
 
     !Associate the original objects
     boxit%dpbox_ptr => dpbox
-    !Distributed dimension over dpbox%ndims(3) in parallel
-    boxit%n1i = boxit%dpbox_ptr%mesh%ndims(1)
-    boxit%n2i = boxit%dpbox_ptr%mesh%ndims(2)
-    boxit%n3i = boxit%dpbox_ptr%mesh%ndims(3)
     !This is correct for a potential not a density
     !Index of the first z plane between 1:n3_iter
     boxit%i3s = boxit%dpbox_ptr%i3s + boxit%dpbox_ptr%i3xcsh
@@ -466,14 +453,7 @@ contains
     else
       !We iterate over the whole box
       boxit%whole = .true.
-      boxit%nbox(1,3) = -boxit%nbl3
-      boxit%nbox(2,3) = dpbox%mesh%ndims(3) - boxit%nbl3-1
-      !mesh%ndims(2) contains nbr2
-      boxit%nbox(1,2) = -boxit%nbl2
-      boxit%nbox(2,2) = dpbox%mesh%ndims(2) - boxit%nbl2-1
-      !mesh%ndims(1) contains nbr1
-      boxit%nbox(1,1) = -boxit%nbl1
-      boxit%nbox(2,1) = dpbox%mesh%ndims(1) - boxit%nbl1-1
+      boxit%nbox = dpbox%nbox
     end if
 
     ! ithread and nthread (define here because dpbox_next is pure)
@@ -542,12 +522,12 @@ contains
           exit loop_ind
         end if
         !Check if this point is inside the box
-        call ind_positions_new(boxit%perz,boxit%ibox(3),boxit%n3i,boxit%iz,goz) 
-        boxit%iz = boxit%iz + boxit%nbl3 + 1
+        call ind_positions_new(boxit%perz,boxit%ibox(3),boxit%dpbox_ptr%nbox(:,3),boxit%iz,goz) 
+        boxit%iz = boxit%iz + 1
         if ( .not.(boxit%iz >= boxit%i3s .and. boxit%iz <= boxit%i3s+boxit%n3_iter-1) ) cycle
-        call ind_positions_new(boxit%pery,boxit%ibox(2),boxit%n2i,boxit%iy,goy)
+        call ind_positions_new(boxit%pery,boxit%ibox(2),boxit%dpbox_ptr%nbox(:,2),boxit%iy,goy)
         if (.not.goy) cycle
-        call ind_positions_new(boxit%perx,boxit%ibox(1),boxit%n1i,boxit%ix,gox)
+        call ind_positions_new(boxit%perx,boxit%ibox(1),boxit%dpbox_ptr%nbox(:,1),boxit%ix,gox)
         !Check if in the box
         !if (boxit%iz >= boxit%i3s .and. boxit%iz <= boxit%i3s+boxit%n3_iter-1 .and. goy .and. gox ) then
         if (gox) then
@@ -556,9 +536,9 @@ contains
           niter = niter - 1
           if (niter == 0) then
             !We calculate ind (index for pot_ion) and x,y and z and we leave!
-            boxit%ind = boxit%ix+1 + boxit%nbl1 &
-                    & + (boxit%iy+boxit%nbl2)*boxit%n1i &
-                    & + (boxit%iz-boxit%i3s)*boxit%n1i*boxit%n2i
+            boxit%ind = boxit%ix + 1 &
+                    & + boxit%iy*boxit%dpbox_ptr%mesh%ndims(1) &
+                    & + (boxit%iz-boxit%i3s)*boxit%dpbox_ptr%mesh%ndims(1)*boxit%dpbox_ptr%mesh%ndims(2)
             boxit%x = real(boxit%ibox(1),gp)*boxit%dpbox_ptr%mesh%hgrids(1)
             boxit%y = real(boxit%ibox(2),gp)*boxit%dpbox_ptr%mesh%hgrids(2)
             boxit%z = real(boxit%ibox(3),gp)*boxit%dpbox_ptr%mesh%hgrids(3)
@@ -603,7 +583,7 @@ contains
     !Local variables
     type(dpbox_iterator) :: boxit
     integer :: n1i,n2i,n3i,i3s,n3pi
-    integer :: nbl1,nbl2,nbl3,nbr1,nbr2,nbr3,isx,isy,isz,iex,iey,iez
+    integer :: isx,isy,isz,iex,iey,iez
     integer :: i1,i2,i3,j1,j2,j3,indj3,indj23,ind,it,nt,niter
     logical :: perx,pery,perz,gox,goy,goz
     !$ integer :: omp_get_thread_num,omp_get_num_threads
@@ -645,27 +625,27 @@ contains
       iez=nbox(2,3)
       boxit = dpbox_iter(dpbox,idpbox,nbox,check=.false.)
     else
-      isz = -nbl3
-      iez = dpbox%mesh%ndims(3) - nbl3-1
-      isy = -nbl2
-      iey = dpbox%mesh%ndims(2) - nbl2-1
-      isx = -nbl1
-      iex = dpbox%mesh%ndims(1) - nbl1-1
+      isz = dpbox%nbox(1,1)
+      iez = dpbox%nbox(2,1)
+      isy = dpbox%nbox(1,2)
+      iey = dpbox%nbox(2,2)
+      isx = dpbox%nbox(1,3)
+      iex = dpbox%nbox(2,3)
       boxit = dpbox_iter(dpbox,idpbox,check=.false.)
     end if
 
     niter = it+1
     do i3=isz,iez
-       call ind_positions_new(perz,i3,n3i,j3,goz) 
-       j3=j3+nbl3+1
+       call ind_positions_new(perz,i3,dpbox%nbox(:,3),j3,goz) 
+       j3=j3+1
        if (goz .and. (j3<i3s.or.j3>i3s+n3pi-1)) cycle
        indj3=(j3-i3s)*n1i*n2i
        do i2=isy,iey
-          call ind_positions_new(pery,i2,n2i,j2,goy)
+          call ind_positions_new(pery,i2,dpbox%nbox(:,2),j2,goy)
           if (goz.and.(.not.goy)) cycle
-          indj23=1+nbl1+(j2+nbl2)*n1i+indj3
+          indj23=1+j2*n1i+indj3
           do i1=isx,iex
-             call ind_positions_new(perx,i1,n1i,j1,gox)
+             call ind_positions_new(perx,i1,dpbox%nbox(:,1),j1,gox)
              if (j3 >= i3s .and. j3 <= i3s+n3pi-1 .and. goy .and. gox) then
                 niter = niter -1
                 if (niter == 0) then
@@ -697,20 +677,17 @@ contains
   pure subroutine ind_positions_new(periodic,i,ni,j,go)
     implicit none
     logical, intent(in) :: periodic
-    integer, intent(in) :: i,ni
+    integer, intent(in) :: i
+    integer, dimension(2), intent(in) :: ni
     logical, intent(out) :: go
     integer, intent(out) :: j
 
     if (periodic) then
        go=.true.
-       j=modulo(i,ni)
+       j=modulo(i,ni(2)-ni(1))
     else
-       j=i
-       if (i >= -14 .and. i <= ni-15) then
-          go=.true.
-       else
-          go=.false.
-       end if
+       go = (i >= ni(1) .and. i < ni(2))
+       j=i-ni(1)
     end if
 
   END SUBROUTINE ind_positions_new

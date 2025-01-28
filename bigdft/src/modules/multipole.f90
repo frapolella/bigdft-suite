@@ -190,7 +190,6 @@ module multipole
       use locregs, only: locreg_descriptors
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use module_atoms, only: atoms_data
-      use bounds, only: isf_box_buffers
       use module_bigdft_output
       use module_bigdft_errors
       use module_bigdft_mpi
@@ -347,11 +346,11 @@ module multipole
       !! This will not works for wires bc.
       !call geocode_buffers('F', cell_geocode(lzd%glr%mesh), nl1, nl2, nl3)
       call calculate_gaussian_1D(is1, ie1, 1, &
-           & denspot%dpbox%mesh, shift, ep, gaussians1, nonzero_startend1)
+           & denspot%dpbox, shift, ep, gaussians1, nonzero_startend1)
       call calculate_gaussian_1D(is2, ie2, 2, &
-           & denspot%dpbox%mesh, shift, ep, gaussians2, nonzero_startend2)
+           & denspot%dpbox, shift, ep, gaussians2, nonzero_startend2)
       call calculate_gaussian_1D(is3, ie3, 3, &
-           & denspot%dpbox%mesh, shift, ep, gaussians3, nonzero_startend3)
+           & denspot%dpbox, shift, ep, gaussians3, nonzero_startend3)
 !!$
 !!$          !here we define a set of gaussians to verify if the norm is preserved
 !!$          do impl=1,ep%nmpl
@@ -546,10 +545,9 @@ module multipole
       end do
 
 
-      nbuf=isf_box_buffers(perif, domain_periodic_dims(denspot%dpbox%mesh%dom))
-      nl1=nbuf(1)
-      nl2=nbuf(2)
-      nl3=nbuf(3)
+      nl1=-denspot%dpbox%nbox(1,1)
+      nl2=-denspot%dpbox%nbox(1,2)
+      nl3=-denspot%dpbox%nbox(1,3)
 
       norm_check = 0.d0
       monopole = 0.d0
@@ -1853,7 +1851,6 @@ module multipole
     subroutine apply_Slm(l,m,mesh_global,hgrids,acell,psi_ob,nphi,Slmphi,integrate_in_sphere,centers)
       use module_precisions
       use liborbs_functions
-      use locregs, only: get_isf_offset
       use orbitalbasis
 !!$      use bounds, only: geocode_buffers
       use box
@@ -4418,18 +4415,18 @@ module multipole
 
  !!end subroutine get_optimal_sigmas
 
- subroutine calculate_gaussian_1D(is, ie, idim, mesh, shift, ep, gaussian_array, nonzero_startend)
+ subroutine calculate_gaussian_1D(is, ie, idim, dpbox, shift, ep, gaussian_array, nonzero_startend)
    use module_bigdft_arrays
    use box
+   use module_dpbox
    use at_domain, only: domain_periodic_dims
-   use bounds, only: isf_box_buffers
    use multipole_base, only: lmax, external_potential_descriptors
    use module_bigdft_profiling
    implicit none
 
    ! Calling arguments
    integer,intent(in) :: is, ie, idim
-   type(cell), intent(in) :: mesh
+   type(denspot_distribution), intent(in) :: dpbox
    real(kind=8),dimension(3),intent(in) :: shift
    type(external_potential_descriptors),intent(in) :: ep
    real(kind=8),dimension(0:lmax,is:ie,ep%nmpl),intent(out) :: gaussian_array
@@ -4452,7 +4449,7 @@ module multipole
    ! Calculate the boundaries of the Gaussian to be calculated. To make it simple, take always the maximum:
    ! - free BC: entire box
    ! - periodic BC: half of the box size, with periodic wrap around
-   peri=domain_periodic_dims(mesh%dom)
+   peri=domain_periodic_dims(dpbox%mesh%dom)
    if (.not.peri(idim)) then
        js = 0
        je = 0
@@ -4460,13 +4457,9 @@ module multipole
        js = -1
        je = 1
    end if
-   perif(1) = .false.
-   perif(2) = .false.
-   perif(3) = .false.
-   nbuf=isf_box_buffers(perif, peri)
 
    !$omp parallel default(none) &
-   !$omp shared(is, ie, shift, idim, ep, gaussian_array, js, je, nonzero_startend,nbuf,mesh) &
+   !$omp shared(is, ie, shift, idim, ep, gaussian_array, js, je, nonzero_startend,nbuf,dpbox) &
    !$omp private(i, x, impl, tt, l, sig, j, dr, gg, nonzero, nonzero_segment)
    !$omp do
    do impl=1,ep%nmpl
@@ -4477,7 +4470,7 @@ module multipole
        do i=is,ie
            tt = huge(1.0d0)
            do j=js,je
-              dr = cell_r(mesh, i - nbuf(idim) + j * mesh%ndims(idim), idim) + &
+              dr = cell_r(dpbox%mesh, i + dpbox%nbox(1, idim) + j * dpbox%mesh%ndims(idim), idim) + &
                    & shift(idim) - ep%mpl(impl)%rxyz(idim)
               if (abs(dr)<abs(tt)) tt = dr
            end do
