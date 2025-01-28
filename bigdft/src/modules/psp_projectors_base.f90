@@ -390,21 +390,19 @@ contains
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
     type(f_enumerator), intent(in) :: method
-    type(locreg_descriptors), intent(in), target, optional :: glr
+    type(locreg_descriptors), intent(in), target :: glr
 
     iter%method = method
-    nullify(iter%glr)
-    if (iter%method == PROJECTION_1D_SEPARABLE) then
-       if (present(glr)) iter%glr => glr
-       if (.not. associated(iter%glr)) &
-            & call f_err_throw("Missing global region for 1D seprable method.", &
-            & err_name = 'BIGDFT_RUNTIME_ERROR')
-    else if (iter%method == PROJECTION_RS_COLLOCATION .or. &
-         & iter%method == PROJECTION_MP_COLLOCATION) then
-    else
+    if (iter%method /= PROJECTION_1D_SEPARABLE .and. &
+         iter%method /= PROJECTION_RS_COLLOCATION .and. &
+         iter%method /= PROJECTION_MP_COLLOCATION) then
        call f_err_throw("Unknown projection method.", &
             & err_name = 'BIGDFT_RUNTIME_ERROR')
     end if
+    iter%glr => glr
+    if (.not. associated(iter%glr)) &
+         & call f_err_throw("Undefined global region for projection method.", &
+         & err_name = 'BIGDFT_RUNTIME_ERROR')
   end subroutine atomic_projector_iter_set_method
 
   subroutine atomic_projector_iter_free(iter)
@@ -516,6 +514,7 @@ contains
     use module_bigdft_mpi
     use f_precisions, only: UNINITIALIZED
     use dictionaries
+    use box
     implicit none
     type(atomic_projector_iter), intent(inout) :: iter
     integer, intent(in) :: ider
@@ -523,6 +522,7 @@ contains
 
     integer :: np
     real(gp) :: scpr, gau_cut
+    real(gp), dimension(3) :: oxyz
 
     if (iter%parent%kind == PROJ_DESCRIPTION_GAUSSIAN) then
        if (iter%method == PROJECTION_1D_SEPARABLE) then
@@ -532,11 +532,17 @@ contains
                ider, iter%lr, gau_cut, iter%parent%rxyz, iter%kpoint, iter%cplx, &
                iter%manager, iter%proj)
        else if (iter%method == PROJECTION_RS_COLLOCATION) then
+          oxyz = [cell_r(iter%lr%mesh, iter%lr%nboxi(1,1)-iter%glr%nboxi(1,1) + 1, 1), &
+               & cell_r(iter%lr%mesh, iter%lr%nboxi(1,2)-iter%glr%nboxi(1,2) + 1, 2), &
+               & cell_r(iter%lr%mesh, iter%lr%nboxi(1,3)-iter%glr%nboxi(1,3) + 1, 3)]
           call gaussian_iter_to_wavelets_collocation(iter%parent%gbasis, iter%giter, &
-               & ider, iter%lr, iter%parent%rxyz, iter%cplx, iter%proj, iter%manager)
+               & ider, iter%lr, iter%parent%rxyz - oxyz, iter%cplx, iter%proj, iter%manager)
        else if (iter%method == PROJECTION_MP_COLLOCATION) then
+          oxyz = [cell_r(iter%lr%mesh, iter%lr%nboxi(1,1)-iter%glr%nboxi(1,1) + 1, 1), &
+               & cell_r(iter%lr%mesh, iter%lr%nboxi(1,2)-iter%glr%nboxi(1,2) + 1, 2), &
+               & cell_r(iter%lr%mesh, iter%lr%nboxi(1,3)-iter%glr%nboxi(1,3) + 1, 3)]
           call gaussian_iter_to_wavelets_collocation(iter%parent%gbasis, iter%giter, &
-               & ider, iter%lr, iter%parent%rxyz, iter%cplx, iter%proj, iter%manager, 16)
+               & ider, iter%lr, iter%parent%rxyz - oxyz, iter%cplx, iter%proj, iter%manager, 16)
        end if
     else if (iter%parent%kind == PROJ_DESCRIPTION_PSPIO) then
        if (iter%method == PROJECTION_1D_SEPARABLE) then

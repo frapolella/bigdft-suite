@@ -373,7 +373,7 @@ contains
           call DFT_PSP_projectors_iter_new(psp_it, nl)
           loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it, ilr = psi_it%ilr, &
                & lr = psi_it%lr, glr = lzd%glr))
-             call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, nwarnings, Lzd%Glr)
+             call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, Lzd%Glr, nwarnings)
              loop_psi_kpt: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
                 call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsi, paw)
                 eproj_sum = eproj_sum + psi_it%kwgt * psi_it%occup * eproj

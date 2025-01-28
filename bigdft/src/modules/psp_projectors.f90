@@ -267,15 +267,15 @@ contains
 
   end function DFT_PSP_projectors_iter_next
 
-  subroutine DFT_PSP_projectors_iter_ensure(iter, kpt, idir, nwarnings, glr)
+  subroutine DFT_PSP_projectors_iter_ensure(iter, kpt, idir, glr, nwarnings)
     use module_bigdft_errors
     use f_enums
     implicit none
     type(DFT_PSP_projector_iter), intent(inout) :: iter
     real(gp), dimension(3) :: kpt
     integer, intent(in) :: idir
+    type(locreg_descriptors), intent(in) :: glr
     integer, intent(out) :: nwarnings
-    type(locreg_descriptors), intent(in), optional :: glr
     
     type(projector_coefficients), pointer :: proj
     type(atomic_projector_iter) :: a_it
@@ -321,15 +321,11 @@ contains
        iter%coeff => proj%coeff
     end if
     call atomic_projector_iter_set_destination(a_it, iter%coeff)
-    if (PROJECTION_1D_SEPARABLE == iter%parent%method) then
-       if (iter%parent%pbasis(iter%iregion)%kind == PROJ_DESCRIPTION_GAUSSIAN .and. &
-            & present(glr)) then
-          call atomic_projector_iter_set_method(a_it, PROJECTION_1D_SEPARABLE, glr)
-       else
-          call atomic_projector_iter_set_method(a_it, PROJECTION_RS_COLLOCATION) 
-       end if
+    if (PROJECTION_1D_SEPARABLE == iter%parent%method .and. &
+         iter%parent%pbasis(iter%iregion)%kind /= PROJ_DESCRIPTION_GAUSSIAN) then
+       call atomic_projector_iter_set_method(a_it, PROJECTION_RS_COLLOCATION, glr)
     else
-       call atomic_projector_iter_set_method(a_it, iter%parent%method)
+       call atomic_projector_iter_set_method(a_it, iter%parent%method, glr)
     end if
 
     call atomic_projector_iter_start(a_it)
