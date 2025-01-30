@@ -369,7 +369,8 @@ def fixed_system(pH=None, mutations=[], system=None, filename=None, pdbid=None,
     if custom_fixing_function is not None:
         resys = custom_fixing_function(sys)
     else:
-        resys = BioQM.BioSystem.from_sys(sys)
+        resys = sys.rename_fragments(BioQM.fragment_name_conversion(sys))
+        resys = BioQM.BioSystem.from_sys(resys)
 
     return resys
 

@@ -686,7 +686,7 @@ class Graph():
 def FragmentTuple(chain, residue, id):
     from collections import namedtuple
     cls = namedtuple('FragmentTuple', 'chain residue id')
-    return cls(chain=chain, residue=residue, id=int(id))
+    return cls(chain=chain.strip(), residue=residue.strip(), id=int(id))
 
 
 def construct_frag_tuple(frag):
