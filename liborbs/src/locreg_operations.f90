@@ -15,75 +15,10 @@ module locreg_operations
   use f_enums
   use f_utils, only: f_zero
   use f_precisions, only: f_address
+  use workarrays, only: memspace_work_arrays_sumrho, memspace_work_arrays_locham, memspace_work_arrays_precond
   implicit none
 
   private
-
-  integer,parameter,public :: NCPLX_MAX = 2
-
-  !> Information for the confining potential to be used in TMB scheme
-  !! The potential is supposed to be defined as prefac*(r-rC)**potorder
-  type, public :: confpot_data
-     integer :: potorder                !< Order of the confining potential
-     integer, dimension(3) :: ioffset   !< Offset for the coordinates of potential lr in global region
-     real(gp) :: prefac                 !< Prefactor
-     real(gp), dimension(3) :: hh       !< Grid spacings in ISF grid
-     real(gp), dimension(3) :: rxyzConf !< Confining potential center in global coordinates
-     real(gp) :: damping                !< Damping factor to be used after the restart
-  end type confpot_data
-
-  !> Contains the work arrays needed for expressing wavefunction in real space
-  !! with all the BC
-  type, public :: workarr_sumrho
-     integer :: nw1,nw2,nxc,nxf
-     real(wp), dimension(:), pointer :: x_c,x_f,w1,w2
-  end type workarr_sumrho
-
-  !> Contains the work arrays needed for hamiltonian application with all the BC
-  type, public :: workarr_locham
-     integer :: nw1,nw2,nxc,nyc,nxf1,nxf2,nxf3,nxf,nyf
-     real(wp), dimension(:), pointer :: w1,w2
-     !for the periodic BC case, these arrays substitute
-     !psifscf,psifscfk,psig,ww respectively
-     real(wp), dimension(:,:), pointer :: x_c,y_c,x_f1,x_f2,x_f3,x_f,y_f
-  end type workarr_locham
-
-  !> Contains the work arrays needed for th preconditioner with all the BC
-  !! Take different pointers depending on the boundary conditions
-  type, public :: workarr_precond
-     integer, dimension(:), pointer :: modul1,modul2,modul3
-     real(wp), dimension(:), pointer :: psifscf,ww,x_f1,x_f2,x_f3,kern_k1,kern_k2,kern_k3
-     real(wp), dimension(:,:), pointer :: af,bf,cf,ef
-     real(wp), dimension(:,:,:), pointer :: xpsig_c,ypsig_c,x_c
-     real(wp), dimension(:,:,:,:), pointer :: xpsig_f,ypsig_f,x_f,y_f
-     real(wp), dimension(:,:,:,:,:), pointer :: z1,z3 ! work array for FFT
-  end type workarr_precond
-
-  type, public :: workarrays_quartic_convolutions
-     real(wp), dimension(:,:,:), pointer :: xx_c, xy_c, xz_c
-     real(wp), dimension(:,:,:), pointer :: xx_f1
-     real(wp), dimension(:,:,:), pointer :: xy_f2
-     real(wp), dimension(:,:,:), pointer :: xz_f4
-     real(wp), dimension(:,:,:,:), pointer :: xx_f, xy_f, xz_f
-     real(wp), dimension(:,:,:), pointer :: y_c
-     real(wp), dimension(:,:,:,:), pointer :: y_f
-     ! The following arrays are work arrays within the subroutine
-     real(wp), dimension(:,:), pointer :: aeff0array, beff0array, ceff0array, eeff0array
-     real(wp), dimension(:,:), pointer :: aeff0_2array, beff0_2array, ceff0_2array, eeff0_2array
-     real(wp), dimension(:,:), pointer :: aeff0_2auxarray, beff0_2auxarray, ceff0_2auxarray, eeff0_2auxarray
-     real(wp), dimension(:,:,:), pointer :: xya_c, xyc_c
-     real(wp), dimension(:,:,:), pointer :: xza_c, xzc_c
-     real(wp), dimension(:,:,:), pointer :: yza_c, yzb_c, yzc_c, yze_c
-     real(wp), dimension(:,:,:,:), pointer :: xya_f, xyb_f, xyc_f, xye_f
-     real(wp), dimension(:,:,:,:), pointer :: xza_f, xzb_f, xzc_f, xze_f
-     real(wp), dimension(:,:,:,:), pointer :: yza_f, yzb_f, yzc_f, yze_f
-  end type workarrays_quartic_convolutions
-
-  type,public :: workarrays_projectors
-     real(wp),pointer,dimension(:,:,:,:) :: wprojx,wprojy,wprojz
-     real(wp),pointer,dimension(:) :: wproj
-     real(wp),pointer,dimension(:,:,:) :: work
-  end type workarrays_projectors
 
   type, public :: workarrays_ocl_sumrho
      integer(f_address) :: psi_c, psi_f
@@ -94,1283 +29,27 @@ module locreg_operations
      integer(f_address) :: psi_c_r, psi_f_r
      integer(f_address) :: psi_c_b, psi_f_b
      integer(f_address) :: psi_c_d, psi_f_d
-
-     integer(f_address), dimension(2) :: b_host
   end type workarrays_ocl_precond
 
-  type, public :: workarrays_tolr
-     integer :: nseg
-     integer, dimension(:), pointer :: nbsegs_cf, keyag_lin_cf
-  end type workarrays_tolr
-
-  public :: psir_to_vpsi,isf_to_daub_kinetic, daub_to_isf_locham
+  public :: isf_to_daub_kinetic, daub_to_isf_locham, psi_to_tpsi
   public :: daub_to_isf_ocl, isf_to_daub_ocl
   public :: full_locham_ocl_async
   public :: precondition_residue_ocl
   public :: density_ocl
-  public :: nullify_confpot_data
   public :: Lpsi_to_global2
   public :: global_to_local_parallel
   public :: boundary_weight
   public :: psi_to_locreg2
   public :: global_to_local
-  public :: nullify_work_arrays_sumrho
-  public :: initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho,reset_work_arrays_sumrho
-  public :: initialize_work_arrays_locham,deallocate_work_arrays_locham,reset_work_arrays_locham
   public :: memspace_work_arrays_sumrho,memspace_work_arrays_locham,memspace_work_arrays_precond
-  public :: allocate_work_arrays,init_local_work_arrays,deallocate_work_arrays
-  public :: deallocate_workarrays_quartic_convolutions,zero_local_work_arrays
-  public :: nullify_workarrays_projectors, allocate_workarrays_projectors, deallocate_workarrays_projectors
-  public :: set_lr_to_lr
-  public :: workarrays_projectors_null
 
   public :: create_ocl_sumrho, deallocate_ocl_sumrho
   public :: set_ocl_sumrho_sync, set_ocl_sumrho_async
   public :: get_ocl_sumrho_sync, get_ocl_sumrho_async
 
   public :: create_ocl_precond, deallocate_ocl_precond
-  public :: set_ocl_precond_b, pin_ocl_precond_b, unpin_ocl_precond_b
-
-  public :: create_workarrays_tolr, deallocate_workarrays_tolr, workarrays_tolr_add_plr, workarrays_tolr_allocate
-  interface create_workarrays_tolr
-     module procedure create_workarrays_tolr_0d, create_workarrays_tolr_1d
-  end interface create_workarrays_tolr
-
-  ! to avoid creating array temporaries
-  interface initialize_work_arrays_sumrho
-      module procedure initialize_work_arrays_sumrho_nlr
-      module procedure initialize_work_arrays_sumrho_llr
-  end interface initialize_work_arrays_sumrho
-
-  interface initialize_work_arrays_locham
-      module procedure initialize_work_arrays_locham_nlr
-      module procedure initialize_work_arrays_locham_llr
-  end interface initialize_work_arrays_locham
 
   contains
-
-    pure function workarrays_projectors_null() result(wp)
-      implicit none
-      type(workarrays_projectors) :: wp
-      call nullify_workarrays_projectors(wp)
-    end function workarrays_projectors_null
-
-    pure subroutine nullify_workarrays_projectors(wp)
-      implicit none
-      type(workarrays_projectors),intent(out) :: wp
-      nullify(wp%wprojx)
-      nullify(wp%wprojy)
-      nullify(wp%wprojz)
-      nullify(wp%wproj)
-      nullify(wp%work)
-    end subroutine nullify_workarrays_projectors
-
-    subroutine allocate_workarrays_projectors(ndims, wp)
-      implicit none
-      integer, dimension(3), intent(in) :: ndims
-      type(workarrays_projectors),intent(inout) :: wp
-      integer,parameter :: nterm_max=20
-      integer,parameter :: nw=65536
-      wp%wprojx = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(1)-1, 1.to.2, 1.to.nterm_max /),id='wprojx')
-      wp%wprojy = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(2)-1, 1.to.2, 1.to.nterm_max /),id='wprojy')
-      wp%wprojz = f_malloc_ptr((/ 1.to.NCPLX_MAX, 0.to.ndims(3)-1, 1.to.2, 1.to.nterm_max /),id='wprojz')
-      wp%wproj = f_malloc_ptr(NCPLX_MAX*maxval(ndims)*2,id='wprojz')
-      wp%work = f_malloc_ptr((/ 0.to.nw, 1.to.2, 1.to.2 /),id='work')
-    end subroutine allocate_workarrays_projectors
-
-    subroutine deallocate_workarrays_projectors(wp)
-      implicit none
-      type(workarrays_projectors),intent(inout) :: wp
-      call f_free_ptr(wp%wprojx)
-      call f_free_ptr(wp%wprojy)
-      call f_free_ptr(wp%wprojz)
-      call f_free_ptr(wp%wproj)
-      call f_free_ptr(wp%work)
-    end subroutine deallocate_workarrays_projectors
-
-    subroutine free_tolr_ptr(tolr)
-      use compression
-      implicit none
-      type(wfd_to_wfd), dimension(:), pointer :: tolr
-      !local variables
-      integer :: ilr
-      if (.not. associated(tolr)) return
-      do ilr=lbound(tolr,1),ubound(tolr,1)
-         call deallocate_wfd_to_wfd(tolr(ilr))
-      end do
-      deallocate(tolr)
-      nullify(tolr)
-    end subroutine free_tolr_ptr
-
-    subroutine create_workarrays_tolr_0d(w, lr)
-      use locregs
-      use dynamic_memory
-      implicit none
-      type(workarrays_tolr), intent(out) :: w
-      type(locreg_descriptors), intent(in) :: lr
-
-      w%keyag_lin_cf = f_malloc_ptr(lr%wfd%nseg_c + lr%wfd%nseg_f, id="nbsegs_cf")
-      nullify(w%nbsegs_cf)
-      w%nseg = 0
-    end subroutine create_workarrays_tolr_0d
-
-    subroutine create_workarrays_tolr_1d(w, lrs)
-      use locregs
-      use dynamic_memory
-      implicit none
-      type(workarrays_tolr), intent(out) :: w
-      type(locreg_descriptors), dimension(:), intent(in) :: lrs
-
-      integer :: nseg, i
-
-      nseg = 0
-      do i = 1, size(lrs)
-         nseg = max(nseg, lrs(i)%wfd%nseg_c + lrs(i)%wfd%nseg_f)
-      end do
-
-      w%keyag_lin_cf = f_malloc_ptr(nseg, id="nbsegs_cf")
-      nullify(w%nbsegs_cf)
-      w%nseg = 0
-    end subroutine create_workarrays_tolr_1d
-
-    subroutine workarrays_tolr_add_plr(w, plr)
-      use locregs
-      use dynamic_memory
-      implicit none
-      type(workarrays_tolr), intent(inout) :: w
-      type(locreg_descriptors), intent(in) :: plr
-
-      w%nseg = max(w%nseg, plr%wfd%nseg_c + plr%wfd%nseg_f)
-    end subroutine workarrays_tolr_add_plr
-    
-    subroutine workarrays_tolr_allocate(w)
-      use locregs
-      use dynamic_memory
-      implicit none
-      type(workarrays_tolr), intent(inout) :: w
-
-      w%nbsegs_cf = f_malloc_ptr(w%nseg, id = "nbsegs_cf")
-    end subroutine workarrays_tolr_allocate
-    
-    subroutine deallocate_workarrays_tolr(w)
-      use dynamic_memory
-      implicit none
-      type(workarrays_tolr), intent(inout) :: w
-
-      call f_free_ptr(w%nbsegs_cf)
-      call f_free_ptr(w%keyag_lin_cf)
-    end subroutine deallocate_workarrays_tolr
-
-    !> initialize the information for matching the localisation region
-    !! of each projector to all the localisation regions of the system
-    subroutine set_lr_to_lr(Plr,Glr,w,lrs,lr_mask)
-      use compression
-      use dictionaries, only: f_err_raise
-      implicit none
-      type(interacting_locreg), intent(inout) :: Plr
-      type(locreg_descriptors), intent(in) :: Glr !<global simulation domain
-      type(workarrays_tolr), intent(inout) :: w
-      !> mask array which is associated to the localization regions of interest in this processor
-      logical, dimension(:), optional, intent(in) :: lr_mask
-      !> descriptors of all the localization regions of the simulation domain
-      !! susceptible to interact with the projector
-      type(locreg_descriptors), dimension(:), optional, intent(in) :: lrs
-      !local variables
-      logical :: overlap
-      integer :: ilr, iilr, ioverlap
-
-      call f_routine(id='set_wfd_to_wfd')
-
-      call free_tolr_ptr(Plr%tolr)
-      call f_free_ptr(Plr%lut_tolr)
-
-      if (Plr%plr%wfd%nseg_c + Plr%plr%wfd%nseg_f == 0) return
-
-      ! Determine the size of tolr and initialize the corresponding lookup table
-      Plr%nlr=1
-      overlap=.true.
-      if (present(lrs)) then
-         Plr%nlr=size(lrs)
-      end if
-      if (Plr%nlr <=0) return
-
-      ! Count how many overlaps exist
-      Plr%noverlap=0
-      do ilr=1,Plr%nlr
-         !control if the projector overlaps with this locreg
-         if (present(lrs)) then
-            overlap=.true.
-            if (present(lr_mask)) overlap=lr_mask(ilr)
-            if (overlap) call check_overlap(lrs(ilr),Plr%plr,Glr,overlap)
-            !if there is overlap, activate the strategy for the application
-            if (overlap) then
-               Plr%noverlap=Plr%noverlap+1
-            end if
-         else
-            Plr%noverlap=Plr%noverlap+1
-         end if
-      end do
-      Plr%lut_tolr = f_malloc0_ptr(Plr%noverlap,id='lut_tolr')
-
-      ! Now assign the values
-      ioverlap=0
-      do ilr=1,Plr%nlr
-         !control if the projector overlaps with this locreg
-         if (present(lrs)) then
-            overlap=.true.
-            if (present(lr_mask)) overlap=lr_mask(ilr)
-            if (overlap) call check_overlap(lrs(ilr),Plr%plr,Glr,overlap)
-            !if there is overlap, activate the strategy for the application
-            if (overlap) then
-               ioverlap=ioverlap+1
-               Plr%lut_tolr(ioverlap)=ilr
-            end if
-         else
-            ioverlap=ioverlap+1
-            Plr%lut_tolr(ioverlap)=ilr
-         end if
-      end do
-      if (ioverlap/=Plr%noverlap) stop 'ioverlap/=Plr%noverlap'
-
-      if (present(lrs) .and. present(lr_mask)) then
-         if (f_err_raise(Plr%nlr /= size(lr_mask),'The sizes of lr_mask and lrs should coincide',&
-              err_name='BIGDFT_RUNTIME_ERROR')) return
-      end if
-      !allocate the pointer with the good size
-      allocate(Plr%tolr(Plr%noverlap))
-      !then for any of the localization regions check the strategy
-      !for applying the projectors
-      !ioverlap=0
-      do ilr=1,Plr%noverlap
-         iilr=Plr%lut_tolr(ilr)
-         !this will set to PSP_APPLY_STRATEGY_SKIP the projector application
-         call nullify_wfd_to_wfd(Plr%tolr(ilr))
-         !now control if the projector overlaps with this locreg
-         if (present(lrs)) then
-            overlap=.true.
-            if (present(lr_mask)) overlap=lr_mask(iilr)
-            if (overlap) call check_overlap(lrs(iilr),Plr%plr,Glr,overlap)
-            !if there is overlap, activate the strategy for the application
-            if (overlap) then
-               call init_tolr(Plr%tolr(ilr),lrs(iilr)%wfd,Plr%plr%wfd,w%keyag_lin_cf,w%nbsegs_cf)
-            end if
-         else
-            call init_tolr(Plr%tolr(ilr),Glr%wfd,Plr%plr%wfd,w%keyag_lin_cf,w%nbsegs_cf)
-         end if
-         !then the best strategy can be decided according to total number of
-         !common points
-         !complete stategy, the packing array is created after first projector
-!!$         if (overlap) tolr(ilr)%strategy=STRATEGY_MASK_PACK
-         if (overlap) call tolr_set_strategy(Plr%tolr(ilr),'MASK_PACK')
-         !masking is used but packing is not created,
-         !useful when only one projector has to be applied
-         !tolr(ilr)%strategy=PSP_APPLY_STRATEGY_MASK
-         !old scheme, even though mask arrays is created it is never used.
-         !most likely this scheme is useful for debugging purposes
-         !tolr(ilr)%strategy=PSP_APPLY_STRATEGY_KEYS
-      end do
-
-      !!if (ioverlap/=Plr%noverlap) stop 'ioverlap/=Plr%noverlap'
-
-      call f_release_routine()
-
-    end subroutine set_lr_to_lr
-
-    subroutine initialize_locham_sized(nspinor, nw1, nw2, nc, nf, init_to_zero, w)
-      use dynamic_memory
-      implicit none
-      integer, intent(in) :: nspinor, nw1, nw2, nc, nf
-      logical, intent(in) :: init_to_zero
-      type(workarr_locham), intent(out) :: w
-
-      w%nw1 = nw1
-      w%nw2 = nw2
-      w%nyc = nc
-      w%nyf = nf
-      w%nxc = nc
-      w%nxf = nf
-      w%nxf1 = nf / 7
-      w%nxf2 = nf / 7
-      w%nxf3 = nf / 7
-
-      nullify(w%w1)
-      nullify(w%w2)
-      nullify(w%x_c)
-      nullify(w%y_c)
-      nullify(w%x_f1)
-      nullify(w%x_f2)
-      nullify(w%x_f3)
-      nullify(w%x_f)
-      nullify(w%y_f)
-      !allocation of work arrays
-      if (nc > 0 .and. init_to_zero) then
-         w%x_c = f_malloc0_ptr((/ w%nxc, nspinor /), id='w%x_c')
-         w%y_c = f_malloc0_ptr((/ w%nyc, nspinor /), id='w%y_c', info='{alignment: 32}')
-      else if (nc > 0) then
-         w%x_c = f_malloc_ptr((/ w%nxc, nspinor /), id='w%x_c')
-         w%y_c = f_malloc_ptr((/ w%nyc, nspinor /), id='w%y_c', info='{alignment: 32}')
-      end if
-      if (nf > 0) then
-         w%x_f = f_malloc0_ptr((/ w%nxf, nspinor /), id='w%x_f')
-         w%y_f = f_malloc0_ptr((/ w%nyf, nspinor /), id='w%y_f')
-      end if
-      if (nw1 > 0) w%w1 = f_malloc_ptr(w%nw1,id='w%w1')
-      if (nw2 > 0) w%w2 = f_malloc_ptr(w%nw2,id='w%w2')
-      if (nf > 0) then
-         w%x_f1 = f_malloc0_ptr((/ w%nxf1, nspinor /), id='w%x_f1')
-         w%x_f2 = f_malloc0_ptr((/ w%nxf2, nspinor /), id='w%x_f2')
-         w%x_f3 = f_malloc0_ptr((/ w%nxf3, nspinor /), id='w%x_f3')
-      end if
-    end subroutine initialize_locham_sized
-
-    subroutine cf_sizes(nw1, nw2, nc, nf, coarse, interp, fine, geocode, hyb)
-      implicit none
-      integer, intent(out) :: nw1, nw2, nc, nf
-      integer, dimension(3), intent(in) :: coarse, interp, fine
-      character(len = 1), intent(in) :: geocode
-      logical, intent(in) :: hyb
-
-      integer :: n1, n2, n3, n1i, n2i, n3i, n1f, n2f, n3f, nfi
-
-      n1 = coarse(1)
-      n2 = coarse(2)
-      n3 = coarse(3)
-      n1i = interp(1)
-      n2i = interp(2)
-      n3i = interp(3)
-      n1f = fine(1)
-      n2f = fine(2)
-      n3f = fine(3)
-
-      nw1 = 0
-      nw2 = 0
-      nc = 0
-      nf = 0
-      select case(geocode)
-      case('F')
-         !dimensions of work arrays
-         ! shrink convention: nw1>nw2
-         nw1=max(n3*n1i*n2i, n1*n2i*n3i,&
-              2*(n1f+1)*(2*n2f+31)*(2*n3f+31),&
-              2*(n3f+1)*(2*n1f+31)*(2*n2f+31))
-         nw2=max(4*(n2f+1)*(n3f+1)*(2*n1f+31),&
-              4*(n1f+1)*(n2f+1)*(2*n3f+31),&
-              n1*n2*n3i, n1i*n2*n3)
-
-         nfi=(n1f+1)*(n2f+1)*(n3f+1)
-         nc = n1*n2*n3
-         nf = 7 * nfi
-      case('S')
-         nc = n1i*n2i*n3i
-      case('P')
-         if (hyb) then
-            ! Wavefunction expressed everywhere in fine scaling functions (for potential and kinetic energy)
-            nfi=(n1f+1)*(n2f+1)*(n3f+1)
-
-            nw1=max(4*(n2f+1)*(n3f+1)*n1i,&
-                 n1i*(n2+1)*(n3+1),&
-                 2*n3*n1*n2,&      ! for the comb_shrink_hyb_c
-                 4*n3i*(n1f+1)*(n2f+1)) ! for the _f
-
-            nw2=max(2*(n3f+1)*n1i*n2i,&
-                 n3*n1i*n2i,&
-                 4*n2*n3*n1,&   ! for the comb_shrink_hyb_c
-                 2*n2i*n3i*(n1f+1)) ! for the _f
-
-            nc = n1*n2*n3
-            nf = 7*nfi
-         else
-            nc = n1i*n2i*n3i
-         endif
-      case('W')
-         nc = n1i*n2i*n3i
-      end select
-    end subroutine cf_sizes
-
-    !> Initialize work arrays for local hamiltonian
-    subroutine initialize_work_arrays_locham_nlr(nlr,lr,w)
-      use at_domain, only: domain_periodic_dims,domain_geocode
-      use liborbs_errors
-      implicit none
-      integer, intent(in) :: nlr
-      type(locreg_descriptors), dimension(nlr), intent(in) :: lr
-      type(workarr_locham), intent(out) :: w
-      !local variables
-      logical :: hyb
-      integer :: ilr
-      integer, dimension(3) :: coarse,interp, nfine
-      integer :: n1f,n2f,n3f,nw,nww,nf,nc
-      character(len=1) :: geocode
-
-
-      ! Determine the maximum array sizes for all locregs 1,..,nlr
-      ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
-      ! For the moment the geocode of all locregs must be the same
-      coarse = 0
-      interp = 0
-      n1f=0
-      n2f=0
-      n3f=0
-
-      if (nlr > 0) then
-         geocode = domain_geocode(lr(1)%mesh%dom)
-         hyb=lr(1)%hybrid_on
-      else
-         geocode = 'F'
-         hyb = .false.
-      end if
-
-      do ilr=1,nlr
-         coarse = max(coarse, lr(ilr)%mesh_coarse%ndims)
-         interp = max(interp ,lr(ilr)%mesh%ndims)
-         n1f=max(n1f,lr(ilr)%nboxf(2,1)-lr(ilr)%nboxf(1,1))
-         n2f=max(n2f,lr(ilr)%nboxf(2,2)-lr(ilr)%nboxf(1,2))
-         n3f=max(n3f,lr(ilr)%nboxf(2,3)-lr(ilr)%nboxf(1,3))
-         if (any(domain_periodic_dims(lr(ilr)%mesh%dom) .neqv. domain_periodic_dims(lr(1)%mesh%dom))) &
-             call f_err_throw('The lrs do not have same BC', err_id = LIBORBS_LOCREG_ERROR())
-         if (lr(ilr)%hybrid_on .neqv. hyb) &
-             call f_err_throw('lr(ilr)%hybrid_on .neqv. hyb', err_id = LIBORBS_LOCREG_ERROR())
-      end do
-
-      nfine = (/ n1f, n2f, n3f /)
-      ! Just save the sizes. Reset will allocate.
-      call cf_sizes(w%nw1, w%nw2, w%nxc, w%nxf, coarse, interp, &
-           nfine, geocode, hyb)
-      nullify(w%w1)
-    END SUBROUTINE initialize_work_arrays_locham_nlr
-
-    !> Initialize work arrays for local hamiltonian
-    subroutine initialize_work_arrays_locham_llr(lr,nspinor,w)
-      use at_domain, only: domain_geocode
-      implicit none
-      integer, intent(in) ::  nspinor
-      type(locreg_descriptors), intent(in) :: lr
-      type(workarr_locham), intent(out) :: w
-      !local variables
-      integer :: nw,nww,nf,nc
-      integer, dimension(3) :: nfs
-
-      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
-      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
-      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
-      call cf_sizes(nw, nww, nc, nf, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
-      call initialize_locham_sized(nspinor, nw, nww, nc, nf, &
-           domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on, w)
-    END SUBROUTINE initialize_work_arrays_locham_llr
-
-    !> Reset work array sizes for given lr
-    subroutine reset_work_arrays_locham(w, lr, nspinor)
-      use at_domain, only: domain_geocode
-      use liborbs_errors
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      type(workarr_locham), intent(inout) :: w
-      integer, intent(in) :: nspinor
-      !local variables
-      integer :: nw,nww,nf,nc, nfi
-      integer, dimension(3) :: nfs
-      logical :: tozero
-
-      tozero = (domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on .or. domain_geocode(lr%mesh%dom) == 'W')
-      if (.not. associated(w%w1)) then
-         call initialize_locham_sized(nspinor, w%nw1, w%nw2, w%nxc, w%nxf, tozero, w)
-      else if (tozero) then
-         call f_zero(w%x_c)
-         call f_zero(w%y_c)
-         call f_zero(w%x_f)
-         call f_zero(w%y_f)
-         call f_zero(w%x_f1)
-         call f_zero(w%x_f2)
-         call f_zero(w%x_f3)
-      end if
-
-      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
-      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
-      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
-      call cf_sizes(nw, nww, nc, nf, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
-      if (f_err_raise(nspinor > size(w%x_c, 2), "too small nspinor size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nw > size(w%w1), "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nww > size(w%w2), "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nc > size(w%x_c, 1), "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nf > size(w%x_f, 1), "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nf / 7 > size(w%x_f1, 1), "too small x_fi size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
-      
-      w%nw1 = nw
-      w%nw2 = nww
-      w%nyc = nc
-      w%nyf = nf
-      w%nxc = nc
-      w%nxf = nf
-      w%nxf1 = nf / 7
-      w%nxf2 = nf / 7
-      w%nxf3 = nf / 7
-    end subroutine reset_work_arrays_locham
-
-    subroutine memspace_work_arrays_locham(lr,memwork) !n(c) nspinor (arg:2)
-      use at_domain, only: domain_geocode
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      integer(kind=8), intent(out) :: memwork
-      !local variables
-      integer :: nw1,nw2,nc,nf
-      integer, dimension(3) :: nfs
-
-      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
-      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
-      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
-
-      call cf_sizes(nw1, nw2, nc, nf, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
-      memwork=nw1+nw2+nc+nf+nc+nf+3*nf/7
-    END SUBROUTINE memspace_work_arrays_locham
-
-
-    subroutine deallocate_work_arrays_locham(w)
-      implicit none
-      type(workarr_locham), intent(inout) :: w
-      !local variables
-      character(len=*), parameter :: subname='deallocate_work_arrays_locham'
-
-      call f_free_ptr(w%y_c,cptr=.true.)
-      call f_free_ptr(w%x_c)
-      call f_free_ptr(w%x_f1)
-      call f_free_ptr(w%x_f2)
-      call f_free_ptr(w%x_f3)
-      call f_free_ptr(w%y_f)
-      call f_free_ptr(w%x_f)
-      call f_free_ptr(w%w1)
-      call f_free_ptr(w%w2)
-    END SUBROUTINE deallocate_work_arrays_locham
-
-    subroutine initialize_sumrho_sized(nw1, nw2, nc, nf, init_to_zero, w)
-      use dynamic_memory
-      implicit none
-      integer, intent(in) :: nw1, nw2, nc, nf
-      logical, intent(in) :: init_to_zero
-      type(workarr_sumrho), intent(out) :: w
-
-      w%nw1 = nw1
-      w%nw2 = nw2
-      w%nxc = nc
-      w%nxf = nf
-
-      nullify(w%w1)
-      nullify(w%w2)
-      nullify(w%x_c)
-      nullify(w%x_f)
-      !allocation of work arrays
-      if (nc > 0 .and. init_to_zero) then
-         w%x_c = f_malloc0_ptr(w%nxc, id='w%x_c')
-      else if (nc > 0) then
-         w%x_c = f_malloc_ptr(w%nxc, id='w%x_c')
-      end if
-      if (nf > 0) then
-         w%x_f = f_malloc0_ptr(w%nxf, id='w%x_f')
-      end if
-      if (nw1 > 0) w%w1 = f_malloc_ptr(w%nw1, id='w%w1')
-      if (nw2 > 0) w%w2 = f_malloc_ptr(w%nw2, id='w%w2')
-    end subroutine initialize_sumrho_sized
-
-    subroutine initialize_work_arrays_sumrho_nlr(nlr,lr,w)
-      use at_domain, only: domain_periodic_dims,domain_geocode
-      use dictionaries, only: f_err_throw
-      use liborbs_errors
-      implicit none
-      integer, intent(in) :: nlr
-      type(locreg_descriptors), dimension(nlr), intent(in) :: lr
-      type(workarr_sumrho), intent(out) :: w
-      !local variables
-      character(len=*), parameter :: subname='initialize_work_arrays_sumrho'
-      logical :: hyb
-      integer :: ilr
-      integer, dimension(3) :: coarse,interp, nfine
-      integer :: n1f,n2f,n3f,nw,nww,nf,nc
-      character(len=1) :: geocode
-
-      call f_routine(id='initialize_work_arrays_sumrho')
-
-      ! Determine the maximum array sizes for all locregs 1,..,nlr
-      ! If the sizes for a specific locreg are needed, simply call the routine with nlr=1
-      ! For the moment the geocode of all locregs must be the same
-      coarse = 0
-      interp = 0
-      n1f=0
-      n2f=0
-      n3f=0
-
-      if (nlr > 0) then
-         geocode = domain_geocode(lr(1)%mesh%dom)
-         hyb = lr(1)%hybrid_on
-      else
-         geocode = 'F'
-         hyb = .false.
-      end if
-
-      do ilr=1,nlr
-         coarse = max(coarse, lr(ilr)%mesh_coarse%ndims)
-         interp = max(interp ,lr(ilr)%mesh%ndims)
-         n1f=max(n1f,lr(ilr)%nboxf(2,1)-lr(ilr)%nboxf(1,1))
-         n2f=max(n2f,lr(ilr)%nboxf(2,2)-lr(ilr)%nboxf(1,2))
-         n3f=max(n3f,lr(ilr)%nboxf(2,3)-lr(ilr)%nboxf(1,3))
-         if (any(domain_periodic_dims(lr(ilr)%mesh%dom) .neqv. domain_periodic_dims(lr(1)%mesh%dom))) &
-             call f_err_throw('The lrs do not have same BC', err_id = LIBORBS_LOCREG_ERROR())
-         if (lr(ilr)%hybrid_on .neqv. hyb) &
-             call f_err_throw('lr(ilr)%hybrid_on .neqv. hyb', err_id = LIBORBS_LOCREG_ERROR())
-      end do
-
-      nfine = (/ n1f, n2f, n3f /)
-      call cf_sizes(w%nw1, w%nw2, w%nxc, w%nxf, coarse, interp, &
-           nfine, geocode, hyb)
-      nullify(w%w1)
-
-      call f_release_routine()
-
-    END SUBROUTINE initialize_work_arrays_sumrho_nlr
-
-    !> Reset work array sizes for given lr
-    subroutine reset_work_arrays_sumrho(w, lr)
-      use at_domain, only: domain_geocode
-      use liborbs_errors
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      type(workarr_sumrho), intent(inout) :: w
-      !local variables
-      integer :: nw,nww,nf,nc
-      integer, dimension(3) :: nfs
-      logical :: tozero
-
-      tozero = (domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on .or. domain_geocode(lr%mesh%dom) == 'W')
-      if (.not. associated(w%w1)) then
-         call initialize_sumrho_sized(w%nw1, w%nw2, w%nxc, w%nxf, tozero, w)
-      else if (tozero) then
-         call f_zero(w%x_c)
-         call f_zero(w%x_f)
-      end if
-
-      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
-      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
-      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
-
-      call cf_sizes(nw, nww, nc, nf, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
-      if (f_err_raise(nw > size(w%w1), "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nww > size(w%w2), "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nc > size(w%x_c), "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-           f_err_raise(nf > size(w%x_f), "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
-      
-      w%nw1 = nw
-      w%nw2 = nww
-      w%nxc = nc
-      w%nxf = nf
-    end subroutine reset_work_arrays_sumrho
-
-    subroutine initialize_work_arrays_sumrho_llr(lr,w)
-      use at_domain, only: domain_geocode
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      type(workarr_sumrho), intent(out) :: w
-      !local variables
-      character(len=*), parameter :: subname='initialize_work_arrays_sumrho'
-      integer :: nw,nww,nf,nc
-      integer, dimension(3) :: nfs
-
-      call f_routine(id='initialize_work_arrays_sumrho')
-
-      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
-      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
-      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
-      call cf_sizes(nw, nww, nc, nf, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
-      call initialize_sumrho_sized(nw, nww, nc, nf, &
-           domain_geocode(lr%mesh%dom) == 'F', w)
-
-      call f_release_routine()
-
-    END SUBROUTINE initialize_work_arrays_sumrho_llr
-
-    pure subroutine nullify_work_arrays_sumrho(ws)
-      implicit none
-      type(workarr_sumrho),intent(out) :: ws
-      nullify(ws%x_c)
-      nullify(ws%x_f)
-      nullify(ws%w1)
-      nullify(ws%w2)
-    end subroutine nullify_work_arrays_sumrho
-
-    subroutine memspace_work_arrays_sumrho(lr,memwork)
-      use at_domain, only: domain_geocode
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      integer(kind=8), intent(out) :: memwork
-      !local variables
-      integer :: nw1,nw2,nc,nf
-      integer, dimension(3) :: nfs
-
-      nfs(1) = lr%nboxf(2,1) - lr%nboxf(1,1)
-      nfs(2) = lr%nboxf(2,2) - lr%nboxf(1,2)
-      nfs(3) = lr%nboxf(2,3) - lr%nboxf(1,3)
-
-      call cf_sizes(nw1, nw2, nc, nf, lr%mesh_coarse%ndims, lr%mesh%ndims, &
-           nfs, domain_geocode(lr%mesh%dom), lr%hybrid_on)
-      memwork=nc+nf+nw1+nw2
-
-    END SUBROUTINE memspace_work_arrays_sumrho
-
-
-    subroutine deallocate_work_arrays_sumrho(w)
-      implicit none
-      type(workarr_sumrho), intent(inout) :: w
-      !local variables
-      character(len=*), parameter :: subname='deallocate_work_arrays_sumrho'
-
-      call f_routine(id='deallocate_work_arrays_sumrho')
-
-      call f_free_ptr(w%x_c)
-      call f_free_ptr(w%x_f)
-      call f_free_ptr(w%w1)
-      call f_free_ptr(w%w2)
-
-      call f_release_routine()
-
-    END SUBROUTINE deallocate_work_arrays_sumrho
-
-!!$    subroutine allocate_work_arrays(geocode,hybrid_on,ncplx,d,w)
-    subroutine allocate_work_arrays(lr,ncplx,w)
-      use at_domain, only: domain_geocode
-      implicit none
-!!$      character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-      type(locreg_descriptors), intent(in) :: lr
-      integer, intent(in) :: ncplx
-      type(workarr_precond), intent(out) :: w
-      !local variables
-      character(len=*), parameter :: subname='allocate_work_arrays'
-      integer, parameter :: lowfil=-14,lupfil=14
-      integer :: nd1,nd2,nd3
-      integer :: n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b
-      integer :: nf
-
-      select case(domain_geocode(lr%mesh%dom))
-      case('F')
-!!$      if (geocode == 'F') then
-         !if (cell_geocode(mesh) == 'F') then
-
-         nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
-         !allocate work arrays
-         w%xpsig_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
-              0.to.(lr%mesh_coarse%ndims(2)-1), &
-              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%xpsig_c')
-         w%xpsig_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
-              lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%xpsig_f')
-         w%ypsig_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
-              0.to.(lr%mesh_coarse%ndims(2)-1), &
-              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%ypsig_c')
-         w%ypsig_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
-              lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%ypsig_f')
-
-         w%x_f1 = f_malloc_ptr(nf,id='w%x_f1')
-         w%x_f2 = f_malloc_ptr(nf,id='w%x_f2')
-         w%x_f3 = f_malloc_ptr(nf,id='w%x_f3')
-
-      case('P')
-!!$      else if (geocode == 'P') then
-         !else if (cell_geocode(mesh) == 'P') then
-
-         if (lr%hybrid_on) then
-
-            call dimensions_fft(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
-                 lr%mesh_coarse%ndims(3)-1, &
-                 nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
-
-            nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
-
-            w%kern_k1 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(1)-1),id='w%kern_k1')
-            w%kern_k2 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(2)-1),id='w%kern_k2')
-            w%kern_k3 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(3)-1),id='w%kern_k3')
-            w%z1 = f_malloc_ptr((/ 2, nd1b, nd2, nd3, 2 /),id='w%z1')
-            w%z3 = f_malloc_ptr((/ 2, nd1, nd2, nd3f, 2 /),id='w%z3')
-            w%x_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
-              0.to.(lr%mesh_coarse%ndims(2)-1), &
-              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%x_c')
-
-            w%x_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
-                 lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%x_f')
-            w%x_f1 = f_malloc_ptr(nf,id='w%x_f1')
-            w%x_f2 = f_malloc_ptr(nf,id='w%x_f2')
-            w%x_f3 = f_malloc_ptr(nf,id='w%x_f3')
-            w%y_f = f_malloc_ptr((/ 1.to.7, lr%nboxf(1,1).to.lr%nboxf(2,1), &
-                 lr%nboxf(1,2).to.lr%nboxf(2,2), lr%nboxf(1,3).to.lr%nboxf(2,3) /),id='w%y_f')
-            w%ypsig_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
-              0.to.(lr%mesh_coarse%ndims(2)-1), &
-              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%ypsig_c')
-
-
-         else
-
-            if (ncplx == 1) then
-               !periodic, not k-points
-               w%modul1 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(1)+lupfil-1),id='w%modul1')
-               w%modul2 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(2)+lupfil-1),id='w%modul2')
-               w%modul3 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(3)+lupfil-1),id='w%modul3')
-               w%af = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%af')
-               w%bf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%bf')
-               w%cf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%cf')
-               w%ef = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%ef')
-            end if
-
-            w%psifscf = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%psifscf')
-            w%ww = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%ww')
-
-         end if
-
-!!$      else if (geocode == 'S') then
-      !else if (cell_geocode(mesh) == 'S') then
-      case('S')
-
-         if (ncplx == 1) then
-            w%modul1 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(1)+lupfil-1),id='w%modul1')
-            w%modul3 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(3)+lupfil-1),id='w%modul3')
-            w%af = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%af')
-            w%bf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%bf')
-            w%cf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%cf')
-            w%ef = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%ef')
-         end if
-
-         w%psifscf = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%psifscf')
-         w%ww = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%ww')
-
-      case('W')
-
-         if (ncplx == 1) then
-            w%modul3 = f_malloc_ptr(lowfil.to.(lr%mesh_coarse%ndims(3)+lupfil-1),id='w%modul3')
-            w%af = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%af')
-            w%bf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%bf')
-            w%cf = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%cf')
-            w%ef = f_malloc_ptr((/ lowfil.to.lupfil, 1.to.3 /),id='w%ef')
-         end if
-
-         w%psifscf = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%psifscf')
-         w%ww = f_malloc_ptr(ncplx*lr%mesh_fine%ndim,id='w%ww')
-         w%kern_k3 = f_malloc_ptr(0.to.(lr%mesh_coarse%ndims(3)-1),id='w%kern_k3')
-         w%x_c = f_malloc_ptr((/ 0.to.(lr%mesh_coarse%ndims(1)-1), &
-              0.to.(lr%mesh_coarse%ndims(2)-1), &
-              0.to.(lr%mesh_coarse%ndims(3)-1) /),id='w%x_c')
-
-      end select
-
-    END SUBROUTINE allocate_work_arrays
-
-
-    subroutine memspace_work_arrays_precond(lr,ncplx,memwork)
-      use at_domain, only: domain_geocode
-      implicit none
-      type(locreg_descriptors), intent(in) :: lr
-      integer, intent(in) :: ncplx
-      integer(kind=8), intent(out) :: memwork
-      !local variables
-      integer, parameter :: lowfil=-14,lupfil=14
-      integer :: nd1,nd2,nd3
-      integer :: n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b
-      integer :: nf
-
-
-      select case(domain_geocode(lr%mesh%dom))
-      case('F')
-
-         nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
-
-         memwork=2*lr%mesh_coarse%ndim+2*7*nf+3*nf
-
-
-      case ('P')
-         
-         if (lr%hybrid_on) then
-
-            call dimensions_fft(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
-                 lr%mesh_coarse%ndims(3)-1, &
-                 nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b)
-
-            nf=(lr%nboxf(2,1)-lr%nboxf(1,1)+1)*(lr%nboxf(2,2)-&
-                 lr%nboxf(1,2)+1)*(lr%nboxf(2,3)-lr%nboxf(1,3)+1)
-
-            memwork=sum(lr%mesh_coarse%ndims)+2*nd1b*nd2*nd3*2+2*nd1*nd2*nd3f*2+&
-                 lr%mesh_coarse%ndim+2*7*nf+3*nf
-
-         else
-
-            memwork=0
-            if (ncplx == 1) then
-               memwork=sum(lr%mesh_coarse%ndims)-3+15*(lupfil-lowfil+1)
-            end if
-            memwork=memwork+2*ncplx*lr%mesh_fine%ndim
-
-         end if
-
-      case ('S')
-
-         memwork=0
-         if (ncplx == 1) then
-            memwork=lr%mesh_coarse%ndims(1)-1+lr%mesh_coarse%ndims(3)-1+14*(lupfil-lowfil+1)
-         end if
-         memwork=memwork+2*ncplx*lr%mesh_fine%ndim
-
-      case ('W')
-         memwork=0
-         if (ncplx == 1) then
-            memwork=lr%mesh_coarse%ndims(3)-1+14*(lupfil-lowfil+1)  !!! To be checked !!!
-         end if
-         memwork=memwork+2*ncplx*lr%mesh_fine%ndim
-
-      end select
-
-    END SUBROUTINE memspace_work_arrays_precond
-
-!!$    subroutine deallocate_work_arrays(geocode,hybrid_on,ncplx,w)
-    subroutine deallocate_work_arrays(mesh,hybrid_on,ncplx,w)
-      use box, only: cell
-      use at_domain, only: domain_geocode
-      implicit none
-!!$      character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
-      type(cell), intent(in) :: mesh
-      logical, intent(in) :: hybrid_on
-      integer, intent(in) :: ncplx
-      type(workarr_precond), intent(inout) :: w
-      !local variables
-      character(len=*), parameter :: subname='deallocate_work_arrays'
-
-!!$      if (geocode == 'F') then
-      if (domain_geocode(mesh%dom) == 'F') then
-
-         call f_free_ptr(w%xpsig_c)
-         call f_free_ptr(w%ypsig_c)
-         call f_free_ptr(w%xpsig_f)
-         call f_free_ptr(w%ypsig_f)
-         call f_free_ptr(w%x_f1)
-         call f_free_ptr(w%x_f2)
-         call f_free_ptr(w%x_f3)
-
-!!$      else if ((geocode == 'P' .and. .not. hybrid_on) .or. geocode == 'S') then
-      else if ((domain_geocode(mesh%dom) == 'P' .and. .not. hybrid_on) .or. domain_geocode(mesh%dom) == 'S') then
-
-         if (ncplx == 1) then
-            call f_free_ptr(w%modul1)
-!!$            if (geocode /= 'S') then
-            if (domain_geocode(mesh%dom) /= 'S') then
-               call f_free_ptr(w%modul2)
-            end if
-            call f_free_ptr(w%modul3)
-            call f_free_ptr(w%af)
-            call f_free_ptr(w%bf)
-            call f_free_ptr(w%cf)
-            call f_free_ptr(w%ef)
-         end if
-
-         call f_free_ptr(w%psifscf)
-         call f_free_ptr(w%ww)
-
-!!$      else if (geocode == 'P' .and. hybrid_on) then
-      else if (domain_geocode(mesh%dom) == 'P' .and. hybrid_on) then
-
-         call f_free_ptr(w%z1)
-         call f_free_ptr(w%z3)
-         call f_free_ptr(w%kern_k1)
-         call f_free_ptr(w%kern_k2)
-         call f_free_ptr(w%kern_k3)
-         call f_free_ptr(w%x_c)
-         call f_free_ptr(w%x_f)
-         call f_free_ptr(w%x_f1)
-         call f_free_ptr(w%x_f2)
-         call f_free_ptr(w%x_f3)
-         call f_free_ptr(w%y_f)
-         call f_free_ptr(w%ypsig_c)
-
-      else if (domain_geocode(mesh%dom) == 'W') then
-
-         if (ncplx == 1) then
-            call f_free_ptr(w%modul3)
-            call f_free_ptr(w%af)
-            call f_free_ptr(w%bf)
-            call f_free_ptr(w%cf)
-            call f_free_ptr(w%ef)
-         end if
-
-         call f_free_ptr(w%psifscf)
-         call f_free_ptr(w%ww)
-         call f_free_ptr(w%kern_k3)
-         call f_free_ptr(w%x_c)
-
-      end if
-
-    END SUBROUTINE deallocate_work_arrays
-
-    subroutine deallocate_workarrays_quartic_convolutions(work)
-      implicit none
-
-      ! Calling arguments
-      type(workarrays_quartic_convolutions),intent(inout):: work
-
-      call f_free_ptr(work%xx_c)
-      call f_free_ptr(work%xy_c)
-      call f_free_ptr(work%xz_c)
-      call f_free_ptr(work%xx_f1)
-      call f_free_ptr(work%xx_f)
-      call f_free_ptr(work%xy_f2)
-      call f_free_ptr(work%xy_f)
-      call f_free_ptr(work%xz_f4)
-      call f_free_ptr(work%xz_f)
-      call f_free_ptr(work%y_c)
-      call f_free_ptr(work%y_f)
-      call f_free_ptr(work%aeff0array)
-      call f_free_ptr(work%beff0array)
-      call f_free_ptr(work%ceff0array)
-      call f_free_ptr(work%eeff0array)
-      call f_free_ptr(work%aeff0_2array)
-      call f_free_ptr(work%beff0_2array)
-      call f_free_ptr(work%ceff0_2array)
-      call f_free_ptr(work%eeff0_2array)
-      call f_free_ptr(work%aeff0_2auxarray)
-      call f_free_ptr(work%beff0_2auxarray)
-      call f_free_ptr(work%ceff0_2auxarray)
-      call f_free_ptr(work%eeff0_2auxarray)
-      call f_free_ptr(work%xya_c)
-      call f_free_ptr(work%xyc_c)
-      call f_free_ptr(work%xza_c)
-      call f_free_ptr(work%xzc_c)
-      call f_free_ptr(work%yza_c)
-      call f_free_ptr(work%yzb_c)
-      call f_free_ptr(work%yzc_c)
-      call f_free_ptr(work%yze_c)
-      call f_free_ptr(work%xya_f)
-      call f_free_ptr(work%xyb_f)
-      call f_free_ptr(work%xyc_f)
-      call f_free_ptr(work%xye_f)
-      call f_free_ptr(work%xza_f)
-      call f_free_ptr(work%xzb_f)
-      call f_free_ptr(work%xzc_f)
-      call f_free_ptr(work%xze_f)
-      call f_free_ptr(work%yza_f)
-      call f_free_ptr(work%yzb_f)
-      call f_free_ptr(work%yzc_f)
-      call f_free_ptr(work%yze_f)
-
-    end subroutine deallocate_workarrays_quartic_convolutions
-
-
-    subroutine init_local_work_arrays(lr, with_confpot, work)
-      use locregs
-      implicit none
-
-      ! Calling arguments
-      type(locreg_descriptors), intent(in) :: lr
-      logical,intent(in):: with_confpot
-      type(workarrays_quartic_convolutions),intent(inout):: work
-
-      ! Local variables
-      integer :: n1, n2, n3
-      integer :: nfl1, nfu1, nfl2, nfu2, nfl3, nfu3
-      integer:: i
-      integer,parameter :: lowfil=-14,lupfil=14
-
-      n1 = lr%mesh_coarse%ndims(1)-1
-      n2 = lr%mesh_coarse%ndims(2)-1
-      n3 = lr%mesh_coarse%ndims(3)-1
-      nfl1 = lr%nboxf(1,1)
-      nfu1 = lr%nboxf(2,1)
-      nfl2 = lr%nboxf(1,2)
-      nfu2 = lr%nboxf(2,2)
-      nfl3 = lr%nboxf(1,3)
-      nfu3 = lr%nboxf(2,3)
-
-      work%xx_c = f_malloc0_ptr((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='work%xx_c')
-      work%xy_c = f_malloc0_ptr((/ 0.to.n2, 0.to.n1, 0.to.n3 /),id='work%xy_c')
-      work%xz_c = f_malloc0_ptr((/ 0.to.n3, 0.to.n1, 0.to.n2 /),id='work%xz_c')
-
-      work%xx_f1 = f_malloc0_ptr((/ nfl1.to.nfu1, nfl2.to.nfu2, nfl3.to.nfu3 /),id='work%xx_f1')
-      work%xx_f = f_malloc0_ptr((/ 1.to.7, nfl1.to.nfu1, nfl2.to.nfu2, nfl3.to.nfu3 /),id='work%xx_f')
-
-
-      work%xy_f2 = f_malloc0_ptr((/ nfl2.to.nfu2, nfl1.to.nfu1, nfl3.to.nfu3 /),id='work%xy_f2')
-      work%xy_f = f_malloc0_ptr((/ 1.to.7, nfl2.to.nfu2, nfl1.to.nfu1, nfl3.to.nfu3 /),id='work%xy_f')
-
-
-      work%xz_f4 = f_malloc0_ptr((/ nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%xz_f4')
-      work%xz_f = f_malloc0_ptr((/ 1.to.7, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%xz_f')
-
-
-      work%y_c = f_malloc0_ptr((/ 0.to.n1, 0.to.n2, 0.to.n3 /),id='work%y_c')
-
-      work%y_f = f_malloc0_ptr((/ 1.to.7, nfl1.to.nfu1, nfl2.to.nfu2, nfl3.to.nfu3 /),id='work%y_f')
-
-      i=max(n1,n2,n3)
-      work%aeff0array = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%aeff0array')
-      work%beff0array = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%beff0array')
-      work%ceff0array = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%ceff0array')
-      work%eeff0array = f_malloc0_ptr((/ lowfil.to.lupfil, 0.to.i /),id='work%eeff0array')
-
-      work%aeff0_2array = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%aeff0_2array')
-      work%beff0_2array = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%beff0_2array')
-      work%ceff0_2array = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%ceff0_2array')
-      work%eeff0_2array = f_malloc0_ptr((/ lowfil.to.lupfil, 0.to.i /),id='work%eeff0_2array')
-
-      work%aeff0_2auxarray = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%aeff0_2auxarray')
-      work%beff0_2auxarray = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%beff0_2auxarray')
-      work%ceff0_2auxarray = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%ceff0_2auxarray')
-      work%eeff0_2auxarray = f_malloc0_ptr((/ -3+lowfil.to.lupfil+3, 0.to.i /),id='work%eeff0_2auxarray')
-
-      work%xya_c = f_malloc_ptr((/ 0.to.n2, 0.to.n1, 0.to.n3 /),id='work%xya_c')
-      work%xyc_c = f_malloc_ptr((/ 0.to.n2, 0.to.n1, 0.to.n3 /),id='work%xyc_c')
-      if(with_confpot) then
-         call f_zero(work%xya_c)
-         call f_zero(work%xyc_c)
-      end if
-
-      work%xza_c = f_malloc_ptr((/ 0.to.n3, 0.to.n1, 0.to.n2 /),id='work%xza_c')
-      work%xzc_c = f_malloc_ptr((/ 0.to.n3, 0.to.n1, 0.to.n2 /),id='work%xzc_c')
-      if(with_confpot) then
-         call f_zero(work%xza_c)
-         call f_zero(work%xzc_c)
-      end if
-
-      work%yza_c = f_malloc_ptr((/ 0.to.n3, 0.to.n1, 0.to.n2 /),id='work%yza_c')
-      work%yzb_c = f_malloc_ptr((/ 0.to.n3, 0.to.n1, 0.to.n2 /),id='work%yzb_c')
-      work%yzc_c = f_malloc_ptr((/ 0.to.n3, 0.to.n1, 0.to.n2 /),id='work%yzc_c')
-      work%yze_c = f_malloc_ptr((/ 0.to.n3, 0.to.n1, 0.to.n2 /),id='work%yze_c')
-      if(with_confpot) then
-         call f_zero(work%yza_c)
-         call f_zero(work%yzb_c)
-         call f_zero(work%yzc_c)
-         call f_zero(work%yze_c)
-      end if
-
-      work%xya_f = f_malloc_ptr((/ 1.to.3, nfl2.to.nfu2, nfl1.to.nfu1, nfl3.to.nfu3 /),id='work%xya_f')
-      work%xyb_f = f_malloc_ptr((/ 1.to.4, nfl2.to.nfu2, nfl1.to.nfu1, nfl3.to.nfu3 /),id='work%xyb_f')
-      work%xyc_f = f_malloc_ptr((/ 1.to.3, nfl2.to.nfu2, nfl1.to.nfu1, nfl3.to.nfu3 /),id='work%xyc_f')
-      work%xye_f = f_malloc_ptr((/ 1.to.4, nfl2.to.nfu2, nfl1.to.nfu1, nfl3.to.nfu3 /),id='work%xye_f')
-      if(with_confpot) then
-         call f_zero(work%xya_f)
-         call f_zero(work%xyb_f)
-         call f_zero(work%xyc_f)
-         call f_zero(work%xye_f)
-      end if
-
-      work%xza_f = f_malloc_ptr((/ 1.to.3, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%xza_f')
-      work%xzb_f = f_malloc_ptr((/ 1.to.4, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%xzb_f')
-      work%xzc_f = f_malloc_ptr((/ 1.to.3, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%xzc_f')
-      work%xze_f = f_malloc_ptr((/ 1.to.4, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%xze_f')
-      if(with_confpot) then
-         call f_zero(work%xza_f)
-         call f_zero(work%xzb_f)
-         call f_zero(work%xzc_f)
-         call f_zero(work%xze_f)
-      end if
-
-      work%yza_f = f_malloc_ptr((/ 1.to.3, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%yza_f')
-      work%yzb_f = f_malloc_ptr((/ 1.to.4, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%yzb_f')
-      work%yzc_f = f_malloc_ptr((/ 1.to.3, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%yzc_f')
-      work%yze_f = f_malloc_ptr((/ 1.to.4, nfl3.to.nfu3, nfl1.to.nfu1, nfl2.to.nfu2 /),id='work%yze_f')
-      if(with_confpot) then
-         call f_zero(work%yza_f)
-         call f_zero(work%yzb_f)
-         call f_zero(work%yzc_f)
-         call f_zero(work%yze_f)
-      end if
-
-
-    END SUBROUTINE init_local_work_arrays
-
-
-    subroutine zero_local_work_arrays(n1, n2, n3, with_confpot, work)
-      implicit none
-
-      ! Calling arguments
-      integer,intent(in)::n1, n2, n3
-      logical,intent(in):: with_confpot
-      type(workarrays_quartic_convolutions),intent(inout):: work
-
-      ! Local variables
-      integer:: i
-      integer,parameter :: lowfil=-14,lupfil=14
-
-      call f_routine(id='zero_local_work_arrays')
-
-      call f_zero(work%xx_c)
-      call f_zero(work%xy_c)
-      call f_zero(work%xz_c)
-
-      call f_zero(work%xx_f1)
-      call f_zero(work%xx_f)
-
-
-      call f_zero(work%xy_f2)
-      call f_zero(work%xy_f)
-
-
-      call f_zero(work%xz_f4)
-      call f_zero(work%xz_f)
-
-
-      call f_zero(work%y_c)
-
-      call f_zero(work%y_f)
-
-      i=max(n1,n2,n3)
-      call f_zero(work%aeff0array)
-      call f_zero(work%beff0array)
-      call f_zero(work%ceff0array)
-      call f_zero(work%eeff0array)
-
-      call f_zero(work%aeff0_2array)
-      call f_zero(work%beff0_2array)
-      call f_zero(work%ceff0_2array)
-      call f_zero(work%eeff0_2array)
-
-      call f_zero(work%aeff0_2auxarray)
-      call f_zero(work%beff0_2auxarray)
-      call f_zero(work%ceff0_2auxarray)
-      call f_zero(work%eeff0_2auxarray)
-
-      if(with_confpot) then
-         call f_zero(work%xya_c)
-         call f_zero(work%xyc_c)
-      end if
-
-      if(with_confpot) then
-         call f_zero(work%xza_c)
-         call f_zero(work%xzc_c)
-      end if
-
-      if(with_confpot) then
-         call f_zero(work%yza_c)
-         call f_zero(work%yzb_c)
-         call f_zero(work%yzc_c)
-         call f_zero(work%yze_c)
-      end if
-
-      if(with_confpot) then
-         call f_zero(work%xya_f)
-         call f_zero(work%xyb_f)
-         call f_zero(work%xyc_f)
-         call f_zero(work%xye_f)
-      end if
-
-      if(with_confpot) then
-         call f_zero(work%xza_f)
-         call f_zero(work%xzb_f)
-         call f_zero(work%xzc_f)
-         call f_zero(work%xze_f)
-      end if
-
-      if(with_confpot) then
-         call f_zero(work%yza_f)
-         call f_zero(work%yzb_f)
-         call f_zero(work%yzc_f)
-         call f_zero(work%yze_f)
-      end if
-
-      call f_release_routine()
-
-    END SUBROUTINE zero_local_work_arrays
 
     !> Tranform wavefunction between localisation region and the global region
     !!!!!#######!> This routine only works if both locregs have free boundary conditions.
@@ -2195,121 +874,11 @@ module locreg_operations
 
     END SUBROUTINE global_to_local
 
-    pure subroutine nullify_confpot_data(c)
-      use f_precisions, only: UNINITIALIZED
-      implicit none
-      type(confpot_data), intent(out) :: c
-      c%potorder=0
-      !the rest is not useful
-      c%prefac     =UNINITIALIZED(c%prefac)
-      c%hh(1)      =UNINITIALIZED(c%hh(1))
-      c%hh(2)      =UNINITIALIZED(c%hh(2))
-      c%hh(3)      =UNINITIALIZED(c%hh(3))
-      c%rxyzConf(1)=UNINITIALIZED(c%rxyzConf(1))
-      c%rxyzConf(2)=UNINITIALIZED(c%rxyzConf(2))
-      c%rxyzConf(3)=UNINITIALIZED(c%rxyzConf(3))
-      c%ioffset(1) =UNINITIALIZED(c%ioffset(1))
-      c%ioffset(2) =UNINITIALIZED(c%ioffset(2))
-      c%ioffset(3) =UNINITIALIZED(c%ioffset(3))
-      c%damping    =UNINITIALIZED(c%damping)
-
-    end subroutine nullify_confpot_data
-
-    !> apply the potential to the psir wavefunction and calculate potential energy
-    subroutine psir_to_vpsi(npot,nspinor,lr,pot,vpsir,epot,confdata,vpsir_noconf,econf)
-      use dynamic_memory
-      use at_domain, only: domain_geocode
-      implicit none
-      integer, intent(in) :: npot,nspinor
-      type(locreg_descriptors), intent(in) :: lr !< localization region of the wavefunction
-      real(wp), dimension(lr%mesh%ndim,npot), intent(in) :: pot
-      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout) :: vpsir
-      real(gp), intent(out) :: epot
-      type(confpot_data), intent(in), optional :: confdata !< data for the confining potential
-      real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout), optional :: vpsir_noconf !< wavefunction with  the potential without confinement applied
-      real(gp), intent(out),optional :: econf !< confinement energy
-      !local variables
-      logical :: confining
-      integer, dimension(3) :: ishift !temporary variable in view of wavefunction creation
-
-      call f_routine(id='psir_to_vpsi')
-
-      !write(*,'(a,a4,2l5)') 'in psir_to_vpsi: lr%geocode, present(vpsir_noconf), present(econf)', lr%geocode, present(vpsir_noconf), present(econf)
-
-      epot=0.0_gp
-      ishift=(/0,0,0/)
-      confining=present(confdata)
-      if (confining) confining= (confdata%potorder /=0)
-
-      if (confining) then
-!!$         if (lr%geocode == 'F') then
-         if (domain_geocode(lr%mesh%dom) == 'F') then
-            if (present(vpsir_noconf)) then
-               if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
-               !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf_noconf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                    nspinor,npot,vpsir,pot,epot,&
-                    confdata,lr%bounds%ibyyzz_r,vpsir_noconf,econf)
-               !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r,psir_noconf=vpsir_noconf,econf=econf)
-            else
-               !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-               call apply_potential_lr_conf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                    ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                    nspinor,npot,vpsir,pot,epot,&
-                    confdata,lr%bounds%ibyyzz_r)
-               !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r)
-            end if
-         else
-!!!if (present(vpsir_noconf)) then
-!!!if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
-!!!!call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!!    call apply_potential_lr_conf_noconf_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!!         lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-!!!         ishift,lr%d%n2,lr%d%n3,&
-!!!         nspinor,npot,vpsir,pot,epot,&
-!!!         confdata,vpsir_noconf,econf)
-!!!         !confdata=confdata)
-!!!else
-            call apply_potential_lr_conf_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 ishift,&
-                 nspinor,npot,vpsir,pot,epot,&
-                 confdata)
-            !confdata=confdata)
-!!! end if
-         end if
-
-      else
-
-!!$         if (lr%geocode == 'F') then
-         if (domain_geocode(lr%mesh%dom) == 'F') then
-            !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_bounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
-                 nspinor,npot,vpsir,pot,epot,&
-                 lr%bounds%ibyyzz_r)
-            !     ibyyzz_r=lr%bounds%ibyyzz_r)
-         else
-            !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
-            call apply_potential_lr_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
-                 ishift,&
-                 nspinor,npot,vpsir,pot,epot)
-         end if
-      end if
-
-      call f_release_routine()
-
-    end subroutine psir_to_vpsi
-    
     subroutine daub_to_isf_locham(nspinor,lr,w,psi,psir)
       use liborbs_precisions
       use compression
       use locregs
+      use workarrays
       use at_domain, only: domain_geocode
       use dynamic_memory
       use f_utils, only: f_zero
@@ -2400,6 +969,7 @@ module locreg_operations
     END SUBROUTINE daub_to_isf_locham
 
     subroutine isf_to_daub_kinetic(lr,kx,ky,kz,nspinor,w,psir,hpsi,ekin,k_strten)
+      use workarrays
       use at_domain, only: domain_geocode
       use liborbs_errors
       implicit none
@@ -2671,6 +1241,286 @@ module locreg_operations
       end select
 
     END SUBROUTINE isf_to_daub_kinetic
+    
+    subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
+      use liborbs_precisions
+      use locregs
+      use workarrays
+      use at_domain, only: domain_geocode
+      use wrapper_linalg
+      use f_utils, only: f_zero
+      implicit none
+      integer, intent(in) :: nspinor
+      real(gp), dimension(3), intent(in) :: kptv
+      type(locreg_descriptors), intent(in) :: lr
+      type(workarr_locham), intent(inout) :: w
+      real(wp), dimension(array_dim(lr),nspinor), intent(in) :: psi
+      real(gp), intent(out) :: ekin
+      real(wp), dimension(array_dim(lr),nspinor), intent(inout) :: hpsi
+      real(wp), dimension(6), optional :: k_strten
+      !Local variables
+      logical, parameter :: transpose=.false.
+      logical :: usekpts
+      integer :: idx
+      real(gp) :: ekino
+      real(wp), dimension(0:7), parameter :: scal = (/ 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp, 1._wp /)
+      real(wp), dimension(6) :: kstrten,kstrteno
+
+
+      !control whether the k points are to be used
+      !real k-point different from Gamma still not implemented
+      usekpts = nrm2(3,kptv(1),1) > 0.0_gp .or. nspinor == 2
+
+      !call MPI_COMM_RANK(bigdft_mpi%mpi_comm,iproc,ierr)
+      ekin=0.0_gp
+
+      kstrten=0.0_wp
+!!$  select case(lr%geocode)
+      select case(domain_geocode(lr%mesh%dom))
+      case('F')
+
+         !here kpoints cannot be used (for the moment, to be activated for the 
+         !localisation region scheme
+         if (usekpts) stop 'K points not allowed for Free BC locham'
+
+         do idx=1,nspinor
+            call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
+                 w%x_c(1,idx), w%x_f(1,idx), psi(1,idx), scal, &
+                 w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
+
+            call f_zero(w%y_c(1,idx),w%nyc)
+            call f_zero(w%y_f(1,idx),w%nyf)
+
+            call ConvolkineticT(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                 lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
+                 lr%mesh_coarse%hgrids(1),lr%mesh_coarse%hgrids(2),lr%mesh_coarse%hgrids(3), &
+                 lr%bounds%kb%ibyz_c,lr%bounds%kb%ibxz_c,lr%bounds%kb%ibxy_c,&
+                 lr%bounds%kb%ibyz_f,lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f, &
+                 w%x_c(1,idx),w%x_f(1,idx),&
+                 w%y_c(1,idx),w%y_f(1,idx),ekino, &
+                 w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),111)
+            ekin=ekin+ekino
+
+            !new compression routine in standard form
+            call compress_and_accumulate_standard(lr%wfd, lr%nboxc, lr%nboxf, &
+                 hpsi(1,idx), w%y_c(1,idx), w%y_f(1,idx))
+
+         end do
+
+      case('S')
+
+         if (usekpts) then
+            !first calculate the proper arrays then transpose them before passing to the
+            !proper routine
+            do idx=1,nspinor
+               call uncompress_slab_scal(lr%wfd, lr%nboxc, lr%mesh_fine, &
+                    w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+            end do
+
+            !Transposition of the work arrays (use y_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%x_c,w%y_c,.true.)
+            call f_zero(w%y_c)
+
+            ! compute the kinetic part and add  it to psi_out
+            ! the kinetic energy is calculated at the same time
+            ! do this thing for both components of the spinors
+            do idx=1,nspinor,2
+               call convolut_kinetic_slab_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino,kptv(1),kptv(2),kptv(3))
+               ekin=ekin+ekino        
+            end do
+
+            !re-Transposition of the work arrays (use x_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%y_c,w%x_c,.false.)
+
+            do idx=1,nspinor
+               !new compression routine in mixed form
+               call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+
+            end do
+
+         else
+            do idx=1,nspinor
+               call uncompress_slab_scal(lr%wfd, lr%nboxc, lr%mesh_fine, &
+                    w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+
+               call f_zero(w%y_c(1,idx),w%nyc)
+               ! compute the kinetic part and add  it to psi_out
+               ! the kinetic energy is calculated at the same time
+               call convolut_kinetic_slab_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino)
+               ekin=ekin+ekino
+
+               !new compression routine in mixed form
+               call analyse_slab_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+            end do
+         end if
+
+      case('P')
+
+         if (lr%hybrid_on) then
+
+            !here kpoints cannot be used, such BC are used in general to mimic the Free BC
+            if (usekpts) stop 'K points not allowed for hybrid BC locham'
+
+            !here the grid spacing is not halved
+            do idx=1,nspinor
+               call decompress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, w%x_c(1,idx), w%x_f(1,idx), &
+                    psi(1,idx), scal, w%x_f1(1,idx), w%x_f2(1,idx), w%x_f3(1,idx))
+
+               call f_zero(w%y_c(1,idx),w%nyc)
+               call f_zero(w%y_f(1,idx),w%nyf)
+
+               call convolut_kinetic_hyb_T(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1, &
+                    lr%nboxf(1,1),lr%nboxf(2,1),lr%nboxf(1,2),lr%nboxf(2,2),lr%nboxf(1,3),lr%nboxf(2,3),  &
+                    lr%mesh_coarse%hgrids,w%x_c(1,idx),w%x_f(1,idx),w%y_c(1,idx),w%y_f(1,idx),kstrteno,&
+                    w%x_f1(1,idx),w%x_f2(1,idx),w%x_f3(1,idx),lr%bounds%kb%ibyz_f,&
+                    lr%bounds%kb%ibxz_f,lr%bounds%kb%ibxy_f)
+               kstrten=kstrten+kstrteno
+               !ekin=ekin+ekino
+
+               call compress_and_accumulate_standard(lr%wfd, lr%nboxc, lr%nboxf, &
+                    hpsi(1,idx), w%y_c(1,idx), w%y_f(1,idx))
+
+            end do
+         else
+
+            if (usekpts) then
+
+               do idx=1,nspinor
+                  call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+               end do
+
+               if (transpose) then
+                  !Transposition of the work arrays (use psir as workspace)
+                  call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                       w%x_c,w%y_c,.true.)
+
+                  call f_zero(w%y_c)
+                  ! compute the kinetic part and add  it to psi_out
+                  ! the kinetic energy is calculated at the same time
+                  do idx=1,nspinor,2
+                     !print *,'AAA',2*lr%d%n1+1,2*lr%d%n2+1,2*lr%d%n3+1,hgridh
+
+                     call convolut_kinetic_per_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                          lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kptv(1),kptv(2),kptv(3))
+                     kstrten=kstrten+kstrteno
+                     !ekin=ekin+ekino
+                  end do
+
+                  !Transposition of the work arrays (use psir as workspace)
+                  call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                       w%y_c,w%x_c,.false.)
+
+               else
+                  call f_zero(w%y_c)
+                  do idx=1,nspinor,2
+                     call convolut_kinetic_per_T_k_notranspose( &
+                          lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                          lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno,kptv(1),kptv(2),kptv(3))
+                     kstrten=kstrten+kstrteno
+                  end do
+               end if
+
+               do idx=1,nspinor
+
+                  call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                       w%y_c(1,idx),w%x_c(1,idx))
+                  call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                       hpsi(1,idx), w%x_c(1,idx))
+
+               end do
+            else
+               !first calculate the proper arrays then transpose them before passing to the
+               !proper routine
+               do idx=1,nspinor
+                  call uncompress_per_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+
+                  call f_zero(w%y_c(1,idx),w%nyc)
+                  ! compute the kinetic part and add  it to psi_out
+                  ! the kinetic energy is calculated at the same time
+                  call convolut_kinetic_per_t(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                       lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),kstrteno)
+                  kstrten=kstrten+kstrteno
+
+                  call analyse_per_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                       w%y_c(1,idx),w%x_c(1,idx))
+                  call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                       hpsi(1,idx), w%x_c(1,idx))
+
+               end do
+            end if
+
+         end if
+         ekin=ekin+kstrten(1)+kstrten(2)+kstrten(3)
+         if (present(k_strten)) k_strten=kstrten 
+
+      case('W')
+
+
+         if (usekpts) then
+            !first calculate the proper arrays then transpose them before passing to the
+            !proper routine
+            do idx=1,nspinor
+               call uncompress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+            end do
+
+            !Transposition of the work arrays (use y_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%x_c,w%y_c,.true.)
+            call f_zero(w%y_c(1,1),nspinor*w%nyc)
+
+            ! compute the kinetic part and add  it to psi_out
+            ! the kinetic energy is calculated at the same time
+            ! do this thing for both components of the spinors
+            do idx=1,nspinor,2
+               call convolut_kinetic_wire_T_k(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino,kptv(1),kptv(2),kptv(3))
+               ekin=ekin+ekino        
+            end do
+
+            !re-Transposition of the work arrays (use x_c as workspace)
+            call transpose_for_kpoints(nspinor,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                 w%y_c,w%x_c,.false.)
+
+            do idx=1,nspinor
+               !new compression routine in mixed form
+               call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+
+            end do
+
+         else
+            do idx=1,nspinor
+               call uncompress_wire_scal(lr%wfd, lr%nboxc, lr%mesh_fine, w%x_c(1,idx), psi(1,idx), scal, w%y_c(1,idx))
+
+               call f_zero(w%y_c(1,idx),w%nyc)
+               ! compute the kinetic part and add  it to psi_out
+               ! the kinetic energy is calculated at the same time
+               call convolut_kinetic_wire_T(lr%mesh_fine%ndims(1)-1,lr%mesh_fine%ndims(2)-1,lr%mesh_fine%ndims(3)-1,&
+                    lr%mesh_fine%hgrids,w%x_c(1,idx),w%y_c(1,idx),ekino)
+               ekin=ekin+ekino
+
+               !new compression routine in mixed form
+               call analyse_wire_self(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                    w%y_c(1,idx),w%x_c(1,idx))
+               call compress_and_accumulate_mixed(lr%wfd, lr%nboxc, &
+                    hpsi(1,idx), w%x_c(1,idx))
+            end do
+         end if
+      end select
+
+    END SUBROUTINE psi_to_tpsi
 
     subroutine daub_to_isf_ocl(lr, queue, psi_r, psi, w)
       use f_precisions, only: f_address
@@ -2961,9 +1811,6 @@ module locreg_operations
       call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8, GPU%psi_f_b)
       call ocl_create_read_write_buffer(context, lr%wfd%nvctr_c*8, GPU%psi_c_d)
       call ocl_create_read_write_buffer(context, 7*lr%wfd%nvctr_f*8, GPU%psi_f_d)
-
-      GPU%b_host(1) = 0_f_address
-      GPU%b_host(2) = 0_f_address
     end subroutine create_ocl_precond
 
     subroutine set_ocl_precond_b(GPU, queue, lr, b)
@@ -2979,27 +1826,6 @@ module locreg_operations
            b(lr%wfd%nvctr_c + 1))
     end subroutine set_ocl_precond_b
 
-    subroutine pin_ocl_precond_b(GPU, context, queue, lr, b)
-      implicit none
-      type(workarrays_ocl_precond), intent(inout) :: GPU
-      integer(f_address), intent(in) :: context, queue
-      type(locreg_descriptors), intent(in) :: lr
-      real(wp), dimension(array_dim(lr)), intent(in) :: b
-
-      call ocl_pin_read_buffer(context, queue, lr%wfd%nvctr_c*8, b(1), GPU%b_host(1))
-      if (lr%wfd%nvctr_f > 0) &
-           call ocl_pin_read_buffer(context, queue, 7*lr%wfd%nvctr_f*8, &
-           b(lr%wfd%nvctr_c + 1), GPU%b_host(2))
-    end subroutine pin_ocl_precond_b
-
-    subroutine unpin_ocl_precond_b(GPU)
-      implicit none
-      type(workarrays_ocl_precond), intent(inout) :: GPU
-
-      if (GPU%b_host(1) /= 0_f_address) call ocl_release_mem_object(GPU%b_host(1))
-      if (GPU%b_host(2) /= 0_f_address) call ocl_release_mem_object(GPU%b_host(2))
-    end subroutine unpin_ocl_precond_b
-
     subroutine deallocate_ocl_precond(GPU)
       implicit none
       type(workarrays_ocl_precond), intent(inout) :: GPU
@@ -3010,13 +1836,13 @@ module locreg_operations
       call ocl_release_mem_object(GPU%psi_f_b)
       call ocl_release_mem_object(GPU%psi_c_d)
       call ocl_release_mem_object(GPU%psi_f_d)
-      call unpin_ocl_precond_b(GPU)
     end subroutine deallocate_ocl_precond
 
     subroutine precondition_residue_ocl(lr, queue, kxyz, hpsi, ncplx, &
          ncong, cprecr, ekin, w, b, w_sumrho, w_precond, &
          p_addr, h_addr, h_offset)
       use wrapper_linalg
+      use workarrays
       use at_domain, only: domain_periodic_dims
       implicit none
       type(locreg_descriptors), intent(in) :: lr

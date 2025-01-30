@@ -167,11 +167,59 @@ class NWChemLogfile():
             if "Beta electrons" in line:
                 self.noccb = int(line.split()[-1])
 
+    def _extract_KS_data(self):
+        self.KS_eigenvalues = []
+        self.KS_occupancies = []
+        for line in self.data:
+            if 'Vector' in line:
+                split_line = line.split(' ')
+                for i, string in enumerate(split_line):
+                    length = len(string)
+                    if length > 0:
+                        if string[0] == 'E':
+                            if length > 2:
+                                (self.KS_eigenvalues.append
+                                    (float(string[2:].replace('D', 'E'))))
+                            elif length == 2:
+                                (self.KS_eigenvalues.append
+                                    (float(split_line[i+1].replace('D', 'E'))))
+                        elif string[0] == 'O':
+                            self.KS_occupancies.append(int(string[4]))
+
+    def get_hl_indices(self):
+        """
+        Extracts Kohn-Sham eigenvalues and occupancies from an NWChem
+        Logfile and the indices of the HOMO and LUMO orbitals
+        """
+        self._extract_KS_data()
+        for i in range(len(self.KS_occupancies)):
+            if self.KS_occupancies[i] > 0 and self.KS_occupancies[i+1] == 0:
+                ihomo = i
+                ilumo = i+1
+                break
+        self.hl_indices = [ihomo, ilumo]
+
+    def get_hl_energies(self):
+        """
+        Determines frontier energies from an NWChem Logfile
+
+        Returns:
+            homo_energy (float): Energy of HOMO
+            lumo_energy (float): Energy of LUMO
+            hl_gap (float): Energy gap between LUMO and HOMO
+        """
+        self.get_hl_indices()
+        homo_energy = self.KS_eigenvalues[self.hl_indices[0]]
+        lumo_energy = self.KS_eigenvalues[self.hl_indices[1]]
+        hl_gap = lumo_energy - homo_energy
+        self.hl_energies = [homo_energy, lumo_energy, hl_gap]
+        return homo_energy, lumo_energy, hl_gap
+
     def get_tddft_roots(self):
         """
         If you run a tddft calculation, this will extract information
         about the roots.
-    
+
         Returns:
             (dict): dictionary mapping singlets / triplets lists of roots.
         """
@@ -191,6 +239,7 @@ class NWChemLogfile():
                 elif abs(2.0 - spin_exp) < 1e-3:
                     key = "triplet"
             return key
+
         def process_root():
             root = {}
             line = self.data[off]
@@ -216,7 +265,7 @@ class NWChemLogfile():
                     comp["Occ"] = int(line.split()[1])
                     if unrestricted:
                         comp["Virt"] = int(line.split()[6])
-                        comp["Spin_Occ"] = line.split()[2] 
+                        comp["Spin_Occ"] = line.split()[2]
                         comp["Comp"] = float(line.split()[9])
                         comp["Spin_Virt"] = line.split()[7]
                     else:
@@ -281,8 +330,11 @@ def nwchem_geometry(sys):
     for frag in sys.values():
         for at in frag:
             pos = " ".join([str(x) for x in at.get_position("angstroem")])
-            block.values.append(NWBlock(at.sym, pos))
-
+            if at.q0 is not None:
+                pos += f' charge {str(at.atomic_number+float(at.q0))}'
+                block.values.append(NWBlock(at.sym+'+', pos))
+            else:
+                block.values.append(NWBlock(at.sym, pos))
     return block
 
 
@@ -344,6 +396,8 @@ def _example():
     log = code.run(sys=sys, input=inp, name="test", run_dir="work")
 
     print(log.energy)
+    homo_energy, lumo_energy, hl_gap = log.get_hl_energies()
+    print(hl_gap)
 
 
 if __name__ == "__main__":

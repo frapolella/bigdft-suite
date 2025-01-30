@@ -1512,6 +1512,7 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
      nspin,potshortcut,symObj,GPU,input)
    use module_precisions
    use module_interfaces, only: XC_potential, communicate_density, inputguess_gaussian_orbitals, sumrho
+   use orbitalbasis
    use module_dpbox, only: denspot_distribution
    use module_types
    use module_xc
@@ -1569,6 +1570,7 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
   ! #### Linear Scaling Variables
   real(gp), dimension(6) :: xcstr
   type(local_zone_descriptors) :: Lzde
+  type(orbital_basis) :: ob
 
   norbsc_arr = f_malloc((/ at%natsc+1, nspin /),id='norbsc_arr')
   locrad = f_malloc(at%astruct%nat,id='locrad')
@@ -1628,8 +1630,9 @@ subroutine extract_potential_for_spectra(iproc,nproc,at,rhod,dpcom,&
 
   call timing(iproc,'wavefunction  ','ON')
   !use only the part of the arrays for building the hamiltonian matrix
-  call gaussians_to_wavelets_new(iproc,nproc,Lzde,orbse,G,&
-       psigau(1,1,1),psi)
+  call orbital_basis_associate(ob, orbs = orbse, Lzd = Lzde, phis_wvl = psi)
+  call gaussians_to_wavelets(ob,G,psigau)
+  call orbital_basis_release(ob)
   call timing(iproc,'wavefunction  ','OF')
   call f_free(locrad)
 

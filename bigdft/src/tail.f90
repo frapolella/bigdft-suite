@@ -22,7 +22,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   use public_enums
   use bounds
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use compression
   use orbitalbasis
   use psp_projectors
@@ -52,26 +52,38 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   !local variables
   type(locreg_descriptors), target :: lr
   character(len=*), parameter :: subname='CalculateTailCorrection'
-  integer :: iseg,i0,j0,i1,j1,i2,i3,ii,iat,iorb,npt,ipt,i,ierr,nbuf,ispin
+  integer :: iat,iorb,npt,ipt,i,nbuf,ispin
   integer :: nb1,nb2,nb3
   integer :: n1,n2,n3
-  real(kind=8) :: alatb1,alatb2,alatb3,ekin,epot,eproj,tt,cprecr,sum_tail !n(c) eproj1 epot1,ekin1
+  real(kind=8) :: alatb1,alatb2,alatb3,ekin,epot,eproj,cprecr,sum_tail !n(c) eproj1 epot1,ekin1
   type(orbitals_data), target :: orbsb
   type(orbital_basis), target :: ob
   type(ket) :: psi_it
   type(DFT_PSP_projector_iter) :: psp_it
   type(cell) :: mesh
-  type(domain) :: dom
   logical(f_byte), dimension(:,:,:), allocatable :: logrid_c,logrid_f
-  integer, dimension(:,:,:), allocatable :: ibbyz_c,ibbyz_f,ibbxz_c,ibbxz_f,ibbxy_c,ibbxy_f
   ! real(kind=8), dimension(:,:), allocatable :: wrkallred
-  real(kind=8), dimension(:), allocatable, target :: psib,hpsib,psir
   real(kind=8), dimension(:,:), pointer :: txyz
   integer, dimension(2, 3) :: nbox, nboxf
   
-  integer nw1,nw2, nwarnings
+  integer nwarnings
 
-  type(workarr_locham) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: psir
+  type(wvf_daub_view) :: psib, hpsib
+  
+  interface
+     subroutine apply_potential(n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot,psir,pot,epot,&
+          &   ibyyzz_r) !optional
+       use module_precisions, only: gp,dp,wp
+       implicit none
+       integer, intent(in) :: n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot
+       real(wp), dimension(-nl1:2*n1+2+nl1,-nl2:2*n2+2+nl2,-nl3:2*n3+2+nl3,nspinor), intent(inout) :: psir
+       real(wp), dimension(-nl1:2*n1+2+nl1-4*nbuf,-nl2:2*n2+2+nl2-4*nbuf,-nl3:2*n3+2+nl3-4*nbuf,npot), intent(in) :: pot
+       integer, dimension(2,-14:2*n2+16,-14:2*n3+16), intent(in), optional :: ibyyzz_r
+       real(gp), intent(out) :: epot
+     END SUBROUTINE apply_potential
+  end interface
 
   !SM This routine had as argument hgrid(1), but must now have all three dur to
   !the modified calling sequence of convolutions routine. Still only use the
@@ -169,16 +181,6 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call f_free(logrid_f)
 
 
-  ! allocations for arrays holding the wavefunction
-  !if (iproc == 0) &
-  !     write(*,'(1x,a,i0)') 'Allocate words for psib and hpsib ',2*(nvctrb_c+7*nvctrb_f)
-  psib = f_malloc(array_dim(lr),id='psib')
-  hpsib = f_malloc(array_dim(lr),id='hpsib')
-  !if (iproc == 0) write(*,*) 'Allocation done'
-
-  ! work arrays applylocpotkin
-  psir = f_malloc0(lr%mesh%ndim,id='psir')
-
   if (iproc == 0) then
      call yaml_map('Wavefunction memory occupation in the extended grid (Bytes):', &
           array_dim(lr)*8)
@@ -192,7 +194,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      !     '     orbitals are processed separately'
   end if
 
-  call initialize_work_arrays_locham(lr, 1, w)
+  manager = wvf_manager()
 
   ekin_sum=0.d0
   epot_sum=0.d0
@@ -206,11 +208,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call psp_update_positions(nlpsp, lr, Glr, txyz)
 
   do iorb=1,orbs%norbp
-
-     !build the compressed wavefunction in the enlarged box
-     call lr_rewrap(lr, Glr, psi(:,iorb), psib)
-
-     !write(*,*) 'transform_fortail finished',iproc,iorb
+     psib = wvf_view_on_daub(manager, lr)
 
      if(orbs%spinsgn(iorb+orbs%isorb)>0.0d0) then
         ispin=1
@@ -220,15 +218,18 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      psi_it%ncplx = 1
      psi_it%n_ket = 1
      psi_it%lr => lr
-     psi_it%phi_wvl => psib
+     psi_it%phi_wvl => f_subptr(psib%c%mem(1, 1), size = array_dim(lr))
+     psi_it%phi = psib
      psi_it%ispin = ispin
      psi_it%ispsi = 1
      psi_it%nphidim = array_dim(lr)
      psi_it%ob => ob
      ob%orbs => orbsb
      orbsb%npsidim_orbs = array_dim(lr)
-     hpsib = 0.
        
+     !build the compressed wavefunction in the enlarged box
+     call lr_rewrap(lr, Glr, psi(:,iorb), psi_it%phi_wvl)
+
      npt=2
      tail_adding: do ipt=1,npt
 
@@ -236,42 +237,36 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
         !since it only deals with Free BC and thus no k-points or so
 
         !calculate gradient
-        call daub_to_isf_locham(1, lr, w, psib, psir)
+        psir = wvf_view_to_mesh(psib, store = .true.)
         call apply_potential(lr%mesh_coarse%ndims(1)-1,lr%mesh_coarse%ndims(2)-1, &
-             lr%mesh_coarse%ndims(3)-1,1,1,1,nbuf,1,1,psir,pot(1,1,1,ispin),epot,&
+             lr%mesh_coarse%ndims(3)-1,1,1,1,nbuf,1,1,psir%c%mem,pot(1,1,1,ispin),epot,&
              lr%bounds%ibyyzz_r) !optional
-        call f_zero(hpsib)
-        call isf_to_daub_kinetic(lr, 0._gp, 0._gp, 0._gp, 1, w, psir, hpsib, ekin)
+        hpsib = wvf_kinetic_operator(psir, ekin = ekin)
         !write(*,'(a,3i3,2f12.8)') 'applylocpotkinone finished',iproc,iorb,ipt,epot,ekin
 
         eproj=0.0d0
         call DFT_PSP_projectors_iter_new(psp_it, nlpsp)
         loop_proj: do while (DFT_PSP_projectors_iter_next(psp_it, ilr = 1, lr = lr, glr = lr))
            call DFT_PSP_projectors_iter_ensure(psp_it, [0._gp, 0._gp, 0._gp], 0, nwarnings, lr)
-           call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsib, paw)
+           call DFT_PSP_projectors_iter_apply(psp_it, psi_it, at, eproj, hpsib%c%mem(:,1), paw)
         end do loop_proj
-
-        !calculate residue for the single orbital
-        tt=0.d0
-        do i=1,array_dim(lr)
-           hpsib(i)=hpsib(i)-orbs%eval(iorb+orbs%isorb)*psib(i)
-           tt=tt+hpsib(i)**2
-        enddo
-        tt=sqrt(tt)
 
         if (ipt == npt) exit tail_adding
 
+        !calculate residue for the single orbital
+
         !calculate tail using the preconditioner as solver for the green function application
         cprecr=-orbs%eval(iorb+orbs%isorb)
-        call precong(lr,ncongt,cprecr,hpsib)
+        call wvf_add(hpsib, cprecr * psib)
+        call precong(lr,ncongt,cprecr,hpsib%c%mem)
         !call plot_wf(10,nb1,nb2,nb3,hgrid,nsegb_c,nvctrb_c,keyg,keyv,nsegb_f,nvctrb_f,  & 
         !      txyz(1,1),txyz(2,1),txyz(3,1),psib)
 
         ! add tail to the bulk wavefunction
         sum_tail=0.d0
         do i=1,array_dim(lr)
-           psib(i)=psib(i)-hpsib(i)
-           sum_tail=sum_tail+psib(i)**2
+           psib%c%mem(i,1)=psib%c%mem(i,1)-hpsib%c%mem(i,1)
+           sum_tail=sum_tail+psib%c%mem(i,1)**2
         enddo
         sum_tail=sqrt(sum_tail)
         !write(*,'(1x,a,i3,3(1x,1pe13.6),1x,1pe9.2)') &
@@ -287,9 +282,11 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
 
         sum_tail=1.d0/sum_tail
         do i=1,array_dim(lr)
-           psib(i)=psib(i)*sum_tail
+           psib%c%mem(i,1)=psib%c%mem(i,1)*sum_tail
         enddo
 
+        call wvf_manager_release(manager, psir)
+        call wvf_manager_release(manager, hpsib)
      end do tail_adding
 
 !!!     write(*,'(1x,a,i3,3(1x,1pe13.6),2(1x,1pe9.2))') &
@@ -303,18 +300,17 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      ekin_sum=ekin_sum+ekin*orbs%occup(iorb+orbs%isorb)
      epot_sum=epot_sum+epot*orbs%occup(iorb+orbs%isorb)
      eproj_sum=eproj_sum+eproj*orbs%occup(iorb+orbs%isorb)
+
+     call wvf_manager_release(manager)
   end do
 
   call deallocate_orbs(orbsb)
 
   call f_free_ptr(txyz)
-  call f_free(psir)
-  call f_free(psib)
-  call f_free(hpsib)
 
   call deallocate_locreg_descriptors(lr)
 
-  call deallocate_work_arrays_locham(w)
+  call wvf_deallocate_manager(manager)
 
   if (nproc > 1) then
    call fmpi_allreduce(ekin_sum,epot_sum,eproj_sum,op=FMPI_SUM,comm=bigdft_mpi%mpi_comm)
@@ -336,3 +332,141 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
   call f_release_routine()
 
 END SUBROUTINE CalculateTailCorrection
+
+!>   routine for applying the local potentials
+!!   supports the non-collinear case, the buffer for tails and different Boundary Conditions
+!!   Optimal also for the complex wavefuntion case
+!!   might generalize the buffers for two different localization regions, provided that the potential lies in a bigger region
+subroutine apply_potential(n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot,psir,pot,epot,&
+     ibyyzz_r) !optional
+  use module_precisions
+  implicit none
+  integer, intent(in) :: n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot
+  real(wp), dimension(-14*nl1:2*n1+1+15*nl1,-14*nl2:2*n2+1+15*nl2,-14*nl3:2*n3+1+15*nl3,nspinor), intent(inout) :: psir
+  real(wp), dimension(-14*nl1:2*n1+1+15*nl1-4*nbuf,-14*nl2:2*n2+1+15*nl2-4*nbuf,&
+       -14*nl3:2*n3+1+15*nl3-4*nbuf,npot), intent(in) :: pot
+  integer, dimension(2,-14:2*n2+16,-14:2*n3+16), intent(in), optional :: ibyyzz_r
+  real(gp), intent(out) :: epot
+  !local variables
+  integer :: i1,i2,i3,i1s,i1e,ispinor
+  real(wp) :: tt11,tt22,tt33,tt44,tt13,tt14,tt23,tt24,tt31,tt32,tt41,tt42,tt
+  real(wp) :: psir1,psir2,psir3,psir4,pot1,pot2,pot3,pot4
+  real(gp) :: epot_p
+ 
+  !the Tail treatment is allowed only in the Free BC case
+  if (nbuf /= 0 .and. nl1*nl2*nl3 == 0) stop 'NONSENSE: nbuf/=0 only for Free BC'
+
+  epot=0.0_wp
+!$omp parallel default(private)&
+!$omp shared(pot,psir,n1,n2,n3,epot,ibyyzz_r,nl1,nl2,nl3,nbuf,nspinor)
+  !case without bounds
+  i1s=-14*nl1
+  i1e=2*n1+1+15*nl1
+  epot_p=0._gp
+!$omp do
+  do i3=-14*nl3,2*n3+1+15*nl3
+     if (i3 >= -14+2*nbuf .and. i3 <= 2*n3+16-2*nbuf) then !check for the nbuf case
+        do i2=-14*nl2,2*n2+1+15*nl2
+           if (i2 >= -14+2*nbuf .and. i2 <= 2*n2+16-2*nbuf) then !check for the nbuf case
+              !this if statement is inserted here for avoiding code duplication
+              !it is to be seen whether the code results to be too much unoptimised
+              if (present(ibyyzz_r)) then
+                 !in this case we are surely in Free BC
+                 !the min is to avoid to calculate for no bounds
+                 do i1=-14+2*nbuf,min(ibyyzz_r(1,i2,i3),ibyyzz_r(2,i2,i3))-14-1
+                    psir(i1,i2,i3,:)=0.0_wp
+                 enddo
+                 i1s=max(ibyyzz_r(1,i2,i3)-14,-14+2*nbuf)
+                 i1e=min(ibyyzz_r(2,i2,i3)-14,2*n1+16-2*nbuf)
+              end if
+              !here we put the branchments wrt to the spin
+              if (nspinor == 4) then
+                 do i1=i1s,i1e
+                    !wavefunctions
+                    psir1=psir(i1,i2,i3,1)
+                    psir2=psir(i1,i2,i3,2)
+                    psir3=psir(i1,i2,i3,3)
+                    psir4=psir(i1,i2,i3,4)
+                    !potentials
+                    pot1=pot(i1-2*nbuf,i2-2*nbuf,i3-2*nbuf,1)
+                    pot2=pot(i1-2*nbuf,i2-2*nbuf,i3-2*nbuf,2)
+                    pot3=pot(i1-2*nbuf,i2-2*nbuf,i3-2*nbuf,3)
+                    pot4=pot(i1-2*nbuf,i2-2*nbuf,i3-2*nbuf,4)
+
+                    !diagonal terms
+                    tt11=pot1*psir1 !p1
+                    tt22=pot1*psir2 !p2
+                    tt33=pot4*psir3 !p3
+                    tt44=pot4*psir4 !p4
+                    !Rab*Rb
+                    tt13=pot2*psir3 !p1
+                    !Iab*Ib
+                    tt14=pot3*psir4 !p1
+                    !Rab*Ib
+                    tt23=pot2*psir4 !p2
+                    !Iab*Rb
+                    tt24=pot3*psir3 !p2
+                    !Rab*Ra
+                    tt31=pot2*psir1 !p3
+                    !Iab*Ia
+                    tt32=pot3*psir2 !p3
+                    !Rab*Ia
+                    tt41=pot2*psir2 !p4
+                    !Iab*Ra
+                    tt42=pot3*psir1 !p4
+
+                    ! Change epot later
+                    epot_p=epot_p+tt11*psir1+tt22*psir2+tt33*psir3+tt44*psir4+&
+                         2.0_gp*tt31*psir3-2.0_gp*tt42*psir4+2.0_gp*tt41*psir4+2.0_gp*tt32*psir3
+
+                    !wavefunction update
+                    !p1=h1p1+h2p3-h3p4
+                    !p2=h1p2+h2p4+h3p3
+                    !p3=h2p1+h3p2+h4p3
+                    !p4=h2p2-h3p1+h4p4
+                    psir(i1,i2,i3,1)=tt11+tt13-tt14
+                    psir(i1,i2,i3,2)=tt22+tt23+tt24
+                    psir(i1,i2,i3,3)=tt33+tt31+tt32
+                    psir(i1,i2,i3,4)=tt44+tt41-tt42
+                 end do
+              else
+                 do ispinor=1,nspinor
+                    do i1=i1s,i1e
+                       !the local potential is always real
+                       tt=pot(i1-2*nbuf,i2-2*nbuf,i3-2*nbuf,1)*psir(i1,i2,i3,ispinor)
+                       epot_p=epot_p+real(tt*psir(i1,i2,i3,ispinor),gp)
+                       psir(i1,i2,i3,ispinor)=tt
+                    end do
+                 end do
+              end if
+              
+              if (present(ibyyzz_r)) then
+                 !the max is to avoid the calculation for no bounds
+                 do i1=max(ibyyzz_r(1,i2,i3),ibyyzz_r(2,i2,i3))-14+1,2*n1+16-2*nbuf
+                    psir(i1,i2,i3,:)=0.0_wp
+                 enddo
+              end if
+
+           else
+              do i1=-14,2*n1+16
+                 psir(i1,i2,i3,:)=0.0_wp
+              enddo
+           endif
+        enddo
+     else
+        do i2=-14,2*n2+16
+           do i1=-14,2*n1+16
+              psir(i1,i2,i3,:)=0.0_wp
+           enddo
+        enddo
+     endif
+  enddo
+!$omp end do
+
+!$omp critical
+  epot=epot+epot_p
+!$omp end critical
+
+!$omp end parallel
+
+END SUBROUTINE apply_potential

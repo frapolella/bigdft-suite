@@ -10,7 +10,7 @@ subroutine spatially_resolved_dos(ob,output_dir)
   use module_precisions
   use module_bigdft_errors
   use orbitalbasis
-  use locreg_operations
+  use liborbs_functions
   use box, only: box_iterator
   use module_bigdft_arrays
   use module_bigdft_profiling
@@ -21,10 +21,11 @@ subroutine spatially_resolved_dos(ob,output_dir)
   !local variables
   logical :: assert_cubic
   integer :: ispinor
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: psir
   type(ket) :: psi_it
   type(box_iterator) :: box_it
-  real(wp), dimension(:,:), allocatable :: psir,epsx,epsy,epsz!,hpsir
+  real(wp), dimension(:,:), allocatable :: epsx,epsy,epsz!,hpsir
   real(wp), dimension(:), pointer :: psi_ptr!,hpsi_ptr
 
   if (ob%orbs%nspinor > 2) &
@@ -35,35 +36,24 @@ subroutine spatially_resolved_dos(ob,output_dir)
 
   !this is only menaningful for the cubic code
   assert_cubic=.true.
-  psi_it=orbital_basis_iterator(ob)
+  psi_it=orbital_basis_iterator(ob, manager = manager)
   loop_glr: do while(ket_next_locreg(psi_it))
      call f_assert(assert_cubic,&
           'Spatially resolved density of states only valid with nlr=1')
-     call initialize_work_arrays_sumrho(psi_it%lr,w)
-     !real space basis function, per orbital components
-     psir = f_malloc(1.to.psi_it%ket_dims,id='psir')
      !hpsir = f_malloc(1.to.psi_it%ket_dims,id='hpsir')
      epsx=f_malloc([psi_it%lr%mesh%ndims(1),ob%orbs%norbp],id='epsx')
      epsy=f_malloc([psi_it%lr%mesh%ndims(2),ob%orbs%norbp],id='epsy')
      epsz=f_malloc([psi_it%lr%mesh%ndims(3),ob%orbs%norbp],id='epsz')
      do while(ket_next(psi_it,ilr=psi_it%ilr))
-        do ispinor=1,ob%orbs%nspinor
-           psi_ptr=>ob_subket_ptr(psi_it,ispinor)
-           !hpsi_ptr=>ob_ket_map(hpsi,psi_it,ispinor)
-           call daub_to_isf(psi_it%lr,w,psi_ptr,psir(1,ispinor))
-           !call daub_to_isf(psi_it%lr,w,hpsi_ptr,hpsir(1,ispinor))
-        end do
-        call calculate_sdos(psi_it%nspinor,psi_it%lr%bit,psir,&!hpsir,&
+        psir = wvf_view_to_mesh(psi_it%phi)
+        call calculate_sdos(psi_it%nspinor,psi_it%lr%bit,psir%c,&!hpsir,&
              epsx(1,psi_it%iorbp),epsy(1,psi_it%iorbp),epsz(1,psi_it%iorbp))
      end do
-     !deallocations of work arrays
-     call f_free(psir)
-     !call f_free(hpsir)
-     call deallocate_work_arrays_sumrho(w)
      assert_cubic=.false. !we should exit now as we need the iterator
      box_it=psi_it%lr%bit
      exit loop_glr
   end do loop_glr
+  call wvf_deallocate_manager(manager)
   !this should guarantee that the parallel arrays have been allocated
   if (assert_cubic) then
      epsx=f_malloc([1,1],id='epsx')
@@ -199,19 +189,19 @@ end subroutine dump_sdos_line
 
 
 !> Perform all the projection associated to local variables
-subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
+subroutine local_analysis(iproc,nproc,dir_output,at,rxyz,lzd,&
   orbs,orbsv,psi,psivirt)
    use module_precisions
    use module_types
    use module_interfaces, only: gaussian_pswf_basis
    use gaussians, only: deallocate_gwf
    use locregs
+   use orbitalbasis
    use module_bigdft_arrays
    implicit none
    integer, intent(in) :: iproc,nproc
    character(len=*), intent(in) :: dir_output
-   real(gp), intent(in) :: hx,hy,hz
-   type(locreg_descriptors), intent(in) :: lr
+   type(local_zone_descriptors), intent(in) :: Lzd
    type(orbitals_data), intent(in) :: orbs,orbsv
    type(atoms_data), intent(in) :: at
    real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
@@ -222,6 +212,7 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !type(input_variables) :: inc
    !type(atoms_data) :: atc
    type(gaussian_basis) :: G
+   type(orbital_basis) :: ob
    real(wp), dimension(:,:), allocatable :: allpsigau,dualcoeffs
    real(gp), dimension(:,:), allocatable :: thetaphi
    real(gp), dimension(:), pointer :: Gocc
@@ -259,17 +250,15 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !call to_zero(2*G%nat,thetaphi)
    allpsigau = f_malloc((/ G%ncoeff*orbs%nspinor, orbs%norbp+norbpv /),id='allpsigau')
 !print *,'there'
-   !this routine should be simplified like gaussians_to_wavelets
-!!$   call wavelets_to_gaussians(lr%geocode,orbs%norbp,orbs%nspinor,&
-   call wavelets_to_gaussians(lr,orbs%norbp,orbs%nspinor,&
-        G,thetaphi,psi,allpsigau)
+   call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psi)
+   call wavelets_to_gaussians(ob,G,thetaphi,allpsigau)
+   call orbital_basis_release(ob)
 !print *,'here'
    !the same can be done for virtual orbitals if orbsv%norb > 0
    if (orbsv%norb > 0) then
-!!$      call wavelets_to_gaussians(lr%geocode,norbpv,orbsv%nspinor,&
-      call wavelets_to_gaussians(lr,norbpv,orbsv%nspinor,&
-           G,thetaphi,psivirt,&
-           allpsigau(1,orbs%norbp+min(1,norbpv)))
+      call orbital_basis_associate(ob,orbs=orbsv,Lzd=Lzd,phis_wvl=psivirt)
+      call wavelets_to_gaussians(ob,G,thetaphi,allpsigau(1,orbs%norbp+min(1,norbpv)))
+      call orbital_basis_release(ob)
    end if
    !calculate dual coefficients
    dualcoeffs = f_malloc(src=allpsigau,id='dualcoeffs')
@@ -277,7 +266,7 @@ subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
    !    call vcopy(G%ncoeff*orbs%nspinor*(orbs%norbp+norbpv),allpsigau(1,1),1,dualcoeffs(1,1),1)
    !end if
    !build dual coefficients
-   call dual_gaussian_coefficients(lr%mesh,orbs%nspinor*(orbs%norbp+norbpv),G,dualcoeffs)
+   call dual_gaussian_coefficients(lzd%glr%mesh,orbs%nspinor*(orbs%norbp+norbpv),G,dualcoeffs)
 
    !here we can calculate the Mulliken charge population
    !for any of the elements of the basis, ordered by angular momentum

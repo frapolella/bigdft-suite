@@ -2199,7 +2199,7 @@ contains
       use module_types
       use module_precisions
       use locregs
-      use locreg_operations, only: lpsi_to_global2
+      use liborbs_functions
       use module_atoms, only: write_xyz_bc
       use at_domain, only: domain_geocode
       use f_utils
@@ -2216,20 +2216,20 @@ contains
       real(kind=8), intent(in) :: hx, hy, hz
 
       ! Local variables
-      integer :: iseg, jj, i3, i2, i0, i1, i, ishift, iat, ldim, gdim, jjj, iunit
+      integer :: iseg, jj, i3, i2, i0, i1, i, ishift, iat, jjj, iunit
       character(len=10) :: num
       character(len=20) :: filename
-      real(kind=8), dimension(:), allocatable :: lphi, phi
+      type(wvf_manager) :: manager
+      type(wvf_daub_view) :: phi
+      real(kind=8), dimension(:), allocatable :: lphi
 
       call f_routine(id='plot_locreg_grids')
 
-      ldim=array_dim(llr)
-      gdim=array_dim(glr)
-      phi = f_malloc0(gdim,id='phi')
+      manager = wvf_manager_new()
 
-      lphi = f_malloc(ldim,id='lphi')
-      lphi=1.d0
-      call Lpsi_to_global2(ldim, gdim, 1, nspin, glr, llr, lphi, phi)
+      lphi = f_malloc(array_dim(llr),id='lphi')
+      lphi = 1.d0
+      phi = wvf_view_on_daub_glr(manager, glr, llr, lphi(1))
       call f_free(lphi)
 
       write(num,'(i6.6)') orbitalNumber
@@ -2269,7 +2269,7 @@ contains
               glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
          do i=i0,i1
              jjj=jjj+1
-             if(phi(jjj)==1.d0) write(2000+iproc,'(a4,2x,3(1x,e10.3))') '  lg ',&
+             if(phi%c%mem(jjj,1)==1.d0) write(2000+iproc,'(a4,2x,3(1x,e10.3))') '  lg ',&
                   real(i,kind=8)*hx,real(i2,kind=8)*hy,real(i3,kind=8)*hz
              write(2000+iproc,'(a4,2x,3(1x,e10.3))') '  g ',real(i,kind=8)*hx,&
                   real(i2,kind=8)*hy,real(i3,kind=8)*hz
@@ -2283,7 +2283,7 @@ contains
               glr%mesh_coarse%ndims(1)*glr%mesh_coarse%ndims(2), i0, i1, i2, i3, jj)
          do i=i0,i1
             jjj=jjj+1
-            if(phi(jjj)==1.d0) write(2000+iproc,'(a4,2x,3(1x,e10.3))') &
+            if(phi%c%mem(jjj,1)==1.d0) write(2000+iproc,'(a4,2x,3(1x,e10.3))') &
                 '  lG ',real(i,kind=8)*hx,real(i2,kind=8)*hy,real(i3,kind=8)*hz
             write(2000+iproc,'(a4,2x,3(1x,e10.3))') &
                 '  G ',real(i,kind=8)*hx,real(i2,kind=8)*hy,real(i3,kind=8)*hz
@@ -2291,7 +2291,7 @@ contains
          enddo
       enddo
 
-      call f_free(phi)
+      call wvf_deallocate_manager(manager)
 
       !close(unit=2000+iproc)
       call f_close(iunit)
@@ -3062,7 +3062,6 @@ contains
      use module_bigdft_errors
      use module_fragments
      use module_interfaces, only: reformat_supportfunctions, plot_wf
-     use locreg_operations, only: lpsi_to_global2
      use public_enums
      use rototranslations
      use reformatting

@@ -18,7 +18,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   use module_precisions
   use module_interfaces, only: inputguess_gaussian_orbitals, &
        & write_eigenvalues_data
-  use get_basis, only: getLocalizedBasis, allocate_precond_arrays, deallocate_precond_arrays
+  use get_basis, only: getLocalizedBasis
   use get_kernel, only: get_coeff
   use module_bigdft_scf_cycle, only: write_energies
   use module_types
@@ -38,12 +38,12 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   use public_enums
   use ao_inguess, only: aoig_data, aoig_data_null, aoig_set
   use orthonormalization, only: orthonormalizeLocalized, iterative_orthonormalization
-  use locreg_operations
   use wrapper_linalg, only: det_3x3
   use at_domain, only: domain_volume
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
   use module_bigdft_profiling
+  use orbitalbasis
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc
@@ -93,11 +93,10 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   real(kind=8),dimension(:),allocatable :: tmparr, prefactor_inguess
   real(kind=8) :: prefac
   character(len=20) :: atomname
-  type(workarrays_quartic_convolutions),dimension(:),pointer :: precond_convol_workarrays
-  type(workarr_precond),dimension(:),pointer :: precond_workarrays
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
   !type(work_mpiaccumulate) :: energs_work
   type(aoig_data),dimension(:),allocatable :: aoig_default
+  type(orbital_basis) :: ob
 
 
   call f_routine(id=subname)
@@ -496,9 +495,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   end if
   orbs_gauss%inwhichlocreg=tmb%orbs%inwhichlocreg
   call wavefunction_dimension(tmb%lzd,orbs_gauss)
-  call f_zero(tmb%psi)
-  call gaussians_to_wavelets_new(iproc,nproc,tmb%lzd,orbs_gauss,G,&
-       psigau(1,1,1),tmb%psi)
+  call orbital_basis_associate(ob, orbs = orbs_gauss, Lzd = tmb%lzd, phis_wvl = tmb%psi)
+  call gaussians_to_wavelets(ob,G,psigau)
+  call orbital_basis_release(ob)
   tmb%can_use_transposed=.false.
 
   !!!call random_number(tmb%psi)
@@ -583,7 +582,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !!    end do
   !!end do
   if (rho_negative) then
-      call corrections_for_negative_charge(iproc, nproc, at, denspot)
+      call corrections_for_negative_charge(iproc, nproc, denspot)
       !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
       !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
       !!call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -883,7 +882,6 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
      end if
      order_taylor=input%lin%order_taylor ! since this is intent(inout)
      !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
-     call allocate_precond_arrays(tmb%orbs, tmb%lzd, tmb%confdatarr, precond_convol_workarrays, precond_workarrays)
      wt_philarge = work_transpose_null()
      wt_hphi = work_transpose_null()
      wt_phi = work_transpose_null()
@@ -903,11 +901,9 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           input%lin%gnrm_dynamic, input%lin%min_gnrm_for_dynamic, &
           can_use_ham, order_taylor, input%lin%max_inversion_error, input%kappa_conv, &
           input%correction_co_contra, &
-          precond_convol_workarrays, precond_workarrays, &
           wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
           input%lin%reset_DIIS_history, input%store_overlap_matrices, input)
      ! call deallocate_work_mpiaccumulate(fnrm_work)
-     call deallocate_precond_arrays(tmb%orbs, tmb%lzd, precond_convol_workarrays, precond_workarrays)
      call deallocate_work_transpose(wt_philarge)
      call deallocate_work_transpose(wt_hphi)
      call deallocate_work_transpose(wt_phi)
@@ -1005,7 +1001,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !!call f_free(tmparr)
 
   if (rho_negative) then
-      call corrections_for_negative_charge(iproc, nproc, at, denspot)
+      call corrections_for_negative_charge(iproc, nproc, denspot)
       !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
       !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
       !!call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)

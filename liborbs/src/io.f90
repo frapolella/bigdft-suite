@@ -48,16 +48,12 @@ contains
 
   function io_descriptor_from_dict(allwaves, glr, path) result(descr)
     use dictionaries
-    use at_domain
     use locregs
     implicit none
     type(dictionary), pointer :: allwaves
     type(dictionary), pointer, optional :: glr
     character(len = *), intent(in), optional :: path
     type(io_descriptor) :: descr
-
-    type(domain) :: dom
-    integer :: islash
 
     descr%path = "./"
     if (present(path)) then
@@ -154,7 +150,7 @@ contains
     logical :: ok
 
     type(dictionary), pointer :: onewave
-    integer :: iorb, iok, nspinor, i
+    integer :: iorb, nspinor, i
     character(len = max_field_length), dimension(4) :: fwaves
     logical :: lbin
 

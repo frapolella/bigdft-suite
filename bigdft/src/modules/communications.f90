@@ -1918,7 +1918,7 @@ module communications
       use module_bigdft_arrays
       use module_bigdft_profiling
       use module_types, only: local_zone_descriptors, orbitals_data, comms_linear
-      use locreg_operations, only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
+      use liborbs_functions
       use locregs
       implicit none
 
@@ -1932,7 +1932,8 @@ module communications
       ! Local variables
       integer :: ist, istr, iorb, iiorb, ilr
       real(kind=8),dimension(:),allocatable :: psir, psirwork, psirtwork
-      type(workarr_sumrho) :: w
+      type(wvf_manager) :: manager
+      type(wvf_mesh_view) :: tmp
       character(len=*),parameter :: subname='comm_basis_for_dens_coll'
 
       call timing(iproc,'commbasis4dens','ON')
@@ -1948,9 +1949,9 @@ module communications
       do iorb=1,orbs%norbp
           iiorb=orbs%isorb+iorb
           ilr=orbs%inWhichLocreg(iiorb)
-          call initialize_work_arrays_sumrho(lzd%Llr(ilr),w)
-          call daub_to_isf(lzd%Llr(ilr), w, lphi(ist), psir(istr))
-          call deallocate_work_arrays_sumrho(w)
+          manager = wvf_manager_new()
+          tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, lzd%Llr(ilr), lphi(ist)), psir(istr))
+          call wvf_deallocate_manager(manager)
           ist = ist + array_dim(lzd%Llr(ilr))
           istr = istr + int(lzd%Llr(ilr)%mesh%ndim)
       end do

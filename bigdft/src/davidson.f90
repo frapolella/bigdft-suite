@@ -260,7 +260,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
       !endloop=endloop .or. ndiis_sd_sw > 2
 
       call FullHamiltonianApplication(iproc,nproc,lt,at,VTwfn%orbs,&
-           VTwfn%Lzd,nlpsp,VTwfn%confdatarr,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
+           VTwfn%Lzd,nlpsp,VTwfn%psi,VTwfn%hpsi,VTwfn%paw,&
            energs%eH_KS,GPU,KSwfn%orbs,psirocc)
 
       ! energs%ebs=energs%ekin+energs%epot+energs%eproj
@@ -417,7 +417,7 @@ subroutine davidson(iproc,nproc,in,at,&
    use communications_base
    use communications, only: transpose_v, untranspose_v
    use rhopotential
-   use locreg_operations, only: confpot_data
+   use liborbs_potentials, only: confpot_data
    use module_bigdft_mpi
    use module_bigdft_arrays
    use wrapper_linalg
@@ -454,7 +454,6 @@ subroutine davidson(iproc,nproc,in,at,&
    real(wp), dimension(:), allocatable :: hv,g,hg,ew
    real(wp), dimension(:,:,:), allocatable :: e
    real(wp), dimension(:), pointer :: psiw,psirocc,pot
-   type(confpot_data), dimension(:), allocatable :: confdatarr
    type(energy_terms) :: energs
    type(paw_objects) :: paw
    type(local_operator) :: lt
@@ -616,9 +615,6 @@ subroutine davidson(iproc,nproc,in,at,&
    lt = local_operator_new(Lzd%glr, orbsv, dpcom, xc, pkernel, in%SIC, rhopot)
    call local_operator_gather(lt, Lzd, orbsv)
 
-   allocate(confdatarr(orbsv%norbp))
-   call default_confinement_data(confdatarr,orbsv%norbp)
-
    !in the case of NK SIC, put the total density in the psirocc pointer, so that it could be reused for building the
    !Hamiltonian Application
    if (in%SIC%approach=='NK') then
@@ -640,7 +636,7 @@ subroutine davidson(iproc,nproc,in,at,&
    !call add_parabolic_potential(at%astruct%geocode,at%astruct%nat,Lzd%Glr%d%n1i,Lzd%Glr%d%n2i,Lzd%Glr%d%n3i,0.5_gp*hx,0.5_gp*hy,0.5_gp*hz,12.0_gp,rxyz,pot)
 
    call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
-        Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
+        Lzd,nlpsp,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
    !if(iproc==0)write(*,'(1x,a)',advance="no")"done. Rayleigh quotients..."
 
@@ -912,7 +908,8 @@ subroutine davidson(iproc,nproc,in,at,&
       !        stop
       !     end if
 
-      call preconditionall(orbsv,Lzd%Glr,Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),in%ncong,g,gnrm_fake,gnrm_fake)
+      call preconditionall2(iproc,nproc,orbsv,Lzd,in%ncong,orbsv%npsidim_orbs,g, &
+           gnrm_fake,gnrm_fake)
 
       call timing(iproc,'Precondition  ','OF')
       !if (iproc==0)write(*,'(1x,a)')'done.'
@@ -934,7 +931,7 @@ subroutine davidson(iproc,nproc,in,at,&
       hg = f_malloc(max(orbsv%npsidim_orbs, orbsv%npsidim_comp),id='hg')
 
       call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
-           Lzd,nlpsp,confdatarr,g,hg,paw,energs%eH_KS,GPU,orbs,psirocc)
+           Lzd,nlpsp,g,hg,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  g and hg
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,g,psiw)
@@ -1197,7 +1194,7 @@ subroutine davidson(iproc,nproc,in,at,&
       !if(iproc==0)write(*,'(1x,a)',advance="no")"done."
 
       call FullHamiltonianApplication(iproc,nproc,lt,at,orbsv,&
-           Lzd,nlpsp,confdatarr,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
+           Lzd,nlpsp,v,hv,paw,energs%eH_KS,GPU,orbs,psirocc)
 
       !transpose  v and hv
       call transpose_v(iproc,nproc,orbsv,array_dim(lzd%glr),commsv,v,psiw)
@@ -1228,7 +1225,6 @@ subroutine davidson(iproc,nproc,in,at,&
    end if
    !finalize: Retranspose, deallocate
 
-   deallocate(confdatarr)
    ! Send all eigenvalues to all procs.
    call broadcast_kpt_objects(nproc,orbsv%nkpts,orbsv%norb,e(1,1,1),orbsv%ikptproc)
 
@@ -1460,13 +1456,13 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use gaussians, only: gaussian_basis, deallocate_gwf, gaussian_overlap
    use communications_base, only: comms_cubic
    use communications, only: transpose_v
-   use locreg_operations
    use orbitalbasis
    use io
    use box
    use bounds
    use locregs
    use liborbs_io, only: io_descr_is_valid
+   use liborbs_functions
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays
@@ -1487,7 +1483,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    logical ::  randinp
    integer :: iorb,icoeff,i_all,i_stat,nwork,info,jorb,ikpt,korb,ncplx,inds
    integer :: iseg,i0,i1,i2,i3,jj,ispinor,i,ind_c,ind_f,jcoeff,unitwf,iorb_out
-   real(wp) :: rfreq,gnrm_fake, psi_fake,evalmax,eval_zero,totnorm,scpr
+   real(wp) :: rfreq,gnrm_fake, psi_fake,evalmax,totnorm,scpr
    logical, dimension(:), allocatable :: mask
    real(wp), dimension(:,:,:), allocatable :: gaucoeffs
    real(gp), dimension(:), allocatable :: work,ev
@@ -1496,8 +1492,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    real(wp), dimension(:), pointer :: gbd_occ,psiw,psi_ptr
    type(orbital_basis) :: ob
    type(ket) :: it
-   type(workarrays_quartic_convolutions) :: lin_prec_conv_work
-   type(workarr_precond) :: lin_prec_work
+   type(wvf_manager) :: manager
    logical :: ok,binary,chosen,notenough
    character(len=500) :: filename
    type(io_descriptor) :: allwaves
@@ -1656,38 +1651,28 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    !call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,G,gaucoeffs,psivirt)
 
    call orbital_basis_associate(ob,orbs=orbs,Lzd=Lzd,phis_wvl=psivirt)
-   call gaussians_to_wavelets_mask(ob,lzd%hgrids,G,gaucoeffs,mask)
+   call gaussians_to_wavelets(ob,G,gaucoeffs,mask)
 
    !deallocate gaussian array
    call f_free(gaucoeffs)
    call f_free_ptr(gbd_occ)
    !add pseudo-random background to the wavefunctions
    if (randinp) then ! .and. G%ncoeff >= orbs%norb) then
-      it=orbital_basis_iterator(ob)
+      it=orbital_basis_iterator(ob, manager = manager)
       do while(ket_next_kpt(it))
-         call allocate_work_arrays(it%lr, it%nspinor, lin_prec_work)
          evalmax=ob%orbs%eval((it%ikpt-1)*orbs%norb+1)
          do jorb=2,ob%orbs%norb
             evalmax=max(ob%orbs%eval((it%ikpt-1)*orbs%norb+jorb),evalmax)
          enddo
-         eval_zero=evalmax
          do while(ket_next(it,ikpt=it%ikpt))
             if (.not. mask(it%iorbp) .or. it%iorb <= G%ncoeff) cycle
+            call wvf_add_noise(it%phi, real(it%iorb, wp) / real(it%ob%orbs%norb*it%ob%orbs%nkpts, wp), it%iorb)
             ncplx= merge(2,1,any(it%kpoint /= 0.0_gp) .or. it%nspinor==2)
-            !normalize wfn
-            do inds=1,it%nspinor,ncplx
-               psi_ptr=>ob_subket_ptr(it,inds,ncplx=ncplx)
-               call randomize(ncplx,it%iorb,it%ob%orbs%norb*it%ob%orbs%nkpts,it%lr,psi_ptr)
-               call precondition_ket(10,it%confdata,ncplx,it%kpoint,it%lr,&
-                    it%ob%orbs%eval(it%iorb),eval_zero,psi_ptr,gnrm_fake, &
-                    lin_prec_work,lin_prec_conv_work)
-            end do
-            psi_ptr=>ob_subket_ptr(it,1,ncplx=it%nspinor)
-            totnorm = wnrm(it%lr, it%nspinor, psi_ptr)
-            call vscal(array_dim(it%lr) * it%nspinor, 1.0_wp / totnorm, psi_ptr(1), 1)
+            call wvf_precondition(it%phi, 10, it%ob%orbs%eval(it%iorb), evalmax, gnrm_fake, kpt = it%kpoint, ncplx = ncplx)
+            call wvf_normalize(it%phi)
          end do
-         call deallocate_work_arrays(it%lr%mesh,it%lr%hybrid_on,it%nspinor,lin_prec_work)
       end do
+      call wvf_deallocate_manager(manager)
 !!$      do iorb=1,orbs%norbp
 !!$         if (.not. mask(iorb)) cycle
 !!$         jorb=iorb+orbs%isorb
@@ -1722,36 +1707,6 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    call f_free_ptr(psiw)
 
 END SUBROUTINE psivirt_from_gaussians
-
-!>add small pseudo random noise to the initial function
-subroutine randomize(ncplx,jorb,ntot,lr,psi)
-  use module_precisions
-  use numerics, only: twopi
-  use locregs
-  use module_bigdft_arrays
-  implicit none
-  integer, intent(in) :: jorb,ntot,ncplx
-  type(locreg_descriptors), intent(in) :: lr
-  real(wp), dimension(array_dim(lr),ncplx), intent(inout) :: psi
-  !local variables
-  real(wp), dimension(:,:,:,:), allocatable :: ww
-  integer :: iseg,i0,i1,i2,i3,jj,i,ind_c,ind_f,icplx,j
-  real(wp) :: rfreq,noise,scal,scal2
-
-  !pseudo-random frequency (from 0 to 10*2pi)
-  rfreq=real(jorb,wp)/real(ntot,wp)*10.0_wp*twopi
-  scal = 0.5_wp ** (1._wp / 3._wp)
-  scal2 = 0.15_wp ** (1._wp / 3._wp)
-  ww = f_malloc((/1, maxval(lr%mesh_coarse%ndims), 2, 1/), id = 'ww')
-  do i = 1, size(ww, 1), 1
-     ww(1,i,1,1) = scal * sin(rfreq*(i+real(jorb,wp)))
-     ww(1,i,2,1) = scal2 * sin(rfreq*(i+real(jorb,wp)))
-  end do
-  do icplx=1,ncplx
-     call lr_accumulate(lr, 1, 1, ww, ww, ww, 1, psi(:, icplx))
-  end do
-  call f_free(ww)
-end subroutine randomize
 
 !> Write eigenvalues and related quantities
 !! @todo: must add the writing directory to the files
