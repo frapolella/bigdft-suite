@@ -130,7 +130,9 @@ contains
       use module_bigdft_arrays
       use module_atoms
       use dictionaries
-      use liborbs_io, only: io_descr_add_func
+      use liborbs_io, only: io_descr_add_func, &
+           FUNC_DAUB_BIN, FUNC_DAUB_TXT, KIND_UNKNOWN
+      use f_enums
       implicit none
       logical, intent(in) :: lbin
       character(len=*), intent(in) :: filename
@@ -150,9 +152,16 @@ contains
       logical :: withLocregs
       type(dictionary), pointer :: a
       real(gp), dimension(:,:), allocatable :: rxyz_frag
+      type(f_enumerator) :: kind
 
       descr = io_init_description(filename)
 
+      kind = KIND_UNKNOWN
+      if (lbin) then
+         kind = FUNC_DAUB_BIN
+      else
+         kind = FUNC_DAUB_TXT
+      end if
       isorb_ = 0
       if (present(isorb)) isorb_ = isorb
       isat_ = 0
@@ -185,8 +194,8 @@ contains
             end if
 
             do ispinor = 1, orbs%nspinor
-               call filename_of_iorb(lbin, filename(islash:), orbs, ikpt, jorb + isorb_, ispinor, &
-                    fwave(ispinor))
+               call filename_of_iorb((kind == FUNC_DAUB_BIN), filename(islash:), &
+                    orbs, ikpt, jorb + isorb_, ispinor, fwave(ispinor))
             end do
 
             ispin = 0
@@ -198,10 +207,10 @@ contains
                end if
             end if
             if (withLocregs) then
-               call io_descr_add_func(descr%parent, fwave(1:orbs%nspinor), lbin, &
+               call io_descr_add_func(descr%parent, fwave(1:orbs%nspinor), kind, &
                     ikpt, ispin, ilr, iat, lr = Llr(ilr), phi = subpsi)
             else
-               call io_descr_add_func(descr%parent, fwave(1:orbs%nspinor), lbin, &
+               call io_descr_add_func(descr%parent, fwave(1:orbs%nspinor), kind, &
                     ikpt, ispin, lr = Llr(ilr), phi = subpsi, eigenvalue = orbs%eval(ior))
             end if
             if (associated(subpsi) .and. get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) &
@@ -339,7 +348,9 @@ contains
       use f_precisions, only: UNINITIALIZED
       use dictionaries
       use module_bigdft_arrays
-      use liborbs_io, only: io_descr_add_func
+      use liborbs_io, only: io_descr_add_func, &
+           FUNC_DAUB_TXT, FUNC_DAUB_BIN, KIND_UNKNOWN
+      use f_enums
       implicit none
       integer, intent(in) :: iformat
       real(gp), intent(in) :: hx,hy,hz
@@ -356,7 +367,7 @@ contains
       real(kind=4) :: tr0,tr1
       real(kind=8) :: tel
       character(len = max_field_length), dimension(2) :: fproj
-      logical :: lbin
+      type(f_enumerator) :: kind
       type(io_descriptor) :: descr
       real(wp), dimension(:), pointer :: subproj
 
@@ -380,7 +391,12 @@ contains
             iskpt=1
             iekpt=1
          end if
-         lbin = (iformat == WF_FORMAT_BINARY)
+         kind = KIND_UNKNOWN
+         if (iformat == WF_FORMAT_PLAIN) then
+            kind = FUNC_DAUB_TXT
+         else if (iformat == WF_FORMAT_BINARY) then
+            kind = FUNC_DAUB_BIN
+         end if
 
          do ikpt=iskpt,iekpt
             call DFT_PSP_projectors_iter_new(psp_it, nl)
@@ -389,12 +405,12 @@ contains
                istart = 0
                do iproj = 1, psp_it%mproj
                   do icplx = 1, psp_it%ncplx
-                     call filename_of_proj(lbin,filename,&
+                     call filename_of_proj((kind == FUNC_DAUB_BIN),filename,&
                           & ikpt,psp_it%iregion,iproj,icplx,fproj(icplx))
                   end do
                   subproj => f_subptr(psp_it%coeff(istart + 1), &
                        size = array_dim(psp_it%pspd%plr) * psp_it%ncplx)
-                  call io_descr_add_func(descr%parent, fproj(1:psp_it%ncplx), lbin, &
+                  call io_descr_add_func(descr%parent, fproj(1:psp_it%ncplx), kind, &
                        ikpt, 1, psp_it%iregion, psp_it%iregion, lr = psp_it%pspd%plr, phi = subproj)
                   istart = istart + array_dim(psp_it%pspd%plr) * psp_it%ncplx
                end do
@@ -2598,7 +2614,7 @@ contains
      use locregs
      use f_enums
      use f_precisions, only: UNINITIALIZED
-     use liborbs_io, only: io_descr_add_func
+     use liborbs_io, only: io_descr_add_func, FUNC_DAUB_TXT
      implicit none
      type(io_descriptor), intent(inout) :: descr
      character(max_field_length), dimension(:), intent(in) :: filenames
@@ -2628,10 +2644,11 @@ contains
            call f_close(iunit)
            if (.not. lstat) return
         end do
-        call io_descr_add_func(descr%parent, filenames, .false., eigenvalue = eig, lr = lr, withLegacyHeader = .true.)
+        call io_descr_add_func(descr%parent, filenames, FUNC_DAUB_TXT, &
+             eigenvalue = eig, lr = lr, withLegacyHeader = .true.)
         call deallocate_locreg_descriptors(lr)
      else
-        call io_descr_add_func(descr%parent, filenames, .false., withLegacyHeader = .true.)
+        call io_descr_add_func(descr%parent, filenames, FUNC_DAUB_TXT, withLegacyHeader = .true.)
      end if
    end subroutine io_descr_add_from_old_files
 
