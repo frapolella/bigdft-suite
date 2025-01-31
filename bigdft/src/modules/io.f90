@@ -118,7 +118,7 @@ contains
     end if
   END SUBROUTINE input_check_psi_id
 
-    function dumpmywaves(filename, lbin, llr, orbs, astruct, rxyz, psi, &
+    function dumpmywaves(filename, iformat, llr, orbs, astruct, rxyz, psi, &
          isat, isorb, map) result(descr)
       use module_precisions
       use module_types
@@ -134,7 +134,7 @@ contains
            FUNC_DAUB_BIN, FUNC_DAUB_TXT, KIND_UNKNOWN
       use f_enums
       implicit none
-      logical, intent(in) :: lbin
+      type(f_enumerator), intent(in) :: iformat
       character(len=*), intent(in) :: filename
       type(atomic_structure), intent(in) :: astruct
       real(gp), dimension(:, :), intent(in) :: rxyz
@@ -157,7 +157,7 @@ contains
       descr = io_init_description(filename)
 
       kind = KIND_UNKNOWN
-      if (lbin) then
+      if (iformat == WF_FORMAT_BINARY) then
          kind = FUNC_DAUB_BIN
       else
          kind = FUNC_DAUB_TXT
@@ -242,8 +242,10 @@ contains
       use module_bigdft_errors
       use module_bigdft_arrays
       use locregs
+      use f_enums
       implicit none
-      integer, intent(in) :: iproc,iformat
+      integer, intent(in) :: iproc
+      type(f_enumerator), intent(in) :: iformat
       type(atoms_data), intent(in) :: at
       type(orbitals_data), intent(in) :: orbs         !< orbs describing the basis functions
       type(local_zone_descriptors), intent(in) :: Lzd
@@ -281,7 +283,7 @@ contains
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
 
-         descr = dumpmywaves(filename, binary, lzd%llr, orbs, at%astruct, rxyz, psi, isorb = iorb_shift)
+         descr = dumpmywaves(filename, iformat, lzd%llr, orbs, at%astruct, rxyz, psi, isorb = iorb_shift)
          
          if(iproc == 0) then
             call writeheader(descr, binary, filename, lzd%glr, orbs, exportGlr)
@@ -337,7 +339,7 @@ contains
     END SUBROUTINE writemywaves
     
     !> Write all projectors
-    subroutine writemyproj(filename,iformat,orbs,hx,hy,hz,at,rxyz,nl,glr)
+    subroutine writemyproj(filename,iformat,orbs,nl,glr)
       use module_types
       use module_precisions
       use yaml_output
@@ -352,18 +354,15 @@ contains
            FUNC_DAUB_TXT, FUNC_DAUB_BIN, KIND_UNKNOWN
       use f_enums
       implicit none
-      integer, intent(in) :: iformat
-      real(gp), intent(in) :: hx,hy,hz
-      type(atoms_data), intent(in) :: at
+      type(f_enumerator), intent(in) :: iformat
       type(orbitals_data), intent(in) :: orbs
       type(DFT_PSP_projectors), intent(in) :: nl
       type(locreg_descriptors), intent(in) :: glr
-      real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
       character(len=*), intent(in) :: filename
       !Local variables
       type(DFT_PSP_projector_iter) :: psp_it
       integer :: ncount1,ncount2,ncount_rate,ncount_max,nwarnings
-      integer :: iat,ikpt,iproj,iskpt,iekpt,istart,icplx,l
+      integer :: ikpt,iproj,iskpt,iekpt,istart,icplx
       real(kind=4) :: tr0,tr1
       real(kind=8) :: tel
       character(len = max_field_length), dimension(2) :: fproj
@@ -455,9 +454,11 @@ contains
       use sparsematrix_types
       use chess_utils
       use bigpoly_io, only : bigpoly_write_submatrix
+      use f_enums
       !use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       implicit none
-      integer, intent(in) :: iproc,iformat,npsidim,mat_format
+      integer, intent(in) :: iproc,npsidim,mat_format
+      type(f_enumerator), intent(in) :: iformat
       !integer, intent(in) :: norb   !< number of orbitals, not basis functions
       type(atoms_data), intent(in) :: at
       type(orbitals_data), intent(in) :: orbs         !< orbs describing the basis functions
@@ -529,7 +530,7 @@ contains
 
             ! loop over orbitals of this fragment
             descr = dumpmywaves(trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename), &
-                 (iformat == WF_FORMAT_BINARY), Lzd%Llr, &
+                 iformat, Lzd%Llr, &
                  orbs, ref_frags(ifrag_ref)%astruct_frg, rxyz, &
                  psi, isat = isfat, map = frag_map)
             !loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
