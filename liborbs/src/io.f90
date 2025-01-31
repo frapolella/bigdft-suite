@@ -14,7 +14,7 @@ module liborbs_io
   end type io_descriptor
 
   public :: io_descriptor
-  public :: io_descriptor_from_dict, io_deallocate_descriptor
+  public :: io_descriptor_from_dict, io_descriptor_new, io_deallocate_descriptor
   public :: io_descr_files_exist, io_descr_is_valid, io_descr_invalidate
   public :: io_descr_locrad, io_descr_onwhichatom
   public :: io_descr_phi, io_descr_phig, io_descr_read_phi
@@ -42,6 +42,7 @@ module liborbs_io
   character(len = *), parameter :: IND = "index"
   character(len = *), parameter :: FUNC = "function"
   character(len = *), parameter :: BINFUNC = "function (binary)"
+  character(len = *), parameter :: CUBEFUNC = "function (cube)"
   character(len = *), parameter :: ON_WHICH_ATOM = "onwhichatom"
   character(len = *), parameter :: WITH_HEADER = "legacy (header)"
   character(len = *), parameter :: WITHOUT_KEYS = "legacy (nvctr_[c,f])"
@@ -49,7 +50,30 @@ module liborbs_io
   type(f_enumerator), public :: KIND_UNKNOWN  = f_enumerator('Unknown',  0, null())
   type(f_enumerator), public :: FUNC_DAUB_TXT = f_enumerator('Daubechie wavelets (text)', 1, null())
   type(f_enumerator), public :: FUNC_DAUB_BIN = f_enumerator('Daubechie wavelets (binary)', 2, null())
+  type(f_enumerator), public :: FUNC_ISF_CUBE = f_enumerator('Interpolating scaling functions (cube)', 3, null())
+
 contains
+
+  function io_descriptor_new(glr, path) result(descr)
+    use dictionaries
+    use locregs
+    implicit none
+    type(locreg_descriptors), intent(in), optional :: glr
+    character(len = *), intent(in), optional :: path
+    type(io_descriptor) :: descr
+
+    descr%path = "./"
+    if (present(path)) then
+       descr%path = path
+    end if
+
+    nullify(descr%funcs)
+
+    descr%glr = locreg_null()
+    if (present(glr)) then
+       call copy_locreg_descriptors(glr, descr%glr)
+    end if
+  end function io_descriptor_new
 
   function io_descriptor_from_dict(allwaves, glr, path) result(descr)
     use dictionaries
@@ -60,19 +84,14 @@ contains
     character(len = *), intent(in), optional :: path
     type(io_descriptor) :: descr
 
-    descr%path = "./"
-    if (present(path)) then
-       descr%path = path
-    end if
+    descr = io_descriptor_new(path = path)
 
-    nullify(descr%funcs)
     if (associated(allwaves)) then
        if (dict_islist(allwaves)) then
           call dict_copy(descr%funcs, allwaves)
        end if
     end if
 
-    descr%glr = locreg_null()
     if (present(glr)) then
        if (associated(glr)) then
           call lr_set_from_dict(descr%glr, glr, path = trim(descr%path))
@@ -130,6 +149,9 @@ contains
     else if (BINFUNC .in. orb) then
        onewave => orb // BINFUNC
        kind = FUNC_DAUB_BIN
+    else if (CUBEFUNC .in. orb) then
+       onewave => orb // CUBEFUNC
+       kind = FUNC_ISF_CUBE
     else
        call f_err_throw(FUNC // " key not in description for iorbp = " // yaml_toa(iorb), &
             err_id = LIBORBS_IO_FORMAT_ERROR())
@@ -378,6 +400,13 @@ contains
           call read_array_txt(lr, unitwf, phi)
        end if
        call f_close(unitwf)
+    else if (kind == FUNC_ISF_CUBE) then
+       manager = wvf_manager_new()
+       mesh = wvf_view_on_mesh(manager, lr)
+       call read_field(filename, domain_geocode(lr%mesh%dom), ndims, hgrids, nspin, &
+            int(lr%mesh%ndim), 1, mesh%c%mem)
+       daub = wvf_view_to_daub(mesh, psi = phi)
+       call wvf_deallocate_manager(manager)
     else
        call f_err_throw("Unknown function format = " // toa(kind), &
             err_id = LIBORBS_IO_FORMAT_ERROR())
@@ -387,11 +416,14 @@ contains
   subroutine read_grid(kind, filename, lr, phi, has_lr_keys, has_old_header)
     use liborbs_precisions
     use liborbs_errors
+    use liborbs_functions
+    use compression, only: wfd_decompress
     use locregs
     use IObox
     use at_domain
     use f_utils
     use f_enums
+    use dynamic_memory
     implicit none
     type(f_enumerator), intent(in) :: kind
     character(len = *), intent(in) :: filename
@@ -401,7 +433,11 @@ contains
 
     integer :: unitwf, ndims(3), nspin
     logical :: lbin
+    type(wvf_manager) :: manager
+    type(wvf_mesh_view) :: mesh
+    type(wvf_daub_view) :: daub
     real(gp), dimension(3) :: hgrids
+    real(wp), dimension(:), pointer :: subdaub
 
     if (kind == FUNC_DAUB_BIN .or. kind == FUNC_DAUB_TXT) then
        unitwf = 99
@@ -416,6 +452,16 @@ contains
           call read_array_txt(lr, unitwf, phi)
        end if
        call f_close(unitwf)
+    else if (kind == FUNC_ISF_CUBE) then
+       manager = wvf_manager_new()
+       mesh = wvf_view_on_mesh(manager, lr)
+       call read_field(filename, domain_geocode(lr%mesh%dom), ndims, hgrids, nspin, &
+            int(lr%mesh%ndim), 1, mesh%c%mem)
+       daub = wvf_view_to_daub(mesh)
+       subdaub => f_subptr(daub%c%mem(1,1), size = array_dim(lr))
+       call wfd_decompress(lr%wfd, lr%mesh_coarse%ndims(1), &
+            lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), phi, subdaub)
+       call wvf_deallocate_manager(manager)
     else
        call f_err_throw("Unknown function format = " // toa(kind), &
             err_id = LIBORBS_IO_FORMAT_ERROR())
@@ -677,8 +723,26 @@ contains
     call dict_copy(dict, descr%funcs)
   end function io_descr_funcs_to_dict
 
+  elemental pure function ensure_cube(filename) result(cube)
+    use dictionaries
+    implicit none
+    character(len = max_field_length), intent(in) :: filename
+    character(len = max_field_length) :: cube
+
+    integer :: isuffix
+
+    isuffix = index(filename, ".cube", back = .true.)
+    if (isuffix <= 0) isuffix = index(filename, ".CUBE", back = .true.)
+    if (isuffix > 0) then
+       cube = filename
+    else
+       cube = trim(filename) // ".cube"
+    end if
+  end function ensure_cube
+
   subroutine io_descr_add_func(descr, filenames, kind, &
-       ikpt, ispin, ilr, iat, phi, eigenvalue, lr, withLegacyHeader)
+       ikpt, ispin, ilr, iat, phi, eigenvalue, lr, withLegacyHeader, &
+       rxyz, iatype, nzatom, nelpsp)
     use liborbs_precisions
     use compression, only: dump_wfd_txt
     use locregs
@@ -699,6 +763,11 @@ contains
     real(wp), dimension(:), pointer, optional :: phi
     logical, intent(in), optional :: withLegacyHeader
     real(wp), intent(in), optional :: eigenvalue
+    !> Used to export astruct when Cube format is used
+    real(gp), dimension(:,:), intent(in), optional :: rxyz
+    integer, dimension(:), intent(in), optional  :: iatype
+    integer, dimension(:), intent(in), optional  :: nzatom !< of dimension ntypes
+    integer, dimension(:), intent(in), optional  :: nelpsp !< of dimension ntypes
 
     type(dictionary), pointer :: onewave, onelr
     real(wp), dimension(:), pointer :: subphi
@@ -714,11 +783,19 @@ contains
        else if (kind == FUNC_DAUB_TXT) then
           call set(onewave // FUNC, filenames(1))
        end if
+       if (kind == FUNC_ISF_CUBE .or. (kind .hasattr. FUNC_ISF_CUBE)) then
+          call set(onewave // CUBEFUNC, ensure_cube(filenames(1)))
+          call set(onewave // KEYS, "wfd_" // filenames(1))
+       end if
     else
        if (kind == FUNC_DAUB_BIN) then
           call set(onewave // BINFUNC, filenames)
        else if (kind == FUNC_DAUB_TXT) then
           call set(onewave // FUNC, filenames)
+       end if
+       if (kind == FUNC_ISF_CUBE .or. (kind .hasattr. FUNC_ISF_CUBE)) then
+          call set(onewave // CUBEFUNC, ensure_cube(filenames))
+          call set(onewave // KEYS, "wfd_" // filenames(1))
        end if
     end if
     if (present(withLegacyHeader)) call set(onewave // WITH_HEADER, withLegacyHeader)
@@ -759,6 +836,7 @@ contains
 
     if (present(phi) .and. present(lr)) then
        if (associated(phi)) then
+          manager = wvf_manager_new()
           unitwf = 99
           do i = 1, size(filenames)
              subphi => f_subptr(phi, from = (i - 1) * array_dim(lr) + 1, size = array_dim(lr))
@@ -771,7 +849,20 @@ contains
                 call dump_array_txt(lr, unitwf, subphi)
                 call f_close(unitwf)
              end if
+             if (kind == FUNC_ISF_CUBE .or. (kind .hasattr. FUNC_ISF_CUBE)) then
+                mesh = wvf_view_on_daub(manager, lr, subphi)
+                call dump_field(trim(descr%path) // trim(ensure_cube(filenames(i))), &
+                     lr%mesh, 1, mesh%c%mem, &
+                     rxyz, iatype, nzatom, nelpsp, with_avg = .false.)
+                call wvf_manager_release(manager, mesh)
+             end if
           end do
+          call wvf_deallocate_manager(manager)
+          if (kind == FUNC_ISF_CUBE .or. (kind .hasattr. FUNC_ISF_CUBE)) then
+             call f_open_file(unitwf, file = trim(descr%path) // "wfd_" // filenames(1), binary = .false.)
+             call dump_wfd_txt(lr%wfd, unitwf)
+             call f_close(unitwf)
+          end if
        end if
     end if
   end subroutine io_descr_add_func
