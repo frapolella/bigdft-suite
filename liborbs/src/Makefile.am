@@ -165,7 +165,7 @@ potential.o: precisions.o locregs.o
 compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
-io.o: locregs.o precisions.o errors.o
+io.o: locregs.o precisions.o errors.o wavefunction.o
 wavefunction.o: locregs.o locreg_operations.o potential.o
 workarrays.o: precisions.o errors.o locregs.o bounds.o
 gauss.o: precisions.o recs16.inc sym_16.inc errors.o
