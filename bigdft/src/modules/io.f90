@@ -41,6 +41,7 @@ module io
   public :: io_descr_rxyz, io_descr_files_exist
 
   character(len = *), parameter :: LOCREG = "locreg"
+  character(len = *), parameter :: KEYS = "keys"
   character(len = *), parameter :: TAG_ASTRUCT = "ASTRUCT"
   character(len = *), parameter :: TAG_GLOBAL = "GLOBAL"
   character(len = *), parameter :: LREGS = "locregs"
@@ -118,7 +119,7 @@ contains
     end if
   END SUBROUTINE input_check_psi_id
 
-    function dumpmywaves(filename, iformat, llr, orbs, astruct, rxyz, psi, &
+    function dumpmywaves(filename, iformat, glr, llr, orbs, astruct, rxyz, nzatom, nelpsp, psi, &
          isat, isorb) result(descr)
       use module_precisions
       use module_types
@@ -131,14 +132,16 @@ contains
       use module_atoms
       use dictionaries
       use liborbs_io, only: io_descr_add_func, &
-           FUNC_DAUB_BIN, FUNC_DAUB_TXT, KIND_UNKNOWN
+           FUNC_DAUB_BIN, FUNC_DAUB_TXT, FUNC_GBL_CUBE, KIND_UNKNOWN
       use f_enums
       implicit none
       type(f_enumerator), intent(in) :: iformat
       character(len=*), intent(in) :: filename
       type(atomic_structure), intent(in) :: astruct
       real(gp), dimension(:, :), intent(in) :: rxyz
+      integer, dimension(:), intent(in) :: nzatom, nelpsp
       type(orbitals_data), intent(in) :: orbs
+      type(locreg_descriptors), intent(in) :: glr
       type(locreg_descriptors), dimension(:), intent(in) :: llr
       real(wp), dimension(:), intent(in) :: psi
       integer, intent(in), optional :: isat, isorb
@@ -152,7 +155,7 @@ contains
       type(dictionary), pointer :: a
       type(f_enumerator) :: kind
 
-      descr = io_init_description(filename)
+      descr = io_init_description(filename, glr)
 
       kind = KIND_UNKNOWN
       if (iformat == WF_FORMAT_BINARY) then
@@ -160,6 +163,10 @@ contains
       else
          kind = FUNC_DAUB_TXT
       end if
+      if (iformat .hasattr. ENUM_CUBE) then
+         call f_enum_attr(kind, FUNC_GBL_CUBE)
+      end if
+
       isorb_ = 0
       if (present(isorb)) isorb_ = isorb
       isat_ = 0
@@ -199,10 +206,12 @@ contains
             end if
             if (withLocregs) then
                call io_descr_add_func(descr%parent, fwave(1:orbs%nspinor), kind, &
-                    ikpt, ispin, ilr, iat, lr = Llr(ilr), phi = subpsi)
+                    ikpt, ispin, ilr, iat, lr = Llr(ilr), phi = subpsi, &
+                    rxyz = rxyz, iatype = astruct%iatype, nzatom = nzatom, nelpsp = nelpsp)
             else
                call io_descr_add_func(descr%parent, fwave(1:orbs%nspinor), kind, &
-                    ikpt, ispin, lr = Llr(ilr), phi = subpsi, eigenvalue = orbs%eval(ior))
+                    ikpt, ispin, lr = Llr(ilr), phi = subpsi, eigenvalue = orbs%eval(ior), &
+                    rxyz = rxyz, iatype = astruct%iatype, nzatom = nzatom, nelpsp = nelpsp)
             end if
             if (associated(subpsi) .and. get_verbose_level() >= 2 .and. bigdft_mpi%iproc==0) &
                  call yaml_map('Wavefunction written No.', ior)
@@ -246,7 +255,7 @@ contains
       type(io_descriptor) :: descr
 
       unitwf=99
-      binary=(iformat/=WF_FORMAT_PLAIN)
+      binary=(iformat==WF_FORMAT_BINARY)
       is_etsf=(iformat==WF_FORMAT_ETSF)
 
       if (iproc == 0) call yaml_map('Write wavefunctions to file', trim(filename)//'.*')
@@ -265,7 +274,8 @@ contains
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
 
-         descr = dumpmywaves(filename, iformat, lzd%llr, orbs, at%astruct, rxyz, psi, isorb = iorb_shift)
+         descr = dumpmywaves(filename, iformat, lzd%glr, lzd%llr, orbs, &
+              at%astruct, rxyz, at%nzatom, at%nelpsp, psi, isorb = iorb_shift)
          
          if(iproc == 0) then
             call writeheader(descr, binary, filename, lzd%glr, orbs, exportGlr)
@@ -333,7 +343,7 @@ contains
       use dictionaries
       use module_bigdft_arrays
       use liborbs_io, only: io_descr_add_func, &
-           FUNC_DAUB_TXT, FUNC_DAUB_BIN, KIND_UNKNOWN
+           FUNC_DAUB_TXT, FUNC_DAUB_BIN, FUNC_ISF_CUBE, KIND_UNKNOWN
       use f_enums
       implicit none
       type(f_enumerator), intent(in) :: iformat
@@ -361,7 +371,7 @@ contains
          call cpu_time(tr0)
          call system_clock(ncount1,ncount_rate,ncount_max)
 
-         descr = io_init_description(filename)
+         descr = io_init_description(filename, glr)
 
          !create projectors for any of the k-point hosted by the processor
          !starting kpoint
@@ -377,6 +387,9 @@ contains
             kind = FUNC_DAUB_TXT
          else if (iformat == WF_FORMAT_BINARY) then
             kind = FUNC_DAUB_BIN
+         end if
+         if (iformat .hasattr. ENUM_CUBE) then
+            call f_enum_attr(kind, FUNC_ISF_CUBE)
          end if
 
          do ikpt=iskpt,iekpt
@@ -537,11 +550,14 @@ contains
                nel_frag(ref_frags(ifrag_ref)%astruct_frg%iatype(iat)) = &
                     at%nelpsp(at%astruct%iatype(frag_map(iat, 3)))
             end do
+
             ! loop over orbitals of this fragment
             descr = dumpmywaves(trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename), &
-                 iformat, Lzd%Llr, &
-                 orbs, ref_frags(ifrag_ref)%astruct_frg, rxyz, &
-                 psi, isat = isfat)
+                 iformat, Lzd%Glr, Lzd%Llr, &
+                 orbs, ref_frags(ifrag_ref)%astruct_frg, rxyz_frag, nz_frag, nel_frag, psi, isat = isfat)
+
+            call f_free(nz_frag)
+            call f_free(nel_frag)
             !loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
 
             !debug
@@ -2533,10 +2549,11 @@ contains
            end if
         end if
         if (.not. withLocregs) then
-           call dict_remove(func, LOCREG)
+           if (LOCREG .in. func) call dict_remove(func, LOCREG)
+           if (KEYS .in. func) call dict_remove(func, KEYS)
         end if
         if (.not. withKpts) then
-           call dict_remove(func, KPT)
+           if (KPT .in. func) call dict_remove(func, KPT)
         end if
         func => dict_next(func)
      end do
@@ -2817,32 +2834,22 @@ contains
      end select
    end function io_read_description
 
-   function io_init_description(filename, allwaves, tags) result(descr)
+   function io_init_description(filename, glr) result(descr)
      use dictionaries
      use module_atoms
-     use liborbs_io, only: io_descriptor_from_dict
+     use liborbs_io, only: io_descriptor_new
      implicit none
      character(len = *), intent(in) :: filename
-     type(dictionary), pointer, optional :: allwaves, tags
+     type(locreg_descriptors), intent(in), optional :: glr
      type(io_descriptor) :: descr
 
      integer :: islash
-     type(dictionary), pointer :: w, glr
 
-     nullify(w)
-     if (present(allwaves)) w => allwaves
-     nullify(glr)
-     if (present(tags)) then
-       if (dict_isdict(tags // TAG_GLOBAL)) then
-          glr => tags // TAG_GLOBAL
-       end if
-     end if
-     
      islash = index(filename, "/", back = .true.)
      if (islash > 0) then
-        descr%parent = io_descriptor_from_dict(w, glr, filename(1:islash))
+        descr%parent = io_descriptor_new(glr, filename(1:islash))
      else
-        descr%parent = io_descriptor_from_dict(w, glr)
+        descr%parent = io_descriptor_new(glr)
      end if
 
      descr%astruct = atomic_structure_null()

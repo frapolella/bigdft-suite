@@ -1368,11 +1368,7 @@ end if
         !!     mod(input%lin%plotBasisFunctions,10),tmb,at,rxyz,input%lin%calculate_onsite_overlap)
         !!call write_linear_coefficients(0, trim(input%dir_output)//'KS_coeffs.bin', at, rxyz, &
         !!     tmb%linmat%smat(3)%nfvctr, tmb%orbs%norb, tmb%linmat%smat(3)%nspin, tmb%coeff, tmb%orbs%eval)
-        if (input%lin%plotBasisFunctions>20) then
-            call write_orbital_density(iproc, .true., mod(input%lin%plotBasisFunctions,10), &
-                 trim(input%dir_output)//'SupFun', &
-                 tmb%npsidim_orbs, tmb%psi, tmb%orbs, KSwfn%lzd, at, rxyz, .false., lzd_l=tmb%lzd)
-        else if (input%lin%plotBasisFunctions>10) then
+        if (input%lin%plotBasisFunctions>10 .and. input%lin%plotBasisFunctions<20) then
             call write_orbital_density(iproc, .true., mod(input%lin%plotBasisFunctions,10), &
                  trim(input%dir_output)//'SupFunDens', &
                  tmb%npsidim_orbs, tmb%psi, tmb%orbs, KSwfn%lzd, at, rxyz, .true., lzd_l=tmb%lzd)
