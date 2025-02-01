@@ -255,7 +255,7 @@ contains
 
     call nullify_ket(it)
     it%ob => ob
-    if (present(manager)) manager = wvf_manager()
+    if (present(manager)) manager = wvf_manager_new()
     !number of parallel localization regions
     if (associated(ob%dd)) then
        it%nlrp = size(ob%dd)

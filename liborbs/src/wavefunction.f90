@@ -3,7 +3,7 @@ module liborbs_functions
   use f_arrays, only: f_scalar
   use liborbs_precisions
   use locregs, only: locreg_descriptors
-  use workarrays, only: workarr_sumrho, workarr_locham, workarr_precond, &
+  use liborbs_workarrays, only: workarr_sumrho, workarr_locham, workarr_precond, &
        workarr_quartic_convolutions, workarr_tensor_prod
   use liborbs_potentials, only: confpot_data
   implicit none
@@ -134,6 +134,11 @@ module liborbs_functions
 
 contains
 
+  pure subroutine nullify_wvf_manager(manager)
+     implicit none
+     type(wvf_manager), intent(out) :: manager
+  end subroutine nullify_wvf_manager
+
   subroutine mem_buffer_free(buf)
     use dynamic_memory
     implicit none
@@ -182,12 +187,14 @@ contains
 
     type(wvf_manager) :: manager
 
+    !call nullify_wvf_manager(manager) ! to make this function pure 
+
     if (present(nspinor)) manager%nspinor = nspinor
   end function wvf_manager_new
 
   function wvf_manager_llr(llr, nspinor, ncplx) result(manager)
     use locregs
-    use workarrays
+    use liborbs_workarrays
     use at_domain
     implicit none
     type(locreg_descriptors), dimension(:), intent(in) :: llr
@@ -224,7 +231,7 @@ contains
 
   function wvf_manager_nlr(nlr, llr, nspinor, ncplx) result(manager)
     use locregs
-    use workarrays
+    use liborbs_workarrays
     implicit none
     integer, intent(in) :: nlr
     type(locreg_descriptors), dimension(1:nlr), intent(in) :: llr
@@ -273,7 +280,7 @@ contains
   end subroutine deallocate_daub
 
   subroutine wvf_deallocate_manager(manager)
-    use workarrays
+    use liborbs_workarrays
     implicit none
     type(wvf_manager), intent(inout) :: manager
 
@@ -375,7 +382,7 @@ contains
   end subroutine release_mesh
 
   function work_array_locham(manager, lr) result(w)
-    use workarrays
+    use liborbs_workarrays
     implicit none
     type(wvf_manager), intent(inout) :: manager
     type(locreg_descriptors), intent(in) :: lr
@@ -392,7 +399,7 @@ contains
   end function work_array_locham
 
   function work_array_sumrho(manager, lr) result(w)
-    use workarrays
+    use liborbs_workarrays
     implicit none
     type(wvf_manager), intent(inout) :: manager
     type(locreg_descriptors), intent(in) :: lr
@@ -409,7 +416,7 @@ contains
   end function work_array_sumrho
 
   function work_array_precond(manager, lr, ncplx) result(w)
-    use workarrays
+    use liborbs_workarrays
     implicit none
     type(wvf_manager), intent(inout) :: manager
     type(locreg_descriptors), intent(in) :: lr
@@ -427,7 +434,7 @@ contains
   end function work_array_precond
 
   function work_array_quartic(manager, lr, with_confpot) result(w)
-    use workarrays
+    use liborbs_workarrays
     implicit none
     type(wvf_manager), intent(inout) :: manager
     type(locreg_descriptors), intent(in) :: lr
@@ -445,7 +452,7 @@ contains
   end function work_array_quartic
 
   function work_array_tensor_prod(manager, lr, ncplx, maxkbsize, nterms) result(w)
-    use workarrays
+    use liborbs_workarrays
     implicit none
     type(wvf_manager), intent(inout) :: manager
     type(locreg_descriptors), intent(in) :: lr
@@ -495,7 +502,7 @@ contains
   end subroutine lr_accumulate_
 
   subroutine release_work_array_tensor_prod(manager, view)
-    use workarrays
+    use liborbs_workarrays
     use liborbs_precisions
     use dynamic_memory
     use locregs
@@ -664,7 +671,7 @@ contains
   function wvf_view_on_daub(manager, lr, psi, psisrc, pin) result(view)
     use locregs
     use dynamic_memory
-    use workarrays
+    use liborbs_workarrays
     implicit none
     type(wvf_manager), intent(inout), target :: manager
     type(locreg_descriptors), intent(in), target :: lr
@@ -726,7 +733,7 @@ contains
     out%factor = view%factor
 
     if (.not. present(psir) .and. .not. store_ .and. &
-         domain_geocode(view%lr%mesh%dom) == 'F') call f_zero(out%c%mem)
+        domain_geocode(view%lr%mesh%dom) == 'F') call f_zero(out%c%mem)
 
     if (store_) then
        w_locham => work_array_locham(view%manager, view%lr)
@@ -1386,7 +1393,7 @@ contains
        factors, lxyz, kpt, gau_cut)
     use liborbs_precisions
     use liborbs_errors
-    use workarrays
+    use liborbs_workarrays
     use locregs
     use f_arrays
     use at_domain, only: domain_periodic_dims

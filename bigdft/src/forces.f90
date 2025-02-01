@@ -1562,7 +1562,7 @@ subroutine local_hamiltonian_stress(orbs,glr,psi,tens)
   call f_routine(id='local_hamiltonian_stress')
 
   !initialise the work arrays
-  manager = wvf_manager(orbs%nspinor)
+  manager = wvf_manager_new(orbs%nspinor)
 
   tens=0.d0
 

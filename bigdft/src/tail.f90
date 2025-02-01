@@ -194,7 +194,7 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
      !     '     orbitals are processed separately'
   end if
 
-  manager = wvf_manager()
+  manager = wvf_manager_new()
 
   ekin_sum=0.d0
   epot_sum=0.d0

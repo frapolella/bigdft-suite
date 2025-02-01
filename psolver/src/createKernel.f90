@@ -166,7 +166,7 @@
 
 pure function pkernel_null() result(k)
     use box
-    use workarrays
+    use psolver_workarrays
     use f_enums
     use wrapper_MPI
     use psolver_environment
@@ -210,7 +210,7 @@ end function pkernel_null
 subroutine pkernel_free(kernel)
     use dictionaries, only: dict_free
     use PStypes
-    use workarrays
+    use psolver_workarrays
     use dynamic_memory
     use wrapper_MPI
     implicit none
@@ -336,7 +336,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     use dictionaries, only: f_err_throw
     use yaml_strings, only: operator(+), yaml_toa
     use numerics
-    use workarrays
+    use psolver_workarrays
     use PStypes
     use f_enums
     use wrapper_MPI
@@ -901,7 +901,7 @@ subroutine pkernel_set_epsilon(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,nat,r
     use numerics, only: pi
     use psolver_environment, only: rigid_cavity_arrays,vacuum_eps
     use f_utils, only: f_zero
-    use workarrays
+    use psolver_workarrays
     use f_enums
     implicit none
     !> Poisson Solver kernel

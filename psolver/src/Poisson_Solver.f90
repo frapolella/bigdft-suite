@@ -64,7 +64,7 @@ module Poisson_Solver
    use PSbase
    use psolver_environment, only: cavity_data
    use PStypes, only: FFT_metadata, PSolver_options, PS_workarrays, PSolver_energies
-   use workarrays, only: GPU_workarrays, dielectric_arrays, grid_observables, PCG_GPU_workarrays
+   use psolver_workarrays, only: GPU_workarrays, dielectric_arrays, grid_observables, PCG_GPU_workarrays
 
    implicit none
 

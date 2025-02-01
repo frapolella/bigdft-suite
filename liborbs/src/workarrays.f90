@@ -1,5 +1,5 @@
 !> Module for handling workarrays
-module workarrays
+module liborbs_workarrays
   use liborbs_precisions
   use f_precisions, only: f_long
   implicit none
@@ -361,17 +361,23 @@ contains
     old_nww = 0
     if (associated(w%w2)) old_nww = size(w%w2)
     old_nc = 0
-    if (associated(w%x_c)) old_nc = size(w%x_c, 1)
+    if (associated(w%x_c)) then
+      old_nc = size(w%x_c, 1)
+      !this conditional should be moved here
+      if (f_err_raise(nspinor > size(w%x_c, 2), &
+                      "too small nspinor size in reset", &
+                      err_id = LIBORBS_LOCREG_ERROR())) return
+    end if
     old_nf = 0
     if (associated(w%x_f)) old_nf = size(w%x_f, 1)
     old_nfx = 0
     if (associated(w%x_f1)) old_nfx = size(w%x_f1, 1)
-    if (f_err_raise(nspinor > size(w%x_c, 2), "too small nspinor size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nw > old_nw, "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nww > old_nww, "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nc > old_nc, "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nf > old_nf, "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nf / 7 > old_nfx, "too small x_fi size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
+!print *,'nw, nww',nw,nww,nc,nf,old_nw,old_nww,old_nc,old_nf
+    if (f_err_raise(nw > old_nw, "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nww > old_nww, "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nc > old_nc, "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nf > old_nf, "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nf / 7 > old_nfx, "too small x_fi size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
 
     w%nw1 = nw
     w%nw2 = nww
@@ -1441,4 +1447,4 @@ contains
     call f_free_ptr(wp%work)
   end subroutine deallocate_work_arrays_tensor_prod
 
-end module workarrays
+end module liborbs_workarrays

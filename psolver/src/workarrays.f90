@@ -1,4 +1,4 @@
-module workarrays
+module psolver_workarrays
   use f_precisions, dp => f_double, gp => f_double
   use gpu_utils_interfaces
   use gpu_fft_interfaces
@@ -1134,4 +1134,4 @@ contains
         hasPlan = (w%plan(1) /= 0 .or. w%plan(2) /= 0 .or. w%plan(3) /= 0 .or. w%plan(4) /= 0 .or. w%plan(5) /= 0)
     end function GPU_has_plan
 
-end module workarrays
+end module psolver_workarrays

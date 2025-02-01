@@ -69,7 +69,7 @@ modules = POISSON_SOLVER.@MODULE_EXT@ \
 	PSTYPES.@MODULE_EXT@ \
 	PSBASE.@MODULE_EXT@ \
 	PSBOX.@MODULE_EXT@ \
-	WORKARRAYS.@MODULE_EXT@ \
+	PSOLVER_WORKARRAYS.@MODULE_EXT@ \
 	GPU_FFT_INTERFACES.@MODULE_EXT@ \
 	FDDER.@MODULE_EXT@
 else
@@ -79,7 +79,7 @@ modules = poisson_solver.@MODULE_EXT@ \
 	pstypes.@MODULE_EXT@ \
 	psbase.@MODULE_EXT@ \
 	psbox.@MODULE_EXT@ \
-	workarrays.@MODULE_EXT@ \
+	psolver_workarrays.@MODULE_EXT@ \
 	gpu_fft_interfaces.@MODULE_EXT@\
 	fdder.@MODULE_EXT@
 endif
