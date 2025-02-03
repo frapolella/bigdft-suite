@@ -43,14 +43,16 @@ module liborbs_io
   character(len = *), parameter :: FUNC = "function"
   character(len = *), parameter :: BINFUNC = "function (binary)"
   character(len = *), parameter :: CUBEFUNC = "function (cube)"
+  character(len = *), parameter :: GLRCUBEFUNC = "function (global cube)"
   character(len = *), parameter :: ON_WHICH_ATOM = "onwhichatom"
   character(len = *), parameter :: WITH_HEADER = "legacy (header)"
   character(len = *), parameter :: WITHOUT_KEYS = "legacy (nvctr_[c,f])"
 
-  type(f_enumerator), public :: KIND_UNKNOWN  = f_enumerator('Unknown',  0, null())
-  type(f_enumerator), public :: FUNC_DAUB_TXT = f_enumerator('Daubechie wavelets (text)', 1, null())
-  type(f_enumerator), public :: FUNC_DAUB_BIN = f_enumerator('Daubechie wavelets (binary)', 2, null())
-  type(f_enumerator), public :: FUNC_ISF_CUBE = f_enumerator('Interpolating scaling functions (cube)', 3, null())
+  type(f_enumerator), public :: KIND_UNKNOWN  = f_enumerator('UNKNOWN',  0, null())
+  type(f_enumerator), public :: FUNC_DAUB_TXT = f_enumerator('DAUB_TXT', 1, null())
+  type(f_enumerator), public :: FUNC_DAUB_BIN = f_enumerator('DAUB_BIN', 2, null())
+  type(f_enumerator), public :: FUNC_ISF_CUBE = f_enumerator('ISF_CUBE', 3, null())
+  type(f_enumerator), public :: FUNC_GBL_CUBE = f_enumerator('GBL_CUBE', 4, null())
 
 contains
 
@@ -152,8 +154,15 @@ contains
     else if (CUBEFUNC .in. orb) then
        onewave => orb // CUBEFUNC
        kind = FUNC_ISF_CUBE
+    else if (GLRCUBEFUNC .in. orb) then
+       onewave => orb // GLRCUBEFUNC
+       if (LOCREG .in. orb) then
+          kind = FUNC_GBL_CUBE ! Requires a conversion from glr
+       else
+          kind = FUNC_ISF_CUBE ! Don't require a converstion, already glr
+       end if
     else
-       call f_err_throw(FUNC // " key not in description for iorbp = " // yaml_toa(iorb), &
+       call f_err_throw("no known function key not in description for iorbp = " // yaml_toa(iorb), &
             err_id = LIBORBS_IO_FORMAT_ERROR())
        nullify(orb)
        return
@@ -364,7 +373,7 @@ contains
     end if
   end function io_descr_locreg
 
-  subroutine read_compressed(kind, filename, lr, phi, has_lr_keys, has_old_header)
+  subroutine read_compressed(kind, filename, glr, lr, phi, has_lr_keys, has_old_header)
     use liborbs_precisions
     use liborbs_errors
     use liborbs_functions
@@ -378,13 +387,14 @@ contains
     character(len = *), intent(in) :: filename
     logical, intent(in) :: has_lr_keys, has_old_header
     type(locreg_descriptors), intent(in) :: lr
+    type(locreg_descriptors), intent(in) :: glr
     real(wp), dimension(array_dim(lr)), intent(out) :: phi
 
     integer :: unitwf, ndims(3), nspin
     logical :: lbin
     type(wvf_manager) :: manager
     type(wvf_mesh_view) :: mesh
-    type(wvf_daub_view) :: daub
+    type(wvf_daub_view) :: daub, daubl
     real(gp), dimension(3) :: hgrids
 
     if (kind == FUNC_DAUB_BIN .or. kind == FUNC_DAUB_TXT) then
@@ -407,13 +417,21 @@ contains
             int(lr%mesh%ndim), 1, mesh%c%mem)
        daub = wvf_view_to_daub(mesh, psi = phi)
        call wvf_deallocate_manager(manager)
+    else if (kind == FUNC_GBL_CUBE) then
+       manager = wvf_manager_new()
+       mesh = wvf_view_on_mesh(manager, glr)
+       call read_field(filename, domain_geocode(glr%mesh%dom), ndims, hgrids, nspin, &
+            int(glr%mesh%ndim), 1, mesh%c%mem)
+       daub = wvf_view_to_daub(mesh)
+       daubl = wvf_view_on_daub_llr(manager, glr, lr, daub%c%mem(1,1), phi(1))
+       call wvf_deallocate_manager(manager)
     else
        call f_err_throw("Unknown function format = " // toa(kind), &
             err_id = LIBORBS_IO_FORMAT_ERROR())
     end if
   end subroutine read_compressed
 
-  subroutine read_grid(kind, filename, lr, phi, has_lr_keys, has_old_header)
+  subroutine read_grid(kind, filename, glr, lr, phi, has_lr_keys, has_old_header)
     use liborbs_precisions
     use liborbs_errors
     use liborbs_functions
@@ -428,14 +446,14 @@ contains
     type(f_enumerator), intent(in) :: kind
     character(len = *), intent(in) :: filename
     logical, intent(in) :: has_lr_keys, has_old_header
-    type(locreg_descriptors), intent(in) :: lr
+    type(locreg_descriptors), intent(in) :: lr, glr
     real(wp), dimension(:,:,:,:,:,:), intent(out) :: phi
 
     integer :: unitwf, ndims(3), nspin
     logical :: lbin
     type(wvf_manager) :: manager
     type(wvf_mesh_view) :: mesh
-    type(wvf_daub_view) :: daub
+    type(wvf_daub_view) :: daub, daubl
     real(gp), dimension(3) :: hgrids
     real(wp), dimension(:), pointer :: subdaub
 
@@ -459,6 +477,17 @@ contains
             int(lr%mesh%ndim), 1, mesh%c%mem)
        daub = wvf_view_to_daub(mesh)
        subdaub => f_subptr(daub%c%mem(1,1), size = array_dim(lr))
+       call wfd_decompress(lr%wfd, lr%mesh_coarse%ndims(1), &
+            lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), phi, subdaub)
+       call wvf_deallocate_manager(manager)
+    else if (kind == FUNC_GBL_CUBE) then
+       manager = wvf_manager_new()
+       mesh = wvf_view_on_mesh(manager, glr)
+       call read_field(filename, domain_geocode(glr%mesh%dom), ndims, hgrids, nspin, &
+            int(glr%mesh%ndim), 1, mesh%c%mem)
+       daub = wvf_view_to_daub(mesh)
+       daubl = wvf_view_on_daub_llr(manager, glr, lr, daub%c%mem(1,1))
+       subdaub => f_subptr(daubl%c%mem(1,1), size = array_dim(lr))
        call wfd_decompress(lr%wfd, lr%mesh_coarse%ndims(1), &
             lr%mesh_coarse%ndims(2), lr%mesh_coarse%ndims(3), phi, subdaub)
        call wvf_deallocate_manager(manager)
@@ -516,13 +545,13 @@ contains
     if (present(ispinor)) then
        phi = f_malloc_ptr(array_dim(lr_), id = "phi")
        call read_compressed(kind, trim(descr%path)//trim(fwave(ispinor)), &
-            lr_, phi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
+            descr%glr, lr_, phi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
     else
        phi = f_malloc_ptr(array_dim(lr_) * nspinor, id = "phi")
        do i = 1, nspinor
           subphi => f_subptr(phi((i-1) * array_dim(lr_) + 1), size = array_dim(lr_))
           call read_compressed(kind, trim(descr%path)//trim(fwave(i)), &
-               lr_, subphi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
+               descr%glr, lr_, subphi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
        end do
     end if
     if (present(lr)) then
@@ -583,7 +612,7 @@ contains
        psigold = f_malloc(grid_dim(lr_), id = 'psigold')
        do i = 1, nspinor
           call read_grid(kind, trim(descr%path)//trim(fwave(i)), &
-               lr_, psigold, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
+               descr%glr, lr_, psigold, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
           subphi => f_subptr(phi, from = (i - 1) * array_dim(glr) + 1, size = array_dim(glr))
           call lr_reformat(glr, lr_, psigold, subphi, shift = dxyz, &
                force = .true., w_psifscf = psifscf)
@@ -593,7 +622,7 @@ contains
        do i = 1, nspinor
           subphi => f_subptr(phi, from = (i - 1) * array_dim(glr) + 1, size = array_dim(glr))
           call read_compressed(kind, trim(descr%path)//trim(fwave(i)), &
-               lr_, subphi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
+               descr%glr, lr_, subphi, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
        end do
     end if
     call deallocate_locreg_descriptors(lr_)
@@ -704,7 +733,7 @@ contains
 
     phig = f_malloc_ptr(grid_dim(lr_), id = 'phig')
     call read_grid(kind, trim(descr%path)//trim(fwave(ispinor)), &
-         lr_, phig, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
+         descr%glr, lr_, phig, WITHOUT_KEYS .notin. orb, WITH_HEADER .in. orb)
 
     if (present(lr)) then
        lr = lr_
@@ -773,7 +802,6 @@ contains
     real(wp), dimension(:), pointer :: subphi
     integer :: i, unitwf
     type(wvf_manager) :: manager
-    type(wvf_daub_view) :: daub
     type(wvf_mesh_view) :: mesh
 
     call dict_init(onewave)
@@ -787,6 +815,9 @@ contains
           call set(onewave // CUBEFUNC, ensure_cube(filenames(1)))
           call set(onewave // KEYS, "wfd_" // filenames(1))
        end if
+       if (kind == FUNC_GBL_CUBE .or. (kind .hasattr. FUNC_GBL_CUBE)) then
+          call set(onewave // GLRCUBEFUNC, ensure_cube(filenames(1)))
+       end if
     else
        if (kind == FUNC_DAUB_BIN) then
           call set(onewave // BINFUNC, filenames)
@@ -796,6 +827,9 @@ contains
        if (kind == FUNC_ISF_CUBE .or. (kind .hasattr. FUNC_ISF_CUBE)) then
           call set(onewave // CUBEFUNC, ensure_cube(filenames))
           call set(onewave // KEYS, "wfd_" // filenames(1))
+       end if
+       if (kind == FUNC_GBL_CUBE .or. (kind .hasattr. FUNC_GBL_CUBE)) then
+          call set(onewave // GLRCUBEFUNC, ensure_cube(filenames))
        end if
     end if
     if (present(withLegacyHeader)) call set(onewave // WITH_HEADER, withLegacyHeader)
@@ -853,6 +887,12 @@ contains
                 mesh = wvf_view_on_daub(manager, lr, subphi)
                 call dump_field(trim(descr%path) // trim(ensure_cube(filenames(i))), &
                      lr%mesh, 1, mesh%c%mem, &
+                     rxyz, iatype, nzatom, nelpsp, with_avg = .false.)
+                call wvf_manager_release(manager, mesh)
+             else if (kind == FUNC_GBL_CUBE .or. (kind .hasattr. FUNC_GBL_CUBE)) then
+                mesh = wvf_view_on_daub_glr(manager, descr%glr, lr, subphi(1))
+                call dump_field(trim(descr%path) // trim(ensure_cube(filenames(i))), &
+                     descr%glr%mesh, 1, mesh%c%mem, &
                      rxyz, iatype, nzatom, nelpsp, with_avg = .false.)
                 call wvf_manager_release(manager, mesh)
              end if
