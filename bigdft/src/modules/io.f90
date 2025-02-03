@@ -119,7 +119,7 @@ contains
   END SUBROUTINE input_check_psi_id
 
     function dumpmywaves(filename, iformat, llr, orbs, astruct, rxyz, psi, &
-         isat, isorb, map) result(descr)
+         isat, isorb) result(descr)
       use module_precisions
       use module_types
       use locregs
@@ -142,7 +142,6 @@ contains
       type(locreg_descriptors), dimension(:), intent(in) :: llr
       real(wp), dimension(:), intent(in) :: psi
       integer, intent(in), optional :: isat, isorb
-      integer, dimension(:,:), intent(out), optional :: map
       type(io_descriptor) :: descr
 
       integer :: isat_, islash, isorb_, ispin, ikpt, ior, jorb
@@ -151,7 +150,6 @@ contains
       real(wp), dimension(:), pointer :: subpsi
       logical :: withLocregs
       type(dictionary), pointer :: a
-      real(gp), dimension(:,:), allocatable :: rxyz_frag
       type(f_enumerator) :: kind
 
       descr = io_init_description(filename)
@@ -185,13 +183,6 @@ contains
             ! Only export orbital that has a matching atom in astruct
             if (withLocregs .and. (iat < 1 .or. iat > astruct%nat)) cycle
             jorb = jorb + 1
-            if (present(map)) then
-               if (jorb <= size(map)) then
-                  map(jorb, 1) = ior
-                  map(jorb, 2) = iat
-                  map(iat, 3) = iat + isat_
-               end if
-            end if
 
             do ispinor = 1, orbs%nspinor
                call filename_of_iorb((kind == FUNC_DAUB_BIN), filename(islash:), &
@@ -220,16 +211,7 @@ contains
 
       ! Lack of copy operator ?!
       call dict_init(a)
-      if (present(map)) then
-         rxyz_frag = f_malloc((/ 3, astruct%nat /), id = 'rxyz_frag')
-         do iat = 1, astruct%nat
-            rxyz_frag(:, iat) = rxyz(:, map(iat, 3))
-         end do
-         call astruct_merge_to_dict(a, astruct, rxyz_frag)
-         call f_free(rxyz_frag)
-      else
-         call astruct_merge_to_dict(a, astruct, rxyz)
-      end if
+      call astruct_merge_to_dict(a, astruct, rxyz)
       call astruct_set_from_dict(a, descr%astruct)
       call dict_free(a)
     end function dumpmywaves
@@ -486,6 +468,8 @@ contains
       logical :: binary
       !logical, parameter :: write_overlap=.true. ! want this to include rotation taking into account environment?  also do some check after restart? - not sure this is possible
       type(io_descriptor) :: descr
+      integer :: iorb, jorb
+      integer, dimension(:), allocatable :: nz_frag, nel_frag
 
       type(matrices),dimension(1) :: ovrlp_half_
       logical :: calc_sks=.false.
@@ -528,11 +512,36 @@ contains
             ! always have at least 1 tmb/atom so this is safe
             frag_map=f_malloc0((/ref_frags(ifrag_ref)%fbasis%forbs%norb,3/),id='frag_map')
 
+            ! build the map.
+            jorb = 0
+            do iorb = 1, orbs%norb
+               iat = orbs%onwhichatom(iorb) - isfat
+               ! Only export orbital that has a matching atom in astruct
+               if (iat < 1 .or. iat > ref_frags(ifrag_ref)%astruct_frg%nat) cycle
+               jorb = jorb + 1
+               if (jorb <= size(frag_map, 1)) then
+                  frag_map(jorb, 1) = iorb
+                  frag_map(jorb, 2) = iat
+                  frag_map(iat, 3) = iat + isfat
+               end if
+            end do
+
+            ! build the frag arrays
+            rxyz_frag = f_malloc((/ 3, ref_frags(ifrag_ref)%astruct_frg%nat /), id = 'rxyz_frag')
+            nz_frag = f_malloc(ref_frags(ifrag_ref)%astruct_frg%ntypes, id = 'nz_frag')
+            nel_frag = f_malloc(ref_frags(ifrag_ref)%astruct_frg%ntypes, id = 'nel_frag')
+            do iat = 1, ref_frags(ifrag_ref)%astruct_frg%nat
+               rxyz_frag(:, iat) = rxyz(:, frag_map(iat, 3))
+               nz_frag(ref_frags(ifrag_ref)%astruct_frg%iatype(iat)) = &
+                    at%nzatom(at%astruct%iatype(frag_map(iat, 3)))
+               nel_frag(ref_frags(ifrag_ref)%astruct_frg%iatype(iat)) = &
+                    at%nelpsp(at%astruct%iatype(frag_map(iat, 3)))
+            end do
             ! loop over orbitals of this fragment
             descr = dumpmywaves(trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename), &
                  iformat, Lzd%Llr, &
                  orbs, ref_frags(ifrag_ref)%astruct_frg, rxyz, &
-                 psi, isat = isfat, map = frag_map)
+                 psi, isat = isfat)
             !loop_iforb: do iforb=1,ref_frags(ifrag_ref)%fbasis%forbs%norb
 
             !debug
@@ -635,11 +644,6 @@ contains
 
             if(iproc == 0) then
                ! want this to make sense also
-               rxyz_frag=f_malloc0((/3,ref_frags(ifrag_ref)%astruct_frg%nat/),id='rxyz_frag')
-               do ia=1,ref_frags(ifrag_ref)%astruct_frg%nat
-                  rxyz_frag(:,ia)=rxyz(:,frag_map(ia,3))
-               end do
-
                full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)
                call writeheader(descr, (mat_format/=WF_FORMAT_PLAIN), trim(full_filename), &
                     lzd%glr, orbs)
@@ -686,10 +690,10 @@ contains
                !     orbs%eval(isforb+1:isforb+ref_frags(ifrag_ref)%fbasis%forbs%norb)) !-0.5d0
                call f_close(unitwf)
 
-               call f_free(rxyz_frag)
                call f_free(eval_frag)
                call f_free(coeff_frag)
             end if
+            call f_free(rxyz_frag)
             !call f_free(kernel_frag)
 
             call io_deallocate_descriptor(descr)
