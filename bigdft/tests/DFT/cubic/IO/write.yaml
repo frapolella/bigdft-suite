@@ -6,4 +6,4 @@ posinp:
   - H: [0.63169789, -0.63169789, 0.63169789]
   - H: [-0.63169789, 0.63169789, 0.63169789]
 output:
-  orbitals: text
+  orbitals: text_with_cube
