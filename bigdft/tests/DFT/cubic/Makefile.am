@@ -88,11 +88,12 @@ SIC-test.post-in:
 	mv wavefunctions.gau data-PZ/
 
 IO-test.post-in:
-	if [ ! -d data-old ] ; then cp -rp $(srcdir)/IO/data-old .; fi
+	if [ ! -d data-old ] ; then cp -rp $(abs_srcdir)/IO/data-old .; fi
 IO_read.out.out: IO_write.out.out
 IO_write.out.post-out:
 	rm -rf data-read
 	mv -f data-write data-read
+	@sed -i "s/function                            : wavefunction-k001-NR.b000001/keys                                : wavefunction-k001-NR.b000001/" data-read/wavefunction.yaml
 
 kpts_GrapheneRestart.out.out: kpts_Graphene.out.out
 kpts_Graphene.out.post-out:
