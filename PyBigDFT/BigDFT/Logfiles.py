@@ -224,10 +224,6 @@ def find_timefile(log):
     from os import system
     from itertools import product
 
-    radical = log.log.get('radical')
-    if radical is None:  # sometimes it is None in the yaml file
-        radical = ''
-
     run_datadir = getattr(log, 'datadir', None)
     possible_dirs = [] if run_datadir is None else [run_datadir]
 
@@ -235,6 +231,9 @@ def find_timefile(log):
     datadir = getattr(log, 'data_directory', None)
     possible_dirs += [] if datadir is None else [join(basedir, datadir)]
 
+    radical = log.log.get('radical')
+    if radical is None:  # sometimes it is None in the yaml file
+        radical = ''
     logname = basename(log.label)
     possible_radicals = [radical, logname.replace('log-',
                                                   '').replace('.yaml',
@@ -377,7 +376,11 @@ def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):
                    lw=0.1)
 
     if any(k in xy for k in ['rho', 'outer']):
-        ax2 = ax.twinx()
+        twins = ax.get_shared_x_axes().get_siblings(ax)
+        if len(twins) == 1:
+            ax2 = ax.twinx()
+        else:
+            ax2 = twins[0]
         ax2.set_ylabel('Density/Potential RMSD')
 
 
