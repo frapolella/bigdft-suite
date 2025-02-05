@@ -304,9 +304,17 @@ def code_updater(remote_sourcedir, **kwargs):
         ds.fetch_results()
         assert all(ds.is_finished), name+' dataset not correctly ended'
         print(ds.results[0])
+        print('Errors:')
+        print(ds.errors[0])
         
-    from remotemanager import BaseComputer, Dataset
+    from remotemanager import Dataset, Script
+    try:
+        from remotemanager import Computer
+    except Exception as e:
+        from remotemanager import BaseComputer as Computer
+
     from os import environ
+    from futile.Utils import kw_pop
    
     template_push="""#!/bin/bash
 export SOURCEDIR=#sourcedir:default=$BIGDFT_SUITE_SOURCES#
@@ -318,7 +326,7 @@ export REMOTE_BRANCH=#intermediate_branch:default=tmp_update#
 export GIT="#git_command:default=git#"
 export GIT_SSH_COMMAND="#git_ssh:default=ssh#" #environment variable for git
 export REMOTE_URL=git+ssh://${REMOTE}${REMOTE_SOURCEDIR}
-echo "Including $REMOTE_URL as $REMOTE"
+echo "Including $REMOTE_URL as $REMOTE_ID"
 if ${GIT} remote -v | grep -Fq "${REMOTE_ID}"; then ${GIT} remote set-url ${REMOTE_ID} ${REMOTE_URL}; else ${GIT} remote add ${REMOTE_ID} ${REMOTE_URL}; fi
 echo "Delete remote target if non empty"
 ${GIT} push ${REMOTE_ID} --delete ${REMOTE_BRANCH}
@@ -337,24 +345,38 @@ git checkout ${BRANCH}
 git merge ${REMOTE_BRANCH}
 echo 'Merging finished'"""
 
-    localhost = BaseComputer(template=template_push)
-    url = BaseComputer(template=template_update, **kwargs)
-    push = Dataset(None, name='push_to_remote',
-                   url=localhost,
-                   remote_dir=kwargs.get('sourcedir', environ['BIGDFT_SUITE_SOURCES']),                  
-                   **kwargs)
+    kwargs_tmp, template = kw_pop('template',
+                                  None,
+                                  **kwargs)
+    kwargs_tmp, remote = kw_pop('remote',
+                                None,
+                                **kwargs_tmp)
+
+
+    push_script = Script(template=template_push, **kwargs_tmp)
+    update_script = Script(template=template_update, **kwargs_tmp)
+
+    # localhost = Computer(template=template_push)
+    # url = Computer(template=template_update, **kwargs)
+    url = Computer(template=template,**kwargs_tmp)
+    if remote is None:
+        remote = url.host.split('.')[0]
+    push = Dataset(push_script, name='push_to_remote',
+                   # url=localhost,
+                   remote_dir=kwargs.get('sourcedir', environ['BIGDFT_SUITE_SOURCES']),
+                   **kwargs_tmp)
     push.wipe_runs()
-    push.append_run(git_ssh=kwargs.get('git_ssh', url.ssh.rstrip(url.userhost)),
-                    host_id=url.userhost,
-                    remote_sourcedir=remote_sourcedir)
+    push.append_run(arguments=dict(git_ssh=kwargs.get('git_ssh', url.ssh.rstrip(url.userhost)),
+                    host_id=url.userhost,remote=remote,
+                    remote_sourcedir=remote_sourcedir))
     async_run(push, 'Push')
     push.hard_reset()
 
-    update = Dataset(None, name='update_remote',
+    update = Dataset(update_script, name='update_remote',
                      url=url,
-                     remote_dir=remote_sourcedir, **kwargs)
+                     remote_dir=remote_sourcedir, **kwargs_tmp)
     update.wipe_runs()
-    update.append_run(remote_sourcedir=remote_sourcedir)
+    update.append_run(arguments=dict(remote_sourcedir=remote_sourcedir))
     async_run(update, 'Update')
     update.hard_reset()
     
@@ -437,9 +459,9 @@ module_autogenargs.update({
             'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'dnaviewer': ""
             })
 
-module_autogenargs.update(#autogenargs_update#)
+module_autogenargs.update({#autogenargs_update#})
 
-module_cmakeargs.update(#cmakeargs_update#)
+module_cmakeargs.update({#cmakeargs_update#})
 
 #extra_buildrc_lines#
 
@@ -462,7 +484,7 @@ def code_compiler(builddir, **kwargs):
         builddir: the remote build directory. Dataset will be executed there.
         
         **kwargs: extra arguments to the dataset and url creation, including some specific
-            keywords, like:          
+            keywords,  which have to be put in `arguments` values. Those are:
 
             * python_interpreter: the python interpreter, defaults to ``$PYTHON``.
             
@@ -508,7 +530,7 @@ def code_compiler(builddir, **kwargs):
            The results of this single runner contains the last lines of the stdout file.
 
     """
-    from remotemanager import Dataset
+    from remotemanager import Dataset, Script, URL
     try:
         from remotemanager import Computer
     except Exception as e:
@@ -535,12 +557,15 @@ echo "from os.path import abspath" >> $ACTUAL_RCFILE; echo "extra_prefixes=[" >>
 
 echo 'Compilation ended'"""
 
-    template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
-    template += frontend_compilation_template
+    # template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
+    # template += frontend_compilation_template
 
-    url = Computer(template=template, **kwargs)
+    script = Script(template=frontend_compilation_template)
 
-    compile = Dataset(None, name='compile', url=url, remote_dir=builddir, **kwargs)
+    url = Computer(**kwargs) if 'template' in kwargs else URL()
+
+    compile = Dataset(script, name='compile', url=url, remote_dir=builddir,
+                      **kwargs)
     compile.wipe_runs()
 
     return compile
@@ -1155,7 +1180,7 @@ def recompile_locally(asynchronous=False, **kwargs):
                                 'buildone -f pybigdft',
                                 **kwargs_tmp)
     ds = code_compiler(builddir=builddir, **kwargs_tmp)
-    ds.append_run(action=action)
+    ds.append_run(arguments=dict(action=action, **kwargs_tmp))
     ds.run(asynchronous=asynchronous)
     if not asynchronous:
         ds.fetch_results()
