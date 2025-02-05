@@ -206,10 +206,10 @@ contains
             call cuda_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
                 switch_alg, geo, scal_p)
         else if (igpu == 2) then !sycl gpu case
-            !call dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
-            !    switch_alg, geo, scal_p)
-            call dpcpp_3d_psolver_general_dbfft(N, plan, d_data, d_data2, d_kernel, &
+            call dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
                 switch_alg, geo, scal_p)
+            !call dpcpp_3d_psolver_general_dbfft(N, plan, d_data, d_data2, d_kernel, &
+            !    switch_alg, geo, scal_p)
             call synchronize_interface(igpu) !required for the dbfft version. Not entirely clear why.
         else if (igpu == 3) then !sycl cpu case
             !call dpcpp_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
@@ -359,10 +359,10 @@ contains
             !Note that the two different destroy functions
             !are simply for the sake of ease of readability and to have the simplest
             !possible interface between C++ and Fortran
-            ! call dpcpp_fft_destroy_r2c(plans(1))
-            ! call dpcpp_fft_destroy_c2c(plans(3))
-            ! call dpcpp_fft_destroy_c2c(plans(4))
-            call dpcpp_fft_destroy_dbfft(plans);
+             call dpcpp_fft_destroy_r2c(plans(1))
+             call dpcpp_fft_destroy_c2c(plans(3))
+             call dpcpp_fft_destroy_c2c(plans(4))
+            !call dpcpp_fft_destroy_dbfft(plans);
         else
             call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
         end if
@@ -539,8 +539,8 @@ contains
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_general_plan(N, plan, switch_alg, geo)
         else if (igpu == 2 .or. igpu == 3) then !sycl case
-            !call dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo)
-            call dpcpp_3d_psolver_generate_dbfftplans(N, plan, switch_alg, geo)
+            call dpcpp_3d_psolver_general_plan(N, plan, switch_alg, geo)
+            !call dpcpp_3d_psolver_generate_dbfftplans(N, plan, switch_alg, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
         end if
