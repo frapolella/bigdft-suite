@@ -138,7 +138,7 @@ contains
       implicit none
       type(wvf_daub_view) :: view
       call nullify_wvf_daub_view(view)
-  end function wvf_daub_view_new()
+  end function wvf_daub_view_new
 
   pure subroutine nullify_wvf_daub_view(view)
      implicit none
