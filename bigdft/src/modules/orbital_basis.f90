@@ -564,7 +564,7 @@ contains
     if (associated(k%manager) .and. associated(k%lr) .and. associated(k%phi_wvl)) then
        k%phi = wvf_view_on_daub(k%manager, k%lr, k%phi_wvl)
     else
-       k%phi = wvf_daub_view()
+       k%phi = wvf_daub_view_new()
     end if
     if (k%pbunit /= NONE) then
        call dump_progress_bar(k%pbar,step=k%iorbp,unit=k%pbunit)
