@@ -123,6 +123,7 @@ modules = BOUNDS.@FC_MOD_EXT@ \
 	ROTOTRANSLATIONS.@FC_MOD_EXT@ \
 	COMPRESSION.@FC_MOD_EXT@ \
 	LIBORBS_FUNCTIONS.@FC_MOD_EXT@ \
+	LIBORBS_WORKARRAYS.@FC_MOD_EXT@ \
 	LIBORBS_PRECISIONS.@FC_MOD_EXT@ \
 	LIBORBS_IO.@FC_MOD_EXT@ \
 	LIBORBS_POTENTIALS.@FC_MOD_EXT@
@@ -134,6 +135,7 @@ modules = bounds.@FC_MOD_EXT@ \
 	rototranslations.@FC_MOD_EXT@ \
 	compression.@FC_MOD_EXT@ \
 	liborbs_functions.@FC_MOD_EXT@ \
+	liborbs_workarrays.@FC_MOD_EXT@ \
 	liborbs_precisions.@FC_MOD_EXT@ \
 	liborbs_io.@FC_MOD_EXT@ \
 	liborbs_potentials.@FC_MOD_EXT@
