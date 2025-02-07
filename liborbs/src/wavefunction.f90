@@ -111,7 +111,7 @@ module liborbs_functions
   public :: wvf_scal_proj
   public :: wvf_add_noise
   public :: wvf_nrm, wvf_normalize
-  public :: wvf_add
+  public :: wvf_add, wvf_daub_view_new
   public :: wvf_accumulate_gaussian, wvf_finish_accumulate_gaussians
 
   interface operator(*)
@@ -133,6 +133,17 @@ module liborbs_functions
   public :: confpot_data
 
 contains
+
+  pure function wvf_daub_view_new() result(view)
+      implicit none
+      type(wvf_daub_view) :: view
+      call nullify_wvf_daub_view(view)
+  end function wvf_daub_view_new()
+
+  pure subroutine nullify_wvf_daub_view(view)
+     implicit none
+     type(wvf_daub_view), intent(out) :: view
+  end subroutine nullify_wvf_daub_view
 
   pure subroutine nullify_wvf_manager(manager)
      implicit none
