@@ -542,6 +542,7 @@ export BIGDFT_SUITE_TARBALLDIR=#tarballdir#
 export BIGDFT_SUITE_CHECKOUTROOT=#checkoutroot# && mkdir -p $BIGDFT_SUITE_CHECKOUTROOT
 export BIGDFT_SUITE_PREFIX=#prefix#
 export BIGDFT_SUITE_MODULESETS_DIR=#modulesets#
+export XDG_CACHE_HOME=#cachedir#
 module #module_preload#
 module load #modules#
 export PYTHON=#python_interpreter#
@@ -553,18 +554,16 @@ export BUILD_CONDITIONS="#build_conditions#"
 export ACTUAL_RCFILE=$RCFILE #we should copy the file into a temporary one if suitable
 echo "from os.path import abspath" >> $ACTUAL_RCFILE; echo "extra_prefixes=[" >> $ACTUAL_RCFILE; for prefix in #upstream_prefixes#; do echo "    abspath('${prefix}')," >> $ACTUAL_RCFILE; done; echo "    ]" >> $ACTUAL_RCFILE
 
-#command:default=$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION#
+#compilation_command:default=$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION#
 
 echo 'Compilation ended'"""
 
-    # template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
-    # template += frontend_compilation_template
+    template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
+    template += frontend_compilation_template
 
-    script = Script(template=frontend_compilation_template)
+    url = Computer(template=template, **kwargs)
 
-    url = Computer(**kwargs) if 'template' in kwargs else URL()
-
-    compile = Dataset(script, name='compile', url=url, remote_dir=builddir,
+    compile = Dataset(None, name='compile', url=url, remote_dir=builddir,
                       **kwargs)
     compile.wipe_runs()
 
@@ -1180,7 +1179,7 @@ def recompile_locally(asynchronous=False, **kwargs):
                                 'buildone -f pybigdft',
                                 **kwargs_tmp)
     ds = code_compiler(builddir=builddir, **kwargs_tmp)
-    ds.append_run(arguments=dict(action=action, **kwargs_tmp))
+    ds.append_run(action=action)
     ds.run(asynchronous=asynchronous)
     if not asynchronous:
         ds.fetch_results()
