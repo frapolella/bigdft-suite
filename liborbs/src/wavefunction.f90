@@ -13,7 +13,7 @@ module liborbs_functions
      integer(f_address), dimension(:,:), pointer :: gpu => null()
   end type wvf_mem_buffer
 
-  type wvf_manager
+  type, public :: wvf_manager
      integer :: nspinor = 1
 
      !> Non zero in case of multiple lr
