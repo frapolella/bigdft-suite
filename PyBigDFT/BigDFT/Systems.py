@@ -599,7 +599,7 @@ class System(MutableMapping):
         from BigDFT.Fragments import Fragment as F
         from collections import defaultdict
 
-        sysd =defaultdict(F)
+        sysd = defaultdict(F)
         for at in self.get_atoms():
             sysd[at.sym+':1'].append(at)
 

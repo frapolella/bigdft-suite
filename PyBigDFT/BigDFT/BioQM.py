@@ -487,7 +487,7 @@ def sequences_to_residues(reslist, chains, valid_chains):
         word = ''.join([lt for lt in str(seq.sequence) if lt != 'X']) 
         reword = ''.join(valid_chains[ch][res][0] 
                          for res in sorted(valid_chains[ch].keys()))
-        assert word == reword, 'Sequences on chain '+ ch + ' unmatching.'
+        assert word == reword, 'Sequences on chain ' + ch + ' unmatching.'
 
     lookup_dict = {}
     for ires, res in enumerate(reslist):

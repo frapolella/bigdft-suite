@@ -385,16 +385,16 @@ def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):
         ax2.set_ylabel('Density/Potential RMSD')
 
     lb = 'rho'
-    for dt in xy.get('rho',[]):
+    for dt in xy.get('rho', []):
         ax2.semilogy(dt['x'], dt['y'], marker='s',
-                    linestyle='solid', color='orange', label=lb)
+                     linestyle='solid', color='orange', label=lb)
         lb = None
         ax.axvline(dt['x'][-1], color='k', linestyle='dashdot',
                    lw=0.2)
 
     lb = 'outer'
     if 'outer' in xy:
-        dt=xy[lb]
+        dt = xy[lb]
         ax2.semilogy(dt['x'], dt['y'], marker='s',
                      linestyle='solid', color='purple', label=lb)
         ax2.legend(loc="upper right")
@@ -829,7 +829,7 @@ class Logfile:
 
         ks_first = {'Hostname': 'Root process Hostname',
                     'Date': 'Timestamp of this run',
-                    'MPI':'Number of MPI tasks',
+                    'MPI': 'Number of MPI tasks',
                     'OMP': 'Maximal OpenMP threads per MPI task',
                     'SF': 'Total No. Support Functions',
                     'Orbitals': 'Total Number of Orbitals',
