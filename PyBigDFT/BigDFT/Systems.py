@@ -605,7 +605,8 @@ class System(MutableMapping):
 
         return System(sysd)
 
-    def display(self, colordict=None, field_vals=None, cartoon=False, by_types=False):
+    def display(self, colordict=None, field_vals=None, cartoon=False,
+                by_types=False):
         """
         Display the system using the inline visualizer of Py3DMol.
 
@@ -618,8 +619,8 @@ class System(MutableMapping):
 
             colordict(dict): dictionary indicating the color per each fragment.
 
-            field_vals(array-type): values in the fragment order of a scala field
-                defining the colors.
+            field_vals(array-type): values in the fragment order of a scalar
+                field defining the colors.
 
         """
         from BigDFT.Visualization import InlineVisualizer, _atoms

@@ -477,8 +477,9 @@ def sequences_to_residues(reslist, chains, valid_chains):
     #         chain_letters.append(chain_id)
     #     ch = chain_letters.index(chain_id)
     #     pos = res.full_id[3][1] - 1
-    #     if ch < len(lookup) and ch >= 0 and pos < len(lookup[ch]) and pos >= 0:
-    #         lookup[ch][pos] = ires
+    #     if ch < len(lookup) and ch >= 0 and 
+    #          pos < len(lookup[ch]) and pos >= 0:
+    #          lookup[ch][pos] = ires
 
     ch_keys = list(valid_chains.keys())
     assert len(chains) == len(ch_keys), 'Calculated vs. parsed unmatching.'
@@ -844,9 +845,9 @@ def fragment_name_conversion(fragments):
         newres = _extra_conversions.get(res, res)
         letter = name_letter(newres)
         dt.setdefault(ch, {}).setdefault(num, (frag, newres, letter))
-        
-    #now reorder. 
-    hetchains = sorted([ch for ch in dt if all(v[2]=='X'
+
+    # now reorder. 
+    hetchains = sorted([ch for ch in dt if all(v[2] == 'X'
                         for v in dt[ch].values())])
     neworder = sorted([ch for ch in dt if ch not in hetchains]) + hetchains
     mapping = {}
@@ -3371,7 +3372,6 @@ def rename_residue(res):
     Warning:
         Only put letters to residues which have letter associated
     """
-    from Bio.PDB.Polypeptide import protein_letters_3to1_extended
     ch, namepos = res.split('-')
     name, pos = namepos.split(':')
     lt = name_letter(name)
@@ -3380,7 +3380,7 @@ def rename_residue(res):
     #     letter = index_to_one(three_to_index(name))
     # except Exception:
     #     letter = name
-    rename = ch+'-'+str(pos).zfill(3)+':'+letter
+    rename = ch + '-' + str(pos).zfill(3) + ':' + letter
     return rename
 
 

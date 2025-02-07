@@ -6,7 +6,7 @@ program kinetic_operator
   use f_functions
   use locregs
   use locreg_operations
-  use workarrays
+  use liborbs_workarrays
   use f_trees
   use numerics
   use multipole_preserving

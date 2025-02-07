@@ -279,13 +279,13 @@ def get_scf_curves(iters):
             for i, dtt in enumerate(itout[k]):
                 lxy.setdefault('x', []).append(it)
                 lxy.setdefault('y', []).append(dtt)
-                lxy.setdefault('label', []).append(i+1)
+                lxy.setdefault('label', []).append(i + 1)
                 it += 1
             if len(lxy) > 0:
                 xy.setdefault(k, []).append(lxy)
     if 'outer' in xy:
-        xy['outer']={k: [v[k][0] for v in xy['outer']]
-                     for k in 'xy'}
+        xy['outer'] = {k: [v[k][0] for v in xy['outer']]
+                       for k in 'xy'}
     return xy
 
 
@@ -323,13 +323,13 @@ def find_iterations(log):
     cubic = False
     for itrp in iteration_list(log, ['Ground State Optimization']):
         # cubic scaling version
-        for itsp in iteration_list(itrp,['Hamiltonian Optimization']):
+        for itsp in iteration_list(itrp, ['Hamiltonian Optimization']):
             for it in iteration_list(itsp, ['Subspace Optimization',
                                             'Wavefunctions Iterations']):
                 extend_list(gnrm_sp, it, ['gnrm'])
                 extend_list(outer_rho, it, ['RhoPot delta per volume unit'])
                 cubic = True
-        #extend_list(outer_rho, itrp, ['RhoPot Delta'])
+        # extend_list(outer_rho, itrp, ['RhoPot Delta'])
         # linear scaling version
         for it in iteration_list(itrp, ['support function optimization']):
             extend_list(gnrm_sp, it, ['fnrm'])
@@ -338,7 +338,8 @@ def find_iterations(log):
         for it in iteration_list(itrp, ['self consistency summary']):
             extend_list(outer_rho, it, ['delta out'])
         if len(outer_rho) == 1 or cubic:
-            outer.append({'wfn': gnrm_sp, 'rho': inner_rho, 'outer': outer_rho})
+            outer.append({'wfn': gnrm_sp, 'rho': inner_rho,
+                          'outer': outer_rho})
             inner_rho = []
             outer_rho = []
             gnrm_sp = []
@@ -352,7 +353,8 @@ def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):
 
     Arguments:
         wfn_it (list): list of dictionary coming from :func:`find_iterations`.
-        gnrm_cv (float): convergence criterion for the residue of the wfn_it list.
+        gnrm_cv (float): convergence criterion for the residue of the
+            wfn_it list.
         label(str): label for the given plot.
 
     Returns:
@@ -364,14 +366,13 @@ def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):
         fig, ax = plt.subplots(figsize=(6.4, 4.8))
     else:
         ax = ax
-    import numpy
 
-    #ax.axhline(gnrm_cv, color='k', linestyle='dashdot')
-    lb='wfn'
+    # ax.axhline(gnrm_cv, color='k', linestyle='dashdot')
+    lb = 'wfn'
     for dt in xy[lb]:
-        ax.semilogy(dt['x'],dt['y'],marker='o',
-                linestyle='solid',color='b',label=lb)
-        lb=None
+        ax.semilogy(dt['x'], dt['y'], marker='o',
+                    linestyle='solid', color='b', label=lb)
+        lb = None
         ax.axvline(dt['x'][-1], color='k', linestyle='dashdot',
                    lw=0.1)
 
@@ -383,20 +384,19 @@ def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):
             ax2 = twins[0]
         ax2.set_ylabel('Density/Potential RMSD')
 
-
-    lb='rho'
+    lb = 'rho'
     for dt in xy.get('rho',[]):
-        ax2.semilogy(dt['x'],dt['y'],marker='s',
-                    linestyle='solid',color='orange',label=lb)
-        lb=None
+        ax2.semilogy(dt['x'], dt['y'], marker='s',
+                    linestyle='solid', color='orange', label=lb)
+        lb = None
         ax.axvline(dt['x'][-1], color='k', linestyle='dashdot',
-           lw=0.2)
+                   lw=0.2)
 
-    lb='outer'
+    lb = 'outer'
     if 'outer' in xy:
         dt=xy[lb]
-        ax2.semilogy(dt['x'],dt['y'],marker='s',
-                     linestyle='solid',color='purple',label=lb)
+        ax2.semilogy(dt['x'], dt['y'], marker='s',
+                     linestyle='solid', color='purple', label=lb)
         ax2.legend(loc="upper right")
 
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -825,25 +825,25 @@ class Logfile:
 
     def get_performance_info(self):
         """Retrieve a dictionary of the information about code performance."""
-        from numpy import nan, isnan
+        from numpy import nan
 
         ks_first = {'Hostname': 'Root process Hostname',
-              'Date': 'Timestamp of this run',
-              'MPI':'Number of MPI tasks',
-              'OMP': 'Maximal OpenMP threads per MPI task',
-              'SF': 'Total No. Support Functions',
-              'Orbitals': 'Total Number of Orbitals',
-              'Electrons': 'Total Number of Electrons'}
+                    'Date': 'Timestamp of this run',
+                    'MPI':'Number of MPI tasks',
+                    'OMP': 'Maximal OpenMP threads per MPI task',
+                    'SF': 'Total No. Support Functions',
+                    'Orbitals': 'Total Number of Orbitals',
+                    'Electrons': 'Total Number of Electrons'}
         ks_last = {'Mem': 'Memory Consumption Report',
-              'Walltime': 'Walltime since initialization'}
+                   'Walltime': 'Walltime since initialization'}
         if len(self) == 0:
             first = self
             last = self
         else:
-            first = log[0]
-            last = log[-1]
-        df = {k: first.log.get(v,nan) for k,v in ks_first.items()}
-        df.update({k: last.log.get(v,nan) for k,v in ks_last.items()})
+            first = self[0]
+            last = self[-1]
+        df = {k: first.log.get(v, nan) for k, v in ks_first.items()}
+        df.update({k: last.log.get(v, nan) for k, v in ks_last.items()})
         if ks_last['Mem'] in last.log:
             peak = df['Mem']['Memory occupation']['Memory Peak of process']
             df['Mem'] = float(peak.rstrip('MB'))
@@ -858,7 +858,7 @@ class Logfile:
         df['Memory/at'] = df['TotMem']/df['Nat']
         for k in ['SF', 'Orbitals']:
             key = k + '/Node'
-            df[key]=df[k]/df['Nodes']
+            df[key] = df[k]/df['Nodes']
         return df
 
     def get_summary(self):

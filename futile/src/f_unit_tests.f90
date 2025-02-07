@@ -207,8 +207,9 @@ contains
     implicit none
     logical, intent(in) :: val, expected
     character(len = *), intent(in), optional :: label
-    logical :: ok
+    logical :: ok, delta
     ok = val .eqv. expected
+    delta = ok
     include 'compare-scalar-inc.f90'
   end subroutine compare_l
 
@@ -220,7 +221,9 @@ contains
     integer(f_integer), intent(in) :: val, expected
     character(len = *), intent(in), optional :: label
     logical :: ok
+    integer(f_integer) :: delta
     ok = val == expected
+    delta = abs(val-expected)
     include 'compare-scalar-inc.f90'
   end subroutine compare_i
 
@@ -232,7 +235,9 @@ contains
     integer(f_long), intent(in) :: val, expected
     character(len = *), intent(in), optional :: label
     logical :: ok
+    integer(f_long) :: delta
     ok = val == expected
+    delta = abs(val-expected)
     include 'compare-scalar-inc.f90'
   end subroutine compare_il
 
@@ -245,8 +250,10 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_simple), intent(in), optional :: tol
     logical :: ok
+    real(f_simple) :: delta
+    delta = abs(val - expected)
     if (present(tol)) then
-       ok = abs(val - expected) < tol
+       ok = delta < tol
     else
        ok = val == expected
     end if
@@ -262,12 +269,15 @@ contains
     character(len = *), intent(in), optional :: label
     real(f_double), intent(in), optional :: tol
     logical :: ok
+    real(f_double) :: delta
     type(dictionary), pointer :: diff
+
+    delta = abs(val - expected)
     if (present(tol)) then
-       ok = abs(val - expected) < tol
+       ok = delta < tol
        if (ok .and. present(label)) then
           diff => dict_new()
-          call set(diff // "diff", abs(val - expected), fmt = "(1G10.4)")
+          call set(diff // "diff", delta, fmt = "(1G10.4)")
           call set(diff // "tol", tol, fmt = "(1G14.2)")
           call log(label, diff)
        end if
@@ -283,8 +293,9 @@ contains
     implicit none
     character(len = *), intent(in) :: val, expected
     character(len = *), intent(in), optional :: label
-    logical :: ok
+    logical :: ok, delta
     ok = val == expected
+    delta = ok
     include 'compare-scalar-inc.f90'
   end subroutine compare_s
 

@@ -286,7 +286,7 @@ program PS_Check
   !call f_malloc_dump_status()
 
   call f_free(potential,pot_ion,extra_ref)
-  call f_free_ptr(density)
+  call f_free_ptr(density,cptr=.true.)
 
   call f_timing_stop(mpi_comm=FMPI_COMM_WORLD,nproc=nproc,gather_routine=gather_timings)
 
