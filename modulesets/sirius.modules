@@ -5,13 +5,23 @@
 <moduleset>
 
   <repository type="git" name="sirius" href="https://github.com/electronic-structure/"/>
+  <repository type="tarball" name="umpire" href="https://github.com/LLNL/Umpire/archive/refs/tags/"/>
+  <repository type="tarball" name="fmt" href="https://github.com/fmtlib/fmt/archive/refs/tags/"/>
+  <repository type="tarball" name="camp" href="https://github.com/LLNL/camp/releases/download/v2024.07.0/"/>
   <repository type="git" name="cscs" href="https://github.com/eth-cscs/"/>
   <repository type="tarball" name="costa" href="https://github.com/eth-cscs/COSTA/archive/refs/tags/"/>
   <repository type="tarball" name="spla" href="https://github.com/eth-cscs/spla/archive/refs/tags/"/>
   <repository type="tarball" name="spfft" href="https://github.com/eth-cscs/SpFFT/archive/refs/tags/"/>
   <repository type="tarball" name="siriusrepo" href="https://github.com/electronic-structure/SIRIUS/archive/refs/tags/"/>
+  <repository type="tarball" name="blt" href="https://github.com/LLNL/blt/archive/refs/tags/"/>
   <include href="hpc-upstream.modules"/>
 
+  
+  <autotools id="blt" autogen-sh="echo" skip-install="yes" 
+             autogen-template="%(autogen-sh)s all: > Makefile; echo '\t mkdir -p %(prefix)s/lib/cmake; cp -rp %(srcdir)s %(prefix)s/lib/cmake/blt' >> Makefile || echo"  supports-non-srcdir-builds="no">
+    <branch repo="blt" module="v0.6.2.tar.gz" version="0.6.2" checkoutdir="blt" rename-tarball="${name}-${version}.tar.gz"/>
+  </autotools>
+  
   <cmake id="spfft" use-ninja="no">
     <branch repo="spfft"  module="v1.0.6.tar.gz" version="1.0.6" checkoutdir="spfft"
       rename-tarball="${name}-${version}.tar.gz"/>
@@ -23,7 +33,7 @@
   </cmake>
 
   <cmake id="spla" use-ninja="no">
-    <branch repo="spla"  module="v1.5.4.tar.gz" version="1.5.4" checkoutdir="SPLA"
+    <branch repo="spla"  module="v1.6.1.tar.gz" version="1.6.1" checkoutdir="SPLA"
       rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
@@ -33,7 +43,7 @@
   </cmake>
 
   <cmake id="sirius" use-ninja="no">
-    <branch repo="siriusrepo"  module="v7.3.0.tar.gz" version="7.3.0" checkoutdir="sirius"
+    <branch repo="siriusrepo"  module="v7.5.0.tar.gz" version="7.5.0" checkoutdir="sirius"
       rename-tarball="${name}-${version}.tar.gz">
       <patch file="sirius-pkgconfig.patch" strip="1" />
     </branch>
@@ -52,8 +62,29 @@
       <dep package="spfft"/>
       <dep package="spla"/>
       <dep package="costa"/>
+      <dep package="umpire"/>
     </dependencies>
   </cmake>
+
+  <cmake id="umpire" use-ninja="no">
+  <branch repo="umpire"  module="v2024.07.0.tar.gz" version="2024.07.0" checkoutdir="Umpire"
+          rename-tarball="${name}-${version}.tar.gz"/>
+  <dependencies>
+    <dep package="blt"/>
+    <dep package="fmt"/>
+    <dep package="camp"/>
+   </dependencies>
+ </cmake>
+
+ <cmake id="fmt" use-ninja="no">
+   <branch repo="fmt"  module="11.0.2.tar.gz" version="11.0.2" checkoutdir="fmt"
+          rename-tarball="${name}-${version}.tar.gz"/>
+ </cmake>
+
+ <cmake id="camp" use-ninja="no">
+   <branch repo="camp"  module="camp-v2024.07.0.tar.gz" version="2024.07.0" checkoutdir="camp"
+          rename-tarball="${name}-${version}.tar.gz"/>
+ </cmake>
 
   <metamodule id="sirius-suite">
     <dependencies>

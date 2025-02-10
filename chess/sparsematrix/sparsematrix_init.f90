@@ -275,12 +275,13 @@ contains
       logical,intent(in) :: optimize_load_balancing
       type(sparse_matrix),intent(inout) :: sparsemat
 
-      integer :: jproc, iorb, iseq, ind, ii, iseg, ncount
+      integer :: jproc, iorb, ind, ii, iseg, ncount
       integer :: iiseg, i, iel, ilen_seg, ist_seg, iend_seg, ispt
       integer,dimension(:),allocatable :: nseq_per_line, norb_par_ideal, isorb_par_ideal
       integer,dimension(:,:),allocatable :: istartend_dj, istartend_mm
       integer,dimension(:,:),allocatable :: temparr
       integer,dimension(:,:),pointer :: line_and_column, compressed_indices
+      integer(kind=8) :: iseq
       real(kind=mp) :: rseq, rseq_ideal, ratio_before, ratio_after
       !real(kind=mp) :: tt
       !logical :: printable
@@ -2531,10 +2532,10 @@ contains
       integer,dimension(nseq),intent(out) :: indices_extract_sequential
 
       ! Local variables
-      integer :: ii, ipt, iipt, iline, icolumn, jseg, jj, jorb, ind, iseg_start, i
-      integer(kind=8) :: ii8
+      integer :: ipt, iipt, iline, icolumn, jseg, jj, jorb, ind, iseg_start, i
+      integer(kind=8) :: ii8, ii
       integer :: ithread, jthread, nthread
-      integer,dimension(:),allocatable :: iiarr
+      integer(kind=8), dimension(:),allocatable :: iiarr
       integer,dimension(:,:),pointer :: ise
       integer,dimension(:,:),allocatable :: indices_extract_sequential_work!, compressed_index
       !$ integer :: omp_get_thread_num

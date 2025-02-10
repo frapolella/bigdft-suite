@@ -8,7 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 subroutine f_memcpy_i0(dest,src,n)
   implicit none
-  integer, intent(in) :: n !<nelems
+  integer(f_integer), intent(in) :: n !<nelems
   integer(f_integer) :: dest !<destination buffer address
   integer(f_integer) :: src !<source buffer address
   !local variables
@@ -17,6 +17,18 @@ subroutine f_memcpy_i0(dest,src,n)
   nd=n*kind(dest)
   include 'f_memcpy-base-inc.f90'
 end subroutine f_memcpy_i0
+
+subroutine f_memcpy_lli0(dest,src,n)
+  implicit none
+  integer(f_long), intent(in) :: n !<nelems
+  integer(f_integer) :: dest !<destination buffer address
+  integer(f_integer) :: src !<source buffer address
+  !local variables
+  integer(f_long) :: ns,nd
+  ns=n*kind(src)
+  nd=n*kind(dest)
+  include 'f_memcpy-base-inc.f90'
+end subroutine f_memcpy_lli0
 
 subroutine f_memcpy_i1(dest,src)
   implicit none
@@ -359,7 +371,7 @@ end subroutine f_memcpy_li1c1
 
 subroutine f_memcpy_li0(dest,src,n)
   implicit none
-  integer, intent(in) :: n !<nelems
+  integer(f_integer), intent(in) :: n !<nelems
   integer(f_long) :: dest !<destination buffer address
   integer(f_long) :: src !<source buffer address
   !local variables

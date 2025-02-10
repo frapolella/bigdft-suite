@@ -24,7 +24,7 @@ OpenCL:
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
     - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
-    - python3 ../Installer.py -y -f jhbuildrc -a cython3 build spred
+    - python3 ../Installer.py -y -f jhbuildrc build spred
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
     - tar -xf bigdft-suite.tar.gz
@@ -58,7 +58,7 @@ Basic:
     - mkdir tmp
     - cd tmp/
     - export PYTHON=python3
-    - ../Installer.py -y -f ../rcfiles/jhbuildrc build spred
+    - ../Installer.py -a python37 -y -f ../rcfiles/jhbuildrc build spred
   artifacts:
     expire_in: 1 hour
     paths:
@@ -318,7 +318,7 @@ Sphinx:
   stage: build
   script:
     - export PYTHON=python3
-    - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
+    - python3 bundler/jhbuild.py --conditions=+devdoc,+python37 -f rcfiles/jhbuildrc  build bigdft-client
     - pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
     - sphinx-apidoc -fe -t ${CI_PROJECT_DIR}/PyBigDFT/source/templates -o ${CI_PROJECT_DIR}/PyBigDFT/source ${CI_PROJECT_DIR}/PyBigDFT/ *AiidaCalc* *setup.py
     - PYTHONPATH=$PWD/install/lib/python3.7/site-packages/ sphinx-build bigdft-doc build
@@ -400,7 +400,7 @@ dist-install:
     - tar -xf tmp/bigdft-suite.tar.gz
     - mkdir compile && cd compile
     - export PYTHON=python3
-    - python3 ../bigdft-suite/bundler/jhbuild.py -f ../bigdft-suite/rcfiles/jhbuildrc build
+    - python3 ../bigdft-suite/bundler/jhbuild.py -f ../bigdft-suite/rcfiles/jhbuildrc --conditions=+python37  build
 
 
 client-build:

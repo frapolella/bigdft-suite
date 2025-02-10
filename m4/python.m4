@@ -93,32 +93,41 @@ AC_DEFUN([AX_PYTHON_DEV],
               [ax_have_python=$withval],
               [ax_have_python=m4_default([$1], ["no"])])
   if test x"$ax_have_python" = x"yes" ; then
-    AM_PATH_PYTHON([2.3.5], [ax_have_python="yes"], [ax_have_python="no"])
-    if test x"$ax_have_python" = x"yes" ; then
-      AM_CHECK_PYTHON_HEADERS(,[AC_MSG_WARN(could not find Python development files); ax_have_python="no"])
+    PKG_CHECK_MODULES(PYTHON, python3-embed numpy, [ax_have_python="yes"], [ax_have_python="no"])
+    if test x"$ax_have_python" = x"no" ; then
+      AM_PATH_PYTHON([2.3.5], [ax_have_python="yes"], [ax_have_python="no"])
       if test x"$ax_have_python" = x"yes" ; then
-        AC_DEFINE([HAVE_PYTHON], [], [if set, we can call Python.h])
-      fi
-    
-      AC_ARG_WITH(numpy-incs, AS_HELP_STRING([--with-numpy-incs], [Include flag for numpy development files ($PYTHON_INCLUDES).]),
-              [ax_python_numpy=$withval],
-              [ax_python_numpy=""])
-      AC_LANG_PUSH(C)
-      CPPFLAGS_SVG=$CPPFLAGS
-      CPPFLAGS=$CPPFLAGS" $PYTHON_INCLUDES $ax_python_numpy"
-      AC_CHECK_HEADERS([numpy/ndarrayobject.h], [ax_have_numpy=yes], [ax_have_numpy=no],
-        [#ifdef HAVE_PYTHON
-    #include <Python.h>
-    #endif
-    ])
-      CPPFLAGS=$CPPFLAGS_SVG
-      AC_LANG_POP(C)
-      if test x"$ax_have_numpy" = x"yes" ; then
-        if test x"$ax_python_numpy" != x"$PYTHON_INCLUDES" ; then
-          PYTHON_INCLUDES="$PYTHON_INCLUDES $ax_python_numpy"
+        AM_CHECK_PYTHON_HEADERS(,[AC_MSG_WARN(could not find Python development files); ax_have_python="no"])
+        if test x"$ax_have_python" = x"yes" ; then
+          AC_DEFINE([HAVE_PYTHON], [], [if set, we can call Python.h])
         fi
-        AC_DEFINE([HAVE_PYTHON_NUMPY], [], [if set, we can call numpy/ndarrayobject.h])
+
+        AC_ARG_WITH(numpy-incs, AS_HELP_STRING([--with-numpy-incs], [Include flag for numpy development files ($PYTHON_INCLUDES).]),
+                [ax_python_numpy=$withval],
+                [ax_python_numpy=""])
+        AC_LANG_PUSH(C)
+        CPPFLAGS_SVG=$CPPFLAGS
+        CPPFLAGS=$CPPFLAGS" $PYTHON_INCLUDES $ax_python_numpy"
+        AC_CHECK_HEADERS([numpy/ndarrayobject.h], [ax_have_numpy=yes], [ax_have_numpy=no],
+          [#ifdef HAVE_PYTHON
+      #include <Python.h>
+      #endif
+      ])
+        CPPFLAGS=$CPPFLAGS_SVG
+        AC_LANG_POP(C)
+        if test x"$ax_have_numpy" = x"yes" ; then
+          if test x"$ax_python_numpy" != x"$PYTHON_INCLUDES" ; then
+            PYTHON_INCLUDES="$PYTHON_INCLUDES $ax_python_numpy"
+          fi
+          AC_DEFINE([HAVE_PYTHON_NUMPY], [], [if set, we can call numpy/ndarrayobject.h])
+        fi
       fi
+    else
+      AC_DEFINE([HAVE_PYTHON], [], [if set, we can call Python.h])
+      AC_DEFINE([HAVE_PYTHON_NUMPY], [], [if set, we can call numpy/ndarrayobject.h])
+      PYTHON_INCLUDES=$PYTHON_CFLAGS
+      AC_SUBST(PYTHON_INCLUDES)
+      AC_SUBST(PYTHON_LIBS)
     fi
   fi
   AM_CONDITIONAL([HAVE_PYTHON], [test x"$ax_have_python" = x"yes"])

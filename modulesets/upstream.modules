@@ -66,7 +66,9 @@
   </cmake>
 
   <cmake id="openbabel" use-ninja="no">
-    <branch repo="openbabel" module="openbabel-3.1.1-source.tar.bz2" version="3.1.1" checkoutdir="openbabel"/>
+	  <branch repo="openbabel" module="openbabel-3.1.1-source.tar.bz2" version="3.1.1" checkoutdir="openbabel">
+      <patch file="add-ctime.patch" />
+    </branch>
     <cmakeargs value="-DPYTHON_BINDINGS=Yes -DRUN_SWIG=ON"/>
     <dependencies>
       <dep package="eigen3"/>
@@ -145,8 +147,13 @@
   </metamodule>
 
   <metamodule id="client-upstream-suite">
-    <dependencies>
-      <dep package="PyYAML"/>
+     <dependencies>
+        <if condition-set="python37">
+          <dep package="PyYAML601"/>
+        </if>
+         <if condition-unset="python37">
+          <dep package="PyYAML"/>
+        </if>
       <dep package="client-plugins"/>
     </dependencies>
   </metamodule>
@@ -160,6 +167,12 @@
 
   <metamodule id="futile-plugins">
     <dependencies>
+      <if condition-set="python37">
+         <dep package="PyYAML601"/>
+      </if>
+      <if condition-unset="python37">
+          <dep package="PyYAML"/>
+      </if>
       <if condition-set="simulation">
         <dep package="simgrid-dev"/>
       </if>
@@ -168,6 +181,9 @@
       </if>
       <if condition-set="python">
         <dep package="pygobject"/>
+      </if>
+      <if condition-set="sycl">
+         <dep package="dbfft"/>
       </if>
     </dependencies>
   </metamodule>

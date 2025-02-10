@@ -1096,7 +1096,7 @@ subroutine orthon_virt_occup(iproc,nproc,orbs,orbsv,comms,commsv,psi_occ,psi_vir
                 else if (nvctrp /= 0) then
                    call c_gemm('N','N',ncomp*nvctrp,norbv,norb,(-1.0_wp,0.0_wp),psi_occ(ispsi),&
                         max(1,ncomp*nvctrp),&
-                        alag(ndim_ovrlp(ispin,ikpt-1)+1),norb,(1.0_wp,0.0_wp),psi_virt(ispsi),&
+                        alag(ndim_ovrlp(ispin,ikpt-1)+1),norb,(1.0_wp,0.0_wp),psi_virt(ispsiv),&
                         max(1,ncomp*nvctrp))
                 end if
                 ispsi=ispsi+nvctrp*norb*nspinor

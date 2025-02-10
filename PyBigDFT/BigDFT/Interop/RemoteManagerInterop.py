@@ -468,6 +468,9 @@ def code_compiler(builddir, **kwargs):
 
     ``$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION``
 
+    after having created a base computer that will be employed for the
+    compilation.
+
     Args:
 
         builddir: the remote build directory. Dataset will be executed there.
@@ -521,7 +524,7 @@ def code_compiler(builddir, **kwargs):
     """
     from remotemanager import BaseComputer,Dataset
     
-    frontend_compilation_template="""#!/bin/bash
+    frontend_compilation_template="""
 export BIGDFT_SUITE_SOURCES=#sourcedir#
 export BIGDFT_SUITE_TARBALLDIR=#tarballdir#
 export BIGDFT_SUITE_CHECKOUTROOT=#checkoutroot# && mkdir -p $BIGDFT_SUITE_CHECKOUTROOT
@@ -542,7 +545,10 @@ echo "from os.path import abspath" >> $ACTUAL_RCFILE; echo "extra_prefixes=[" >>
 
 echo 'Compilation ended'"""
 
-    url = BaseComputer(template=frontend_compilation_template, **kwargs)
+    template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
+    template += frontend_compilation_template
+
+    url = BaseComputer(template=template, **kwargs)
 
     compile = Dataset(None, name='compile', url=url, remote_dir=builddir, **kwargs)
     compile.wipe_runs()
@@ -556,6 +562,22 @@ echo 'Compilation ended'"""
 
 
 computers_database="""
+localhost:
+   template: |
+      #!/bin/bash
+      # #cores_per_node:default=8#  #feature of the machine
+      export MPI=#mpi:optional=False#
+      export OMP_NUM_THREADS=#omp:optional=False#
+      export PREFIX=#prefix:default=/opt/bigdft/install#
+      export BIGDFT_MPIRUN="#mpirun:default=mpirun -np# $MPI"
+      export FUTILE_PROFILING_DEPTH=0
+      source $PREFIX/bin/bigdftvars.sh  
+      export GENESIS_ROOT=$BIGDFT_ROOT
+      export GENESIS_MPIRUN=$BIGDFT_MPIRUN
+      export I_MPI_FABRICS=shm #for oneapi container
+      export PYTHON=#python_interpreter:default=python3#
+      #extra_lines#
+
 irene: ### Irene TGCC
     submitter: ccc_msub
     template: |

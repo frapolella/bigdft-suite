@@ -14,9 +14,8 @@ class Inputfile(dict):
     """ The BigDFT inputfile.
 
     Principal object needed to run a  BigDFT calculation.
-    Might be initialized either from a dictionary, a
-    :py:class:`~BigDFT.Logfiles.Logfile` instance
-    or a (yaml-compliant) filename path
+    Might be initialized either from a dictionary, a (yaml-compliant) filename
+    path or a:py:class:`~BigDFT.Logfiles.Logfile` instance.
 
     Note:
 
@@ -41,18 +40,14 @@ class Inputfile(dict):
        >>> inp
        {'dft': {'hgrids': 0.3},'geopt': {'method': 'FIRE',
                                          'ncount_cluster_x': 50} }
-       >>> # equivalent to A.remove(inp,A.optimize_geometry)
+       # equivalent to A.remove(inp,A.optimize_geometry)
        >>> inp.remove(A.optimize_geometry)
        >>> inp
        {'dft': {'hgrids': 0.3}}
-
-     .. todo ::
-
-         Consider the possiblity of initializing an `Inputfile` instance
-         from a ``yaml`` file. And also from a
-         :py:class:`~BigDFT.Logfiles.Logfile` class
-
-
+       # read an input from a yaml file
+       >>> inp = I.Inpufile.from_yaml('filename.yaml')
+       # exemple of input file from Logfile instance
+       >>> inp = I.Inputfile.from_log(log)
     """
 
     def __init__(self, *args, **kwargs):
@@ -67,3 +62,48 @@ class Inputfile(dict):
             setattr(self, action, partial(func, self))
             method = getattr(self, action)
             method.__doc__ = func.__doc__
+
+    @classmethod
+    def from_log(cls, log, **kwargs):
+        """
+        Create a Inputfile instance from the information in a
+        :py:class:`~BigDFT.Logfiles.Logfile` class.
+
+        Args:
+            log (:py:class:`~BigDFT.Logfiles.Logfile`): Logfile instance.
+            **kwargs: other arguments that have to be passed to the
+                 instantiation.
+
+        Returns:
+            Inputfile: the Inputfile instance.
+        """
+
+        valid_dict = {k: v for k, v in log.log.items()
+                      if not (any([c.isupper() for c in k]) or ' ' in k) or
+                      'psppar' in k}
+        for purge in ['radical', 'outdir', 'logfile',
+                      'run_from_files', 'skip']:
+            if purge in valid_dict:
+                valid_dict.pop(purge)
+        return cls(valid_dict)
+
+    @classmethod
+    def from_yaml(cls, filename, **kwargs):
+        """
+        Create a Inputfile instance from the information in a
+        ``yaml`` file class.
+
+        Args:
+            filename (str): Path of the yaml filename.
+            **kwargs: other arguments that have to be passed to the
+                 instantiation.
+
+        Returns:
+            Inputfile: the Inputfile instance.
+
+        Warning:
+            It is assumed that the yaml file contains one single document.
+        """
+        import yaml
+        with open(filename) as ifile:
+            return cls(yaml.load(ifile, Loader=yaml.Loader))

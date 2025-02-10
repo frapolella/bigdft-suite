@@ -421,7 +421,7 @@ contains
          & iter%method == PROJECTION_MP_COLLOCATION) then
        iter%proj_tmp = f_malloc_ptr(int(iter%lr%mesh%ndim, kind=f_long), &
             & id = 'proj_tmp')
-       call initialize_work_arrays_sumrho(iter%lr, .true., iter%wcol)
+       call initialize_work_arrays_sumrho(iter%lr, iter%wcol)
     else
        call f_err_throw("Unknown projection method.", &
             & err_name = 'BIGDFT_RUNTIME_ERROR')

@@ -153,10 +153,10 @@ module module_input_keys
      !!        2: OpenCL acceleration (with CUBLAS one day)
      !!        3: OpenCL accelearation for CPU
      !!        4: OCLACC (OpenCL both ? see input_variables.f90)
-     integer :: iacceleration
+     integer :: iacceleration = 0
 !     integer :: Psolver_igpu            !< Acceleration of the Poisson solver
-     character(len=11) :: OCL_platform  !< Name of the OpenCL platform
-     character(len=11) :: OCL_devices   !< Name of the OpenCL devices
+     character(len=max_field_length) :: OCL_platform=repeat(' ',max_field_length) !< Name of the OpenCL platform
+     character(len=max_field_length) :: OCL_devices=repeat(' ',max_field_length)  !< Name of the OpenCL devices
   end type material_acceleration
 
 
@@ -921,7 +921,7 @@ contains
     ! Check whether the multipole centers shall be determined automatically (i.e. taking the atoms)
     ! or whether they are provided manually.
     in%mp_centers_auto = .true.
-    tmp => dict//LIN_GENERAL//MULTIPOLE_CENTERS 
+    tmp => dict//LIN_GENERAL//MULTIPOLE_CENTERS
     if (CENTERS_AUTO .in. tmp) then
         in%mp_centers_auto = dict//LIN_GENERAL//MULTIPOLE_CENTERS//CENTERS_AUTO
     end if
@@ -1172,7 +1172,7 @@ contains
     use f_input_file, only: input_file_dump
     use module_bigdft_arrays
     use module_bigdft_profiling
-    use public_keys, only: POSINP,ASTRUCT_PROPERTIES,ASTRUCT_POSITIONS
+    use public_keys, only: POSINP,ASTRUCT_PROPERTIES,ASTRUCT_POSITIONS,CODE_LOGO
 
     implicit none
     type(dictionary), pointer :: dict   !< Dictionary to dump
@@ -1195,7 +1195,7 @@ contains
     if (present(userOnly)) userOnly_ = userOnly
 
     !create nodump_list
-    tmp => list_new(.item. POSINP)
+    tmp => list_new(.item. POSINP, .item. CODE_LOGO)
     call input_file_dump(dict, useronly=userOnly_,nodump_list=tmp)
 
     call dict_free(tmp)
@@ -3644,7 +3644,7 @@ contains
        end if
     end if
   end subroutine user_dict_from_files
-  
+
   !> Calculate the number of electrons and check the polarisation (mpol)
   subroutine read_n_orbitals(iproc, qelec_up, qelec_down, norbe, &
        & atoms, qcharge, nspin, mpol, norbsempty)

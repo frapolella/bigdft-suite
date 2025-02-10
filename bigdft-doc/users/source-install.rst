@@ -1,10 +1,14 @@
 Installing BigDFT From Source
 =============================
 
-Since BigDFT is made up of a suite of packages, we have provided an installer
+Since BigDFT is made up of a suite of packages (see :ref:`suite description<The BigDFT-suite Package>`), we have provided an installer
 script which manages dependencies and passing configuration options to the
-build systems of each different package. This ``Installer.py`` script is based
-on the ``jhbuild`` package.
+build systems of each different package. As already mentioned, this ``Installer.py`` script is based
+on the `Jhbuild <https://gnome.pages.gitlab.gnome.org/jhbuild/index.html>`_ package.
+
+Such an installer require a *recipe* file, which contains the configure line instructions to be applied
+to each of the packages. Depending from the compiler and architecture, different compilation instructions can be given to the various libraries which belong to the program suite. Of course,
+the source can be previously downloaded from the `git <https://gitlab.com/l_sim/bigdft-suite>`_ repository of the suite.
 
 A standard compilation might look something like this:
 
@@ -15,43 +19,22 @@ A standard compilation might look something like this:
     cd build
     python ../bigdft-suite/Installer.py autogen
     python ../bigdft-suite/Installer.py \
-           -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc build
+           -f ubuntu_OMP.rc build
 
-A two stage installation procedure is also available. In the first step,
-all the upstream dependencies are installed. In the second, the unique
-BigDFT sources are installed. This can be useful for development.
+The above example compiles the whole suite according to the instructions indicated in the 
+``rcfiles/ubuntu_OMP.rc`` file distributed with the progam suite.
 
-.. code:: bash
-
-    git clone https://gitlab.com/l_sim/bigdft-suite.git
-    mkdir upstream build
-    cd upstream
-    python ../bigdft-suite/Installer.py autogen
-    python ../bigdft-suite/bundler/jhbuild.py \
-           -f ../bigdft-suite/rcfiles/ubuntu_OMP.rc \
-           build upstream-suite
-
-Then you add ``extra_prefixes=["/path/to/upstream"]`` to the rcfile you wish
-to use for building the BigDFT sources.
+Such instructions can be also performed on a supercomputer frontend.
+In case ``git clone`` is not possible on such a frontend (some supercomputers do not have internet access), we advise to clone the repository locally by only exporting the latest commit,
+and then rsync the copy to the remote directory:
 
 .. code:: bash
 
-    cd ../build
-    python ../bigdft-suite/Installer.py \
-           -f ../bigdft-suite/rcfiles/no_upstream.rc \
-           build -a no_upstream
-
-Below we will go into detail about the installer script and the rc files
-used to configure the code for your desired platform.
+    git clone --depth 1 https://gitlab.com/l_sim/bigdft-suite.git
+    rsync -auv bigdft-suite <remote_dir_URL>
 
 Usage of the ``Installer.py`` script
 ------------------------------------
-
-For instructions of a minimal install for Ubuntu see
-:ref:`minimum install`
-
-If you run into errors during the install process, you may be able to find a
-solution to your problem on the :ref:`errors and fixes` page.
 
 There are various actions available in the ``Installer.py`` script in
 addition to the ``build`` command. To know them, just type
@@ -62,7 +45,7 @@ addition to the ``build`` command. To know them, just type
 So for example, to build the tarball of bigdft-suite out of a valid
 branch, you may type
 
- ``Installer.py dist bigdft``
+ ``Installer.py dist bigdft``
 
 You should eventually have a tarfile named ``bigdft-suite.tar.gz`` in
 the build tree. Such tarfile may be used to build the suite in another
@@ -76,9 +59,122 @@ Few important informations:
    only.
 -  It does not replace the traditional ``make`` commands. A developer of
    a single package, say ``futile`` for example, should first compile
-   \*and install (``make install``) the package in its build directory,
+   and install (``make install``) the package in its build directory,
    then rebuild the dependencies. In such a case, it is advised to run
    ``Installer.py clean`` first, then the ``build`` command would work.
+-  In a future version of the build, it is foreseen to merge the functionalities
+   of the ``Installer.py`` and the custom ``bundler/jhbuild.py`` scripts.
+
+Below we will go into detail about the installer script and the rc files
+used to configure the code for your desired platform.
+
+Using the configuration file (``rcfile``)
+=========================================
+
+The default behaviour (no information)
+--------------------------------------
+
+Working with a configuration file is the default behaviour of
+``jhbuild``. Therefore it is normally expected to provide a file to the
+``Installer.py`` script (see next section on how to do that). If no
+files is provided in the command line, the script search for (priority
+order):
+
+-  A file named ``buildrc`` in the current build directory;
+-  A file in the directory ``rcfiles/`` of the source tree that contains
+   the hostname string (or a part if it) in its basename. If multiple
+   files satisfy this condition, it offers a choice.
+
+Therefore when asked to proceed for the installation, it is advised to
+pay attention in the initial message which is the file chosen for the
+configuration.
+
+How to invoke a configuration file
+----------------------------------
+
+The name of the configuration file might be specified with the ``-f``
+option of the installer. The file might be either specified via its
+absolute path, or by its name. In this case, it is searched for in
+(priority order):
+
+-  The current working directory;
+-  The directory ``rcfiles/`` of the source tree.
+
+Manipulating the configuration file
+-----------------------------------
+
+The principle of the configuration file is to provide configure options
+which are different for each of the packaged of the suite (called modules
+in the ``jhbuild`` spirit). Therefore, to each of the package one must
+associate a configure line. Such information is provided in the
+dictionary ``module_autogenargs`` of jhbuild, and might be specified as
+follows (see e.g. the file ``dynamic.rc``)::
+
+    module_autogenargs['libxc'] = "CC=gcc --enable-shared"
+
+or, alternatively::
+
+    module_autogenargs.update({'libxc': "CC=gcc --enable-shared"})
+
+depending on your taste. If the BigDFT suite is compiled from a
+configure line, at the end of the first compilation a ``buildrc`` file
+is produced, that can be then used in the following compilations.
+
+The Python syntax of the configuration file
+-------------------------------------------
+
+An rcfile is invoked inside the collection of python modules provided by
+``jhbuild``. Therefore within this file the python syntax is necessary.
+This adds extra features that would otherwise be difficult to implement.
+For example, one might define functions that indicate common
+configuration options, or that retrieve the current working directory to
+define more elaborated configuation lines. For example, in a rcfile we
+may found (see for example the file ``mira.rc`` of the distribution)::
+
+    def fcflags_short():
+     return """'FCFLAGS= -g -O3'"""
+    [...]
+    module_autogenargs.update({
+      'libxc': fcflags_short(),
+     [...]
+     }
+
+We here prefer to use return values of functions rather that to define
+extra variables in the script as ``jhbuild`` warns if unknown variable
+names are found in the configuration file.
+
+There are some practical examples of compilations on different
+architectures in the `rcfiles` directory of the package suite
+where you might find useful information on how the code has been
+compiled on different platforms and for different options.
+
+Separating the build of the core packages from the upstream (useful for developers)
+===================================================================================
+
+A two stage installation procedure is also available. In the first step,
+all the upstream dependencies are installed. In the second, the unique
+BigDFT sources are installed. This can be useful for development, where frequent (re-)compilation
+might be required. In order to do so, the first installation to be preformed would be
+the ``upstream-suite`` package. Notice that in this case, the ``bundler/jhbuild.py``
+python script have to be employed.
+
+.. code:: bash
+
+    mkdir <upstream_build> && cd <upstream_build>
+    python <sourcedir>/bundler/jhbuild.py \
+           -f <path_to_rcfile> build upstream-suite
+
+Then you add ``extra_prefixes=["<upstream_build>"]`` to the rcfile you wish
+to use for building the BigDFT sources.
+Once this is done, the bigdft core packages can be compiled, including the
+``no_upstream`` condition:
+
+.. code:: bash
+
+    mkdir <core_build> && cd <core_build>
+    python <sourcedir>/Installer.py \
+           -f <rcfile> \
+           build -a no_upstream
 
 
 Installing from a ``configure`` line
@@ -86,16 +182,13 @@ Installing from a ``configure`` line
 
 As written above, packages were already configured and compiled with a
 previous BigDFT version. Therefore we have prepared a compilation method
-to compile the 1.8.x build system from a configure line. See in the
-`examples <examples of compilations on different architectures>`__ page
-some of the configure lines which were already tested on different
-machines.
+to compile the 1.8.x build system from a configure line.
 
-The principle of this installer is to execute, in a build directory
+The principle is to execute, in a build directory
 different of the source one, instead of the configure script, the
 following command::
 
-<path_to_sources>/Installer.py build -c
+<path_to_sources>/Installer.py build -c
 
 Let us consider the example of the ``pilipili`` machine (internal L\_Sim
 lab machine). Clearly, environment modules still have to be loaded::
@@ -148,100 +241,16 @@ Then in the directory named ``buildlogs`` of the build tree you might
 find the ``index.html`` file that contains the status of the
 compilation.
 
-At the end of a successful compilation, you find in the build directory
-a file named ``buildrc`` that may be used for future compilation and to
-specify more flexible configurations options. See next section for the
-details.
-
-Using a configuration file (``rcfile``)
-=======================================
-
 The environment variable ``BIGDFT_CONFIGURE_FLAGS`` is a way to indicate
 some general options for all modules. A more powerful method is to use a
 ``rcfile`` configuration file which indicates all possible option for
 each module. Some examples are provided in the directory ``rcfiles``.
-For advanced features, the different possible options are detailed in
-`1 <https://gitlab.gnome.org/GNOME/jhbuild>`__.
+For advanced features, the different possible options are detailed in the corresponding
+`documentation <https://gnome.pages.gitlab.gnome.org/jhbuild/config-reference.html>`_ of the jhbuild package.
 
-The default behaviour (no information)
---------------------------------------
-
-Working with a configuration file is the default behaviour of
-``jhbuild``. Therefore it is normally expected to provide a file to the
-``Installer.py`` script (see next section on how to do that). If no
-files is provided in the command line, the script search for (priority
-order):
-
--  A file named ``buildrc`` in the current build directory;
--  A file in the directory ``rcfiles/`` of the source tree that contains
-   the hostname string (or a part if it) in its basename. If multiple
-   files satisfy this condition, it offers a choice.
-
-Therefore when asked to proceed for the installation, it is advised to
-pay attention in the initial message which is the file chosen for the
-configuration.
-
-How to invoke a configuration file
-----------------------------------
-
-The name of the configuration file might be specified with the ``-f``
-option of the installer. the file might be either specified via its
-absolute path, or by its name. In this case, it is searched for in
-(priority order):
-
--  The current working directory;
--  The directory ``rcfiles/`` of the source tree.
-
-Manipulating the configuration file
------------------------------------
-
-The principle of the configuration file is to provide configure options
-which are different for each of the packaged of the suite (called modules
-in the ``jhbuild`` spirit). Therefore, to each of the package one must
-associate a configure line. Such information is provided in the
-dictionary ``module_autogenargs`` of jhbuild, and might be specified as
-follows (see e.g. the file ``dynamic.rc``)::
-
-	module_autogenargs['libxc'] = "CC=gcc --enable-shared"
-
-or, alternatively::
-
-	module_autogenargs.update({'libxc': "CC=gcc --enable-shared"})
-
-depending on your taste. If the BigDFT suite is compiled from a
-configure line, at the end of the first compilation a ``buildrc`` file
-is produced, that can be then used in the following compilations.
-
-The Python syntax of the configuration file
--------------------------------------------
-
-An rcfile is invoked inside the collection of python modules provided by
-``jhbuild``. Therefore within this file the python syntax is necessary.
-This adds extra features that would otherwise be difficult to implement.
-For example, one might define functions that indicate common
-configuration options, or that retrieve the current working directory to
-define more elaborated configuation lines. For example, in a rcfile we
-may found (see for example the file ``mira.rc`` of the distribution)::
-
-	def fcflags_short():
-	 return """'FCFLAGS= -g -O3'"""
-	[...]
-	module_autogenargs.update({
-	  'libxc': fcflags_short(),
-	 [...]
-	 }
-
-We here prefer to use return values of functions rather that to define
-extra variables in the script as ``jhbuild`` warns if unknown variable
-names are found in the configuration file.
-
-Building the executables
-========================
-
-There are some practical examples of compilations on different
-architectures in the `rcfiles` directory of the package suite
-where you might find useful information on how the code has been
-compiled on different platforms and for different options.
+At the end of a successful compilation, you find in the build directory
+a file named ``buildrc`` that may be used for future compilation and to
+specify more flexible configurations options. See the :ref:`rcfile<Manipulating the configuration file>` section for details.
 
 
 Linking external software with BigDFT-suite libraries

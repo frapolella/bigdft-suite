@@ -3,7 +3,7 @@ The BigDFT-suite Package
 
 BigDFT is a suite containing many different programs, all of which are
 maintained on our
-`gitlab page <http://https://gitlab.com/l_sim/bigdft-suite/>`_
+`gitlab page <https://gitlab.com/l_sim/bigdft-suite/>`_
 Instead of building the code with one single configure line, the code is
 built as a suite of different packages.
 
@@ -23,7 +23,7 @@ efforts.
 Native packages
 ---------------
 
--  :ref:`futile <futile:futile_index>`:  a library
+-  `futile <https://futile.bigdft.org>`_:  a library
    handling most common FORTRAN low-level operations like memory
    management, profiling routines, I/O operations. It also supports yaml
    output and parsing for fortran programs. It further provides wrappers
@@ -49,8 +49,9 @@ Native packages
    functionals, initially natively implemented in the ``ABINIT`` code,
    are also coded in this library. This library uses the ``futile``
    code through the (experimental) PAW section.
--  `BigDFT <https://www.bigdft.org>`_: the core routines for computing
-   electronic structure;
+-  ``liborbs``: the library which takes into account the operations on
+   the orbitals and the linear scaling support functions;
+-  ``bigdft``: the core routines for computing electronic structure;
 -  ``spred``: a library for structure prediction tools that is compiled
    on top of BigDFT routines.
 
@@ -97,7 +98,7 @@ packages. Here a non exhaustive list:
 Build System
 ------------
 
-In the older versions of the code, all these different packages were compiled
+In the older versions of the code (before 2015), all these different packages were compiled
 with the same configuration instructions. With the present version, each of
 the code sections described above can be considered as a separate
 package, which improves modularity between code
@@ -105,7 +106,7 @@ sections and reduces side-effects. In addition, each package can now be
 compiled with different installation instructions.
 
 We are using a build suite tool based on the
-`Jhbuild <https://wiki.gnome.org/action/show/Projects/Jhbuild?action=show&redirect=Jhbuild>`_ project
+`Jhbuild <https://gnome.pages.gitlab.gnome.org/jhbuild/index.html>` project
 which is regularly employed by developers of ``gnome`` project. We have
 re-adapted/added some of the functionality of the ``jhbuild`` package to
 meet the needs of our package.

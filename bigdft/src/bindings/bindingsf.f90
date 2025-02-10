@@ -1233,7 +1233,7 @@ subroutine wf_iorbp_to_psi(psir, psi, lr)
   character(len=*), parameter :: subname='wf_orb_to_psi'
   type(workarr_sumrho) :: w
 
-  call initialize_work_arrays_sumrho(lr,.true.,w)
+  call initialize_work_arrays_sumrho(lr,w)
 
   !initialisation
   !if (lr%geocode == 'F') then

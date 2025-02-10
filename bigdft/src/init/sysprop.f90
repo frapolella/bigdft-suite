@@ -1224,6 +1224,7 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
   use module_fragments
   use locregs, only: locreg_null
   use io
+  use liborbs_io, only: io_descr_onwhichatom, io_descr_locrad
   use dictionaries
   use public_enums
   use module_bigdft_arrays
@@ -1292,8 +1293,8 @@ subroutine initialize_linear_from_file(iproc,nproc,input_frag,astruct,rxyz,orbs,
         if (ref_frags(ifrag_ref)%fbasis%forbs%spinsgn(iforb) == -1.0d0) then
            forb = forb + orbs%norbu - ref_frags(ifrag_ref)%fbasis%forbs%norbu
         end if
-        orbs%onwhichatom(forb) = io_descr_onwhichatom(fragwaves, iforb) + isfat
-        locrad(forb) = io_descr_locrad(fragwaves, iforb)
+        orbs%onwhichatom(forb) = io_descr_onwhichatom(fragwaves%parent, iforb) + isfat
+        locrad(forb) = io_descr_locrad(fragwaves%parent, iforb)
      end do loop_iforb
      isforb=isforb+ref_frags(ifrag_ref)%fbasis%forbs%norbu
      isfat=isfat+ref_frags(ifrag_ref)%astruct_frg%nat

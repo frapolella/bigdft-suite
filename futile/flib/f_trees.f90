@@ -90,7 +90,7 @@ module f_trees
     end subroutine f_tree_push_c0
 
     function f_tree_load(stream) result(ft)
-      use yaml_parse
+      use yaml_parse_base
       implicit none
       character(len=*), intent(in) :: stream
       type(f_tree) :: ft

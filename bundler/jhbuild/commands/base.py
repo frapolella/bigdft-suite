@@ -545,6 +545,9 @@ class cmd_dot(Command):
             make_option('--clusters',
                         action='store_true', dest='clusters', default=False,
                         help=_('group modules from metamodule together')),
+            make_option('-s', '--skip', metavar='MODULES',
+                        action='append', dest='skip', default=[],
+                        help=_('treat the given modules as up to date')),
             ])
 
     def run(self, config, options, args, help=None):
@@ -555,7 +558,7 @@ class cmd_dot(Command):
             modules = None
         else:
             modules = config.modules
-        kwargs = {}
+        kwargs = {'skip': options.skip}
         if options.soft_deps:
             kwargs['suggests'] = True
         if options.clusters:

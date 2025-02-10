@@ -609,7 +609,7 @@ def _process_atom(line, include_chain=False, charmm_format=False):
     # Information about the residue
     resname = line[17:20]
     chain = line[20:22].strip()
-    if charmm_format and 'PRO' == line[72:75]:
+    if charmm_format and (line[72:75] in ['PRO', 'HET', 'SOL', 'ION']):
         chain = line[75]
 
     resid = str(int(line[22:26]))

@@ -16,7 +16,7 @@ module dynamic_memory_base
   use yaml_strings!, only: yaml_toa,yaml_date_and_time_toa,operator(//),f_string
   use module_f_malloc
   use f_precisions
-  use yaml_parse, only: yaml_load
+  use yaml_parse_base, only: yaml_load
   use yaml_output, only: yaml_map
   use f_utils, only: f_time,f_zero,f_sizeof,f_get_option,f_size
   use iso_c_binding
@@ -138,7 +138,7 @@ module dynamic_memory_base
   end interface f_free_ptr
 
   interface f_memcpy
-     module procedure f_memcpy_i0,f_memcpy_i1,f_memcpy_i2,f_memcpy_i3
+     module procedure f_memcpy_i0,f_memcpy_i1,f_memcpy_i2,f_memcpy_i3,f_memcpy_lli0
      module procedure f_memcpy_i0i1,f_memcpy_i1i2,f_memcpy_i1i3,f_memcpy_i2i1,f_memcpy_i2i0,f_memcpy_i3i1
      module procedure f_memcpy_i1i0
      module procedure f_memcpy_li0,f_memcpy_li1

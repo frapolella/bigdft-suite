@@ -6,14 +6,8 @@ conditions.add("no_upstream")
 #List the module the this rcfile will build
 modules = ['spred',]
 #example of the potentialities of the python syntax in this file
-def env_configuration():
-    return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" CFLAGS=-fPIC --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_scalapack_lp64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -lmkl_blacs_intelmpi_lp64 -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes  --enable-dynamic-libraries --cache-file=/opt/bigdft/config.cache""" #--with-yaml-path=/opt/intel/oneapi/intelpython/python3.9 
-#the following command sets the environment variable to give these settings
-#to all the modules
+
 import os
-os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()
-import jhbuild.environment as env
-env.addpath('LD_LIBRARY_PATH', os.path.join(os.environ['INTELPYTHON'],'lib'))
 
 os.environ['I_MPI_F90']='ifx'
 os.environ['I_MPI_CC']='icx'
@@ -22,11 +16,25 @@ os.environ['FC']='mpif90'
 os.environ['CC']='mpicc'
 os.environ['CXX']='mpicxx'
 
-#here follow the configuration instructions for the modules built
-#we specify the configurations for the modules to customize the options if needed
-autogenargs = env_configuration()
+def env_configuration():
+    return """  """
 
-module_cmakeargs.update({
-    'ntpoly': "-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER=$FC -DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes"})
+def mkl_configuration():
+    return """ --with-ext-linalg="-lmkl_sycl -lmkl_intel_lp64 -lsycl -lmkl_intel_thread -lmkl_core -liomp5 -lmkl_blacs_intelmpi_lp64 -lpthread -lm -ldl -lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir " --with-ext-linalg-path="-L${MKLROOT}/lib/intel64 " """
+
+def gpu_configuration():
+    return """ FCLIBS='-lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir'  CXXFLAGS='-Wall -O2 -fsycl -fsycl-device-code-split=per_kernel' FCFLAGS='-I${MKLROOT}/include -O2 -qopenmp -fsycl -fsycl-device-code-split=per_kernel -fPIC -g' --enable-opencl --with-gobject=yes --enable-dynamic-variables  CFLAGS='-Wall -O2 -I/opt/intel/oneapi/compiler/latest/include/sycl -fPIC ' --cache-file=/opt/bigdft/config.cache """
+
+import os
+autogenargs = env_configuration() + mkl_configuration() + gpu_configuration()
+
+# Specific configure arguments for each module
+
+module_cmakeargs['ntpoly'] = "-DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' "
+
+#the following command sets the environment variable to give these settings
+#to all the modules
+import jhbuild.environment as env
+env.addpath('LD_LIBRARY_PATH', os.path.join(os.environ['INTELPYTHON'],'lib'))
 
 extra_prefixes=["/opt/upstream"]

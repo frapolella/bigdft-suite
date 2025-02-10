@@ -912,9 +912,8 @@ contains
     type(workarr_locham) :: wrk_lh
     type(ket) :: psi_it
     type(local_potential_iterator) :: pot_it
-    integer :: nbox, ispinor, nlr
+    integer :: nbox, ispinor
     real(gp) :: epot_psi, econf_psi, ekin_psi, eSIC_DCi, eNKSIC
-    type(locreg_descriptors), dimension(:), allocatable :: llr
     real(wp), dimension(:), pointer :: vpsi_ptr
     real(wp), dimension(:), pointer :: vpsi_noconf_ptr
     
@@ -970,18 +969,6 @@ contains
        end if
     end if
     
-    if (.not. present(ekin)) then
-       nlr = 0
-       allocate(llr(ob%orbs%norbp))
-       psi_it = orbital_basis_iterator(ob)
-       loop_nlr: do while(ket_next_locreg(psi_it))
-          nlr = nlr + 1
-          llr(nlr) = psi_it%lr
-       end do loop_nlr
-       call initialize_work_arrays_sumrho(nlr, llr, .true., w)
-       deallocate(llr)
-    end if
-
     if (associated(lt%vpsi_noconf)) call f_memcpy(dest = lt%vpsi_noconf, src = vpsi)
     !loop on the localisation regions (so to create one work array set per lr)
     pot_it = local_potential_iter_new(lt)
@@ -990,8 +977,9 @@ contains
        !initialise the work arrays
        if (present(ekin)) then
           call initialize_work_arrays_locham(psi_it%lr,psi_it%nspinor,wrk_lh)
-       else
-          call initialize_work_arrays_sumrho(psi_it%lr,.false.,w)
+       end if
+       if (.not. present(ekin) .or. associated(lt%vpsi_noconf)) then
+          call initialize_work_arrays_sumrho(psi_it%lr,w)
        end if
 
        pot_it%ilr = UNINITIALIZED(pot_it%ilr)
@@ -1004,7 +992,7 @@ contains
              call daub_to_isf_locham(psi_it%nspinor,psi_it%lr,wrk_lh,psi_it%phi_wvl,pot_it%psir)
           else
              do ispinor=1,psi_it%nspinor
-                call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl(1+(ispinor-1) * nbox), &
+                call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl(1+(ispinor-1) * array_dim(psi_it%lr)), &
                      pot_it%psir(1+(ispinor-1) * nbox))
              end do
           end if
@@ -1021,14 +1009,14 @@ contains
           else
              do ispinor=1,psi_it%nspinor
                 call isf_to_daub(psi_it%lr,w,pot_it%psir(1+nbox*(ispinor-1)), &
-                     vpsi_ptr(1+nbox*(ispinor-1)))
+                     vpsi_ptr(1+array_dim(psi_it%lr)*(ispinor-1)))
              end do
           end if
           if (associated(lt%vpsi_noconf)) then
              vpsi_noconf_ptr => ob_ket_map(lt%vpsi_noconf,psi_it)
              do ispinor=1,psi_it%nspinor
                 call isf_to_daub(psi_it%lr,w,pot_it%psir_noconf(1+nbox*(ispinor-1)), &
-                     vpsi_noconf_ptr(1+nbox*(ispinor-1)))
+                     vpsi_noconf_ptr(1+array_dim(psi_it%lr)*(ispinor-1)))
              end do
           end if
 
@@ -1039,10 +1027,10 @@ contains
        enddo loop_psi_lr
 
        if (present(ekin)) call deallocate_work_arrays_locham(wrk_lh)
+       if (.not. present(ekin) .or. associated(lt%vpsi_noconf)) &
+            call deallocate_work_arrays_sumrho(w)
     end do loop_lr
     call local_potential_iter_free(pot_it)
-
-    if (.not. present(ekin)) call deallocate_work_arrays_sumrho(w)
 
     !sum the external and the BS double counting terms
     eSIC = eSIC - eNKSIC
@@ -1076,12 +1064,12 @@ contains
        nlr = nlr + 1
        llr(nlr) = psi_it%lr
     end do loop_nlr
-    call initialize_work_arrays_locham(nlr, llr, ob%orbs%nspinor, wrk_lh)  
+    call initialize_work_arrays_locham(nlr, llr, wrk_lh)
     deallocate(llr)
 
     psi_it = orbital_basis_iterator(ob)
     loop_lr: do while(ket_next_locreg(psi_it))
-       call reset_work_arrays_locham(wrk_lh, psi_it%lr)
+       call reset_work_arrays_locham(wrk_lh, psi_it%lr, ob%orbs%nspinor)
        loop_psi_lr: do while(ket_next(psi_it,ilr=psi_it%ilr))
           vpsi_ptr => ob_ket_map(vpsi, psi_it)
           call psi_to_tpsi(psi_it%kpoint, psi_it%nspinor, &

@@ -1341,7 +1341,8 @@ subroutine check_communications(iproc,nproc,orbs,lzd,comms)
    type(comms_cubic), intent(in) :: comms
    !local variables
    character(len=*), parameter :: subname='check_communications'
-   integer :: i,ispinor,iorb,indspin,indorb,jproc,iscomp,idsx,index,ikptsp
+   integer :: i,ispinor,iorb,indspin,jproc,iscomp,idsx,index,ikptsp
+   integer(f_long) :: indorb
    integer :: ikpt,ispsi,nspinor,nvctrp,ierr
    real(wp) :: psival,maxdiff
    real(wp), dimension(:), allocatable :: psi
@@ -2078,7 +2079,7 @@ subroutine integral_equation(iproc,nproc,atoms,wfn,dpbox,local_potential,GPU,xc,
 
   !helmholtz-based preconditioning
   ilr=1 !for the moment only cubic version
-  call initialize_work_arrays_sumrho(wfn%Lzd%Llr(ilr),.true.,w)
+  call initialize_work_arrays_sumrho(wfn%Lzd%Llr(ilr),w)
   !box elements size
   nbox=int(wfn%Lzd%Llr(ilr)%mesh%ndim)
 

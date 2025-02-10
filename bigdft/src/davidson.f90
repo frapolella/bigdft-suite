@@ -344,6 +344,8 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    call f_free_ptr(psiw)
 
    !!!!! end point of the direct minimisation procedure
+   call broadcast_kpt_objects(nproc,VTwfn%orbs%nkpts,VTwfn%orbs%norb, &
+        VTwfn%orbs%eval,VTwfn%orbs%ikptproc)
 
    !deallocate potential
    call local_operator_free(lt)   
@@ -1464,12 +1466,12 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use box
    use bounds
    use locregs
+   use liborbs_io, only: io_descr_is_valid
    use yaml_output !debug
    use module_bigdft_mpi
    use module_bigdft_arrays
    use wrapper_linalg
    use f_utils
-   use io
    use public_enums
    implicit none
    character(len=*), intent(in) :: filerad
@@ -1489,7 +1491,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    logical, dimension(:), allocatable :: mask
    real(wp), dimension(:,:,:), allocatable :: gaucoeffs
    real(gp), dimension(:), allocatable :: work,ev
-   real(gp), dimension(:,:), allocatable :: ovrlp,rxyz_old
+   real(gp), dimension(:,:), allocatable :: ovrlp
    type(gaussian_basis) :: G
    real(wp), dimension(:), pointer :: gbd_occ,psiw,psi_ptr
    type(orbital_basis) :: ob
@@ -1498,13 +1500,19 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    type(workarr_precond) :: lin_prec_work
    logical :: ok,binary,chosen,notenough
    character(len=500) :: filename
+   type(io_descriptor) :: allwaves
    !type(cell) :: mesh
 
-   rxyz_old=f_malloc([3,at%astruct%nat],id='rxyz_old')
    mask = f_malloc(orbs%norbp,id='mask')
 
-   call readmywaves(filerad, orbs, lzd%glr, &
-        at, rxyz_old, rxyz, psivirt, mask = mask)
+   allwaves = io_read_description(filerad, at%astruct%nat, orbs, &
+        lzd%glr%mesh_coarse%dom, bigdft_mpi)
+   if (io_descr_is_valid(allwaves%parent)) then
+      call readmywaves(allwaves, orbs, lzd%glr, at, rxyz, psivirt, mask = mask)
+   else
+      mask = .false.
+   end if
+   call io_deallocate_descriptor(allwaves)
    mask = .not. mask
 
    !initialise some coefficients in the gaussian basis

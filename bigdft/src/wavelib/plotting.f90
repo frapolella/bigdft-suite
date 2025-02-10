@@ -333,7 +333,7 @@ subroutine plot_wf(units_provided,orbname,nexpo,at,factor,lr,hgrids,rxyz,psi, &
   hhgrids(1)=0.5_gp*hgrids(1)
   hhgrids(2)=0.5_gp*hgrids(2)
   hhgrids(3)=0.5_gp*hgrids(3)
-  call initialize_work_arrays_sumrho(lr,.true.,w)
+  call initialize_work_arrays_sumrho(lr,w)
 
   psir = f_malloc(lr%mesh%ndim,id='psir')
   !initialisation

@@ -271,21 +271,24 @@ class ModuleSet:
         else:
             return modules
 
-    def write_dot(self, modules=None, fp=sys.stdout, suggests=False, clusters=False):
+    def write_dot(self, modules=None, fp=sys.stdout, suggests=False, clusters=False, skip=[]):
         from jhbuild.modtypes import MetaModule
         from jhbuild.versioncontrol.tarball import TarballBranch
         
         if modules is None:
             modules = self.modules.keys()
-        inlist = {}
-        for module in modules:
-            inlist[module] = None
+        inlist = {module: None for module in modules if module not in skip}
+        # for module in modules:
+        #     inlist[module] = None
 
         fp.write('digraph "G" {\n'
                  '  fontsize = 8;\n'
                  '  ratio = auto;\n')
         while modules:
             modname = modules[0]
+            if modname in skip:
+                del modules[0]
+                continue
             try:
                 mod = self.modules[modname]
             except KeyError:
@@ -312,6 +315,8 @@ class ModuleSet:
             del modules[0]
             
             for dep in self.modules[modname].dependencies:
+                if dep in skip:
+                    continue
                 fp.write('  "%s" -> "%s";\n' % (modname, dep))
                 if dep not in inlist:
                     modules.append(dep)
@@ -319,7 +324,7 @@ class ModuleSet:
 
             if suggests:
                 for dep in self.modules[modname].after + self.modules[modname].suggests:
-                    if dep in self.modules:
+                    if dep in self.modules and dep not in skip:
                         fp.write('  "%s" -> "%s" [style=dotted];\n' % (modname, dep))
                         if dep not in inlist:
                             modules.append(dep)

@@ -1,0 +1,27 @@
+# List of modules to be built by default
+moduleset = 'suite'  # 'bigdft'
+modules = ['bigdft',]
+
+def env_configuration():
+    return """ FC='mpiifx'  CC=icx CXX=icpx """
+
+def mkl_configuration():
+    return """ --with-ext-linalg="-lmkl_sycl -lmkl_intel_lp64 -lsycl -lmkl_intel_thread -lmkl_core -liomp5 -lmkl_blacs_intelmpi_lp64 -lpthread -lm -ldl -lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir " --with-ext-linalg-path="-L${MKLROOT}/lib/intel64 " """
+
+def gpu_configuration():
+    return """ FCLIBS='-lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir'  CXXFLAGS='-Wall -O2 -fsycl -fsycl-device-code-split=per_kernel' FCFLAGS='-O2 -qopenmp -fsycl -fsycl-device-code-split=per_kernel' --enable-opencl  CFLAGS='-Wall -O2 -I/opt/intel/oneapi/compiler/2024.0/include/sycl ' """
+
+import os
+#os.environ['BIGDFT_CONFIGURE_FLAGS']=env_configuration()+mkl_configuration()
+autogenargs = env_configuration()+mkl_configuration() + gpu_configuration()
+
+# Specific configure arguments for each module
+# For NTPoly
+module_cmakeargs['ntpoly'] = "-DCMAKE_Fortran_FLAGS_RELEASE='-fc=ifx -O3 -g -Wall -fPIC' " + \
+                             "-DCMAKE_Fortran_COMPILER=mpiifx " + \
+                             "-DCMAKE_DISABLE_FIND_PACKAGE_OpenMP=TRUE " + \
+                             "-DCMAKE_CXX_COMPILER=icpx " + \
+                             "-DCMAKE_C_COMPILER=icx "
+
+
+module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=NO"

@@ -5,14 +5,18 @@
 <moduleset>
   <repository type="tarball" name="libyaml" href="http://pyyaml.org/download/libyaml/"/>
   <repository type="tarball" name="eigen3" href="https://gitlab.com/libeigen/eigen/-/archive/"/>
-  <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/>
+  <!--  <repository type="tarball" name="boost" href="https://boostorg.jfrog.io/artifactory/main/release/1.72.0/source/"/> -->
+  <repository type="tarball" name="boost" href="https://github.com/boostorg/boost/releases/download/boost-1.87.0/"/>
+
   <repository type="tarball" name="swig" href="http://prdownloads.sourceforge.net/swig/"/>
   <repository type="tarball" name="cmake-rep"
               href="https://cmake.org/files/v3.3/"/>
   <repository type="tarball" name="cmake-latest"
               href="https://github.com/Kitware/CMake/releases/download/v3.18.2/"/>
-  <!-- <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/> -->
-  <repository type="tarball" name="pyyaml" href="https://files.pythonhosted.org/packages/cd/e5/af35f7ea75cf72f2cd079c95ee16797de7cd71f29ea7c68ae5ce7be1eda0/"/>
+	<!-- <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/> -->
+	<!-- <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/> -->
+  <repository type="tarball" name="pyyaml37" href="https://files.pythonhosted.org/packages/cd/e5/af35f7ea75cf72f2cd079c95ee16797de7cd71f29ea7c68ae5ce7be1eda0/"/>
+  <repository type="tarball" name="pyyaml" href="https://github.com/yaml/pyyaml/archive/refs/tags/"/>
   <repository type="tarball" name="netlib"
               href="http://www.netlib.org/lapack/"/>
   <repository type="tarball" name="local-upstream" href="https://gitlab.com/l_sim/bigdft-upstream-tarballs/-/raw/master/"/>
@@ -54,13 +58,21 @@
     <branch repo="cython" module="Cython-0.29.37.tar.gz" version="0.29.37" checkoutdir="cython"/>
   </distutils>
 
-  <distutils id="PyYAML">
-    <branch repo="pyyaml" module="PyYAML-6.0.1.tar.gz" version="6.0.1" checkoutdir="PyYAML"/>
+  <distutils id="PyYAML601">
+    <branch repo="pyyaml37" module="PyYAML-6.0.1.tar.gz" version="6.0.1" checkoutdir="PyYAML"/>
     <dependencies>
       <dep package="libyaml"/>
       <if condition-set="cython3">
          <dep package="cython29"/>
       </if>
+    </dependencies>
+  </distutils>
+
+  <distutils id="PyYAML">
+	  <branch repo="pyyaml" module="6.0.2.tar.gz" version="6.0.2" checkoutdir="PyYAML"
+		  rename-tarball="${name}-${version}.tar.gz" />
+    <dependencies>
+      <dep package="libyaml"/>
     </dependencies>
   </distutils>
 
@@ -90,16 +102,9 @@
     <cmakeargs value="-DCMAKE_USE_OPENSSL=OFF"/>
   </cmake>
 
-  <autotools id="boost" autogen-sh="bootstrap.sh"
-          autogen-template="%(srcdir)s/%(autogen-sh)s --prefix=%(prefix)s --with-libraries=python,serialization,timer,chrono,filesystem,graph,program_options,zlib,bzip2 --with-python=$PYTHON --without-icu"
-          makeargs='|| ./b2 --user-config=../boost-user-config.jam install threading=multi variant=release link=shared stage --with-regex --disable-icu --with-thread --with-serialization --with-iostreams --with-python --with-system --with-test --with-timer --with-program_options --with-graph --with-filesystem --with-chrono -q'
-          supports-non-srcdir-builds='no'
-          force-non-srcdir-builds='no' skip-install='yes'>
-    <branch repo="boost" module="boost_1_72_0.tar.bz2" version="1.72.0"
-      checkoutdir="boost" >
-      <patch file="boost-gcc.patch"/>
-    </branch>
-  </autotools>
+  <cmake id="boost" use-ninja="no">
+    <branch repo="boost" module="boost-1.87.0-cmake.tar.gz" checkoutdir="boost" version="1.87.0"/>
+  </cmake>
 
   <systemmodule id="intltool">
     <branch repo="system"/>

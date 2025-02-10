@@ -1,6 +1,6 @@
 #!/bin/sh
 # Print a version string.
-scriptversion=2010-01-28.01
+scriptversion=2024-12-16.01
 
 # Copyright (C) 2007-2010 Free Software Foundation, Inc.
 #
@@ -22,7 +22,7 @@ scriptversion=2010-01-28.01
 # - from a git repository in which the "git describe" command below
 #   produces useful output (thus requiring at least one signed tag)
 # - from a non-git-repo directory containing a .tarball-version file, which
-#   presumes this script is invoked like "./git-version-gen .tarball-version".
+#   presumes this script is invoked like "./git-version-gen .tarball-version <default>".
 
 # In order to use intra-version strings in your project, you will need two
 # separate generated version string files:
@@ -65,10 +65,14 @@ scriptversion=2010-01-28.01
 #	echo $(VERSION) > $@-t && mv $@-t $@
 # dist-hook:
 #	echo $(VERSION) > $(distdir)/.tarball-version
+#
+# ADDENDUM: An extra argument <default> has been added to the script, to fallback the version name
+# in the case neither the .tarball-version file is present nor the git desribe command
+# succeeds to provide a good name. In this way the UNKNOWN fallback is replaced.
 
 case $# in
-    1) ;;
-    *) echo 1>&2 "Usage: $0 \$srcdir/.tarball-version"; exit 1;;
+    2) ;;
+    *) echo 1>&2 "Usage: $0 \$srcdir/.tarball-version <default>"; exit 1;;
 esac
 
 tarball_version_file=$1
@@ -122,7 +126,7 @@ then
     # Remove the "g" in git describe's output string, to save a byte.
     v=`echo "$v" | sed 's/-/./;s/\(.*\)-g/\1-/'`;
 else
-    v=UNKNOWN
+    v=$2
 fi
 
 v=`echo "$v" |sed 's/^v//'`
