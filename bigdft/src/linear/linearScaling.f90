@@ -1106,7 +1106,10 @@ end if
   
   !! Computations of momentum matrix elements
   !! Warning: spin is not yet implemented
-  if (.true.) then ! add input file parameter
+  if (mod(input%lin%output_matder,10)>0) then ! add input file parameter
+    if (iproc==0) then
+        call yaml_map('Writes the matrices of the support functions derivatives',.true.)
+    end if
     !! (1) apply derivatives by filtering
     ndim = tmb%npsidim_orbs 
     psi_der = f_malloc0(3*ndim, id='psi_der')                                               ! derivative on llr
@@ -1116,6 +1119,9 @@ end if
     ! add orthogonalization?
     call get_derivative_supportfunctions(ndim, tmb%lzd%hgrids(1), tmb%lzd, tmb%orbs, tmb%psi, psi_der)
     !! (2) write to whole box
+    !if (in%write_psider==.true.) .and. (iproc==0) then
+    !    call yaml_map('write support functions derivatives in cube format',.true.)
+    !end if
     !gdim = array_dim(tmb%lzd%glr)
     !nbox = int(tmb%lzd%glr%mesh%ndim)
     !gpsi_orbder = f_malloc0((/ 3*gdim, tmb%orbs%nspin*tmb%orbs%norbp /), id='gpsi_orbder')  ! orbitals derivative on glr
@@ -1134,13 +1140,15 @@ end if
         ist_der = ist_der+ldim
         ! iterate over gdim_x, gdim_y and gdim_z, not parallelised > use small_to_large_locreg
         do ider=1,3    
-        !    inder = 1+(ider-1)*gdim                
-        !    call lpsi_to_global2(ldim, gdim, 1, tmb%orbs%nspin, tmb%lzd%glr, tmb%lzd%llr(ilr), &
-        !         psi_der(ist), gpsi_orbder(inder,iorb))
-        !    call daub_to_isf(tmb%lzd%glr, w, gpsi_orbder(inder,iorb), gpsir_orbder(1,iorb))
-        !    call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb))) &
-        !         //'_'//trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, & 
-        !         gpsir_orbder(1,iorb), rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
+        !    if in%write_psi-der==.true.
+        !        inder = 1+(ider-1)*gdim                
+        !        call lpsi_to_global2(ldim, gdim, 1, tmb%orbs%nspin, tmb%lzd%glr, tmb%lzd%llr(ilr), &
+        !             psi_der(ist), gpsi_orbder(inder,iorb))
+        !        call daub_to_isf(tmb%lzd%glr, w, gpsi_orbder(inder,iorb), gpsir_orbder(1,iorb))
+        !        call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb))) &
+        !             //'_'//trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, & 
+        !             gpsir_orbder(1,iorb), rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
+        !    end if
             ist = ist+ldim
         end do
     end do 
