@@ -249,7 +249,7 @@ bigdft-linear-extended:
   variables:
     TEST_DIRECTORY: DFT/linear
   script:
-    - CHECK_MODE=custom make check checkonly_that="directmin rotatesmall verysparse O2spin Locreg extendedfrags"
+    - CHECK_MODE=custom make check checkonly_that="directmin rotatesmall verysparse O2spin Locreg extendedfrags matderivatives"
   retry: 1
 
 bigdft-linear-constrained:

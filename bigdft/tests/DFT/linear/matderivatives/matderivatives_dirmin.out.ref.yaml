@@ -61,7 +61,7 @@
        -I/home/sd271316/Software/bigdft-suite/build_dev/install/include
      CXXFLAGS                          : -g -O2
   #------------------------------------------------------------------------ Input parameters
- radical                               : matder
+ radical                               : dirmin
  outdir                                : ./
  logfile                               : No
  run_from_files                        : Yes
@@ -425,10 +425,10 @@
    units                               : angstroem
    properties:
      format                            : yaml
-     source                            : matder.yaml
+     source                            : dirmin.yaml
   #--------------------------------------------------------------------------------------- |
- Data Writing directory                : ./data-matder/
-  #------------------------------------------------- Input Atomic System (file: matder.yaml)
+ Data Writing directory                : ./data-dirmin/
+  #------------------------------------------------- Input Atomic System (file: dirmin.yaml)
  Atomic System Properties:
    Number of atomic types              :  2
    Number of atoms                     :  3
