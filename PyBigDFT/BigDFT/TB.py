@@ -464,16 +464,16 @@ def show_eigen(v_sh):
     for i in range(Nv):
         axs[0].violinplot((a[:, i, :]))
     axs[0].set_xticks([i+1 for i in range(Nv)],
-                      ['$\psi_{%s}$' % i for i in range(Nv)])
+                      [rf'$\psi_{i}$' for i in range(Nv)])
     axs[0].set_yticks([0, 1])
     axs[0].set_ylabel('$a_{ij}^2$')
     im = axs[1].imshow(sum(a, 0)/Na,
                        norm=Normalize(vmin=0, vmax=1),
                        cmap=cm.Blues, aspect='equal')
     axs[1].set_xticks([i for i in range(Nv)],
-                      ['$\psi_%s$' % i for i in range(Nv)])
+                      [rf'$\psi_{i}$' for i in range(Nv)])
     axs[1].set_yticks([i for i in range(No)],
-                      ['$\phi_%s$' % i for i in range(No)])
+                      [rf'$\phi_{i}$' for i in range(No)])
     divider = make_axes_locatable(axs[1])
     cax = divider.append_axes('right', size='5%', pad=0.05)
     fig.colorbar(im, cax=cax, orientation='vertical', label='average weight')
