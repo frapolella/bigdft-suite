@@ -14,6 +14,7 @@ program conv_check_ocl
    use yaml_output
    use module_precisions
    use module_bigdft_arrays
+   use futile
    implicit none
    integer  :: n1,n2,n3,n1bis,n2bis,n3bis
    real(gp) :: hx,r2,sigma2,x,maxdiff,arg !n(c) hy,hz
@@ -276,7 +277,7 @@ program conv_check_ocl
 
    call nanosec(tsc0);
    do i=1,ntimes
-      call copy_d(queue,n1*n2*n3,work_GPU,psi_GPU)
+      call f_copy_d(queue,n1*n2*n3,work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1);
@@ -314,7 +315,7 @@ program conv_check_ocl
 
    call nanosec(tsc0);
    do i=1,ntimes
-      call magicfilter1d_d(queue,n1,n2*n3,work_GPU,psi_GPU)
+      call f_magicfilter1d_d(queue,n1,n2*n3,work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1);
@@ -343,7 +344,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call magicfilter1d_straight_d(queue,n1,n2*n3,work_GPU,psi_GPU)
+      call f_magicfilter1d_straight_d(queue,n1,n2*n3,work_GPU,psi_GPU)
    end do
    call ocl_finish(queue)
    call nanosec(tsc1)
@@ -372,7 +373,7 @@ program conv_check_ocl
 
    call nanosec(tsc0);
    do i=1,ntimes
-      call magicfilter1d_block_d(queue,n1,n2*n3,work_GPU,psi_GPU)
+      call f_magicfilter1d_block_d(queue,n1,n2*n3,work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1);
@@ -412,7 +413,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call magicfilter1d_t_d(queue,n1,n2*n3,work_GPU,psi_GPU)
+      call f_magicfilter1d_t_d(queue,n1,n2*n3,work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -457,7 +458,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call gemm_d(queue,'n','n',n1,n1,n2*n3,1.2d0,work_GPU,n1,work_GPU,n2*n3,0.0d0,psi_GPU, n1)
+      call f_gemm_d(queue,'n','n',n1,n1,n2*n3,1.2d0,work_GPU,n1,work_GPU,n2*n3,0.0d0,psi_GPU, n1)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -509,7 +510,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call gemm_block_d(queue,'n','n',n1,n1,n2*n3,1.2d0,work_GPU,n1,work_GPU,n2*n3,0.0d0,psi_GPU, n1)
+      call f_gemm_block_d(queue,'n','n',n1,n1,n2*n3,1.2d0,work_GPU,n1,work_GPU,n2*n3,0.0d0,psi_GPU, n1)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -538,7 +539,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call gemmsy_d(queue,'n','n',n1,n1,n2*n3,1.2d0,work_GPU,n1,work_GPU,n2*n3,0.0d0,psi_GPU, n1)
+      call f_gemmsy_d(queue,'n','n',n1,n1,n2*n3,1.2d0,work_GPU,n1,work_GPU,n2*n3,0.0d0,psi_GPU, n1)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -578,7 +579,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call gemm_z(queue,'n','n',n1/2,n1/2,n2*n3,(/1.2d0,1.3d0/),work_GPU,n1/2,&
+      call f_gemm_z(queue,'n','n',n1/2,n1/2,n2*n3,(/1.2d0,1.3d0/),work_GPU,n1/2,&
          &   work_GPU,n2*n3,&
       (/0.0d0,0.0d0/),psi_GPU, n1/2)
    end do
@@ -620,7 +621,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call nrm2sq_d(queue, n1*n2*n3, psi_GPU, work_GPU, work2_GPU, ekinGPUd )
+      call f_nrm2sq_d(queue, n1*n2*n3, psi_GPU, work_GPU, work2_GPU, ekinGPUd )
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -659,7 +660,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call dot_d(queue, n1*n2*n3, psi_GPU, psi_GPU, work_GPU, work2_GPU, ekinGPUd )
+      call f_dot_d(queue, n1*n2*n3, psi_GPU, psi_GPU, work_GPU, work2_GPU, ekinGPUd )
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -720,7 +721,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do itimes=1,ntimes
-      call magicfilter_n_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
+      call f_magicfilter_n_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -749,7 +750,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do itimes=1,ntimes
-      call magicfilter_n_block_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
+      call f_magicfilter_n_block_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -781,7 +782,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do itimes=1,ntimes
-      call magicfilter_n_straight_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
+      call f_magicfilter_n_straight_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -804,7 +805,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do itimes=1,ntimes
-      call convolut_magic_t_per(n1bis-1,n2bis-1,n3bis-1,psi_k_in_a,psi_k_out_a)
+!!      call convolut_magic_t_per(n1bis-1,n2bis-1,n3bis-1,psi_k_in_a,psi_k_out_a)
       !call convolut_magic_t_per(n1bis-1,n2bis-1,n3bis-1,psi_k_out_a,psi_cuda_k_out_a)
  !     call convolut_magic_t_per_test(n1bis-1,n2bis-1,n3bis-1,psi_k_out_a,psi_cuda_k_out_a)
    end do
@@ -825,7 +826,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do itimes=1,ntimes
-      call magicfilter_t_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
+      call f_magicfilter_t_d(queue,(/n1bis,n2bis,n3bis/),work2_GPU, work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -873,7 +874,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do itimes=1,ntimes
-         call potential_application_d(queue,(/n1bis/2,n2bis/2,n3bis/2/),work2_GPU, work_GPU,psi_GPU,v_GPU)
+         call f_potential_application_d(queue,(/n1bis/2,n2bis/2,n3bis/2/),work2_GPU, work_GPU,psi_GPU,v_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -900,8 +901,8 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do itimes=1,ntimes
-         call convolut_kinetic_per_c(n1bis-1,n2bis-1,n3bis-1,(/0.1d0,0.1d0,0.1d0/),&
-              psi_k_in_a,psi_k_out_a,1.d0)
+!         call convolut_kinetic_per_c(n1bis-1,n2bis-1,n3bis-1,(/0.1d0,0.1d0,0.1d0/),&
+!              psi_k_in_a,psi_k_out_a,1.d0)
       end do
       call nanosec(tsc1)
 
@@ -925,7 +926,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do itimes=1,ntimes
-         call kinetic_stable_d(queue,(/n1bis/2,n2bis/2,n3bis/2/),(/0.1d0,.1d0,.1d0/),&
+         call f_kinetic_stable_d(queue,(/n1bis/2,n2bis/2,n3bis/2/),(/0.1d0,.1d0,.1d0/),&
             &   work_GPU,psi_GPU,work2_GPU,v_GPU,psi_c_GPU,psi_f_GPU)
       end do
       call ocl_finish(queue);
@@ -1001,7 +1002,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call magicfiltershrink1d_d(queue,n1-15,n2*n3,work_GPU,psi_GPU)
+      call f_magicfiltershrink1d_d(queue,n1-15,n2*n3,work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -1045,7 +1046,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call magicfiltergrow1d_d(queue,n1-15,n2*n3,work_GPU,psi_GPU)
+      call f_magicfiltergrow1d_d(queue,n1-15,n2*n3,work_GPU,psi_GPU)
    end do
    call ocl_finish(queue);
    call nanosec(tsc1)
@@ -1132,7 +1133,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do itimes=1,ntimes
-      call kinetic_k_d(queue,(/n1bis,n2bis,n3bis/),(/0.1d0,.1d0,.1d0/),&
+      call f_kinetic_k_d(queue,(/n1bis,n2bis,n3bis/),(/0.1d0,.1d0,.1d0/),&
          &   work_GPU,psi_GPU,work2_GPU,v_GPU,0.2d0,(/0.1d0,0.2d0,0.3d0/))
    end do
    call ocl_finish(queue);
@@ -1199,7 +1200,7 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call kinetic1d_d(queue,n1,n2*n3,real(hx,kind=8),real(0.d0,kind=8),&
+      call f_kinetic1d_d(queue,n1,n2*n3,real(hx,kind=8),real(0.d0,kind=8),&
          &   work_GPU,psi_GPU,work2_GPU,v_GPU,ekinGPUd)
    end do
    call ocl_finish(queue)
@@ -1269,7 +1270,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do itimes=1,ntimes
-         call ana_d(queue,(/n1bis/2,n2bis/2,n3bis/2/), work2_GPU, work_GPU,psi_GPU)
+         call f_ana_d(queue,(/n1bis/2,n2bis/2,n3bis/2/), work2_GPU, work_GPU,psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1300,7 +1301,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do itimes=1,ntimes
-         call ana_block_d(queue,(/n1bis/2,n2bis/2,n3bis/2/), work2_GPU, work_GPU,psi_GPU)
+         call f_ana_block_d(queue,(/n1bis/2,n2bis/2,n3bis/2/), work2_GPU, work_GPU,psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1357,7 +1358,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do itimes=1,ntimes
-         call syn_d(queue,(/n1bis/2,n2bis/2,n3bis/2/), work2_GPU, work_GPU, psi_GPU)
+         call f_syn_d(queue,(/n1bis/2,n2bis/2,n3bis/2/), work2_GPU, work_GPU, psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1404,7 +1405,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do i=1,ntimes
-         call ana1d_d(queue,n1/2,n2*n3,work_GPU,psi_GPU)
+         call f_ana1d_d(queue,n1/2,n2*n3,work_GPU,psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1433,7 +1434,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do i=1,ntimes
-         call ana1d_block_d(queue,n1/2,n2*n3,work_GPU,psi_GPU)
+         call f_ana1d_block_d(queue,n1/2,n2*n3,work_GPU,psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1477,7 +1478,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do i=1,ntimes
-         call syn1d_d(queue,n1/2,n2*n3,work_GPU,psi_GPU)
+         call f_syn1d_d(queue,n1/2,n2*n3,work_GPU,psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1535,7 +1536,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do i=1,ntimes
-         call anashrink1d_d(queue,(n1-14)/2,n2*n3,work_GPU,psi_GPU)
+         call f_anashrink1d_d(queue,(n1-14)/2,n2*n3,work_GPU,psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1582,7 +1583,7 @@ program conv_check_ocl
 
       call nanosec(tsc0)
       do i=1,ntimes
-         call syngrow1d_d(queue,(n1-14)/2,n2*n3,work_GPU,psi_GPU)
+         call f_syngrow1d_d(queue,(n1-14)/2,n2*n3,work_GPU,psi_GPU)
       end do
       call ocl_finish(queue);
       call nanosec(tsc1)
@@ -1673,8 +1674,8 @@ program conv_check_ocl
    !take timings
    call nanosec(tsc0)
    do i=1,ntimes
-      call uncompress(n1,n1,n1,nseg,nvctr_cf,keyg,keyv,  & 
-      nseg,nvctr_cf,keyg,keyv,psi(1),psi(nvctr_cf+1),psi_in)
+!      call uncompress(n1,n1,n1,nseg,nvctr_cf,keyg,keyv,  & 
+!      nseg,nvctr_cf,keyg,keyv,psi(1),psi(nvctr_cf+1),psi_in)
    end do
    call nanosec(tsc1)
 
@@ -1790,8 +1791,8 @@ program conv_check_ocl
    call wscal_init_per(scal,0.1d0,0.2d0,0.3d0,0.4d0)
    call nanosec(tsc0)
    do i=1,ntimes
-      call uncompress_scal(n1,n1,n1,nseg,nvctr_cf,keyg,keyv,  & 
-      nseg,nvctr_cf,keyg,keyv,psi(1),psi(nvctr_cf+1),psi_in,scal)
+!      call uncompress_scal(n1,n1,n1,nseg,nvctr_cf,keyg,keyv,  & 
+!      nseg,nvctr_cf,keyg,keyv,psi(1),psi(nvctr_cf+1),psi_in,scal)
    end do
    call nanosec(tsc1)
    CPUtime=real(tsc1-tsc0,kind=8)*1d-9
@@ -1847,8 +1848,8 @@ program conv_check_ocl
 
    call nanosec(tsc0)
    do i=1,ntimes
-      call compress_scal(n1,n1,n1,nseg,nvctr_cf,keyg,keyv,  & 
-      nseg,nvctr_cf,keyg,keyv,psi_in,psi(1),psi(nvctr_cf+1),scal)
+!      call compress_scal(n1,n1,n1,nseg,nvctr_cf,keyg,keyv,  & 
+!      nseg,nvctr_cf,keyg,keyv,psi_in,psi(1),psi(nvctr_cf+1),scal)
    end do
    call nanosec(tsc1)
 

@@ -272,7 +272,7 @@ program conv_check_fft
     call pkernel_set(pkernel,verbose=.false.)
 
    !call to_zero(size(pkernel),pkernel(1))
-   !pkernel(1:size(pkernel))=1.0_dp
+   pkernel%kernel=1.0_dp
 
    call nanosec(tsc0);
    call H_potential('D',pkernel,rhopot,rhopot,ehartree,0.0d0,.false.,quiet='yes') !optional argument
@@ -290,7 +290,7 @@ program conv_check_fft
    pkernel2 = pkernel_init(0, 1, dict,dom, (/ n1,n2,n3 /), (/ 0.2d0,0.2d0,0.2d0 /))
    call dict_free(dict)
    call transpose_kernel_forGPU('P',n1,n2,n3,pkernel%kernel,pkernel2%kernel)
-   !pkernel2(1:size(pkernel2))=1.0_dp
+   pkernel2%kernel=1.0_dp
    call ocl_create_read_write_buffer(context, 2*n1*n2*n3*8, psi_GPU)
    call ocl_create_read_buffer(context, n1*n2*n3*8, work_GPU)
    call ocl_create_read_write_buffer(context, 2*n1*n2*n3*8, work2_GPU)
