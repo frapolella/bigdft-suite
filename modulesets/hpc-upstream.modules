@@ -55,7 +55,7 @@
      <dependencies>
       <if condition-set="no_intel_gpu">
          <dep package="levelzero"/>
-         <!-- <dep package="intelruntime"/> -->
+         <dep package="intelruntime"/>
       </if>
     </dependencies>
   </cmake>

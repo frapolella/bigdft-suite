@@ -68,7 +68,7 @@ program conv_check_fft
 
   read(unit=2,fmt=*,iostat=ierror) n1,n2,n3,ntimes
   if (ierror /= 0) then
-     write(*,*) "In a file 'fort.1', put a line with:"
+     write(*,*) "In a file 'fort.2', put a line with:"
      write(*,*) "n1 n2 n3 ntimes"
      write(*,*) "where:"
      write(*,*) "- n1 n2 n3 are the dimensions of the real space"
