@@ -151,7 +151,7 @@ module module_types
      real(kind=8) :: pinned_in,pinned_out
      real(kind=8), dimension(:), pointer :: psi
      type(workarrays_ocl_precond), dimension(2) :: precond
-     real(kind=8) :: context,queue
+     real(kind=8) :: context = 0.d0, queue = 0.d0
      !host pointers to be freed
      real(kind=8) :: rhopot_down_host, rhopot_up_host
      real(kind=8), dimension(:,:,:), pointer :: ekinpot_host
@@ -727,6 +727,8 @@ end subroutine total_energies
     implicit none
     type(GPU_pointers), intent(out) :: gpup
 
+    gpup%context = 0.d0
+    gpup%queue = 0.d0
     nullify(gpup%psi)
     nullify(gpup%ekinpot_host)
     nullify(gpup%psicf_host)

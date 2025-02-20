@@ -998,7 +998,7 @@ contains
 
     inputpsi = runObj%inputs%inputPsiId
     call system_initialization(0, 1, .true.,inputpsi, input_wf_format, .true., &
-         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU%OCLconv, &
+         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU, &
          & runObj%rst%KSwfn%orbs, runObj%rst%tmb%npsidim_orbs, runObj%rst%tmb%npsidim_comp, &
          & runObj%rst%tmb%orbs, runObj%rst%KSwfn%Lzd, runObj%rst%tmb%Lzd, nlpsp, runObj%rst%KSwfn%comms, &
          & ref_frags, output_grid = .false.)
@@ -1077,7 +1077,7 @@ contains
 
     inputpsi = runObj%inputs%inputPsiId
     call system_initialization(0, 1, .true.,inputpsi, input_wf_format, .true., &
-         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU%OCLconv, &
+         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU, &
          & runObj%rst%KSwfn%orbs, runObj%rst%tmb%npsidim_orbs, runObj%rst%tmb%npsidim_comp, &
          & runObj%rst%tmb%orbs, runObj%rst%KSwfn%Lzd, runObj%rst%tmb%Lzd, nlpsp, runObj%rst%KSwfn%comms, &
          & ref_frags, output_grid = .false.)
@@ -1217,7 +1217,7 @@ contains
 
     inputpsi = runObj%inputs%inputPsiId
     call system_initialization(0, nproc, .true.,inputpsi, input_wf_format, .true., &
-         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU%OCLconv, &
+         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU, &
          & runObj%rst%KSwfn%orbs, runObj%rst%tmb%npsidim_orbs, runObj%rst%tmb%npsidim_comp, &
          & runObj%rst%tmb%orbs, runObj%rst%KSwfn%Lzd, runObj%rst%tmb%Lzd, nlpsp, runObj%rst%KSwfn%comms, &
          & ref_frags, output_grid = .false.)
@@ -1734,7 +1734,7 @@ contains
              inputpsi = runObj%sections(i)%inputs%inputPsiId
              call system_initialization(0, nproc, .true.,inputpsi, input_wf_format, .true., &
                   & runObj%sections(i)%inputs, runObj%sections(i)%atoms, &
-                  & runObj%sections(i)%atoms%astruct%rxyz, runObj%sections(i)%rst%GPU%OCLconv, &
+                  & runObj%sections(i)%atoms%astruct%rxyz, runObj%sections(i)%rst%GPU, &
                   & runObj%sections(i)%rst%KSwfn%orbs, runObj%sections(i)%rst%tmb%npsidim_orbs, &
                   & runObj%sections(i)%rst%tmb%npsidim_comp, runObj%sections(i)%rst%tmb%orbs, &
                   & runObj%sections(i)%rst%KSwfn%Lzd, runObj%sections(i)%rst%tmb%Lzd, nlpsp, &
@@ -1761,7 +1761,7 @@ contains
 
     inputpsi = runObj%inputs%inputPsiId
     call system_initialization(0, nproc, .true.,inputpsi, input_wf_format, .true., &
-         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU%OCLconv, &
+         & runObj%inputs, runObj%atoms, runObj%atoms%astruct%rxyz, runObj%rst%GPU, &
          & runObj%rst%KSwfn%orbs, runObj%rst%tmb%npsidim_orbs, runObj%rst%tmb%npsidim_comp, &
          & runObj%rst%tmb%orbs, runObj%rst%KSwfn%Lzd, runObj%rst%tmb%Lzd, nlpsp, runObj%rst%KSwfn%comms, &
          & ref_frags, output_grid = outputgrid)

@@ -10,7 +10,7 @@
 
 !> Initialize the objects needed for the computation: basis sets, allocate required space
 subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_run,&
-     & in,atoms,rxyz,OCLconv,&
+     & in,atoms,rxyz,GPU,&
      orbs,lnpsidim_orbs,lnpsidim_comp,lorbs,Lzd,Lzd_lin,nlpsp,comms,&
      ref_frags, denspot, locregcenters, inwhichlocreg_old, onwhichatom_old, &
      norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
@@ -46,7 +46,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   type(input_variables), intent(inout) :: in !SM: I had to change this to inout due to the new CheSS parameters within input_variables, maybe to be changed again later...
   type(atoms_data), intent(inout) :: atoms
   real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
-  logical, intent(in) :: OCLconv
+  type(GPU_pointers), intent(in) :: GPU
   type(orbitals_data), intent(inout) :: orbs, lorbs
   type(local_zone_descriptors), intent(inout) :: Lzd, Lzd_lin
   type(DFT_PSP_projectors), intent(out) :: nlpsp
@@ -87,7 +87,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   Lzd%hgrids=(/ in%hx, in%hy, in%hz /) !to be adjusted with the constraints of the box
   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
   calculate_bounds = .not. (inputpsi .hasattr. 'LINEAR')
-  call lr_set(lzd%Glr,iproc,OCLconv,dump,in%crmult,in%frmult,lzd%hgrids,rxyz,atoms,&
+  call lr_set(lzd%Glr,iproc,GPU,dump,in%crmult,in%frmult,lzd%hgrids,rxyz,atoms,&
        calculate_bounds,output_grid_)
 
   if (present(locregcenters)) then
@@ -891,7 +891,6 @@ subroutine check_linear_and_create_Lzd(iproc,nproc,linType,Lzd,atoms,orbs,nspin,
   !for now, always true because we want to calculate the hamiltonians for all locregs
   if(.not. Lzd%linear) then
      !copy Glr to Llr(1)
-     call nullify_locreg_descriptors(Lzd%Llr(1))
      call copy_locreg_descriptors(Lzd%Glr,Lzd%Llr(1))
   else
      ! Assign orbitals to locreg (for LCAO IG each orbitals corresponds to an atomic function. WILL NEED TO CHANGE THIS)

@@ -80,7 +80,6 @@ module locregs
   public :: lr_attach_gpu
   public :: copy_locreg_descriptors
   public :: deallocate_locreg_descriptors
-  public :: lr_ocl_init
   public :: draw_locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds, lr_broadcast_wfd
@@ -232,17 +231,6 @@ contains
     call nullify_wfd_pointers(lr%wfd)
     call nullify_convolutions_bounds(lr%bounds)
   end subroutine nullify_lr_pointers
-
-  subroutine lr_ocl_init(lr, context, queue, pin)
-    use f_precisions, only: f_address
-    implicit none
-    type(locreg_descriptors), intent(inout) :: lr
-    integer(f_address), intent(in) :: context, queue
-    logical, intent(in), optional :: pin
-
-    call deallocate_ocl_wfd(lr%ocl_wfd)
-    call create_ocl_wfd(lr%ocl_wfd, context, queue, lr%wfd, pin)
-  end subroutine lr_ocl_init
 
   function lr_ptr_sizeof(array)
     use f_precisions, only: f_loc
