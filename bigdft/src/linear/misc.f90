@@ -90,10 +90,11 @@ subroutine write_orbital_density(iproc, transform_to_global, iformat, &
       ilr = in_which_locreg_(iiorb)
       if (transform_to_global) then
          psi_g = wvf_view_on_daub_glr(manager, lzd_l%glr, lzd_l%llr(ilr), psi(ist))
+         ist = ist + array_dim(lzd_l%llr(ilr)) * orbs%nspinor
       else
-         psi_g = wvf_view_on_daub(manager, lzd_l%glr, psisrc = psi(ist))
+         psi_g = wvf_view_on_daub(manager, lzd_g%glr, psisrc = psi(ist))
+         ist = ist + array_dim(lzd_g%glr) * orbs%nspinor
       end if
-      ist = ist + array_dim(lzd_l%llr(ilr)) * orbs%nspinor
       do ispinor=1,orbs%nspinor
           call plot_one_orbdens(lzd_g%glr, at, orbs, rxyz, lzd_g%hgrids, filename, &
                iorb, iorb_shift_, ispinor, binary, psi_g%c%mem(1, ispinor), dens)

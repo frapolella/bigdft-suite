@@ -8,6 +8,7 @@
 !!    For the list of contributors, see ~/AUTHORS
 !> Datatypes for localization regions descriptors
 module locregs
+  use f_precisions, only: f_address
   use liborbs_precisions
   use dynamic_memory
   use box, only: cell,box_iterator
@@ -34,6 +35,7 @@ module locregs
      integer, dimension(2, 3) :: nboxi !< Bounding box of the interpolating grid
      integer, dimension(2, 3) :: nboxf !< Bounding box of the fine grid
      type(wavefunctions_descriptors) :: wfd
+     integer(f_address) :: gpu_context = 0_f_address, gpu_queue = 0_f_address
      type(ocl_wavefunctions_descriptors) :: ocl_wfd
      type(convolutions_bounds) :: bounds
      type(cell) :: mesh !<defines the cell of the system
@@ -75,9 +77,9 @@ module locregs
   public :: locreg_null,nullify_locreg_descriptors
   public :: init_lr, init_llr_from_spheres, init_llr_from_centers
   public :: init_glr_from_grids, init_llr_from_subgrids, init_sized
+  public :: lr_attach_gpu
   public :: copy_locreg_descriptors
   public :: deallocate_locreg_descriptors
-  public :: lr_ocl_init
   public :: draw_locregs
   public :: check_overlap
   public :: get_isf_offset,ensure_locreg_bounds, lr_broadcast_wfd
@@ -229,17 +231,6 @@ contains
     call nullify_wfd_pointers(lr%wfd)
     call nullify_convolutions_bounds(lr%bounds)
   end subroutine nullify_lr_pointers
-
-  subroutine lr_ocl_init(lr, context, queue, pin)
-    use f_precisions, only: f_address
-    implicit none
-    type(locreg_descriptors), intent(inout) :: lr
-    integer(f_address), intent(in) :: context, queue
-    logical, intent(in), optional :: pin
-
-    call deallocate_ocl_wfd(lr%ocl_wfd)
-    call create_ocl_wfd(lr%ocl_wfd, context, queue, lr%wfd, pin)
-  end subroutine lr_ocl_init
 
   function lr_ptr_sizeof(array)
     use f_precisions, only: f_loc
@@ -1016,6 +1007,11 @@ contains
     glrout%nboxi = glrin%nboxi
     glrout%nboxf = glrin%nboxf
     call copy_wfd(glrin%wfd, glrout%wfd)
+    glrout%gpu_context = glrin%gpu_context
+    glrout%gpu_queue = glrin%gpu_queue
+    if (glrout%gpu_context /= 0_f_address .and. glrout%gpu_queue /= 0_f_address) then
+       call create_ocl_wfd(glrout%ocl_wfd, glrout%gpu_context, glrout%gpu_queue, glrout%wfd)
+    end if
     call copy_convolutions_bounds(glrin%bounds, glrout%bounds)
 
     glrout%mesh=glrin%mesh
@@ -1244,6 +1240,16 @@ contains
       end if
 
     end subroutine check_overlap_from_descriptors_periodic
+    
+    subroutine lr_attach_gpu(lr, context, queue)
+      implicit none
+      type(locreg_descriptors), intent(inout) :: lr
+      integer(f_address), intent(in) :: context
+      integer(f_address), intent(in), optional :: queue
+
+      lr%gpu_context = context
+      if (present(queue)) lr%gpu_queue = queue
+    end subroutine lr_attach_gpu
 
     !> Create the localisation region information for cubic code
     !subroutine init_lr(lr,geocode,hgridsh,n1,n2,n3,nfl1,nfl2,nfl3,nfu1,nfu2,nfu3,&
@@ -1353,7 +1359,7 @@ contains
 
     END SUBROUTINE init_lr
 
-    subroutine init_glr_from_grids(Glr, logrid_c, logrid_f, calculate_bounds, warn)
+    subroutine init_glr_from_grids(Glr, logrid_c, logrid_f, calculate_bounds, warn, pin)
       use f_precisions, only: f_byte
       use compression
       use bounds, only: locreg_bounds_from_grids, make_bounds_per, make_all_ib_per
@@ -1367,6 +1373,7 @@ contains
       logical(f_byte), dimension(Glr%mesh_coarse%ndims(1),&
            Glr%mesh_coarse%ndims(2),Glr%mesh_coarse%ndims(3)), intent(in) :: logrid_c,logrid_f
       logical, intent(in), optional :: warn
+      logical, intent(in), optional :: pin
       !local variables
       integer :: n1,n2,n3
 
@@ -1380,6 +1387,9 @@ contains
          call f_err_throw('There are no coarse grid points (nseg_c=0)! '//&
               'Control if the atomic positions have been specified.', &
               err_id=LIBORBS_LOCREG_ERROR())
+      end if
+      if (Glr%gpu_queue /= 0_f_address .and. Glr%gpu_context /= 0_f_address) then
+         call create_ocl_wfd(Glr%ocl_wfd, Glr%gpu_context, Glr%gpu_queue, Glr%wfd, pin)
       end if
 
       !for free BC admits the bounds arrays
@@ -1405,7 +1415,7 @@ contains
 
     END SUBROUTINE init_glr_from_grids
 
-    subroutine init_llr_from_subgrids(lr, gdims, logrid_c, nboxc, logrid_f, nboxf, full , nbox)
+    subroutine init_llr_from_subgrids(lr, gdims, logrid_c, nboxc, logrid_f, nboxf, full , nbox, pin)
       use f_precisions, only: f_byte
       use compression
       implicit none
@@ -1415,9 +1425,13 @@ contains
            gdims(2),gdims(3)), intent(in) :: logrid_c,logrid_f
       integer, dimension(2,3), intent(in) :: nboxc, nboxf, nbox
       logical, intent(in) :: full
+      logical, intent(in), optional :: pin
 
       call init_wfd_from_sub_grids(lr%wfd, gdims(1)-1, gdims(2)-1, gdims(3)-1, &
            logrid_c, nboxc, logrid_f, nboxf, full, nbox)
+      if (lr%gpu_queue /= 0_f_address .and. lr%gpu_context /= 0_f_address) then
+         call create_ocl_wfd(lr%ocl_wfd, lr%gpu_context, lr%gpu_queue, lr%wfd, pin)
+      end if
     end subroutine init_llr_from_subgrids
 
     subroutine init_sized(lr, nvctr_c, nvctr_f)
@@ -1494,6 +1508,11 @@ contains
             ! construct the wavefunction descriptors (wfd)
             if (calculateBounds(ilr)) rootarr(ilr)=iproc
             call determine_wfdSphere(Glr,Llr(ilr))
+            if (glr%gpu_queue /= 0_f_address .and. glr%gpu_context /= 0_f_address) then
+               Llr(ilr)%gpu_context = Glr%gpu_context
+               Llr(ilr)%gpu_queue = Glr%gpu_queue
+               call create_ocl_wfd(Llr(ilr)%ocl_wfd, Llr(ilr)%gpu_context, Llr(ilr)%gpu_queue, Llr(ilr)%wfd)
+            end if
          end if
       end do !on ilr
       call f_timing(WFD_CREATION_CAT(),'OF')
@@ -1577,6 +1596,11 @@ contains
 
          ! construct the wavefunction descriptors (wfd)
          call determine_wfd_periodicity(Glr,Llr(ilr))
+         if (glr%gpu_queue /= 0_f_address .and. glr%gpu_context /= 0_f_address) then
+            Llr(ilr)%gpu_context = Glr%gpu_context
+            Llr(ilr)%gpu_queue = Glr%gpu_queue
+            call create_ocl_wfd(Llr(ilr)%ocl_wfd, Llr(ilr)%gpu_context, Llr(ilr)%gpu_queue, Llr(ilr)%wfd)
+         end if
 
          ! Sould check if nfu works properly... also relative to locreg!!
          !if the localisation region is isolated build also the bounds

@@ -1,5 +1,6 @@
 !> iniitalize the global localization region of the system given the posinp tree
 subroutine define_lr(lr,tree_posinp,crmult,frmult,hgrids)
+  use module_types
   use module_atoms
   use locregs
   use locregs_init
@@ -15,6 +16,7 @@ subroutine define_lr(lr,tree_posinp,crmult,frmult,hgrids)
   type(atoms_data) :: atoms
   type(dictionary), pointer :: dict_targets,dict_dm,types,var
   real(f_double), dimension(:,:), allocatable :: rxyz
+  type(GPU_pointers) :: GPU
 
   call dict_init(dict_dm)
   call dict_init(dict_targets)
@@ -37,7 +39,7 @@ subroutine define_lr(lr,tree_posinp,crmult,frmult,hgrids)
 
   rxyz=f_malloc(src=atoms%astruct%rxyz,id='rxyz')
 
-  call lr_set(lr,0,.false.,.true.,crmult,frmult,hgrids,rxyz,atoms,.true.,.false.)
+  call lr_set(lr,0,GPU,.true.,crmult,frmult,hgrids,rxyz,atoms,.true.,.false.)
 
   call f_free(rxyz)
 

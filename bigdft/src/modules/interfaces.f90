@@ -714,7 +714,7 @@ module module_interfaces
 
        interface
          subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,&
-            & dry_run,in,atoms,rxyz,OCLconv,&
+            & dry_run,in,atoms,rxyz,GPU,&
             orbs,lnpsidim_orbs,lnpsidim_comp,lorbs,Lzd,Lzd_lin,nlpsp,comms,&
             ref_frags, denspot, locregcenters, inwhichlocreg_old, onwhichatom_old, &
             norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
@@ -730,7 +730,7 @@ module module_interfaces
          type(input_variables), intent(inout) :: in
          type(atoms_data), intent(inout) :: atoms
          real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
-         logical, intent(in) :: OCLconv
+         type(GPU_pointers), intent(in) :: GPU
          type(orbitals_data), intent(inout) :: orbs,lorbs
          type(local_zone_descriptors), intent(inout) :: Lzd, Lzd_lin
          type(DFT_local_fields), intent(out), optional :: denspot

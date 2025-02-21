@@ -52,7 +52,7 @@ subroutine allocate_data_OCL(lr,nspin,orbs,GPU)
   implicit none
 !!$  character(len=1), intent (in) :: geocode !< @copydoc poisson_solver::doc::geocode
   integer, intent(in) :: nspin
-  type(locreg_descriptors), intent(inout) :: lr
+  type(locreg_descriptors), intent(in) :: lr
   type(orbitals_data), intent(in) :: orbs
   type(GPU_pointers), intent(out) :: GPU
   !local variables
@@ -81,8 +81,6 @@ subroutine allocate_data_OCL(lr,nspin,orbs,GPU)
   if( nspin == 2 ) then
     call ocl_create_read_write_buffer(GPU%context_handle, lr%mesh%ndim*8,GPU%rhopot_down)
   end if
-
-  call lr_ocl_init(lr, context, queue, pin)
 
   !for preconditioner
   call create_ocl_precond(GPU%precond(1), context, lr)

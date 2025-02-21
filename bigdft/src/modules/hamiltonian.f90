@@ -236,6 +236,7 @@ contains
        GPU%hpsi_ASYNC = f_malloc_ptr(max(1, size(hpsi)),id='GPU%hpsi_ASYNC')
        call local_hamiltonian_OCL(orbs,lzd%glr,&
             orbs%nspin,lt%pot,psi,GPU%hpsi_ASYNC,eH_KS%ekin,eH_KS%epot,GPU)
+       eH_KS%eexctX = 0._gp ! No support of exact exchange in OCL
        !call timing(iproc,'ApplyLocPotKin','OF')
 
        call NonLocalHamiltonianApplication(iproc,at,size(psi),orbs,&
@@ -297,13 +298,12 @@ contains
           call timing(bigdft_mpi%iproc,'ApplyLocPotKin','OF')
        end if
 
-       if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
-            call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
-
        call orbital_basis_release(psi_ob)
 
        call energies_ensure(eH_KS)
     end if
+    if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
+         call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
 
     call energies_synchronization(eH_KS,nproc,bigdft_mpi%mpi_comm)
 
