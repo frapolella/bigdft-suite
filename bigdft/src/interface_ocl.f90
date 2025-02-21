@@ -12,8 +12,8 @@ subroutine release_acceleration_OCL(GPU)
   use module_types
   implicit none
   type(GPU_pointers), intent(out) :: GPU
-  call ocl_clean_command_queue(GPU%queue)
-  call ocl_clean(GPU%context)
+  call ocl_clean_command_queue(GPU%queue_handle)
+  call ocl_clean(GPU%context_handle)
 END SUBROUTINE release_acceleration_OCL
 
 
@@ -25,17 +25,19 @@ subroutine init_acceleration_OCL(matacc,GPU)
   type(GPU_pointers), intent(out) :: GPU
   integer(kind=8) :: context_address
 
-  call ocl_create_context(GPU%context, matacc%OCL_platform, matacc%OCL_devices, matacc%iacceleration,&
+  call ocl_create_context(GPU%context_handle, matacc%OCL_platform, matacc%OCL_devices, matacc%iacceleration,&
                      GPU%ndevices)
   !call ocl_create_gpu_context(GPU%context,GPU%ndevices)
   !call ocl_create_command_queue(GPU%queue,GPU%context)
   !to avoid a representation of the address which is lower than tiny(1.d0)
-  context_address=transfer(GPU%context,context_address)
+  !however, this test is redundant, as the only case in which a error code should not be raised
+  !is the case of a failure to malloc
+  context_address=transfer(GPU%context_handle,context_address)
   !if (GPU%context /= 0.) then
   if (context_address /= int(0,kind=8)) then
-     call ocl_build_programs(GPU%context)
-     call ocl_create_command_queue_id(GPU%queue,GPU%context,GPU%id_proc)
-     call init_event_list(GPU%context)
+     call ocl_build_programs(GPU%context_handle)
+     call ocl_create_command_queue_id(GPU%queue_handle,GPU%context_handle,GPU%id_proc)
+     call init_event_list(GPU%context_handle)
   end if
 END SUBROUTINE init_acceleration_OCL
 
@@ -62,8 +64,8 @@ subroutine allocate_data_OCL(lr,nspin,orbs,GPU)
   equivalence(rcontext, context)
   equivalence(rqueue, queue)
 
-  rcontext = GPU%context
-  rqueue = GPU%queue
+  rcontext = GPU%context_handle
+  rqueue = GPU%queue_handle
 
   call f_routine(id=subname)
 
@@ -75,9 +77,9 @@ subroutine allocate_data_OCL(lr,nspin,orbs,GPU)
   call create_ocl_sumrho(GPU%sumrho(1), context, lr)
   if ( orbs%nspinor == 2) call create_ocl_sumrho(GPU%sumrho(2), context, lr)
   !here spin value should be taken into account
-  call ocl_create_read_write_buffer(GPU%context, lr%mesh%ndim*8,GPU%rhopot_up)
+  call ocl_create_read_write_buffer(GPU%context_handle, lr%mesh%ndim*8,GPU%rhopot_up)
   if( nspin == 2 ) then
-    call ocl_create_read_write_buffer(GPU%context, lr%mesh%ndim*8,GPU%rhopot_down)
+    call ocl_create_read_write_buffer(GPU%context_handle, lr%mesh%ndim*8,GPU%rhopot_down)
   end if
 
   call lr_ocl_init(lr, context, queue, pin)
@@ -99,8 +101,10 @@ subroutine allocate_data_OCL(lr,nspin,orbs,GPU)
   if (pin) then
      do iorb=1,orbs%norbp
         do ispinor=1,orbs%nspinor
-           call ocl_pin_write_buffer_async(GPU%context,GPU%queue,8,GPU%ekin(ispinor,iorb),GPU%ekinpot_host(ispinor,iorb,1))
-           call ocl_pin_write_buffer_async(GPU%context,GPU%queue,8,GPU%epot(ispinor,iorb),GPU%ekinpot_host(ispinor,iorb,2))
+           call ocl_pin_write_buffer_async(GPU%context_handle,GPU%queue_handle,8,&
+                GPU%ekin(ispinor,iorb),GPU%ekinpot_host(ispinor,iorb,1))
+           call ocl_pin_write_buffer_async(GPU%context_handle,GPU%queue_handle,8,&
+                GPU%epot(ispinor,iorb),GPU%ekinpot_host(ispinor,iorb,2))
         end do
      end do
   end if
@@ -188,7 +192,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,&
   equivalence(psicf, paddr)
   equivalence(rhopot, rhopot_addr)
 
-  rqueue = GPU%queue
+  rqueue = GPU%queue_handle
 
   n1 = lr%mesh%ndims(1)
   n2 = lr%mesh%ndims(2)
@@ -196,12 +200,12 @@ subroutine local_hamiltonian_OCL(orbs,lr,&
 
   !define the pinned adresses for the pinning of the interesting objects
 
-  if (pin) call ocl_pin_read_buffer_async(GPU%queue,n1*n2*n3*8,pot,GPU%rhopot_up_host)
-  call ocl_enqueue_write_buffer_async(GPU%queue,GPU%rhopot_up,n1*n2*n3*8,pot)
+  if (pin) call ocl_pin_read_buffer_async(GPU%queue_handle,n1*n2*n3*8,pot,GPU%rhopot_up_host)
+  call ocl_enqueue_write_buffer_async(GPU%queue_handle,GPU%rhopot_up,n1*n2*n3*8,pot)
   if (pin) call ocl_release_mem_object(GPU%rhopot_up_host)
   if( nspin == 2 ) then
-     if (pin) call ocl_pin_read_buffer_async(GPU%queue,n1*n2*n3*8,pot(1,1,1,2),GPU%rhopot_down_host)
-     call ocl_enqueue_write_buffer_async(GPU%queue,GPU%rhopot_down,n1*n2*n3*8,pot(1,1,1,2))
+     if (pin) call ocl_pin_read_buffer_async(GPU%queue_handle,n1*n2*n3*8,pot(1,1,1,2),GPU%rhopot_down_host)
+     call ocl_enqueue_write_buffer_async(GPU%queue_handle,GPU%rhopot_down,n1*n2*n3*8,pot(1,1,1,2))
      if (pin) call ocl_release_mem_object(GPU%rhopot_down_host)
   end if
 
@@ -209,7 +213,7 @@ subroutine local_hamiltonian_OCL(orbs,lr,&
 !!$  ekin_sum=0.0_gp
 
   hpsiaddr = 0
-  if (pin .and. orbs%norbp > 0) call ocl_create_write_buffer_host( GPU%context, &
+  if (pin .and. orbs%norbp > 0) call ocl_create_write_buffer_host( GPU%context_handle, &
        orbs%norbp*orbs%nspinor*array_dim(lr)*8, hpsi, hpsiaddr )
 
 !  call ocl_create_read_buffer_host( GPU%context, &
@@ -255,7 +259,7 @@ subroutine finish_hamiltonian_OCL(orbs,ekin_sum,epot_sum,GPU)
 
   integer :: iorb
 
-  call ocl_finish(GPU%queue)
+  call ocl_finish(GPU%queue_handle)
   ekin_sum=0.0_gp
   epot_sum=0.0_gp
   do iorb=1,orbs%norbp
@@ -311,8 +315,8 @@ subroutine preconditionall_OCL(orbs,lzd,ncong,hpsi,gnrm,gnrm_zero,GPU)
   equivalence(rqueue, queue)
   equivalence(psicf, paddr)
 
-  rcontext = GPU%context
-  rqueue = GPU%queue
+  rcontext = GPU%context_handle
+  rqueue = GPU%queue_handle
   !stream ptr array
 
   !the eval array contains all the values
@@ -322,7 +326,7 @@ subroutine preconditionall_OCL(orbs,lzd,ncong,hpsi,gnrm,gnrm_zero,GPU)
   call f_routine(id=subname)
 
   hpsiaddr = 0
-  if (pin .and. orbs%norbp > 0) call ocl_create_write_buffer_host( GPU%context, &
+  if (pin .and. orbs%norbp > 0) call ocl_create_write_buffer_host( GPU%context_handle, &
        orbs%norbp*orbs%nspinor*array_dim(lzd%glr)*8, hpsi, hpsiaddr )
 
   gnrm=0.0_dp
@@ -400,15 +404,15 @@ subroutine local_partial_density_OCL(orbs,&
   equivalence(rqueue, queue)
   equivalence(rhopot, rhopot_addr)
 
-  rqueue = GPU%queue
+  rqueue = GPU%queue_handle
   
-  call f_set_d(GPU%queue, lr%mesh%ndim , 1.d-20,  GPU%rhopot_up)
+  call f_set_d(GPU%queue_handle, lr%mesh%ndim , 1.d-20,  GPU%rhopot_up)
   if ( nspin == 2 ) then
-    call f_set_d(GPU%queue, lr%mesh%ndim , 1.d-20,  GPU%rhopot_down)
+    call f_set_d(GPU%queue_handle, lr%mesh%ndim , 1.d-20,  GPU%rhopot_down)
   end if
 
   paddr = 0_f_address
-  if (pin .and. orbs%norbp > 0) call ocl_create_read_buffer_host( GPU%context, &
+  if (pin .and. orbs%norbp > 0) call ocl_create_read_buffer_host( GPU%context_handle, &
        orbs%norbp*orbs%nspinor*array_dim(lr)*8, psi, paddr )
   !copy the wavefunctions on GPU
   do iorb=1,orbs%norbp*orbs%nspinor
@@ -426,13 +430,13 @@ subroutine local_partial_density_OCL(orbs,&
 
   !copy back the results and leave the uncompressed wavefunctions on the card
 
-  if (pin) call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%mesh%ndim*8,rho_p,GPU%rhopot_up_host)
-  call ocl_enqueue_read_buffer(GPU%queue,GPU%rhopot_up,lr%mesh%ndim*8,rho_p)
+  if (pin) call ocl_pin_write_buffer_async(GPU%context_handle,GPU%queue_handle,lr%mesh%ndim*8,rho_p,GPU%rhopot_up_host)
+  call ocl_enqueue_read_buffer(GPU%queue_handle,GPU%rhopot_up,lr%mesh%ndim*8,rho_p)
   if (pin) call ocl_release_mem_object(GPU%rhopot_up_host)
   if( nspin == 2 ) then
-     if (pin) call ocl_pin_write_buffer_async(GPU%context,GPU%queue,lr%mesh%ndim*8,&
+     if (pin) call ocl_pin_write_buffer_async(GPU%context_handle,GPU%queue_handle,lr%mesh%ndim*8,&
           rho_p(1,1,1,2),GPU%rhopot_down_host)
-    call ocl_enqueue_read_buffer(GPU%queue,GPU%rhopot_down,lr%mesh%ndim*8,rho_p(1,1,1,2))
+    call ocl_enqueue_read_buffer(GPU%queue_handle,GPU%rhopot_down,lr%mesh%ndim*8,rho_p(1,1,1,2))
     if (pin) call ocl_release_mem_object(GPU%rhopot_down_host)
   endif
 

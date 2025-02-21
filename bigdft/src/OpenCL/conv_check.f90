@@ -16,7 +16,7 @@ program conv_check_ocl
    use module_bigdft_arrays
    use futile
    implicit none
-   integer  :: n1,n2,n3,n1bis,n2bis,n3bis
+   integer  :: n1,n2,n3,n1bis,n2bis,n3bis, ndim
    real(gp) :: hx,r2,sigma2,x,maxdiff,arg !n(c) hy,hz
    real(wp), dimension(:,:,:), allocatable :: psi_in,psi_out,psi_out_s
    real(wp), dimension(:,:,:,:,:), allocatable :: psi_k_in, psi_k_out
@@ -78,7 +78,7 @@ program conv_check_ocl
    call yaml_new_document()
 !   call ocl_create_context(context, "NVIDIA"//zero, "K20"//zero, 1, device_number)
 
-   call ocl_create_gpu_context(context,device_number)
+   call ocl_create_cpu_context(context,device_number)
    call ocl_build_programs(context)
    call ocl_create_command_queue(queue,context)
    call init_event_list(context)
@@ -168,9 +168,9 @@ program conv_check_ocl
    end do
 
 !   write(*,'(a,i10)')'GPU FLOPS double Benchmark, dimension:',n1*n2*n3
-
-   call ocl_pin_read_buffer_async(context,queue,n1*n2*n3*8,v_cuda,work_GPU_host)
-   call ocl_pin_write_buffer_async(context,queue,n1*n2*n3*8,psi_cuda,psi_GPU_host)
+ndim = n1*n2*n3*8
+   call ocl_pin_read_buffer_async(queue,ndim,v_cuda,work_GPU_host)
+   call ocl_pin_write_buffer_async(queue,psi_cuda,ndim,psi_GPU_host)
    call ocl_create_write_buffer(context, n1*n2*n3*8, psi_GPU)
    call ocl_create_read_buffer(context, n1*n2*n3*8, work_GPU)
    call ocl_enqueue_write_buffer(queue, work_GPU, n1*n2*n3*8, v_cuda)
