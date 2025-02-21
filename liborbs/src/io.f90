@@ -36,6 +36,7 @@ module liborbs_io
 
   character(len = *), parameter :: LOCREG = "locreg"
   character(len = *), parameter :: KEYS = "keys"
+  character(len = *), parameter :: BINKEYS = "keys (binary)"
   character(len = *), parameter :: KPT = "kpt"
   character(len = *), parameter :: SPIN = "spin"
   character(len = *), parameter :: EIGEN = "eigenvalue"
@@ -838,6 +839,15 @@ contains
        call dict_init(onelr)
        call lr_merge_to_dict(onelr, lr)
        call set(onewave // LOCREG, onelr)
+       if (present(phi)) then
+          if (kind == FUNC_DAUB_BIN) then
+             call set(onewave // LOCREG // BINKEYS, filenames(1))
+          else if (kind == FUNC_DAUB_TXT) then
+             call set(onewave // LOCREG // KEYS, filenames(1))
+          else if (kind == FUNC_ISF_CUBE) then
+             call set(onewave // LOCREG // KEYS, "wfd_" // filenames(1))
+          end if
+       end if
     end if
 
     if (present(ilr)) call set(onewave // LOCREG // IND, ilr)
