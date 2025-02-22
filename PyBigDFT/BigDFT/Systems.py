@@ -857,7 +857,7 @@ class System(MutableMapping):
 
     def bare_nel(self):
         """Total number of electrons of the neutral system"""
-        return  float(sum(f.nel for f in self.values()))
+        return float(sum(f.nel for f in self.values()))
 
 
 def lineup_system(sys):

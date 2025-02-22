@@ -39,12 +39,6 @@ OpenCL:
     paths:
       - tmp/bigdft-suite.tar.gz
       - tmp/bigdft-suite_*
-      # - futile
-      # - tmp/futile
-      # - atlab
-      # - tmp/atlab
-      # - psolver
-      # - tmp/psolver
       - bigdft
       - tmp/bigdft
       - tmp/install
@@ -170,25 +164,21 @@ bigdft-cubic:
     - CHECK_MODE=short make check
   retry: 1
 
-# bigdft-OCL:
-#   image: ubuntu:latest
-#   stage: check
-#   needs: [OpenCL]
-#   before_script:
-#     - apt update && apt -y install git make openmpi-bin libblas3 liblapack3 libyaml-0-2 ocl-icd-libopencl1 python3-minimal libgfortran5 libgomp1 libopenmpi3 libpython3.10 libstdc++6
-#     - dpkg -i tmp/bigdft-suite_1.9-1_amd64.deb
-#     - *test_environment_variables
-#     - export run_ocl="wunderbar"
-#   artifacts:
-#     when: always
-#     paths:
-#       - tmp/bigdft/tests/DFT/cubic
-#   script:
-#     - cd tmp/bigdft/tests/DFT/cubic
-#     - make OCL.check
-#     - make report
-#   retry: 1
-#   allow_failure: true
+bigdft-OCL:
+  image: ubuntu:latest
+  stage: check
+  needs: [OpenCL]
+  stage: check
+  before_script:
+    - *test_environment_variables
+    - source tmp/install/bin/bigdftvars.sh
+    - cd tmp/bigdft/tests/${TEST_DIRECTORY}
+    - export run_ocl="wunderbar"    
+  variables:
+    TEST_DIRECTORY: DFT/cubic
+  script:
+    - CHECK_MODE=custom make check checkonly_that="OCL"
+  retry: 1
 
 bigdft-overDFT:
   extends: .check_directory

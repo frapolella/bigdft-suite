@@ -1102,6 +1102,56 @@ def get_curl_command(sha,size,repo):
     repos=repo+".git/info/lfs/objects/batch"
     return basecurl+["'"+datas+"'",repos,'-o','href.json','--http1.1']
 
+def uri_file(filename, path, branch=None, github_repo=None, gitlab_repo=None, dest=None):
+    """Retrieve a file from a uri, a github repo, or a gitlab repo.
+
+    This commodity function indicates a file from a given path on a branch of a git
+    instance in gitlab or github, or on a local disk.
+
+
+    Arguments:
+        filename (str): the name of the file to search
+        path (str): path of the directory in which the filename is supposed to be.
+            Can be indicated in a relative way from the local disk or the
+            remote repo.
+        branch (str): the branch of the remote repo to look after.
+        github_repo (str): namespace and project name of the repo in which the file
+            is supposed to be. Github version. Alternative to `gitlab_repo`.
+        gitlab_repo (str): namespace and project name of the repo in which the file
+            is supposed to be. Gitlab version. Alternative to `github_repo`.
+        dest (str): if provided, path of the destination file.
+
+    Returns:
+        str: absolute path of the retrieved file.
+
+    """
+    from os import path as p
+    from shutil import copy2
+    if github_repo is not None:
+        data_url = '/'.join(['https://raw.githubusercontent.com',
+                       github_repo, branch, path])
+        local = False
+    elif gitlab_repo is not None:
+        data_url = '/'.join(['https://raw.githubusercontent.com',
+                       gitlab_repo, branch, path])
+        local = False
+    else:
+        data_url = path
+
+    if dest is None:
+        dest = filename
+
+    seek = p.join(data_url, filename)
+    if local:
+        target = filename
+        if dest != filename:
+            copy2(seek, dest)
+            target = dest
+    else:
+        target = dest
+        execute('wget', p.join(data_url, filename), '-O', dest)
+
+    return p.abspath(target)
 
 def data_path(archive, dest='.', path='datalake',
               branch='main', github_repo='BigDFT-group/resources'):
