@@ -727,8 +727,8 @@ end subroutine total_energies
     implicit none
     type(GPU_pointers), intent(out) :: gpup
 
-    gpup%context = 0.d0
-    gpup%queue = 0.d0
+    gpup%context_handle = 0.d0
+    gpup%queue_handle = 0.d0
     nullify(gpup%psi)
     nullify(gpup%ekinpot_host)
     nullify(gpup%psicf_host)

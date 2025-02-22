@@ -1426,6 +1426,7 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
           rxyz,in%crmult,in%frmult,in%nspin,&
           KSwfn%psi,(in%output_denspot /= ENUM_EMPTY),energs%eH_KS%ekin,energs%eH_KS%epot,energs%eH_KS%eproj,KSwfn%paw)
 
+     if (nproc == 1) call f_free_ptr(denspot%rhov) ! defer the free as the pointer was stolen
      call local_operator_free(lt)
 
      energs%ebs=energy_band_structure(energs%eH_KS) !energs%ekin+energs%epot+energs%eproj

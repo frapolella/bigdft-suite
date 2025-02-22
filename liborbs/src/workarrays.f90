@@ -1354,19 +1354,19 @@ contains
 
   end subroutine reset_work_arrays_quartic
 
-  pure function workarrays_tensor_prod_null() result(wp)
+  pure function workarrays_tensor_prod_null() result(wtp)
     implicit none
-    type(workarr_tensor_prod) :: wp
-    call nullify_workarrays_tensor_prod(wp)
+    type(workarr_tensor_prod) :: wtp
+    call nullify_workarrays_tensor_prod(wtp)
   end function workarrays_tensor_prod_null
 
-  pure subroutine nullify_workarrays_tensor_prod(wp)
+  pure subroutine nullify_workarrays_tensor_prod(wtp)
     implicit none
-    type(workarr_tensor_prod),intent(out) :: wp
-    nullify(wp%wprojx)
-    nullify(wp%wprojy)
-    nullify(wp%wprojz)
-    nullify(wp%work)
+    type(workarr_tensor_prod),intent(out) :: wtp
+    nullify(wtp%wprojx)
+    nullify(wtp%wprojy)
+    nullify(wtp%wprojz)
+    nullify(wtp%work)
   end subroutine nullify_workarrays_tensor_prod
 
   subroutine initialize_work_arrays_tensor_prod(lr, nspinor, ncplx, w, maxkbsize, nterms)
@@ -1448,118 +1448,14 @@ contains
     wp%work = f_malloc_ptr((/ 0.to.nw, 1.to.2, 1.to.ncplx /),id='work')
   end subroutine allocate_workarrays_tensor_prod
 
-  subroutine deallocate_work_arrays_tensor_prod(wp)
+  subroutine deallocate_work_arrays_tensor_prod(wtp)
     use dynamic_memory
     implicit none
-    type(workarr_tensor_prod),intent(inout) :: wp
-    call f_free_ptr(wp%wprojx)
-    call f_free_ptr(wp%wprojy)
-    call f_free_ptr(wp%wprojz)
-    call f_free_ptr(wp%work)
+    type(workarr_tensor_prod),intent(inout) :: wtp
+    call f_free_ptr(wtp%wprojx)
+    call f_free_ptr(wtp%wprojy)
+    call f_free_ptr(wtp%wprojz)
+    call f_free_ptr(wtp%work)
   end subroutine deallocate_work_arrays_tensor_prod
 
-  pure function workarrays_tensor_prod_null() result(wp)
-    implicit none
-    type(workarr_tensor_prod) :: wp
-    call nullify_workarrays_tensor_prod(wp)
-  end function workarrays_tensor_prod_null
-
-  pure subroutine nullify_workarrays_tensor_prod(wp)
-    implicit none
-    type(workarr_tensor_prod),intent(out) :: wp
-    nullify(wp%wprojx)
-    nullify(wp%wprojy)
-    nullify(wp%wprojz)
-    nullify(wp%work)
-  end subroutine nullify_workarrays_tensor_prod
-
-  subroutine initialize_work_arrays_tensor_prod(lr, nspinor, ncplx, w, maxkbsize, nterms)
-    use locregs
-    implicit none
-    type(locreg_descriptors), intent(in) :: lr
-    type(workarr_tensor_prod), intent(out) :: w
-    integer, intent(in) :: nspinor, ncplx
-    integer, intent(in), optional :: maxkbsize, nterms
-
-    call nullify_workarrays_tensor_prod(w)
-    call allocate_workarrays_tensor_prod(lr%mesh_coarse%ndims, nspinor, ncplx, w, &
-         maxkbsize, nterms)
-  end subroutine initialize_work_arrays_tensor_prod
-
-  subroutine initialize_work_arrays_tensor_prod_llr(llr, w)
-    use locregs
-    implicit none
-    type(locreg_descriptors), dimension(:), intent(in) :: llr
-    type(workarr_tensor_prod), intent(out) :: w
-
-    integer :: ilr
-
-    call nullify_workarrays_tensor_prod(w)
-    w%ndims = 0
-    do ilr = 1, size(llr)
-       w%ndims = max(w%ndims, llr(ilr)%mesh_coarse%ndims)
-    end do
-  end subroutine initialize_work_arrays_tensor_prod_llr
-
-  subroutine reset_work_arrays_tensor_prod(w, lr, nspinor, ncplx, maxkbsize, nterms)
-    use liborbs_errors
-    use locregs
-    implicit none
-    type(workarr_tensor_prod), intent(inout) :: w
-    type(locreg_descriptors), intent(in) :: lr
-    integer, intent(in) :: nspinor, ncplx
-    integer, intent(in), optional :: maxkbsize, nterms
-
-    if (.not. associated(w%work)) then
-       call allocate_workarrays_tensor_prod(w%ndims, nspinor, ncplx, w, maxkbsize, nterms)
-    end if
-
-    if (f_err_raise(w%ncplx * lr%mesh_coarse%ndims(1) * 2 * w%nterms > size(w%wprojx, 1), &
-         "too small x size in proj reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(w%ncplx * lr%mesh_coarse%ndims(2) * 2 * w%nterms > size(w%wprojy, 1), &
-         "too small y size in proj reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(w%ncplx * lr%mesh_coarse%ndims(3) * 2 * w%nterms > size(w%wprojz, 1), &
-         "too small z size in proj reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(ncplx > w%ncplx, &
-         "too small cplx in proj reset", err_id = LIBORBS_LOCREG_ERROR())) return
-    w%ndims = lr%mesh_coarse%ndims
-  end subroutine reset_work_arrays_tensor_prod
-
-  subroutine allocate_workarrays_tensor_prod(ndims, nspinor, ncplx, wp, maxkbsize, nterms)
-    use dynamic_memory
-    implicit none
-    integer, dimension(3), intent(in) :: ndims
-    integer, intent(in) :: nspinor, ncplx
-    type(workarr_tensor_prod),intent(inout) :: wp
-    integer, intent(in), optional :: maxkbsize, nterms
-    integer, parameter :: nw = 131072
-
-    integer :: nterms_
-
-    if (present(maxkbsize)) then
-       nterms_ = max(maxkbsize * 1024 / (2 * ncplx * maxval(ndims)), 20)
-    else
-       nterms_ = max(2048 * 1024 / (2 * ncplx * maxval(ndims)), 20)
-    end if
-    if (present(nterms)) nterms_ = nterms
-    
-    wp%ndims = ndims
-    wp%ncplx = ncplx
-    wp%nterms = nterms_
-    wp%wprojx = f_malloc_ptr((/ ncplx * ndims(1) * 2 * nterms_, max(1, nspinor / ncplx) /), id='wprojx')
-    wp%wprojy = f_malloc_ptr((/ ncplx * ndims(2) * 2 * nterms_ /), id='wprojy')
-    wp%wprojz = f_malloc_ptr((/ ncplx * ndims(3) * 2 * nterms_ /), id='wprojz')
-    wp%work = f_malloc_ptr((/ 0.to.nw, 1.to.2, 1.to.ncplx /),id='work')
-  end subroutine allocate_workarrays_tensor_prod
-
-  subroutine deallocate_work_arrays_tensor_prod(wp)
-    use dynamic_memory
-    implicit none
-    type(workarr_tensor_prod),intent(inout) :: wp
-    call f_free_ptr(wp%wprojx)
-    call f_free_ptr(wp%wprojy)
-    call f_free_ptr(wp%wprojz)
-    call f_free_ptr(wp%work)
-  end subroutine deallocate_work_arrays_tensor_prod
-
-end module liborbs_workarrays
+  end module liborbs_workarrays

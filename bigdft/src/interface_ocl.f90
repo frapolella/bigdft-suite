@@ -11,7 +11,7 @@
 subroutine release_acceleration_OCL(GPU)
   use module_types
   implicit none
-  type(GPU_pointers), intent(out) :: GPU
+  type(GPU_pointers), intent(inout) :: GPU
   call ocl_clean_command_queue(GPU%queue_handle)
   call ocl_clean(GPU%context_handle)
 END SUBROUTINE release_acceleration_OCL
@@ -54,7 +54,7 @@ subroutine allocate_data_OCL(lr,nspin,orbs,GPU)
   integer, intent(in) :: nspin
   type(locreg_descriptors), intent(in) :: lr
   type(orbitals_data), intent(in) :: orbs
-  type(GPU_pointers), intent(out) :: GPU
+  type(GPU_pointers), intent(inout) :: GPU
   !local variables
   character(len=*), parameter :: subname='allocate_data_OCL'
   logical, parameter :: pin=.false.
@@ -121,7 +121,7 @@ subroutine free_gpu_OCL(GPU,orbs,nspin)
   implicit none
   integer, intent(in) :: nspin
   type(orbitals_data), intent(in) :: orbs
-  type(GPU_pointers), intent(out) :: GPU
+  type(GPU_pointers), intent(inout) :: GPU
   !local variables
   character(len=*), parameter :: subname='free_gpu_OCL'
   logical, parameter :: pin=.false.
