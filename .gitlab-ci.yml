@@ -171,7 +171,7 @@ bigdft-OCL:
   stage: check
   before_script:
     - *test_environment_variables
-    - source /opt/bigdft-suite/bigdftvars.sh
+    - source /opt/bigdft-suite/bin/bigdftvars.sh
     - cd tmp/bigdft/tests/${TEST_DIRECTORY}
     - export run_ocl="wunderbar"    
   variables:
