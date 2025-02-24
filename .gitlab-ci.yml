@@ -42,8 +42,6 @@ OpenCL:
       - bigdft
       - tmp/bigdft
       - tmp/install
-      - /opt/bigdft-suite
-
 
 Basic:
   image: $SDK_DOCKER_IMAGE
@@ -172,8 +170,7 @@ bigdft-OCL:
   stage: check
   before_script:
     - *test_environment_variables
-    - source /opt/bigdft-suite/bin/bigdftvars.sh
-    - cd tmp/bigdft/tests/${TEST_DIRECTORY}
+    - cd bigdft/tests/${TEST_DIRECTORY}
     - export run_ocl="wunderbar"    
   variables:
     TEST_DIRECTORY: DFT/cubic
