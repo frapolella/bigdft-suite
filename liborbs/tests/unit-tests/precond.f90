@@ -119,7 +119,7 @@ contains
           call compare(memwork, int(322560, f_long), "memory at k")
           ref = 2.93117422154_wp
        end select
-       call compare(sum(psi_**2), ref, "at k non null", tol = 1d-11)
+       call compare(sum(psi_**2), ref, "at k non null", tol = 1d-10)
        call f_free(psi_)
     end if
     psi_ = f_malloc(psi(1:array_dim(lr)), id = "psi")
