@@ -52,6 +52,16 @@ enum reduction_op
     finalize_sumpion
 };
 
+struct multiply_user_data {
+    double scal = 0.0;
+    const double* d_kernel = nullptr;
+};
+
+struct dbfft_plans {
+    std::array<bbfft::plan<sycl::event>, 6> plan;
+    multiply_user_data* user_data = nullptr;
+};
+
 extern sycl::queue *Q;
 
 // //put all the functions as 'extern "C" here'
@@ -151,7 +161,9 @@ void dpcpp_fft_destroy_r2c(mkl_descriptor_real **plan)
 
 void dpcpp_fft_destroy_dbfft(void **plans)
 {
-    delete reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plans[0]);
+    auto p = reinterpret_cast<dbfft_plans *>(plans[0]);
+    sycl::free(p->user_data, *Q);
+    delete p;
     plans[0] = nullptr;
 }
 
@@ -562,19 +574,20 @@ void dpcpp_3d_psolver_general_plan(const int N[3],
     *switch_alg = 0;
 }
 
-std::array<bbfft::plan<sycl::event>, 6> initDbfftPlans(const unsigned long NX,
-                                                       const unsigned long NY, const unsigned long NZ,
-                                                       const unsigned long ysize, const unsigned long zsize,
-                                                       const int geo1, const int geo2, const int geo3)
+dbfft_plans initDbfftPlans(const unsigned long NX,
+                           const unsigned long NY, const unsigned long NZ,
+                           const unsigned long ysize, const unsigned long zsize,
+                           const int geo1, const int geo2, const int geo3)
 {
     using namespace bbfft;
-    std::array<bbfft::plan<sycl::event>, 6> plans;
+    auto plans = dbfft_plans{};
+    plans.user_data = malloc_device<multiply_user_data>(1, *Q);
     constexpr bool inplace = false;
 
     // x forward
     {
         char const load_template[] = R"OpenCL(
-double load(global double* in, size_t offset) {
+double load(global double* in, size_t offset, global void* user_data) {
     uint n = offset / %lu %% %lu;
     if (n < %lu)
         return 0.0;
@@ -590,13 +603,13 @@ double load(global double* in, size_t offset) {
         cfg.set_strides_default(inplace);
         if (geo1 == 0)
             cfg.callbacks = {load, length, "load", nullptr}; // only need load function if we have geo1 == 0, otherwise no padding
-        plans[0] = make_plan(cfg, *Q);
+        plans.plan[0] = make_plan(cfg, *Q);
     }
 
     // x backward
     {
         char const store_template[] = R"OpenCL(
-double store(global double* out, size_t offset, double value) {
+void store(global double* out, size_t offset, double value, global void* user_data) {
     uint n = offset / %lu %% %lu;
     if (n < %lu) {
         uint k = offset / %lu;
@@ -609,13 +622,13 @@ double store(global double* out, size_t offset, double value) {
         cfg.set_strides_default(inplace);
         if (geo1 == 0)
             cfg.callbacks = {store, length, nullptr, "store"}; // only need load function if we have geo1 == 0, otherwise no padding
-        plans[1] = make_plan(cfg, *Q);
+        plans.plan[1] = make_plan(cfg, *Q);
     }
 
     // y forward
     {
         char const load_template[] = R"OpenCL(
-double2 load(global double2* in, size_t offset) {
+double2 load(global double2* in, size_t offset, global void* user_data) {
     uint n = offset / %lu %% %lu;
     if (n < %lu)
         return (double2)0;
@@ -623,7 +636,6 @@ double2 load(global double2* in, size_t offset) {
         uint k = offset / %lu;
         return in[offset- (k+1)*%lu];
     }
-
 })OpenCL";
         char load[1024];
         std::size_t length = snprintf(load, sizeof(load), load_template, NX / 2 + 1, NY, NY / 2, (NX / 2 + 1) * NY, (NX / 2 + 1) * (NY / 2));
@@ -631,13 +643,13 @@ double2 load(global double2* in, size_t offset) {
         cfg.set_strides_default(inplace);
         if (geo2 == 0)
             cfg.callbacks = {load, length, "load", nullptr}; // only need load function if we have geo2 == 0, otherwise no padding
-        plans[2] = make_plan(cfg, *Q);
+        plans.plan[2] = make_plan(cfg, *Q);
     }
 
     // y backward
     {
         char const store_template[] = R"OpenCL(
-double2 store(global double2* out, size_t offset, double2 value) {
+void store(global double2* out, size_t offset, double2 value, global void* user_data) {
     uint n = offset / %lu %% %lu;
     if (n < %lu) {
         uint k = offset / %lu;
@@ -650,33 +662,43 @@ double2 store(global double2* out, size_t offset, double2 value) {
         cfg.set_strides_default(inplace);
         if (geo2 == 0)
             cfg.callbacks = {store, length, nullptr, "store"}; // only need load function if we have geo2 == 0, otherwise no padding
-        plans[3] = make_plan(cfg, *Q);
+        plans.plan[3] = make_plan(cfg, *Q);
     }
 
     // z forward
     {
-        char const load_template[] = R"OpenCL(
-double2 load(global double2* in, size_t offset) {
+        char const loadstore_template[] = R"OpenCL(
+double2 load(global double2* in, size_t offset, global void* user_data) {
     uint n = offset / %lu %% %lu;
     if (n < %lu)
         return (double2)0;
     else
         return in[offset- %lu];
-
+}
+struct multiply_user_data {
+    double scal;
+    global double* d_kernel;
+};
+void store(global double2* out, size_t offset, double2 value, global void* user_data) {
+    global struct multiply_user_data* ud = (global double2*) user_data;
+    out[offset] = ud->scal * ud->d_kernel[offset] * value;
 })OpenCL";
-        char load[1024];
-        std::size_t length = snprintf(load, sizeof(load), load_template, (NX / 2 + 1) * NY, NZ, NZ / 2, (NZ / 2) * (NX / 2 + 1) * NY);
+        char loadstore[1024];
+        std::size_t length = snprintf(loadstore, sizeof(loadstore), loadstore_template, (NX / 2 + 1) * NY, NZ, NZ / 2, (NZ / 2) * (NX / 2 + 1) * NY);
         configuration cfg = {1, {(NX / 2 + 1) * NY, NZ, 1}, precision::f64, direction::forward, transform_type::c2c};
         cfg.set_strides_default(inplace);
-        if (geo3 == 0)
-            cfg.callbacks = {load, length, "load", nullptr}; // only need load function if we have geo3 == 0, otherwise no padding
-        plans[4] = make_plan(cfg, *Q);
+        cfg.callbacks = {loadstore, length, nullptr, "store", mem{plans.user_data, mem_type::usm_pointer}};
+        if (geo3 == 0) {
+          cfg.callbacks.load_function = "load"; // only need load function if we have geo3 ==
+                                                // 0, otherwise no padding
+        }
+        plans.plan[4] = make_plan(cfg, *Q);
     }
 
     // z backward
     {
         char const store_template[] = R"OpenCL(
-double2 store(global double2* out, size_t offset, double2 value) {
+void store(global double2* out, size_t offset, double2 value, global void* user_data) {
     uint n = offset / %lu %% %lu;
     if (n < %lu)
         out[offset] = value;
@@ -687,7 +709,7 @@ double2 store(global double2* out, size_t offset, double2 value) {
         cfg.set_strides_default(inplace);
         if (geo3 == 0)
             cfg.callbacks = {store, length, nullptr, "store"}; // only need load function if we have geo3 == 0, otherwise no padding
-        plans[5] = make_plan(cfg, *Q);
+        plans.plan[5] = make_plan(cfg, *Q);
     }
 
     return plans;
@@ -699,7 +721,7 @@ void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
 {
     *switch_alg = 0;
 
-    plan[0] = new std::array<bbfft::plan<sycl::event>, 6>;
+    plan[0] = new dbfft_plans;
 
     const int NX = N[0];
     const int NY = N[1];
@@ -712,7 +734,7 @@ void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
     const int ysize = NY / 2 + geo2 * NY / 2;
     const int zsize = NZ / 2 + geo3 * NZ / 2;
 
-    *reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plan[0]) = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
+    *reinterpret_cast<dbfft_plans *>(plan[0]) = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
 }
 
 void plotHostVector(Complex const *const v, const int NX, const int NY, const int NZ)
@@ -751,44 +773,33 @@ void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
     if (switch_alg)
         throw std::invalid_argument("switch alg was not implemented in sycl algorithm.");
 
-    Complex *dst = d_data;
-    Complex *src = d_data2;
+    auto dst = mem{d_data, mem_type::usm_pointer};
+    auto src = mem{d_data2, mem_type::usm_pointer};
+    auto user_data = multiply_user_data{scal, d_kernel};
+    auto plans = reinterpret_cast<dbfft_plans *>(plan[0]);
 
     try
     {
+        Q->copy(&user_data, plans->user_data, 1);
+
         // x transform. Note that this pads with 0 on the fly in geo1==0 case.
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plan[0])->at(0).execute(dst, src);
+        plans->plan[0].execute(dst, src);
 
         // Y transform
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plan[0])->at(2).execute(src, dst);
+        plans->plan[2].execute(src, dst);
 
-        // z transpose
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plan[0])->at(4).execute(dst, src);
-
-        // multiply with kernel
-        Q->parallel_for<class psolver_general_dbfft_kernelmult>(NY * NZ * (NX / 2 + 1), // maybe do this in a double for loop (NZ, NY*(NX/2+1))
-                                                                [=](auto item_ct1)
-                                                                {
-                                                                    const int id = item_ct1.get_id();
-
-                                                                    // scrambled version
-                                                                    //  const int z_iter = id / (NY*(NX/2 + 1));
-                                                                    //  const int xy_iter = id % (NY*(NX/2 + 1));
-                                                                    //  src[id] *= scal*d_kernel[NZ*xy_iter+z_iter];
-
-                                                                    // the following version requires to swap the d_kernel setup in createKernel.f90 line 752
-                                                                    src[id] *= scal * d_kernel[id];
-                                                                });
+        // z transpose and scale with the Fourier-space Green's function
+        plans->plan[4].execute(dst, src);
 
         // inverse transform
         // z transpose
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plan[0])->at(5).execute(src, dst);
+        plans->plan[5].execute(src, dst);
 
         // y transpose
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plan[0])->at(3).execute(dst, src);
+        plans->plan[3].execute(dst, src);
 
         // X transform
-        reinterpret_cast<std::array<bbfft::plan<sycl::event>, 6> *>(plan[0])->at(1).execute(src, dst); // the wait here is required for the GPU version. It crashes otherwise
+        plans->plan[1].execute(src, dst); // the wait here is required for the GPU version. It crashes otherwise
 
         Q->wait();
     }
@@ -806,7 +817,7 @@ void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
                                            const int geo[3], const double scal)
 {
     using namespace bbfft;
-    std::array<bbfft::plan<sycl::event>, 6> loc_plans; // x_fwd, x_backw, y_fwd, y_backw, z_fwd, z_backw.
+    auto loc_plans = dbfft_plans{}; // x_fwd, x_backw, y_fwd, y_backw, z_fwd, z_backw.
     std::cout << "WARNING: calling noplan dbfft\n";
 
     const int NX = N[0];
@@ -820,46 +831,38 @@ void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
     const int ysize = NY / 2 + geo2 * NY / 2;
     const int zsize = NZ / 2 + geo3 * NZ / 2;
 
-    Complex *dst = d_data;
-    Complex *src = d_data2;
+    auto dst = mem{d_data, mem_type::usm_pointer};
+    auto src = mem{d_data2, mem_type::usm_pointer};
+    auto user_data = multiply_user_data{scal, d_kernel};
 
     try
     {
         loc_plans = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
 
+        Q->copy(&user_data, loc_plans.user_data, 1);
+
         // x transform. Note that this pads with 0 on the fly in geo1==0 case.
-        loc_plans[0].execute((double *)dst, (std::complex<double> *)src);
+        loc_plans.plan[0].execute(dst, src);
 
         // Y transform
-        loc_plans[2].execute((std::complex<double> *)src, (std::complex<double> *)dst);
+        loc_plans.plan[2].execute(src, dst);
 
-        // z transpose
-        loc_plans[4].execute((std::complex<double> *)dst, (std::complex<double> *)src);
-
-        // multiply with kernel
-        Q->parallel_for<class psolver_general_noplan_dbfft_kernelmult>(NY * NZ * (NX / 2 + 1), // maybe do this in a double for loop (NZ, NY*(NX/2+1))
-                                                                       [=](auto item_ct1)
-                                                                       {
-                                                                           const int id = item_ct1.get_id();
-
-                                                                           // scrambled version
-                                                                           //  const int z_iter = id / (NY*(NX/2 + 1));
-                                                                           //  const int xy_iter = id % (NY*(NX/2 + 1));
-                                                                           //  src[id] *= scal*d_kernel[NZ*xy_iter+z_iter];
-
-                                                                           // the following version requires to swap the d_kernel setup in createKernel.f90 line 752
-                                                                           src[id] *= scal * d_kernel[id];
-                                                                       });
+        // z transpose and multiply with Fourier-space Green's function
+        loc_plans.plan[4].execute(dst, src);
 
         // inverse transform
         // z transpose
-        loc_plans[5].execute((std::complex<double> *)src, (std::complex<double> *)dst);
+        loc_plans.plan[5].execute(src, dst);
 
         // y transpose
-        loc_plans[3].execute((std::complex<double> *)dst, (std::complex<double> *)src);
+        loc_plans.plan[3].execute(dst, src);
 
         // X transform
-        loc_plans[1].execute((std::complex<double> *)src, (double *)dst); // the wait here is required for the GPU version. It crashes otherwise
+        loc_plans.plan[1].execute(src, dst); // the wait here is required for the GPU version. It crashes otherwise
+
+        Q->wait();
+
+        sycl::free(loc_plans.user_data, *Q);
     }
     catch (std::exception &e)
     {
