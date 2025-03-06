@@ -77,7 +77,6 @@ def serialize_biosystem(archive, posinp, logfile, version=None, **kwargs):
     system.set_qm_run(logfile)
     if version is not None and _version_is_compatible('2.0', version):
         system.refragment(0.05)  # to create the atomic purities
-    # system.refragment(0.025)
     serialization = BioSystemSerialization(system, version=version)
     serialization.dump(archive)
 
@@ -1716,13 +1715,13 @@ class BioSystem(System):
         """
         from BigDFT.PostProcessing import superunits_quadratic_quantities
         from numpy import array, nan
-        ints = {'bond_order': 'bond_orders',
-                'hamiltonian': 'interactions',
-                'electrostatic': 'electrostatic_interactions',
-                'hartree': 'hartree_interactions',
-                'ionic': 'ionic_interactions',
-                'longrange': 'long_range_interactions'}
-        pairwise_bo = getattr(self, ints[criteria])
+        intsc = {'bond_order': 'bond_orders',
+                 'hamiltonian': 'interactions',
+                 'electrostatic': 'electrostatic_interactions',
+                 'hartree': 'hartree_interactions',
+                 'ionic': 'ionic_interactions',
+                 'longrange': 'long_range_interactions'}
+        pairwise_bo = getattr(self, intsc[criteria])
         if view is None:
             fragments = self.fragment_names
             ints = interaction_strengths(fragments, target_fragments,
