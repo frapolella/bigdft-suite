@@ -30,6 +30,8 @@
 #include "bbfft/configuration.hpp"
 #include "bbfft/sycl/make_plan.hpp"
 #include "bbfft/tensor_indexer.hpp"
+#include "bbfft/mem.hpp"
+
 
 #include <cmath>
 #include <algorithm>
