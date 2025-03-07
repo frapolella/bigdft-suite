@@ -24,6 +24,10 @@ OpenCL:
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
     - python3 ../Installer.py -y -f jhbuildrc build spred
+    - cd bigdft/tests/DFT/cubic
+    - export run_ocl="wunderbar"    
+    - CHECK_MODE=custom make check checkonly_that="OCL"
+    - cd ../../../../
     - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path    
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
