@@ -17,7 +17,11 @@
 #if defined(SYCL_LANGUAGE_VERSION) // && defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
+
+#ifdef __INTEL_MKL__
 #include <sycl/ext/intel/esimd.hpp>  // only for intel
+#endif
+
 #include <dpct/dpct.hpp>
 #include <iostream>
 #include <stdio.h>
@@ -351,6 +355,21 @@ void dpcpp_transpose_spread_i(Complex const *const __restrict__ idata,
     {
         const size_t index_out = xIndex1 + (yIndex1) * static_cast<size_t>(height);
         odata[index_out] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
+    }
+}
+
+void dpcpp_accumulate_eexctx(double const *const __restrict__ ehart_GPU,
+                             double *const __restrict__ eexctX_GPU, const double hfac)
+{
+    try
+    {
+        oneapi::mkl::blas::row_major::axpy(*Q, 1, hfac, ehart_GPU, 1, eexctX_GPU, 1);
+    }
+    catch (std::exception &e)
+    {
+        std::cout << "ERROR: something went wrong in dpcpp_accumulate_eexctx." << std::endl;
+        std::cout << e.what() << std::endl;
+        exit(1);
     }
 }
 
