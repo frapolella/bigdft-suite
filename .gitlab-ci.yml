@@ -15,13 +15,15 @@ oneapi25:
   stage: build
   script:
     - $PYTHON ./Installer.py -y autogen
-    - mkdir -p /opt/bigdft
-    - cd /opt/bigdft
+    - mkdir -p tmp
+    - cd tmp
     - compile_bigdft-suite.sh
-    - cd bigdft/tests/DFT/cubic
-    - export run_ocl="wunderbar"    
-    - CHECK_MODE=custom make check checkonly_that="OCL"
-    - cd /opt/bigdft
+  artifacts:
+    expire_in: 1 hour
+    paths:
+      - bigdft
+      - tmp/bigdft
+      - tmp/install
 
 OpenCL:
   image: ubuntu:latest
@@ -37,10 +39,6 @@ OpenCL:
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
     - python3 ../Installer.py -y -f jhbuildrc build spred
-    - cd bigdft/tests/DFT/cubic
-    - export run_ocl="wunderbar"    
-    - CHECK_MODE=custom make check checkonly_that="OCL"
-    - cd ../../../../
     - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path    
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
@@ -179,6 +177,16 @@ bigdft-cubic:
   script:
     - CHECK_MODE=short make check
   retry: 1
+
+bigdft-OCL:
+  extends: .check_directory
+  needs: [oneapi25]
+  variables:
+    TEST_DIRECTORY: DFT/cubic
+  script:
+    - CHECK_MODE=custom make check checkonly_that="OCL"
+  retry: 1
+
 
 # bigdft-OCL:
 #   image: ubuntu:latest
