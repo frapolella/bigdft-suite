@@ -16,6 +16,8 @@
   <repository type="tarball" name="openff-toolkit" href="https://github.com/openforcefield/openff-toolkit/archive/refs/tags/" />
   <repository type="tarball" name="openff-units" href="https://github.com/openforcefield/openff-units/archive/refs/tags/" />
   <repository type="tarball" name="openff-utilities" href="https://github.com/openforcefield/openff-utilities/archive/refs/tags/" />
+  <repository type="tarball" name="openff-nagl" href="https://github.com/openforcefield/openff-nagl/archive/refs/tags/" />
+
   <repository type="tarball" name="pdbfixer" href="https://github.com/openmm/pdbfixer/archive/refs/tags/" />
   <include href="lowlevel.modules"/>
 
@@ -32,6 +34,10 @@
      rename-tarball="${name}-${version}.tar.gz"/>
   </distutils>
 
+  <distutils id="openff-nagl">
+    <branch repo="openff-nagl" module="v0.5.2.tar.gz"  version="0.5.2" checkoutdir="openff-nagl"
+     rename-tarball="${name}-${version}.tar.gz"/>
+  </distutils>
 
   <distutils id="openff-utilities">
     <branch repo="openff-utilities" module="v0.1.12.tar.gz" version="0.1.12" checkoutdir="openff-utilities"

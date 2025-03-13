@@ -10,6 +10,19 @@ stages:
   - lint
   - deploy
 
+oneapi25:
+  image: bigdft/sdk:oneapi25
+  stage: build
+  script:
+    - $PYTHON ./Installer.py -y autogen
+    - mkdir -p /opt/bigdft
+    - cd /opt/bigdft
+    - compile_bigdft-suite.sh
+    - cd bigdft/tests/DFT/cubic
+    - export run_ocl="wunderbar"    
+    - CHECK_MODE=custom make check checkonly_that="OCL"
+    - cd /opt/bigdft
+
 OpenCL:
   image: ubuntu:latest
   stage: build
