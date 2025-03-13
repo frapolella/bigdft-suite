@@ -219,6 +219,20 @@ void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     }
 }
 
+void dpcpp_accumulate_eexctx(double const *const __restrict__ ehart_GPU,
+                             double *const __restrict__ eexctX_GPU, const double hfac)
+{
+    try
+    {
+        oneapi::mkl::blas::row_major::axpy(*Q, 1, hfac, ehart_GPU, 1, eexctX_GPU, 1);
+    }
+    catch (std::exception &e)
+    {
+        std::cout << "ERROR: something went wrong in dpcpp_accumulate_eexctx." << std::endl;
+        std::cout << e.what() << std::endl;
+        exit(1);
+    }
+}
 
 ///Function equivalent of poisson_cublas_daxpy. Should call onemkl equivalent.
 void dpcpp_poisson_daxpy(const int size, const double alpha, 
