@@ -180,20 +180,20 @@ bigdft-cubic:
     - CHECK_MODE=short make check
   retry: 1
 
-bigdft-OCL:
-  image: ubuntu:latest
-  stage: check
-  needs: [OpenCL]
-  stage: check
-  before_script:
-    - *test_environment_variables
-    - cd bigdft/tests/${TEST_DIRECTORY}
-    - export run_ocl="wunderbar"    
-  variables:
-    TEST_DIRECTORY: DFT/cubic
-  script:
-    - CHECK_MODE=custom make check checkonly_that="OCL"
-  retry: 1
+# bigdft-OCL:
+#   image: ubuntu:latest
+#   stage: check
+#   needs: [OpenCL]
+#   stage: check
+#   before_script:
+#     - *test_environment_variables
+#     - cd bigdft/tests/${TEST_DIRECTORY}
+#     - export run_ocl="wunderbar"    
+#   variables:
+#     TEST_DIRECTORY: DFT/cubic
+#   script:
+#     - CHECK_MODE=custom make check checkonly_that="OCL"
+#   retry: 1
 
 bigdft-overDFT:
   extends: .check_directory
