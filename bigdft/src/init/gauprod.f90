@@ -740,7 +740,7 @@ subroutine wavelets_to_gaussians(ob,G,thetaphi,coeffs)
 
               coeffs(icoeff, :, it%iorbp) = it%phi .dot. daub
 
-              call wvf_manager_release(manager, daub)
+              call wvf_view_release(daub)
               !print '(a,2(i4),5(1pe12.5))','l,m,rxyz,coeffs(m)',l,m,rxyz(:),coeffs(m)
 
               icoeff=icoeff+1

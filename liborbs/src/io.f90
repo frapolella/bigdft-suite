@@ -898,13 +898,13 @@ contains
                 call dump_field(trim(descr%path) // trim(ensure_cube(filenames(i))), &
                      lr%mesh, 1, mesh%c%mem, &
                      rxyz, iatype, nzatom, nelpsp, with_avg = .false.)
-                call wvf_manager_release(manager, mesh)
+                call wvf_view_release(mesh)
              else if (kind == FUNC_GBL_CUBE .or. (kind .hasattr. FUNC_GBL_CUBE)) then
                 mesh = wvf_view_on_daub_glr(manager, descr%glr, lr, subphi(1))
                 call dump_field(trim(descr%path) // trim(ensure_cube(filenames(i))), &
                      descr%glr%mesh, 1, mesh%c%mem, &
                      rxyz, iatype, nzatom, nelpsp, with_avg = .false.)
-                call wvf_manager_release(manager, mesh)
+                call wvf_view_release(mesh)
              end if
           end do
           call wvf_deallocate_manager(manager)
