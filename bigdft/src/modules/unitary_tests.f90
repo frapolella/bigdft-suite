@@ -1061,10 +1061,10 @@ module unitary_tests
                            daubj = wvf_view_on_daub_glr(manager, lzd%glr, lzd%llr(jlr), psij(1))
                            matp(jjjorb,niorb)=ddot(gdim, daubi%c%mem, 1, daubj%c%mem, 1)
                            call f_free(psij)
-                           call wvf_manager_release(manager, daubj)
+                           call wvf_view_release(daubj)
                        end do
                        call f_free(psii)
-                       call wvf_manager_release(manager, daubi)
+                       call wvf_view_release(daubi)
                    end do
                    !ist=(ispin-1)*smat%nvctr+smat%isvctrp_tg+1
                    ist=(ispin-1)*smat%nvctrp_tg+smat%isvctrp_tg+1

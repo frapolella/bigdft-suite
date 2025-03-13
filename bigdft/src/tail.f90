@@ -284,8 +284,8 @@ subroutine CalculateTailCorrection(iproc,nproc,at,rbuf,orbs,&
            psib%c%mem(i,1)=psib%c%mem(i,1)*sum_tail
         enddo
 
-        call wvf_manager_release(manager, psir)
-        call wvf_manager_release(manager, hpsib)
+        call wvf_view_release(psir)
+        call wvf_view_release(hpsib)
      end do tail_adding
 
 !!!     write(*,'(1x,a,i3,3(1x,1pe13.6),2(1x,1pe9.2))') &
