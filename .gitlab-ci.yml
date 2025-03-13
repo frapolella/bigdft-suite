@@ -17,7 +17,7 @@ oneapi25:
     - $PYTHON ./Installer.py -y autogen
     - mkdir -p tmp
     - cd tmp
-    - compile_bigdft-suite.sh
+    - $PYTHON ../Installer.py -f oneapi-hpc.rc -y build spred
   artifacts:
     expire_in: 1 hour
     paths:
