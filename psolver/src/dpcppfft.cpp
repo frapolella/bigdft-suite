@@ -17,7 +17,7 @@
 #if defined(SYCL_LANGUAGE_VERSION) // && defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
-#include <sycl/ext/intel/esimd.hpp>
+#include <sycl/ext/intel/esimd.hpp>  // only for intel
 #include <dpct/dpct.hpp>
 #include <iostream>
 #include <stdio.h>
@@ -220,7 +220,7 @@ void dpcpp_estimate_memory_needs(const int iproc,
 
         const int ysize = NY / 2 + geo2 * NY / 2;
         const int zsize = NZ / 2 + geo3 * NZ / 2;
-
+#ifdef __INTEL_MKL__
         // only the first MPI process of the group needs the GPU
         if (iproc == 0)
         {
@@ -249,6 +249,11 @@ void dpcpp_estimate_memory_needs(const int iproc,
             *plansSize += workSize;
             *maxPlanSize = std::max(*maxPlanSize, workSize);
         }
+
+#else
+        *maxPlanSize = 0;
+
+#endif
 
         dpcpp_get_mem_info(freeSize, totalSize); // CB: not sure this is going to work
     }
