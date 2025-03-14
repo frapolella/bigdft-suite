@@ -181,8 +181,12 @@ bigdft-cubic:
 bigdft-OCL:
   extends: .check_directory
   needs: [oneapi25]
+  before_script:
+    - source tmp/install/bin/bigdftvars.sh
+    - cd tmp/bigdft/tests/${TEST_DIRECTORY}
   variables:
     TEST_DIRECTORY: DFT/cubic
+    run_ocl: wunderbar
   script:
     - CHECK_MODE=custom make check checkonly_that="OCL"
   retry: 1

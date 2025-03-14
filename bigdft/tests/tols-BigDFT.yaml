@@ -3409,13 +3409,14 @@ OCL:
   Orbitals: 1.e-9
 
 occupancy_uo2:
+  EKS: 5.037e-11
+  Enl: 8.001e-10
+  EvXC: 1.001e-10
+  FKS: 1.649e-11  
   EH: 1.001e-10
-  EKS: 3.0e-11
   EXC: 1.001e-10
   Ekin: 1.0001e-09
-  Enl: 7.001e-10
   Epot: 1.001e-09
-  FKS: 1.4329999999999997e-11
   Total electronic charge: 1.5e-11
   Patterns to ignore:
     - PSP generated with a different XC
