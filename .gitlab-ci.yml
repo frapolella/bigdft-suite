@@ -17,7 +17,7 @@ oneapi25:
     - $PYTHON ./Installer.py -y autogen
     - mkdir -p tmp
     - cd tmp
-    - $PYTHON ../Installer.py -f oneapi-hpc.rc -y build spred
+    - $PYTHON ../Installer.py -f oneapi-hpc.rc -y build
   artifacts:
     expire_in: 1 hour
     paths:

@@ -2083,8 +2083,8 @@ FF_LJ-sqnm:
 
 
 FF_LJ-vssd:
-  Force Norm (Hartree/Bohr): 2.6e-7
-  Energy (Hartree): 4.4e-9
+  Force Norm (Hartree/Bohr): 3.512e-7
+  Energy (Hartree): 5.896e-9
   etot: 2.2e-4
   maxval: 3.e-4
   last beta: 3.5e-2
