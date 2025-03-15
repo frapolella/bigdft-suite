@@ -1884,6 +1884,7 @@ O2spin_dirmin:
  Tr(S^-1<phi|SH|phi>): 2.8e-6
  norm(P): 1.2e-06
  trace(KH): 3.6e-06
+ spin down - Max deviation from unity in reorthonormalize_coeff: 1.001e-07
  spin down - Max deviation from unity in reorthonormalize_coeff: 1.01e-08
  spin up - Max deviation from unity in reorthonormalize_coeff: 1.3e-11
 
