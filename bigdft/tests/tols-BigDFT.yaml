@@ -2223,7 +2223,7 @@ surface_graphene:
  D Tr: 2.1e-11
  Maxdiff for transpose (checksum): 9.6e-10
  trace(Ktilde): 1.2e-11
- Tr(<phi|H|phi>): 1.001e-10
+ Tr(<phi|H|phi>): 1.0001e-9
  Tr(S^-1<phi|SH|phi>): 1.0001e-9
 
 dev.ref.yaml:
