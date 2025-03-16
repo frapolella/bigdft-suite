@@ -1933,34 +1933,32 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz !<atomic positions
   real(wp), dimension(array_dim(lr)), intent(in) :: psi,psivirt !<occupied and virtual eigenfunctions
   !local variables
-  integer :: ind,iorb
+  integer :: ind,iorb,iorbp
   character(len=300) :: orbname,denname
 
   !add a modulo operator to get rid of the particular k-point
-  do iorb=1,orbsv%norbp!requested: nvirt of nvirte orbitals
+  do iorbp=1,orbsv%norbp!requested: nvirt of nvirte orbitals
+     iorb = modulo(orbsv%isorb + iorbp - 1, orbsv%norb) + 1
+     if (modulo(iorb - 1, orbsv%norbu) < nplot) then
+        ind=1+array_dim(lr)*(iorbp-1)
+        !plot the orbital and the density
+        write(orbname,'(A,i4.4)')trim(dir_output)//'virtual',orbsv%isorb + iorbp
+        write(denname,'(A,i4.4)')trim(dir_output)//'denvirt',orbsv%isorb + iorbp
+        !write(comment,'(1pe10.3)')orbsv%eval(iorb+orbsv%isorb)!e(modulo(iorb+orbsv%isorb-1,orbsv%norb)+1,orbsv%iokpt(iorb),1)
 
-     if(modulo(iorb+orbsv%isorb-1,orbsv%norb)+1 > abs(nplot) .or. nplot < 0) then
-        exit
-        !if(iproc == 0 .and. abs(nplot) > 0) write(*,'(A)')'No plots of occupied orbitals requested.'
+        call plot_wf(.false.,trim(orbname),1,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
+        call plot_wf(.false.,trim(denname),2,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
      end if
-
-     ind=1+array_dim(lr)*(iorb-1)
-     !plot the orbital and the density
-     write(orbname,'(A,i4.4)')trim(dir_output)//'virtual',iorb+orbsv%isorb
-     write(denname,'(A,i4.4)')trim(dir_output)//'denvirt',iorb+orbsv%isorb
-     !write(comment,'(1pe10.3)')orbsv%eval(iorb+orbsv%isorb)!e(modulo(iorb+orbsv%isorb-1,orbsv%norb)+1,orbsv%iokpt(iorb),1)
-
-     call plot_wf(.false.,trim(orbname),1,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
-     call plot_wf(.false.,trim(denname),2,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
-
   end do
 
-  do iorb=orbs%norbp,1,-1 ! sweep over highest occupied orbitals
-     if(modulo(orbs%norb-iorb-orbs%isorb-0,orbs%norb)+1 <=  abs(nplot)) then  ! SG
+  do iorbp=orbs%norbp,1,-1 ! sweep over highest occupied orbitals
+     iorb = modulo(orbs%isorb + iorbp - 1, orbs%norb) + 1
+     if (((iorb > orbs%norbu) .and. (iorb + abs(nplot) > orbs%norb)) .or. &
+          ((iorb <= orbs%norbu) .and. (iorb + abs(nplot) > orbs%norbu))) then
         !address
-        ind=1+array_dim(lr)*(iorb-1)
-        write(orbname,'(A,i4.4)')trim(dir_output)//'orbital',iorb+orbs%isorb
-        write(denname,'(A,i4.4)')trim(dir_output)//'densocc',iorb+orbs%isorb
+        ind=1+array_dim(lr)*(iorbp-1)
+        write(orbname,'(A,i4.4)')trim(dir_output)//'orbital',orbs%isorb + iorbp
+        write(denname,'(A,i4.4)')trim(dir_output)//'densocc',orbs%isorb + iorbp
         !write(comment,'(1pe10.3)')orbs%eval(iorb+orbs%isorb)
 
         call plot_wf(.false.,trim(orbname),1,at,1.0_wp,lr,hgrids,rxyz,psi(ind:))
