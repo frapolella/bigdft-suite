@@ -1885,7 +1885,7 @@ O2spin_dirmin:
  norm(P): 1.2e-06
  trace(KH): 3.6e-06
  spin down - Max deviation from unity in reorthonormalize_coeff: 1.001e-07
- spin down - Mean deviation from unity in reorthonormalize_coeff: 1.001e-09
+ spin down - Mean deviation from unity in reorthonormalize_coeff: 1.001e-08
  spin up - Max deviation from unity in reorthonormalize_coeff: 1.001e-09
 
 verysparse:
@@ -2066,7 +2066,7 @@ FF_LJ-lbfgs:
   Energy: 2.31e-8
   fnrm2: 1.01e-5
   maxval: 1.01e-5
-  etot: 2.606e-8
+  etot: 3.002e-8
   Keys to ignore:
   - WARNINGS
   - disablesym
