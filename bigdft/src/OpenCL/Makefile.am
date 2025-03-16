@@ -46,19 +46,19 @@ conv_check_SOURCES = conv_check.f90
 conv_check_LDADD = $(bigdft_library) @LINALG_LIBS@
 
 conv_check_fft_SOURCES = conv_check_fft.f90
-conv_check_fft_LDADD = $(bigdft_library)
+conv_check_fft_LDADD = $(bigdft_library) @FC_EXPORTS@
 
 stream_check_SOURCES = Stream.c StreamCheck.c
-stream_check_LDADD = $(bigdft_library)
+stream_check_LDADD = $(bigdft_library) @FC_EXPORTS@
 
 bench_conv_SOURCES = bench_conv.c bench_lib.c
-bench_conv_LDADD = $(bigdft_library)
+bench_conv_LDADD = $(bigdft_library) @FC_EXPORTS@
 
 bench_conv_quick_SOURCES = bench_conv_quick.c bench_lib.c
-bench_conv_quick_LDADD = $(bigdft_library)
+bench_conv_quick_LDADD = $(bigdft_library) @FC_EXPORTS@
 
 bench_zgemm_SOURCES = bench_zgemm.c bench_lib.c
-bench_zgemm_LDADD = $(bigdft_library)
+bench_zgemm_LDADD = $(bigdft_library) @FC_EXPORTS@
 
 $(EXTRA_PROGRAMS): lib.stamp
 

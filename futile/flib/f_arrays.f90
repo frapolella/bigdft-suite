@@ -63,8 +63,12 @@ module f_arrays
      module procedure f_scalar_prod_ss
   end interface operator(*)
 
+  interface operator(/)
+     module procedure f_scalar_inv_ss, f_scalar_inv_rs, f_scalar_inv_sr
+  end interface operator(/)
+
   interface operator(-)
-     module procedure f_scalar_opp
+     module procedure f_scalar_opp, f_scalar_diff
   end interface operator(-)
 
   interface abs
@@ -79,7 +83,7 @@ module f_arrays
      module procedure f_scalar_imag
   end interface imag
 
-  public :: assignment(=), operator(+), operator(*), operator(-)
+  public :: assignment(=), operator(+), operator(*), operator(-), operator(/)
   public :: dump_f_matrix_ptr,f_array_ptr_free,f_array_free,abs,real,imag
 
   contains
@@ -452,6 +456,40 @@ module f_arrays
       s = f_scalar(sa%r * sb%r - sa%i * sb%i, sa%i * sb%r + sa%r * sb%i)
     end function f_scalar_prod_ss
 
+    pure elemental function f_scalar_inv_rs(ra, sb) result(s)
+      implicit none
+      real(f_double), intent(in) :: ra
+      type(f_scalar), intent(in) :: sb
+      type(f_scalar) :: s
+
+      real(f_double) :: inv
+
+      inv = 1._f_double / (sb%r * sb%r + sb%i * sb%i)
+      s = inv * f_scalar(ra * sb%r, - ra * sb%i)
+    end function f_scalar_inv_rs
+
+    pure elemental function f_scalar_inv_sr(sa, rb) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa
+      real(f_double), intent(in) :: rb
+      type(f_scalar) :: s
+
+      real(f_double) :: inv
+
+      s = f_scalar(sa%r / rb, sa%i / rb)
+    end function f_scalar_inv_sr
+
+    pure elemental function f_scalar_inv_ss(sa, sb) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa, sb
+      type(f_scalar) :: s
+
+      real(f_double) :: inv
+
+      inv = 1._f_double / (sb%r * sb%r + sb%i * sb%i)
+      s = inv * f_scalar(sa%r * sb%r + sa%i * sb%i, sa%i * sb%r - sa%r * sb%i)
+    end function f_scalar_inv_ss
+
     pure elemental function f_scalar_opp(sa) result(s)
       implicit none
       type(f_scalar), intent(in) :: sa
@@ -459,6 +497,14 @@ module f_arrays
 
       s = f_scalar(-sa%r, -sa%i)
     end function f_scalar_opp
+
+    pure elemental function f_scalar_diff(sa, sb) result(s)
+      implicit none
+      type(f_scalar), intent(in) :: sa, sb
+      type(f_scalar) :: s
+
+      s = f_scalar(sa%r-sb%r, sa%i-sb%i)
+    end function f_scalar_diff
 
     pure elemental subroutine f_scalar_assign_r(s, r)
       implicit none

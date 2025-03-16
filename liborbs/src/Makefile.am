@@ -51,6 +51,7 @@ endif
 
 liborbs_a_SOURCES = $(CONV_SOURCES) \
 	$(OCL_SOURCES) \
+	wavefunction.f90 \
 	profiling.f90 \
 	precisions.f90 \
 	errors.f90 \
@@ -71,6 +72,7 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	locreg_operations.f90 \
 	locregs_basics.f90 \
 	bounds.f90 \
+	workarrays.f90 \
 	scalar_product.f90 \
 	rototranslations.f90 \
 	initlocregs.f90 \
@@ -80,6 +82,7 @@ liborbs_a_SOURCES = $(CONV_SOURCES) \
 	precond_slab.f90 \
 	precond_per_optim.f90 \
 	scalprod.f90 \
+	gauss.f90 \
 	precond.f90 \
 	io.f90 \
 	filterModule.f90 \
@@ -109,7 +112,7 @@ liborbs_deps += @LIB_ORBS_DEPS@ @LINALG_LIBS@
 liborbs_library += liborbs.a $(liborbs_deps)
 endif
 
-EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90 v.inc v_long.inc v_17.inc
+EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90 v.inc v_long.inc v_17.inc recs16.inc sym_16.inc
 
 # Module files.
 if FC_MOD_CAPITALIZE
@@ -119,7 +122,11 @@ modules = BOUNDS.@FC_MOD_EXT@ \
 	REFORMATTING.@FC_MOD_EXT@ \
 	ROTOTRANSLATIONS.@FC_MOD_EXT@ \
 	COMPRESSION.@FC_MOD_EXT@ \
-	LIBORBS_IO.@FC_MOD_EXT@
+	LIBORBS_FUNCTIONS.@FC_MOD_EXT@ \
+	LIBORBS_WORKARRAYS.@FC_MOD_EXT@ \
+	LIBORBS_PRECISIONS.@FC_MOD_EXT@ \
+	LIBORBS_IO.@FC_MOD_EXT@ \
+	LIBORBS_POTENTIALS.@FC_MOD_EXT@
 else
 modules = bounds.@FC_MOD_EXT@ \
 	locreg_operations.@FC_MOD_EXT@ \
@@ -127,7 +134,11 @@ modules = bounds.@FC_MOD_EXT@ \
 	reformatting.@FC_MOD_EXT@ \
 	rototranslations.@FC_MOD_EXT@ \
 	compression.@FC_MOD_EXT@ \
-	liborbs_io.@FC_MOD_EXT@
+	liborbs_functions.@FC_MOD_EXT@ \
+	liborbs_workarrays.@FC_MOD_EXT@ \
+	liborbs_precisions.@FC_MOD_EXT@ \
+	liborbs_io.@FC_MOD_EXT@ \
+	liborbs_potentials.@FC_MOD_EXT@
 endif
 
 CLEANFILES = *.@FC_MOD_EXT@ liborbs.so*
@@ -142,19 +153,22 @@ test_LDADD = $(liborbs_library)
 locregs.o: compression.o bounds.o profiling.o errors.o
 reformatting.o: locregs.o locreg_operations.o
 bounds.o: compression.o
-locreg_operations.o: locregs.o precisions.o
+locreg_operations.o: locregs.o precisions.o potential.o workarrays.o
 locregs_basics.o: bounds.o locreg_operations.o locregs.o compression.o precisions.o
-daubisf.o: compression.o locregs.o locreg_operations.o precisions.o
+daubisf.o: compression.o locregs.o workarrays.o precisions.o
 test.o: locregs.o
 rototranslations.o: precisions.o
 initlocregs.o: locregs.o precisions.o errors.o
 reformatting.o: bounds.o locreg_operations.o locregs.o rototranslations.o precisions.o
 locregs.o: bounds.o compression.o precisions.o profiling.o
-potential.o: locreg_operations.o precisions.o
+potential.o: precisions.o locregs.o
 compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
-io.f90: locregs.o precisions.o errors.o
+io.o: locregs.o precisions.o errors.o
+wavefunction.o: locregs.o locreg_operations.o potential.o
+workarrays.o: precisions.o errors.o locregs.o bounds.o
+gauss.o: precisions.o recs16.inc sym_16.inc errors.o
 
 convolut_new_per.o: precisions.o locregs.o
 combined_shrink_optim.o: precisions.o
@@ -185,7 +199,7 @@ kernel_slab_simple.o: precisions.o
 precond_hyb.o: precisions.o locregs.o
 precond_slab.o: precisions.o locregs.o
 precond_per_optim.o: precisions.o locregs.o
-precond.o: precisions.o locregs.o locreg_operations.o
+precond.o: precisions.o locregs.o locreg_operations.o potential.o
 scalprod.o: precisions.o
 convolutions_aux.o: filterModule.o precisions.o locreg_operations.o profiling.o
 convolutions.o: precisions.o

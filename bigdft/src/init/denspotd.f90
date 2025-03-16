@@ -396,7 +396,7 @@ end subroutine density_descriptors
 
 !> routine which initialised the potential data
 subroutine default_confinement_data(confdatarr,norbp)
-  use locreg_operations, only: confpot_data,nullify_confpot_data
+  use liborbs_potentials, only: confpot_data,nullify_confpot_data
   implicit none
   integer, intent(in) :: norbp
   type(confpot_data), dimension(norbp), intent(out) :: confdatarr
@@ -413,7 +413,7 @@ subroutine define_confinement_data(confdatarr,orbs,rxyz,at,hx,hy,hz,&
            confpotorder,potentialprefac,Lzd,confinementCenter)
   use module_precisions
   use module_types
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials
   use locregs, only: get_isf_offset
 !!$  use bounds, only: geocode_buffers
   implicit none
@@ -434,28 +434,9 @@ subroutine define_confinement_data(confdatarr,orbs,rxyz,at,hx,hy,hz,&
   do iorb=1,orbs%norbp
      ilr=orbs%inWhichlocreg(orbs%isorb+iorb)
      icenter=confinementCenter(orbs%isorb+iorb)
-     !!confdatarr(iorb)%potorder=lin%confpotorder
-     !!confdatarr(iorb)%prefac=lin%potentialprefac(at%astruct%iatype(icenter))
-     confdatarr(iorb)%potorder=confpotorder
-     confdatarr(iorb)%prefac=potentialprefac(at%astruct%iatype(icenter))
-     confdatarr(iorb)%hh(1)=.5_gp*hx
-     confdatarr(iorb)%hh(2)=.5_gp*hy
-     confdatarr(iorb)%hh(3)=.5_gp*hz
-     confdatarr(iorb)%rxyzConf(1:3)=rxyz(1:3,icenter)!Lzd%Llr(ilr)%locregCenter(1:3)
-
-!!$     call geocode_buffers(Lzd%Llr(ilr)%geocode, lzd%glr%geocode, nl1, nl2, nl3)
-!!$     confdatarr(iorb)%ioffset(1)=lzd%llr(ilr)%nsi1-nl1-1
-!!$     confdatarr(iorb)%ioffset(2)=lzd%llr(ilr)%nsi2-nl2-1
-!!$     confdatarr(iorb)%ioffset(3)=lzd%llr(ilr)%nsi3-nl3-1
-     confdatarr(iorb)%ioffset(:)=get_isf_offset(lzd%llr(ilr),lzd%glr%mesh)
-
-     !confdatarr(iorb)%ioffset(1)=lzd%llr(ilr)%nsi1-1
-     !confdatarr(iorb)%ioffset(2)=lzd%llr(ilr)%nsi2-1
-     !confdatarr(iorb)%ioffset(3)=lzd%llr(ilr)%nsi3-1
-     !confdatarr(iorb)%ioffset(1)=modulo(lzd%llr(ilr)%nsi1-1,lzd%glr%d%n1i)+1-nl1-1
-     !confdatarr(iorb)%ioffset(2)=modulo(lzd%llr(ilr)%nsi2-1,lzd%glr%d%n2i)+1-nl2-1
-     !confdatarr(iorb)%ioffset(3)=modulo(lzd%llr(ilr)%nsi3-1,lzd%glr%d%n3i)+1-nl3-1
-     confdatarr(iorb)%damping   =1.0_gp
+     confdatarr(iorb) = confinement_data(confpotorder, &
+          potentialprefac(at%astruct%iatype(icenter)), lzd%llr(ilr), &
+          rxyz(1,icenter), lzd%glr%mesh)
   end do
 
 end subroutine define_confinement_data

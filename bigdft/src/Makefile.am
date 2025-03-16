@@ -24,8 +24,6 @@ SUBDIRS = helpers \
 
 EXTRA_DIST = \
 	wavelib/intots.inc \
-	wavelib/recs16.inc \
-	wavelib/sym_16.inc \
 	init/pspconf.in.f90
 
 # Build targets, binaries and libraries.
@@ -131,7 +129,6 @@ high_level = cluster.f90 \
 
 #objects which can be compiled only with module_base
 low_level = \
-	init/projectors.f90  \
 	init/kswfn.f90 \
 	init/ionicpot.f90 \
 	init/gridmanipulation.f90 \
@@ -147,13 +144,11 @@ low_level = \
 	wfn_opt/precond.f90 \
 	wfn_opt/orthogonality.f90 \
 	wfn_opt/diis.f90 \
-	wfn_opt/applyh.f90 \
 	wfn_opt/exctX.f90 \
 	wfn_opt/sic.f90 \
 	wfn_opt/coupling_matrix.f90 \
 	wavelib/transwaves.f90 \
 	wavelib/plotting.f90 \
-	wavelib/gauss_to_daub.f90 \
 	$(etsf_files) \
 	profiling/memoryestimator.f90 \
 	linear/cleanup.f90 \

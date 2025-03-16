@@ -531,7 +531,7 @@ subroutine set_optimization_variables(input, at, lorbs, nlr, onwhichatom, confda
   use module_types
   use yaml_output
   use public_enums
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   implicit none
 
   ! Calling arguments
@@ -1069,7 +1069,7 @@ subroutine set_variables_for_hybrid(iproc, nlr, input, at, orbs, lowaccur_conver
   use module_types
   use yaml_output
   use public_enums
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   implicit none
 
   ! Calling arguments
@@ -1208,7 +1208,7 @@ subroutine set_confdatarr(input, at, lorbs, onwhichatom, potential_prefac, locra
   use module_bigdft_arrays
   use module_types
   use yaml_output
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   use module_bigdft_mpi
   implicit none
 

@@ -30,7 +30,7 @@
 !!    Wire boundary condition is missing
 subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     use FDder
-    use workarrays
+    use psolver_workarrays
     !use box
     use at_domain, only: domain_geocode
     use f_enums
@@ -513,7 +513,7 @@ end subroutine Electrostatic_Solver
 subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_guess,w,wzf)
     use FDder!, only: update_rhopol
     use f_enums
-    use workarrays
+    use psolver_workarrays
     use wrapper_linalg
     use yaml_output
     use yaml_strings
@@ -1511,7 +1511,7 @@ subroutine PS_fill_variables(k,opt,dict)
 end subroutine PS_fill_variables
 
 subroutine PS_get_GPU_setup(k,igpu,gpudirect)
-    use workarrays, only: GPU_has_plan
+    use psolver_workarrays, only: GPU_has_plan
     use yaml_output, only: yaml_warning
     implicit none
     type(coulomb_operator), intent(inout) :: k

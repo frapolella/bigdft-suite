@@ -205,21 +205,18 @@ module module_interfaces
       end interface
 
       interface
-        subroutine preconditionall2(iproc,nproc,orbs,Lzd,hx,hy,hz,ncong,npsidim,hpsi,confdatarr,gnrm,gnrm_zero, &
-                 linear_precond_convol_workarrays, linear_precond_workarrays)
+        subroutine preconditionall2(iproc,nproc,orbs,Lzd,ncong,npsidim,hpsi,gnrm,gnrm_zero, &
+             confdatarr)
         use module_precisions, only: gp,dp,wp
         use module_types
-        use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond,confpot_data
+        use liborbs_potentials, only: confpot_data
         implicit none
         integer, intent(in) :: iproc,nproc,ncong,npsidim
-        real(gp), intent(in) :: hx,hy,hz
         type(local_zone_descriptors), intent(in) :: Lzd
         type(orbitals_data), intent(in) :: orbs
         real(dp), intent(out) :: gnrm,gnrm_zero
         real(wp), dimension(npsidim), intent(inout) :: hpsi
-        type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
-        type(workarrays_quartic_convolutions),dimension(orbs%norbp),intent(inout),optional :: linear_precond_convol_workarrays !< convolution workarrays for the linear case
-        type(workarr_precond),dimension(orbs%norbp),intent(inout),optional :: linear_precond_workarrays !< workarrays for the linear case
+        type(confpot_data), dimension(orbs%norbp), intent(in), optional :: confdatarr
         END SUBROUTINE preconditionall2
       end interface
 
@@ -277,7 +274,7 @@ module module_interfaces
          type(orbitals_data), intent(in) :: orbs
          type(local_zone_descriptors), intent(in) :: Lzd
          type(gaussian_basis), intent(inout) :: G
-         real(wp), dimension(array_dim(Lzd%Glr),orbs%norbp), intent(out) :: psi
+         real(wp), dimension(array_dim(Lzd%Glr)*orbs%norbp*orbs%nspinor), intent(out) :: psi
          real(wp), dimension(:,:), pointer :: coeffs
         END SUBROUTINE restart_from_gaussians
       end interface
@@ -349,19 +346,6 @@ module module_interfaces
        integer,dimension(orbse%norb), optional, intent(in):: mapping
        real(gp),dimension(at%astruct%ntypes),intent(in),optional:: quartic_prefactor
         END SUBROUTINE AtomicOrbitals
-      end interface
-
-      interface
-        subroutine apply_potential(n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot,psir,pot,epot,&
-            &   ibyyzz_r) !optional
-         use module_precisions, only: gp,dp,wp
-         implicit none
-         integer, intent(in) :: n1,n2,n3,nl1,nl2,nl3,nbuf,nspinor,npot
-         real(wp), dimension(-nl1:2*n1+2+nl1,-nl2:2*n2+2+nl2,-nl3:2*n3+2+nl3,nspinor), intent(inout) :: psir
-         real(wp), dimension(-nl1:2*n1+2+nl1-4*nbuf,-nl2:2*n2+2+nl2-4*nbuf,-nl3:2*n3+2+nl3-4*nbuf,npot), intent(in) :: pot
-         integer, dimension(2,-14:2*n2+16,-14:2*n3+16), intent(in), optional :: ibyyzz_r
-         real(gp), intent(out) :: epot
-        END SUBROUTINE apply_potential
       end interface
 
 
@@ -440,7 +424,7 @@ module module_interfaces
 
 
       interface
-        subroutine local_analysis(iproc,nproc,dir_output,hx,hy,hz,at,rxyz,lr,&
+        subroutine local_analysis(iproc,nproc,dir_output,at,rxyz,lzd,&
           orbs,orbsv,psi,psivirt)
         use module_precisions, only: gp,wp
         use module_types
@@ -448,8 +432,7 @@ module module_interfaces
          implicit none
          integer, intent(in) :: iproc,nproc
          character(len=*), intent(in) :: dir_output
-         real(gp), intent(in) :: hx,hy,hz
-         type(locreg_descriptors), intent(in) :: lr
+         type(local_zone_descriptors), intent(in) :: Lzd
          type(orbitals_data), intent(in) :: orbs,orbsv
          type(atoms_data), intent(in) :: at
          real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz
@@ -731,7 +714,7 @@ module module_interfaces
 
        interface
          subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,&
-            & dry_run,in,atoms,rxyz,OCLconv,&
+            & dry_run,in,atoms,rxyz,GPU,&
             orbs,lnpsidim_orbs,lnpsidim_comp,lorbs,Lzd,Lzd_lin,nlpsp,comms,&
             ref_frags, denspot, locregcenters, inwhichlocreg_old, onwhichatom_old, &
             norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
@@ -747,7 +730,7 @@ module module_interfaces
          type(input_variables), intent(inout) :: in
          type(atoms_data), intent(inout) :: atoms
          real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
-         logical, intent(in) :: OCLconv
+         type(GPU_pointers), intent(in) :: GPU
          type(orbitals_data), intent(inout) :: orbs,lorbs
          type(local_zone_descriptors), intent(inout) :: Lzd, Lzd_lin
          type(DFT_local_fields), intent(out), optional :: denspot

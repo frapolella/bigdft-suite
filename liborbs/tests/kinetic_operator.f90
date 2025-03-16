@@ -6,6 +6,7 @@ program kinetic_operator
   use f_functions
   use locregs
   use locreg_operations
+  use liborbs_workarrays
   use f_trees
   use numerics
   use multipole_preserving
@@ -16,7 +17,7 @@ program kinetic_operator
   type(locreg_descriptors) :: lr
   real(f_double), dimension(3) :: kpoint,oxyz,hgrids,hgrids_init,acell_cur
   type(f_tree) :: dict_posinp
-  type(workarrays_projectors) :: wp
+  type(workarr_tensor_prod) :: wp
   type(workarr_sumrho) :: w
   type(workarr_locham) :: wl
   real(f_double), dimension(:), allocatable :: psi,tpsi
@@ -170,7 +171,7 @@ program kinetic_operator
       !call define_lr(lr,dict_posinp,crmult,frmult,hgrids)
     
       call f_tree_free(dict_posinp)
-      call allocate_workarrays_projectors(lr%mesh_coarse%ndims, wp)
+      call initialize_work_arrays_tensor_prod(lr, 1, 1, wp)
       psi=f_malloc0(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='psi')
       tpsi=f_malloc0(lr%wfd%nvctr_c+7*lr%wfd%nvctr_f,id='tpsi')
     
@@ -316,7 +317,7 @@ program kinetic_operator
       call deallocate_work_arrays_locham(wl)
     
       call finalize_real_space_conversion()
-      call deallocate_workarrays_projectors(wp)
+      call deallocate_work_arrays_tensor_prod(wp)
       call deallocate_work_arrays_sumrho(w)
       call deallocate_locreg_descriptors(lr)
       call f_free(projector_real)
@@ -397,20 +398,6 @@ program kinetic_operator
   call f_free(acell_var)
 
   call f_lib_finalize()
-
-  contains
-
-    subroutine project(psi,method)
-      use f_enums
-      implicit none
-      type(f_enumerator), intent(in) :: method
-      real(f_double), dimension(*) :: psi
-!!$      call gaussian_to_wavelets_locreg(lr%mesh_coarse,0,&
-!!$           1,coeff,expo,UNINITIALIZED(1.0_f_double),&
-!!$           1,1,rxyz,kpoint,&
-!!$           1,lr,wp,psi,method=method)
-    end subroutine project    
-
 end program kinetic_operator
 
     subroutine real_space_gaussian(ncplx_g,n,l,ider,nterm_max,coeff,expo,acelli,acell,k,rxyz,oxyz,lr,gaussian,pt,iproc)
@@ -435,12 +422,7 @@ end program kinetic_operator
       real(f_double), dimension(lr%mesh%ndim), intent(out) :: gaussian
       integer, intent(in) :: pt,iproc
       ! Local variables
-      integer, dimension(2*l-1) :: nterms
-      integer, dimension(nterm_max,3,2*l-1) :: lxyz
-      real(f_double), dimension(ncplx_g) :: sigma_and_expo
-      real(f_double), dimension(ncplx_g,nterm_max,2*l-1) :: factors
       type(box_iterator) :: bit
-      type(gaussian_real_space) :: g
       type(f_function), dimension(3) :: funcs
       real(f_double), dimension(3) :: noxyz,ex
       real(f_double) :: fact,sumv,length,Itot
@@ -553,10 +535,6 @@ end program kinetic_operator
       type(locreg_descriptors), intent(in) :: lr
       real(f_double), dimension(lr%mesh%ndim), intent(out) :: gaussian
       ! Local variables
-      integer, dimension(2*l-1) :: nterms
-      integer, dimension(nterm_max,3,2*l-1) :: lxyz
-      real(f_double), dimension(ncplx_g) :: sigma_and_expo
-      real(f_double), dimension(ncplx_g,nterm_max,2*l-1) :: factors
       integer :: m,i
       type(box_iterator) :: bit
       type(f_function), dimension(3) :: funcs

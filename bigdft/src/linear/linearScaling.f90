@@ -16,7 +16,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use module_types
   use module_interfaces, only: write_eigenvalues_data, &
        & write_orbital_density,inputguessconfinement
-  use get_basis, only: getLocalizedBasis, allocate_precond_arrays, deallocate_precond_arrays
+  use get_basis, only: getLocalizedBasis
   use get_kernel, only: get_coeff, calculate_gap_FOE !, coeff_weight_analysis
   use yaml_output
   use module_fragments
@@ -45,7 +45,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
-  use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond
   use locregs_init, only: small_to_large_locreg
   use locregs
   use public_enums
@@ -117,8 +116,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
 !!$ real(kind=8), dimension(:), allocatable :: ovrlp_cropped
   integer :: target_function, nit_basis, ieval
   logical :: keep_value
-  type(workarrays_quartic_convolutions), dimension(:), pointer :: precond_convol_workarrays
-  type(workarr_precond), dimension(:), pointer :: precond_workarrays
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
   integer, dimension(:,:), allocatable :: ioffset_isf
   integer :: is1, is2, is3, ie1, ie2, ie3, i1, i2, i3, ii, jj, info, ist
@@ -359,7 +356,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
      !!call f_free(tmparr)
 
      if (rho_negative) then
-         call corrections_for_negative_charge(iproc, nproc, at, denspot)
+         call corrections_for_negative_charge(iproc, nproc, denspot)
          !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
          !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
          !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -619,7 +616,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%lin%early_stop, input%lin%gnrm_dynamic, input%lin%min_gnrm_for_dynamic, &
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, &
-                  precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
                   input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
@@ -634,7 +630,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   input%lin%early_stop, input%lin%gnrm_dynamic, input%lin%min_gnrm_for_dynamic, &
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
                   input%correction_co_contra, &
-                  precond_convol_workarrays, precond_workarrays, &
                   wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
                   input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   cdft, input%frag, ref_frags, &
@@ -648,7 +643,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                   ratio_deltas,orthonormalization_on,input%lin%extra_states,itout,conv_crit_TMB,input%experimental_mode,&
                   input%lin%early_stop, input%lin%gnrm_dynamic, input%lin%min_gnrm_for_dynamic, &
                   can_use_ham, norder_taylor, input%lin%max_inversion_error, input%kappa_conv,&
-                  input%correction_co_contra, precond_convol_workarrays, precond_workarrays, &
+                  input%correction_co_contra, &
                   wt_philarge, wt_hphi, wt_phi, input%lin%fragment_calculation, &
                   input%lin%reset_DIIS_history, input%store_overlap_matrices, input,&
                   hphi_pspandkin=hphi_pspandkin,eproj=eproj,ekin=ekin)
@@ -1278,7 +1273,7 @@ end if
                tmb%collcom_sr, tmb%linmat%smat(3), tmb%linmat%auxl, tmb%linmat%kernel_, denspot%dpbox%ndimrhopot, &
                denspot%rhov, rho_negative)
           if (rho_negative) then
-              call corrections_for_negative_charge(iproc, nproc, at, denspot)
+              call corrections_for_negative_charge(iproc, nproc, denspot)
           end if
           !!call multipole_analysis_driver(iproc, nproc, lmax, input%ixc, tmb%linmat%smmd, &
           !!     tmb%linmat%smat(1), tmb%linmat%smat(2), tmb%linmat%smat(3), &
@@ -1533,7 +1528,7 @@ end if
   !!call vcopy(tmb%linmat%smat(3)%nvctr, tmparr(1), 1, tmb%linmat%kernel_%matrix_compr(1), 1)
   !!call f_free(tmparr)
   if (rho_negative) then
-      call corrections_for_negative_charge(iproc, nproc, at, denspot)
+      call corrections_for_negative_charge(iproc, nproc, denspot)
       !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
       !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
       !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -1555,7 +1550,6 @@ end if
     subroutine allocate_work_arrays()
        implicit none
 
-       call allocate_precond_arrays(tmb%orbs, tmb%lzd, tmb%confdatarr, precond_convol_workarrays, precond_workarrays)
        wt_philarge = work_transpose_null()
        wt_hphi = work_transpose_null()
        wt_phi = work_transpose_null()
@@ -1568,7 +1562,6 @@ end if
     ! copied here to improve code readability
     subroutine deallocate_work_arrays()
        implicit none
-          call deallocate_precond_arrays(tmb%orbs, tmb%lzd, precond_convol_workarrays, precond_workarrays)
           call deallocate_work_transpose(wt_philarge)
           call deallocate_work_transpose(wt_hphi)
           call deallocate_work_transpose(wt_phi)
@@ -1826,7 +1819,7 @@ end if
            !!call vcopy(tmb%linmat%smat(3)%nvctr, tmparr(1), 1, tmb%linmat%kernel_%matrix_compr(1), 1)
            !!call f_free(tmparr)
            if (rho_negative) then
-               call corrections_for_negative_charge(iproc, nproc, at, denspot)
+               call corrections_for_negative_charge(iproc, nproc, denspot)
                !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
                !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
                !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -1865,7 +1858,7 @@ end if
               call check_negative_rho(input%nspin, KSwfn%Lzd%Glr%mesh%ndims(1)*KSwfn%Lzd%Glr%mesh%ndims(2)*denspot%dpbox%n3d, &
                    denspot%rhov, rho_negative)
               if (rho_negative) then
-                  call corrections_for_negative_charge(iproc, nproc, at, denspot)
+                  call corrections_for_negative_charge(iproc, nproc, denspot)
               end if
 
               if ((pnrm<convCritMix .or. it_scc==nit_scc)) then
@@ -2461,7 +2454,7 @@ end if
       !!call vcopy(tmb%linmat%smat(3)%nvctr, tmparr(1), 1, tmb%linmat%kernel_%matrix_compr(1), 1)
       !!call f_free(tmparr)
       if (rho_negative) then
-          call corrections_for_negative_charge(iproc, nproc, at, denspot)
+          call corrections_for_negative_charge(iproc, nproc, denspot)
           !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
           !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
           !!call clean_rho(iproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)

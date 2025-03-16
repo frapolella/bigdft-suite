@@ -15,7 +15,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
     use f_utils, only: f_zero
     use time_profiling, only: f_timing
     use dynamic_memory
-    use workarrays
+    use psolver_workarrays
     use box
     use PStypes
     use PScore
@@ -189,7 +189,7 @@ subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p
      md1,md2,md3p,rho,zf,pot,eh)
     use f_enums
     use PSbase
-    use workarrays, only: GPU_workarrays
+    use psolver_workarrays, only: GPU_workarrays
     use gpu_utils_interfaces
     use gpu_fft_interfaces
     implicit none

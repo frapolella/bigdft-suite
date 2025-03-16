@@ -7,6 +7,162 @@
 !!   or http://www.gnu.org/copyleft/gpl.txt .
 !!   For the list of contributors, see ~/AUTHORS 
 
+module liborbs_potentials
+  use liborbs_precisions
+  implicit none
+  private
+
+  !> Information for the confining potential to be used in TMB scheme
+  !! The potential is supposed to be defined as prefac*(r-rC)**potorder
+  type, public :: confpot_data
+     integer :: potorder                !< Order of the confining potential
+     integer, dimension(3) :: ioffset   !< Offset for the coordinates of potential lr in global region
+     real(gp) :: prefac                 !< Prefactor
+     real(gp), dimension(3) :: hh       !< Grid spacings in ISF grid
+     real(gp), dimension(3) :: rxyzConf !< Confining potential center in global coordinates
+     real(gp) :: damping                !< Damping factor to be used after the restart
+  end type confpot_data
+
+  public :: nullify_confpot_data
+  public :: confinement_data
+
+  public psir_to_vpsi
+
+contains
+  
+  pure subroutine nullify_confpot_data(c)
+    use f_precisions, only: UNINITIALIZED
+    implicit none
+    type(confpot_data), intent(out) :: c
+    c%potorder = 0
+    !the rest is not useful
+    c%prefac      = UNINITIALIZED(c%prefac)
+    c%hh(1)       = UNINITIALIZED(c%hh(1))
+    c%hh(2)       = UNINITIALIZED(c%hh(2))
+    c%hh(3)       = UNINITIALIZED(c%hh(3))
+    c%rxyzConf(1) = UNINITIALIZED(c%rxyzConf(1))
+    c%rxyzConf(2) = UNINITIALIZED(c%rxyzConf(2))
+    c%rxyzConf(3) = UNINITIALIZED(c%rxyzConf(3))
+    c%ioffset(1)  = UNINITIALIZED(c%ioffset(1))
+    c%ioffset(2)  = UNINITIALIZED(c%ioffset(2))
+    c%ioffset(3)  = UNINITIALIZED(c%ioffset(3))
+    c%damping     = UNINITIALIZED(c%damping)
+
+  end subroutine nullify_confpot_data
+  
+  function confinement_data(confpotorder, potentialprefac, lr, rxyz, gmesh) result(confdata)
+    use liborbs_precisions
+    use locregs
+    use box, only: cell
+    implicit none
+    integer, intent(in) :: confpotorder
+    real(gp), intent(in) :: potentialprefac
+    type(locreg_descriptors), intent(in) :: lr
+    real(gp), dimension(3), intent(in) :: rxyz
+    type(cell), intent(in) :: gmesh
+    type(confpot_data) :: confdata
+
+    confdata%potorder = confpotorder
+    confdata%prefac = potentialprefac
+    confdata%hh = lr%mesh%hgrids
+    confdata%rxyzConf = rxyz
+    confdata%ioffset = get_isf_offset(lr, gmesh)
+    confdata%damping = 1.0_gp
+  end function confinement_data
+
+  !> apply the potential to the psir wavefunction and calculate potential energy
+  subroutine psir_to_vpsi(npot,nspinor,lr,pot,vpsir,epot,confdata,vpsir_noconf,econf)
+    use dynamic_memory
+    use at_domain, only: domain_geocode
+    use locregs
+    implicit none
+    integer, intent(in) :: npot,nspinor
+    type(locreg_descriptors), intent(in) :: lr !< localization region of the wavefunction
+    real(wp), dimension(lr%mesh%ndim,npot), intent(in) :: pot
+    real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout) :: vpsir
+    real(gp), intent(out) :: epot
+    type(confpot_data), intent(in), optional :: confdata !< data for the confining potential
+    real(wp), dimension(lr%mesh%ndim,nspinor), intent(inout), optional :: vpsir_noconf !< wavefunction with  the potential without confinement applied
+    real(gp), intent(out),optional :: econf !< confinement energy
+    !local variables
+    logical :: confining
+    integer, dimension(3) :: ishift !temporary variable in view of wavefunction creation
+
+    call f_routine(id='psir_to_vpsi')
+
+    !write(*,'(a,a4,2l5)') 'in psir_to_vpsi: lr%geocode, present(vpsir_noconf), present(econf)', lr%geocode, present(vpsir_noconf), present(econf)
+
+    epot=0.0_gp
+    ishift=(/0,0,0/)
+    confining=present(confdata)
+    if (confining) confining= (confdata%potorder /=0)
+
+    if (confining) then
+!!$         if (lr%geocode == 'F') then
+       if (domain_geocode(lr%mesh%dom) == 'F') then
+          if (present(vpsir_noconf)) then
+             if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
+             !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+             call apply_potential_lr_conf_noconf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                  lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                  ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                  nspinor,npot,vpsir,pot,epot,&
+                  confdata,lr%bounds%ibyyzz_r,vpsir_noconf,econf)
+             !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r,psir_noconf=vpsir_noconf,econf=econf)
+          else
+             !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+             call apply_potential_lr_conf(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                  lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+                  ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+                  nspinor,npot,vpsir,pot,epot,&
+                  confdata,lr%bounds%ibyyzz_r)
+             !confdata=confdata,ibyyzz_r=lr%bounds%ibyyzz_r)
+          end if
+       else
+!!!if (present(vpsir_noconf)) then
+!!!if (.not.present(econf)) stop 'ERROR: econf must be present when vpsir_noconf is present!'
+!!!!call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+!!!    call apply_potential_lr_conf_noconf_nobounds(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+!!!         lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+!!!         ishift,lr%d%n2,lr%d%n3,&
+!!!         nspinor,npot,vpsir,pot,epot,&
+!!!         confdata,vpsir_noconf,econf)
+!!!         !confdata=confdata)
+!!!else
+          call apply_potential_lr_conf_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+               lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+               ishift,&
+               nspinor,npot,vpsir,pot,epot,&
+               confdata)
+          !confdata=confdata)
+!!! end if
+       end if
+
+    else
+
+!!$         if (lr%geocode == 'F') then
+       if (domain_geocode(lr%mesh%dom) == 'F') then
+          !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+          call apply_potential_lr_bounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+               lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+               ishift,lr%mesh_coarse%ndims(2)-1,lr%mesh_coarse%ndims(3)-1,&
+               nspinor,npot,vpsir,pot,epot,&
+               lr%bounds%ibyyzz_r)
+          !     ibyyzz_r=lr%bounds%ibyyzz_r)
+       else
+          !call apply_potential_lr(lr%d%n1i,lr%d%n2i,lr%d%n3i,&
+          call apply_potential_lr_nobounds(lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+               lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
+               ishift,&
+               nspinor,npot,vpsir,pot,epot)
+       end if
+    end if
+
+    call f_release_routine()
+
+  end subroutine psir_to_vpsi
+
+end module liborbs_potentials
 
 !> Routine for applying the local potential
 !! Support the adding of a confining potential and the localisation region of the potential
@@ -15,7 +171,7 @@ subroutine apply_potential_lr_conf_noconf(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n
   use liborbs_precisions
   use dynamic_memory
   use dictionaries, only: f_err_raise
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   implicit none
   integer, intent(in) :: n1i,n2i,n3i,n1ip,n2ip,n3ip,n2,n3,nspinor,npot
   integer, dimension(3), intent(in) :: ishift !<offset of potential box in wfn box coords.
@@ -205,7 +361,7 @@ subroutine apply_potential_lr_conf(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n3,&
   use liborbs_precisions
   use dynamic_memory
   use dictionaries, only: f_err_raise 
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   implicit none
   integer, intent(in) :: n1i,n2i,n3i,n1ip,n2ip,n3ip,n2,n3,nspinor,npot
   integer, dimension(3), intent(in) :: ishift !<offset of potential box in wfn box coords.
@@ -361,7 +517,7 @@ END SUBROUTINE apply_potential_lr_conf
 subroutine apply_potential_lr_conf_nobounds(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,nspinor,npot,psir,pot,epot,confdata)
   use liborbs_precisions
   use dynamic_memory
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   implicit none
   integer, intent(in) :: n1i,n2i,n3i,n1ip,n2ip,n3ip,nspinor,npot
   integer, dimension(3), intent(in) :: ishift !<offset of potential box in wfn box coords.
@@ -848,7 +1004,7 @@ END SUBROUTINE apply_potential_lr_conf_nobounds
 subroutine apply_potential_lr_nobounds(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,nspinor,npot,psir,pot,epot)
   use liborbs_precisions
   use dynamic_memory
-  use locreg_operations, only: confpot_data
+  use liborbs_potentials, only: confpot_data
   implicit none
   integer, intent(in) :: n1i,n2i,n3i,n1ip,n2ip,n3ip,nspinor,npot
   integer, dimension(3), intent(in) :: ishift !<offset of potential box in wfn box coords.
@@ -1046,7 +1202,6 @@ END SUBROUTINE apply_potential_lr_nobounds
 subroutine apply_potential_lr_bounds(n1i,n2i,n3i,n1ip,n2ip,n3ip,ishift,n2,n3,nspinor,npot,psir,pot,epot,ibyyzz_r)
   use liborbs_precisions
   use dynamic_memory
-  use locreg_operations,  only: confpot_data
   implicit none
   integer, intent(in) :: n1i,n2i,n3i,n1ip,n2ip,n3ip,n2,n3,nspinor,npot
   integer, dimension(3), intent(in) :: ishift !<offset of potential box in wfn box coords.

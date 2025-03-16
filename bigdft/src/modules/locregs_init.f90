@@ -26,27 +26,38 @@ module locregs_init
   contains
 
     !> form a locreg given atoms. Should be used to create the Glr localisation region
-    subroutine lr_set(lr,iproc,OCLconv,dump,crmult,frmult,hgrids,rxyz,atoms,calculate_bounds,output_grid)
+    subroutine lr_set(lr,iproc,GPU,dump,crmult,frmult,hgrids,rxyz,atoms,calculate_bounds,output_grid)
+      use f_precisions, only: f_address
       use module_interfaces
       use locregs
       use module_atoms
       use module_precisions, only: gp
+      use module_types
       use yaml_output
       implicit none
       type(locreg_descriptors), intent(out) :: lr
       integer, intent(in) :: iproc
-      logical, intent(in) :: OCLconv,dump
+      type(GPU_pointers), intent(in) :: GPU
+      logical, intent(in) :: dump
       type(atoms_data), intent(inout) :: atoms
       real(gp), intent(in) :: crmult,frmult
       real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
       real(gp), dimension(3), intent(inout) :: hgrids
       logical, intent(in) :: calculate_bounds,output_grid
 
+      real(kind=8) :: rqueue, rcontext
+      integer(f_address) :: queue, context
+      equivalence(rcontext, context)
+      equivalence(rqueue, queue)
+      rcontext = GPU%context_handle
+      rqueue = GPU%queue_handle
+
       lr=locreg_null()
       call system_size(atoms,rxyz,crmult,frmult,&
-           hgrids(1),hgrids(2),hgrids(3),OCLconv,lr)
+           hgrids(1),hgrids(2),hgrids(3),context /= 0_f_address,lr)
       if (iproc == 0 .and. dump) call print_atoms_and_grid(lr, atoms, rxyz, &
            hgrids(1),hgrids(2),hgrids(3))
+      call lr_attach_gpu(lr, context, queue)
       call createWavefunctionsDescriptors(iproc,hgrids(1),hgrids(2),hgrids(3),atoms,&
            rxyz,crmult,frmult,calculate_bounds,lr, output_grid)
       if (iproc == 0 .and. dump) then

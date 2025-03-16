@@ -384,7 +384,7 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
    use module_precisions
    use module_types
    use module_interfaces, only: partial_density_free
-   use locreg_operations
+   use liborbs_functions
    use locregs
    use at_domain, only: domain_geocode
    use module_bigdft_arrays
@@ -400,12 +400,10 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
    !local variables
    character(len=*), parameter :: subname='local_partial_density'
    integer :: iorb !n(c) i1,i2,i3,ii 
-   integer :: oidx,sidx,nspinn,npsir,ncomplex
+   integer :: oidx,nspinn,npsir,ncomplex
    real(gp) :: hfac,spinval
-   type(workarr_sumrho) :: w
-   real(wp), dimension(:,:), allocatable :: psir
-
-   call initialize_work_arrays_sumrho(lr,w)
+   type(wvf_manager) :: manager
+   type(wvf_mesh_view) :: psir
 
    !components of wavefunction in real space which must be considered simultaneously
    !and components of the charge density
@@ -419,10 +417,7 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
       ncomplex=orbs%nspinor-1
    end if
 
-   psir = f_malloc((/ int(lr%mesh%ndim), npsir /),id='psir')
-   !initialisation
-   !print *,iproc,'there'
-   if (domain_geocode(lr%mesh%dom) == 'F') call f_zero(psir)
+   manager = wvf_manager_new(npsir)
 
    do iorb=1,orbs%norbp
       !print *,'norbp',orbs%norbp,orbs%norb,orbs%nkpts,orbs%kwgts,orbs%iokpt,orbs%occup
@@ -434,12 +429,10 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
          !sum for complex function case, npsir=1 in that case
          do oidx=0,ncomplex
 
+            psir = wvf_view_on_daub(manager, lr, psi(1,oidx+1,iorb))
+
 !!$      print *,'iorb+orbs%isorb,SUMRHO',iorb+orbs%isorb,&
 !!$                sum(psi(:,1,iorb))
-
-            do sidx=1,npsir
-               call daub_to_isf(lr,w,psi(1,oidx+sidx,iorb),psir(1,sidx))
-            end do
 
             !print *,'iorb,nrm',iorb,npsir,&
             !     nrm2(lr%d%n1i*lr%d%n2i*lr%d%n3i*npsir,psir(1,1),1)
@@ -448,16 +441,17 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
 
                call partial_density_free(rsflag,nproc,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                   &   npsir,nspinn,nrhotot,&
-                  &   hfac,nscatterarr,spinval,psir,rho_p,lr%bounds%ibyyzz_r)
+                  &   hfac,nscatterarr,spinval,psir%c%mem,rho_p,lr%bounds%ibyyzz_r)
 
             else
 
                call partial_density(rsflag,nproc,lr%mesh%ndims(1),lr%mesh%ndims(2),lr%mesh%ndims(3),&
                   &   npsir,nspinn,nrhotot,&
-                  &   hfac,nscatterarr,spinval,psir,rho_p)
+                  &   hfac,nscatterarr,spinval,psir%c%mem,rho_p)
 
             end if
 
+            call wvf_manager_release(manager)
          end do
       end if
 
@@ -467,9 +461,7 @@ subroutine local_partial_density(nproc,rsflag,nscatterarr,&
 
    enddo
    
-
-   call f_free(psir)
-   call deallocate_work_arrays_sumrho(w)
+   call wvf_deallocate_manager(manager)
 
 END SUBROUTINE local_partial_density
 

@@ -490,7 +490,7 @@ contains
 
 
   subroutine calculate_fragment_density(frag,ndimrho,tmb,iorb_start,charge,atoms,rxyz,denspot)
-    use locreg_operations, only: Lpsi_to_global2,workarr_sumrho,initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho
+    use liborbs_functions
     use module_bigdft_mpi
     use module_bigdft_profiling
     use locregs
@@ -508,10 +508,11 @@ contains
     integer :: iiorb, ilr, ind, indg, indr, ipt, jjorb, iorb, itmb, ispin
     real(kind=gp),dimension(:,:,:), allocatable :: kernel
     real(kind=gp),dimension(:,:), allocatable :: fcoeff
-    real(kind=wp),dimension(:), allocatable :: gpsi
     real(kind=wp),dimension(:), allocatable :: psir
     real(kind=gp) :: total_charge, tt, tt1, factor, hxh, hyh, hzh
-    type(workarr_sumrho) :: w
+    type(wvf_manager) :: manager
+    type(wvf_daub_view) :: gpsi
+    type(wvf_mesh_view) :: tmp
 
     ! calculate fragment density and store in frag%fbasis%density
     ! allocate to cover whole simulation cell or just the fragment region?
@@ -550,8 +551,7 @@ contains
     indg=1
     indr=1
 
-    gpsi=f_malloc0(array_dim(tmb%Lzd%glr),id='gpsi')
-    call initialize_work_arrays_sumrho(tmb%lzd%glr,w)
+    manager = wvf_manager_new()
     psir=f_malloc(tmb%lzd%glr%mesh%ndim*frag%fbasis%forbs%norb,id='psir')
 
     do iiorb=1,tmb%orbs%norb
@@ -563,19 +563,17 @@ contains
           exit
        end if
 
-       call Lpsi_to_global2(array_dim(tmb%Lzd%Llr(ilr)), &
-            array_dim(tmb%Lzd%glr), &
-            1, 1, tmb%Lzd%glr, tmb%Lzd%Llr(ilr), tmb%psi(ind:), gpsi(indg:))
-
-       call daub_to_isf(tmb%lzd%glr, w, gpsi(indg), psir(indr))
+       gpsi = wvf_view_on_daub_glr(manager, tmb%Lzd%glr, tmb%Lzd%Llr(ilr), tmb%psi(ind))
+       tmp = wvf_view_to_mesh(gpsi, psir(indr))
 
        !indg = indg + array_dim(tmb%Lzd%glr)
        ind = ind + array_dim(tmb%Lzd%Llr(ilr))
        indr = indr + int(tmb%lzd%glr%mesh%ndim)
+
+       call wvf_manager_release(manager)
     end do
 
-    call deallocate_work_arrays_sumrho(w)
-    call f_free(gpsi)
+    call wvf_deallocate_manager(manager)
 
 
     ! calculate density using kernel and psi

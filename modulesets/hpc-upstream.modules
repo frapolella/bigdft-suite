@@ -51,11 +51,11 @@
   </cmake>
 
   <cmake id="dbfft" use-ninja="no">
-     <branch repo="dbfft"  module="v0.5.1.tar.gz" version="0.5.1" checkoutdir="dbfft-0.5.1" rename-tarball="${name}-${version}.tar.gz"/>
+     <branch repo="dbfft"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dbfft-0.6.0" rename-tarball="${name}-${version}.tar.gz"/>
      <dependencies>
       <if condition-set="no_intel_gpu">
          <dep package="levelzero"/>
-         <!-- <dep package="intelruntime"/> -->
+         <dep package="intelruntime"/>
       </if>
     </dependencies>
   </cmake>

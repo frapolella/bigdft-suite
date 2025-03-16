@@ -5,20 +5,6 @@ commodity functions which are used on the context of PyBigDFT.
 """
 from remotemanager import Dataset
 
-class RemoteFunction(Dataset):
-    """A function which is executed remotely.
-
-    This class subclasses `Dataset` and provides facilities to run
-    a single function. The approach is useful for functions which
-    have to be executed once.
-
-    """
-
-    def run(self, *args, **kwargs):
-        super().run(*args, **kwargs)
-
-
-
 def computerparser(resources):
     """Function to define a generic computer as a resource_parser.
 
@@ -318,9 +304,17 @@ def code_updater(remote_sourcedir, **kwargs):
         ds.fetch_results()
         assert all(ds.is_finished), name+' dataset not correctly ended'
         print(ds.results[0])
+        print('Errors:')
+        print(ds.errors[0])
         
-    from remotemanager import BaseComputer, Dataset
+    from remotemanager import Dataset, Script
+    try:
+        from remotemanager import Computer
+    except Exception as e:
+        from remotemanager import BaseComputer as Computer
+
     from os import environ
+    from futile.Utils import kw_pop
    
     template_push="""#!/bin/bash
 export SOURCEDIR=#sourcedir:default=$BIGDFT_SUITE_SOURCES#
@@ -332,7 +326,7 @@ export REMOTE_BRANCH=#intermediate_branch:default=tmp_update#
 export GIT="#git_command:default=git#"
 export GIT_SSH_COMMAND="#git_ssh:default=ssh#" #environment variable for git
 export REMOTE_URL=git+ssh://${REMOTE}${REMOTE_SOURCEDIR}
-echo "Including $REMOTE_URL as $REMOTE"
+echo "Including $REMOTE_URL as $REMOTE_ID"
 if ${GIT} remote -v | grep -Fq "${REMOTE_ID}"; then ${GIT} remote set-url ${REMOTE_ID} ${REMOTE_URL}; else ${GIT} remote add ${REMOTE_ID} ${REMOTE_URL}; fi
 echo "Delete remote target if non empty"
 ${GIT} push ${REMOTE_ID} --delete ${REMOTE_BRANCH}
@@ -351,24 +345,38 @@ git checkout ${BRANCH}
 git merge ${REMOTE_BRANCH}
 echo 'Merging finished'"""
 
-    localhost = BaseComputer(template=template_push)
-    url = BaseComputer(template=template_update, **kwargs)
-    push = Dataset(None, name='push_to_remote',
-                   url=localhost,
-                   remote_dir=kwargs.get('sourcedir', environ['BIGDFT_SUITE_SOURCES']),                  
-                   **kwargs)
+    kwargs_tmp, template = kw_pop('template',
+                                  None,
+                                  **kwargs)
+    kwargs_tmp, remote = kw_pop('remote',
+                                None,
+                                **kwargs_tmp)
+
+
+    push_script = Script(template=template_push, **kwargs_tmp)
+    update_script = Script(template=template_update, **kwargs_tmp)
+
+    # localhost = Computer(template=template_push)
+    # url = Computer(template=template_update, **kwargs)
+    url = Computer(template=template,**kwargs_tmp)
+    if remote is None:
+        remote = url.host.split('.')[0]
+    push = Dataset(push_script, name='push_to_remote',
+                   # url=localhost,
+                   remote_dir=kwargs.get('sourcedir', environ['BIGDFT_SUITE_SOURCES']),
+                   **kwargs_tmp)
     push.wipe_runs()
-    push.append_run(git_ssh=kwargs.get('git_ssh', url.ssh.rstrip(url.userhost)),
-                    host_id=url.userhost,
-                    remote_sourcedir=remote_sourcedir)
+    push.append_run(arguments=dict(git_ssh=kwargs.get('git_ssh', url.ssh.rstrip(url.userhost)),
+                    host_id=url.userhost,remote=remote,
+                    remote_sourcedir=remote_sourcedir))
     async_run(push, 'Push')
     push.hard_reset()
 
-    update = Dataset(None, name='update_remote',
+    update = Dataset(update_script, name='update_remote',
                      url=url,
-                     remote_dir=remote_sourcedir, **kwargs)
+                     remote_dir=remote_sourcedir, **kwargs_tmp)
     update.wipe_runs()
-    update.append_run(remote_sourcedir=remote_sourcedir)
+    update.append_run(arguments=dict(remote_sourcedir=remote_sourcedir))
     async_run(update, 'Update')
     update.hard_reset()
     
@@ -451,9 +459,9 @@ module_autogenargs.update({
             'biopython': "", 'simtk': "", 'pdbfixer': "", 'ase': "", 'dill': "", 'dnaviewer': ""
             })
 
-module_autogenargs.update(#autogenargs_update#)
+module_autogenargs.update({#autogenargs_update#})
 
-module_cmakeargs.update(#cmakeargs_update#)
+module_cmakeargs.update({#cmakeargs_update#})
 
 #extra_buildrc_lines#
 
@@ -476,7 +484,7 @@ def code_compiler(builddir, **kwargs):
         builddir: the remote build directory. Dataset will be executed there.
         
         **kwargs: extra arguments to the dataset and url creation, including some specific
-            keywords, like:          
+            keywords,  which have to be put in `arguments` values. Those are:
 
             * python_interpreter: the python interpreter, defaults to ``$PYTHON``.
             
@@ -522,7 +530,11 @@ def code_compiler(builddir, **kwargs):
            The results of this single runner contains the last lines of the stdout file.
 
     """
-    from remotemanager import BaseComputer,Dataset
+    from remotemanager import Dataset, Script, URL
+    try:
+        from remotemanager import Computer
+    except Exception as e:
+        from remotemanager import BaseComputer as Computer
     
     frontend_compilation_template="""
 export BIGDFT_SUITE_SOURCES=#sourcedir#
@@ -530,6 +542,7 @@ export BIGDFT_SUITE_TARBALLDIR=#tarballdir#
 export BIGDFT_SUITE_CHECKOUTROOT=#checkoutroot# && mkdir -p $BIGDFT_SUITE_CHECKOUTROOT
 export BIGDFT_SUITE_PREFIX=#prefix#
 export BIGDFT_SUITE_MODULESETS_DIR=#modulesets#
+export XDG_CACHE_HOME=#cachedir#
 module #module_preload#
 module load #modules#
 export PYTHON=#python_interpreter#
@@ -541,18 +554,18 @@ export BUILD_CONDITIONS="#build_conditions#"
 export ACTUAL_RCFILE=$RCFILE #we should copy the file into a temporary one if suitable
 echo "from os.path import abspath" >> $ACTUAL_RCFILE; echo "extra_prefixes=[" >> $ACTUAL_RCFILE; for prefix in #upstream_prefixes#; do echo "    abspath('${prefix}')," >> $ACTUAL_RCFILE; done; echo "    ]" >> $ACTUAL_RCFILE
 
-#command:default=$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION#
+#compilation_command:default=$PYTHON $BUILDER -f $RCFILE $BUILD_CONDITIONS $ACTION#
 
 echo 'Compilation ended'"""
 
     template = kwargs.pop('template') if 'template' in kwargs else '#!/bin/bash'
     template += frontend_compilation_template
 
-    url = BaseComputer(template=template, **kwargs)
+    url = Computer(template=template, **kwargs)
 
-    compile = Dataset(None, name='compile', url=url, remote_dir=builddir, **kwargs)
+    compile = Dataset(None, name='compile', url=url, remote_dir=builddir,
+                      **kwargs)
     compile.wipe_runs()
-    #compile.append_run()
 
     return compile
        
@@ -970,11 +983,54 @@ leonardo:
 """
 
 
-def get_host_specs(host):
-    """Retrieve the dictionary of the spec and resources of a computer."""
-    import yaml
-    computers = yaml.load(computers_database, Loader=yaml.Loader)
-    return computers[host]
+def get_host_specs(host=None, uri=None, **extra_platform_kwargs):
+    """Retrieve the dictionary of the spec and resources of a computer.
+
+    With this function the specification of a host are retrieved.
+    A dictionary which presents the available platforms and applications
+    is then provided. 
+
+    The platform dictionary can be employed for the instantiation
+    of a `py:class:remotemanager:Computer` class, whereas the application
+    dictionary can be used in the dataset runner arguments
+    (globally or locally).
+
+    Arguments:
+        host (str): the name of the yaml file containing the specification.
+
+        uri (str): path of the directory where the yaml files are defined.
+
+        **extra_platform_kwargs (dict): dictionary of extra arguments which can be
+            employed to update the platform dictionary. This is useful to specify
+            the hostname or the project to be employed in the platform instantiation
+
+    Returns: 
+        tuple: (platforms, applications) the dictionary of
+                the platforms and of the applications available for this host.
+    """
+    from yaml import load, Loader
+    from os.path import abspath, realpath, join, dirname
+    if uri is None:
+        basedir = abspath(dirname(realpath(__file__)))
+    else:
+        basedir = uri
+    with open(join(basedir, host+'.yaml')) as ifile:
+        hostname_dict = load(ifile, Loader=Loader)
+    platforms = {}
+    employed_keys = ['platforms']
+    for platform, cargs in hostname_dict['platforms'].items():
+        employed_keys.append(platform)
+        kwargs = {k:v for k, v in cargs.items() if k != 'kwargs'}
+        for kwarg, key in cargs.get('kwargs',{}).items():
+            employed_keys.append(key)
+            kwargs[kwarg] = hostname_dict[key]
+        kwargs.update(extra_platform_kwargs)
+        platforms[platform] = {k:v for k, v in kwargs.items()}
+
+    applications = {k: v for k, v in hostname_dict.items()
+                    if k not in employed_keys}
+
+    return platforms, applications
 
 
 def get_computer_resources(host=None, computer_spec=None, flavour=None, environment=None):
@@ -1106,30 +1162,30 @@ def recompile_locally(asynchronous=False, **kwargs):
     and the sources are in `$BIGDFT_SUITE_SOURCES`
 
     Args:
-        asynchronous (bool): wait for the compilation to finish
+        asynchronous (bool): do not wait for the compilation to finish
         **kwargs: the args of code_compiler
 
     Returns:
-        str, Dataset: the last lines of output of the compilation or the compilation Dataset,
+        str, Dataset: the output of the compilation or the compilation Dataset,
            if `asynchronous` is False or True respectively.
 
     """
     from os import environ, path, pardir
     from futile.Utils import kw_pop
-    lh=get_computer('localhost')
     kwargs_tmp, builddir = kw_pop('builddir',
                                   path.abspath(path.join(environ['BIGDFT_ROOT'],pardir, pardir)),
                                   **kwargs)
-    kwargs_tmp, sourcedir = kw_pop('sourcedir',
-                                    path.abspath(environ['BIGDFT_SUITE_SOURCES']),
-                                    **kwargs_tmp)
-    ds=code_compiler(url=lh,builddir=builddir,
-                     sourcedir=sourcedir, **kwargs_tmp)
+    kwargs_tmp, action = kw_pop('action',
+                                'buildone -f pybigdft',
+                                **kwargs_tmp)
+    ds = code_compiler(builddir=builddir, **kwargs_tmp)
+    ds.append_run(action=action)
     ds.run(asynchronous=asynchronous)
     if not asynchronous:
         ds.fetch_results()
         output = ds.results[0]
+        errors = ds.errors[0]
         ds.hard_reset()
-        return output
+        return '\n'.join([output, 'Errors:', errors])
     else:
         return ds

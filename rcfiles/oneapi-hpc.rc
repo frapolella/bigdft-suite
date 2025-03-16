@@ -15,6 +15,7 @@ os.environ['I_MPI_CXX']='icpx'
 os.environ['FC']='mpif90'
 os.environ['CC']='mpicc'
 os.environ['CXX']='mpicxx'
+os.environ['F77']='ifx'
 
 def env_configuration():
     return """  """

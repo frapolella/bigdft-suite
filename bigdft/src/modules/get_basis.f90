@@ -4,8 +4,6 @@ module get_basis
 
   !> Public routines
   public :: getLocalizedBasis
-  public :: allocate_precond_arrays
-  public :: deallocate_precond_arrays
 
   contains
 
@@ -17,7 +15,6 @@ module get_basis
         ratio_deltas,ortho_on,extra_states,itout,conv_crit,experimental_mode,early_stop,&
         gnrm_dynamic, min_gnrm_for_dynamic, can_use_ham, order_taylor, max_inversion_error, kappa_conv, &
         correction_co_contra, &
-        precond_convol_workarrays, precond_workarrays, &
         wt_philarge,  wt_hphi, wt_phi, frag_calc, reset_DIIS_history, store_overlap_matrices, input,&
         cdft, input_frag, ref_frags, hphi_pspandkin, eproj, ekin)
       !
@@ -46,7 +43,6 @@ module get_basis
       use transposed_operations, only: calculate_overlap_transposed, build_linear_combination_transposed
       use matrix_operations, only: overlapPowerGeneral, check_taylor_order
       use public_enums
-      use locreg_operations
       use locregs_init, only: small_to_large_locreg
       use coeffs, only: calculate_density_kernel
       use orbitalbasis
@@ -88,8 +84,6 @@ module get_basis
       logical,intent(in) :: experimental_mode
       logical,intent(out) :: can_use_ham
       logical,intent(in) :: correction_co_contra
-      type(workarrays_quartic_convolutions),dimension(tmb%orbs%norbp),intent(inout) :: precond_convol_workarrays
-      type(workarr_precond),dimension(tmb%orbs%norbp),intent(inout) :: precond_workarrays
       type(work_transpose),intent(inout) :: wt_philarge, wt_hphi, wt_phi
       logical, intent(in) :: frag_calc, reset_DIIS_history, store_overlap_matrices
       ! LR: added this as an argument since it's needed for CDFT calculation
@@ -174,10 +168,11 @@ module get_basis
       if (target_function == TARGET_FUNCTION_IS_HYBRID) then
          lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
               denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
-              vpsi_noconf = hpsi_tmp)
+              vpsi_noconf = hpsi_tmp, confdatarr = tmb%confdatarr)
       else
          lt = local_operator_new(tmb%ham_descr%lzd%glr, tmb%orbs, denspot%dpbox, &
-              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp)
+              denspot%xc, denspot%pkernelseq, SIC, denspot%rhov, comgp = tmb%ham_descr%comgp, &
+              confdatarr = tmb%confdatarr)
       end if
 
       delta_energy_prev=1.d100
@@ -289,7 +284,7 @@ module get_basis
                wt_philarge)
 
           call FullHamiltonianApplication(iproc,nproc, lt, at, tmb%orbs, &
-               tmb%ham_descr%Lzd, nlpsp, tmb%confdatarr, &
+               tmb%ham_descr%Lzd, nlpsp, &
                tmb%ham_descr%psi, tmb%hpsi, tmb%paw, energs_base%eH_KS, GPU, &
                pspandkin = hphi_pspandkin)
           if (auxiliary_arguments_present .and. tmb%ham_descr%npsidim_orbs > 0) then
@@ -605,7 +600,6 @@ module get_basis
                experimental_mode, calculate_inverse, &
                correction_co_contra, recovered_old_kernel, hpsi_noprecond=hpsi_tmp, norder_taylor=order_taylor, &
                max_inversion_error=max_inversion_error, &
-               precond_convol_workarrays=precond_convol_workarrays, precond_workarrays=precond_workarrays, &
                wt_hphi=wt_hphi, wt_philarge=wt_philarge, &
                cdft=cdft, input_frag=input_frag, ref_frags=ref_frags)
           !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
@@ -1444,89 +1438,12 @@ module get_basis
 
 
 
-    subroutine allocate_precond_arrays(orbs, lzd, confdatarr, precond_convol_workarrays, precond_workarrays)
-      use module_precisions
-      use module_types
-      use locreg_operations
-      implicit none
-      ! Calling arguments
-      type(orbitals_data),intent(in) :: orbs
-      type(local_zone_descriptors),intent(in) :: lzd
-      type(confpot_data),dimension(orbs%norbp),intent(in) ::  confdatarr
-      type(workarrays_quartic_convolutions),dimension(:),pointer,intent(inout) :: precond_convol_workarrays
-      type(workarr_precond),dimension(:),pointer,intent(inout) :: precond_workarrays
-
-      ! Local variables
-      integer :: iorb, iiorb, ilr, ncplx
-      real(kind=8) :: kx, ky, kz
-      logical :: with_confpot
-
-      allocate(precond_convol_workarrays(orbs%norbp))
-      allocate(precond_workarrays(orbs%norbp))
-      do iorb=1,orbs%norbp
-          iiorb=orbs%isorb+iorb
-          ilr=orbs%inwhichlocreg(iiorb)
-          with_confpot = (confdatarr(iorb)%prefac/=0.d0)
-          call init_local_work_arrays(lzd%llr(ilr), &
-               with_confpot, precond_convol_workarrays(iorb))
-          kx=orbs%kpts(1,orbs%iokpt(iorb))
-          ky=orbs%kpts(2,orbs%iokpt(iorb))
-          kz=orbs%kpts(3,orbs%iokpt(iorb))
-          if (kx**2+ky**2+kz**2 > 0.0_gp .or. orbs%nspinor==2 ) then
-             ncplx=2
-          else
-             ncplx=1
-          end if
-!!$          call allocate_work_arrays(lzd%llr(ilr)%geocode, lzd%llr(ilr)%hybrid_on, &
-          call allocate_work_arrays(lzd%llr(ilr), ncplx, precond_workarrays(iorb))
-      end do
-
-    end subroutine allocate_precond_arrays
-
-
-    subroutine deallocate_precond_arrays(orbs, lzd, precond_convol_workarrays, precond_workarrays)
-      use module_precisions
-      use module_types
-      use locreg_operations
-      implicit none
-      ! Calling arguments
-      type(orbitals_data),intent(in) :: orbs
-      type(local_zone_descriptors),intent(in) :: lzd
-      type(workarrays_quartic_convolutions),dimension(:),pointer,intent(inout) :: precond_convol_workarrays
-      type(workarr_precond),dimension(:),pointer,intent(inout) :: precond_workarrays
-
-      ! Local variables
-      integer :: iorb, iiorb, ilr, ncplx
-      real(kind=8) :: kx, ky, kz
-
-      do iorb=1,orbs%norbp
-          iiorb=orbs%isorb+iorb
-          ilr=orbs%inwhichlocreg(iiorb)
-          call deallocate_workarrays_quartic_convolutions(precond_convol_workarrays(iorb))
-          kx=orbs%kpts(1,orbs%iokpt(iorb))
-          ky=orbs%kpts(2,orbs%iokpt(iorb))
-          kz=orbs%kpts(3,orbs%iokpt(iorb))
-          if (kx**2+ky**2+kz**2 > 0.0_gp .or. orbs%nspinor==2 ) then
-             ncplx=2
-          else
-             ncplx=1
-          end if
-!!$          call deallocate_work_arrays(lzd%llr(ilr)%geocode, lzd%llr(ilr)%hybrid_on, &
-          call deallocate_work_arrays(lzd%llr(ilr)%mesh, lzd%llr(ilr)%hybrid_on, &
-               ncplx, precond_workarrays(iorb))
-      end do
-      deallocate(precond_convol_workarrays)
-      deallocate(precond_workarrays)
-
-    end subroutine deallocate_precond_arrays
-
-
     subroutine calculate_energy_and_gradient_linear(iproc, nproc, it, nit_basis, &
                ldiis, fnrmOldArr, fnrm_old, alpha, trH, trHold, fnrm, alpha_mean, alpha_max, &
                energy_increased, tmb, lhphiold, overlap_calculated, inverse_allocated, &
                energs, hpsit_c, hpsit_f, nit_precond, target_function, correction_orthoconstraint, &
                hpsi_small, experimental_mode, calculate_inverse, correction_co_contra, recovered_old_kernel, &
-               hpsi_noprecond, norder_taylor, max_inversion_error, precond_convol_workarrays, precond_workarrays,&
+               hpsi_noprecond, norder_taylor, max_inversion_error,&
                wt_hphi, wt_philarge, &
                cdft, input_frag, ref_frags)
       use module_precisions
@@ -1548,7 +1465,6 @@ module get_basis
       use public_enums
       use orthonormalization, only: orthoconstraintNonorthogonal
       use locregs
-      use locreg_operations
       use coeffs, only: calculate_kernel_and_energy
       use module_bigdft_arrays
       use wrapper_linalg
@@ -1579,8 +1495,6 @@ module get_basis
       logical, intent(in) :: experimental_mode, calculate_inverse, correction_co_contra, recovered_old_kernel
       real(kind=8), dimension(tmb%npsidim_orbs), intent(out) :: hpsi_small
       real(kind=8), dimension(tmb%npsidim_orbs),intent(out) :: hpsi_noprecond
-      type(workarrays_quartic_convolutions),dimension(tmb%orbs%norbp),intent(inout) :: precond_convol_workarrays
-      type(workarr_precond),dimension(tmb%orbs%norbp),intent(inout) :: precond_workarrays
       type(work_transpose),intent(inout) :: wt_hphi
       type(work_transpose),intent(inout) :: wt_philarge
       !!!these must all be present together
@@ -1847,18 +1761,16 @@ module get_basis
          end do
 
          call preconditionall2(iproc,nproc,tmb%orbs,tmb%Lzd,&
-              tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3),&
-              nit_precond,tmb%npsidim_orbs,hpsi_conf,tmb%confdatarr,gnrm,gnrm_zero, &
-              precond_convol_workarrays, precond_workarrays)
+              nit_precond,tmb%npsidim_orbs,hpsi_conf,gnrm,gnrm_zero, &
+              tmb%confdatarr)
 
          ! temporarily turn confining potential off...
          prefac = f_malloc(tmb%orbs%norbp,id='prefac')
          prefac(:)=tmb%confdatarr(:)%prefac
          tmb%confdatarr(:)%prefac=0.0d0
          call preconditionall2(iproc,nproc,tmb%orbs,tmb%Lzd,&
-              tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3),&
-              nit_precond,tmb%npsidim_orbs,hpsi_small,tmb%confdatarr,gnrm,gnrm_zero, & ! prefac should be zero
-              precond_convol_workarrays, precond_workarrays)
+              nit_precond,tmb%npsidim_orbs,hpsi_small,gnrm,gnrm_zero, & ! prefac should be zero
+              tmb%confdatarr)
          call daxpy(tmb%npsidim_orbs, 1.d0, hpsi_conf(1), 1, hpsi_small(1), 1)
          ! ...revert back to correct value
          tmb%confdatarr(:)%prefac=prefac
@@ -1867,9 +1779,8 @@ module get_basis
          call f_free(hpsi_conf)
       else
          call preconditionall2(iproc,nproc,tmb%orbs,tmb%Lzd,&
-              tmb%lzd%hgrids(1), tmb%lzd%hgrids(2), tmb%lzd%hgrids(3),&
-              nit_precond,tmb%npsidim_orbs,hpsi_small,tmb%confdatarr,gnrm,gnrm_zero,&
-              precond_convol_workarrays, precond_workarrays)
+              nit_precond,tmb%npsidim_orbs,hpsi_small,gnrm,gnrm_zero,&
+              tmb%confdatarr)
       end if
 
 

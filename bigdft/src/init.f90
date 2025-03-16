@@ -89,8 +89,8 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, &
        & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO
   use ao_inguess, only: lmax_ao
-  use locreg_operations
   use locregs
+  use liborbs_functions
   use f_ternary
   use pspiof_m, only: pspiof_pspdata_get_projector, pspiof_pspdata_get_n_projectors
   use yaml_output, only: yaml_warning
@@ -112,7 +112,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   logical,intent(in) :: init_projectors_completely !< decide if the projectors has to be filled
   !local variables
   character(len=*), parameter :: subname='createProjectorsArrays'
-  integer :: nel_tot,n,i
+  integer :: nel_tot,n,i,nplr
   integer :: ireg,isat,natp,ityp,iat, ikpt, ikptp, nkptsproj
   integer :: igamma,l,nmat
   real(gp) :: maxfullvol,totfullvol,totzerovol,fullvol,maxrad,maxzerovol,rad,zerovol
@@ -120,6 +120,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   type(locreg_descriptors) :: plr
   type(locreg_storage) :: lr_storage
   type(workarrays_tolr) :: w
+  type(locreg_descriptors), dimension(:), allocatable :: plrs
   logical(f_byte), dimension(:,:,:), allocatable :: logridc, logridf
   integer, dimension(1) :: onevec
 
@@ -244,7 +245,8 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   if (init_projectors_completely .and. .not. dry_run) then
      call create_workarrays_tolr(w, lr)
      do ireg = 1, nl%nregions
-        if (nl%projs(ireg)%mproj > 0) call workarrays_tolr_add_plr(w, nl%projs(ireg)%region%plr)
+        if (nl%projs(ireg)%mproj > 0) &
+             call workarrays_tolr_add_plr(w, nl%projs(ireg)%region%plr)
      end do
      call workarrays_tolr_allocate(w)
      do ireg = 1, nl%nregions
@@ -294,6 +296,16 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   nl%nprojel = nkptsproj * nl%nprojel
 
   if (.not. dry_run) then
+     allocate(plrs(nl%nregions))
+     nplr = 0
+     do ireg = 1, nl%nregions
+        if (nl%projs(ireg)%mproj > 0) then
+           nplr = nplr + 1
+           plrs(nplr) = nl%projs(ireg)%region%plr
+        end if
+     end do
+     nl%w_manager = wvf_manager_new(nplr, plrs, orbs%nspinor)
+     deallocate(plrs)
      call allocate_DFT_PSP_projectors(nl)
   end if
 
@@ -400,6 +412,7 @@ subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
   use module_types
   use module_bigdft_arrays
   use yaml_output
+  use orbitalbasis
   use gaussians, only: deallocate_gwf
   use module_interfaces, only: parse_cp2k_files
   implicit none
@@ -414,6 +427,7 @@ subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
   character(len = *), parameter :: subname = "input_wf_cp2k"
   type(gaussian_basis) :: gbd
   real(wp), dimension(:,:), pointer :: gaucoeffs
+  type(orbital_basis) :: ob
 
   !import gaussians form CP2K (data in files gaubasis.dat and gaucoeff.dat)
   !and calculate eigenvalues
@@ -431,7 +445,9 @@ subroutine input_wf_cp2k(iproc, nproc, nspin, atoms, rxyz, Lzd, &
   call parse_cp2k_files(iproc,'gaubasis.dat','gaucoeff.dat',&
        atoms%astruct%nat,atoms%astruct%ntypes,orbs,atoms%astruct%iatype,rxyz,gbd,gaucoeffs)
 
-  call gaussians_to_wavelets_new(iproc,nproc,Lzd,orbs,gbd,gaucoeffs,psi)
+  call orbital_basis_associate(ob, orbs = orbs, Lzd = Lzd, phis_wvl = psi)
+  call gaussians_to_wavelets(ob,gbd,gaucoeffs)
+  call orbital_basis_release(ob)
 
   !deallocate gaussian structure and coefficients
   call deallocate_gwf(gbd)
@@ -1279,7 +1295,7 @@ subroutine input_memory_linear(iproc, nproc, at, KSwfn, tmb, tmb_old, denspot, i
       call f_free(tmparr)
 
      if (rho_negative) then
-         call corrections_for_negative_charge(iproc, nproc, at, denspot)
+         call corrections_for_negative_charge(iproc, nproc, denspot)
          !!if (iproc==0) call yaml_warning('Charge density contains negative points, need to increase FOE cutoff')
          !!call increase_FOE_cutoff(iproc, nproc, tmb%lzd, at%astruct, input, KSwfn%orbs, tmb%orbs, tmb%foe_obj, init=.false.)
          !!call clean_rho(iproc, nproc, KSwfn%Lzd%Glr%d%n1i*KSwfn%Lzd%Glr%d%n2i*denspot%dpbox%n3d, denspot%rhov)
@@ -1640,11 +1656,11 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use rhopotential
   use public_enums
   use psp_projectors, only: update_nlpsp
-  use locreg_operations, only: confpot_data
   use at_domain, only: domain_geocode
   use f_enums
   use f_precisions, only: UNINITIALIZED
   use module_bigdft_arrays
+  use orbitalbasis
   use locregs
   implicit none
   !Arguments
@@ -1677,12 +1693,12 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !   real(wp), dimension(:), pointer :: pot,pot1
   real(wp), dimension(:,:,:), pointer :: psigau
   real(wp),dimension(:),allocatable::psi_
-  type(confpot_data), dimension(:), allocatable :: confdatarr
   type(local_zone_descriptors) :: Lzde
   type(GPU_pointers) :: GPUe
   logical,dimension(:), allocatable :: lr_mask
   type(local_operator) :: lt
   integer, dimension(:), pointer :: basedist
+  type(orbital_basis) :: ob
 
   type(paw_objects) :: paw
 
@@ -1783,8 +1799,9 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
 
   call timing(iproc,'wavefunction  ','ON')
   !use only the part of the arrays for building the hamiltonian matrix
-  call gaussians_to_wavelets_new(iproc,nproc,Lzde,orbse,G,&
-       psigau(1,1,1),psi)
+  call orbital_basis_associate(ob, orbs = orbse, Lzd = Lzde, phis_wvl = psi)
+  call gaussians_to_wavelets(ob,G,psigau)
+  call orbital_basis_release(ob)
   call timing(iproc,'wavefunction  ','OF')
   call f_free(locrad)
 
@@ -2006,8 +2023,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call set_exctx_treatment(energs%eH_KS%eexctX,input%exctxpar == 'OP2P')
 
   !change temporarily value of Lzd%npotddim
-  allocate(confdatarr(orbse%norbp)) !no stat so tho make it crash
-  call default_confinement_data(confdatarr,orbse%norbp)
   !spin adaptation for the IG in the spinorial case
   orbse%nspin=nspin
   lt = local_operator_new(Lzde%glr, orbse, denspot%dpbox, &
@@ -2018,7 +2033,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !update the locregs in the case of locreg for input guess
   !write(*,*) 'size(denspot%pot_work)', size(denspot%pot_work)
   call FullHamiltonianApplication(iproc,nproc,lt,at,orbse,&
-       Lzde,nlpsp,confdatarr,psi,hpsi,paw,energs%eH_KS,GPUe)
+       Lzde,nlpsp,psi,hpsi,paw,energs%eH_KS,GPUe)
 
 !!$   if (orbse%npsidim_orbs > 0) call to_zero(orbse%npsidim_orbs,hpsi(1))
 !!$   call  LocalHamiltonianApplication(iproc,nproc,at,orbse,&
@@ -2029,8 +2044,6 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !deallocate potential
   call local_operator_free(lt)
   nullify(denspot%pot_work)
-
-  deallocate(confdatarr)
 
   call total_energies(energs, denspot%xc, 0, iproc)
 
@@ -2609,6 +2622,8 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
         call f_free(npspcode)
         atoms%psppar = psppar
         call f_free(psppar)
+     else
+        nlpsp = nl
      end if
 
 
@@ -3454,7 +3469,7 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   use ao_inguess, only: atomic_info
   use module_types
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use at_domain, only: domain_geocode
   use module_bigdft_arrays
   use module_bigdft_mpi
@@ -3474,11 +3489,14 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   !Local Variables
   character(len = *), parameter :: subname = "input_wf_memory"
   integer :: iorb,nbox,npsir,ist,i,l,k,i1,i2,i3,l1,l2,l3,p1,p2,p3,ii1,ii2,ii3
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: tmp
+  type(wvf_daub_view) :: tmp2
   real(wp), dimension(:,:,:), allocatable :: psir,psir_old
   real(wp) :: hhx_old,hhy_old,hhz_old,hhx,hhy,hhz,dgrid1,dgrid2,dgrid3,expfct,x,y,z,s1,s2,s3
   real(wp) :: s1d1,s1d2,s1d3,s2d1,s2d2,s2d3,s3d1,s3d2,s3d3,norm_1,norm_2,norm_3,norm,radius,jacdet
   real(wp), dimension(-1:1) :: coeff,ipv,ipv2
+  real(wp), dimension(:), pointer :: sub_psiold, sub_psi
 
 
   !To reduce the size, use real(kind=4)
@@ -3503,7 +3521,6 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
 
  ! Daubechies to ISF
   npsir=1
-  call initialize_work_arrays_sumrho(Lzd_old%Glr,w)
   nbox = int(lzd_old%Glr%mesh%ndim)
 
   psir_old = f_malloc0((/ nbox, npsir, orbs%norbp /),id='psir_old')
@@ -3516,12 +3533,14 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
 
   !call to_zero(lzd%glr%d%n1i*lzd%glr%d%n2i*lzd%glr%d%n3i*5, shift(1,1))
 
+  manager = wvf_manager_new()
   ist=1
   loop_orbs: do iorb=1,orbs%norbp
-     call daub_to_isf(Lzd_old%Glr,w,psi_old(ist),psir_old(1,1,iorb))
+     sub_psiold => f_subptr(psi_old, from = ist, size = array_dim(Lzd_old%Glr))
+     tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, Lzd_old%Glr, sub_psiold), psir_old(1,1,iorb))
      ist=ist+array_dim(Lzd_old%Glr)
   end do loop_orbs
-  call deallocate_work_arrays_sumrho(w)
+  call wvf_deallocate_manager(manager)
 
   hhx_old = 0.5*hx_old
   hhy_old = 0.5*hy_old
@@ -3770,15 +3789,16 @@ subroutine input_wf_memory_new(nproc, iproc, atoms, &
   !$OMP END PARALLEL DO
   end do
 
-  call initialize_work_arrays_sumrho(Lzd%Glr,w)
-
+  manager = wvf_manager_new()
   ist=1
   loop_orbs_back: do iorb=1,orbs%norbp
-        call isf_to_daub(Lzd%Glr,w,psir(1,1,iorb),psi(ist))
-        ist=ist+array_dim(Lzd%Glr)
-  end do loop_orbs_back
+     tmp = wvf_view_on_mesh(manager, Lzd%Glr, psir(1,1,iorb))
 
-  call deallocate_work_arrays_sumrho(w)
+     sub_psi => f_subptr(psi, from = ist, size = array_dim(Lzd%Glr))
+     tmp2 = wvf_view_to_daub(tmp, sub_psi)
+     ist=ist+array_dim(Lzd%Glr)
+  end do loop_orbs_back
+  call wvf_deallocate_manager(manager)
 
   call f_free(psir_old)
   call f_free(psir)

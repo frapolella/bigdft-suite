@@ -50,7 +50,7 @@ contains
     use f_precisions, only: f_long
     use liborbs_precisions
     use locregs
-    use locreg_operations
+    use liborbs_workarrays
     use dynamic_memory
     use at_domain
     implicit none
@@ -110,6 +110,7 @@ contains
     use liborbs_precisions
     use locregs
     use locreg_operations
+    use liborbs_workarrays
     use dynamic_memory
     use at_domain
     implicit none
@@ -351,6 +352,7 @@ contains
     use liborbs_precisions
     use locregs
     use locreg_operations
+    use liborbs_workarrays
     use dynamic_memory
     use at_domain
     use f_utils

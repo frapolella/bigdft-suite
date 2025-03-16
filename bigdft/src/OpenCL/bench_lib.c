@@ -12,8 +12,13 @@
 #include <stdlib.h>
 #include <assert.h>
 #include "bench_lib.h"
+#include <liborbs_utils.h>
+#include <liborbs_ocl.h>
 #include <Uncompress.h>
-
+#include <Wavelet.h>
+#include <Reduction.h>
+#include <MagicFilter.h>
+#include <Kinetic.h>
 void init_random(cl_double * data, size_t size) {
   size_t i;
   for(i=0; i<size; i++)
@@ -46,7 +51,7 @@ void bench_magicfilter1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in, cl_
   ocl_create_write_buffer_(&context, &size, &psi_GPU);
   ocl_create_read_buffer_(&context, &size, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, in);
-  magicfilter1d_d_(&queue,&n,&ndat,&work_GPU,&psi_GPU);
+  magicfilter1d_d(&queue,&n,&ndat,&work_GPU,&psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -61,7 +66,7 @@ void bench_magicfilter1d_straight(cl_uint n1, cl_uint n2, cl_uint n3, cl_double 
   ocl_create_write_buffer_(&context, &size, &psi_GPU);
   ocl_create_read_buffer_(&context, &size, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, in);
-  magicfilter1d_straight_d_(&queue,&n,&ndat,&work_GPU,&psi_GPU);
+  magicfilter1d_straight_d(&queue,&n,&ndat,&work_GPU,&psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -76,7 +81,7 @@ void bench_magicfilter1d_block(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * i
   ocl_create_write_buffer_(&context, &size, &psi_GPU);
   ocl_create_read_buffer_(&context, &size, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, in);
-  magicfilter1d_block_d_(&queue,&n,&ndat,&work_GPU,&psi_GPU);
+  magicfilter1d_block_d(&queue,&n,&ndat,&work_GPU,&psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -94,7 +99,7 @@ void bench_magicfiltershrink1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * i
   ocl_create_write_buffer_(&context, &size_o, &psi_GPU);
   ocl_create_read_buffer_(&context, &size_i, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size_i, in);
-  magicfiltershrink1d_d_(&queue,&n,&ndat,&work_GPU,&psi_GPU);
+  magicfiltershrink1d_d(&queue,&n,&ndat,&work_GPU,&psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size_o, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -112,7 +117,7 @@ void bench_magicfiltergrow1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in,
   ocl_create_write_buffer_(&context, &size_o, &psi_GPU);
   ocl_create_read_buffer_(&context, &size_i, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size_i, in);
-  magicfiltergrow1d_d_(&queue,&n,&ndat,&work_GPU,&psi_GPU);
+  magicfiltergrow1d_d(&queue,&n,&ndat,&work_GPU,&psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size_o, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -133,7 +138,7 @@ void bench_kinetic1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in, cl_doub
   ocl_create_write_buffer_(&context, &size, &work2_GPU);
   ocl_create_read_write_buffer_(&context, &size, &v_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, in);
-  kinetic1d_d_(&queue, &n, &ndat, &hx, &c, &work_GPU, &psi_GPU, &work2_GPU, &v_GPU, &ekinGPU);
+  kinetic1d_d(&queue, &n, &ndat, &hx, &c, &work_GPU, &psi_GPU, &work2_GPU, &v_GPU, &ekinGPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -152,7 +157,7 @@ void bench_ana1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in, cl_double *
   ocl_create_write_buffer_(&context, &size, &psi_GPU);
   ocl_create_read_buffer_(&context, &size, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, in);
-  ana1d_d_(&queue, &n, &ndat, &work_GPU, &psi_GPU);
+  ana1d_d(&queue, &n, &ndat, &work_GPU, &psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -189,7 +194,7 @@ void bench_anashrink1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in, cl_do
   ocl_create_write_buffer_(&context, &size_f, &psi_GPU);
   ocl_create_read_buffer_(&context, &size_o, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size_o, in);
-  anashrink1d_d_(&queue, &n, &ndat, &work_GPU, &psi_GPU);
+  anashrink1d_d(&queue, &n, &ndat, &work_GPU, &psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size_f, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -207,7 +212,7 @@ void bench_syn1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in, cl_double *
   ocl_create_write_buffer_(&context, &size, &psi_GPU);
   ocl_create_read_buffer_(&context, &size, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, in);
-  syn1d_d_(&queue, &n,&ndat,&work_GPU,&psi_GPU);
+  syn1d_d(&queue, &n,&ndat,&work_GPU,&psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -226,7 +231,7 @@ void bench_syngrow1d(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in, cl_doub
   ocl_create_write_buffer_(&context, &size_f, &psi_GPU);
   ocl_create_read_buffer_(&context, &size_o, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size_o, in);
-  syngrow1d_d_(&queue, &n, &ndat, &work_GPU, &psi_GPU);
+  syngrow1d_d(&queue, &n, &ndat, &work_GPU, &psi_GPU);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &psi_GPU, &size_f, out);
   ocl_release_mem_object_(&psi_GPU);
@@ -250,17 +255,17 @@ void bench_gemm(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in1, cl_double *
   ocl_enqueue_write_buffer_(&queue, &b, &size_b, in2);
   char transa = 'n';
   char transb = 'n';
-  gemm_d_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &k, &beta, &c, &m);
-  gemm_block_d_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &k, &beta, &c, &m);
+  gemm_d(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &k, &beta, &c, &m);
+  gemm_block_d(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &k, &beta, &c, &m);
   transa = 'n';
   transb = 't';
-  gemm_d_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &n, &beta, &c, &m);
+  gemm_d(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &n, &beta, &c, &m);
   transa = 't';
   transb = 'n';
-  gemm_d_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &k, &beta, &c, &m);
+  gemm_d(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &k, &beta, &c, &m);
   transa = 't';
   transb = 't';
-  gemm_d_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
+  gemm_d(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &c, &size_c, out);
   ocl_release_mem_object_(&a);
@@ -288,31 +293,31 @@ void bench_zgemm(cl_uint n1, cl_uint n2, cl_uint n3, cl_double * in1, cl_double 
   ocl_enqueue_write_buffer_(&queue, &b, &size_b, in2);
   char transa = 'n';
   char transb = 'n';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &k, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &k, &beta, &c, &m);
   transa = 'n';
   transb = 't';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &n, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &n, &beta, &c, &m);
   transa = 't';
   transb = 'n';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &k, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &k, &beta, &c, &m);
   transa = 't';
   transb = 't';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
   transa = 'n';
   transb = 'c';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &n, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &m, &b, &n, &beta, &c, &m);
   transa = 'c';
   transb = 'n';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &k, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &k, &beta, &c, &m);
   transa = 'c';
   transb = 't';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
   transa = 'c';
   transb = 'c';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
   transa = 't';
   transb = 'c';
-  gemm_z_(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
+  gemm_z(&queue, &transa, &transb, &m, &n, &k, &alpha, &a, &k, &b, &n, &beta, &c, &m);
 
   ocl_finish_(&queue);
   ocl_enqueue_read_buffer_(&queue, &c, &size_c, out);
@@ -365,7 +370,7 @@ void bench_uncompress(cl_uint n1, cl_uint n2, cl_uint n3, cl_uint nseg, cl_uint 
   size = n1*n2*n3*sizeof(cl_double)*8;
   ocl_create_read_buffer_(&context, &size, &work_GPU);
   ocl_enqueue_write_buffer_(&queue, &work_GPU, &size, psi_out);
-  compress_d_(&queue->parent , dimensions,
+  compress_d(&queue->parent , dimensions,
               nseg, nvctr_cf, keyg_GPU, keyv_GPU,
               nseg, nvctr_cf, keyg_GPU, keyv_GPU,
               psi_c_GPU, psi_f_GPU, work_GPU);

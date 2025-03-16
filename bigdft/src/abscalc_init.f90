@@ -203,8 +203,8 @@ subroutine fillPawProjOnTheFly(PAWD, Glr, iat,  hx,hy,hz,kx,ky,kz,startjorb,   i
   do while( jorb<=PAWD%G%ncoeff         .and. PAWD%iorbtolr(jorb)== iat)      
      Gocc(jorb)=1.0_wp
 
-     call gaussians_c_to_wavelets_orb(ncplx,Plr,hx,hy,hz,kx,ky,kz,PAWD%G,&
-          &   Gocc(1),  PAWD%paw_nl%shared_proj(1), cutoff  )
+!!$     call gaussians_c_to_wavelets_orb(ncplx,Plr,hx,hy,hz,kx,ky,kz,PAWD%G,&
+!!$          &   Gocc(1),  PAWD%paw_nl%shared_proj(1), cutoff  )
 
      Gocc(jorb)=0.0_wp
 !!$     !! ---------------  use this to plot projectors

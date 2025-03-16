@@ -246,7 +246,7 @@ program projection
     subroutine print_information(it,m)
         implicit none
         integer, intent(in) :: m
-        type(atomic_projector_iter), intent(in) :: it
+        type(atomic_projector_iter), intent(inout) :: it
         call yaml_map('Norm of the calculated projector', &
             & atomic_projector_iter_wnrm2(it, m))
        call yaml_map('Number of components', [it%nc, array_dim(it%lr)])
