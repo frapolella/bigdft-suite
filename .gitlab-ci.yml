@@ -196,6 +196,16 @@ bigdft-cubic:
 #   retry: 1
 
 
+bigdft-OCL:
+  extends: .check_directory
+  needs: [OpenCL]
+  variables:
+    TEST_DIRECTORY: DFT/cubic
+    run_ocl: CPU
+  script:
+    - CHECK_MODE=custom make check checkonly_that="OCL"
+  retry: 1
+
 # bigdft-OCL:
 #   image: ubuntu:latest
 #   stage: check

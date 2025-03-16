@@ -370,6 +370,7 @@ subroutine preconditionall_OCL(orbs,lzd,ncong,hpsi,gnrm,gnrm_zero,GPU)
   end do loop_kpt
   
   call wvf_deallocate_manager(manager)
+  call orbital_basis_release(psi_ob)
 
   if (pin .and. orbs%norbp > 0) call ocl_release_mem_object(hpsiaddr)
 
