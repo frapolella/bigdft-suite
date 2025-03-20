@@ -126,9 +126,9 @@ void dpcpp_fft_destroy_r2c(mkl_descriptor_real **plan) {
 }
 
 // transpose
-void dpcpp_transpose(Complex const *const __restrict__ idata, Complex *const __restrict__ odata,
-                     const int width, const int height, const sycl::nd_item<3> &item_ct1,
-                     const sycl::local_accessor<Complex, 2> &tile) {
+void dpcpp_transpose2(Complex const *const __restrict__ idata, Complex *const __restrict__ odata,
+                      const int width, const int height, const sycl::nd_item<3> &item_ct1,
+                      const sycl::local_accessor<Complex, 2> &tile) {
 
     const size_t xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
     const size_t yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
@@ -149,10 +149,10 @@ void dpcpp_transpose(Complex const *const __restrict__ idata, Complex *const __r
 }
 
 // transpose spread operation without using TILE_DIM
-void dpcpp_transpose_spread(Complex const *const __restrict__ idata,
-                            Complex *const __restrict__ odata, const int width, const int height,
-                            const int bign_h, const sycl::nd_item<3> &item_ct1,
-                            const sycl::local_accessor<Complex, 2> &tile) {
+void dpcpp_transpose2_spread(Complex const *const __restrict__ idata,
+                             Complex *const __restrict__ odata, const int width, const int height,
+                             const int bign_h, const sycl::nd_item<3> &item_ct1,
+                             const sycl::local_accessor<Complex, 2> &tile) {
 
     const size_t xIndex = item_ct1.get_global_id(2);
     const size_t yIndex = item_ct1.get_global_id(1);
@@ -184,10 +184,10 @@ void dpcpp_transpose_spread(Complex const *const __restrict__ idata,
 }
 
 // transpose together with inverse spread operation
-void dpcpp_transpose_spread_i(Complex const *const __restrict__ idata,
-                              Complex *const __restrict__ odata, const int width, const int height,
-                              const int bign_h, const sycl::nd_item<3> &item_ct1,
-                              const sycl::local_accessor<Complex, 2> &tile) {
+void dpcpp_transpose2_spread_i(Complex const *const __restrict__ idata,
+                               Complex *const __restrict__ odata, const int width, const int height,
+                               const int bign_h, const sycl::nd_item<3> &item_ct1,
+                               const sycl::local_accessor<Complex, 2> &tile) {
 
     const size_t xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
     const size_t yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
@@ -210,9 +210,9 @@ void dpcpp_transpose_spread_i(Complex const *const __restrict__ idata,
     }
 }
 
-void dpcpp_spread(double const *const __restrict__ src, const unsigned int spitch,
-                  double *const __restrict__ dst, const unsigned int dpitch,
-                  const sycl::nd_item<3> &item_ct1) {
+void dpcpp_spread2(double const *const __restrict__ src, const unsigned int spitch,
+                   double *const __restrict__ dst, const unsigned int dpitch,
+                   const sycl::nd_item<3> &item_ct1) {
     const unsigned int tid = item_ct1.get_local_id(2);
 
     if (tid < dpitch) {
@@ -222,9 +222,9 @@ void dpcpp_spread(double const *const __restrict__ src, const unsigned int spitc
     }
 }
 
-void dpcpp_spread_3d(const int move_x, const int move_y, const int move_z, const int NX,
-                     const int NY, const int NZ, double const *const __restrict__ src,
-                     double *const __restrict__ dst, const sycl::nd_item<3> &item_ct1) {
+void dpcpp_spread2_3d(const int move_x, const int move_y, const int move_z, const int NX,
+                      const int NY, const int NZ, double const *const __restrict__ src,
+                      double *const __restrict__ dst, const sycl::nd_item<3> &item_ct1) {
     const size_t xid_src = item_ct1.get_global_id(2);
     const size_t yid_src = item_ct1.get_global_id(1);
     const size_t zid_src = item_ct1.get_global_id(0);
@@ -241,9 +241,9 @@ void dpcpp_spread_3d(const int move_x, const int move_y, const int move_z, const
     dst[linearid_dst] = src[linearid_src];
 }
 
-void dpcpp_spread_i_3d(const int move_x, const int move_y, const int move_z, const int NX,
-                       const int NY, const int NZ, double const *const __restrict__ src,
-                       double *const __restrict__ dst, const sycl::nd_item<3> &item_ct1) {
+void dpcpp_spread2_i_3d(const int move_x, const int move_y, const int move_z, const int NX,
+                        const int NY, const int NZ, double const *const __restrict__ src,
+                        double *const __restrict__ dst, const sycl::nd_item<3> &item_ct1) {
     const size_t xid_dst = item_ct1.get_global_id(2);
     const size_t yid_dst = item_ct1.get_global_id(1);
     const size_t zid_dst = item_ct1.get_global_id(0);
@@ -261,9 +261,9 @@ void dpcpp_spread_i_3d(const int move_x, const int move_y, const int move_z, con
 }
 
 // inverse spread operation
-void dpcpp_spread_i(double const *const __restrict__ src, const unsigned int spitch,
-                    double *const __restrict__ dst, const unsigned int dpitch,
-                    const sycl::nd_item<3> &item_ct1) {
+void dpcpp_spread2_i(double const *const __restrict__ src, const unsigned int spitch,
+                     double *const __restrict__ dst, const unsigned int dpitch,
+                     const sycl::nd_item<3> &item_ct1) {
     const unsigned int tid = item_ct1.get_local_id(2);
 
     if (tid < dpitch) {
@@ -276,8 +276,8 @@ void dpcpp_spread_i(double const *const __restrict__ src, const unsigned int spi
 }
 
 // spread operation for 2nd dim
-void dpcpp_spread_y(Complex const *const __restrict__ src, Complex *const __restrict__ dst,
-                    const sycl::nd_item<3> &item_ct1) {
+void dpcpp_spread2_y(Complex const *const __restrict__ src, Complex *const __restrict__ dst,
+                     const sycl::nd_item<3> &item_ct1) {
     const size_t tid =
         (item_ct1.get_group(1) * item_ct1.get_group_range(2) + item_ct1.get_group(2)) *
             item_ct1.get_local_range(2) +
@@ -292,8 +292,8 @@ void dpcpp_spread_y(Complex const *const __restrict__ src, Complex *const __rest
 }
 
 // inverse spread operation for 2nd dim
-void dpcpp_spread_y_i(Complex const *const __restrict__ src, Complex *const __restrict__ dst,
-                      const sycl::nd_item<3> &item_ct1) {
+void dpcpp_spread2_y_i(Complex const *const __restrict__ src, Complex *const __restrict__ dst,
+                       const sycl::nd_item<3> &item_ct1) {
     const size_t tid =
         (item_ct1.get_group(1) * item_ct1.get_group_range(2) + item_ct1.get_group(2)) *
             item_ct1.get_local_range(2) +
@@ -445,7 +445,7 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
             Q->parallel_for(
                 sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX), sycl::range<3>(1, 1, NX)),
                 [=](sycl::nd_item<3> item_ct1) {
-                    dpcpp_spread((double *)src, NX / 2, (double *)dst, NX, item_ct1);
+                    dpcpp_spread2((double *)src, NX / 2, (double *)dst, NX, item_ct1);
                 });
         }
 
@@ -461,8 +461,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
                     sycl::nd_range<3>(grid * threads, threads),
                     [=](sycl::nd_item<3> item_ct1) //[[intel::reqd_sub_group_size(32)]]
                     {
-                        dpcpp_transpose_spread(src, dst, NX / 2 + 1, ysize * zsize, NY / 2,
-                                               item_ct1, tile_acc_ct1);
+                        dpcpp_transpose2_spread(src, dst, NX / 2 + 1, ysize * zsize, NY / 2,
+                                                item_ct1, tile_acc_ct1);
                     });
             });
         } else {
@@ -472,8 +472,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                                  [=](sycl::nd_item<3> item_ct1) {
-                                     dpcpp_transpose(src, dst, NX / 2 + 1, ysize * zsize, item_ct1,
-                                                     tile_acc_ct1);
+                                     dpcpp_transpose2(src, dst, NX / 2 + 1, ysize * zsize, item_ct1,
+                                                      tile_acc_ct1);
                                  });
             });
             // oneapi::mkl::blas::row_major::omatcopy(*Q, oneapi::mkl::transpose::T, ysize * zsize,
@@ -498,8 +498,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
                         sycl::nd_range<3>(grid * threads, threads),
                         [=](sycl::nd_item<3> item_ct1) //[[intel::reqd_sub_group_size(32)]]
                         {
-                            dpcpp_transpose_spread(src, dst, NY, (NX / 2 + 1) * NZ / 2, NZ / 2,
-                                                   item_ct1, tile_acc_ct1);
+                            dpcpp_transpose2_spread(src, dst, NY, (NX / 2 + 1) * NZ / 2, NZ / 2,
+                                                    item_ct1, tile_acc_ct1);
                         });
                 });
             } else {
@@ -508,8 +508,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
 
                     cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                                      [=](sycl::nd_item<3> item_ct1) {
-                                         dpcpp_transpose(src, dst, NY, (NX / 2 + 1) * NZ, item_ct1,
-                                                         tile_acc_ct1);
+                                         dpcpp_transpose2(src, dst, NY, (NX / 2 + 1) * NZ, item_ct1,
+                                                          tile_acc_ct1);
                                      });
                 });
             }
@@ -523,7 +523,7 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
                 nblocks[1] = NX;
                 Q->parallel_for<class psolver_general_gpu_spread_y>(
                     sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NY), sycl::range<3>(1, 1, NY)),
-                    [=](sycl::nd_item<3> item_ct1) { dpcpp_spread_y(src, dst, item_ct1); });
+                    [=](sycl::nd_item<3> item_ct1) { dpcpp_spread2_y(src, dst, item_ct1); });
             }
 
             for (int k = 0; k < NX; ++k) {
@@ -567,8 +567,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
                         sycl::range<2>(TILE_DIM, TILE_DIM), cgh);
                     cgh.parallel_for<class psolver_general_gpu_transpose_spread_i_1>(
                         sycl::nd_range<3>(grid * threads, threads), [=](sycl::nd_item<3> item_ct1) {
-                            dpcpp_transpose_spread_i(dst, src, NZ / 2 * (NX / 2 + 1), NY, NZ / 2,
-                                                     item_ct1, tile_acc_ct1);
+                            dpcpp_transpose2_spread_i(dst, src, NZ / 2 * (NX / 2 + 1), NY, NZ / 2,
+                                                      item_ct1, tile_acc_ct1);
                         });
                 });
                 // std::cout << "after inv spread" << std::endl;
@@ -579,8 +579,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
 
                     cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                                      [=](sycl::nd_item<3> item_ct1) {
-                                         dpcpp_transpose(dst, src, NZ * (NX / 2 + 1), NY, item_ct1,
-                                                         tile_acc_ct1);
+                                         dpcpp_transpose2(dst, src, NZ * (NX / 2 + 1), NY, item_ct1,
+                                                          tile_acc_ct1);
                                      });
                 });
             }
@@ -598,7 +598,7 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
             if (geo3 == 0) {
                 Q->parallel_for<class psolver_general_gpu_spread_y_i>(
                     sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NY), sycl::range<3>(1, 1, NY)),
-                    [=](sycl::nd_item<3> item_ct1) { dpcpp_spread_y_i(dst, src, item_ct1); });
+                    [=](sycl::nd_item<3> item_ct1) { dpcpp_spread2_y_i(dst, src, item_ct1); });
             }
         }
 
@@ -615,8 +615,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
                                                               cgh);
                 cgh.parallel_for<class psolver_general_gpu_transpose_spread_i_2>(
                     sycl::nd_range<3>(grid * threads, threads), [=](sycl::nd_item<3> item_ct1) {
-                        dpcpp_transpose_spread_i(dst, src, ysize * zsize, NX / 2 + 1, NY / 2,
-                                                 item_ct1, tile_acc_ct1);
+                        dpcpp_transpose2_spread_i(dst, src, ysize * zsize, NX / 2 + 1, NY / 2,
+                                                  item_ct1, tile_acc_ct1);
                     });
             });
         } else {
@@ -625,8 +625,8 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
 
                 cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
                                  [=](sycl::nd_item<3> item_ct1) {
-                                     dpcpp_transpose(dst, src, ysize * zsize, NX / 2 + 1, item_ct1,
-                                                     tile_acc_ct1);
+                                     dpcpp_transpose2(dst, src, ysize * zsize, NX / 2 + 1, item_ct1,
+                                                      tile_acc_ct1);
                                  });
             });
         }
@@ -643,7 +643,7 @@ void dpcpp_3d_psolver_general(const int N[3], void **plan, Complex *const d_data
                 sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX / 2),
                                   sycl::range<3>(1, 1, NX / 2)),
                 [=](sycl::nd_item<3> item_ct1) {
-                    dpcpp_spread_i((double *)dst, NX / 2, (double *)src, NX, item_ct1);
+                    dpcpp_spread2_i((double *)dst, NX / 2, (double *)src, NX, item_ct1);
                 });
         }
     } catch (std::exception &e) {
