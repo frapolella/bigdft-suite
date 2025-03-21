@@ -7,6 +7,7 @@
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
 #include "gpu_psolver_api.h"
+#include "gpu_psolver_bbfft.hpp"
 #include "gpu_psolver_onemath.hpp"
 
 #include <complex>
@@ -18,7 +19,12 @@ extern "C" {
 void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]) {
     const auto N_arr = std::array<int, 3u>{N[0], N[1], N[2]};
     const auto geo_arr = std::array<int, 3u>{geo[0], geo[1], geo[2]};
-    *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
+
+    if (true) {
+        *handle = new gpu_psolver_bbfft(N_arr, geo_arr, *Q);
+    } else {
+        *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
+    }
 }
 void gpu_psolver_destroy(gpu_psolver_t handle) { delete handle; }
 
