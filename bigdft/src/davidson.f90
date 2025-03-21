@@ -409,7 +409,7 @@ subroutine davidson(iproc,nproc,in,at,&
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: orthogonalize
+   use module_interfaces, only: orthogonalize, preconditionall2
    use module_bigdft_scf_cycle, only: FullHamiltonianApplication
    use module_xc
    use locregs
