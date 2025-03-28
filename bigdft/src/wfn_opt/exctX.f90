@@ -16,7 +16,7 @@ subroutine exact_exchange_potential(psi_ob,iproc,nproc,glr,dpbox,&
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_dpbox
   use module_bigdft_output
-  use locreg_operations
+  use liborbs_functions
   use locregs
   use orbitalbasis
   use at_domain, only: domain_geocode
@@ -36,8 +36,10 @@ subroutine exact_exchange_potential(psi_ob,iproc,nproc,glr,dpbox,&
   integer :: ispinor,ispsiw,ispin,norb,ncall
   integer :: i1,i2,i3p,iorb,iorbs,jorb,jorbs,ispsir,ind3,ind2,ind1i,ind1j,jproc,igran,ngran
   real(gp) :: ehart,hfac,sign,sfac,hfaci,hfacj
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: tmp
   integer, dimension(:,:), allocatable :: ncommarr
+  real(wp), dimension(:), pointer :: phi
   real(wp), dimension(:), allocatable :: psiw
   real(wp), dimension(:,:,:,:), allocatable :: rp_ij
 
@@ -45,7 +47,7 @@ subroutine exact_exchange_potential(psi_ob,iproc,nproc,glr,dpbox,&
 
   eexctX=0.0_gp
 
-  call initialize_work_arrays_sumrho(glr,w)
+  manager = wvf_manager_new()
   
   !save the value of the previous offset of the kernel
   !kerneloff=pkernel(1)
@@ -65,7 +67,8 @@ subroutine exact_exchange_potential(psi_ob,iproc,nproc,glr,dpbox,&
   ispinor=1
   ispsiw=1
   do iorb=1,psi_ob%orbs%norbp
-     call daub_to_isf(glr,w,psi_ob%phis_wvl(1+(iorb-1)*array_dim(glr)),psiw(ispsiw))
+     phi => f_subptr(psi_ob%phis_wvl, from = 1+(iorb-1)*array_dim(glr), size = array_dim(glr))
+     tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, glr, phi), psiw(ispsiw))
      ispsir=1+(iorb-1)*dpbox%ngatherarr(0,1)
      do jproc=0,nproc-1
         !write(*,'(a,1x,8(i10))'),'iproc,jproc',iproc,jproc,iorb,orbs%norbp,ispsir,ispsiw,&
@@ -82,7 +85,7 @@ subroutine exact_exchange_potential(psi_ob,iproc,nproc,glr,dpbox,&
         end if
      end do
   end do
-  call deallocate_work_arrays_sumrho(w)
+  call wvf_deallocate_manager(manager)
 
   !communicate them between processors
   if (nproc > 1) then
@@ -324,7 +327,7 @@ subroutine prepare_psirocc(iproc,nproc,glr,orbsocc,dpbox,psiocc,psirocc)
   use module_precisions
   use module_types
   use module_dpbox
-  use locreg_operations
+  use liborbs_functions
   use locregs
   use at_domain, only: domain_geocode
   use module_bigdft_mpi
@@ -340,11 +343,12 @@ subroutine prepare_psirocc(iproc,nproc,glr,orbsocc,dpbox,psiocc,psirocc)
   character(len=*), parameter :: subname='prepare_psirocc'
   integer :: ispinor,ispsiw
   integer :: iorb,jorb,ispsir,jproc
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: tmp
   integer, dimension(:,:), allocatable :: ncommocc
   real(wp), dimension(:), allocatable :: psiwocc
 
-  call initialize_work_arrays_sumrho(glr,w)
+  manager = wvf_manager_new()
 
   psiwocc = f_malloc0(max(dpbox_exctx_dim(dpbox, orbsocc%norb, orbsocc%norbp), 1),id='psiwocc')
 
@@ -363,7 +367,7 @@ subroutine prepare_psirocc(iproc,nproc,glr,orbsocc,dpbox,psiocc,psirocc)
   ispinor=1
   ispsiw=1
   do iorb=1,orbsocc%norbp
-     call daub_to_isf(glr,w,psiocc(1,ispinor,iorb),psirocc(ispsiw))
+     tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, glr, psiocc(1,ispinor,iorb)), psirocc(ispsiw))
      ispsir=1+(iorb-1)*dpbox%ngatherarr(0, 1)
      do jproc=0,nproc-1
         !write(*,'(a,1x,8(i10))'),'iproc,jproc',iproc,jproc,iorb,orbs%norbp,ispsir,ispsiw,&
@@ -380,7 +384,7 @@ subroutine prepare_psirocc(iproc,nproc,glr,orbsocc,dpbox,psiocc,psirocc)
         end if
      end do
   end do
-  call deallocate_work_arrays_sumrho(w)
+  call wvf_deallocate_manager(manager)
 
   !communicate them between processors
   !occupied orbitals
@@ -434,7 +438,7 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   use module_bigdft_mpi
   use overlap_point_to_point
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use module_bigdft_arrays
   use f_enums
   use yaml_output
@@ -454,7 +458,8 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   type(ket) :: psi_it
   type(OP2P_data) :: OP2P
   type(OP2P_iterator) :: iter
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: tmp
   integer :: ndim, ngroup, igpu, gpudirect, prc
   logical :: symmetric
   real(gp) :: sfac
@@ -467,15 +472,13 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   !the psi should be transformed in real space, do it within the orbital basis iterators
   psir = f_malloc0(psi_ob%orbs%norbp * glr%mesh%ndim, id='psir')
   !iterate over the orbital_basis
-  psi_it=orbital_basis_iterator(psi_ob)
+  psi_it=orbital_basis_iterator(psi_ob, manager = manager)
   do while(ket_next_locreg(psi_it))
-     call initialize_work_arrays_sumrho(psi_it%lr,w)
      do while(ket_next(psi_it,ilr=psi_it%ilr))
-        call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,psir((psi_it%iorbp-1)*psi_it%lr%mesh%ndim + 1))
+        tmp = wvf_view_to_mesh(psi_it%phi, psir((psi_it%iorbp-1)*psi_it%lr%mesh%ndim + 1))
      end do
-     !deallocations of work arrays
-     call deallocate_work_arrays_sumrho(w)
   end do
+  call wvf_deallocate_manager(manager)
 
   !starting new approach for the exact exchange
   !vpsi_tmp = f_malloc0([Lzd%Glr%d%n1i*Lzd%Glr%d%n2i*Lzd%Glr%d%n3i, orbs%norbp],id='vpsi_tmp')
@@ -609,7 +612,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,glr,orbsocc,orbsvirt,
   use Poisson_Solver, except_dp => dp, except_gp => gp
   use module_bigdft_output
   use module_dpbox
-  use locreg_operations
+  use liborbs_functions
   use locregs
   use at_domain, only: domain_geocode
   use module_bigdft_arrays
@@ -629,14 +632,15 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,glr,orbsocc,orbsvirt,
   integer :: ispinor,ispsiw,ispin,norbocc,norbvirt
   integer :: i1,i2,i3p,iorb,iorbs,jorb,jorbs,ispsir,ind3,ind2,ind1i,ind1j,jproc,igran,ngran
   real(gp) :: ehart,hfac,sign,sfac,hfaci
-  type(workarr_sumrho) :: w
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: tmp
   integer, dimension(:,:), allocatable :: ncommvirt
   real(wp), dimension(:), allocatable :: psiwvirt
   real(wp), dimension(:,:,:,:), allocatable :: rp_ij
 
   !call timing(iproc,'Exchangecorr  ','ON')
 
-  call initialize_work_arrays_sumrho(glr,w)
+  manager = wvf_manager_new()
   
 !!$  if (geocode == 'F') then
   if (domain_geocode(glr%mesh%dom) == 'F') then
@@ -649,7 +653,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,glr,orbsocc,orbsvirt,
   ispinor=1
   ispsiw=1
   do iorb=1,orbsvirt%norbp
-     call daub_to_isf(glr,w,psivirt(1,ispinor,iorb),psiwvirt(ispsiw))
+     tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, glr, psivirt(1,ispinor,iorb)), psiwvirt(ispsiw))
      ispsir=1+(iorb-1)*dpbox%ngatherarr(0, 1)
      do jproc=0,nproc-1
         !write(*,'(a,1x,8(i10))'),'iproc,jproc',iproc,jproc,iorb,orbs%norbp,ispsir,ispsiw,&
@@ -667,7 +671,7 @@ subroutine exact_exchange_potential_virt(iproc,nproc,nspin,glr,orbsocc,orbsvirt,
      end do
   end do
 
-  call deallocate_work_arrays_sumrho(w)
+  call wvf_deallocate_manager(manager)
 
   !communicate them between processors
   !unoccupied orbitals

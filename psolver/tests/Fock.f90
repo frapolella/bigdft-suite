@@ -18,7 +18,7 @@ program Fock_Operator_Program
     use PSbox
     use f_blas, only: f_dot
     use at_domain
-    use workarrays
+    use psolver_workarrays
     use numerics, only: onehalf,pi
     use gpu_utils_interfaces
     use time_profiling, only: f_timing

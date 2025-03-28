@@ -218,48 +218,23 @@ def process_logfiles(files, instructions, debug=False):
                 perform_operations(doc_res, instructions[EVAL], debug=debug)
 
 
-def find_iterations(log):
-    """
-    Identify the different block of the iterations of the wavefunctions
-    optimization.
-
-    .. todo::
-       Should be generalized and checked for mixing calculation and O(N)
-       logfiles
-
-    :param log: logfile load
-    :type log: dictionary
-    :returns: wavefunction residue per iterations, per each subspace
-      diagonalization
-    :rtype: numpy array of rank two
-    """
-    import numpy
-    for itrp in log['Ground State Optimization']:
-        rpnrm = []
-        for itsp in itrp['Hamiltonian Optimization']:
-            gnrm_sp = []
-            for it in \
-                    itsp['Subspace Optimization']['Wavefunctions Iterations']:
-                if 'gnrm' in it:
-                    gnrm_sp.append(it['gnrm'])
-            rpnrm.append(numpy.array(gnrm_sp))
-    rpnrm = numpy.array(rpnrm)
-    return rpnrm
-
-
 def find_timefile(log):
     """Find the filename of the log which is associated to the timefile."""
     from os.path import isfile, dirname, basename, join
     from os import system
     from itertools import product
+
+    run_datadir = getattr(log, 'datadir', None)
+    possible_dirs = [] if run_datadir is None else [run_datadir]
+
+    basedir = dirname(log.label)
+    datadir = getattr(log, 'data_directory', None)
+    possible_dirs += [] if datadir is None else [join(basedir, datadir)]
+
     radical = log.log.get('radical')
     if radical is None:  # sometimes it is None in the yaml file
         radical = ''
     logname = basename(log.label)
-    basedir = dirname(log.label)
-    datadir = log.data_directory
-    run_datadir = log.datadir
-    possible_dirs = [run_datadir, join(basedir, datadir)]
     possible_radicals = [radical, logname.replace('log-',
                                                   '').replace('.yaml',
                                                               '')]
@@ -295,14 +270,95 @@ def build_tuple(inp):
     return tuple(store)
 
 
-def plot_wfn_convergence(wfn_it, gnrm_cv, label=None, ax=None):
+def get_scf_curves(iters):
+    xy = {}
+    it = 0 
+    for itout in iters:
+        for k in ['wfn', 'rho', 'outer']:
+            lxy = {}
+            for i, dtt in enumerate(itout[k]):
+                lxy.setdefault('x', []).append(it)
+                lxy.setdefault('y', []).append(dtt)
+                lxy.setdefault('label', []).append(i + 1)
+                it += 1
+            if len(lxy) > 0:
+                xy.setdefault(k, []).append(lxy)
+    if 'outer' in xy:
+        xy['outer'] = {k: [v[k][0] for v in xy['outer']]
+                       for k in 'xy'}
+    return xy
+
+
+def iteration_list(d, keylist):
+    dt = d
+    for key in keylist:
+        dt = dt.get(key)
+        if dt is None:
+            break
+    return dt if dt is not None else []
+
+
+def extend_list(lt, d, keylist):
+    dt = iteration_list(d, keylist)
+    if dt != []:
+        lt.append(dt)
+        return True
+    return False
+
+
+def find_iterations(log):
+    """Identify the different block of the iterations of the SCF cycle.
+
+    Arguments:
+            log (dictionary): logfile to be loaded.
+
+    Returns:
+           2-array: wavefunction residue per iterations,
+                per each outer loop iteration.
+    """
+    outer = []
+    inner_rho = []
+    outer_rho = []
+    gnrm_sp = []
+    cubic = False
+    for itrp in iteration_list(log, ['Ground State Optimization']):
+        # cubic scaling version
+        for itsp in iteration_list(itrp, ['Hamiltonian Optimization']):
+            for it in iteration_list(itsp, ['Subspace Optimization',
+                                            'Wavefunctions Iterations']):
+                extend_list(gnrm_sp, it, ['gnrm'])
+                extend_list(outer_rho, it, ['RhoPot delta per volume unit'])
+                cubic = True
+        # extend_list(outer_rho, itrp, ['RhoPot Delta'])
+        # linear scaling version
+        for it in iteration_list(itrp, ['support function optimization']):
+            extend_list(gnrm_sp, it, ['fnrm'])
+        for it in iteration_list(itrp, ['kernel optimization']):
+            extend_list(inner_rho, it, ['summary', 'delta'])
+        for it in iteration_list(itrp, ['self consistency summary']):
+            extend_list(outer_rho, it, ['delta out'])
+        if len(outer_rho) == 1 or cubic:
+            outer.append({'wfn': gnrm_sp, 'rho': inner_rho,
+                          'outer': outer_rho})
+            inner_rho = []
+            outer_rho = []
+            gnrm_sp = []
+    return outer
+
+
+def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):
     """
     Plot the convergence of the wavefunction coming from the find_iterations
-    function. Cumulates the plot in matplotlib.pyplot module
+    function.
 
-    :param wfn_it: list coming from :func:`find_iterations`
-    :param gnrm_cv: convergence criterion for the residue of the wfn_it list
-    :param label: label for the given plot
+    Arguments:
+        wfn_it (list): list of dictionary coming from :func:`find_iterations`.
+        gnrm_cv (float): convergence criterion for the residue of the
+            wfn_it list.
+        label(str): label for the given plot.
+
+    Returns:
+        matplotlib.Axes: Axes of the plot.
     """
     import matplotlib.pyplot as plt
     from matplotlib.ticker import MaxNLocator
@@ -310,18 +366,44 @@ def plot_wfn_convergence(wfn_it, gnrm_cv, label=None, ax=None):
         fig, ax = plt.subplots(figsize=(6.4, 4.8))
     else:
         ax = ax
-    import numpy
-    ax.semilogy(numpy.ravel(wfn_it), label=label, marker='o',
-                linestyle='solid')
-    ax.legend(loc="upper right")
-    ax.axhline(gnrm_cv, color='k', linestyle='dashdot')
-    it = 0
-    for itrp in wfn_it:
-        it += len(itrp)
-        ax.axvline(it, color='k', linestyle='dashdot')
+
+    # ax.axhline(gnrm_cv, color='k', linestyle='dashdot')
+    lb = 'wfn'
+    for dt in xy[lb]:
+        ax.semilogy(dt['x'], dt['y'], marker='o',
+                    linestyle='solid', color='b', label=lb)
+        lb = None
+        ax.axvline(dt['x'][-1], color='k', linestyle='dashdot',
+                   lw=0.1)
+
+    if any(k in xy for k in ['rho', 'outer']):
+        twins = ax.get_shared_x_axes().get_siblings(ax)
+        if len(twins) == 1:
+            ax2 = ax.twinx()
+        else:
+            ax2 = twins[0]
+        ax2.set_ylabel('Density/Potential RMSD')
+
+    lb = 'rho'
+    for dt in xy.get('rho', []):
+        ax2.semilogy(dt['x'], dt['y'], marker='s',
+                     linestyle='solid', color='orange', label=lb)
+        lb = None
+        ax.axvline(dt['x'][-1], color='k', linestyle='dashdot',
+                   lw=0.2)
+
+    lb = 'outer'
+    if 'outer' in xy:
+        dt = xy[lb]
+        ax2.semilogy(dt['x'], dt['y'], marker='s',
+                     linestyle='solid', color='purple', label=lb)
+        ax2.legend(loc="upper right")
+
     ax.xaxis.set_major_locator(MaxNLocator(integer=True))
-    ax.set_xlabel('WFN Iterations')
-    ax.set_ylabel('Norm of WFN Residue')
+    ax.set_xlabel('Inner Iterations')
+    ax.set_ylabel('Norm of Residue')
+    ax.legend(loc="center left")
+    ax.set_title(label)
     return ax
 
 
@@ -435,10 +517,13 @@ class Logfile:
     def __getitem__(self, index):
         if hasattr(self, '_instances'):
             return self._instances[index]
+        elif isinstance(index, str):
+            raise ValueError(
+                'No multiple instances and string used in getitem.')
         else:
             # print('index not available')
             raise ValueError(
-                'This instance of Logfile has no multiple instances')
+                'This instance of Logfile has no multiple instances.')
 
     def __str__(self):
         """Display short information about the logfile"""
@@ -666,8 +751,8 @@ class Logfile:
            >>> tt.wfn_plot()
         """
         wfn_it = find_iterations(self.log)
-        return plot_wfn_convergence(wfn_it, self.gnrm_cv, label=self.label,
-                                    ax=ax)
+        return plot_wfn_convergence(get_scf_curves(wfn_it), self.gnrm_cv,
+                                    label=self.label, ax=ax)
 
     def geopt_plot(self, ax=None):
         """
@@ -721,28 +806,63 @@ class Logfile:
            outfile (str): Path of the JSON output file.
         """
         import json
+
+        def clean_timestamp(dt):
+            timestr = str(dt['Timestamp of this run'])
+            dt['Timestamp of this run'] = timestr
+
         if len(self) == 0:
             jsondict = self.log.copy()
-            timestr = str(jsondict['Timestamp of this run'])
-            jsondict['Timestamp of this run'] = timestr
+            clean_timestamp(jsondict)
         else:
             jsondict = []
             for lf in self:
                 dt = lf.log.copy()
-                timestr = str(dt['Timestamp of this run'])
-                dt['Timestamp of this run'] = timestr
+                clean_timestamp(dt)
                 jsondict.append(dt)
         with open(outfile, 'w') as ofl:
             json.dump(jsondict, ofl)
 
-    def _print_information(self):
-        """Display short information about the logfile (used by str)."""
-        import yaml
-        # summary=[{'Atom types':
-        #          numpy.unique([at.keys()[0] for at in
-        #                       self.astruct['positions']]).tolist()},
-        #          {'cell':
-        #           self.astruct.get('cell', 'Free BC')}]
+    def get_performance_info(self):
+        """Retrieve a dictionary of the information about code performance."""
+        from numpy import nan
+
+        ks_first = {'Hostname': 'Root process Hostname',
+                    'Date': 'Timestamp of this run',
+                    'MPI': 'Number of MPI tasks',
+                    'OMP': 'Maximal OpenMP threads per MPI task',
+                    'SF': 'Total No. Support Functions',
+                    'Orbitals': 'Total Number of Orbitals',
+                    'Electrons': 'Total Number of Electrons'}
+        ks_last = {'Mem': 'Memory Consumption Report',
+                   'Walltime': 'Walltime since initialization'}
+        if len(self) == 0:
+            first = self
+            last = self
+        else:
+            first = self[0]
+            last = self[-1]
+        df = {k: first.log.get(v, nan) for k, v in ks_first.items()}
+        df.update({k: last.log.get(v, nan) for k, v in ks_last.items()})
+        if ks_last['Mem'] in last.log:
+            peak = df['Mem']['Memory occupation']['Memory Peak of process']
+            df['Mem'] = float(peak.rstrip('MB'))
+        df['Nat'] = len(self.astruct['positions'])
+        df['cores'] = df['MPI']*df['OMP']
+        df['TotMem'] = df['MPI']*df['Mem']
+        df['MPI/Node'] = df.get('MPI tasks of root process node', 1)
+        df['Nodes'] = int((df['MPI'] - 1)/df['MPI/Node']) + 1
+        df['NodeMem'] = df['MPI/Node']*df['Mem']
+        df['CPUhours'] = df['cores']*df['Walltime']/3600.0
+        df['CPUmin/at'] = df['CPUhours']*60.0/df['Nat']
+        df['Memory/at'] = df['TotMem']/df['Nat']
+        for k in ['SF', 'Orbitals']:
+            key = k + '/Node'
+            df[key] = df[k]/df['Nodes']
+        return df
+
+    def get_summary(self):
+        """Get a dictionary of the physical content of the logfile."""
         summary = []
         if 'Atomic System Properties' in self.log:
             summary.append(
@@ -765,6 +885,12 @@ class Logfile:
             cmt = (' per k-point' if hasattr(self, 'kpts') else '')
             summary.append(
                 {'No. of KS orbitals'+cmt: self.evals[0].info[0:nspin]})
+        return summary
+
+    def _print_information(self):
+        """Display short information about the logfile (used by str)."""
+        import yaml
+        summary = self.get_summary()
         return yaml.dump(summary, default_flow_style=False)
 
     def get_is_linear(self):

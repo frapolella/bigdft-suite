@@ -1,5 +1,6 @@
 module setup
   use liborbs_precisions
+  use liborbs_potentials
   use locregs
   use locreg_operations
 
@@ -250,6 +251,7 @@ contains
   subroutine setup_psi(data, ncplx)
     use liborbs_precisions
     use dynamic_memory
+    use liborbs_workarrays
     implicit none
     type(setup_data), intent(inout) :: data
     integer, intent(in), optional :: ncplx
@@ -277,6 +279,7 @@ contains
   subroutine setup_tmb(data, ilr, ncplx)
     use liborbs_precisions
     use dynamic_memory
+    use liborbs_workarrays
     implicit none
     type(setup_data), intent(inout) :: data
     integer, intent(in) :: ilr

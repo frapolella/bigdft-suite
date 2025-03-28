@@ -15,6 +15,7 @@ module rhopotential
   use Poisson_Solver, only: coulomb_operator
   use module_xc, only: xc_info
   use locregs, only: locreg_descriptors
+  use liborbs_potentials, only: confpot_data
   use communications_base, only: p2pcomms
   use module_dpbox, only: denspot_distribution
   use module_input_keys, only: SIC_data
@@ -32,15 +33,15 @@ module rhopotential
 
   type, public :: local_operator
      integer :: npot = 1 !< number of potential components (1 or 4)
+     integer :: nhar = 1 !< number of hartree components (1, 2 or 4)
      real(wp), dimension(:), pointer :: pot => null() !< Orbital independant potential
      real(wp), dimension(:), pointer :: odp => null() !< Orbital dependant potential
+     type(confpot_data), dimension(:), pointer :: confdatarr !< data for the confinement potential
 
      logical :: ownPot !< A flag to deallocate pot
      integer(f_long), dimension(:), pointer :: ispot !< Starting index in pot for every orbitals, size norbp
      integer(f_long) :: isexctX !< Starting index in odp for exact exchange odp
      integer(f_long) :: issic !< Starting index in odp for sic odp
-
-     integer(f_long) :: psirDim !< Maximum size to expand psi on mesh
 
      real(wp), dimension(:), pointer :: vpsi_noconf => null() !< Stores the result of local operator without confinement
      real(wp), dimension(:), pointer :: distributedPotential => null() !< Typically rhov
@@ -57,20 +58,16 @@ module rhopotential
   public :: local_operator_gather
 
   type, public :: local_potential_iterator
-     integer :: npot, ispin, ilr
+     integer :: npot, nhar, ispin, ilr
      real(wp), dimension(:), pointer :: pot => null()
      real(wp), dimension(:), pointer :: potSIC => null()
      real(wp), dimension(:), pointer :: potExctX => null()
+     type(confpot_data) :: confdata
 
-     !> workarrays for local potential application
-     real(wp), dimension(:), pointer :: psir => null()
-     real(wp), dimension(:), pointer :: psir_noconf => null()
-     real(wp), dimension(:), pointer :: vsicpsir => null()
-     
      type(local_operator), pointer :: parent
   end type local_potential_iterator
 
-  public :: local_potential_iter_new, local_potential_iter_free
+  public :: local_potential_iter_new
   public :: local_potential_iter_ensure_pot
 
   contains
@@ -213,7 +210,7 @@ module rhopotential
       use module_bigdft_arrays
       use module_types
       use locregs
-      use locreg_operations
+      use locreg_operations, only: global_to_local
       implicit none
       real(wp), dimension(:), pointer :: pot
       type(orbitals_data), intent(in) :: orbs
@@ -286,7 +283,7 @@ module rhopotential
     end subroutine lo_setup_for_glr
 
     function local_operator_new(glr, orbs, dpbox, &
-         xc, pkernel, SIC, potential, comgp, vpsi_noconf) result(lt)
+         xc, pkernel, SIC, potential, comgp, vpsi_noconf, confdatarr) result(lt)
       use module_precisions
       use module_xc
       use module_types
@@ -307,11 +304,16 @@ module rhopotential
       type(coulomb_operator), intent(in) :: pkernel
       type(SIC_data), intent(in) :: SIC
       real(wp), dimension(:), intent(inout), optional, target :: vpsi_noconf
-
-      integer :: ilr, iorb
+      type(confpot_data), dimension(orbs%norbp), intent(in), target, optional :: confdatarr
 
       lt%npot = 1
       if (orbs%nspinor == 4) lt%npot = 4
+
+      lt%nhar = orbs%nspin
+      if (orbs%nspinor == 4) lt%nhar = 4
+
+      nullify(lt%confdatarr)
+      if (present(confdatarr)) lt%confdatarr => confdatarr
 
       lt%comgp = p2pComms_null()
       if (present(comgp)) then
@@ -363,7 +365,7 @@ module rhopotential
       type(local_zone_descriptors), intent(in) :: lzd
       type(orbitals_data), intent(in) :: orbs
 
-      integer :: ispin, ilr, iorb
+      integer :: ispin
       integer(f_long) :: potdim, isfull, ispotential
       real(wp), dimension(:), pointer :: subpot, subfull
       real(wp), dimension(:), pointer :: full
@@ -413,16 +415,20 @@ module rhopotential
       else
          lt%isexctX = 0
       end if
-      if (lt%SIC%alpha /= 0._gp) then
+      if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'NK') then
          lt%issic = potdim + 1
          ! Valid only in Glr case
-         potdim = potdim + lzd%glr%mesh%ndim * max(orbs%norbp, orbs%nspin)
+         potdim = potdim + lzd%glr%mesh%ndim * max(orbs%nspin, orbs%norbp * lt%npot)
+      else if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'PZ') then
+         lt%issic = potdim + 1
+         ! Valid only in Glr case
+         potdim = potdim + lzd%glr%mesh%ndim * lt%nhar
       else
          lt%issic = 0
       end if
 
       lt%odp = f_malloc_ptr(potdim, id = "lt%odp")
-      if (lt%SIC%alpha /= 0._gp .and. lt%dpbox%i3rho_add > 0) then
+      if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'NK' .and. lt%dpbox%i3rho_add > 0) then
          ! Copy the density from the second part of potential
          call timing(bigdft_mpi%iproc,'Pot_commun    ','ON')
          if (bigdft_mpi%nproc > 1) then
@@ -444,15 +450,6 @@ module rhopotential
       end if
 
       nullify(lt%distributedPotential)
-
-      ! Compute work-arrays sizes used by the local operator
-      ! to expand the wavefunctions into mesh grid.
-      lt%psirDim = 0
-      do iorb = 1, orbs%norbp
-         ilr = orbs%inwhichlocreg(iorb + orbs%isorb)
-         lt%psirDim = max(lt%psirDim, lzd%Llr(ilr)%mesh%ndim)
-      end do
-      lt%psirDim = lt%psirDim * orbs%nspinor
     end subroutine local_operator_gather
 
     subroutine local_operator_free(lt, comgp)
@@ -499,6 +496,8 @@ module rhopotential
       if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'NK') then
          pot => f_subptr(lt%odp(lt%issic + (iorbp-1) * lt%glr%mesh%ndim * lt%npot), &
               size = lt%glr%mesh%ndim * lt%npot)
+      else if (lt%SIC%alpha /= 0._gp .and. lt%SIC%approach == 'PZ') then
+         pot => f_subptr(lt%odp(lt%issic), size = lt%glr%mesh%ndim * lt%nhar)
       else
          nullify(pot)
       end if
@@ -523,36 +522,20 @@ module rhopotential
     
     function local_potential_iter_new(lt) result(pot_it)
       use module_bigdft_arrays
+      use liborbs_potentials, only: nullify_confpot_data
       implicit none
       type(local_potential_iterator) :: pot_it
       type(local_operator), intent(in), target :: lt
 
       pot_it%parent => lt
       pot_it%npot = lt%npot
-
-      ! Allocate work-arrays used by the local operator
-      ! to expand the wavefunctions into mesh grid.
-      pot_it%psir = f_malloc_ptr(lt%psirDim, id = 'psir')
-      if (associated(lt%vpsi_noconf)) then
-         pot_it%psir_noconf = f_malloc_ptr(lt%psirDim, id = 'psir_noconf')
-      end if
-      if (lt%SIC%alpha /= 0._gp) then
-         pot_it%vsicpsir = f_malloc_ptr(lt%psirDim, id = 'vsicpsir')
-      end if
+      pot_it%nhar = lt%nhar
+      call nullify_confpot_data(pot_it%confdata)
     end function local_potential_iter_new
-
-    subroutine local_potential_iter_free(pot_it)
-      use module_bigdft_arrays
-      implicit none
-      type(local_potential_iterator), intent(inout) :: pot_it
-
-      if (associated(pot_it%psir)) call f_free_ptr(pot_it%psir)
-      if (associated(pot_it%psir_noconf)) call f_free_ptr(pot_it%psir_noconf)
-      if (associated(pot_it%vsicpsir)) call f_free_ptr(pot_it%vsicpsir)
-    end subroutine local_potential_iter_free
 
     subroutine local_potential_iter_ensure_pot(pot, lr, iorbp, ilr, ispin)
       use module_bigdft_arrays
+      use liborbs_potentials
       use locregs
       implicit none
       type(local_potential_iterator), intent(inout) :: pot
@@ -569,6 +552,11 @@ module rhopotential
 
       pot%potSIC => local_operator_get_SIC_for_orbital(pot%parent, iorbp)
       pot%potExctX => local_operator_get_exctX_for_orbital(pot%parent, iorbp)
+      if (associated(pot%parent%confdatarr)) then
+         pot%confdata = pot%parent%confdatarr(iorbp)
+      else
+         call nullify_confpot_data(pot%confdata)
+      end if
     end subroutine local_potential_iter_ensure_pot
 
     subroutine sumrho_for_TMBs(iproc, nproc, hx, hy, hz, collcom_sr, denskern, aux, denskern_, ndimrho, rho, &
@@ -595,14 +583,13 @@ module rhopotential
       logical,intent(in),optional :: print_results
 
       ! Local variables
-      integer :: ipt, ii, i0, iiorb, jjorb, iorb, jorb, i, j, ierr, ind, ispin, ishift, ishift_mat, iorb_shift, ia, ib
+      integer :: ipt, ii, i0, iiorb, jjorb, i, j, ind, ispin, ishift, ishift_mat, iorb_shift, ia, ib
       real(8) :: tt, total_charge, hxh, hyh, hzh, factor, tt1, tt2, rho_neg
       integer,dimension(:),allocatable :: isend_total
-      integer,dimension(:),pointer :: moduloarray
       real(kind=8),dimension(:),allocatable :: rho_local
       character(len=*),parameter :: subname='sumrho_for_TMBs'
       logical :: print_local
-      integer :: size_of_double, mpisource, istsource, istdest, nsize, jproc, ishift_dest, ishift_source
+      integer :: mpisource, istsource, istdest, nsize, jproc, ishift_dest, ishift_source
       !integer :: info
 
       call f_routine('sumrho_for_TMBs')
@@ -660,7 +647,7 @@ module rhopotential
           iorb_shift=(ispin-1)*denskern%nfvctr
           ishift_mat=(ispin-1)*denskern%nvctr
           !$omp parallel default(private) &
-          !$omp shared(total_charge, collcom_sr, factor, denskern, aux, denskern_, rho_local, moduloarray) &
+          !$omp shared(total_charge, collcom_sr, factor, denskern, aux, denskern_, rho_local) &
           !$omp shared(rho_neg, ispin, ishift, ishift_mat, iorb_shift)
           !$omp do schedule(static,200) reduction(+:total_charge, rho_neg)
           do ipt=1,collcom_sr%nptsp_c
@@ -853,7 +840,7 @@ module rhopotential
     end subroutine sumrho_for_TMBs
 
 
-    subroutine corrections_for_negative_charge(iproc, nproc, at, denspot)
+    subroutine corrections_for_negative_charge(iproc, nproc, denspot)
       use module_types
       use yaml_output
       use module_bigdft_profiling
@@ -861,7 +848,6 @@ module rhopotential
 
       ! Calling arguments
       integer, intent(in) :: iproc, nproc
-      type(atoms_data), intent(in) :: at
       type(DFT_local_fields), intent(inout) :: denspot
 
       call f_routine(id='corrections_for_negative_charge')
@@ -948,7 +934,7 @@ module rhopotential
       type(p2pComms),intent(in):: comgp
 
       ! Local variables
-      integer :: ishift, i1s, i1e, i2s, i2e, i3s, i3e, ni1, ni2, ni3, i1shift, i2shift, i3shift
+      integer :: ishift, i1s, i1e, i2s, i2e, i3s, i3e, ni1, ni2, i1shift, i2shift, i3shift
 
       ! spin shift of the potential in the receive buffer
       ishift=(ispin-1)*comgp%nrecvBuf
@@ -1082,9 +1068,8 @@ module rhopotential
        real(dp), dimension(6), intent(out) :: xcstr
        real(dp), dimension(:,:,:,:), target, intent(out), optional :: dvxcdrho
        !local variables
-       integer :: ierr,i,j,i3s_fake,i3xcsh_fake
-       integer :: i1,i2,i3,iwarn,i3start,jend,jproc
-       integer :: nxc,nwbl,nwbr,nxt,nwb,nxcl,nxcr,ispin,istden,istglo
+       integer :: i3s_fake,i3xcsh_fake
+       integer :: nxc,nwbl,nwbr,nxt,nwb,nxcl,nxcr
        integer :: ndvxc,order
        real(dp) :: eexcuLOC,vexcuLOC,vexcuRC
        real(dp), dimension(6) :: wbstr, rhocstr

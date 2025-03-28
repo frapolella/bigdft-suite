@@ -2,7 +2,6 @@
 #define OPENCL_WRAPPERS_H
 #define CL_USE_DEPRECATED_OPENCL_1_0_APIS
 #define CL_USE_DEPRECATED_OPENCL_1_1_APIS
-#include <CL/opencl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <config.h>

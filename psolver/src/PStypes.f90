@@ -19,7 +19,7 @@ module PStypes
   use f_input_file, only: ATTRS
   use box
   use dictionaries
-  use workarrays
+  use psolver_workarrays
 
   implicit none
 
@@ -410,7 +410,7 @@ contains
   subroutine build_cavity_from_rho(method,rho,nabla2_rho,delta_rho,cc_rho,mesh,grid,diel,cavity,&
        depsdrho,dsurfdrho)
     use psolver_environment
-    use workarrays
+    use psolver_workarrays
     implicit none
     type(cell), intent(in) :: mesh
     type(FFT_metadata), intent(in) :: grid

@@ -64,7 +64,8 @@ subroutine init_material_acceleration(iproc,matacc,GPU)
   else if (matacc%iacceleration >= 2) then
      ! OpenCL convolutions are activated
      ! use CUBLAS for the linear algebra for the moment
-     call MPI_COMM_SIZE(bigdft_mpi%mpi_comm,mproc,ierr)
+     mproc=mpisize(bigdft_mpi%mpi_comm)
+     !call MPI_COMM_SIZE(bigdft_mpi%mpi_comm,mproc,ierr)
      !initialize the id_proc per node
      call processor_id_per_node(iproc,mproc,GPU%id_proc,nproc_node)
      !initialize the opencl context for any process in the node
@@ -77,7 +78,7 @@ subroutine init_material_acceleration(iproc,matacc,GPU)
      !   end if
      !end do
      !to avoid a representation of the address which is lower than tiny(1.d0)
-     context_address=transfer(GPU%context,context_address)
+     context_address=transfer(GPU%context_handle,context_address)
      !if (GPU%context /= 0.) then
      if (context_address /= int(0,kind=8)) then
         GPU%ndevices=min(GPU%ndevices,nproc_node)

@@ -10,7 +10,7 @@
 
 !> Initialize the objects needed for the computation: basis sets, allocate required space
 subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_run,&
-     & in,atoms,rxyz,OCLconv,&
+     & in,atoms,rxyz,GPU,&
      orbs,lnpsidim_orbs,lnpsidim_comp,lorbs,Lzd,Lzd_lin,nlpsp,comms,&
      ref_frags, denspot, locregcenters, inwhichlocreg_old, onwhichatom_old, &
      norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
@@ -28,7 +28,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   use Poisson_Solver, only: pkernel_allocate_cavity
   use public_enums
   use f_enums
-  use locreg_operations
   use locregs_init, only: initLocregs,lr_set
   use orbitalbasis
   use chess_base, only: chess_init
@@ -47,7 +46,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   type(input_variables), intent(inout) :: in !SM: I had to change this to inout due to the new CheSS parameters within input_variables, maybe to be changed again later...
   type(atoms_data), intent(inout) :: atoms
   real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
-  logical, intent(in) :: OCLconv
+  type(GPU_pointers), intent(in) :: GPU
   type(orbitals_data), intent(inout) :: orbs, lorbs
   type(local_zone_descriptors), intent(inout) :: Lzd, Lzd_lin
   type(DFT_PSP_projectors), intent(out) :: nlpsp
@@ -88,7 +87,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   Lzd%hgrids=(/ in%hx, in%hy, in%hz /) !to be adjusted with the constraints of the box
   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
   calculate_bounds = .not. (inputpsi .hasattr. 'LINEAR')
-  call lr_set(lzd%Glr,iproc,OCLconv,dump,in%crmult,in%frmult,lzd%hgrids,rxyz,atoms,&
+  call lr_set(lzd%Glr,iproc,GPU,dump,in%crmult,in%frmult,lzd%hgrids,rxyz,atoms,&
        calculate_bounds,output_grid_)
 
   if (present(locregcenters)) then
@@ -542,8 +541,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
        integer :: iorb, iiorb, ilr, ncplx, ist, i, ierr, ii, jj
        logical :: with_confpot
        real(gp) :: kx, ky, kz
-       type(workarrays_quartic_convolutions),dimension(:),allocatable :: precond_convol_workarrays
-       type(workarr_precond),dimension(:),allocatable :: precond_workarrays
        real(kind=8),dimension(:),allocatable :: phi
        real(kind=8) :: t1, t2, time, tt, maxtime
        integer,parameter :: nit=5
@@ -567,27 +564,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
        phi = f_malloc(lnpsidim_orbs,id='phi')
        phi=1.d-5
-
-      allocate(precond_convol_workarrays(lorbs%norbp))
-      allocate(precond_workarrays(lorbs%norbp))
-      do iorb=1,lorbs%norbp
-          iiorb=lorbs%isorb+iorb
-          ilr=lorbs%inwhichlocreg(iiorb)
-          with_confpot = .true.
-          call init_local_work_arrays(lzd_lin%llr(ilr), with_confpot, &
-               precond_convol_workarrays(iorb))
-          kx=lorbs%kpts(1,lorbs%iokpt(iorb))
-          ky=lorbs%kpts(2,lorbs%iokpt(iorb))
-          kz=lorbs%kpts(3,lorbs%iokpt(iorb))
-          if (kx**2+ky**2+kz**2 > 0.0_gp .or. lorbs%nspinor==2 ) then
-             ncplx=2
-          else
-             ncplx=1
-          end if
-!!$          call allocate_work_arrays(lzd_lin%llr(ilr)%geocode, lzd_lin%llr(ilr)%hybrid_on, &
-          call allocate_work_arrays(lzd_lin%llr(ilr), ncplx, precond_workarrays(iorb))
-      end do
-
 
       call f_zero(times_convol)
 
@@ -613,7 +589,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
                     lzd_lin%hgrids(1), lzd_lin%hgrids(2), lzd_lin%hgrids(3), &
                     lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), &
                     phi(1+ist), lzd_lin%llr(ilr)%locregCenter,&
-                    1.d-3, 4, precond_convol_workarrays(iorb), precond_workarrays(iorb))
+                    1.d-3, 4)
                t2 = mpi_wtime()
                times(i) = t2-t1
            end do
@@ -633,25 +609,6 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
            ist = ist + array_dim(lzd_lin%llr(ilr))*ncplx
        end do
        write(20000+iproc,'(a)') '==========================='
-
-       do iorb=1,lorbs%norbp
-           iiorb=lorbs%isorb+iorb
-           ilr=lorbs%inwhichlocreg(iiorb)
-           call deallocate_workarrays_quartic_convolutions(precond_convol_workarrays(iorb))
-           kx=lorbs%kpts(1,lorbs%iokpt(iorb))
-           ky=lorbs%kpts(2,lorbs%iokpt(iorb))
-           kz=lorbs%kpts(3,lorbs%iokpt(iorb))
-           if (kx**2+ky**2+kz**2 > 0.0_gp .or. lorbs%nspinor==2 ) then
-              ncplx=2
-           else
-              ncplx=1
-           end if
-!!$           call deallocate_work_arrays(lzd_lin%llr(ilr)%geocode, lzd_lin%llr(ilr)%hybrid_on, &
-           call deallocate_work_arrays(lzd_lin%llr(ilr)%mesh, lzd_lin%llr(ilr)%hybrid_on, &
-                ncplx, precond_workarrays(iorb))
-       end do
-       deallocate(precond_convol_workarrays)
-       deallocate(precond_workarrays)
 
        call f_free(phi)
 
@@ -934,7 +891,6 @@ subroutine check_linear_and_create_Lzd(iproc,nproc,linType,Lzd,atoms,orbs,nspin,
   !for now, always true because we want to calculate the hamiltonians for all locregs
   if(.not. Lzd%linear) then
      !copy Glr to Llr(1)
-     call nullify_locreg_descriptors(Lzd%Llr(1))
      call copy_locreg_descriptors(Lzd%Glr,Lzd%Llr(1))
   else
      ! Assign orbitals to locreg (for LCAO IG each orbitals corresponds to an atomic function. WILL NEED TO CHANGE THIS)

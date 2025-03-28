@@ -1851,7 +1851,7 @@ module multipole
     !>apply the Slm operator onto a set of support functions
     subroutine apply_Slm(l,m,mesh_global,hgrids,acell,psi_ob,nphi,Slmphi,integrate_in_sphere,centers)
       use module_precisions
-      use locreg_operations
+      use liborbs_functions
       use locregs, only: get_isf_offset
       use orbitalbasis
 !!$      use bounds, only: geocode_buffers
@@ -1872,14 +1872,14 @@ module multipole
       !local variables
 !!$      logical :: perx,pery,perz
       logical :: sphere
-      integer :: npsir,ii1,ii2,ii3,nl1,nl2,nl3,i1,i2,i3,ind
+      integer :: ii1,ii2,ii3,nl1,nl2,nl3,i1,i2,i3,ind
       type(ket) :: psi_it
-      type(workarr_sumrho) :: w
+      type(wvf_manager) :: manager
       real(wp) :: norm, rmax, tt, x, y, z
       real(wp), dimension(3) :: lrcntr,rc,rxyz, oxyz_box
-      real(wp),dimension(:),allocatable :: phi2r, sphi2r
+      type(wvf_mesh_view) :: phi2r, sphi2r
+      type(wvf_daub_view) :: tmp
       real(wp), dimension(:), pointer :: sphi_ptr
-      logical, dimension(3) :: peri
       integer, dimension(3) :: ioffset_isf
       type(box_iterator) :: bit
       !$ integer, external:: omp_get_num_threads,omp_get_thread_num
@@ -1890,24 +1890,11 @@ module multipole
 
       sphere=.false.
       if (present(integrate_in_sphere)) sphere=integrate_in_sphere
-      ! Conditions for periodicity
-      peri=domain_periodic_dims(mesh_global%dom)
-
-      !first search the maximum sizes of psir array
-      npsir=1
-      psi_it=orbital_basis_iterator(psi_ob)
-      do while(ket_next_locreg(psi_it))
-         npsir=max(npsir,int(psi_it%lr%mesh%ndim))
-      end do
-
-      phi2r = f_malloc(npsir,id='phi2r')
-      sphi2r = f_malloc(npsir,id='sphi2r')
 
       call f_zero(Slmphi)
       !iterate over the orbital_basis
-      psi_it=orbital_basis_iterator(psi_ob)
+      psi_it=orbital_basis_iterator(psi_ob, manager = manager)
       do while(ket_next_locreg(psi_it))
-         call initialize_work_arrays_sumrho(psi_it%lr,w)
          !minval((psi_it%lr%mesh_coarse%ndims-1)*0.5d0*hgrids)+1.e-3_gp*maxval(hgrids)
          rmax = min((psi_it%lr%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
               (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
@@ -1920,8 +1907,9 @@ module multipole
             lrcntr=psi_it%lr%locregcenter
          end if
          do while(ket_next(psi_it,ilr=psi_it%ilr))
-            if (sphere) call f_zero(sphi2r)
-            call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,phi2r)
+            phi2r = wvf_view_to_mesh(psi_it%phi)
+            sphi2r = wvf_view_on_mesh(manager, phi2r%lr)
+            if (sphere) call f_zero(sphi2r%c%mem)
             oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0)
             bit=box_iter(psi_it%lr%mesh,origin=oxyz_box)
             !$omp parallel default(none) &
@@ -1939,19 +1927,17 @@ module multipole
                 end if
                 tt = solid_harmonic(0, l, m, rxyz(1), rxyz(2), rxyz(3))
                 tt = tt*sqrt(4.d0*pi/real(2*l+1,gp))
-                sphi2r(bit%ind) = tt*phi2r(bit%ind)
+                sphi2r%c%mem(bit%ind,1) = tt*phi2r%c%mem(bit%ind,1)
             end do
             !$ call box_iter_merge(bit)
             !$omp end parallel
 
             sphi_ptr => ob_ket_map(Slmphi,psi_it)
-            call isf_to_daub(psi_it%lr, w, sphi2r, sphi_ptr)
+            tmp = wvf_view_to_daub(sphi2r, psi = sphi_ptr)
          end do
-         !deallocations of work arrays
-         call deallocate_work_arrays_sumrho(w)
       end do
-      call f_free(phi2r)
-      call f_free(sphi2r)
+
+      call wvf_deallocate_manager(manager)
 
       call f_release_routine()
 
@@ -1963,7 +1949,7 @@ module multipole
       use module_precisions
       use module_bigdft_arrays
       use f_utils
-      use locreg_operations
+      use liborbs_functions
       use locregs, only: get_isf_offset
       use orbitalbasis
 !!$      use bounds, only: geocode_buffers
@@ -1983,15 +1969,14 @@ module multipole
       !local variables
 !!$      logical :: perx,pery,perz
       logical :: sphere
-      integer :: npsir,ii1,ii2,ii3,nl1,nl2,nl3,i1,i2,i3,ind,l,m
+      integer :: ii1,ii2,ii3,nl1,nl2,nl3,i1,i2,i3,ind,l,m
       type(ket) :: psi_it
-      type(workarr_sumrho) :: w
+      type(wvf_manager) :: manager
       real(wp) :: norm, rmax, tt, x, y, z
       real(wp), dimension(3) :: lrcntr,rc,rxyz, oxyz_box
-      real(wp),dimension(:),allocatable :: phi2r
+      type(wvf_mesh_view) :: phi2r
       real(wp), dimension(:), pointer :: sphi_ptr
       real(wp),dimension(-lmax:lmax,0:lmax) :: Qlm_work
-      logical, dimension(3) :: peri
       integer, dimension(3) :: ioffset_isf
       type(box_iterator) :: bit
       !$ integer, external:: omp_get_num_threads,omp_get_thread_num
@@ -2001,25 +1986,11 @@ module multipole
 
       sphere=.false.
       if (present(integrate_in_sphere)) sphere=integrate_in_sphere
-      ! Conditions for periodicity
-!!$      perx=(geocode /= 'F')
-!!$      pery=(geocode == 'P')
-!!$      perz=(geocode /= 'F')
-      peri=domain_periodic_dims(mesh_global%dom)
-
-      !first search the maximum sizes of psir array
-      npsir=1
-      psi_it=orbital_basis_iterator(psi_ob)
-      do while(ket_next_locreg(psi_it))
-         npsir=max(npsir,int(psi_it%lr%mesh%ndim))
-      end do
 
       call f_zero(Qlm)
-      phi2r = f_malloc(npsir,id='phi2r')
       !iterate over the orbital_basis
-      psi_it=orbital_basis_iterator(psi_ob)
+      psi_it=orbital_basis_iterator(psi_ob, manager = manager)
       do while(ket_next_locreg(psi_it))
-         call initialize_work_arrays_sumrho(psi_it%lr,w)
          rmax = min((psi_it%lr%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
               (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
               (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
@@ -2031,7 +2002,7 @@ module multipole
             else
                lrcntr=psi_it%lr%locregcenter
             end if
-            call daub_to_isf(psi_it%lr,w,psi_it%phi_wvl,phi2r)
+            phi2r = wvf_view_to_mesh(psi_it%phi)
             call f_zero(Qlm_work)
             oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0)
 !--- Start new iterator loop ---------------------------------------------------------------------------------------
@@ -2052,7 +2023,7 @@ module multipole
                    do m=-l,l
                       tt = solid_harmonic(0, l, m, rxyz(1), rxyz(2), rxyz(3))
                       tt = tt*sqrt(4.d0*pi/real(2*l+1,gp))
-                      Qlm_work(m,l)=Qlm_work(m,l)+tt*phi2r(bit%ind)
+                      Qlm_work(m,l)=Qlm_work(m,l)+tt*phi2r%c%mem(bit%ind, 1)
                    end do
                 end do
              end do
@@ -2097,12 +2068,11 @@ module multipole
 !!$            !$end do
 !!$            !$omp end parallel
 !!$!--- End old loop ---------------------------------------------------------------------------------------
-            Qlm(-lmax:lmax,0:lmax,psi_it%iorbp) = Qlm_work(-lmax:lmax,0:lmax)
+             Qlm(-lmax:lmax,0:lmax,psi_it%iorbp) = Qlm_work(-lmax:lmax,0:lmax)
          end do
-         !deallocations of work arrays
-         call deallocate_work_arrays_sumrho(w)
       end do
-      call f_free(phi2r)
+
+      call wvf_deallocate_manager(manager)
 
       call f_release_routine()
 
@@ -2114,7 +2084,6 @@ module multipole
       use module_precisions
       use module_types, only: orbitals_data, comms_linear, local_zone_descriptors
       use chess_utils, only: linmat_auxiliary
-      use locreg_operations,only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
       use sparsematrix_base, only: sparse_matrix, matrices, sparse_matrix_metadata
       use communications_base, only: TRANSPOSE_FULL
       use transposed_operations, only: calculate_overlap_transposed
@@ -2146,7 +2115,6 @@ module multipole
       integer :: i1mod, i2mod, i3mod, is1, ie1, is2, ie2, is3, ie3, ii, nd, nu, j1, j2, j3
       real(kind=8),dimension(:),allocatable :: phi2r, sphi2r, sphi2, phi1t_c, phi1t_f, sphi2t_c, sphi2t_f
       real(kind=8) :: norm, rmax, factor_normalization, tt, x, y, z
-      type(workarr_sumrho) :: w
       real(kind=8) :: ddot, dr
       character(len=*),parameter :: sphere = 'sphere', box = 'box'
       logical :: integrate_in_sphere, perx, pery, perz
@@ -3628,7 +3596,7 @@ module multipole
    use sparsematrix_base, only: sparse_matrix, matrices, SPARSE_TASKGROUP, assignment(=), &
                                 matrices_null, sparsematrix_malloc_ptr, deallocate_matrices, &
                                 sparse_matrix_metadata
-   use locreg_operations,only: workarr_sumrho, initialize_work_arrays_sumrho, deallocate_work_arrays_sumrho
+   use liborbs_functions
    use locregs
    use module_bigdft_output
    use module_bigdft_errors
@@ -3654,7 +3622,9 @@ module multipole
    real(kind=8),dimension(:),allocatable :: phi2r, phi2, phi1r, phi1
    real(kind=8),dimension(:,:),allocatable :: locregcenter
    type(matrices) :: multipole_matrix
-   type(workarr_sumrho) :: w
+   type(wvf_manager) :: manager
+   type(wvf_daub_view) :: tmp
+   type(wvf_mesh_view) :: tmpr
    real(kind=8),dimension(-lmax:lmax,0:lmax) :: errors
    real(kind=8),dimension(-lmax:lmax,0:lmax) :: values_orig
    real(kind=8),dimension(-lmax:lmax,0:lmax) :: values
@@ -3775,9 +3745,10 @@ module multipole
    do iorb=1,orbs%norbp
       iiorb=orbs%isorb+iorb
       ilr=orbs%inwhichlocreg(iiorb)
-      call initialize_work_arrays_sumrho(lzd%llr(ilr),w)
-      call isf_to_daub(lzd%llr(ilr), w, phi2r(istr), phi2(ist))
-      call deallocate_work_arrays_sumrho(w)
+      manager = wvf_manager_new()
+      tmpr = wvf_view_on_mesh(manager, lzd%llr(ilr), phi2r(istr))
+      tmp = wvf_view_to_daub(tmpr, phi2(ist))
+      call wvf_deallocate_manager(manager)
       ist = ist + array_dim(lzd%llr(ilr))
       istr = istr + int(lzd%llr(ilr)%mesh%ndim)
    end do
@@ -3923,7 +3894,7 @@ module multipole
    use module_precisions
    use module_types
    use locregs
-   use locreg_operations
+   use liborbs_functions
    use yaml_output
    use multipole_base, only: lmax
 !   use bounds, only: geocode_buffers
@@ -3956,7 +3927,9 @@ module multipole
    real(kind=8),dimension(:,:),allocatable :: all_center_locreg, all_center_orb
    real(kind=8),dimension(:),allocatable :: phir, phir_one
    real(kind=8) :: hxh, hyh, hzh, tt, x, y, z, weight, factor
-   type(workarr_sumrho) :: w
+   type(wvf_manager) :: manager
+   type(wvf_daub_view) :: tmp2
+   type(wvf_mesh_view) :: tmp, tmp1
    character(len=20) :: atomname
    character(len=20),dimension(:),allocatable :: names
    integer,dimension(:),allocatable :: iatype_tmp
@@ -4048,13 +4021,13 @@ module multipole
       iiorb=tmb%orbs%isorb+iorb
       ilr=tmb%orbs%inwhichlocreg(iiorb)
       iat=tmb%orbs%onwhichatom(iiorb)
-      call initialize_work_arrays_sumrho(tmb%lzd%Llr(ilr),w)
+      manager = wvf_manager_new()
       ! Transform the support function to real space
-      call daub_to_isf(tmb%lzd%llr(ilr), w, phi_ortho(ist), phir(istr))
-      call reset_work_arrays_sumrho(w,tmb%lzd%llr(ilr))
+      tmp = wvf_view_to_mesh(wvf_view_on_daub(manager, tmb%lzd%llr(ilr), phi_ortho(ist)), phir(istr))
       ! Transform the functions which is constantly one to wavelets
-      call isf_to_daub(tmb%lzd%llr(ilr), w, phi1r(istr), phi1(ist))
-      call deallocate_work_arrays_sumrho(w)
+      tmp1 = wvf_view_on_mesh(manager, tmb%lzd%llr(ilr), phi1r(istr))
+      tmp2 = wvf_view_to_daub(tmp1, phi1(ist))
+      call wvf_deallocate_manager(manager)
 
       call calculate_weight_center(tmb%lzd%llr(ilr), tmb%lzd%glr, tmb%lzd%hgrids, &
            phir(istr), center_locreg(1:3,iorb), center_orb(1:3,iorb))

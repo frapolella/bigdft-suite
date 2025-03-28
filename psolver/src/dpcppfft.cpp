@@ -18,11 +18,10 @@
 
 #include "dpcppfft.hpp"
 
-#include <sycl/ext/intel/esimd.hpp>
+#include <sycl/sycl.hpp>
 #include <dpct/dpct.hpp>
 #include <iostream>
 #include <stdio.h>
-#include <oneapi/mkl.hpp>
 #include <exception>
 
 #include <cmath>
@@ -769,19 +768,16 @@ void dpcpp_post_computation(const int NX, const int NY, const int NZ,
 }
 
 void dpcpp_accumulate_eexctx(double const *const __restrict__ ehart_GPU,
-                             double *const __restrict__ eexctX_GPU, const double hfac)
-{
-    try
-    {
-        oneapi::mkl::blas::row_major::axpy(*Q, 1, hfac, ehart_GPU, 1, eexctX_GPU, 1);
-    }
-    catch (std::exception &e)
-    {
-        std::cout << "ERROR: something went wrong in dpcpp_accumulate_eexctx." << std::endl;
-        std::cout << e.what() << std::endl;
-        exit(1);
-    }
+                             double *const __restrict__ eexctX_GPU, const double hfac) {
+    Q->submit([&](sycl::handler& h) {
+        h.single_task([=]() {
+            *eexctX_GPU = *eexctX_GPU + (*ehart_GPU * hfac);
+        });
+    }).wait(); // Ensures synchronization
 }
+
+
+
 
 #else
 

@@ -190,7 +190,7 @@ module module_f_malloc
   end interface
 
   interface f_malloc_ptr
-     module procedure f_malloc_ptr,f_malloci_ptr_simple,f_mallocli_ptr_simple
+     module procedure f_malloc_ptr,f_malloci_ptr_simple,f_mallocli_ptr_simple,f_mallocli_ptr_arr
      module procedure f_malloc_ptr_bounds,f_malloc_ptr_bound
      !module procedure f_malloc_ptr_i2,f_malloc_ptr_i3
      module procedure f_malloc_ptr_i2_sp,f_malloc_ptr_i3_sp
@@ -481,6 +481,18 @@ contains
     type(malloc_information_ptr) :: m
     include 'f_mallocli-simple-inc.f90'
   end function f_mallocli_ptr_simple
+  pure function f_mallocli_ptr_arr(sizes,id,routine_id,profile,info) result(m)
+    implicit none
+    type(malloc_information_ptr) :: m
+    integer(f_long), dimension(:), intent(in) :: sizes
+    integer :: i
+    include 'f_malloc-base-inc.f90'
+    m%rank=size(sizes)
+    do i = 1, min(m%rank, max_rank)
+       m%shape(i)=int(sizes(i),f_long)
+       m%ubounds(i)=m%shape(i)
+    end do
+  end function f_mallocli_ptr_arr
   !> For rank-1 arrays
   pure function f_malloci0_ptr_simple(size,id,routine_id,profile,info) result(m)
     implicit none

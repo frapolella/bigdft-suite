@@ -100,7 +100,7 @@ program wvl
   Lzd=default_lzd()
   !call lzd_set_hgrids(Lzd,(/inputs%hx,inputs%hy,inputs%hz/))
   Lzd%hgrids=(/ inputs%hx, inputs%hy, inputs%hz /)
-  call lr_set(lzd%Glr,iproc,GPU%OCLconv,.true.,inputs%crmult,inputs%frmult,&
+  call lr_set(lzd%Glr,iproc,GPU,.true.,inputs%crmult,inputs%frmult,&
        Lzd%hgrids,atoms%astruct%rxyz,atoms,.true.,.false.)
 !!$  call system_size(atoms,atoms%astruct%rxyz,inputs%crmult,inputs%frmult, &
 !!$       & Lzd%hgrids(1),Lzd%hgrids(2),Lzd%hgrids(3),GPU%OCLconv,Lzd%Glr,shift)

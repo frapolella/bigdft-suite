@@ -219,7 +219,6 @@ void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     }
 }
 
-
 ///Function equivalent of poisson_cublas_daxpy. Should call onemkl equivalent.
 void dpcpp_poisson_daxpy(const int size, const double alpha, 
     double const* const __restrict__ d_x, const int facx, 

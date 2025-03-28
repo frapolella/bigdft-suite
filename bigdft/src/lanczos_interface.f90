@@ -856,7 +856,6 @@ contains
     !use module_base
     use communications, only: transpose_v, untranspose_v
     use locregs
-    use locreg_operations
     use at_domain, only: domain_geocode
     use module_bigdft_errors
     use module_bigdft_arrays
@@ -869,13 +868,11 @@ contains
     integer :: k
 !!$ real(wp), parameter :: b2=24.8758460293923314d0,a2=3.55369228991319019d0
     integer :: nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd3b 
-    type(workarr_precond) :: w
     logical :: dopcproj
     dopcproj=.true.
 
 
 !!$    call allocate_work_arrays('P',.true.,1,ha%Lzd%Glr%d,w)
-    call allocate_work_arrays(ha%Lzd%Glr,1,w)
 
     if (domain_geocode(ha%Lzd%Glr%mesh%dom) /= 'P') &
        call f_err_throw("Only Periodic BC should work here",err_name='BIGDFT_RUNTIME_ERROR')
@@ -962,12 +959,12 @@ contains
     endif
 
 
-    call prec_fft_fast_spectra(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
-         ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
-         &   ha%Lzd%Glr%wfd, &
-         &   ene, gamma,ha%hx,ha%hy,ha%hz,wrk(1:,1),&
-         &   w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
-         &   nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
+!!$    call prec_fft_fast_spectra(ha%Lzd%Glr%mesh_coarse%ndims(1)-1,&
+!!$         ha%Lzd%Glr%mesh_coarse%ndims(2)-1,ha%Lzd%Glr%mesh_coarse%ndims(3)-1,&
+!!$         &   ha%Lzd%Glr%wfd, &
+!!$         &   ene, gamma,ha%hx,ha%hy,ha%hz,wrk(1:,1),&
+!!$         &   w%kern_k1,w%kern_k2,w%kern_k3,w%z1,w%z3,w%x_c,&
+!!$         &   nd1,nd2,nd3,n1f,n1b,n3f,n3b,nd1f,nd1b,nd3f,nd3b)
 
 
 
@@ -1008,9 +1005,6 @@ contains
        endif
     endif
 
-!!$    call deallocate_work_arrays('P',.true.,1,w)
-    call deallocate_work_arrays(ha%Lzd%Glr%mesh,.true.,1,w)
-
   END SUBROUTINE EP_precondition
 
 
@@ -1019,7 +1013,6 @@ contains
     use gaussians, only: gaussian_basis
     use communications, only: transpose_v, untranspose_v
     use locregs
-    use locreg_operations, only: confpot_data
     use module_bigdft_arrays
     use wrapper_linalg
     use rhopotential
@@ -1030,7 +1023,6 @@ contains
     real(gp) :: ene, gamma
     !Local variables
     integer :: k
-    type(confpot_data), dimension(ha%orbs%norbp) :: confdatarr
     type(paw_objects) :: paw
     type(coulomb_operator) :: pkernel
     type(local_operator) :: lt
@@ -1056,14 +1048,12 @@ contains
        endif
     endif
 
-    call default_confinement_data(confdatarr,ha%orbs%norbp)
-
     paw%usepaw = .false.
     nullify(pkernel%kernel)
     lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
          pkernel, ha%SIC, potential = ha%potential)
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%Lzd,ha%nlpsp,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
 
     call axpy(EP_dim_tot, -ene  ,  Qvect_tmp(1,1)   , 1,  wrk(1,1) , 1)
@@ -1071,7 +1061,7 @@ contains
     !Qvect_tmp   =  wrk
 
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%Lzd,ha%nlpsp,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
 
     call local_operator_free(lt)
@@ -1129,7 +1119,6 @@ contains
   subroutine EP_Moltiplica(p,i)
     use module_bigdft_scf_cycle, only: FullHamiltonianApplication
     use communications, only: transpose_v, untranspose_v
-    use locreg_operations, only: confpot_data
     use wrapper_linalg
     use locregs
     use rhopotential
@@ -1139,7 +1128,6 @@ contains
     integer, intent(in) :: p,i
     !Local variables
     integer :: k
-    type(confpot_data), dimension(ha%orbs%norbp) :: confdatarr
     type(paw_objects) :: paw
     type(coulomb_operator) :: pkernel
     type(local_operator) :: lt
@@ -1171,14 +1159,12 @@ contains
             ha%Lzd%Glr%wfd%nvctr_c, Qvect_tmp )
     endif
 
-    call default_confinement_data(confdatarr,ha%orbs%norbp)
-
     paw%usepaw = .false.
     nullify(pkernel%kernel)
     lt = local_operator_new(ha%lzd%glr, ha%orbs, ha%dpbox, ha%xc, &
          pkernel, ha%SIC, potential = ha%potential)
     call FullHamiltonianApplication(ha%iproc,ha%nproc,lt,ha%at,ha%orbs,&
-         ha%Lzd,ha%nlpsp,confdatarr,Qvect_tmp(:,1),wrk(:,1),paw,&
+         ha%Lzd,ha%nlpsp,Qvect_tmp(:,1),wrk(:,1),paw,&
          ha%energs%eH_KS,ha%GPU)
     call local_operator_free(lt)
 

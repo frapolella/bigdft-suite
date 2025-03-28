@@ -101,8 +101,15 @@ class InlineVisualizer():
             keyset = []
             for system in syslist:
                 keyset += list(system.keys())
+            fv = {}
+            for i, key in enumerate(keyset):
+                if key not in fv:
+                    fv[key] = i
             keyset = list(set(keyset))
-            colordict = get_colordict(keyset, field_vals=field_vals)
+            fvs = field_vals
+            if fvs is not None:
+                fvs = [field_vals[fv[key]] for key in keyset]
+            colordict = get_colordict(keyset, field_vals=fvs)
 
         # Draw each system
         models = ""
@@ -421,7 +428,7 @@ def get_atomic_colordict(sys):
     result = {}
     for fragid, frag in sys.items():
         if len(frag) != 1:
-            raise ValueError("Fragmnet must be made up of exactly one atom")
+            raise ValueError("Fragment must be made up of exactly one atom")
         result[fragid] = _atoms[frag[0].sym]
     return result
 

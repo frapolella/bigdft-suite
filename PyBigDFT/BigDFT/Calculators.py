@@ -345,11 +345,11 @@ class SystemCalculator(Runner):
            taskgroup in the case of a runs_file.
 
     Warning:
-       At the initialization, `SystemCalculator` checks if the environment
+         At the initialization, `SystemCalculator` checks if the environment
          variable $BIGDFT_ROOT is defined.
-       This would mean (although not guarantee) that the environment has been
+         This would mean (although not guarantee) that the environment has been
          properly set prior to the evaluation of the python command.
-       Also, it checks that the executable file ``bigdft`` might be found in
+         Also, it checks that the executable file ``bigdft`` might be found in
          the ``$BIGDFT_ROOT/bigdft`` path.
 
     Example:

@@ -179,7 +179,7 @@ contains
 
   !> Application of the Full Hamiltonian
   subroutine FullHamiltonianApplication(iproc,nproc,lt,at,orbs,&
-       Lzd,nlpsp,confdatarr,psi,hpsi,paw,&
+       Lzd,nlpsp,psi,hpsi,paw,&
        eH_KS,GPU,orbsocc,psirocc,pspandkin,restore)
     use module_precisions
     use module_types
@@ -188,7 +188,6 @@ contains
     use orbitalbasis
     use rhopotential
     use locregs
-    use locreg_operations, only: confpot_data
     use module_bigdft_profiling
     use module_bigdft_arrays
     use module_bigdft_errors
@@ -203,7 +202,6 @@ contains
     type(local_zone_descriptors),intent(in) :: Lzd
     type(DFT_PSP_projectors), intent(inout) :: nlpsp
     real(wp), dimension(:), intent(in) :: psi
-    type(confpot_data), dimension(orbs%norbp), intent(in) :: confdatarr
     type(band_structure_energies), intent(inout) :: eH_KS
     real(wp), target, dimension(:), intent(out) :: hpsi
     type(GPU_pointers), intent(inout) :: GPU
@@ -238,6 +236,7 @@ contains
        GPU%hpsi_ASYNC = f_malloc_ptr(max(1, size(hpsi)),id='GPU%hpsi_ASYNC')
        call local_hamiltonian_OCL(orbs,lzd%glr,&
             orbs%nspin,lt%pot,psi,GPU%hpsi_ASYNC,eH_KS%ekin,eH_KS%epot,GPU)
+       eH_KS%eexctX = 0._gp ! No support of exact exchange in OCL
        !call timing(iproc,'ApplyLocPotKin','OF')
 
        call NonLocalHamiltonianApplication(iproc,at,size(psi),orbs,&
@@ -256,7 +255,6 @@ contains
        call orbital_basis_associate(&
             psi_ob,&
             orbs=orbs,&
-            confdatarr=confdatarr,&
             phis_wvl=psi,&
             Lzd=Lzd,&
             orbsocc=orbsocc,&
@@ -300,13 +298,12 @@ contains
           call timing(bigdft_mpi%iproc,'ApplyLocPotKin','OF')
        end if
 
-       if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
-            call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
-
        call orbital_basis_release(psi_ob)
 
        call energies_ensure(eH_KS)
     end if
+    if (bigdft_mpi%iproc == 0 .and. eH_KS%eexctX /= 0._gp) &
+         call yaml_map('Exact Exchange Energy',eH_KS%eexctX,fmt='(1pe18.11)')
 
     call energies_synchronization(eH_KS,nproc,bigdft_mpi%mpi_comm)
 
@@ -321,6 +318,7 @@ contains
     use psp_projectors
     use module_atoms
     use orbitalbasis
+    use liborbs_functions
     use ao_inguess, only: lmax_ao
     use module_bigdft_profiling
     use module_bigdft_arrays
@@ -340,6 +338,7 @@ contains
     type(ket) :: psi_it
     type(orbital_basis) :: psi_ob
     type(DFT_PSP_projector_iter) :: psp_it
+    type(wvf_manager) :: manager
     real(wp) :: eproj
 
     !integer :: ierr
@@ -368,7 +367,7 @@ contains
 
     !apply the projectors  k-point of the processor
     !iterate over the orbital_basis
-    psi_it=orbital_basis_iterator(psi_ob)
+    psi_it=orbital_basis_iterator(psi_ob, manager = manager)
     loop_kpt: do while(ket_next_kpt(psi_it))
        loop_lr: do while(ket_next_locreg(psi_it,ikpt=psi_it%ikpt))
           call DFT_PSP_projectors_iter_new(psp_it, nl)
@@ -382,6 +381,7 @@ contains
           end do loop_proj
        end do loop_lr
     end do loop_kpt
+    call wvf_deallocate_manager(manager)
 
     call orbital_basis_release(psi_ob)
 

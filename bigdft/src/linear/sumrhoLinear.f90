@@ -19,7 +19,7 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
   use module_precisions
   use f_precisions, only: f_long
   use locregs
-  use locreg_operations
+  use liborbs_functions
   use box
   use at_domain, only: domain_geocode,domain_periodic_dims
   use module_bigdft_arrays
@@ -42,8 +42,8 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
   integer :: oidx,sidx,nspinn,npsir,ncomplex, i1, i2, i3, ilr, ispin
   integer :: nspincomp,ii1,ii2,ii3
   real(gp) :: hfac,spinval
-  type(workarr_sumrho) :: w
-  real(wp), dimension(:,:), allocatable :: psir
+  type(wvf_manager) :: manager
+  type(wvf_mesh_view) :: psir
   real(dp), dimension(:),allocatable :: rho_p
   integer, dimension(:,:), allocatable :: Lnscatterarr
   type(box_iterator) :: bit
@@ -80,15 +80,9 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
      Lnscatterarr(:,1) = Lzd%Llr(ilr)%mesh%ndims(3) 
      Lnscatterarr(:,2) = Lzd%Llr(ilr)%mesh%ndims(3) 
 
-
-     call initialize_work_arrays_sumrho(Lzd%Llr(ilr),w)
+     manager = wvf_manager_new(npsir)
      rho_p = f_malloc0(Lzd%Llr(ilr)%mesh%ndim*nspinn,id='rho_p')
-     psir = f_malloc((/ int(Lzd%Llr(ilr)%mesh%ndim), npsir /),id='psir')
   
-     if (domain_geocode(Lzd%Llr(ilr)%mesh%dom) == 'F') then
-        call f_zero(psir)
-     end if
- 
      !Need to zero rho_p
      !call f_zero(Lzd%Llr(ilr)%d%n1i*Lzd%Llr(ilr)%d%n2i*Lzd%Llr(ilr)%d%n3i*nspinn, rho_p)
 
@@ -106,24 +100,21 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
         !sum for complex function case, npsir=1 in that case
         do oidx=0,ncomplex
 
-           do sidx=1,npsir
-              call daub_to_isf(Lzd%Llr(ilr),w,psi(ind),psir(1,sidx))
-              ind=ind+array_dim(Lzd%Llr(ilr))
-           end do
-           
+           psir = wvf_view_on_daub(manager, Lzd%Llr(ilr), psi(ind))
+           ind = ind + npsir * array_dim(Lzd%Llr(ilr))
 
            if (domain_geocode(Lzd%Llr(ilr)%mesh%dom) == 'F') then
 
               !write(*,*) 'WARNING: MODIFIED CALLING SEQUENCE OF partial_density_free!!!!'
               call partial_density_free((rsflag .and. .not. Lzd%linear),nproc,Lzd%Llr(ilr)%mesh%ndims(1),&
                    Lzd%Llr(ilr)%mesh%ndims(2),Lzd%Llr(ilr)%mesh%ndims(3),npsir,nspinn,Lzd%Llr(ilr)%mesh%ndims(3),&!nrhotot,&
-                   hfac,Lnscatterarr,spinval,psir,rho_p,Lzd%Llr(ilr)%bounds%ibyyzz_r)
+                   hfac,Lnscatterarr,spinval,psir%c%mem,rho_p,Lzd%Llr(ilr)%bounds%ibyyzz_r)
 
            else
 
               call partial_density(rsflag,nproc,Lzd%Llr(ilr)%mesh%ndims(1),Lzd%Llr(ilr)%mesh%ndims(2),Lzd%Llr(ilr)%mesh%ndims(3),&
                    npsir,nspinn,Lzd%Llr(ilr)%mesh%ndims(3),&!nrhotot,&
-                   hfac,nscatterarr,spinval,psir,rho_p)
+                   hfac,nscatterarr,spinval,psir%c%mem,rho_p)
 
            end if
 
@@ -193,15 +184,15 @@ subroutine local_partial_densityLinear(nproc,rsflag,nscatterarr,&
 !!$               end do
 !!$           end do
 !!$!----- End old loop ----------------------------------------------------------------------------------------
+           call wvf_manager_release(manager)
         end do
      else
         ind=ind+array_dim(Lzd%Llr(ilr))*max(ncomplex,1)*npsir
      end if
 
      call f_free(rho_p)
-     call f_free(psir)
 
-     call deallocate_work_arrays_sumrho(w)
+     call wvf_deallocate_manager(manager)
   end do orbitalsLoop
  
   call f_free(Lnscatterarr)
