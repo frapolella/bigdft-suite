@@ -33,7 +33,7 @@ DISTCLEANFILES = PS_input_variables_definition-inc.h
 fdder_file=FDder.f90
 
 #add a switch in the future to account for non ifx compiler
-DPCPP_SOURCES = dpcppfft.cpp
+DPCPP_SOURCES = dpcppfft.cpp dpcppfft_onemath.cpp gpu_psolver.cpp gpu_psolver_bbfft.cpp gpu_psolver_onemath.cpp
 
 # Code source.
 if USE_CUDA_GPU
