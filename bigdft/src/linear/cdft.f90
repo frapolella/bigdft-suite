@@ -152,8 +152,6 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
   proj_mat=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbu,tmb%linmat%smat(1)%nspin/),id='proj_mat')
   call get_proj_mat(constraint, input_constraint, input_frag, ref_frags, tmb, proj_mat)
 
-  ! once we have generated proj_mat, we no longer need the CDFT input data, so we can free it 
-  call input_constraint_data_free(input_constraint)
 
   !!if (bigdft_mpi%iproc==0) then
   !!  write(2728,*) 'proj mat'
@@ -193,6 +191,8 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
   end if
 
   call f_free(proj_mat)
+
+
 
   weight_matrixp=f_malloc0((/tmb%orbs%norbu,tmb%orbs%norbp/), id='weight_matrixp')
   if (tmb%orbs%norbp>0) then
@@ -234,6 +234,9 @@ subroutine calculate_weight_matrix_lowdin(weight_matrix,weight_matrix_,constrain
   end if
 
   call f_free(proj_ovrlp_half)
+
+  ! once we have generated proj_mat, we no longer need the CDFT input data, so we can free it
+  call input_constraint_data_free(input_constraint)
 
   weight_matrix_%matrix = sparsematrix_malloc_ptr(weight_matrix,iaction=DENSE_FULL,id='weight_matrix_%matrix')
   if (bigdft_mpi%nproc>1) then
