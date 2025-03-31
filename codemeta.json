@@ -1,0 +1,150 @@
+{
+    "@context": "https://doi.org/10.5063/schema/codemeta-2.0",
+    "type": "SoftwareSourceCode",
+    "applicationCategory": "Solid state physics",
+    "author": [
+        {
+            "id": "https://orcid.org/0000-0003-1747-0247",
+            "type": "Person",
+            "affiliation": {
+                "type": "Organization",
+                "name": "CEA Grenoble Irig/MEM/L_Sim"
+            },
+            "email": "luigi.genovese@cea.fr",
+            "familyName": "Genovese",
+            "givenName": "Luigi"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "https://orcid.org/0000-0003-1747-0247",
+            "schema:roleName": "Developer"
+        },
+        {
+            "id": "https://orcid.org/0000-0002-4967-9275",
+            "type": "Person",
+            "affiliation": {
+                "type": "Organization",
+                "name": "CEA Grenoble Irig/MEM/L_Sim"
+            },
+            "email": "damien.caliste@cea.fr",
+            "familyName": "Caliste",
+            "givenName": "Damien"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "https://orcid.org/0000-0002-4967-9275",
+            "schema:roleName": "Developer"
+        },
+        {
+            "id": "_:author_3",
+            "type": "Person",
+            "email": "stephan.mohr@bsc.es",
+            "familyName": "Mohr",
+            "givenName": "Stephan"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "_:author_3",
+            "schema:roleName": "Developer"
+        },
+        {
+            "id": "https://orcid.org/0000-0001-7503-3390",
+            "type": "Person",
+            "affiliation": {
+                "type": "Organization",
+                "name": "CEA Grenoble Irig/MEM/L_Sim"
+            },
+            "email": "Thierry.Deutsch@cea.fr",
+            "familyName": "Deutsch",
+            "givenName": "Thierry"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "https://orcid.org/0000-0001-7503-3390",
+            "schema:roleName": "Developer"
+        },
+        {
+            "id": "_:author_5",
+            "type": "Person",
+            "email": "peppefisicaro@gmail.com",
+            "familyName": "Fisicaro",
+            "givenName": "Giuseppe"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "_:author_5",
+            "schema:roleName": "Developer"
+        },
+        {
+            "id": "https://orcid.org/0000-0003-4480-8565",
+            "type": "Person",
+            "affiliation": {
+                "type": "Organization",
+                "name": "RIKEN Center for Computational Science: Kobe, JP "
+            },
+            "email": "william.dawson@riken.jp",
+            "familyName": "Dawson",
+            "givenName": "William"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "https://orcid.org/0000-0003-4480-8565",
+            "schema:roleName": "Developer"
+        },
+        {
+            "id": "https://orcid.org/0000-0002-9760-5465",
+            "type": "Person",
+            "affiliation": {
+                "type": "Organization",
+                "name": "The University of Bristol: Bristol, GB "
+            },
+            "email": "laura.ratcliff08@imperial.ac.uk",
+            "familyName": "Ratcliff",
+            "givenName": "Laura"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "https://orcid.org/0000-0002-9760-5465",
+            "schema:roleName": "Developer"
+        },
+        {
+            "id": "_:author_8",
+            "type": "Person",
+            "email": "adegomme@gmail.com",
+            "familyName": "Degomme",
+            "givenName": "Augustin"
+        },
+        {
+            "type": "schema:Role",
+            "schema:author": "_:author_8",
+            "schema:roleName": "Developer"
+        }
+    ],
+    "codeRepository": "git+https://gitlab.com/L_Sim/bigdft-suite",
+    "dateCreated": "2006-04-13",
+    "dateModified": "2024-06-17",
+    "datePublished": "2008-07-18",
+    "description": "A DFT massively parallel electronic structure code using a wavelet basis set.\nWavelets form a real space basis set distributed on an adaptive mesh (two\nlevels of resolution in  our implementation).",
+    "isPartOf": "https://bigdft.org",
+    "keywords": "electronic structure code",
+    "license": "https://spdx.org/licenses/GPL-2.0",
+    "name": "BigDFT",
+    "operatingSystem": "Linux",
+    "programmingLanguage": "Fortran",
+    "schema:review": {
+        "type": "schema:Review",
+        "schema:reviewAspect": "Daubechies wavelets as a basis set for density functional pseudopotential calculations"
+    },
+    "softwareRequirements": [
+        "psolver",
+        "atlab",
+        "liborbs",
+        "futile",
+        "libxc",
+        "linear algabra"
+    ],
+    "version": "1.9.5",
+    "developmentStatus": "active",
+    "issueTracker": "https://gitlab.com/l_sim/bigdft-suite/-/issues",
+    "referencePublication": "http://dx.doi.org/10.1063/1.2949547"
+}
