@@ -4,8 +4,9 @@
 ; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
 ;
 [subrepo]
-	remote = none
-	branch = master
-	commit = 
+	remote = autom4ke
+	branch = devel
+	commit = 587a0572f52c22842df42367e12576527145fd39
 	method = merge
 	cmdver = 0.4.3
+	parent = 28fad3f69d3c8e1e67742b8773eedd4231d77ff2
