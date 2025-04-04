@@ -6,6 +6,10 @@
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
+// only compile sycl code if the correct compiler is used
+#if defined(SYCL_LANGUAGE_VERSION) // && defined (__INTEL_LLVM_COMPILER)
+
+
 #include "gpu_psolver_api.h"
 #include "gpu_psolver_bbfft.hpp"
 #include "gpu_psolver_onemath.hpp"
@@ -42,3 +46,17 @@ void gpu_psolver_execute_noplan(const int N[3], complex_t *d_data, complex_t *d_
     gpu_psolver_destroy(handle);
 }
 }
+
+#else
+
+extern "C" {
+
+void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]){ throw std::runtime_error("Calling gpu function without SYCL"); }
+void gpu_psolver_destroy(gpu_psolver_t handle){ throw std::runtime_error("Calling gpu function without SYCL"); }
+void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2,
+                         double const *d_kernel, double scal){ throw std::runtime_error("Calling gpu function without SYCL"); }
+void gpu_psolver_execute_noplan(const int N[3], complex_t *d_data, complex_t *d_data2,
+                                double const *d_kernel, const int geo[3], double scal){ throw std::runtime_error("Calling gpu function without SYCL"); }
+}
+
+#endif
