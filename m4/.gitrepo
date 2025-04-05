@@ -6,7 +6,7 @@
 [subrepo]
 	remote = autom4ke
 	branch = devel
-	commit = fe16cc40027e81f953707a51f6caaa315db01034
+	commit = fa7491e418678843d997647177d7dcf52365cdb1
 	method = merge
 	cmdver = 0.4.3
-	parent = 7c55879b2551c502c67db2862e1885b12b63778c
+	parent = 9898346b2cd3ccab44e4f50ec26503f4c1fe11d5
