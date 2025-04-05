@@ -3,11 +3,20 @@
 **Defined in**: `defs.m4`  
 **Macro Type**: `AC_DEFUN`
 
-## Description
-Use the shared allocators from simgrid
+## Purpose
+
+Enables support for using the shared version of the SimGrid library.
 
 ## Arguments
-None detected.
+
+- `--enable-simgrid-shared`: Enable use of SimGrid shared libraries (default: no).
+
+## Output Variables
+
+| Variable | Description |
+|----------|-------------|
+| `USE_SIMGRID_SHARED` | Automake conditional enabled if SimGrid shared mode is requested. |
 
 ## Notes
-This macro was parsed automatically. Please verify accuracy for production use.
+
+This macro does not validate the existence of SimGrid. It sets a conditional based on user intent.

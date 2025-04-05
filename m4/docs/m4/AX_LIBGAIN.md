@@ -3,11 +3,22 @@
 **Defined in**: `gain.m4`  
 **Macro Type**: `AC_DEFUN`
 
-## Description
-Test for libGaIn
+## Purpose
+
+Compiler/ABI configuration utility macro.
 
 ## Arguments
-None detected.
+
+None
+
+## Behavior
+
+Performs a compiler-specific test or behavior detection.
+
+## Output Variables
+
+None
 
 ## Notes
-This macro was parsed automatically. Please verify accuracy for production use.
+
+Called by higher-level macros; not meant for direct use.

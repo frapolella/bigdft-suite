@@ -3,11 +3,23 @@
 **Defined in**: `fortran.m4`  
 **Macro Type**: `AC_DEFUN`
 
-## Description
-Do some sanity checking of the arguments
+## Purpose
+
+Performs ABI check or detection routine for a specific Fortran compiler variant.
 
 ## Arguments
-None detected.
+
+None
+
+## Behavior
+
+1. Defines compiler-specific flags and checks compatibility.
+2. Usually used internally by higher-level ABI setup macros.
+
+## Output Variables
+
+None
 
 ## Notes
-This macro was parsed automatically. Please verify accuracy for production use.
+
+This macro is one of the `_ABI_CHECK_*` macros for different Fortran compilers. These macros are often used to identify compiler family traits for ABI compatibility.
