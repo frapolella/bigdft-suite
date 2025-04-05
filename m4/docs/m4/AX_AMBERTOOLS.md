@@ -1,49 +1,88 @@
 # AX_AMBERTOOLS
 
 **Defined in**: `amber.m4`  
-**Macro Type**: `AC_DEFUN`
+**Macro Type**: Inline AC logic (no AC_DEFUN wrapper)
 
 ## Purpose
 
-This macro enables conditional use of the AmberTools library suite in the build system. It checks for the presence of the `nab` compiler and allows the user to specify the location of AmberTools libraries. If found, it sets the appropriate linking flags and activates a corresponding Automake conditional.
-
----
-
-## Arguments
-
-- `--with-ambertools=PATH`  
-  Specifies the path to the AmberTools library directory.  
-  Note: Do not prefix the path with -L; provide a plain directory path.
+This macro checks for the availability of the AmberTools molecular modeling toolkit and configures the appropriate library and compiler paths if provided.
 
 ---
 
 ## Behavior
 
-1. Uses `AC_PATH_PROG` to locate the `nab` compiler and defines the `NAB` variable.
-2. If the `--with-ambertools` argument is provided:
-   - Sets `LIB_AMBERTOOLS_LIBS` to a hardcoded list of library link flags, using the provided path.
-   - Checks if the `nab` compiler was found.
-     - If not, the macro halts configuration with an error.
-   - If found, it sets:
-     - `ax_have_amber="yes"`
+### Syntax
 
-3. Defines Automake conditional:
-   - `HAVE_AMBERTOOLS` is enabled if the required libraries and compiler are found.
+```m4
+AX_AMBERTOOLS
+```
+
+This macro is intended to be used directly inside `configure.ac` as inline logic.
+
+---
+
+## Detection Logic
+
+1. Searches for the `nab` compiler using:
+   ```m4
+   AC_PATH_PROG([NAB], [nab])
+   ```
+
+2. Accepts an optional user-provided library path using:
+   ```sh
+   --with-ambertools=/path/to/lib
+   ```
+
+3. If the path is provided:
+   - Defines:
+     ```
+     LIB_AMBERTOOLS_LIBS = -L<path> -lsff -lnab -lpbsa -lcifparse -lrism -lfftw3 -larpack
+     ```
+   - If `nab` was not found on the system:
+     - Emits an error:
+       ```sh
+       "Path to ambertools library is given by user, but nab compiler was not found on the machine."
+       ```
+
+4. If both the library path and the `nab` compiler are found:
+   - Sets `ax_have_amber=yes`
+   - Defines Automake conditional: `HAVE_AMBERTOOLS`
 
 ---
 
 ## Output Variables
 
-| Variable              | Description                                                       |
-|------------------------|-------------------------------------------------------------------|
-| `NAB`                  | Full path to the `nab` compiler, found via `AC_PATH_PROG`         |
-| `LIB_AMBERTOOLS_LIBS`  | Linker flags pointing to AmberTools libraries                     |
-| `HAVE_AMBERTOOLS`      | Automake conditional for optional AmberTools support              |
+| Variable             | Description                                                  |
+|----------------------|--------------------------------------------------------------|
+| `NAB`                | Full path to `nab` AmberTools compiler                        |
+| `LIB_AMBERTOOLS_LIBS`| Linker flags for AmberTools libraries (if path is given)     |
+| `HAVE_AMBERTOOLS`    | Automake conditional: true if AmberTools is usable           |
 
 ---
 
 ## Notes
 
-- The macro is labeled as “experimental” and assumes specific library names (`-lsff`, `-lnab`, `-lpbsa`, etc.).
-- It provides minimal validation and assumes the provided directory contains all required libraries.
-- Useful for scientific applications that leverage AmberTools for molecular modeling or dynamics.
+- This macro is minimal and does not use `AX_PACKAGE`.
+- It assumes the user knows where AmberTools is installed and provides the path manually.
+- No version checking is performed.
+
+---
+
+## Example
+
+In `configure.ac`:
+```m4
+AX_AMBERTOOLS
+```
+
+In `Makefile.am`:
+```make
+if HAVE_AMBERTOOLS
+  LDADD += $(LIB_AMBERTOOLS_LIBS)
+endif
+```
+
+During configuration:
+```sh
+./configure --with-ambertools=/home/user/amber20/lib
+```

@@ -1,47 +1,82 @@
 # AX_ALBORZ
 
 **Defined in**: `alborz.m4`  
-**Macro Type**: `AC_DEFUN`
+**Macro Type**: Inline AC logic (no AC_DEFUN wrapper)
 
 ## Purpose
 
-This macro allows the user to specify the location of the Alborz library and conditionally enables build system components based on its availability. It provides a `--with-alborz` option to define the root path of Alborz manually.
-
----
-
-## Arguments
-
-- `--with-alborz=PATH`  
-  Specifies the installation directory of the Alborz library (e.g., `/home/user/alborz/`).  
-  Note: The path should not include linker flags like -L.
+This macro checks for the presence of the Alborz library by testing a user-provided path to its installation. If found, it configures linker flags accordingly and defines a conditional for use in Automake.
 
 ---
 
 ## Behavior
 
-1. Initializes:
-   - `ax_have_alborz="no"`
+### Configuration Flag
 
-2. If `--with-alborz` is provided:
-   - Sets `LIB_ALBORZ_LIBS` to the user-supplied path.
-   - Sets `ax_have_alborz="yes"`
+```sh
+--with-alborz=/path/to/alborz/
+```
 
-3. Defines an Automake conditional:
-   - `AM_CONDITIONAL(HAVE_ALBORZ, test $ax_have_alborz = "yes")`
+- The path should be a raw directory path — do not prefix with `-L`.
+
+---
+
+## Detection Logic
+
+1. Uses `AC_ARG_WITH` to retrieve the user-provided Alborz installation directory:
+   ```m4
+   AC_ARG_WITH(alborz, AS_HELP_STRING([...]), ac_alborz_dir=$withval, ac_alborz_dir=)
+   ```
+
+2. If `ac_alborz_dir` is set:
+   - Sets:
+     ```m4
+     LIB_ALBORZ_LIBS = $ac_alborz_dir
+     ```
+   - Marks the library as found:
+     ```m4
+     ax_have_alborz = "yes"
+     ```
+
+3. Defines Automake conditional:
+   ```m4
+   AM_CONDITIONAL(HAVE_ALBORZ, test $ax_have_alborz = "yes")
+   ```
 
 ---
 
 ## Output Variables
 
-| Variable          | Description                             |
-|------------------|-----------------------------------------|
-| `LIB_ALBORZ_LIBS` | The path provided via `--with-alborz`   |
-| `HAVE_ALBORZ`     | Automake conditional enabled if found   |
+| Variable          | Description                                             |
+|-------------------|---------------------------------------------------------|
+| `LIB_ALBORZ_LIBS` | Linker path to Alborz library as provided by the user   |
+| `HAVE_ALBORZ`     | Automake conditional for building with Alborz support   |
 
 ---
 
 ## Notes
 
-- This macro does not validate the contents of the provided directory (e.g., it does not check for libalborz or header files).
-- It relies on the user to provide the correct directory format.
-- The output variable `LIB_ALBORZ_LIBS` can be used in Makefile.am to link against Alborz if needed.
+- The macro does not validate the path or test for headers/libraries inside it.
+- The value passed to `--with-alborz` must point to the actual library directory.
+- It is up to the build system to correctly use `LIB_ALBORZ_LIBS` in link commands.
+
+---
+
+## Example
+
+In `configure.ac`:
+```m4
+AX_ALBORZ
+```
+
+In `Makefile.am`:
+```make
+if HAVE_ALBORZ
+  LDADD += $(LIB_ALBORZ_LIBS)
+endif
+```
+
+To enable:
+```sh
+./configure --with-alborz=/opt/alborz/lib
+```

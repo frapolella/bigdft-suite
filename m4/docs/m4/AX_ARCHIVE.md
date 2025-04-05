@@ -5,51 +5,81 @@
 
 ## Purpose
 
-This macro adds optional support for output file archiving using libarchive. It checks for the availability of the libarchive development libraries and headers either via pkg-config or a user-specified path, and sets the necessary compiler and linker flags accordingly.
-
----
-
-## Arguments
-
-- `--with-archives`  
-  Enables support for archive file output. Default is enabled.
-
-- `--with-archives-path=PATH`  
-  Specifies a manual path to search for the libarchive library (default is system path).
+This macro checks for the presence of the `libarchive` library, which provides support for reading and writing archive formats (e.g., tar, zip). If found, it configures the appropriate compiler and linker flags.
 
 ---
 
 ## Behavior
 
-1. Checks whether archive support is requested via `--with-archives` (default is "yes").
-2. If enabled:
-   - If no path is provided:
-     - Uses `PKG_CHECK_MODULES` to locate `libarchive >= 2.4`.
-   - If a path is provided:
-     - Temporarily modifies `LDFLAGS` to include the path and uses `AC_CHECK_LIB` to search for the `archive_read_data_block` symbol.
-     - If successful, sets:
-       - `LIB_ARCHIVE_CFLAGS` to include the headers
-       - `LIB_ARCHIVE_LIBS` to link against the library
-   - If the library is found:
-     - Defines `HAVE_LIB_ARCHIVE`
-     - Enables Automake conditional `HAVE_LIB_ARCHIVE`
-   - If not found:
-     - Issues a warning but continues configuration.
+### Supported Options
+
+- `--with-archives[=yes|no]`  
+  Enables or disables archive support (default is `yes`).
+  
+- `--with-archives-path=PATH`  
+  Specifies a custom path to locate the libarchive installation.
+
+---
+
+## Detection Logic
+
+1. If `--with-archives=no` is set:
+   - Archive support is disabled.
+
+2. If `--with-archives=yes` (default):
+   - If `--with-archives-path` is provided:
+     - Attempts to link against `libarchive` using:
+       ```m4
+       AC_CHECK_LIB([archive], [archive_read_data_block])
+       ```
+     - If successful:
+       - Sets `LIB_ARCHIVE_CFLAGS` and `LIB_ARCHIVE_LIBS` accordingly.
+   - Otherwise:
+     - Uses `pkg-config`:
+       ```m4
+       PKG_CHECK_MODULES([LIB_ARCHIVE], [libarchive >= 2.4])
+       ```
+
+3. If `libarchive` is found:
+   - Defines the preprocessor macro: `HAVE_LIB_ARCHIVE`
+   - Sets the Automake conditional: `HAVE_LIB_ARCHIVE`
+
+4. If not found:
+   - Issues a warning: `libarchive is not available`
 
 ---
 
 ## Output Variables
 
-| Variable              | Description                                          |
-|------------------------|------------------------------------------------------|
-| `LIB_ARCHIVE_CFLAGS`   | Compiler flags to include libarchive headers         |
-| `LIB_ARCHIVE_LIBS`     | Linker flags to link against libarchive              |
-| `HAVE_LIB_ARCHIVE`     | Automake conditional set if libarchive is available  |
+| Variable             | Description                                 |
+|----------------------|---------------------------------------------|
+| `LIB_ARCHIVE_CFLAGS` | Include flags for libarchive                |
+| `LIB_ARCHIVE_LIBS`   | Linker flags for libarchive                 |
+| `ax_have_archive`    | Internal flag, set to `yes`, `no`, or `warn`|
 
 ---
 
 ## Notes
 
-- The macro supports both pkg-config and manual detection paths.
-- If libarchive is not found, the macro does not fail but instead issues a warning.
-- Useful for applications needing optional archive file support for output or packaging.
+- Allows both pkg-config and manual path-based discovery.
+- Can be integrated in builds that support optional archiving features.
+- Cleanly defines conditional compilation and substitution variables.
+
+---
+
+## Example
+
+In `configure.ac`:
+
+```m4
+AX_ARCHIVE
+```
+
+In `Makefile.am`:
+
+```make
+if HAVE_LIB_ARCHIVE
+  AM_CPPFLAGS += $(LIB_ARCHIVE_CFLAGS)
+  LDADD += $(LIB_ARCHIVE_LIBS)
+endif
+```
