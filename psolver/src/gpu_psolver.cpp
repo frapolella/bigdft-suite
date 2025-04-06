@@ -9,6 +9,8 @@
 #include "gpu_psolver_api.h"
 #include <complex>
 
+#include <config.h>
+
 #ifdef HAVE_SYCL_COMPILER
 
 #ifdef HAVE_DBFFT
