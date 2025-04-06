@@ -137,7 +137,8 @@ contains
         real(f_double) :: scal_p
 
         interface
-            subroutine gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal) bind(C, name='gpu_psolver_execute_noplan')
+            subroutine gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal)&
+                 bind(C, name='gpu_psolver_execute_noplan')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
