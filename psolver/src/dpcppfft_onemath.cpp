@@ -10,7 +10,9 @@
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
 // only compile sycl code if the correct compiler is used
-#if defined(SYCL_LANGUAGE_VERSION)
+#include <config.h>
+
+#ifdef HAVE_SYCL_COMPILER
 
 #include "dpcppfft.hpp"
 
