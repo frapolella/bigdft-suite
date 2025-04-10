@@ -19,6 +19,11 @@
 extern sycl::queue *Q;
 #endif
 
+#ifdef HAVE_CUDA
+#include "gpu_psolver_cufft.hpp"
+extern cudaStream_t stream1;
+#endif
+
 extern "C" {
 void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]) {
     [[maybe_unused]] const std::array<int, 3u> N_arr = {N[0], N[1], N[2]};
@@ -32,6 +37,12 @@ void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3])
         *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
     }
 #endif
+#ifdef HAVE_CUDA
+    *handle = new gpu_psolver_cufft(N_arr, geo_arr, stream1);
+#endif
+    if (!handle) {
+        throw std::runtime_error("Could not create GPU psolver. Did you compile with GPU support?");
+    }
 }
 void gpu_psolver_destroy(gpu_psolver_t handle) { delete handle; }
 

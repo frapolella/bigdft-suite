@@ -1,8 +1,5 @@
 ///@file
-///    File which implements FFT solver via the Double-Batched FFT Library
-///    Note that all functions should start with 'dpcpp'.
-///    Also note that iso_c_binding is used on these functions, i.e.,
-///    no trailing underscores are utilized in the function names.
+///    File which implements FFT solver via the oneMath / oneMKL library
 ///@author
 ///    Copyright (C) 2022-2025 Intel
 ///    This file is distributed under the terms of the

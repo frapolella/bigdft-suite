@@ -152,9 +152,7 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        if (igpu >= 1 .and. igpu <= 3) then !cuda case
             call gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_plangeneral called with invalid value of igpu')
@@ -188,13 +186,7 @@ contains
         call f_routine(id='gpu_3d_psolver_general_interface')
         call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
-                switch_alg, geo, scal_p)
-        else if (igpu == 2) then !sycl gpu case
-            call gpu_psolver_execute(plan(1), d_data, d_data2, d_kernel, scal_p)
-            call synchronize_interface(igpu) !required for the dbfft version. Not entirely clear why.
-        else if (igpu == 3) then !sycl cpu case
+        if (igpu >= 1 .and. igpu <= 3) then
             call gpu_psolver_execute(plan(1), d_data, d_data2, d_kernel, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')
@@ -311,13 +303,7 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
-            if (plans(1) /= 0) call cufftdestroy_ptr(plans(1))
-            if (plans(2) /= 0) call cufftdestroy_ptr(plans(2))
-            if (plans(3) /= 0) call cufftdestroy_ptr(plans(3))
-            if (plans(4) /= 0) call cufftdestroy_ptr(plans(4))
-            if (plans(5) /= 0) call cufftdestroy_ptr(plans(5))
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        if (igpu >= 1 .and. igpu <= 3) then
             call gpu_psolver_destroy(plans(1))
         else
             call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
@@ -481,9 +467,7 @@ contains
             end subroutine gpu_psolver_create
         end interface
 
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_general_plan(N, plan, switch_alg, geo)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        if (igpu >= 1 .and. igpu <= 3) then
             call gpu_psolver_create(plan(1), N, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
