@@ -111,7 +111,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
                 switch_alg=0
                 if (GPU_has_plan(lGPU)) then
                     !call cuda_3d_psolver_general(n,lGPU%plan,lGPU%work1,lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                    call gpu_3d_psolver_general_interface(igpu,n,lGPU%plan,lGPU%work1,&
+                    call gpu_3d_psolver_general_interface(igpu,n,lGPU%handle,lGPU%work1,&
                         lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
                 else
                     !call cuda_3d_psolver_plangeneral(n,lGPU%work1,lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
@@ -146,7 +146,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
 
             if (GPU_has_plan(lGPU)) then
                 !call cuda_3d_psolver_general(n,lGPU%plan,lGPU%work1,lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                call gpu_3d_psolver_general_interface(igpu,n,lGPU%plan,lGPU%work1,&
+                call gpu_3d_psolver_general_interface(igpu,n,lGPU%handle,lGPU%work1,&
                     lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
             else
                 !call cuda_3d_psolver_plangeneral(n,lGPU%work1,lGPU%work2,lGPU%k,lGPU%geo,grid%scal)

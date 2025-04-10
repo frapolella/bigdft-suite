@@ -161,22 +161,22 @@ contains
 
 
     !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_general_interface(igpu, N, plan, d_data, d_data2,&
+    subroutine gpu_3d_psolver_general_interface(igpu, N, handle, d_data, d_data2,&
         d_kernel, switch_alg, geo, scal_p)
         implicit none
         integer, intent(in) :: igpu, switch_alg
         integer, dimension(3), intent(in) :: N, geo
-        integer(kind=c_intptr_t), dimension(5), intent(in) :: plan 
+        type(c_ptr), intent(in) :: handle
         integer(f_address) :: d_data, d_data2, d_kernel
         real(f_double) :: scal_p
 
         interface
             subroutine gpu_psolver_execute(handle, d_data, d_data2, d_kernel, scal) &
                        bind(C, name='gpu_psolver_execute')
-                use iso_c_binding, only: c_intptr_t, c_double
+                use iso_c_binding, only: c_ptr, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_intptr_t), value :: handle
+                type(c_ptr), value :: handle
                 integer(f_address), value :: d_data, d_data2, d_kernel
                 real(kind=c_double), value :: scal
             end subroutine gpu_psolver_execute
@@ -187,7 +187,7 @@ contains
         call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
         if (igpu >= 1 .and. igpu <= 3) then
-            call gpu_psolver_execute(plan(1), d_data, d_data2, d_kernel, scal_p)
+            call gpu_psolver_execute(handle, d_data, d_data2, d_kernel, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')
         end if
@@ -289,22 +289,23 @@ contains
 
     !> interface to destroy fft plans
     !> Note that this takes a single pointer to a single plan
-    subroutine destroyfftplans_interface(igpu, plans)
+    subroutine destroyfftplans_interface(igpu, handle)
         implicit none
         integer, intent(in) :: igpu
-        integer(kind=c_intptr_t), dimension(5), intent(inout) :: plans
+        type(c_ptr), intent(inout) :: handle
 
         interface
             subroutine gpu_psolver_destroy(handle) bind(C, name='gpu_psolver_destroy')
-                use iso_c_binding, only: c_intptr_t
+                use iso_c_binding, only: c_ptr
                 implicit none
-                integer(kind=c_intptr_t), value :: handle
+                type(c_ptr), value :: handle
             end subroutine gpu_psolver_destroy
         end interface
 
 
         if (igpu >= 1 .and. igpu <= 3) then
-            call gpu_psolver_destroy(plans(1))
+            call gpu_psolver_destroy(handle)
+            handle = c_null_ptr
         else
             call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
         end if
@@ -451,24 +452,24 @@ contains
 
 
     !> interface for the 3d plan generation
-    subroutine gpu_3d_psolver_create_plan_interface(igpu, N, plan, switch_alg, geo)
+    subroutine gpu_3d_psolver_create_plan_interface(igpu, N, handle, switch_alg, geo)
         implicit none
         integer, intent(in) :: igpu
         integer, intent(inout) :: switch_alg
         integer, dimension(3), intent(in) :: N, geo
-        integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
+        type(c_ptr), intent(inout) :: handle
 
         interface
             subroutine gpu_psolver_create(handle, N, geo) bind(C, name='gpu_psolver_create')
-                use iso_c_binding, only: c_intptr_t, c_int
+                use iso_c_binding, only: c_ptr, c_int
                 implicit none
-                integer(kind=c_intptr_t) :: handle
+                type(c_ptr) :: handle
                 integer(kind=c_int), dimension(3) :: N, geo
             end subroutine gpu_psolver_create
         end interface
 
         if (igpu >= 1 .and. igpu <= 3) then
-            call gpu_psolver_create(plan(1), N, geo)
+            call gpu_psolver_create(handle, N, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
         end if
