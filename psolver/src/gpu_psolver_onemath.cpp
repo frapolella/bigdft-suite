@@ -9,7 +9,7 @@
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
-// only compile sycl code if the correct compiler is used
+#ifdef SYCL_LANGUAGE_VERSION
 
 #include "gpu_psolver_onemath.hpp"
 
@@ -430,3 +430,4 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
     }
 }
 
+#endif

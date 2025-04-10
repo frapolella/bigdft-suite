@@ -6,25 +6,32 @@
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
+#include "gpu_psolver.hpp"
 #include "gpu_psolver_api.h"
+
+#include <array>
+#include <complex>
+
+#ifdef SYCL_LANGUAGE_VERSION
 #include "gpu_psolver_bbfft.hpp"
 #include "gpu_psolver_onemath.hpp"
-
-#include <complex>
 #include <sycl/sycl.hpp>
-
 extern sycl::queue *Q;
+#endif
 
 extern "C" {
 void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]) {
-    const auto N_arr = std::array<int, 3u>{N[0], N[1], N[2]};
-    const auto geo_arr = std::array<int, 3u>{geo[0], geo[1], geo[2]};
+    [[maybe_unused]] const std::array<int, 3u> N_arr = {N[0], N[1], N[2]};
+    [[maybe_unused]] const std::array<int, 3u> geo_arr = {geo[0], geo[1], geo[2]};
 
+    *handle = nullptr;
+#ifdef SYCL_LANGUAGE_VERSION
     if (true) {
         *handle = new gpu_psolver_bbfft(N_arr, geo_arr, *Q);
     } else {
         *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
     }
+#endif
 }
 void gpu_psolver_destroy(gpu_psolver_t handle) { delete handle; }
 
