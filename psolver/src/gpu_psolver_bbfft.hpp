@@ -22,6 +22,7 @@ struct gpu_psolver_bbfft : public gpu_psolver {
   public:
     gpu_psolver_bbfft(std::array<int, 3u> const &N, std::array<int, 3u> const &geo, sycl::queue q);
 
+    void set_kernel(double const *kernel) override;
     void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
                  double const *d_kernel, double scal) override;
 
@@ -32,8 +33,10 @@ struct gpu_psolver_bbfft : public gpu_psolver {
     };
 
     std::shared_ptr<multiply_user_data> user_data_;
-    std::array<bbfft::plan<sycl::event>, 6> plan_;
+    std::array<int, 3u> N_;
     sycl::queue queue_;
+    std::array<bbfft::plan<sycl::event>, 6> plan_;
+    std::shared_ptr<double> kernel_;
 };
 
 #endif // GPU_PSOLVER_BBFFT_20250321_HPP

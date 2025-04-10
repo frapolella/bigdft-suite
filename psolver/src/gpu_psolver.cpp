@@ -58,7 +58,12 @@ void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3])
         throw std::runtime_error("Could not create GPU psolver. Did you compile with GPU support?");
     }
 }
+
 void gpu_psolver_destroy(gpu_psolver_t handle) { delete handle; }
+
+void gpu_psolver_set_kernel(gpu_psolver_t handle, double const *kernel) {
+    handle->set_kernel(kernel);
+}
 
 void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2,
                          double const *d_kernel, double scal) {

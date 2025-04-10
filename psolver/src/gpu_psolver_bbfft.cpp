@@ -18,7 +18,7 @@ gpu_psolver_bbfft::gpu_psolver_bbfft(std::array<int, 3u> const &N, std::array<in
                                      sycl::queue q)
     : user_data_(sycl::malloc_device<multiply_user_data>(1, q),
                  [=](multiply_user_data *ptr) { sycl::free(ptr, q); }),
-      queue_(std::move(q)) {
+      N_(N), queue_(std::move(q)) {
     constexpr bool inplace = false;
 
     const std::size_t NX = N[0];
@@ -193,12 +193,24 @@ void store(global double2* out, size_t offset, double2 value, global void* user_
     }
 }
 
+void gpu_psolver_bbfft::set_kernel(double const *kernel) {
+    const auto n0 = N_[0] / 2 + 1;
+    const std::size_t length = n0 * N_[1] * N_[2];
+    if (!kernel_) {
+        kernel_ = std::shared_ptr<double>(sycl::malloc_device<double>(length, queue_),
+                                          [=](double *ptr) { sycl::free(ptr, queue_); });
+    }
+
+    queue_.copy(kernel, kernel_.get(), length);
+}
+
 void gpu_psolver_bbfft::execute(std::complex<double> *const d_data,
                                 std::complex<double> *const d_data2, double const *d_kernel,
                                 const double scal) {
     auto dst = mem{d_data, mem_type::usm_pointer};
     auto src = mem{d_data2, mem_type::usm_pointer};
-    auto user_data = multiply_user_data{scal, d_kernel};
+    // auto user_data = multiply_user_data{scal, d_kernel};
+    auto user_data = multiply_user_data{scal, kernel_.get()};
 
     try {
         queue_.copy(&user_data, user_data_.get(), 1);

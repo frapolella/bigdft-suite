@@ -25,6 +25,7 @@ module gpu_fft_interfaces
 
     public :: pad_data_interface, unpad_data_interface
     public :: finalize_reduction_kernel_interface
+    public :: gpu_3d_psolver_set_kernel_interface
     public :: gpu_3d_psolver_plangeneral_interface, gpu_3d_psolver_general_interface
     public :: gpucreatestream_interface, gpudestroystream_interface
     public :: gpucreateblashandle_interface, gpudestroyblashandle_interface
@@ -159,6 +160,29 @@ contains
         end if
     end subroutine gpu_3d_psolver_plangeneral_interface
 
+    !> GPU interface for set kernel
+    subroutine gpu_3d_psolver_set_kernel_interface(igpu, handle, kernel)
+        implicit none
+        integer, intent(in) :: igpu
+        type(c_ptr), intent(in) :: handle
+        real(kind=8), dimension(:) :: kernel
+
+        interface
+            subroutine gpu_psolver_set_kernel(handle, kernel) &
+                       bind(C, name='gpu_psolver_set_kernel')
+                use iso_c_binding, only: c_ptr, c_double
+                implicit none
+                type(c_ptr), value :: handle
+                real(kind=c_double), dimension(*) :: kernel
+            end subroutine gpu_psolver_set_kernel
+        end interface
+
+        if (igpu >= 1 .and. igpu <= 3) then
+            call gpu_psolver_set_kernel(handle, kernel)
+        else
+            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
+        end if
+    end subroutine gpu_3d_psolver_set_kernel_interface
 
     !> GPU interface for the 3d psolver 
     subroutine gpu_3d_psolver_general_interface(igpu, N, handle, d_data, d_data2,&

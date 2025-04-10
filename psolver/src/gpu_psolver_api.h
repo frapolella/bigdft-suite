@@ -18,6 +18,10 @@ typedef const struct gpu_psolver *const_gpu_psolver_t;
 
 void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]);
 void gpu_psolver_destroy(gpu_psolver_t handle);
+/**
+ * Kernel is a (N[0]/2+1)xN[1]xN[2] tensor (XYZ order)
+ */
+void gpu_psolver_set_kernel(gpu_psolver_t handle, double const *kernel);
 void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2,
                          double const *d_kernel, double scal);
 void gpu_psolver_execute_noplan(const int N[3], complex_t *d_data, complex_t *d_data2,

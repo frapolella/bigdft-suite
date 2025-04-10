@@ -28,6 +28,7 @@ struct gpu_psolver_cufft : public gpu_psolver {
     gpu_psolver_cufft &operator=(gpu_psolver_cufft const &other) = delete;
     gpu_psolver_cufft &operator=(gpu_psolver_cufft &&other) = delete;
 
+    void set_kernel(double const *kernel) override;
     void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
                  double const *d_kernel, double scal) override;
 
@@ -35,6 +36,7 @@ struct gpu_psolver_cufft : public gpu_psolver {
     std::array<int, 3u> N_, geo_;
     cudaStream_t stream_;
     std::array<cufftHandle, 4u> plan_;
+    double *kernel_ = nullptr;
 };
 
 #endif // GPU_PSOLVER_CUFFT_20250410_HPP

@@ -14,6 +14,7 @@
 struct gpu_psolver {
   public:
     virtual ~gpu_psolver() = default;
+    virtual void set_kernel(double const *kernel) = 0;
     virtual void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
                          double const *d_kernel, double scal) = 0;
 };

@@ -343,6 +343,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     !use box
     use at_domain, only: domain_geocode, domain_periodic_dims
     use gpu_utils_interfaces, only: reset_gpu_data_interface
+    use gpu_fft_interfaces, only: gpu_3d_psolver_set_kernel_interface
 
     implicit none
     !Arguments
@@ -748,7 +749,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                         !injective index
                         ind=j1+(j2-1)*kernel%grid%nd1+(j3-1)*kernel%grid%nd1*kernel%grid%nd2
                         !unfolded index
-                        if (kernel%igpu == 2 .or. kernel%igpu == 3) then
+                        !if (kernel%igpu == 2 .or. kernel%igpu == 3) then
+                        if (kernel%igpu >= 1 .and. kernel%igpu <= 3) then
                             indt=j1+(i3-1)*kernel%grid%nd1+(i2-1)*kernel%grid%nd1*kernel%grid%n3 !this is the dbfft version
                         else
                             indt=i2+(j1-1)*kernel%grid%n2+(i3-1)*kernel%grid%nd1*kernel%grid%n2
@@ -769,6 +771,9 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             !offset to zero
             if (geocode == 'P') pkernel2(1)=0.0_dp
 
+            call create_GPU_plans(kernel%igpu, kernel%GPU, n)
+            call gpu_3d_psolver_set_kernel_interface(kernel%igpu, kernel%GPU%handle, pkernel2)
+
             if (kernel%igpu > 0) then !why again, this should still be within the above check?
                 call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
                 !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
@@ -786,7 +791,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
 
                 if (dump) call yaml_map('Kernel Copied on GPU',.true.)
                 
-                if (initGPUfftPlan) call create_GPU_plans(kernel%igpu, kernel%GPU, n)
+                !if (initGPUfftPlan) call create_GPU_plans(kernel%igpu, kernel%GPU, n)
             endif
 
             call f_free(pkernel2)

@@ -15,10 +15,11 @@
 #define TILE_DIM  8
 
 // transpose
-__global__ void transpose(cufftDoubleComplex *idata, cufftDoubleComplex *odata,
+template <typename T>
+__global__ void transpose(T *idata, T *odata,
         int width, int height)
 {
-    __shared__ cufftDoubleComplex tile[TILE_DIM][TILE_DIM+1];
+    __shared__ T tile[TILE_DIM][TILE_DIM+1];
 
     int xIndex = blockIdx.x * TILE_DIM + threadIdx.x;
     int yIndex = blockIdx.y * TILE_DIM + threadIdx.y;
@@ -171,13 +172,37 @@ gpu_psolver_cufft::gpu_psolver_cufft(std::array<int, 3u> const &N, std::array<in
 }
 
 gpu_psolver_cufft::~gpu_psolver_cufft() {
+    cudaFree(kernel_);
     for (auto& plan : plan_) {
         cufftDestroy(plan);
     }
 }
 
+void gpu_psolver_cufft::set_kernel(double const *kernel) {
+    const auto n0 = N_[0] / 2 + 1;
+    const std::size_t size = n0 * N_[1] * N_[2] * sizeof(double);
+    if (!kernel_) {
+        cudaMalloc(&kernel_, size);
+    }
+
+    double *tmp;
+    cudaMalloc(&tmp, size);
+    cudaMemcpyAsync(tmp, kernel, size, cudaMemcpyHostToDevice, stream_);
+
+    const std::size_t width = n0 * N_[1];
+    const std::size_t height = N_[2];
+    dim3 grid(1 + (width - 1) / TILE_DIM, 1 + (height - 1) / TILE_DIM, 1);
+    dim3 threads(TILE_DIM, TILE_DIM, 1);
+    transpose<<<grid, threads, 0, stream_>>>(tmp, kernel_, width, height);
+
+    cudaStreamSynchronize(stream_);
+    cudaFree(tmp);
+}
+
 void gpu_psolver_cufft::execute(std::complex<double> *d_data, std::complex<double> *d_data2,
                                 double const *d_kernel, double scal) {
+    d_kernel = kernel_;
+
     int NX = N_[0];
     int NY = N_[1];
     int NZ = N_[2];
