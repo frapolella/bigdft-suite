@@ -166,8 +166,9 @@ Options:
   With dbbft support:        $DBFFT_AVAILABLE
    | dbbft_flags:            $DBFFT_FLAGS
    | dbfft_libs:             $DBFFT_LIBS
-  With onemath support:      $ONEMATH_AVAILABLE
+  With oneMath support:      $ONEMATH_AVAILABLE
    | onemath_flags:          $ONEMATH_FLAGS
+   | onemath_ldflags:        $ONEMATH_LDFLAGS
    | onemath_libs:           $ONEMATH_LIBS
     
 

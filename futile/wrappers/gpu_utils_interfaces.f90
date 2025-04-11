@@ -88,7 +88,7 @@ contains
 
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then 
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface_0d_v1 called with invalid value of igpu')
@@ -125,7 +125,7 @@ contains
 
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then 
+        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
@@ -161,7 +161,7 @@ contains
 
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then 
+        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
@@ -197,7 +197,7 @@ contains
 
         if (igpu == 1) then
             call reset_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then 
+        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then 
             call dpcpp_HtoD(nelems, h_data, d_data)
         else
             call f_err_throw('reset_gpu_data_interface called with invalid value of igpu')
@@ -232,7 +232,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
@@ -261,7 +261,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
@@ -290,7 +290,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
@@ -319,7 +319,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call get_gpu_data(nelems, h_data, d_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_DtoH(nelems, h_data, d_data)
         else
             call f_err_throw('get_gpu_data_interface called with invalid value of igpu')
@@ -345,7 +345,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call copy_gpu_data(nelems, dest_data, send_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_DtoD(nelems, dest_data, send_data)
         else
             call f_err_throw('copy_gpu_data_interface called with invalid value of igpu')
@@ -371,7 +371,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call copy_gpu_data(nelems, dest_data, send_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_DtoD(nelems, dest_data, send_data)
         else
             call f_err_throw('copy_gpu_data_interface called with invalid value of igpu')
@@ -402,7 +402,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamalloc(nelems, d_data, i_stat)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_malloc(nelems, d_data, i_stat)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -434,7 +434,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamalloc(nelems, d_data, i_stat)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_malloc(nelems, d_data, i_stat)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -461,7 +461,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudafree(d_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_free(d_data)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -486,7 +486,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudafree(d_data)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_free(d_data)
         else
             call f_err_throw('gpumalloc_interface called with invalid value of igpu')
@@ -517,7 +517,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamemset(d_data, value, nelems, i_stat)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_memset(d_data, value, nelems, i_stat)
         else
             call f_err_throw('gpumemset_interface called with invalid value of igpu')
@@ -549,7 +549,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudamemset(d_data, value, nelems, i_stat)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_memset(d_data, value, nelems, i_stat)
         else
             call f_err_throw('gpumemset_interface called with invalid value of igpu')
@@ -576,7 +576,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call synchronize()
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_synchronize()
         else
             call f_err_throw('synchronize_interface called with invalid value of igpu')
@@ -605,7 +605,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudagetdevicecount(num_devices)
-        else if (igpu == 2) then !sycl gpu case
+        else if (igpu == 2 .or. igpu == 4) then !sycl gpu case
             call dpcpp_getdevicecount(0, num_devices)
         else if (igpu == 3) then !sycl cpu case
             call dpcpp_getdevicecount(1, num_devices)
@@ -632,7 +632,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudasetdevice(device)
-        else if (igpu == 2) then !sycl gpu case
+        else if (igpu == 2 .or. igpu == 4) then !sycl gpu case
             call dpcpp_setdevice(0, device)
         else if (igpu == 3) then !sycl cpu case
             call dpcpp_setdevice(1, device)
@@ -661,7 +661,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cuda_get_mem_info(freeGPUSize, totalGPUSize)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_get_mem_info(freeGPUSize, totalGPUSize)
         else
             call f_err_throw('gpu_get_mem_info_interface called with invalid value of igpu')
@@ -690,7 +690,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call poisson_cublas_daxpy(nelems, alpha, d_x, facx, d_y, facy, offset_y)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_poisson_daxpy(nelems, alpha, d_x, facx, d_y, facy, offset_y)
         else
             call f_err_throw('poisson_daxpy_interface called with invalid value of igpu')

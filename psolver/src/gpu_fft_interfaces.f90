@@ -1,7 +1,7 @@
 !> @file
 !!  In this file, we define fft interface functions for gpu fft 
 !!  operations which choose the correct function to call at runtime based 
-!!  on an input parameter (igpu), where igpu == 1 is CUDA, and igpu == 2 is sycl
+!!  on an input parameter (igpu), where igpu == 1 is CUDA, and igpu == 2 is sycl (with DBFFT), and igpu == 4 is oneMath
 
 !! @author
 !!    Copyright (C) 2002-2017 BigDFT group  (LG)<br/>
@@ -57,7 +57,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3)
         else
             call f_err_throw('pad_data_interface called with invalid value of igpu')
@@ -84,7 +84,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3)
-        else if (igpu == 2 .or. igpu == 3) then !sycl offload case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
             call dpcpp_unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3)
         else
             call f_err_throw('unpad_data_interface called with invalid value of igpu')
@@ -118,7 +118,7 @@ contains
         if (igpu == 1) then !cuda case
             call finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
                 pot_ion_GPU,d_odata,oncard_result,result,retrieve)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then !sycl case
             call dpcpp_finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
                 pot_ion_GPU,d_odata,oncard_result,result,retrieve)
         else
@@ -137,8 +137,7 @@ contains
         real(f_double) :: scal_p
 
         interface
-            subroutine gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal)&
-                 bind(C, name='gpu_psolver_execute_noplan')
+            subroutine gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal) bind(C, name='gpu_psolver_execute_noplan')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -151,7 +150,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_plangeneral called with invalid value of igpu')
@@ -187,7 +186,7 @@ contains
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
                 switch_alg, geo, scal_p)
-        else if (igpu == 2) then !sycl gpu case
+        else if (igpu == 2 .or. igpu ==4) then !sycl gpu case
             call gpu_psolver_execute(plan(1), d_data, d_data2, d_kernel, scal_p)
             call synchronize_interface(igpu) !required for the dbfft version. Not entirely clear why.
         else if (igpu == 3) then !sycl cpu case
@@ -218,7 +217,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudacreatestream(i_stat)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu==4) then !sycl case
             !do nothing since there are no streams.
             !call create_queue()
         else
@@ -246,7 +245,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudadestroystream(i_stat)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call destroy_queue()
         else
             call f_err_throw('gpudestroystream_interface called with invalid value of igpu')
@@ -264,7 +263,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudacreatecublashandle()
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then !sycl case
             !Nothing to be done here since we do not have cublas handle 
             !in sycl version
             !print *, "*Calling gpucreateblashandle_interface"
@@ -282,7 +281,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cudadestroycublashandle()
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then !sycl case
             !Nothing to be done here since sycl has no cublas handles
             !print *, "*Calling gpudestroyblashandle_interface"
         else
@@ -313,7 +312,7 @@ contains
             if (plans(3) /= 0) call cufftdestroy_ptr(plans(3))
             if (plans(4) /= 0) call cufftdestroy_ptr(plans(4))
             if (plans(5) /= 0) call cufftdestroy_ptr(plans(5))
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call gpu_psolver_destroy(plans(1))
         else
             call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
@@ -349,7 +348,7 @@ contains
         if (igpu == 1) then !cuda case
             call cuda_estimate_memory_needs_cu(iproc, n, geo, plansSize, maxPlanSize, &
                 freeGPUSize, totalGPUSize)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, &
                 freeGPUSize, totalGPUSize)
             !call onemkl_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
@@ -384,7 +383,7 @@ contains
         if (igpu == 1) then !cuda case
             call gpu_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, &
                 data2_GPU, shift2, hfac)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, &
                 data2_GPU, shift2, hfac)
         else
@@ -419,7 +418,7 @@ contains
         if (igpu == 1) then !cuda case
             call gpu_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, &
                 shift1, data2_GPU, shift2, hfac)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, &
                 shift1, data2_GPU, shift2, hfac)
         else
@@ -449,7 +448,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call gpu_accumulate_eexctX(ehart_GPU, eexctX_GPU, hfac)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, hfac)
         else
             call f_err_throw('gpu_accumulate_eexctX_interface invalid value of igpu')
@@ -476,7 +475,7 @@ contains
 
         if (igpu == 1) then !cuda case
             call cuda_3d_psolver_general_plan(N, plan, switch_alg, geo)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call gpu_psolver_create(plan(1), N, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
@@ -509,7 +508,7 @@ contains
         if (igpu == 1) then !cuda case
             call first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else
@@ -542,7 +541,7 @@ contains
         if (igpu == 1) then !cuda case
             call second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else
@@ -575,7 +574,7 @@ contains
         if (igpu == 1) then !cuda case
             call third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
-        else if (igpu == 2 .or. igpu == 3) then !sycl case
+        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
             call dpcpp_third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else

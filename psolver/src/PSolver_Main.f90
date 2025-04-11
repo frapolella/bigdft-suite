@@ -1663,6 +1663,8 @@ subroutine PS_input_fill(k,opt, level, val)
             case (ACCEL)
                 strn=val
                 select case(trim(strn))
+                case('ONEMATH')
+                k%igpu=4
                 case('ONEMKLCPU')
                 k%igpu=3
                 case('ONEMKL')

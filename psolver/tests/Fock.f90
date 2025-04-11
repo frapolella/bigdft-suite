@@ -28,7 +28,7 @@ program Fock_Operator_Program
     !Order of interpolating scaling function
     real(kind=8), parameter :: a_gauss = 1.0, a2 = a_gauss**2
     real(kind=8), parameter :: acell = 10.d0
-    logical :: symmetric,usegpu,useonemkl
+    logical :: symmetric,usegpu,useonemkl,useonemath
     character(len=1) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
     real(f_double) :: offset,eexctX,tel,sfac,trm,ehartree_exp
     integer :: iproc,nproc,norb,norbu,norbd,norbpj,nspin,prc
@@ -74,12 +74,15 @@ program Fock_Operator_Program
     geocode=options//'geocode'
     usegpu = options // 'accel'
     useonemkl = options // 'onemkl'
+    useonemath = options // 'onemath'
 
     call dict_init(dict_input)
     if (usegpu) then
         if (useonemkl) then
             call dict_set(dict_input//'setup'//'accel','ONEMKL')
-        else
+         else if (useonemath) then
+            call dict_set(dict_input//'setup'//'accel','ONEMATH')
+         else
             call dict_set(dict_input//'setup'//'accel','CUDA')
         end if
         call dict_set(dict_input//'setup'//'use_gpu_direct',.true.)
@@ -345,6 +348,12 @@ contains
        '{name: onemkl,'//&
        'default: No,'//&
        'help_string: Use oneMKL path of the code. If accel is also set to yes, it offloads, otherwise it uses it on the CPU.'//&
+       'help_dict: {Allowed values: Yes, No}}')
+
+   call yaml_cl_parse_option(parser,&
+       '{name: onemath,'//&
+       'default: No,'//&
+       'help_string: Use oneMATH path of the code, for GPU.'//&
        'help_dict: {Allowed values: Yes, No}}')
 
 end subroutine Fock_test_options

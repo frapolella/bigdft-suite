@@ -30,16 +30,13 @@ void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3])
     const auto N_arr = std::array<int, 3u>{N[0], N[1], N[2]};
     const auto geo_arr = std::array<int, 3u>{geo[0], geo[1], geo[2]};
 
-    if (true) {
-#ifdef HAVE_DBFFT
+#if defined(HAVE_DBFFT)
         *handle = new gpu_psolver_bbfft(N_arr, geo_arr, *Q);
-#endif
-    } else {
-#ifdef HAVE_ONEMATH        
+#elif defined(HAVE_ONEMATH)
         *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
 #endif
     }
-}
+
 void gpu_psolver_destroy(gpu_psolver_t handle) { delete handle; }
 
 void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2,

@@ -10,17 +10,16 @@
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
 // only compile sycl code if the correct compiler is used
-
 #if defined(SYCL_LANGUAGE_VERSION)
 
 #include "dpcppfft.hpp"
 
-#include <oneapi/mkl.hpp>
+#include <oneapi/math.hpp>
 
-namespace dfti = oneapi::mkl::dft;
+namespace dfti = oneapi::math::dft;
 
-using mkl_descriptor_real = dfti::descriptor<dfti::precision::DOUBLE, dfti::domain::REAL>;
-using mkl_descriptor_complex = dfti::descriptor<dfti::precision::DOUBLE, dfti::domain::COMPLEX>;
+using math_descriptor_real = dfti::descriptor<dfti::precision::DOUBLE, dfti::domain::REAL>;
+using math_descriptor_complex = dfti::descriptor<dfti::precision::DOUBLE, dfti::domain::COMPLEX>;
 
 extern "C" {
 void dpcpp_get_mem_info(size_t *const __restrict__ freeSize, size_t *const __restrict__ totalSize);
@@ -37,8 +36,10 @@ void dpcpp_estimate_memory_needs(const int iproc, const int N[3], const int geo[
                                  size_t *const freeSize,
                                  size_t *const totalSize) // make sure the fixed size stuff works
 {
+
+#ifdef __INTEL_MKL__
     const auto estimate_size_r2c = [](int N, int howmany) {
-        auto plan = mkl_descriptor_real(N);
+        auto plan = math_descriptor_real(N);
         plan.set_value(dfti::config_param::NUMBER_OF_TRANSFORMS, howmany);
         plan.set_value(dfti::config_param::PLACEMENT, dfti::config_value::NOT_INPLACE);
         plan.set_value(dfti::config_param::FWD_DISTANCE, N);
@@ -48,7 +49,7 @@ void dpcpp_estimate_memory_needs(const int iproc, const int N[3], const int geo[
         return estimate;
     };
     const auto estimate_size_c2c = [](int N, int howmany) {
-        auto plan = mkl_descriptor_complex(N);
+        auto plan = math_descriptor_complex(N);
         plan.set_value(dfti::config_param::NUMBER_OF_TRANSFORMS, howmany);
         plan.set_value(dfti::config_param::PLACEMENT, dfti::config_value::NOT_INPLACE);
         plan.set_value(dfti::config_param::FWD_DISTANCE, N);
@@ -88,6 +89,12 @@ void dpcpp_estimate_memory_needs(const int iproc, const int N[3], const int geo[
             *plansSize += workSize;
             *maxPlanSize = std::max(*maxPlanSize, workSize);
         }
+#else
+    try {
+
+        *maxPlanSize = 0;
+
+#endif
 
         dpcpp_get_mem_info(freeSize, totalSize); // CB: not sure this is going to work
     } catch (sycl::exception &e) {
