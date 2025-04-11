@@ -12,17 +12,25 @@
 #include <array>
 #include <complex>
 
-#ifdef SYCL_LANGUAGE_VERSION
+#include <config.h>
+
+#ifdef HAVE_DBFFT
 #include "gpu_psolver_bbfft.hpp"
+#endif // HAVE_DBFFT
+
+#ifdef HAVE_ONEMATH
 #include "gpu_psolver_onemath.hpp"
+#endif // HAVE_ONEMATH
+
+#ifdef HAVE_SYCL_COMPILER
 #include <sycl/sycl.hpp>
 extern sycl::queue *Q;
-#endif
+#endif // HAVE_SYCL_COMPILER
 
 #ifdef HAVE_CUDA
 #include "gpu_psolver_cufft.hpp"
 extern cudaStream_t stream1;
-#endif
+#endif // HAVE_CUDA
 
 extern "C" {
 void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]) {
@@ -30,16 +38,18 @@ void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3])
     [[maybe_unused]] const std::array<int, 3u> geo_arr = {geo[0], geo[1], geo[2]};
 
     *handle = nullptr;
-#ifdef SYCL_LANGUAGE_VERSION
     if (true) {
+#ifdef HAVE_DBFFT
         *handle = new gpu_psolver_bbfft(N_arr, geo_arr, *Q);
+#endif // HAVE_DBFFT
     } else {
+#ifdef HAVE_ONEMATH
         *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
+#endif // HAVE_ONEMATH
     }
-#endif
 #ifdef HAVE_CUDA
     *handle = new gpu_psolver_cufft(N_arr, geo_arr, stream1);
-#endif
+#endif // HAVE_CUDA
     if (!handle) {
         throw std::runtime_error("Could not create GPU psolver. Did you compile with GPU support?");
     }

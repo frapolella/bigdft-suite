@@ -1,4 +1,36 @@
 # -*- Autoconf -*-
+dnl ########################################################################
+dnl # AX_PACKAGE(PACKAGE, VERSION, DEFAULT_LIBS, FALLBACK_LIBS,           #
+dnl #            DEFAULT_INC, MODULE_TEST_SOURCE, LINK_TEST_BODY,         #
+dnl #            LANGUAGE, PKG_CONFIG_NAME, LINK_TEST_HEADERS)            #
+dnl #                                                                      #
+dnl # Generic macro to find and configure an external library or module.  #
+dnl # It performs the following steps:                                    #
+dnl # 1. Parses --with-PACKAGE-libs and --with-PACKAGE-incs               #
+dnl # 2. Attempts pkg-config detection (if available)                     #
+dnl # 3. Compiles a test source for module availability                   #
+dnl # 4. Links a test program to verify linker flags                      #
+dnl # 5. Determines whether linking is static or dynamic                  #
+dnl #                                                                      #
+dnl # Parameters:                                                         #
+dnl #   $1  PACKAGE: Name of the package (e.g., LCV)                      #
+dnl #   $2  VERSION: Minimum version (e.g., 1.0)                          #
+dnl #   $3  DEFAULT_LIBS: Default linker flags (e.g., -llcv)             #
+dnl #   $4  FALLBACK_LIBS: Additional flags if static case fails         #
+dnl #   $5  DEFAULT_INC: Default include flags (e.g., -I/usr/include)    #
+dnl #   $6  MODULE_TEST_SOURCE: Code snippet to check module             #
+dnl #   $7  LINK_TEST_BODY: Code snippet to link against lib             #
+dnl #   $8  LANGUAGE: Fortran/C/etc. (default: Fortran)                  #
+dnl #   $9  PKG_CONFIG_NAME: Optional pkg-config name (default: lcv)     #
+dnl #   $10 LINK_TEST_HEADERS: Optional headers used in link test        #
+dnl #                                                                      #
+dnl # Output Variables:                                                  #
+dnl #   LIB_<PACKAGE>_CFLAGS: include flags                              #
+dnl #   LIB_<PACKAGE>_LIBS: linker flags                                 #
+dnl #   LIB_<PACKAGE>_DYNAMIC_LIBS: default libs                         #
+dnl #   ax_<package>_static: yes if static link, no otherwise            #
+dnl # These are AC_SUBST'd for use in Makefile.am                        #
+dnl ########################################################################
 #
 # Copyright (c) 2016 BigDFT Group (Luigi Genovese, Damien Caliste)
 # All rights reserved.

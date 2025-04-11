@@ -6,8 +6,6 @@
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
-#ifdef SYCL_LANGUAGE_VERSION
-
 #include "gpu_psolver_bbfft.hpp"
 
 #include <bbfft/configuration.hpp>
@@ -232,5 +230,3 @@ void gpu_psolver_bbfft::execute(std::complex<double> *const d_data,
         exit(1);
     }
 }
-
-#endif

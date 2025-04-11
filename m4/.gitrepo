@@ -1,0 +1,12 @@
+; DO NOT EDIT (unless you know what you are doing)
+;
+; This subdirectory is a git "subrepo", and this file is maintained by the
+; git-subrepo command. See https://github.com/git-commands/git-subrepo#readme
+;
+[subrepo]
+	remote = autom4ke
+	branch = devel
+	commit = 6c0375c8c775082f14e2a5d98f2cf15e6078d87d
+	method = merge
+	cmdver = 0.4.3
+	parent = 6f78e5c6bbf62e431458d9a4de2c018d4e8277e6

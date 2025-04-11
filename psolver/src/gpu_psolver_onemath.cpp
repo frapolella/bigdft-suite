@@ -6,8 +6,6 @@
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
-#ifdef SYCL_LANGUAGE_VERSION
-
 #include "gpu_psolver_onemath.hpp"
 
 #define TILE_DIM 8
@@ -426,5 +424,3 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
         exit(1);
     }
 }
-
-#endif
