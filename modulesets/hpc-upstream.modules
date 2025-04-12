@@ -21,6 +21,8 @@
   <repository type="tarball" name="genesis" href="https://github.com/genesis-release-r-ccs/genesis/archive/refs/tags/"/>
   <repository type="tarball" name="mdanalysis" href="https://github.com/MDAnalysis/mdanalysis/archive/refs/tags/"/>
   <repository type="tarball" name="onemath" href="https://github.com/uxlfoundation/oneMath/archive/refs/tags/"/>
+  <repository type="git" name="dbfft-git" href="https://github.com/intel/"/>
+
 
   <cmake id="onemath" use-ninja="no">
      <branch repo="onemath"  module="v0.6.tar.gz" version="0.6" checkoutdir="onemath" rename-tarball="${name}-${version}.tar.gz"/>
@@ -48,6 +50,16 @@
   <cmake id="ntpoly" use-ninja="no">
     <branch repo="ntpoly" module="ntpoly-v3.1.1.tar.gz" version="3.1.1" checkoutdir="ntpoly-v3.1.1"/>
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
+  </cmake>
+
+  <cmake id="dbfft-devel" use-ninja="no">
+     <branch repo="dbfft-git"  module="double-batched-fft-library" version="0.6.1" checkoutdir="dbfft-0.6.1" revision="develop"/>
+     <dependencies>
+      <if condition-set="no_intel_gpu">
+         <dep package="levelzero"/>
+         <dep package="intelruntime"/>
+      </if>
+    </dependencies>
   </cmake>
 
   <cmake id="dbfft" use-ninja="no">
