@@ -43,7 +43,7 @@ endif
 
 if HAVE_ONEMATH
 DPCPP_SOURCES += gpu_psolver_onemath.cpp
-endif 
+endif
 
 # Code source.
 if USE_CUDA_GPU
@@ -128,6 +128,10 @@ EXTRA_DIST = \
 	FiniteDiffCorff.inc\
 	FiniteDiffCorff_2der.inc\
 	PS_input_variables_definition.yaml \
+	gpu_psolver_api.h \
+	gpu_psolver.hpp \
+	gpu_psolver_bbfft.hpp \
+	gpu_psolver_onemath.hpp \
 	$(SOURCES_MOD)
 
 # Build targets.
