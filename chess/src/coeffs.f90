@@ -36,7 +36,7 @@ module coeffs
   public :: get_coeffs_diagonalization
   public :: calculate_kernel_and_energy
   ! SM: Should try to make the following routine private
-  public :: calculate_density_kernel
+  public :: calculate_density_kernel, compute_trace
 
   contains
 
@@ -162,57 +162,57 @@ module coeffs
          !denskern%matrix_compr = denskern_mat%matrix_compr
       end if
 
-      !call timing(iproc,'calc_energy','ON')
-      call f_timing(TCAT_SMAT_MULTIPLICATION,'ON')
-      energy=0.0_mp
-      do ispin=1,denskern%nspin
-          energy = energy + trace_AB(iproc, nproc, comm, ham, denskern, ham_mat, denskern_mat, ispin)
-      end do
+      call compute_trace(iproc, nproc, comm, ham, denskern, ham_mat, denskern_mat, energy)
+
       print_energy_ = .true.
       if (present(print_energy)) then
           print_energy_ = print_energy
       end if
-      if (iproc==0 .and. print_energy_) then
-          call yaml_map('trace(KH)',energy)
+      if (iproc == 0 .and. print_energy_) then
+          call yaml_map('trace(KH)', energy)
       end if
 
-      !!do iorbp=1,tmb_orbs%norbp
-      !!   iorb=iorbp+tmb_orbs%isorb
-      !!   if (tmb_orbs%spinsgn(iorb)>0.d0) then
-      !!       ! spin up support function or non-polarized case
-      !!       is=1
-      !!       ie=tmb_orbs%norbu
-      !!       !ispin=1
-      !!   else
-      !!       ! spin down support function
-      !!       is=tmb_orbs%norbu+1
-      !!       ie=tmb_orbs%norb
-      !!       !ispin=2
-      !!   end if
-      !!   !$omp parallel default(private) shared(is,ie,iorb,denskern,ham,denskern_mat,ham_mat,tmb_orbs,energy,ispin)
-      !!   !$omp do reduction(+:energy)
-      !!   !do jorb=1,tmb_orbs%norb
-      !!   do jorb=is,ie
-      !!      ind_ham = matrixindex_in_compressed(ham,iorb,jorb)
-      !!      ind_denskern = matrixindex_in_compressed(denskern,jorb,iorb)
-      !!      if (ind_ham==0.or.ind_denskern==0) cycle
-      !!      energy = energy + &
-      !!          denskern_mat%matrix_compr(ind_denskern-denskern%isvctrp_tg)*ham_mat%matrix_compr(ind_ham-ham%isvctrp_tg)
-      !!          !!write(*,'(a,5i8,2es16.7)') 'iorb, jorb, ispin, ind_denskern, ind_ham, val_denskern, val_ham', &
-      !!          !!    iorb, jorb, ispin, mod(ind_denskern-denskern%isvctrp_tg-1,denskern%nvctr)+1, mod(ind_ham-ham%isvctrp_tg-1,ham%nvctr)+1, denskern_mat%matrix_compr(ind_denskern-denskern%isvctrp_tg), ham_mat%matrix_compr(ind_ham-ham%isvctrp_tg)
-      !!   end do
-      !!   !$omp end do
-      !!   !$omp end parallel
-      !!end do
-      !!if (nproc>1) then
-      !!   call fmpi_allreduce(energy, 1, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-      !!end if
-      !call timing(iproc,'calc_energy','OF')
-      call f_timing(TCAT_SMAT_MULTIPLICATION,'OF')
+      ! !call timing(iproc,'calc_energy','ON')
+      ! call f_timing(TCAT_SMAT_MULTIPLICATION,'ON')
+      ! energy=0.0_mp
+      ! do ispin=1,denskern%nspin
+      !     energy = energy + trace_AB(iproc, nproc, comm, ham, denskern, ham_mat, denskern_mat, ispin)
+      ! end do
+      ! print_energy_ = .true.
+      ! if (present(print_energy)) then
+      !     print_energy_ = print_energy
+      ! end if
+      ! if (iproc==0 .and. print_energy_) then
+      !     call yaml_map('trace(KH)',energy)
+      ! end if
+
+      ! call f_timing(TCAT_SMAT_MULTIPLICATION,'OF')
       call f_release_routine()
 
     end subroutine calculate_kernel_and_energy
 
+    subroutine compute_trace(iproc, nproc, comm, ham, denskern, ham_mat, denskern_mat, trace)
+      use sparsematrix, only: trace_AB
+      implicit none
+      integer, intent(in) :: iproc, nproc, comm
+      type(sparse_matrix), intent(in) :: ham
+      type(sparse_matrix), intent(in) :: denskern
+      type(matrices), intent(in) :: ham_mat
+      type(matrices), intent(in) :: denskern_mat
+      real(kind=mp), intent(out) :: trace
+      
+      integer :: ispin
+      
+      call f_timing(TCAT_SMAT_MULTIPLICATION, 'ON')
+      
+      trace = 0.0_mp
+      do ispin = 1, denskern%nspin
+          trace = trace + trace_AB(iproc, nproc, comm, ham, denskern, ham_mat, denskern_mat, ispin)
+      end do
+      
+      call f_timing(TCAT_SMAT_MULTIPLICATION, 'OF')
+      
+    end subroutine compute_trace
 
     subroutine calculate_density_kernel(iproc, nproc, comm, isKernel, norbp, isorb, norbu, norb, occup, &
                coeff, denskern, denskern_, keep_uncompressed_)

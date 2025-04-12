@@ -346,6 +346,12 @@ def find_iterations(log):
     return outer
 
 
+def get_convergence_quality(log):
+    """Inform about the quality of the convergence."""
+    iters = find_iterations(log)
+    return iters[-1]['outer'][-1] 
+
+
 def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):
     """
     Plot the convergence of the wavefunction coming from the find_iterations

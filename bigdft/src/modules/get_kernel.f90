@@ -49,7 +49,7 @@ module get_kernel
       use public_enums
       use locregs_init, only: small_to_large_locreg
       use foe_base, only: foe_data_get_real
-      use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy
+      use coeffs, only: get_coeffs_diagonalization, calculate_kernel_and_energy, compute_trace
       use orbitalbasis
       use rhopotential
       use module_bigdft_scf_cycle
@@ -104,7 +104,7 @@ module get_kernel
       character(len=*),parameter :: subname='get_coeff'
       real(kind=gp) :: tmprtr
       real(kind=8) :: max_deviation, mean_deviation, KSres, max_deviation_p,  mean_deviation_p, maxdiff, tt
-      real(kind=8) :: asymm_S, asymm_H, asymm_K
+      real(kind=8) :: asymm_S, asymm_H, asymm_K, traceKHW
       integer,dimension(:),allocatable :: row_ind, col_ptr !, n3p
       type(coulomb_operator) :: pkernelSIC
       type(orbital_basis) :: ob
@@ -345,6 +345,12 @@ module get_kernel
 
       ! CDFT: subtract V*w_ab from Hamiltonian so that we are calculating the correct energy
       if (present(cdft)) then
+
+         call compute_trace(iproc, nproc, bigdft_mpi%mpi_comm,  &  !  chess_ham, chess_kernel
+                            tmb%linmat%smat(2), tmb%linmat%smat(3),&
+                            tmb%linmat%ham_, tmb%linmat%kernel_, traceKHW)
+         if (iproc == 0) call yaml_map('trace(K(H+VcW))',traceKHW)
+
          call timing(iproc,'constraineddft','ON')
          ! tmparr = sparsematrix_malloc_ptr(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
          ! call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &
@@ -516,6 +522,11 @@ module get_kernel
           !same as for directmin/diag
           ! CDFT: subtract V*w_ab from Hamiltonian so that we are calculating the correct energy
           if (present(cdft)) then
+             call compute_trace(iproc, nproc, bigdft_mpi%mpi_comm, &   !  chess_ham, chess_kernel
+                                tmb%linmat%smat(2), tmb%linmat%smat(3),&
+                                tmb%linmat%ham_, tmb%linmat%kernel_, traceKHW)
+             if (iproc == 0) call yaml_map('trace(K(H+VcW))',traceKHW)
+
              call timing(iproc,'constraineddft','ON')
              ! tmparr = sparsematrix_malloc_ptr(tmb%linmat%smat(2),iaction=SPARSE_FULL,id='tmparr')
              ! call gather_matrix_from_taskgroups(iproc, nproc, bigdft_mpi%mpi_comm, &

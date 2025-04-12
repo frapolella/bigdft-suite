@@ -1167,7 +1167,7 @@ def units_quadratic_traces(unitlist1, unitlist2, frag_indices, mat1, mat2,
 
 def superunits_quadratic_quantities(bo, superunits):
     """
-    Compute quantities that transforms like the bond orders of the superunits
+    Compute quantities that transform like the bond orders of the superunits
     described as a unification of the units
 
     Args:
