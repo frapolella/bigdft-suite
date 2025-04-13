@@ -15,16 +15,16 @@
     </dependencies>
   </distutils>
 
-  <autotools id="gobject-introspection" autogen-sh="configure">
-    <branch repo="gnome.org" version="1.56" module="gobject-introspection/1.56/gobject-introspection-1.56.0.tar.xz" >
-      <patch file="gobject-getchildren.patch"  strip="0"/>
+  <meson id="gobject-introspection" autogen-sh="configure">
+    <branch repo="gnome.org" version="1.82" module="gobject-introspection/1.82/gobject-introspection-1.82.0.tar.xz" >
+	  <!-- <patch file="gobject-getchildren.patch"  strip="0"/> -->
     </branch>
     <dependencies>
       <dep package="bison"/>
       <dep package="flex"/>
       <dep package="glib"/>
     </dependencies>
-  </autotools>
+  </meson>
 
   <meson id="glib" autogen-sh="configure">
     <branch repo="gnome.org" version="2.82" module="glib/2.82/glib-2.82.5.tar.xz" >
