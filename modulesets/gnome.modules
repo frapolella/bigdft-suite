@@ -26,14 +26,14 @@
     </dependencies>
   </autotools>
 
-  <autotools id="glib" autogen-sh="configure">
-    <branch repo="gnome.org" version="2.56" module="glib/2.56/glib-2.56.0.tar.xz" >
-    <!-- <branch repo="gnome.org" version="2.40" module="glib/2.40/glib-2.40.0.tar.xz" > -->
+  <meson id="glib" autogen-sh="configure">
+    <branch repo="gnome.org" version="2.82" module="glib/2.82/glib-2.82.5.tar.xz" >
+    <!-- <branch repo="gnome.org" version="2.40" module="glib/2.40/glib-2.40.0.tar.xz" >
       <patch file="glib.patch"  strip="0"/>
-      <!-- <patch file="glib2.patch" strip="0"/> -->
+      <patch file="glib2.patch" strip="0"/> 
       <patch file="glib3.patch" strip="0"/>
       <patch file="glib4.patch" strip="0"/>
-      <patch file="glib5.patch" strip="0"/>
+      <patch file="glib5.patch" strip="0"/> -->
     </branch>
     <dependencies>
       <dep package="libffi"/>
@@ -42,7 +42,7 @@
     <!--<after>
       <dep package="shared-mime-info"/>
     </after>-->
-  </autotools>
+  </meson>
 
   <autotools id="libffi" autogen-sh="configure">
     <branch repo="sourceware" module="libffi/libffi-3.0.13.tar.gz" version="3.0.13"

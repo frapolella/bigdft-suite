@@ -106,11 +106,14 @@ module_cmakeargs.update({
     'ambertools' : "-DCOMPILER=AUTO -DMPI=FALSE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE"
 })
 
+module_mesonargs.update({
+'glib':'-Dc_args="-Wno-format-pedantic -Wno-cast-function-type-mismatch"', #"AUTOMAKE=automake ACLOCAL=aclocal CC=gcc CXX=g++",
+})
 
 #pygobject suite
 os.environ['PYGOBJECT_WITHOUT_PYCAIRO']='1'
 module_autogenargs.update({
-'libffi': "CC=icx", 'glib':"AUTOMAKE=automake ACLOCAL=aclocal CC=gcc CXX=g++",
+'libffi': "CC=icx", #'glib':"CFLAGS=-Wcast-function-type-mismatch", #"AUTOMAKE=automake ACLOCAL=aclocal CC=gcc CXX=g++",
 'gobject-introspection': "PYTHON=$PYTHON", 'pygobject': ""})
 
 

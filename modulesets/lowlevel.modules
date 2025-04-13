@@ -33,7 +33,7 @@
   </autotools>
 
   <distutils id="meson">
-    <branch repo="meson" module="0.63.2.tar.gz" version="0.63.2" checkoutdir="meson"
+    <branch repo="meson" module="1.7.2.tar.gz" version="1.7.2" checkoutdir="meson"
       rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="ninja"/>
