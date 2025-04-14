@@ -46,7 +46,9 @@ autogenargs = env_configuration() + mkl_configuration() + gpu_configuration()
  
 module_cmakeargs['ntpoly'] = "--DCMAKE_Fortran_FLAGS_RELEASE='-O2 -g -fPIC' -DBUILD_SHARED_LIBS=Yes -DOpenMP_Fortran_FLAGS='-qopenmp' "
 
-module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=NO" #YES
+module_cmakeargs['dbfft'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=YES"
+
+module_cmakeargs['dbfftdev'] = "-DCMAKE_CXX_COMPILER=icpx -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=YES"
 
 def env_configuration():
     return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g" FC="mpif90 -fc=ifx" CC=icx CFLAGS=-fPIC --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_scalapack_lp64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -lmkl_blacs_intelmpi_lp64 -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes  --enable-dynamic-libraries CXX=icpx"""
@@ -107,7 +109,8 @@ module_cmakeargs.update({
 })
 
 module_mesonargs.update({
-'glib':'-Dc_args="-Wno-format-pedantic -Wno-cast-function-type-mismatch"', #"AUTOMAKE=automake ACLOCAL=aclocal CC=gcc CXX=g++",
+'glib':'-Dc_args="-Wno-format-pedantic -Wno-cast-function-type-mismatch"',
+'glib-post':'-Dc_args="-Wno-format-pedantic -Wno-cast-function-type-mismatch"'
 })
 
 #pygobject suite

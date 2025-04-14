@@ -11,9 +11,16 @@
     <branch repo="gnome.org" version="3.42" module="pygobject/3.42/pygobject-3.42.0.tar.xz" >
     </branch>
     <dependencies>
-      <dep package="gobject-introspection"/>
+      <dep package="glib-post"/>
     </dependencies>
   </distutils>
+
+   <meson id="glib-post" mesonargs="-Dintrospection=enabled">
+	  <branch repo="gnome.org" version="2.82" module="glib/2.82/glib-2.82.5.tar.xz"  checkoutdir="glib" />
+    <dependencies>
+      <dep package="gobject-introspection"/>
+    </dependencies>
+  </meson>
 
   <meson id="gobject-introspection" autogen-sh="configure">
     <branch repo="gnome.org" version="1.82" module="gobject-introspection/1.82/gobject-introspection-1.82.0.tar.xz" >
@@ -26,14 +33,8 @@
     </dependencies>
   </meson>
 
-  <meson id="glib" autogen-sh="configure">
+  <meson id="glib" mesonargs="-Dintrospection=disabled">
     <branch repo="gnome.org" version="2.82" module="glib/2.82/glib-2.82.5.tar.xz" >
-    <!-- <branch repo="gnome.org" version="2.40" module="glib/2.40/glib-2.40.0.tar.xz" >
-      <patch file="glib.patch"  strip="0"/>
-      <patch file="glib2.patch" strip="0"/> 
-      <patch file="glib3.patch" strip="0"/>
-      <patch file="glib4.patch" strip="0"/>
-      <patch file="glib5.patch" strip="0"/> -->
     </branch>
     <dependencies>
       <dep package="libffi"/>

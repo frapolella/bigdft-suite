@@ -24,7 +24,7 @@ def mkl_configuration():
     return """ --with-ext-linalg="-lmkl_sycl -lmkl_intel_lp64 -lsycl -lmkl_intel_thread -lmkl_core -liomp5 -lmkl_blacs_intelmpi_lp64 -lpthread -lm -ldl -lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir " --with-ext-linalg-path="-L${MKLROOT}/lib/intel64 " """
 
 def gpu_configuration():
-    return """ FCLIBS='-lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir'  CXXFLAGS='-Wall -O2 -fsycl -fsycl-device-code-split=per_kernel' FCFLAGS='-I${MKLROOT}/include -O2 -qopenmp -fsycl -fsycl-device-code-split=per_kernel -fPIC -g' --enable-opencl --with-gobject=yes --enable-dynamic-variables  CFLAGS='-Wall -O2 -I/opt/intel/oneapi/compiler/latest/include/sycl -fPIC ' --cache-file=/opt/bigdft/config.cache """
+    return """ FCLIBS='-lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir'  CXXFLAGS='-Wall -O2 -fsycl -fsycl-device-code-split=per_kernel -fPIC' FCFLAGS='-I${MKLROOT}/include -O2 -qopenmp -fsycl -fsycl-device-code-split=per_kernel -fPIC -g' --enable-opencl --with-gobject=yes --enable-dynamic-variables  CFLAGS='-Wall -O2 -I/opt/intel/oneapi/compiler/latest/include/sycl -fPIC ' --cache-file=/opt/bigdft/config.cache --with-ocl-path=/opt/intel/oneapi/2025.1/"""
 
 import os
 autogenargs = env_configuration() + mkl_configuration() + gpu_configuration()
