@@ -183,7 +183,7 @@
         <dep package="pygobject"/>
       </if>
       <if condition-set="sycl">
-         <dep package="dbfftdev"/>
+         <dep package="dbfft"/>
       </if>
     </dependencies>
   </metamodule>
