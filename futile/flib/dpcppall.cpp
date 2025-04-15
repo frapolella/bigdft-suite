@@ -18,8 +18,6 @@
 #if defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
-#include <dpct/dpct.hpp>
-#include <dpct/blas_utils.hpp>
 #include <oneapi/mkl.hpp>
 #include <iostream>
 #include <exception>

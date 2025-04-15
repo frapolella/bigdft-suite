@@ -1,15 +1,10 @@
 ///@file
-///    File which implements FFT solver via the Double-Batched FFT Library
-///    Note that all functions should start with 'dpcpp'.
-///    Also note that iso_c_binding is used on these functions, i.e.,
-///    no trailing underscores are utilized in the function names.
+///    File which implements FFT solver via the oneMath / oneMKL library
 ///@author
 ///    Copyright (C) 2022-2025 Intel
 ///    This file is distributed under the terms of the
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
-
-// only compile sycl code if the correct compiler is used
 
 #include "gpu_psolver_onemath.hpp"
 
@@ -429,4 +424,3 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
         exit(1);
     }
 }
-
