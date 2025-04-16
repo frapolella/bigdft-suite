@@ -11,7 +11,7 @@ stages:
   - deploy
 
 oneapi25:
-  image: bigdft/sdk:oneapi25
+  image: bigdft/sdk:oneapi25-core
   stage: build
   script:
     - $PYTHON ./Installer.py -y autogen
@@ -43,7 +43,7 @@ OpenCL:
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
     - python3 ../Installer.py -y -f jhbuildrc build spred
-    - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path    
+    - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
     - tar -xf bigdft-suite.tar.gz
@@ -90,13 +90,13 @@ Basic:
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
   - export OMP_NUM_THREADS=2
   - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
-# LD_LIBRARY_PATH is for libbabel.so
+  # LD_LIBRARY_PATH is for libbabel.so
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
   - export PYTHON=python3
 
 .push_into_gitlab:
   before_script:
-    - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
+    - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )"
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null  || private_key_available=$?
     - if test $private_key_available==1; then echo "Private key not available to push on remote repo. Generate a public-private key pair and add the private in the CI Variables section. Remember to unprotect it."; fi
@@ -118,8 +118,7 @@ Basic:
     REMOTE_URL: git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git
     REMOTE_BRANCH: upstream
 
-.commit_and_push: &commit_and_push
-  # Pull repo
+.commit_and_push: &commit_and_push # Pull repo
   - echo "Pulling external repo into build"
   - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
   - git status
@@ -252,7 +251,7 @@ ntpoly-check:
   needs: [Basic]
   script:
     - cd tmp/bigdft/tests/DFT/linear
-# LD_LIBRARY_PATH is for libbabel.so
+    # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="bigpoly"
   artifacts:
     when: always
@@ -345,7 +344,7 @@ Sphinx:
       - "futile"
       - "build"
       - "coverage"
-  coverage: '/percentage.*?:(.*)/'
+  coverage: "/percentage.*?:(.*)/"
 
 flake8:
   stage: lint
@@ -369,7 +368,7 @@ bigdft-coverage:
   artifacts:
     paths:
       - tmp/bigdft/src/sysprop.f90.gcov
-  coverage: '/Lines executed:(.*)/'
+  coverage: "/Lines executed:(.*)/"
 
 liborbs-coverage:
   stage: lint
@@ -390,7 +389,7 @@ liborbs-coverage:
   artifacts:
     paths:
       - tmp/liborbs/src/gcov
-  coverage: '/Total coverage (.*)/'
+  coverage: "/Total coverage (.*)/"
 
 pages:
   stage: deploy
@@ -406,7 +405,7 @@ pages:
   artifacts:
     paths:
       - public
-  needs: ["Basic", "OpenCL", "Sphinx"]  # deploy pages after build
+  needs: ["Basic", "OpenCL", "Sphinx"] # deploy pages after build
 
 dist-install:
   stage: deploy
@@ -416,7 +415,6 @@ dist-install:
     - mkdir compile && cd compile
     - export PYTHON=python3
     - python3 ../bigdft-suite/bundler/jhbuild.py -f ../bigdft-suite/rcfiles/jhbuildrc --conditions=+python37  build
-
 
 client-build:
   image: ubuntu:latest
