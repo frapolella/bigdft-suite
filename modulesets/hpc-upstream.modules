@@ -25,7 +25,7 @@
 
 
   <cmake id="onemath" use-ninja="no">
-     <branch repo="onemath"  module="v0.6.tar.gz" version="0.6" checkoutdir="onemath" rename-tarball="${name}-${version}.tar.gz"/>
+     <branch repo="onemath"  module="v0.7.tar.gz" version="0.7" checkoutdir="onemath" rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">

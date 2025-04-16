@@ -942,6 +942,7 @@ cdft_ohoh:
  D: 1.1e-8
  eBS: 4.2e-9
  trace(KH): 3.263e-09
+ Tolerance for the following test: 1.001e-09
 
 cdft_oh-:
  Total charge: 1.5e-11

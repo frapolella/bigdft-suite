@@ -10,7 +10,7 @@
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
 // only compile sycl code if the correct compiler is used
-#if defined(SYCL_LANGUAGE_VERSION)
+#ifdef HAVE_ONEMATH
 
 #include "dpcppfft.hpp"
 
@@ -120,5 +120,4 @@ void dpcpp_estimate_memory_needs(const int iproc, const int N[3], const int geo[
     throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");
 }
 }
-
 #endif
