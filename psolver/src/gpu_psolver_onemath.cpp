@@ -10,7 +10,7 @@
 
 #define TILE_DIM 8
 
-namespace dfti = oneapi::mkl::dft;
+namespace dfti = oneapi::math::dft;
 
 // transpose
 void dpcpp_transpose(std::complex<double> const *const __restrict__ idata,

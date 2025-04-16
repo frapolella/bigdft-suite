@@ -59,6 +59,18 @@ else
 flib_libraries = libfutile-1.a @LIBS_EXT_DEPS@
 endif
 
+if HAVE_SYCL
+AM_LDFLAGS = @SYCL_FLAGS@
+
+if HAVE_ONEMATH
+AM_CXXFLAGS = @SYCL_FLAGS@ @SYCL_TARGETS@ @ONEMATH_FLAGS@
+AM_LDFLAGS += @ONEMATH_LDFLAGS@
+AM_LIBS = @ONEMATH_LIBS@
+endif
+endif
+
+
+
 tmp-libfutile/extract.stamp: $(top_builddir)/dicts/libdicts.a $(top_builddir)/flib/libflib.a $(top_builddir)/c-bindings/libbindings.a $(top_builddir)/wrappers/libwrappers.a $(top_builddir)/wrappers/mpi/libfmpi.a
 	test -e "tmp-libfutile" || $(INSTALL) -d -m 755 tmp-libfutile
 	cd tmp-libfutile ; \
@@ -74,7 +86,7 @@ libfutile-1.a: $(libfutile_1_a_OBJECTS) tmp-libfutile/extract.stamp insmod
 
 # Dynamic library building
 $(futile_dynamic_library): $(libfutile_1_a_OBJECTS) tmp-libfutile/extract.stamp
-	$(FC) $(FCFLAGS) @FC_BUILD_SHARED@ $(LDFLAGS) @FC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-E -Wl,-soname=$(futile_library_soname) -o $@ $(libfutile_1_a_OBJECTS) tmp-libfutile/*.o @LIBS_EXT_DEPS@ $(LIBS) -lstdc++
+	$(FC) $(FCFLAGS) @FC_BUILD_SHARED@ $(LDFLAGS) $(AM_LDFLAGS) @FC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-E -Wl,-soname=$(futile_library_soname) -o $@ $(libfutile_1_a_OBJECTS) tmp-libfutile/*.o @LIBS_EXT_DEPS@ $(LIBS) $(AM_LIBS) -lstdc++
 	@chmod a+x $@
 
 $(futile_library_soname): $(futile_dynamic_library)

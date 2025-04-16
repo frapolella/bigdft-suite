@@ -36,8 +36,8 @@ fdder_file=FDder.f90
 # the onemath file is only temporarily here but the estimate memory needs interface should be cleaned
 DPCPP_SOURCES = dpcppfft.cpp gpu_psolver.cpp dpcppfft_onemath.cpp
 
-if HAVE_DBFFT
 
+if HAVE_DBFFT
 DPCPP_SOURCES += gpu_psolver_bbfft.cpp
 endif
 
@@ -159,15 +159,41 @@ LD_RPATH=-Wl,-rpath=$(DESTDIR)$(dynlibdir)
 AM_LDFLAGS += $(LD_RPATH)
 endif
 
+
 SUFFIXES = .cu
 
 NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
 
+
+#If SYCL is used, specific flags should be taken into account 
+if HAVE_SYCL
+
+AM_CXXFLAGS =@SYCL_FLAGS@ @SYCL_TARGETS@
+AM_LDFLAGS +=@SYCL_FLAGS@  
+
+#if oneMath is used
+if HAVE_ONEMATH
+AM_CXXFLAGS += @ONEMATH_FLAGS@
+AM_LDFLAGS += @ONEMATH_LDFLAGS@
+LDADD = @ONEMATH_LIBS@
+endif
+
+endif
+
+
 # Dynamic library building
+if HAVE_SYCL
+#Currently (04/2025), problems if the link is done with ifx on AMD platforms, but it is ok with icpx.
 $(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
-	$(FC) $(FCFLAGS) -shared $(LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(FCLIBS)
+	$(CXX) $(AM_CXXFLAGS) $(CXXFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(CXXLIBS) $(LDADD)
 	@chmod a+x $@
+else
+$(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
+	$(FC) $(FCFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(FCLIBS) $(LDADD)
+	@chmod a+x $@
+endif
+
 
 $(psolver_library_soname): $(psolver_dynamic_library)
 	ln -fs $^ $@

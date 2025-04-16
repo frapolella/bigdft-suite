@@ -18,7 +18,7 @@
 #if defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
-#include <oneapi/mkl.hpp>
+#include <oneapi/math.hpp>
 #include <iostream>
 #include <exception>
 
@@ -217,12 +217,12 @@ void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     }
 }
 
-///Function equivalent of poisson_cublas_daxpy. Should call onemkl equivalent.
+///Function equivalent of poisson_cublas_daxpy. Should call onemath equivalent.
 void dpcpp_poisson_daxpy(const int size, const double alpha, 
     double const* const __restrict__ d_x, const int facx, 
     double * const __restrict__ d_y, const int facy, const int offset_y)
 {
-    oneapi::mkl::blas::column_major::axpy(*Q, size, alpha, 
+    oneapi::math::blas::column_major::axpy(*Q, size, alpha, 
         d_x, facx, d_y + offset_y, facy);
 }
 

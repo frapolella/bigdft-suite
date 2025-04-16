@@ -11,16 +11,16 @@
 
 #include "gpu_psolver.hpp"
 
-#include <oneapi/mkl.hpp>
+#include <oneapi/math.hpp>
 #include <sycl/sycl.hpp>
 
 #include <array>
 #include <complex>
 
-using onemath_descriptor_real = oneapi::mkl::dft::descriptor<oneapi::mkl::dft::precision::DOUBLE,
-                                                             oneapi::mkl::dft::domain::REAL>;
-using onemath_descriptor_complex = oneapi::mkl::dft::descriptor<oneapi::mkl::dft::precision::DOUBLE,
-                                                                oneapi::mkl::dft::domain::COMPLEX>;
+using onemath_descriptor_real = oneapi::math::dft::descriptor<oneapi::math::dft::precision::DOUBLE,
+                                                             oneapi::math::dft::domain::REAL>;
+using onemath_descriptor_complex = oneapi::math::dft::descriptor<oneapi::math::dft::precision::DOUBLE,
+                                                                oneapi::math::dft::domain::COMPLEX>;
 
 struct gpu_psolver_onemath : public gpu_psolver {
   public:
