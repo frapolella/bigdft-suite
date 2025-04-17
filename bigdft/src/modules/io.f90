@@ -18,7 +18,7 @@ module io
 
   public :: write_linear_matrices
   public :: write_partial_charges
-  public :: read_coeff_minbasis
+  public :: open_coeff_minbasis, read_coeff_minbasis
   public :: read_matrix_local
   public :: get_sparse_matrix_format
   public :: readrhoij
@@ -1201,6 +1201,28 @@ contains
         lstat = .true.
     END SUBROUTINE io_read_descr_coeff
 
+    subroutine open_coeff_minbasis(unitwf, filename, lbin)
+      use f_utils
+      use module_bigdft_errors
+      implicit none
+      integer, intent(out) :: unitwf
+      character(len = *), intent(in) :: filename
+      logical, intent(out) :: lbin
+
+      logical :: plain
+
+      unitwf = 789
+      call f_file_exists(filename, exists = plain)
+      if (plain) then
+         lbin = .false.
+         call f_open_file(unitwf, file = filename, binary = lbin, action = "read")
+      else
+         call f_file_exists(filename // ".bin", exists = lbin)
+         if (f_err_raise(.not. lbin, "cannot find coefficient file '" // filename // "'", &
+              err_id = BIGDFT_RUNTIME_ERROR)) return
+         call f_open_file(unitwf, file = filename // ".bin", binary = lbin, action = "read")
+      end if
+    end subroutine open_coeff_minbasis
 
     subroutine read_coeff_minbasis(unitwf,useFormattedInput,iproc,ntmb,norb_old,nfvctr,nspin,coeff,eval,nat,rxyz_old)
       use module_precisions
@@ -3111,7 +3133,7 @@ contains
      integer :: imatformat_local
      integer :: stat(fmpi_status_size)
 !!$ integer :: ierr
-     logical :: plain
+     logical :: lbin
      type(io_descriptor) :: mywaves
 
      ! DEBUG
@@ -3630,14 +3652,8 @@ contains
            ! should eventually switch this to using the sparsematrix routines
            ! but need the number of electrons of the fragment which isn't stored in that case
            full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//trim(filename)//'_coeff'
-           call f_file_exists(trim(full_filename), exists = plain)
-           if (plain) then
-           !full_filename=trim(dir_output)//trim(input_frag%dirname(ifrag_ref))//'KS_coeffs.bin'
-              call f_open_file(unitwf,file=trim(full_filename),binary=.false.)
-           else
-              call f_open_file(unitwf,file=trim(full_filename)//".bin",binary=.true.)
-           end if
-           call read_coeff_minbasis(unitwf,plain,iproc,ref_frags(ifrag_ref)%fbasis%forbs%norb,&
+           call open_coeff_minbasis(unitwf, trim(full_filename), lbin)
+           call read_coeff_minbasis(unitwf,.not.lbin,iproc,ref_frags(ifrag_ref)%fbasis%forbs%norb,&
                 ref_frags(ifrag_ref)%nelec,ref_frags(ifrag_ref)%fbasis%forbs%norbu,ref_frags(ifrag_ref)%fbasis%forbs%nspin,&
                 ref_frags(ifrag_ref)%coeff,ref_frags(ifrag_ref)%eval)
            !call read_linear_coefficients(mode, bigdft_mpi%iproc, bigdft_mpi%nproc, bigdft_mpi%mpi_comm,&
