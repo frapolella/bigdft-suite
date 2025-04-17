@@ -305,6 +305,7 @@ contains
           nvctr = orb // WITHOUT_KEYS
           call init_sized(lr, nvctr(1), nvctr(2))
        else
+          unitwf = 98
           call f_open_file(unitwf, file = trim(descr%path)//trim(filename), &
                binary = lbin)
           if (WITH_HEADER .in. orb) then
