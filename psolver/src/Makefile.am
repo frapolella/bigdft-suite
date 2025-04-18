@@ -166,11 +166,11 @@ NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
 
 
-#If SYCL is used, specific flags should be taken into account 
+#If SYCL is used, specific flags should be taken into account
 if HAVE_SYCL
 
-AM_CXXFLAGS =@SYCL_FLAGS@ @SYCL_TARGETS@
-AM_LDFLAGS +=@SYCL_FLAGS@  
+AM_CXXFLAGS = @SYCL_FLAGS@ @SYCL_TARGETS@
+AM_LDFLAGS +=@SYCL_FLAGS@
 
 #if oneMath is used
 if HAVE_ONEMATH
@@ -181,19 +181,17 @@ endif
 
 endif
 
-
 # Dynamic library building
 if HAVE_SYCL
 #Currently (04/2025), problems if the link is done with ifx on AMD platforms, but it is ok with icpx.
-$(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
-	$(CXX) $(AM_CXXFLAGS) $(CXXFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(CXXLIBS) $(LDADD)
-	@chmod a+x $@
+DYNAMIC_SO_LINK = $(CXX) $(AM_CXXFLAGS) $(CXXFLAGS)
 else
-$(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
-	$(FC) $(FCFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(FCLIBS) $(LDADD)
-	@chmod a+x $@
+DYNAMIC_SO_LINK = $(FC) $(FCFLAGS)
 endif
 
+$(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
+	$(DYNAMIC_SO_LINK) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(FCLIBS) $(LDADD)
+	@chmod a+x $@
 
 $(psolver_library_soname): $(psolver_dynamic_library)
 	ln -fs $^ $@

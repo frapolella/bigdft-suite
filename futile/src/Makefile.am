@@ -13,7 +13,7 @@ if CC_AUTOBUILD_DYNAMIC_LIBS
 memcheck_script = f_memcheck
 else
 memcheck_script =
-endif 
+endif
 
 if HAVE_PYTHON
 if BUILD_DYNAMIC_LIBS
@@ -85,8 +85,17 @@ libfutile-1.a: $(libfutile_1_a_OBJECTS) tmp-libfutile/extract.stamp insmod
 	$(RANLIB) $@
 
 # Dynamic library building
+if HAVE_SYCL
+DYNAMIC_SO_LINK = $(CXX) $(CXXFLAGS)
+DYNAMIC_SO_LINK_C = $(CXX) $(CXXFLAGS)
+else
+DYNAMIC_SO_LINK = $(FC) $(FCFLAGS)
+DYNAMIC_SO_LINK_C = $(CC) $(CFLAGS)
+endif
+
+# Dynamic library building
 $(futile_dynamic_library): $(libfutile_1_a_OBJECTS) tmp-libfutile/extract.stamp
-	$(FC) $(FCFLAGS) @FC_BUILD_SHARED@ $(LDFLAGS) $(AM_LDFLAGS) @FC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-E -Wl,-soname=$(futile_library_soname) -o $@ $(libfutile_1_a_OBJECTS) tmp-libfutile/*.o @LIBS_EXT_DEPS@ $(LIBS) $(AM_LIBS) -lstdc++
+	$(DYNAMIC_SO_LINK) @FC_BUILD_SHARED@ $(LDFLAGS) $(AM_LDFLAGS) @FC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-E -Wl,-soname=$(futile_library_soname) -o $@ $(libfutile_1_a_OBJECTS) tmp-libfutile/*.o @LIBS_EXT_DEPS@ $(LIBS) $(AM_LIBS) -lstdc++
 	@chmod a+x $@
 
 $(futile_library_soname): $(futile_dynamic_library)
@@ -94,7 +103,7 @@ $(futile_library_soname): $(futile_dynamic_library)
 	ln -fs $@ libfutile-1.so
 
 futile.so: $(libpyimp_a_OBJECTS) libfutile-1.a $(futile_library_soname)
-	$(CC) $(CFLAGS) $(CPPFLAGS) @CC_BUILD_SHARED@ -L$(builddir) $(LDFLAGS) $(AM_LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$@ -o $@ $(libpyimp_a_OBJECTS) $(flib_libraries) $(LIBS) @PYTHON_LIBS@
+	$(DYNAMIC_SO_LINK_C) $(CPPFLAGS) @CC_BUILD_SHARED@ -L$(builddir) $(LDFLAGS) $(AM_LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$@ -o $@ $(libpyimp_a_OBJECTS) $(flib_libraries) $(LIBS) @PYTHON_LIBS@
 	@chmod a+x $@
 
 install-data-hook:

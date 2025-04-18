@@ -9,6 +9,7 @@
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
+#include <config.h>
 // only compile sycl code if the correct compiler is used
 #ifdef HAVE_ONEMATH
 

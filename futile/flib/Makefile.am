@@ -205,11 +205,10 @@ NVCC_FLAGS = @NVCC_FLAGS@
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
 
-
 #dpcppall.o: dpcppall.cpp
 #	icpx -fsycl -O3 -c $< -o $@
 $(fmalloc_dynamic_library): $(libfmalloc_a_OBJECTS)
-	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) $(AM_LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS) -ldl $(AM_LIBS)
+	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS) -ldl $(AM_LIBS)
 	@chmod a+x $@
 
 

@@ -67,4 +67,3 @@ void gpu_psolver_execute_noplan(const int N[3], complex_t *d_data, complex_t *d_
     gpu_psolver_destroy(handle);
 }
 }
-

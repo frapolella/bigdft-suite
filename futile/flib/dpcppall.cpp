@@ -15,7 +15,8 @@
 ///    Last changed by Christoph Bauinger
 
 //only compile sycl code if the correct compiler is used, otherwise dummy functions are compiled below
-#if defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
+#include <config.h>
+#ifdef HAVE_SYCL_COMPILER // defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
 #ifdef HAVE_ONEMATH
