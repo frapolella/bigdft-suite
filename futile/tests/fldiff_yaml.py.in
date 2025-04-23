@@ -11,17 +11,17 @@
 # or http://www.gnu.org/copyleft/gpl.txt .
 # For the list of contributors, see ~/AUTHORS
 
-import math
 import sys
-import os
-import optparse
-import yaml
-
 # Hack for non-system installations.
 PyYAML_path = "@AX_PYYAML_PATH@"
 if not PyYAML_path == "system":
     sys.path.insert(0, PyYAML_path)
 sys.path.insert(0, "@abs_srcdir@")
+
+import math
+import os
+import optparse
+import yaml
 
 # path of the script
 path = os.path.dirname(os.path.abspath(__file__))

@@ -83,7 +83,7 @@ EOF
     eval=$(PYTHONPATH=$topath $PYTHON pytest)
     case "$eval" in
       "0")
-        AC_MSG_RESULT([found in yaml path ($AX_PYYAML_PATH)])
+        AC_MSG_RESULT([found in yaml path ($topath)])
         ax_have_pyyaml="yes"
         ax_have_yaml_cloader="yes"
         ;;

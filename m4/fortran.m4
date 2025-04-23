@@ -983,7 +983,7 @@ AC_DEFUN([AX_FC_MODULEDIR],
 AC_DEFUN([AX_COMPILER_INCLUDE_FLAGS],
 [
   FLAGS_PREVIOUS=$_AC_LANG_PREFIX[]FLAGS
-  AC_MSG_CHECKING([for other include flags of _AC_LANG_PREFIX[]FLAGS ("Provided value= $FLAGS_PREVIOUS)])
+  AC_MSG_CHECKING([for other include flags of _AC_LANG_PREFIX[]FLAGS (Provided value= $FLAGS_PREVIOUS)])
   INCLUDE_SYM="-I"
   if test -n "$C_INCLUDE_PATH" ; then
     for path in ${C_INCLUDE_PATH//:/ }; do
@@ -997,7 +997,7 @@ AC_DEFUN([AX_COMPILER_INCLUDE_FLAGS],
     done
     _AC_LANG_PREFIX[]FLAGS="$_AC_LANG_PREFIX[]FLAGS $ax_tmp_incdirs"
   fi
-  AC_MSG_RESULT("Completed values= $_AC_LANG_PREFIX[]FLAGS")
+  AC_MSG_RESULT(completed values= $_AC_LANG_PREFIX[]FLAGS)
 ])
 
 
