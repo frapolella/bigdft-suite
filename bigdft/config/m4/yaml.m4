@@ -56,11 +56,13 @@ AC_DEFUN([AX_PYYAML],
 [dnl Test for libXC
   dnl Python itself (set to ":" if not present).
   AC_REQUIRE([AM_PATH_PYTHON])
-
+  #AC_MSG_NOTICE([PYTHON: "$PYTHON", PYTHON_VERSION: "$PYTHON_VERSION", PYTHON_PREFIX: "$PYTHON_PREFIX",
+  #                pythondir: $pythondir, PYTHON_PLATFORM: "$PYTHON_PLATFORM", pyexecdir: $pyexecdir])
   AC_ARG_WITH([pyyaml-path],
               AS_HELP_STRING([--with-pyyaml-path], [give a path to find YAML python module.]),
               [AX_PYYAML_PATH=$withval], [AX_PYYAML_PATH=$pythondir])
   ax_have_pyyaml="no"
+  ax_have_yaml_cloader="no"
   if test "$PYTHON" != ":" ; then
     topath=$(echo $AX_PYYAML_PATH | sed  s,\$\{PYTHON_PREFIX\},${prefix},g)
     AC_MSG_CHECKING([for PyYAML and CLoader from: "$topath"])
@@ -79,24 +81,49 @@ except:
   print (path)
 EOF
     eval=$(PYTHONPATH=$topath $PYTHON pytest)
-    rm -f pytest
     case "$eval" in
       "0")
         AC_MSG_RESULT([$AX_PYYAML_PATH])
         ax_have_pyyaml="yes"
+        ax_have_yaml_cloader="yes"
         ;;
       "2")
         AC_MSG_RESULT([no])
         AC_MSG_WARN([CLoader not available, check that the PyYAML python module was linked with the C-level YAML implementation.])
         ax_have_pyyaml="yes"
+        ax_have_yaml_cloader="no"
         ;;
       *)
-        AC_MSG_RESULT([no ($eval)])
+        AC_MSG_RESULT([no ($eval), trying with normal pythonpath])
+        eval2=$(PYTHONPATH=$PYTHONPATH $PYTHON pytest)
+        case "$eval2" in
+          "0")
+            AC_MSG_RESULT([$PYTHONPATH])
+            ax_have_pyyaml="yes"
+            ax_have_yaml_cloader="yes"
+            ;;
+          "2")
+            AC_MSG_RESULT([no])
+            AC_MSG_WARN([CLoader not available in pythonpath, check that the PyYAML python module was linked with the C-level YAML implementation.])
+            ax_have_pyyaml="yes"
+            ax_have_yaml_cloader="no"
+            ;;
+          *)
+            AC_MSG_RESULT([no ($eval2)])
+            eval=$(PYTHONPATH=$PYTHONPATH $PYTHON pytest)
+            AC_MSG_WARN([PyYAML not available, use --with-pyyaml-path or update PYTOHNPATH to specify the module location.])
+            ax_have_pyyaml="no"
+            ax_have_yaml_cloader="no"
+            ;;
+        esac
         AC_MSG_WARN([PyYAML not available, use --with-pyyaml-path to specify the module location.])
         ax_have_pyyaml="no"
+        ax_have_yaml_cloader="no"
         ;;
     esac
+    rm -f pytest
   fi
   AM_CONDITIONAL(HAVE_PYYAML, test x"$ax_have_pyyaml" = x"yes")
+  AM_CONDITIONAL(HAVE_YAML_CLOADER, test x"$ax_have_yaml_cloader" = x"yes")
   AC_SUBST(AX_PYYAML_PATH)
 ])
