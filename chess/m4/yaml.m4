@@ -103,7 +103,7 @@ EOF
             ax_have_yaml_cloader="yes"
             ;;
           "2")
-            AC_MSG_RESULT([no])
+            AC_MSG_RESULT([no CLoader])
             AC_MSG_WARN([CLoader not available in pythonpath, check that the PyYAML python module was linked with the C-level YAML implementation.])
             ax_have_pyyaml="yes"
             ax_have_yaml_cloader="no"
@@ -116,14 +116,12 @@ EOF
             ax_have_yaml_cloader="no"
             ;;
         esac
-        AC_MSG_WARN([PyYAML not available, use --with-pyyaml-path to specify the module location.])
-        ax_have_pyyaml="no"
-        ax_have_yaml_cloader="no"
         ;;
     esac
     rm -f pytest
   fi
+  AX_YAML_CLOADER=$ax_have_yaml_cloader
   AM_CONDITIONAL(HAVE_PYYAML, test x"$ax_have_pyyaml" = x"yes")
-  AM_CONDITIONAL(HAVE_YAML_CLOADER, test x"$ax_have_yaml_cloader" = x"yes")
+  AC_SUBST(AX_YAML_CLOADER)
   AC_SUBST(AX_PYYAML_PATH)
 ])
