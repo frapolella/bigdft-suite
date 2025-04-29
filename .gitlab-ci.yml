@@ -11,7 +11,7 @@ stages:
   - deploy
 
 oneapi25:
-  image: bigdft/sdk:oneapi25-core
+  image: bigdft/sdk:oneapi25.1
   stage: build
   script:
     - $PYTHON ./Installer.py -y autogen

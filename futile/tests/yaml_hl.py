@@ -37,7 +37,7 @@ yaml.add_path_resolver(u'tag:yaml.org,2002:pairs',
 class YAMLHighlight:
 
     def __init__(self, options):
-        config = yaml.load(open(options.config, 'rb').read().decode('utf-8'), Loader= yaml.CLoader)
+        config = yaml.load(open(options.config, 'rb').read().decode('utf-8'), Loader= yaml.Loader)
         self.style = config[options.style]
         if options.input:
             self.input = open(options.input, 'r')
@@ -50,7 +50,7 @@ class YAMLHighlight:
 
     def highlight(self):
         input = str(self.input.read())
-        substitutions = self.style.get('substitutions')
+        substitutions = getattr(self.style, 'substitutions', None)
         tokens = yaml.scan(input)
         events = yaml.parse(input)
         markers = []
@@ -87,15 +87,15 @@ class YAMLHighlight:
             chunks.append(substitution)
         chunks.reverse()
         result = u''.join(chunks)
-        if self.style.get('header') is not None:
-            self.output.write(self.style.get('header'))
+        if getattr(self.style, 'header', None) is not None:
+            self.output.write(getattr(self.style, 'header'))
         try:
             self.output.write(result.encode('utf-8'))
         except Exception:
             self.output.write(str(result))
         self.output.write(result)
-        if self.style.get('footer') is not None:
-            self.output.write(self.style.get('footer'))
+        if getattr(self.style, 'footer', None) is not None:
+            self.output.write(getattr(self.style, 'footer'))
 
 if __name__ == '__main__':
     parser = optparse.OptionParser()
