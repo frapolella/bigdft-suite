@@ -20,6 +20,8 @@ oneapi25:
     - $PYTHON ../Installer.py -f oneapi-hpc.rc -y build
     - source install/bin/bigdftvars.sh
     - cd bigdft/tests/DFT/cubic
+    - export I_MPI_FABRICS=shm
+    - export OMP_NUM_THREADS=2
     - export run_ocl="CPU"
     - CHECK_MODE=custom make check checkonly_that="OCL"
   artifacts:
