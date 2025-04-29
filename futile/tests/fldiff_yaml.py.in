@@ -31,7 +31,7 @@ have_cloader = "@AX_YAML_CLOADER@"
 if have_cloader == 'yes':
     yaml_cloader = yaml.CLoader
 else:
-    yaml_cloader = yaml.Loader
+    yaml_cloader = yaml.SafeLoader
 
 
 # Check the version of python
