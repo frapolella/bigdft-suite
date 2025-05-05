@@ -2537,7 +2537,7 @@ contains
     if (.true.) then !.not. experimental_modulebase_var_onlyfion) then !normal case
        call vcopy(3*atoms%astruct%nat,dfunctional(1),1,fxyz(1,1),1)
     else
-       call axpy(3*atoms%astruct%nat,2.0_gp*rst%KSwfn%orbs%norb,dfunctional(1),1,fxyz(1,1),1)
+!       call axpy(3*atoms%astruct%nat,2.0_gp*rst%KSwfn%orbs%norb,dfunctional(1),1,fxyz(1,1),1)
     end if
     !clean the center mass shift and the torque in isolated directions
     call clean_forces(iproc,atoms%astruct,rxyz_ref,fxyz,fnoise)

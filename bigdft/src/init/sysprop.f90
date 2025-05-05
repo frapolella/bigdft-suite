@@ -562,59 +562,59 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
       return !###############################################3
 
-       phi = f_malloc(lnpsidim_orbs,id='phi')
-       phi=1.d-5
-
-      call f_zero(times_convol)
-
-      if (nproc>1) then
-          call mpi_barrier(bigdft_mpi%mpi_comm, ierr)
-      end if
-       ist=0
-       tt = 0.d0
-       do iorb=1,lorbs%norbp
-           iiorb = lorbs%isorb + iorb
-           ilr = lorbs%inwhichlocreg(iiorb)
-           kx=lorbs%kpts(1,lorbs%iokpt(iorb))
-           ky=lorbs%kpts(2,lorbs%iokpt(iorb))
-           kz=lorbs%kpts(3,lorbs%iokpt(iorb))
-           if (kx**2+ky**2+kz**2 > 0.0_gp .or. lorbs%nspinor==2 ) then
-              ncplx=2
-           else
-              ncplx=1
-           end if
-           do i=1,2*nit+1
-               t1 = mpi_wtime()
-               call solvePrecondEquation(lzd_lin%llr(ilr), ncplx, 6, -0.5d0, &
-                    lzd_lin%hgrids(1), lzd_lin%hgrids(2), lzd_lin%hgrids(3), &
-                    lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), &
-                    phi(1+ist), lzd_lin%llr(ilr)%locregCenter,&
-                    1.d-3, 4)
-               t2 = mpi_wtime()
-               times(i) = t2-t1
-           end do
-           ! Take the median
-           write(20000+iproc,'(a,i7,2es13.2,5x,11es12.2)') 'iiorb, time, tottime, alltimes', iiorb, time, tt, times
-           maxtime = maxval(times)
-           do i=1,nit
-               times(minloc(times,1)) = maxtime
-           end do
-           do i=1,2*nit
-               times(maxloc(times,1)) = 0.d0
-           end do
-           time = maxval(times)
-           tt = tt + time
-           write(20000+iproc,'(a,i7,2es13.2,5x,11es12.2)') 'iiorb, time, tottime, alltimes', iiorb, time, tt, times
-           times_convol(iiorb) = time
-           ist = ist + array_dim(lzd_lin%llr(ilr))*ncplx
-       end do
-       write(20000+iproc,'(a)') '==========================='
-
-       call f_free(phi)
-
-       if (nproc>1) then
-           call fmpi_allreduce(times_convol, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
-       end if
+!       phi = f_malloc(lnpsidim_orbs,id='phi')
+!       phi=1.d-5
+!
+!      call f_zero(times_convol)
+!
+!      if (nproc>1) then
+!          call mpi_barrier(bigdft_mpi%mpi_comm, ierr)
+!      end if
+!       ist=0
+!       tt = 0.d0
+!       do iorb=1,lorbs%norbp
+!           iiorb = lorbs%isorb + iorb
+!           ilr = lorbs%inwhichlocreg(iiorb)
+!           kx=lorbs%kpts(1,lorbs%iokpt(iorb))
+!           ky=lorbs%kpts(2,lorbs%iokpt(iorb))
+!           kz=lorbs%kpts(3,lorbs%iokpt(iorb))
+!           if (kx**2+ky**2+kz**2 > 0.0_gp .or. lorbs%nspinor==2 ) then
+!              ncplx=2
+!           else
+!              ncplx=1
+!           end if
+!           do i=1,2*nit+1
+!               t1 = mpi_wtime()
+!               call solvePrecondEquation(lzd_lin%llr(ilr), ncplx, 6, -0.5d0, &
+!                    lzd_lin%hgrids(1), lzd_lin%hgrids(2), lzd_lin%hgrids(3), &
+!                    lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), &
+!                    phi(1+ist), lzd_lin%llr(ilr)%locregCenter,&
+!                    1.d-3, 4)
+!               t2 = mpi_wtime()
+!               times(i) = t2-t1
+!           end do
+!           ! Take the median
+!           write(20000+iproc,'(a,i7,2es13.2,5x,11es12.2)') 'iiorb, time, tottime, alltimes', iiorb, time, tt, times
+!           maxtime = maxval(times)
+!           do i=1,nit
+!               times(minloc(times,1)) = maxtime
+!           end do
+!           do i=1,2*nit
+!               times(maxloc(times,1)) = 0.d0
+!           end do
+!           time = maxval(times)
+!           tt = tt + time
+!           write(20000+iproc,'(a,i7,2es13.2,5x,11es12.2)') 'iiorb, time, tottime, alltimes', iiorb, time, tt, times
+!           times_convol(iiorb) = time
+!           ist = ist + array_dim(lzd_lin%llr(ilr))*ncplx
+!       end do
+!       write(20000+iproc,'(a)') '==========================='
+!
+!       call f_free(phi)
+!
+!       if (nproc>1) then
+!           call fmpi_allreduce(times_convol, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+!       end if
 
      end subroutine test_preconditioning
 
