@@ -23,6 +23,9 @@ oneapi25:
     - export OMP_NUM_THREADS=2
     - export run_ocl="CPU"
     - CHECK_MODE=custom make check checkonly_that="C"
+    - cd ../../../../psolver/tests
+    - make PS_Program
+    - ./PS_Program -n [92,68,54] -g F -i "{setup: {accel: ONEMKLCPU}}"
   artifacts:
     expire_in: 1 hour
     paths:
