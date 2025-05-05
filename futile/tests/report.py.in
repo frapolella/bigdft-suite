@@ -23,6 +23,13 @@ import yaml_hl
 re_discrepancy = re.compile(r"Max [dD]iscrepancy[^:]*:[ ]+([^ ]+)[ ]+\(([^ ]+)")
 re_time = re.compile("-- time[ ]+([0-9.]+)")
 
+have_cloader = "@AX_YAML_CLOADER@"
+
+if have_cloader == 'yes':
+    yaml_cloader = yaml.CLoader
+else:
+    yaml_cloader = yaml.Loader
+
 # path of the script (to find default yaml highlights)
 # path = os.path.dirname(sys.argv[0])
 # path of the script
@@ -169,7 +176,7 @@ for file in yaml_files:
     dirc = os.path.normpath(os.path.dirname(file))
     fic = ("%s" % os.path.basename(file)).replace('.report.yaml','')
     dirfic = ("%-35s %-30s" % (dirc.replace('-test',''),fic.replace('.out',''))).strip()
-    documents=[a for a in yaml.load_all(open(file, "r").read(), Loader = yaml.CLoader)]
+    documents=[a for a in yaml.load_all(open(file, "r").read(), Loader = yaml_cloader)]
     #find whether all the tests have passed (look at last part)
     thedoc=-1
     if "Test succeeded" in documents[-1]:

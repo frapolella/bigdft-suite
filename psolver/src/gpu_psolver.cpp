@@ -37,13 +37,20 @@ void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3])
     [[maybe_unused]] const std::array<int, 3u> N_arr = {N[0], N[1], N[2]};
     [[maybe_unused]] const std::array<int, 3u> geo_arr = {geo[0], geo[1], geo[2]};
 
+//    int backend (DBFFTSYCL, DBFFTOCL, ONEMATH, CUFFT)
+//    void* stream (Q, stream1, oclqueue) 
+
     *handle = nullptr;
+    if (true) {
 #ifdef HAVE_DBFFT
         *handle = new gpu_psolver_bbfft(N_arr, geo_arr, *Q);
 #endif // HAVE_DBFFT
+    }
+    if (false) {
 #ifdef HAVE_ONEMATH
         *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
 #endif // HAVE_ONEMATH
+    }
 #ifdef HAVE_CUDA
     *handle = new gpu_psolver_cufft(N_arr, geo_arr, stream1);
 #endif // HAVE_CUDA
