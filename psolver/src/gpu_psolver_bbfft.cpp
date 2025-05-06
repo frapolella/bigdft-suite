@@ -193,15 +193,31 @@ void store(global double2* out, size_t offset, double2 value, global void* user_
     }
 }
 
-void gpu_psolver_bbfft::set_kernel(double const *kernel) {
+auto gpu_psolver_bbfft::kernel_length() -> std::size_t {
     const auto n0 = N_[0] / 2 + 1;
-    const std::size_t length = n0 * N_[1] * N_[2];
+    return n0 * N_[1] * N_[2];
+}
+
+auto gpu_psolver_bbfft::get_workspace_size() -> workspace_size {
+    std::size_t min_bytes = kernel_length() * sizeof(double);
+    return {min_bytes, min_bytes};
+}
+
+void gpu_psolver_bbfft::set_kernel(double const *kernel) {
+    const std::size_t length = kernel_length();
     if (!kernel_) {
         kernel_ = std::shared_ptr<double>(sycl::malloc_device<double>(length, queue_),
                                           [=](double *ptr) { sycl::free(ptr, queue_); });
     }
 
     queue_.copy(kernel, kernel_.get(), length);
+}
+
+void gpu_psolver_bbfft::set_preallocated(bool) {
+    // Nothing to see here
+    // ...
+    // Currently, bbfft crashes if one 1D FFT does not fit into SLM, an external workspace is not
+    // required.
 }
 
 void gpu_psolver_bbfft::execute(std::complex<double> *const d_data,

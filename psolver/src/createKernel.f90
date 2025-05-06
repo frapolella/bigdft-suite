@@ -343,7 +343,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     !use box
     use at_domain, only: domain_geocode, domain_periodic_dims
     use gpu_utils_interfaces, only: reset_gpu_data_interface
-    use gpu_fft_interfaces, only: gpu_3d_psolver_set_kernel_interface
+    use gpu_fft_interfaces, only: gpu_3d_psolver_set_kernel_interface,      &
+                                  gpu_3d_psolver_set_preallocated_interface
 
     implicit none
     !Arguments
@@ -773,6 +774,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
 
             call create_GPU_plans(kernel%igpu, kernel%GPU, n)
             call gpu_3d_psolver_set_kernel_interface(kernel%igpu, kernel%GPU%handle, pkernel2)
+            ! @todo Check whether memory is sufficient
+            call gpu_3d_psolver_set_preallocated_interface(kernel%igpu, kernel%GPU%handle, 1)
 
             if (kernel%igpu > 0) then !why again, this should still be within the above check?
                 call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)

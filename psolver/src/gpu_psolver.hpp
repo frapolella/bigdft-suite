@@ -10,11 +10,20 @@
 #define GPU_PSOLVER_20250320_HPP
 
 #include <complex>
+#include <cstddef>
+
+struct workspace_size {
+    std::size_t min_bytes, max_bytes;
+};
 
 struct gpu_psolver {
   public:
     virtual ~gpu_psolver() = default;
+
+    virtual auto get_workspace_size() -> workspace_size = 0;
     virtual void set_kernel(double const *kernel) = 0;
+    virtual void set_preallocated(bool enabled) = 0;
+
     virtual void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
                          double const *d_kernel, double scal) = 0;
 };

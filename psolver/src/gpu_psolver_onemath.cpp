@@ -7,6 +7,9 @@
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
 #include "gpu_psolver_onemath.hpp"
+#include "scope_guard.hpp"
+
+#include <algorithm>
 
 #define TILE_DIM 8
 
@@ -227,24 +230,45 @@ gpu_psolver_onemath::gpu_psolver_onemath(std::array<int, 3u> const &N,
     plan0_.set_value(dfti::config_param::PLACEMENT, dfti::config_value::NOT_INPLACE);
     plan0_.set_value(dfti::config_param::FWD_DISTANCE, N[0]);
     plan0_.set_value(dfti::config_param::BWD_DISTANCE, N0c);
+    plan0_.set_value(dfti::config_param::WORKSPACE_PLACEMENT,
+                     dfti::config_value::WORKSPACE_EXTERNAL);
     plan0_.commit(queue_);
 
     plan1_.set_value(dfti::config_param::NUMBER_OF_TRANSFORMS, N0c * zsize);
     plan1_.set_value(dfti::config_param::PLACEMENT, dfti::config_value::NOT_INPLACE);
     plan1_.set_value(dfti::config_param::FWD_DISTANCE, N[1]);
     plan1_.set_value(dfti::config_param::BWD_DISTANCE, N[1]);
+    plan1_.set_value(dfti::config_param::WORKSPACE_PLACEMENT,
+                     dfti::config_value::WORKSPACE_EXTERNAL);
     plan1_.commit(queue_);
 
     plan2_.set_value(dfti::config_param::NUMBER_OF_TRANSFORMS, N0c * N[1]);
     plan2_.set_value(dfti::config_param::PLACEMENT, dfti::config_value::NOT_INPLACE);
     plan2_.set_value(dfti::config_param::FWD_DISTANCE, N[2]);
     plan2_.set_value(dfti::config_param::BWD_DISTANCE, N[2]);
+    plan2_.set_value(dfti::config_param::WORKSPACE_PLACEMENT,
+                     dfti::config_value::WORKSPACE_EXTERNAL);
     plan2_.commit(queue_);
+
+    std::int64_t bytes0 = 0, bytes1 = 0, bytes2 = 0;
+    plan0_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes0);
+    plan1_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes1);
+    plan2_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes2);
+    workspace_bytes_ = std::max(std::max(bytes0, bytes1), bytes2);
+}
+
+auto gpu_psolver_onemath::kernel_length() -> std::size_t {
+    const auto n0 = N_[0] / 2 + 1;
+    return n0 * N_[1] * N_[2];
+}
+
+auto gpu_psolver_onemath::get_workspace_size() -> workspace_size {
+    std::size_t min_bytes = kernel_length() * sizeof(double);
+    return {min_bytes, min_bytes + workspace_bytes_};
 }
 
 void gpu_psolver_onemath::set_kernel(double const *kernel) {
-    const auto n0 = N_[0] / 2 + 1;
-    const std::size_t length = n0 * N_[1] * N_[2];
+    const std::size_t length = kernel_length();
     if (!kernel_) {
         kernel_ = std::shared_ptr<double>(sycl::malloc_device<double>(length, queue_),
                                           [=](double *ptr) { sycl::free(ptr, queue_); });
@@ -256,8 +280,35 @@ void gpu_psolver_onemath::set_kernel(double const *kernel) {
     dpcpp_transpose(tmp.get(), kernel_.get(), n0 * N_[1], N_[2], queue_);
 }
 
+void gpu_psolver_onemath::set_preallocated(bool enabled) {
+    if (enabled) {
+        if (!workspace_) {
+            workspace_ = std::shared_ptr<double>(
+                sycl::malloc_device<double>(workspace_bytes_ / sizeof(double), queue_),
+                [=](double *ptr) { sycl::free(ptr, queue_); });
+            plan0_.set_workspace(workspace_.get());
+            plan1_.set_workspace(workspace_.get());
+            plan2_.set_workspace(workspace_.get());
+        }
+    } else {
+        if (workspace_) {
+            plan0_.set_workspace(nullptr);
+            plan1_.set_workspace(nullptr);
+            plan2_.set_workspace(nullptr);
+            workspace_ = nullptr;
+        }
+    }
+}
+
 void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<double> *d_data2,
                                   double const *d_kernel, double scal) {
+    // Safe preallocation state
+    const bool is_preallocated = bool(workspace_);
+    // Allocate workspace
+    set_preallocated(true);
+    // Reset preallocated to initial state after the function is finished
+    [[maybe_unused]] auto cleanup = scope_guard([&] { set_preallocated(is_preallocated); });
+
     d_kernel = kernel_.get();
 
     const int NX = N_[0];

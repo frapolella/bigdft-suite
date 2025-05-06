@@ -54,7 +54,7 @@ void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3])
 #ifdef HAVE_CUDA
     *handle = new gpu_psolver_cufft(N_arr, geo_arr, stream1);
 #endif // HAVE_CUDA
-    if (!handle) {
+    if (!*handle) {
         throw std::runtime_error("Could not create GPU psolver. Did you compile with GPU support?");
     }
 }
@@ -63,6 +63,16 @@ void gpu_psolver_destroy(gpu_psolver_t handle) { delete handle; }
 
 void gpu_psolver_set_kernel(gpu_psolver_t handle, double const *kernel) {
     handle->set_kernel(kernel);
+}
+
+void gpu_psolver_set_preallocated(gpu_psolver_t handle, int enabled) {
+    handle->set_preallocated(enabled);
+}
+
+void gpu_psolver_get_workspace_size(gpu_psolver_t handle, size_t *min_bytes, size_t *max_bytes) {
+    auto s = handle->get_workspace_size();
+    *min_bytes = s.min_bytes;
+    *max_bytes = s.max_bytes;
 }
 
 void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2,

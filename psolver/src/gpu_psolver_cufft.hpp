@@ -16,6 +16,7 @@
 
 #include <array>
 #include <complex>
+#include <cstddef>
 
 struct gpu_psolver_cufft : public gpu_psolver {
   public:
@@ -28,15 +29,22 @@ struct gpu_psolver_cufft : public gpu_psolver {
     gpu_psolver_cufft &operator=(gpu_psolver_cufft const &other) = delete;
     gpu_psolver_cufft &operator=(gpu_psolver_cufft &&other) = delete;
 
+    auto get_workspace_size() -> workspace_size override;
     void set_kernel(double const *kernel) override;
+    void set_preallocated(bool enabled) override;
+
     void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
                  double const *d_kernel, double scal) override;
 
   private:
+    auto kernel_bytes() -> std::size_t;
+
     std::array<int, 3u> N_, geo_;
     cudaStream_t stream_;
     std::array<cufftHandle, 4u> plan_;
     double *kernel_ = nullptr;
+    void *workspace_ = nullptr;
+    std::size_t workspace_bytes_ = 0;
 };
 
 #endif // GPU_PSOLVER_CUFFT_20250410_HPP
