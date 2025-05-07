@@ -178,7 +178,7 @@ contains
             end subroutine gpu_psolver_get_workspace_size
         end interface
 
-        if (igpu >= 1 .and. igpu <= 3) then
+        if (igpu >= 1 .and. igpu <= 4) then
             call gpu_psolver_get_workspace_size(handle, min_bytes, max_bytes)
         else
             call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
@@ -202,7 +202,7 @@ contains
             end subroutine gpu_psolver_set_kernel
         end interface
 
-        if (igpu >= 1 .and. igpu <= 3) then
+        if (igpu >= 1 .and. igpu <= 4) then
             call gpu_psolver_set_kernel(handle, kernel)
         else
             call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
@@ -226,7 +226,7 @@ contains
             end subroutine gpu_psolver_set_preallocated
         end interface
 
-        if (igpu >= 1 .and. igpu <= 3) then
+        if (igpu >= 1 .and. igpu <= 4) then
             call gpu_psolver_set_preallocated(handle, enabled)
         else
             call f_err_throw('gpu_3d_psolver_set_preallocated_interface called with invalid value of igpu')

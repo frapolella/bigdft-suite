@@ -277,6 +277,7 @@ void gpu_psolver_onemath::set_kernel(double const *kernel) {
     auto tmp = std::shared_ptr<double>(sycl::malloc_device<double>(length, queue_),
                                        [=](double *ptr) { sycl::free(ptr, queue_); });
     queue_.copy(kernel, tmp.get(), length);
+    const auto n0 = N_[0] / 2 + 1;
     dpcpp_transpose(tmp.get(), kernel_.get(), n0 * N_[1], N_[2], queue_);
 }
 

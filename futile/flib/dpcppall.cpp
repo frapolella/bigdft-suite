@@ -19,14 +19,12 @@
 #ifdef HAVE_SYCL_COMPILER // defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
-#ifdef HAVE_ONEMATH
-#include <oneapi/math.hpp>
-#endif
 #include <iostream>
 #include <exception>
+#include <cstddef>
 
 
-
+constexpr std::size_t WG_SIZE = 64;
 
 
 // Our simple asynchronous handler function taken from James Reinders,
@@ -225,10 +223,13 @@ void dpcpp_poisson_daxpy(const int size, const double alpha,
     double const* const __restrict__ d_x, const int facx,
     double * const __restrict__ d_y, const int facy, const int offset_y)
 {
-#ifdef HAVE_ONEMATH
-    oneapi::math::blas::column_major::axpy(*Q, size, alpha,
-        d_x, facx, d_y + offset_y, facy);
-#endif
+    auto grid = sycl::range<1>(1 + (size - 1) / WG_SIZE);
+    auto threads = sycl::range<1>(WG_SIZE);
+
+    Q->parallel_for(sycl::nd_range{grid * threads, threads}, [=](sycl::nd_item<1> it) {
+        auto const i = it.get_global_id(0);
+        d_y[(offset_y + i) * facy] += alpha * d_x[i * facx];
+    });
 }
 
 
