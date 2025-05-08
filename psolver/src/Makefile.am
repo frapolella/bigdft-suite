@@ -34,7 +34,7 @@ fdder_file=FDder.f90
 
 #add a switch in the future to account for non ifx compiler
 # the onemath file is only temporarily here but the estimate memory needs interface should be cleaned
-DPCPP_SOURCES = dpcppfft.cpp gpu_psolver.cpp dpcppfft_onemath.cpp
+DPCPP_SOURCES = dpcppfft.cpp gpu_psolver.cpp
 
 
 if HAVE_DBFFT

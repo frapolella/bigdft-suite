@@ -33,8 +33,7 @@ struct gpu_psolver_cufft : public gpu_psolver {
     void set_kernel(double const *kernel) override;
     void set_preallocated(bool enabled) override;
 
-    void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                 double const *d_kernel, double scal) override;
+    void execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) override;
 
   private:
     auto kernel_bytes() -> std::size_t;

@@ -53,10 +53,7 @@ void gpu_psolver_set_kernel(gpu_psolver_t handle, double const *kernel);
  * @param enabled [in] enable switch
  */
 void gpu_psolver_set_preallocated(gpu_psolver_t handle, int enabled);
-void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2,
-                         double const *d_kernel, double scal);
-void gpu_psolver_execute_noplan(const int N[3], complex_t *d_data, complex_t *d_data2,
-                                double const *d_kernel, const int geo[3], double scal);
+void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2, double scal);
 }
 
 #endif // GPU_PSOLVER_API_20250320_H

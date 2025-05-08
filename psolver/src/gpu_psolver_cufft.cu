@@ -199,8 +199,8 @@ auto gpu_psolver_cufft::kernel_bytes() -> std::size_t {
 }
 
 auto gpu_psolver_cufft::get_workspace_size() -> workspace_size {
-    const std::size_t min_bytes = kernel_bytes();
-    return {min_bytes, min_bytes + workspace_bytes_};
+    const std::size_t sizek = kernel_bytes();
+    return {sizek, sizek + workspace_bytes_};
 }
 
 void gpu_psolver_cufft::set_kernel(double const *kernel) {
@@ -243,8 +243,7 @@ void gpu_psolver_cufft::set_preallocated(bool enabled) {
     }
 }
 
-void gpu_psolver_cufft::execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                                double const *d_kernel, double scal) {
+void gpu_psolver_cufft::execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) {
     // Safe preallocation state
     const bool is_preallocated = bool(workspace_);
     // Allocate workspace
@@ -252,7 +251,7 @@ void gpu_psolver_cufft::execute(std::complex<double> *d_data, std::complex<doubl
     // Reset preallocated to initial state after the function is finished
     auto guard = scope_guard([&] { set_preallocated(is_preallocated); });
 
-    d_kernel = kernel_;
+    double const* d_kernel = kernel_;
 
     int NX = N_[0];
     int NY = N_[1];

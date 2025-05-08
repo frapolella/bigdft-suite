@@ -255,6 +255,8 @@ gpu_psolver_onemath::gpu_psolver_onemath(std::array<int, 3u> const &N,
     plan1_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes1);
     plan2_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes2);
     workspace_bytes_ = std::max(std::max(bytes0, bytes1), bytes2);
+    constexpr auto ws_element_size = sizeof(typename decltype(workspace_)::element_type);
+    workspace_bytes_ = (1 + (workspace_bytes_ - 1) / ws_element_size) * ws_element_size;
 }
 
 auto gpu_psolver_onemath::kernel_length() -> std::size_t {
@@ -263,8 +265,8 @@ auto gpu_psolver_onemath::kernel_length() -> std::size_t {
 }
 
 auto gpu_psolver_onemath::get_workspace_size() -> workspace_size {
-    std::size_t min_bytes = kernel_length() * sizeof(double);
-    return {min_bytes, min_bytes + workspace_bytes_};
+    const std::size_t kernel_size = kernel_length() * sizeof(double);
+    return {kernel_size, kernel_size + workspace_bytes_};
 }
 
 void gpu_psolver_onemath::set_kernel(double const *kernel) {
@@ -284,9 +286,10 @@ void gpu_psolver_onemath::set_kernel(double const *kernel) {
 void gpu_psolver_onemath::set_preallocated(bool enabled) {
     if (enabled) {
         if (!workspace_) {
-            workspace_ = std::shared_ptr<double>(
-                sycl::malloc_device<double>(workspace_bytes_ / sizeof(double), queue_),
-                [=](double *ptr) { sycl::free(ptr, queue_); });
+            using f64 = typename decltype(workspace_)::element_type;
+            workspace_ = std::shared_ptr<f64>(
+                sycl::malloc_device<f64>(workspace_bytes_ / sizeof(f64), queue_),
+                [=](f64 *ptr) { sycl::free(ptr, queue_); });
             plan0_.set_workspace(workspace_.get());
             plan1_.set_workspace(workspace_.get());
             plan2_.set_workspace(workspace_.get());
@@ -302,7 +305,7 @@ void gpu_psolver_onemath::set_preallocated(bool enabled) {
 }
 
 void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                                  double const *d_kernel, double scal) {
+                                  double scal) {
     // Safe preallocation state
     const bool is_preallocated = bool(workspace_);
     // Allocate workspace
@@ -310,7 +313,7 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
     // Reset preallocated to initial state after the function is finished
     [[maybe_unused]] auto cleanup = scope_guard([&] { set_preallocated(is_preallocated); });
 
-    d_kernel = kernel_.get();
+    double const *d_kernel = kernel_.get();
 
     const int NX = N_[0];
     const int NY = N_[1];
@@ -341,8 +344,7 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
     try {
         // X transform
         if (geo1 == 0) {
-            src = d_data;
-            dst = d_data2;
+            std::swap(src, dst);
 
             queue_.parallel_for(
                 sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX), sycl::range<3>(1, 1, NX)),

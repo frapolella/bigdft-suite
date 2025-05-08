@@ -108,62 +108,6 @@ extern "C" void FC_FUNC_(unpad_data, UNPAD_DATA)(Real** h_data, Real **d_data, i
 }
 
 
-
-// determine which method can be used for allocating data on the GPU
-// for now, only valid for 1 MPI process/GPU
-extern "C" void FC_FUNC_(cuda_estimate_memory_needs_cu, CUDA_ESTIMATE_MEMORY_NEEDS_CU)(int* iproc, int *N,int *geo, size_t* plansSize, size_t* maxPlanSize, size_t* freeSize, size_t* totalSize) {
-
-    size_t workSize=0;//, maxPlanSize=0, plansSize=0, kernelSize=0, PCGRedSize=0;
-
-    int NX = N[0];
-    int NY = N[1];
-    int NZ = N[2];
-    //int geo1 = geo[0];
-    int geo2 = geo[1];
-    int geo3 = geo[2];
-
-    int ysize = NY/2 + geo2 * NY/2;
-    int zsize = NZ/2 + geo3 * NZ/2;
-
-    //only the first MPI process of the group needs the GPU
-    if(*iproc==0){
-        //size of the cuFFT plans
-        // --- Using cufftEstimate1d
-        cufftErrchk(cufftEstimate1d(NX, CUFFT_D2Z, ysize*zsize, &workSize));
-        // printf("cufftEstimate1d worksize 1 = %lu\n",workSize);
-        *plansSize+=workSize;
-        *maxPlanSize=workSize;
-        cufftErrchk(cufftEstimate1d(NX, CUFFT_Z2D, ysize*zsize, &workSize));
-        // printf("cufftEstimate1d worksize 2 = %lu\n",workSize);
-        *plansSize+=workSize;
-        *maxPlanSize=std::max(*maxPlanSize,workSize);
-        cufftErrchk(cufftEstimate1d(NY, CUFFT_Z2Z, (NX/2+1)*zsize, &workSize));
-        // printf("cufftEstimate1d worksize 3 = %lu\n",workSize);
-        *plansSize+=workSize;
-        *maxPlanSize=std::max(*maxPlanSize,workSize);
-        cufftErrchk(cufftEstimate1d(NZ, CUFFT_Z2Z, (NX/2+1)*NY, &workSize));
-        // printf("cufftEstimate1d worksize 4 = %lu\n",workSize);
-        *plansSize+=workSize;
-        *maxPlanSize=std::max(*maxPlanSize,workSize);
-        // printf("workSize = %lu\n",plansSize);
-    }
-        // this method could be more precise, but actually seems to answer the same
-        //// --- Using cufftGetSize1d
-        //   cufftHandle plan;
-        //   cufftCreate(&plan);
-        //   cufftGetSize1d(plan, NX, CUFFT_D2Z, ysize*zsize, &workSize);
-        //   printf("cufftGetSize1d worksize 1 = %lu\n",workSize);
-        //   cufftGetSize1d(plan, NX, CUFFT_Z2D, ysize*zsize, &workSize);
-        //   printf("cufftGetSize1d worksize 2 = %lu\n",workSize);
-        //   cufftGetSize1d(plan, NY, CUFFT_Z2Z, (NX/2+1)*zsize, &workSize);
-        //   printf("cufftGetSize1d worksize 3 = %lu\n",workSize);
-        //   cufftGetSize1d(plan, NZ, CUFFT_Z2Z, (NX/2+1)*NY, &workSize);
-        //   printf("cufftGetSize1d worksize 4 = %lu\n",workSize);
-
-    gpuErrchk(cudaMemGetInfo(freeSize,totalSize));
-
-}
-
 //Specialization of the computation part for each reduction kernel.
 //the kern1_red itself is useless as it is the same for all 3 reductions
 //keeping it, as we may want to use another someday

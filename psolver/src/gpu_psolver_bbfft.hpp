@@ -26,8 +26,7 @@ struct gpu_psolver_bbfft : public gpu_psolver {
     void set_kernel(double const *kernel) override;
     void set_preallocated(bool enabled) override;
 
-    void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                 double const *d_kernel, double scal) override;
+    void execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) override;
 
   private:
     struct multiply_user_data {
@@ -35,7 +34,7 @@ struct gpu_psolver_bbfft : public gpu_psolver {
         const double *d_kernel = nullptr;
     };
 
-    auto kernel_length() -> std::size_t;
+    auto buffer_length() -> std::size_t;
 
     std::shared_ptr<multiply_user_data> user_data_;
     std::array<int, 3u> N_;

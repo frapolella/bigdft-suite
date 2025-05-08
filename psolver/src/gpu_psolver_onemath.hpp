@@ -20,9 +20,10 @@
 #include <memory>
 
 using onemath_descriptor_real = oneapi::math::dft::descriptor<oneapi::math::dft::precision::DOUBLE,
-                                                             oneapi::math::dft::domain::REAL>;
-using onemath_descriptor_complex = oneapi::math::dft::descriptor<oneapi::math::dft::precision::DOUBLE,
-                                                                oneapi::math::dft::domain::COMPLEX>;
+                                                              oneapi::math::dft::domain::REAL>;
+using onemath_descriptor_complex =
+    oneapi::math::dft::descriptor<oneapi::math::dft::precision::DOUBLE,
+                                  oneapi::math::dft::domain::COMPLEX>;
 
 struct gpu_psolver_onemath : public gpu_psolver {
   public:
@@ -33,8 +34,7 @@ struct gpu_psolver_onemath : public gpu_psolver {
     void set_kernel(double const *kernel) override;
     void set_preallocated(bool enabled) override;
 
-    void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                 double const *d_kernel, double scal) override;
+    void execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) override;
 
   private:
     auto kernel_length() -> std::size_t;

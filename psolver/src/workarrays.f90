@@ -92,7 +92,7 @@ module psolver_workarrays
      integer, dimension(3) :: geo
      integer :: stay_on_gpu
 
-     integer(f_address) :: work1=0, work2=0, rho=0, pot_ion=0, k=0 !<addresses for the GPU memory
+     integer(f_address) :: work1=0, work2=0, rho=0, pot_ion=0 !<addresses for the GPU memory
      !> GPU scalars. Event if they are scalars of course their address is needed
      integer(f_address) :: eexctX=0, reduc=0, ehart=0
 
@@ -931,7 +931,6 @@ contains
         call f_zero(w%work2)
         call f_zero(w%rho)
         call f_zero(w%pot_ion)
-        call f_zero(w%k)
         call f_zero(w%eexctX)
         call f_zero(w%ehart)
         call f_zero(w%reduc)
@@ -950,7 +949,6 @@ contains
         
         
         
-        call gpufree_interface(igpu, w%k)
         call gpufree_interface(igpu, w%ehart)
         call gpufree_interface(igpu, w%eexctX)
         call gpufree_interface(igpu, w%reduc)
@@ -1056,7 +1054,6 @@ contains
 
         call gpucreatestream_interface(igpu)
         call gpucreateblashandle_interface(igpu)
-        call gpumalloc_interface(igpu, nsizek, w%k )
         call gpumalloc_interface(igpu, 1, w%ehart )
         call gpumalloc_interface(igpu, 1, w%eexctX )
         call gpumemset_interface(igpu, w%eexctX, 0, 1 )

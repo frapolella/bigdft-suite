@@ -25,7 +25,7 @@ struct gpu_psolver {
     virtual void set_preallocated(bool enabled) = 0;
 
     virtual void execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                         double const *d_kernel, double scal) = 0;
+                         double scal) = 0;
 };
 
 #endif // GPU_PSOLVER_20250320_HPP
