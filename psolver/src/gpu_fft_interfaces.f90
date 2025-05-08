@@ -462,16 +462,17 @@ contains
         type(c_ptr), intent(inout) :: handle
 
         interface
-            subroutine gpu_psolver_create(handle, N, geo) bind(C, name='gpu_psolver_create')
+            subroutine gpu_psolver_create(handle, igpu, N, geo) bind(C, name='gpu_psolver_create')
                 use iso_c_binding, only: c_ptr, c_int
                 implicit none
                 type(c_ptr) :: handle
+                integer(kind=c_int), value :: igpu
                 integer(kind=c_int), dimension(3) :: N, geo
             end subroutine gpu_psolver_create
         end interface
 
         if (igpu >= 1 .and. igpu <= 4) then
-            call gpu_psolver_create(handle, N, geo)
+            call gpu_psolver_create(handle, igpu, N, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
         end if

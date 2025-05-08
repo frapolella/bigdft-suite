@@ -16,7 +16,7 @@ struct gpu_psolver;
 typedef struct gpu_psolver *gpu_psolver_t;
 typedef const struct gpu_psolver *const_gpu_psolver_t;
 
-void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]);
+void gpu_psolver_create(gpu_psolver_t *handle, int igpu, const int N[3], const int geo[3]);
 void gpu_psolver_destroy(gpu_psolver_t handle);
 /**
  * Returns number of bytes allocated by psolver.

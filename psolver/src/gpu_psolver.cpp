@@ -11,6 +11,8 @@
 
 #include <array>
 #include <complex>
+#include <sstream>
+#include <utility>
 
 #include <config.h>
 
@@ -33,7 +35,7 @@ extern cudaStream_t stream1;
 #endif // HAVE_CUDA
 
 extern "C" {
-void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]) {
+void gpu_psolver_create(gpu_psolver_t *handle, int igpu, const int N[3], const int geo[3]) {
     [[maybe_unused]] const std::array<int, 3u> N_arr = {N[0], N[1], N[2]};
     [[maybe_unused]] const std::array<int, 3u> geo_arr = {geo[0], geo[1], geo[2]};
 
@@ -41,21 +43,34 @@ void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3])
     //    void* stream (Q, stream1, oclqueue)
 
     *handle = nullptr;
-    if (true) {
+    char const *libname = nullptr;
+    if (igpu == 2 || igpu == 3) {
+        libname = "dbfft";
 #ifdef HAVE_DBFFT
         *handle = new gpu_psolver_bbfft(N_arr, geo_arr, *Q);
 #endif // HAVE_DBFFT
     }
-    if (false) {
+    if (igpu == 4) {
+        libname = "onemath";
 #ifdef HAVE_ONEMATH
         *handle = new gpu_psolver_onemath(N_arr, geo_arr, *Q);
 #endif // HAVE_ONEMATH
     }
+    if (igpu == 1) {
+        libname = "cufft";
 #ifdef HAVE_CUDA
-    *handle = new gpu_psolver_cufft(N_arr, geo_arr, stream1);
+        *handle = new gpu_psolver_cufft(N_arr, geo_arr, stream1);
 #endif // HAVE_CUDA
+    }
     if (!*handle) {
-        throw std::runtime_error("Could not create GPU psolver. Did you compile with GPU support?");
+        if (libname) {
+            auto os = std::ostringstream{};
+            os << "Could not create " << libname << " psolver. Did you compile with " << libname
+               << " support?";
+            throw std::runtime_error(std::move(os).str());
+        } else {
+            throw std::runtime_error("Could not create GPU psolver: invalid value of igpu");
+        }
     }
 }
 
