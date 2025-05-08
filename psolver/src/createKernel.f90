@@ -342,7 +342,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     use wrapper_MPI
     !use box
     use at_domain, only: domain_geocode, domain_periodic_dims
-    use gpu_utils_interfaces, only: reset_gpu_data_interface
+    use gpu_utils_interfaces, only: synchronize_interface
     use gpu_fft_interfaces, only: gpu_3d_psolver_set_kernel_interface,      &
                                   gpu_3d_psolver_set_preallocated_interface
 
@@ -794,6 +794,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                 !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
             end if
 
+            call synchronize_interface(kernel%igpu)
             call f_free(pkernel2)
         endif
 
