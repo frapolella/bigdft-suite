@@ -19,7 +19,6 @@
 #include "dpcppfft.hpp"
 
 #include <sycl/sycl.hpp>
-#include <dpct/dpct.hpp>
 #include <iostream>
 #include <stdio.h>
 #include <exception>
@@ -89,18 +88,15 @@ void dpcpp_pad_data(double *const __restrict__ h_data, double *const __restrict_
 {
     try
     {
-        Q->memset(d_data, 0, md1 * md2 * md3 * sizeof(double));
-        dpct::pitched_data cpyParms_from_data_ct1((void *)(h_data), ((size_t)m1) * sizeof(double), ((size_t)m2), ((size_t)m3));
-        dpct::pitched_data cpyParms_to_data_ct1((void *)(d_data), ((size_t)md1) * sizeof(double), ((size_t)md2), ((size_t)md3));
-        sycl::id<3> cpyParms_from_pos_ct1(0, 0, 0), cpyParms_to_pos_ct1(0, 0, 0);
-        sycl::range<3> cpyParms_size_ct1(((size_t)m1) * sizeof(double), ((size_t)m3), ((size_t)m2));
-        dpct::memcpy_direction cpyParms_direction_ct1 = dpct::device_to_device;
-
-        dpct::async_dpct_memcpy(cpyParms_to_data_ct1, cpyParms_to_pos_ct1,
-                                cpyParms_from_data_ct1, cpyParms_from_pos_ct1,
-                                cpyParms_size_ct1, cpyParms_direction_ct1, *Q);
+        Q->memset(d_data, 0, md1 * md3 * md2 * sizeof(double));
+        const std::size_t s1 = m1;
+        const std::size_t s2 = m2;
+        const std::size_t s3 = m3;
+        Q->parallel_for(sycl::range{s2, s3, s1}, [=](sycl::id<3> id) {
+            d_data[id[0] * md1 * md3 + id[1] * md1 + id[2]] = h_data[id[0] * m1 * m3 + id[1] * m1 + id[2]];
+        });
     }
-    catch (sycl::exception const &exc)
+    catch (std::exception const &exc)
     {
         std::cerr << exc.what() << "Exception caught at file:" << __FILE__
                   << ", line:" << __LINE__ << std::endl;
@@ -114,17 +110,14 @@ void dpcpp_unpad_data(double *const __restrict__ h_data, double *const __restric
 {
     try
     {
-        dpct::pitched_data cpyParms_to_data_ct1((void *)(h_data), ((size_t)m1) * sizeof(double), ((size_t)m2), ((size_t)m3));
-        dpct::pitched_data cpyParms_from_data_ct1((void *)(d_data), ((size_t)md1) * sizeof(double), ((size_t)md2), ((size_t)md3));
-        sycl::id<3> cpyParms_from_pos_ct1(0, 0, 0), cpyParms_to_pos_ct1(0, 0, 0);
-        sycl::range<3> cpyParms_size_ct1(((size_t)m1) * sizeof(double), ((size_t)m3), ((size_t)m2));
-        dpct::memcpy_direction cpyParms_direction_ct1 = dpct::device_to_device;
-
-        dpct::async_dpct_memcpy(cpyParms_to_data_ct1, cpyParms_to_pos_ct1,
-                                cpyParms_from_data_ct1, cpyParms_from_pos_ct1,
-                                cpyParms_size_ct1, cpyParms_direction_ct1, *Q);
+        const std::size_t s1 = m1;
+        const std::size_t s2 = m2;
+        const std::size_t s3 = m3;
+        Q->parallel_for(sycl::range{s2, s3, s1}, [=](sycl::id<3> id) {
+            h_data[id[0] * m1 * m3 + id[1] * m1 + id[2]] = d_data[id[0] * md1 * md3 + id[1] * md1 + id[2]];
+        });
     }
-    catch (sycl::exception const &exc)
+    catch (std::exception const &exc)
     {
         std::cerr << exc.what() << "Exception caught at file:" << __FILE__
                   << ", line:" << __LINE__ << std::endl;

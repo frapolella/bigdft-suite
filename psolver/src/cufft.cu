@@ -74,6 +74,8 @@ extern "C" void FC_FUNC_(pad_data, PAD_DATA)(Real** h_data, Real **d_data, int* 
     cudaMemsetAsync(*d_data, 0, *md1**md2**md3*sizeof(Real),stream1);
     cudaMemcpy3DParms cpyParms = {0};
 
+    // CU: This code is likely wrong, as the pitch and width field should be identical.
+
     cpyParms.srcPtr = make_cudaPitchedPtr(*h_data, ((size_t)*m1)*sizeof(Real), ((size_t)*m2), ((size_t)*m3));
 
     cpyParms.dstPtr = make_cudaPitchedPtr(*d_data, ((size_t)*md1)*sizeof(Real), ((size_t)*md2), ((size_t)*md3));
