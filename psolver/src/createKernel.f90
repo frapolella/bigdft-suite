@@ -222,10 +222,10 @@ subroutine pkernel_free(kernel)
     call free_grid_observables(kernel%arr)
     if(kernel%keepzf == 1) call free_PS_workarrays(kernel%w)
     !free GPU data
-    call free_PCG_GPU_workarrays(kernel%igpu, kernel%PCG_GPU) !CB:why is this always freed?
+    call free_PCG_GPU_workarrays(kernel%igpu, kernel%PCG_GPU) !CB:why is this always freed? LG: generalized PSolver, no GPU yet
     if (kernel%igpu > 0) then
         if (kernel%mpi_env%iproc == 0) then
-            call free_GPU_workarrays(kernel%igpu, kernel%GPU) !CB: and this only when gpu is set?
+            call free_GPU_workarrays(kernel%igpu, kernel%GPU) !CB: and this only when gpu is set? GPR psolver, no MPI yet
         endif
     end if
     call release_mpi_environment(kernel%inplane_mpi)
