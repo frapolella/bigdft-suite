@@ -93,17 +93,17 @@ report: PS_Basics.report.yaml PS_Check.report.yaml PS_Basics.report.yaml
 	@if test $(MAKELEVEL) = 0 ; then python @FUTILE_PYTHONDIR@/report.py ; fi
 
 PS_Basics.report.yaml: PS_Basics.ref.yaml PS_Basics.out.yaml
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
 		-r $< -d PS_Basics.out.yaml -t $(srcdir)/tols.yaml \
 	        --output $@
 
 PS_Check.report.yaml: PS_Check.ref.yaml PS_Check.out.yaml
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
 		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
 	        --output $@
 
 regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
-	python @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=${CHECK_ONLY}
 
