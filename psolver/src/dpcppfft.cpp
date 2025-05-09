@@ -489,7 +489,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel1>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel1(s, reduceOnly, threads, nispow2, 
                         r_GPU, z_GPU, oneoeps_GPU, d_odata,
@@ -503,7 +503,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel2>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel2(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU, r_GPU, z_GPU, corr_GPU, beta_GPU, beta0_GPU, 
@@ -518,7 +518,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel3>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel3(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, 
@@ -533,7 +533,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel_finalize>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                           [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel_finalize(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU,d_odata,
@@ -547,7 +547,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel_finalize_sumpion>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel_finalize_sumpion(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU, r_GPU, d_odata, item_ct1, dpct_local_acc_ct1);
@@ -719,7 +719,7 @@ void dpcpp_pre_computation(const int NX, const int NY, const int NZ,
     {
         const size_t N = NX * NY * NZ;
         Q->parallel_for<class pre_comp_pre_comp_kernel>(sycl::nd_range<1>(N, NX),
-                                                        [=](sycl::nd_item<1> item_ct1) [[intel::reqd_sub_group_size(32)]]
+                                                        [=](sycl::nd_item<1> item_ct1) //[[intel::reqd_sub_group_size(32)]]
                                                         {
                                                             dpcpp_pre_computation_kernel(N, rho_GPU, data1_GPU, shift1,
                                                                                          data2_GPU, shift2, hfac, item_ct1);

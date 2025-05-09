@@ -562,9 +562,9 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
 
       !  phi = f_malloc(lnpsidim_orbs,id='phi')
       !  phi=1.d-5
-
+!
       ! call f_zero(times_convol)
-
+!
       ! if (nproc>1) then
       !     call mpi_barrier(bigdft_mpi%mpi_comm, ierr)
       ! end if
@@ -607,9 +607,9 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
       !      ist = ist + array_dim(lzd_lin%llr(ilr))*ncplx
       !  end do
       !  write(20000+iproc,'(a)') '==========================='
-
+!
       !  call f_free(phi)
-
+!
       !  if (nproc>1) then
       !      call fmpi_allreduce(times_convol, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
       !  end if

@@ -10,6 +10,7 @@
 AC_DEFUN([AX_FLIB],
 [dnl test for flib
   AC_REQUIRE([AX_LINALG])
+  AC_REQUIRE([AM_PATH_PYTHON])
 
 AX_PACKAGE([FUTILE],[1.9],[-lfutile-1],[-lyaml -lrt $LINALG_LIBS],[],
  	     [program main
@@ -51,10 +52,10 @@ fi
 
 dnl Some installation directories.
 AC_MSG_CHECKING([for installation python dir for FUTILE])
-FUTILE_PYTHONDIR="/usr/local/lib/python2.7/dist-packages"
+FUTILE_PYTHONDIR="/usr/local/lib/python$PYTHON_VERSION/dist-packages/futile"
 if test -n "$PKG_CONFIG"; then
     PKG_CHECK_EXISTS([futile],
-                     [FUTILE_PYTHONDIR=`$PKG_CONFIG --variable=pythondir futile 2>/dev/null`],
+                     [FUTILE_PYTHONDIR=`$PKG_CONFIG --variable=futile_pythondir futile 2>/dev/null`],
                      [FUTILE_PYTHONDIR="none"])
 fi
 AC_MSG_RESULT([$FUTILE_PYTHONDIR])

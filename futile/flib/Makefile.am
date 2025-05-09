@@ -27,9 +27,6 @@ libfmalloc.a: $(libfmalloc_a_OBJECTS)
 override_malloc.o: override_malloc.c
 	$(CC) -I. -I$(top_builddir) $(CFLAGS) @CC_PIC_FLAG@ -c $< -o $@
 
-$(fmalloc_dynamic_library): $(libfmalloc_a_OBJECTS)
-	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS) -ldl
-	@chmod a+x $@
 
 $(fmalloc_library_soname): $(fmalloc_dynamic_library)
 	ln -fs $^ $@
@@ -192,14 +189,27 @@ AM_FCFLAGS = -I. -I$(srcdir) -I$(top_builddir)/dicts @MPI_INCLUDE@
 AM_CFLAGS = -I$(top_srcdir)/dicts @LIB_YAML_CFLAGS@
 AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/
 
+if HAVE_SYCL
+AM_LDFLAGS = @SYCL_FLAGS@
+
+if HAVE_ONEMATH
+AM_CXXFLAGS = @SYCL_FLAGS@ @SYCL_TARGETS@ @ONEMATH_FLAGS@
+AM_LDFLAGS += @ONEMATH_LDFLAGS@
+AM_LIBS = @ONEMATH_LIBS@
+endif
+endif
+
+
 NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
 .cu.o:
 	$(NVCC) $(NVCC_FLAGS) $(AM_CPPFLAGS) -c $< -o $@
 
-
 #dpcppall.o: dpcppall.cpp
 #	icpx -fsycl -O3 -c $< -o $@
+$(fmalloc_dynamic_library): $(libfmalloc_a_OBJECTS)
+	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS) -ldl $(AM_LIBS)
+	@chmod a+x $@
 
 
 # Dependencies
