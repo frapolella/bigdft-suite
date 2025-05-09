@@ -29,9 +29,8 @@ struct gpu_psolver_cufft : public gpu_psolver {
     gpu_psolver_cufft &operator=(gpu_psolver_cufft const &other) = delete;
     gpu_psolver_cufft &operator=(gpu_psolver_cufft &&other) = delete;
 
-    auto get_workspace_size() -> workspace_size override;
+    auto get_workspace_size() -> std::size_t override;
     void set_kernel(double const *kernel) override;
-    void set_preallocated(bool enabled) override;
 
     void execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) override;
 
@@ -42,7 +41,6 @@ struct gpu_psolver_cufft : public gpu_psolver {
     cudaStream_t stream_;
     std::array<cufftHandle, 4u> plan_;
     double *kernel_ = nullptr;
-    void *workspace_ = nullptr;
     std::size_t workspace_bytes_ = 0;
 };
 

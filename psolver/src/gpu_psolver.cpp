@@ -80,14 +80,8 @@ void gpu_psolver_set_kernel(gpu_psolver_t handle, double const *kernel) {
     handle->set_kernel(kernel);
 }
 
-void gpu_psolver_set_preallocated(gpu_psolver_t handle, int enabled) {
-    handle->set_preallocated(enabled);
-}
-
-void gpu_psolver_get_workspace_size(gpu_psolver_t handle, size_t *min_bytes, size_t *max_bytes) {
-    auto s = handle->get_workspace_size();
-    *min_bytes = s.min_bytes;
-    *max_bytes = s.max_bytes;
+void gpu_psolver_get_workspace_size(gpu_psolver_t handle, size_t *bytes) {
+    *bytes = handle->get_workspace_size();
 }
 
 void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2, double scal) {

@@ -30,9 +30,8 @@ struct gpu_psolver_onemath : public gpu_psolver {
     gpu_psolver_onemath(std::array<int, 3u> const &N, std::array<int, 3u> const &geo,
                         sycl::queue q);
 
-    auto get_workspace_size() -> workspace_size override;
+    auto get_workspace_size() -> std::size_t override;
     void set_kernel(double const *kernel) override;
-    void set_preallocated(bool enabled) override;
 
     void execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) override;
 
@@ -43,7 +42,7 @@ struct gpu_psolver_onemath : public gpu_psolver {
     onemath_descriptor_complex plan1_, plan2_;
     std::array<int, 3u> N_, geo_;
     sycl::queue queue_;
-    std::shared_ptr<double> kernel_, workspace_;
+    std::shared_ptr<double> kernel_;
     std::size_t workspace_bytes_ = 0;
 };
 

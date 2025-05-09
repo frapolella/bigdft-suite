@@ -26,7 +26,7 @@ module gpu_fft_interfaces
     public :: pad_data_interface, unpad_data_interface
     public :: finalize_reduction_kernel_interface
     public :: gpu_3d_psolver_get_workspace_size_interface
-    public :: gpu_3d_psolver_set_kernel_interface, gpu_3d_psolver_set_preallocated_interface
+    public :: gpu_3d_psolver_set_kernel_interface
     public :: gpu_3d_psolver_execute_interface
     public :: gpucreatestream_interface, gpudestroystream_interface
     public :: gpucreateblashandle_interface, gpudestroyblashandle_interface
@@ -131,24 +131,24 @@ contains
     end subroutine finalize_reduction_kernel_interface
 
     !> GPU interface for get workspace size
-    subroutine gpu_3d_psolver_get_workspace_size_interface(igpu, handle, min_bytes, max_bytes)
+    subroutine gpu_3d_psolver_get_workspace_size_interface(igpu, handle, bytes)
         implicit none
         integer, intent(in) :: igpu
         type(c_ptr), intent(in) :: handle
-        integer(kind=c_size_t), intent(out) :: min_bytes, max_bytes
+        integer(kind=c_size_t), intent(out) :: bytes
 
         interface
-            subroutine gpu_psolver_get_workspace_size(handle, min_bytes, max_bytes) &
+            subroutine gpu_psolver_get_workspace_size(handle, bytes) &
                        bind(C, name='gpu_psolver_get_workspace_size')
                 use iso_c_binding, only: c_ptr, c_size_t
                 implicit none
                 type(c_ptr), value :: handle
-                integer(kind=c_size_t) :: min_bytes, max_bytes
+                integer(kind=c_size_t) :: bytes
             end subroutine gpu_psolver_get_workspace_size
         end interface
 
         if (igpu >= 1 .and. igpu <= 4) then
-            call gpu_psolver_get_workspace_size(handle, min_bytes, max_bytes)
+            call gpu_psolver_get_workspace_size(handle, bytes)
         else
             call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
         end if
@@ -177,30 +177,6 @@ contains
             call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
         end if
     end subroutine gpu_3d_psolver_set_kernel_interface
-
-    !> GPU interface for set preallocated
-    subroutine gpu_3d_psolver_set_preallocated_interface(igpu, handle, enabled)
-        implicit none
-        integer, intent(in) :: igpu
-        type(c_ptr), intent(in) :: handle
-        integer(kind=c_int), intent(in) :: enabled
-
-        interface
-            subroutine gpu_psolver_set_preallocated(handle, enabled) &
-                       bind(C, name='gpu_psolver_set_preallocated')
-                use iso_c_binding, only: c_ptr, c_int
-                implicit none
-                type(c_ptr), value :: handle
-                integer(kind=c_int), value :: enabled
-            end subroutine gpu_psolver_set_preallocated
-        end interface
-
-        if (igpu >= 1 .and. igpu <= 4) then
-            call gpu_psolver_set_preallocated(handle, enabled)
-        else
-            call f_err_throw('gpu_3d_psolver_set_preallocated_interface called with invalid value of igpu')
-        end if
-    end subroutine gpu_3d_psolver_set_preallocated_interface
 
     !> GPU interface for the 3d psolver 
     subroutine gpu_3d_psolver_execute_interface(igpu, N, handle, d_data, d_data2, geo, scal_p)

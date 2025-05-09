@@ -198,10 +198,8 @@ auto gpu_psolver_bbfft::buffer_length() -> std::size_t {
     return n0 * N_[1] * N_[2];
 }
 
-auto gpu_psolver_bbfft::get_workspace_size() -> workspace_size {
-    const std::size_t length = buffer_length();
-    const std::size_t kernel_size = length * sizeof(double);
-    return {kernel_size, kernel_size};
+auto gpu_psolver_bbfft::get_workspace_size() -> std::size_t {
+    return buffer_length() * sizeof(double);
 }
 
 void gpu_psolver_bbfft::set_kernel(double const *kernel) {
@@ -213,8 +211,6 @@ void gpu_psolver_bbfft::set_kernel(double const *kernel) {
 
     queue_.copy(kernel, kernel_.get(), length);
 }
-
-void gpu_psolver_bbfft::set_preallocated(bool) {}
 
 void gpu_psolver_bbfft::execute(std::complex<double> *const d_data,
                                 std::complex<double> *const d_data2, const double scal) {

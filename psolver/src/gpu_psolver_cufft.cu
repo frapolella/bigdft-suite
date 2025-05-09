@@ -9,7 +9,6 @@
 
 #include "gpu_psolver_cufft.hpp"
 #include "cuda_util.hpp"
-#include "scope_guard.hpp"
 
 #include <algorithm>
 #include <utility>
@@ -151,7 +150,6 @@ gpu_psolver_cufft::gpu_psolver_cufft(std::array<int, 3u> const &N, std::array<in
 
     for (auto& p : plan_) {
         cufftErrchk(cufftCreate(&p));
-        cufftErrchk(cufftSetAutoAllocation(p, 0));
     }
 
     size_t work_size = 0;
@@ -162,32 +160,31 @@ gpu_psolver_cufft::gpu_psolver_cufft(std::array<int, 3u> const &N, std::array<in
                 NULL, 1, NX,
                 NULL, 1, NX, CUFFT_D2Z, ysize*zsize, &work_size));
     cufftSetStream(plan_[0], stream_);
-    workspace_bytes_ = std::max(workspace_bytes_, work_size);
+    workspace_bytes_ += work_size;
 
     cufftErrchk(cufftMakePlanMany(plan_[1],  1, n1d,
                 NULL, 1, NX,
                 NULL, 1, NX, CUFFT_Z2D, ysize*zsize, &work_size));
     cufftSetStream(plan_[1], stream_);
-    workspace_bytes_ = std::max(workspace_bytes_, work_size);
+    workspace_bytes_ += work_size;
 
     n1d[0] = NY;
     cufftErrchk(cufftMakePlanMany(plan_[2],  1, n1d,
                 NULL, 1, NY,
                 NULL, 1, NY, CUFFT_Z2Z, (NX/2+1)*zsize, &work_size));
     cufftSetStream(plan_[2], stream_);
-    workspace_bytes_ = std::max(workspace_bytes_, work_size);
+    workspace_bytes_ += work_size;
 
     n1d[0] = NZ;
     cufftErrchk(cufftMakePlanMany(plan_[3],  1, n1d,
                 NULL, 1, NZ,
                 NULL, 1, NZ, CUFFT_Z2Z, (NX/2+1)*NY, &work_size));
     cufftSetStream(plan_[3], stream_);
-    workspace_bytes_ = std::max(workspace_bytes_, work_size);
+    workspace_bytes_ += work_size;
 }
 
 gpu_psolver_cufft::~gpu_psolver_cufft() {
     cudaFree(kernel_);
-    cudaFree(workspace_);
     for (auto& plan : plan_) {
         cufftDestroy(plan);
     }
@@ -198,9 +195,9 @@ auto gpu_psolver_cufft::kernel_bytes() -> std::size_t {
     return n0 * N_[1] * N_[2] * sizeof(double);
 }
 
-auto gpu_psolver_cufft::get_workspace_size() -> workspace_size {
+auto gpu_psolver_cufft::get_workspace_size() -> std::size_t {
     const std::size_t sizek = kernel_bytes();
-    return {sizek, sizek + workspace_bytes_};
+    return sizek + workspace_bytes_;
 }
 
 void gpu_psolver_cufft::set_kernel(double const *kernel) {
@@ -224,33 +221,7 @@ void gpu_psolver_cufft::set_kernel(double const *kernel) {
     gpuErrchk(cudaFree(tmp));
 }
 
-void gpu_psolver_cufft::set_preallocated(bool enabled) {
-    if (enabled) {
-        if (!workspace_) {
-            gpuErrchk(cudaMalloc(&workspace_, workspace_bytes_));
-            for (auto& p : plan_) {
-                cufftErrchk(cufftSetWorkArea(p, workspace_));
-            }
-        }
-    } else {
-        if (workspace_) {
-            for (auto& p : plan_) {
-                cufftErrchk(cufftSetWorkArea(p, nullptr));
-            }
-            gpuErrchk(cudaFree(workspace_));
-            workspace_ = nullptr;
-        }
-    }
-}
-
 void gpu_psolver_cufft::execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) {
-    // Safe preallocation state
-    const bool is_preallocated = bool(workspace_);
-    // Allocate workspace
-    set_preallocated(true);
-    // Reset preallocated to initial state after the function is finished
-    auto guard = scope_guard([&] { set_preallocated(is_preallocated); });
-
     double const* d_kernel = kernel_;
 
     int NX = N_[0];

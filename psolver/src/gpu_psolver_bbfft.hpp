@@ -22,9 +22,8 @@ struct gpu_psolver_bbfft : public gpu_psolver {
   public:
     gpu_psolver_bbfft(std::array<int, 3u> const &N, std::array<int, 3u> const &geo, sycl::queue q);
 
-    auto get_workspace_size() -> workspace_size override;
+    auto get_workspace_size() -> std::size_t override;
     void set_kernel(double const *kernel) override;
-    void set_preallocated(bool enabled) override;
 
     void execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) override;
 

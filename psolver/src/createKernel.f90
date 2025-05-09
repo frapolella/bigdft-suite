@@ -343,8 +343,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     !use box
     use at_domain, only: domain_geocode, domain_periodic_dims
     use gpu_utils_interfaces, only: synchronize_interface
-    use gpu_fft_interfaces, only: gpu_3d_psolver_set_kernel_interface,      &
-                                  gpu_3d_psolver_set_preallocated_interface
+    use gpu_fft_interfaces, only: gpu_3d_psolver_set_kernel_interface
 
     implicit none
     !Arguments
@@ -379,7 +378,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     integer,dimension(3) :: n
     real(dp) :: p1,p2,mu3,ker
     logical, dimension(3) :: per
-    logical :: isGPUPreallocated, gpuPCGRed !< control if GPU can be used for PCG reductions
+    logical :: gpuPCGRed !< control if GPU can be used for PCG reductions
     !call timing(kernel%mpi_env%iproc+kernel%mpi_env%igroup*kernel%mpi_env%nproc,'PSolvKernel   ','ON')
 
 
@@ -724,15 +723,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             call create_GPU_plans(kernel%igpu, kernel%GPU, n)
         end if
 
-        call estimate_memory_needs(kernel, n, int(mynproc_node,kind=8), isGPUPreallocated, gpuPCGRed) !LG: why longs?
-
-        if (kernel%mpi_env%iproc == 0) then
-            if (isGPUPreallocated) then
-                call gpu_3d_psolver_set_preallocated_interface(kernel%igpu, kernel%GPU%handle, 1)
-            else
-                call gpu_3d_psolver_set_preallocated_interface(kernel%igpu, kernel%GPU%handle, 0)
-            end if
-        end if
+        call estimate_memory_needs(kernel, n, int(mynproc_node,kind=8), gpuPCGRed) !LG: why longs?
 
         size3=kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
 
@@ -1104,7 +1095,7 @@ end subroutine set_offload_device
     !! contains multiple code paths vor different acceleration technologies
     !! which are chosen based on the kernel%igpu value.
     !! Note that at some point this should go to offload_util.f90
-subroutine estimate_memory_needs(kernel_loc, n, nproc_node, isGPUPreallocated, gpuPCGRed)
+subroutine estimate_memory_needs(kernel_loc, n, nproc_node, gpuPCGRed)
     use iso_c_binding
     use wrapper_MPI
     use yaml_output
@@ -1117,25 +1108,22 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, isGPUPreallocated, g
     type(coulomb_operator), intent(in) :: kernel_loc
     integer,dimension(3), intent(in) :: n
     integer(kind=8), intent(in) :: nproc_node
-    logical, intent(out) :: isGPUPreallocated
     logical, intent(inout) :: gpuPCGRed
     !Local variables
-    integer(kind=C_SIZE_T) :: minBytes, maxBytes, freeGPUSize, totalGPUSize
+    integer(kind=C_SIZE_T) :: maxBytes, freeGPUSize, totalGPUSize
     integer(kind=8) :: size2, size3
     integer(kind=8) :: PCGRedSize
     integer :: myiproc_node, mynproc_node, ndevices
     real(dp) :: alpha
 
-    minBytes=0
     maxBytes=0
     PCGRedSize=0
     freeGPUSize=0
     totalGPUSize=0
-    isGPUPreallocated = .false.
 
     if(kernel_loc%mpi_env%iproc==0) then
         call gpu_3d_psolver_get_workspace_size_interface(kernel_loc%igpu, kernel_loc%GPU%handle,&
-                                                         minBytes, maxBytes)
+                                                         maxBytes)
     end if
 
     call gpu_get_mem_info_interface(kernel_loc%igpu, freeGPUSize, totalGPUSize)
@@ -1169,9 +1157,6 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, isGPUPreallocated, g
             call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
         end if
         gpuPCGRed = .false.
-    else
-    !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
-        isGPUPreallocated=.true.
     end if
     
 
