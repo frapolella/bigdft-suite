@@ -17,16 +17,15 @@
 # export LD_LIBRARY_PATH=/opt/cray/pe/gcc/12.2.0/snos/lib64:${LD_LIBRARY_PATH}
 
 # export MKLROOT="/path/to/oneapi/mkl/2025.0"
-# export LD_LIBRARY_PATH="${MKLROOT}/lib:$LD_LIBRARY_PATH"
+# export LD_LIBRARY_PATH="${MKLROOT}/lib/intel64:$LD_LIBRARY_PATH"
 
 # You should install Onemath (for AMD)
 #export ONEMATH_DIR="path/to/oneMath"
-#export LD_LIBRARY_PATH="${ONEMATH_DIR}/lib/intel64:$LD_LIBRARY_PATH"
+#export LD_LIBRARY_PATH="${ONEMATH_DIR}/lib:$LD_LIBRARY_PATH"
 
 def env_configuration():
     return  """ FCFLAGS="-I${MKLROOT}/include -O2 -fPIC -qopenmp -g -I${CRAY_DSMML_DIR}/include  -L${CRAY_DSMML_DIR}/lib -ldsmml -L${CRAY_MPICH_DIR}/lib ${PE_MPICH_GTL_DIR_amd_gfx90a} -lmpi -lmpifort ${PE_MPICH_GTL_LIBS_amd_gfx90a} " FC="ifx" CC="icx" CFLAGS="-fPIC -I${CRAY_DSMML_DIR}/include -L${CRAY_DSMML_DIR}/lib -ldsmml  " --with-mpi-include="-I${CRAY_MPICH_DIR}/include" --with-mpi-ldflags="-L${CRAY_MPICH_DIR}/lib ${PE_MPICH_GTL_DIR_amd_gfx90a} " --with-mpi-libs="-lmpi -lmpifort ${PE_MPICH_GTL_LIBS_amd_gfx90a}"  --with-ext-linalg="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl -lstdc++" --with-gobject=yes   CXX="icpx"  CXXFLAGS="-isystem ${CRAY_MPICH_PREFIX}/include" LDFLAGS="-L${CRAY_DSMML_DIR}/lib -ldsmml" --enable-dynamic-libraries  --with-sycl-flags="-fsycl -fsycl-device-code-split=per_kernel" --with-sycl-targets="-fsycl-targets=amdgcn-amd-amdhsa -Xsycl-target-backend=amdgcn-amd-amdhsa --offload-arch=gfx90a" --with-onemath-incs="${ONEMATH_DIR}/include" --with-onemath-ldflags="-L${ONEMATH_DIR}/lib -Wl,-rpath,${ONEMATH_DIR}/lib" --with-onemath-libs="-lonemath" """
 
-#--with-sycl-flags="-fsycl -fsycl-device-code-split=per_kernel"  --with-onemath-incs="${ONEMATH_DIR}/include" --with-onemath-ldflags="-L${ONEMATH_DIR}/lib -Wl,-rpath,${ONEMATH_DIR}/lib" --with-onemath-libs="-lonemath"
 
 def psolver_configuration():
     return """ FCFLAGS=" -O2 -fPIC -qopenmp -g -I${CRAY_DSMML_DIR}/include -I${CRAY_MPICH_DIR}/include     " FC="ifx" CC="icx" CFLAGS="-fPIC -I${CRAY_DSMML_DIR}/include  " --with-mpi-include="-I${CRAY_MPICH_DIR}/include" --with-mpi-ldflags="-L${CRAY_MPICH_DIR}/lib  ${PE_MPICH_GTL_DIR_amd_gfx90a}  " --with-mpi-libs="-lmpi -lmpifort ${PE_MPICH_GTL_LIBS_amd_gfx90a}"   --with-gobject=yes   CXX="icpx"  CXXFLAGS=" -fortlib -fPIC  -isystem ${CRAY_MPICH_PREFIX}/include  " LIBS=" -L${CRAY_DSMML_DIR}/lib -ldsmml" --enable-dynamic-libraries --with-sycl-flags="-fsycl -fsycl-device-code-split=per_kernel" --with-sycl-targets="-fsycl-targets=amdgcn-amd-amdhsa -Xsycl-target-backend=amdgcn-amd-amdhsa --offload-arch=gfx90a" --with-onemath-incs="${ONEMATH_DIR}/include" --with-onemath-ldflags="-L${ONEMATH_DIR}/lib -Wl,-rpath,${ONEMATH_DIR}/lib" --with-onemath-libs="-lonemath" """
@@ -50,5 +49,4 @@ module_cmakeargs.update({
     'ntpoly': """-DFORTRAN_ONLY=Yes -DCMAKE_Fortran_COMPILER='ifx' -DCMAKE_Fortran_FLAGS_RELEASE="-O2 -qopenmp -fPIC  -I${CRAY_DSMML_DIR}/include -I${CRAY_MPICH_DIR}/include -L${CRAY_MPICH_DIR}/lib  -lmpi -lmpifort -L${CRAY_DSMML_DIR}/lib -ldsmml"   -DBUILD_SHARED_LIBS=Yes""",
 })
 
-#prefix='/lus/scratch/BCINES/dci/amblard/bigdft-suite_intel_2025/build_core/install'
-extra_prefixes=['/lus/scratch/BCINES/dci/amblard/bigdft_merge_Luigi_Moi/build_upstream/install']
+extra_prefixes=['path/to/build_upstream/install']
