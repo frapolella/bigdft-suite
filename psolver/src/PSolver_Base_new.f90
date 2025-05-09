@@ -39,7 +39,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
     real(dp), dimension(6), intent(out) :: strten !< stress tensor associated to the cell
     !local variables
     integer, dimension(3) :: n
-    integer :: size1,size2,size3,switch_alg,i_stat,ierr
+    integer :: size1,size2,size3,i_stat,ierr
     !real(dp) :: pt,rh
     real(dp), dimension(:), allocatable :: zf1
     logical :: globalW
@@ -108,16 +108,8 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
                 !fill the GPU memory
                 call reset_gpu_data_interface(igpu, size1, zf1, lGPU%work1) !CB: I think there should be a sync afterwards
 
-                switch_alg=0
-                if (GPU_has_plan(lGPU)) then
-                    !call cuda_3d_psolver_general(n,lGPU%plan,lGPU%work1,lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                    call gpu_3d_psolver_general_interface(igpu,n,lGPU%handle,lGPU%work1,&
-                        lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                else
-                    !call cuda_3d_psolver_plangeneral(n,lGPU%work1,lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-                    call gpu_3d_psolver_plangeneral_interface(igpu,n,lGPU%work1, &
-                        lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-                endif
+                call gpu_3d_psolver_execute_interface(igpu,n,lGPU%handle,lGPU%work1,&
+                    lGPU%work2,lGPU%geo,grid%scal)
 
                 !take data from GPU
                 call get_gpu_data_interface(igpu, size1,zf1,lGPU%work1)
@@ -142,17 +134,8 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
                         grid%n3p,grid%m3, grid%md1,&
                         grid%md2,grid%md3);
 
-            switch_alg=0
-
-            if (GPU_has_plan(lGPU)) then
-                !call cuda_3d_psolver_general(n,lGPU%plan,lGPU%work1,lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                call gpu_3d_psolver_general_interface(igpu,n,lGPU%handle,lGPU%work1,&
-                    lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-            else
-                !call cuda_3d_psolver_plangeneral(n,lGPU%work1,lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-                call gpu_3d_psolver_plangeneral_interface(igpu,n,lGPU%work1,&
-                    lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-            endif
+            call gpu_3d_psolver_execute_interface(igpu,n,lGPU%handle,lGPU%work1,&
+                lGPU%work2,lGPU%geo,grid%scal)
 
 
             !take data from GPU

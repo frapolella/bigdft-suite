@@ -25,11 +25,12 @@ module gpu_fft_interfaces
 
     public :: pad_data_interface, unpad_data_interface
     public :: finalize_reduction_kernel_interface
-    public :: gpu_3d_psolver_plangeneral_interface, gpu_3d_psolver_general_interface
+    public :: gpu_3d_psolver_get_workspace_size_interface
+    public :: gpu_3d_psolver_set_kernel_interface
+    public :: gpu_3d_psolver_execute_interface
     public :: gpucreatestream_interface, gpudestroystream_interface
     public :: gpucreateblashandle_interface, gpudestroyblashandle_interface
     public :: destroyfftplans_interface
-    public :: gpu_estimate_memory_needs_interface
     public :: gpu_pre_computation_interface, gpu_post_computation_interface
     public :: gpu_accumulate_eexctX_interface
     public :: gpu_3d_psolver_create_plan_interface
@@ -129,55 +130,71 @@ contains
         end if
     end subroutine finalize_reduction_kernel_interface
 
+    !> GPU interface for get workspace size
+    subroutine gpu_3d_psolver_get_workspace_size_interface(igpu, handle, bytes)
+        implicit none
+        integer, intent(in) :: igpu
+        type(c_ptr), intent(in) :: handle
+        integer(kind=c_size_t), intent(out) :: bytes
+
+        interface
+            subroutine gpu_psolver_get_workspace_size(handle, bytes) &
+                       bind(C, name='gpu_psolver_get_workspace_size')
+                use iso_c_binding, only: c_ptr, c_size_t
+                implicit none
+                type(c_ptr), value :: handle
+                integer(kind=c_size_t) :: bytes
+            end subroutine gpu_psolver_get_workspace_size
+        end interface
+
+        if (igpu >= 1 .and. igpu <= 4) then
+            call gpu_psolver_get_workspace_size(handle, bytes)
+        else
+            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
+        end if
+    end subroutine gpu_3d_psolver_get_workspace_size_interface
+
+    !> GPU interface for set kernel
+    subroutine gpu_3d_psolver_set_kernel_interface(igpu, handle, kernel)
+        implicit none
+        integer, intent(in) :: igpu
+        type(c_ptr), intent(in) :: handle
+        real(kind=8), dimension(:) :: kernel
+
+        interface
+            subroutine gpu_psolver_set_kernel(handle, kernel) &
+                       bind(C, name='gpu_psolver_set_kernel')
+                use iso_c_binding, only: c_ptr, c_double
+                implicit none
+                type(c_ptr), value :: handle
+                real(kind=c_double), dimension(*) :: kernel
+            end subroutine gpu_psolver_set_kernel
+        end interface
+
+        if (igpu >= 1 .and. igpu <= 4) then
+            call gpu_psolver_set_kernel(handle, kernel)
+        else
+            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
+        end if
+    end subroutine gpu_3d_psolver_set_kernel_interface
 
     !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_plangeneral_interface(igpu, N, d_data, d_data2,&
-            d_kernel, geo, scal_p)
+    subroutine gpu_3d_psolver_execute_interface(igpu, N, handle, d_data, d_data2, geo, scal_p)
         implicit none
         integer, intent(in) :: igpu
         integer, dimension(3), intent(in) :: N, geo
-        integer(f_address) :: d_data, d_data2, d_kernel
-        real(f_double) :: scal_p
-
-        interface
-            subroutine gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal) &
-                       bind(C, name='gpu_psolver_execute_noplan')
-                use iso_c_binding, only: c_int, c_double
-                use f_precisions, only: f_address
-                implicit none
-                integer(kind=c_int), dimension(3), intent(in) :: N, geo
-                integer(f_address), value :: d_data, d_data2, d_kernel
-                real(kind=c_double), value :: scal
-            end subroutine gpu_psolver_execute_noplan
-        end interface
-
-
-        if (igpu >= 1 .and. igpu <= 4) then !cuda case
-            call gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal_p)
-        else
-            call f_err_throw('gpu_3d_psolver_plangeneral called with invalid value of igpu')
-        end if
-    end subroutine gpu_3d_psolver_plangeneral_interface
-
-
-    !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_general_interface(igpu, N, handle, d_data, d_data2,&
-        d_kernel, switch_alg, geo, scal_p)
-        implicit none
-        integer, intent(in) :: igpu, switch_alg
-        integer, dimension(3), intent(in) :: N, geo
         type(c_ptr), intent(in) :: handle
-        integer(f_address) :: d_data, d_data2, d_kernel
+        integer(f_address) :: d_data, d_data2
         real(f_double) :: scal_p
 
         interface
-            subroutine gpu_psolver_execute(handle, d_data, d_data2, d_kernel, scal) &
+            subroutine gpu_psolver_execute(handle, d_data, d_data2, scal) &
                        bind(C, name='gpu_psolver_execute')
                 use iso_c_binding, only: c_ptr, c_double
                 use f_precisions, only: f_address
                 implicit none
                 type(c_ptr), value :: handle
-                integer(f_address), value :: d_data, d_data2, d_kernel
+                integer(f_address), value :: d_data, d_data2
                 real(kind=c_double), value :: scal
             end subroutine gpu_psolver_execute
         end interface
@@ -187,14 +204,14 @@ contains
         call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
         if (igpu >= 1 .and. igpu <= 4) then
-            call gpu_psolver_execute(handle, d_data, d_data2, d_kernel, scal_p)
+            call gpu_psolver_execute(handle, d_data, d_data2, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')
         end if
 
         call f_timing(TCAT_PSOLV_COMPUT,'OF')
         call f_release_routine()
-    end subroutine gpu_3d_psolver_general_interface
+    end subroutine gpu_3d_psolver_execute_interface
 
 
     !> Generate cuda stream. Do nothing in OMP case and maybe a queue? in sycl
@@ -312,45 +329,6 @@ contains
     end subroutine destroyfftplans_interface
 
 
-    !> interface function for memory needs estimation
-    subroutine gpu_estimate_memory_needs_interface(igpu, iproc, n, geo, plansSize, &
-            maxPlanSize, freeGPUSize, totalGPUSize)
-        !use onemklfft, only : onemkl_estimate_memory_needs
-        use iso_c_binding, only : c_size_t
-
-        implicit none
-        integer, intent(in) :: igpu, iproc
-        integer,dimension(3), intent(in) :: n, geo
-        integer(kind=c_size_t), intent(inout) :: maxPlanSize, freeGPUSize, totalGPUSize
-        integer(kind=8), intent(inout) :: plansSize
-
-        interface
-            subroutine dpcpp_estimate_memory_needs(iproc, n, geo, plansSize, &
-                       maxPlanSize, freeGPUSize, totalGPUSize) &
-                       bind(C, name='dpcpp_estimate_memory_needs')
-                use iso_c_binding, only: c_size_t, c_int
-                implicit none
-                integer(kind=c_int), intent(in), value :: iproc
-                integer(kind=c_int),dimension(3), intent(in) :: n, geo
-                integer(kind=c_size_t), intent(inout) :: plansSize, maxPlanSize, &
-                    freeGPUSize, totalGPUSize
-            end subroutine dpcpp_estimate_memory_needs
-        end interface
-
-
-        if (igpu == 1) then !cuda case
-            call cuda_estimate_memory_needs_cu(iproc, n, geo, plansSize, maxPlanSize, &
-                freeGPUSize, totalGPUSize)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
-            call dpcpp_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, &
-                freeGPUSize, totalGPUSize)
-            !call onemkl_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
-        else
-            call f_err_throw('gpu_estimate_memory_needs_interface called with invalid value of igpu')
-        end if
-    end subroutine gpu_estimate_memory_needs_interface
-
-
     !> interface function for the gpu precomputation
     subroutine gpu_pre_computation_interface(igpu, NX_p, NY_p, NZ_p, rho_GPU, &
             data1_GPU, shift1, data2_GPU, shift2, hfac)
@@ -460,16 +438,17 @@ contains
         type(c_ptr), intent(inout) :: handle
 
         interface
-            subroutine gpu_psolver_create(handle, N, geo) bind(C, name='gpu_psolver_create')
+            subroutine gpu_psolver_create(handle, igpu, N, geo) bind(C, name='gpu_psolver_create')
                 use iso_c_binding, only: c_ptr, c_int
                 implicit none
                 type(c_ptr) :: handle
+                integer(kind=c_int), value :: igpu
                 integer(kind=c_int), dimension(3) :: N, geo
             end subroutine gpu_psolver_create
         end interface
 
         if (igpu >= 1 .and. igpu <= 4) then
-            call gpu_psolver_create(handle, N, geo)
+            call gpu_psolver_create(handle, igpu, N, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
         end if

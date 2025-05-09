@@ -342,7 +342,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     use wrapper_MPI
     !use box
     use at_domain, only: domain_geocode, domain_periodic_dims
-    use gpu_utils_interfaces, only: reset_gpu_data_interface
+    use gpu_utils_interfaces, only: synchronize_interface
+    use gpu_fft_interfaces, only: gpu_3d_psolver_set_kernel_interface
 
     implicit none
     !Arguments
@@ -377,7 +378,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     integer,dimension(3) :: n
     real(dp) :: p1,p2,mu3,ker
     logical, dimension(3) :: per
-    logical :: initGPUfftPlan, gpuPCGRed !< control if GPU can be used for PCG reductions
+    logical :: gpuPCGRed !< control if GPU can be used for PCG reductions
     !call timing(kernel%mpi_env%iproc+kernel%mpi_env%igroup*kernel%mpi_env%nproc,'PSolvKernel   ','ON')
 
 
@@ -718,7 +719,11 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
 
         call set_offload_device(kernel%igpu)
 
-        call estimate_memory_needs(kernel, n, int(mynproc_node,kind=8), initGPUfftPlan, gpuPCGRed) !LG: why longs?
+        if (kernel%mpi_env%iproc == 0) then
+            call create_GPU_plans(kernel%igpu, kernel%GPU, n)
+        end if
+
+        call estimate_memory_needs(kernel, n, int(mynproc_node,kind=8), gpuPCGRed) !LG: why longs?
 
         size3=kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
 
@@ -748,11 +753,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                         !injective index
                         ind=j1+(j2-1)*kernel%grid%nd1+(j3-1)*kernel%grid%nd1*kernel%grid%nd2
                         !unfolded index
-                        if (kernel%igpu == 2 .or. kernel%igpu == 3) then
-                            indt=j1+(i3-1)*kernel%grid%nd1+(i2-1)*kernel%grid%nd1*kernel%grid%n3 !this is the dbfft version
-                        else
-                            indt=i2+(j1-1)*kernel%grid%n2+(i3-1)*kernel%grid%nd1*kernel%grid%n2
-                        end if
+                        indt=j1+(i3-1)*kernel%grid%nd1+(i2-1)*kernel%grid%nd1*kernel%grid%n3
                         
                         if (geocode == 'P') then
                             p1=real(j1-1,dp)/real(kernel%grid%n1,dp)
@@ -769,26 +770,22 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             !offset to zero
             if (geocode == 'P') pkernel2(1)=0.0_dp
 
-            if (kernel%igpu > 0) then !why again, this should still be within the above check?
-                call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
-                !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
-                if (kernel%opt%keepGPUmemory) then
-                    if (kernel%igpu == 2 .or. kernel%igpu == 3) then !we use dbfft and do not pad with 0s explicitly.
-                        size2=2*kernel%grid%nd1*kernel%grid%n2*kernel%grid%n3 
-                    else
-                        size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3 
-                    end if
-                    call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, kernel%igpu, i_stat)
-                    !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
-                end if
+            call gpu_3d_psolver_set_kernel_interface(kernel%igpu, kernel%GPU%handle, pkernel2)
+            if (dump) call yaml_map('Kernel Copied on GPU',.true.)
 
-                call reset_gpu_data_interface(kernel%igpu, sizek, pkernel2, kernel%GPU%k)
+            call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
+            !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
+            if (kernel%opt%keepGPUmemory) then
+                !if (kernel%igpu == 2 .or. kernel%igpu == 3) then !we use dbfft and do not pad with 0s explicitly.
+                !    size2=2*kernel%grid%nd1*kernel%grid%n2*kernel%grid%n3 
+                !else
+                    size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3 
+                !end if
+                call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, kernel%igpu, i_stat)
+                !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
+            end if
 
-                if (dump) call yaml_map('Kernel Copied on GPU',.true.)
-                
-                if (initGPUfftPlan) call create_GPU_plans(kernel%igpu, kernel%GPU, n)
-            endif
-
+            call synchronize_interface(kernel%igpu)
             call f_free(pkernel2)
         endif
 
@@ -1098,47 +1095,44 @@ end subroutine set_offload_device
     !! contains multiple code paths vor different acceleration technologies
     !! which are chosen based on the kernel%igpu value.
     !! Note that at some point this should go to offload_util.f90
-subroutine estimate_memory_needs(kernel_loc, n, nproc_node, initGPUfftPlan, gpuPCGRed)
+subroutine estimate_memory_needs(kernel_loc, n, nproc_node, gpuPCGRed)
     use iso_c_binding
     use wrapper_MPI
     use yaml_output
     use dictionaries, only: f_err_throw
-    use gpu_fft_interfaces, only: gpu_estimate_memory_needs_interface
+    use gpu_fft_interfaces, only: gpu_3d_psolver_get_workspace_size_interface
+    use gpu_utils_interfaces, only: gpu_get_mem_info_interface
 
     implicit none
     !Arguments
     type(coulomb_operator), intent(in) :: kernel_loc
     integer,dimension(3), intent(in) :: n
     integer(kind=8), intent(in) :: nproc_node
-    logical, intent(out) :: initGPUfftPlan
     logical, intent(inout) :: gpuPCGRed
     !Local variables
-    integer(kind=C_SIZE_T) :: maxPlanSize, freeGPUSize, totalGPUSize
-    integer(kind=8) :: size2,sizek,size3
-    integer(kind=8) :: kernelSize, PCGRedSize, plansSize
+    integer(kind=C_SIZE_T) :: maxBytes, freeGPUSize, totalGPUSize
+    integer(kind=8) :: size2, size3
+    integer(kind=8) :: PCGRedSize
     integer :: myiproc_node, mynproc_node, ndevices
     real(dp) :: alpha
 
-    kernelSize=0
+    maxBytes=0
     PCGRedSize=0
-    plansSize=0
-    maxPlanSize=0
     freeGPUSize=0
     totalGPUSize=0
-    initGPUfftPlan = .false.
 
+    if(kernel_loc%mpi_env%iproc==0) then
+        call gpu_3d_psolver_get_workspace_size_interface(kernel_loc%igpu, kernel_loc%GPU%handle,&
+                                                         maxBytes)
+    end if
 
-    call gpu_estimate_memory_needs_interface(kernel_loc%igpu, kernel_loc%mpi_env%iproc,n,&
-            kernel_loc%GPU%geo,plansSize,maxPlanSize,freeGPUSize, totalGPUSize)
-
+    call gpu_get_mem_info_interface(kernel_loc%igpu, freeGPUSize, totalGPUSize)
   
-    size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
-    sizek=(n(1)/2+1)*n(2)*n(3)*sizeof(alpha)
-    size3=n(1)*n(2)*n(3)*sizeof(alpha)
-
     !only the first MPI process of the group needs the GPU for apply_kernel
     if(kernel_loc%mpi_env%iproc==0) then
-        kernelSize =2*size2+size3+sizek
+        size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
+        size3=n(1)*n(2)*n(3)*sizeof(alpha)
+        maxBytes = maxBytes + 2*size2 + size3
     end if
 
     !all processes can use the GPU for apply_reductions
@@ -1149,30 +1143,20 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, initGPUfftPlan, gpuP
     end if
 
 
-    !print *,"free mem",freeGPUSize,", total",totalGPUSize,". Trying Total : ",kernelSize+plansSize+PCGRedSize,&
-    !" with kernel ",kernelSize," plans ",plansSize, "maxplan",&
-    !maxPlanSize, "and red ",PCGRedSize, "nprocs/node", nproc_node
+    !print *,"free mem",freeGPUSize,", total",totalGPUSize,". Trying Total : ",maxBytes+PCGRedSize,&
+    !" with min ",minBytes," max ",maxBytes, "and red ",PCGRedSize, "nprocs/node", nproc_node
 
-    if(freeGPUSize<nproc_node*(kernelSize+maxPlanSize)) then
+    if(freeGPUSize<nproc_node*maxBytes) then
         if(kernel_loc%mpi_env%iproc==0) then
             call f_err_throw('Not Enough memory on the card to allocate GPU kernels, free Memory :' // &
             trim(yaml_toa(freeGPUSize)) // ", total Memory :"// trim(yaml_toa(totalGPUSize)) //&
-            ", minimum needed memory :"// trim(yaml_toa(nproc_node*(kernelSize+maxPlanSize))) )
+            ", minimum needed memory :"// trim(yaml_toa(nproc_node*maxBytes)) )
         end if
-    else if(freeGPUSize <nproc_node*(kernelSize+plansSize)) then
-        if(kernel_loc%mpi_env%iproc==0) then
-            call yaml_warning( "WARNING: not enough free memory for cufftPlans on GPU, performance will be degraded")
-        end if
-        initGPUfftPlan=.false.
-        gpuPCGRed = .false.
-    else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(kernelSize+plansSize+PCGRedSize))) then
+    else if(gpuPCGRed .and. (freeGPUSize < nproc_node*(maxBytes+PCGRedSize))) then
         if(kernel_loc%mpi_env%iproc==0) then
             call yaml_warning( "WARNING: not enough free memory for GPU PCG reductions, performance will be degraded")
         end if
         gpuPCGRed = .false.
-    else
-    !call yaml_comment("Memory on the GPU is sufficient for" // trim(yaml_toa(nproc_node)) // " processes/node")
-        initGPUfftPlan=.true.
     end if
     
 

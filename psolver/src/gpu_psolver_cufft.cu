@@ -10,15 +10,17 @@
 #include "gpu_psolver_cufft.hpp"
 #include "cuda_util.hpp"
 
+#include <algorithm>
 #include <utility>
 
 #define TILE_DIM  8
 
 // transpose
-__global__ void transpose(cufftDoubleComplex *idata, cufftDoubleComplex *odata,
+template <typename T>
+__global__ void transpose(T *idata, T *odata,
         int width, int height)
 {
-    __shared__ cufftDoubleComplex tile[TILE_DIM][TILE_DIM+1];
+    __shared__ T tile[TILE_DIM][TILE_DIM+1];
 
     int xIndex = blockIdx.x * TILE_DIM + threadIdx.x;
     int yIndex = blockIdx.y * TILE_DIM + threadIdx.y;
@@ -146,38 +148,82 @@ gpu_psolver_cufft::gpu_psolver_cufft(std::array<int, 3u> const &N, std::array<in
     int ysize = NY/2 + geo2 * NY/2;
     int zsize = NZ/2 + geo3 * NZ/2;
 
-    n1d[0] = NX;
-    cufftErrchk(cufftPlanMany(&plan_[0],  1, n1d,
-                NULL, 1, NX,
-                NULL, 1, NX, CUFFT_D2Z, ysize*zsize));
-    cufftSetStream(plan_[0], stream_);
+    for (auto& p : plan_) {
+        cufftErrchk(cufftCreate(&p));
+    }
 
-    cufftErrchk(cufftPlanMany(&plan_[1],  1, n1d,
+    size_t work_size = 0;
+    workspace_bytes_ = 0;
+
+    n1d[0] = NX;
+    cufftErrchk(cufftMakePlanMany(plan_[0],  1, n1d,
                 NULL, 1, NX,
-                NULL, 1, NX, CUFFT_Z2D, ysize*zsize));
+                NULL, 1, NX, CUFFT_D2Z, ysize*zsize, &work_size));
+    cufftSetStream(plan_[0], stream_);
+    workspace_bytes_ += work_size;
+
+    cufftErrchk(cufftMakePlanMany(plan_[1],  1, n1d,
+                NULL, 1, NX,
+                NULL, 1, NX, CUFFT_Z2D, ysize*zsize, &work_size));
     cufftSetStream(plan_[1], stream_);
+    workspace_bytes_ += work_size;
 
     n1d[0] = NY;
-    cufftErrchk(cufftPlanMany(&plan_[2],  1, n1d,
+    cufftErrchk(cufftMakePlanMany(plan_[2],  1, n1d,
                 NULL, 1, NY,
-                NULL, 1, NY, CUFFT_Z2Z, (NX/2+1)*zsize));
+                NULL, 1, NY, CUFFT_Z2Z, (NX/2+1)*zsize, &work_size));
     cufftSetStream(plan_[2], stream_);
+    workspace_bytes_ += work_size;
 
     n1d[0] = NZ;
-    cufftErrchk(cufftPlanMany(&plan_[3],  1, n1d,
+    cufftErrchk(cufftMakePlanMany(plan_[3],  1, n1d,
                 NULL, 1, NZ,
-                NULL, 1, NZ, CUFFT_Z2Z, (NX/2+1)*NY));
+                NULL, 1, NZ, CUFFT_Z2Z, (NX/2+1)*NY, &work_size));
     cufftSetStream(plan_[3], stream_);
+    workspace_bytes_ += work_size;
 }
 
 gpu_psolver_cufft::~gpu_psolver_cufft() {
+    cudaFree(kernel_);
     for (auto& plan : plan_) {
         cufftDestroy(plan);
     }
 }
 
-void gpu_psolver_cufft::execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                                double const *d_kernel, double scal) {
+auto gpu_psolver_cufft::kernel_bytes() -> std::size_t {
+    const auto n0 = N_[0] / 2 + 1;
+    return n0 * N_[1] * N_[2] * sizeof(double);
+}
+
+auto gpu_psolver_cufft::get_workspace_size() -> std::size_t {
+    const std::size_t sizek = kernel_bytes();
+    return sizek + workspace_bytes_;
+}
+
+void gpu_psolver_cufft::set_kernel(double const *kernel) {
+    const std::size_t size = kernel_bytes();
+    if (!kernel_) {
+        gpuErrchk(cudaMalloc(&kernel_, size));
+    }
+
+    double *tmp;
+    gpuErrchk(cudaMalloc(&tmp, size));
+    gpuErrchk(cudaMemcpyAsync(tmp, kernel, size, cudaMemcpyHostToDevice, stream_));
+
+    const auto n0 = N_[0] / 2 + 1;
+    const std::size_t width = n0 * N_[1];
+    const std::size_t height = N_[2];
+    dim3 grid(1 + (width - 1) / TILE_DIM, 1 + (height - 1) / TILE_DIM, 1);
+    dim3 threads(TILE_DIM, TILE_DIM, 1);
+    transpose<<<grid, threads, 0, stream_>>>(tmp, kernel_, width, height);
+
+    gpuErrchk(cudaStreamSynchronize(stream_));
+    gpuErrchk(cudaFree(tmp));
+}
+
+void gpu_psolver_cufft::execute(std::complex<double> *d_data, std::complex<double> *d_data2, double scal) {
+    double const* d_kernel = kernel_;
+
     int NX = N_[0];
     int NY = N_[1];
     int NZ = N_[2];

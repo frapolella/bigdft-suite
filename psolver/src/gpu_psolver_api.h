@@ -16,12 +16,23 @@ struct gpu_psolver;
 typedef struct gpu_psolver *gpu_psolver_t;
 typedef const struct gpu_psolver *const_gpu_psolver_t;
 
-void gpu_psolver_create(gpu_psolver_t *handle, const int N[3], const int geo[3]);
+void gpu_psolver_create(gpu_psolver_t *handle, int igpu, const int N[3], const int geo[3]);
 void gpu_psolver_destroy(gpu_psolver_t handle);
-void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2,
-                         double const *d_kernel, double scal);
-void gpu_psolver_execute_noplan(const int N[3], complex_t *d_data, complex_t *d_data2,
-                                double const *d_kernel, const int geo[3], double scal);
+/**
+ * Returns number of bytes allocated by psolver.
+ *
+ * @param handle [in] psolver handle
+ * @param bytes [out] Number of bytes allocated during the lifetime of the psolver.
+ */
+void gpu_psolver_get_workspace_size(gpu_psolver_t handle, size_t *bytes);
+/**
+ * @brief Sets the real-valued convolution kernel.
+ *
+ * @param handle [in] psolver handle
+ * @param kernel [in] Kernel is a (N[0]/2+1)xN[1]xN[2] tensor (XYZ order); function copies data
+ */
+void gpu_psolver_set_kernel(gpu_psolver_t handle, double const *kernel);
+void gpu_psolver_execute(gpu_psolver_t handle, complex_t *d_data, complex_t *d_data2, double scal);
 }
 
 #endif // GPU_PSOLVER_API_20250320_H
