@@ -1156,7 +1156,6 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
       !when this condition is verified we are in the middle of the SCF cycle
 
       !! if (infocode /=0 .and. infocode /=1) then
-      if (.true.) then
 
          ! calc_tail false
          call f_free(rhopot)
@@ -1176,7 +1175,7 @@ subroutine abscalc(nproc,iproc,atoms,rxyz,&
          call f_free_ptr(fdisp)
 
 
-      end if
+      ! end if
 
       !deallocate wavefunction for virtual orbitals
       !if it is the case

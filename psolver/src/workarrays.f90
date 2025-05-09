@@ -2,7 +2,7 @@ module psolver_workarrays
   use f_precisions, dp => f_double, gp => f_double
   use gpu_utils_interfaces
   use gpu_fft_interfaces
-  use iso_c_binding, only: c_intptr_t
+  use iso_c_binding, only: c_ptr, c_null_ptr, c_associated
   implicit none
   private
 
@@ -92,21 +92,15 @@ module psolver_workarrays
      integer, dimension(3) :: geo
      integer :: stay_on_gpu
 
-     integer(f_address) :: work1=0, work2=0, rho=0, pot_ion=0, k=0 !<addresses for the GPU memory
+     integer(f_address) :: work1=0, work2=0, rho=0, pot_ion=0 !<addresses for the GPU memory
      !> GPU scalars. Event if they are scalars of course their address is needed
      integer(f_address) :: eexctX=0, reduc=0, ehart=0
 
      !> Arrays needed to gather the information of the Poisson solver on multiple gpus
      integer, dimension(:), pointer :: rhocounts, rhodispls
 
-     !integer, dimension(5) :: plan 
-
-     !> Array of c pointers. In the cuda case, we store pointers to unsigned integers
-     !! here.
-     !! In the sycl case we store pointers to dpct::fft::fft_engine here
-     !! Note that cufftHandle is 'typedef unsigned int cufftHandle'
-     !! initialize pointers to 0
-     integer(kind=c_intptr_t), dimension(5) :: plan = 0
+     !> GPU psolver handle
+     type(c_ptr) :: handle = c_null_ptr
   end type GPU_workarrays
   public :: nullify_GPU_workarrays, free_GPU_workarrays
   public :: alloc_GPU_workarrays, alloc_inner_GPU_workarrays, allocated_inner_GPU_workarrays
@@ -937,13 +931,12 @@ contains
         call f_zero(w%work2)
         call f_zero(w%rho)
         call f_zero(w%pot_ion)
-        call f_zero(w%k)
         call f_zero(w%eexctX)
         call f_zero(w%ehart)
         call f_zero(w%reduc)
         nullify(w%rhocounts)
         nullify(w%rhodispls)
-        w%plan = (/ 0, 0, 0, 0, 0 /)
+        w%handle = c_null_ptr
     end subroutine nullify_GPU_workarrays
 
     subroutine free_GPU_workarrays(igpu, w)
@@ -956,7 +949,6 @@ contains
         
         
         
-        call gpufree_interface(igpu, w%k)
         call gpufree_interface(igpu, w%ehart)
         call gpufree_interface(igpu, w%eexctX)
         call gpufree_interface(igpu, w%reduc)
@@ -974,7 +966,7 @@ contains
         ! if (w%plan(3) /= 0) call destroyfftplan_interface(igpu, w%plan(3))
         ! if (w%plan(4) /= 0) call destroyfftplan_interface(igpu, w%plan(4))
         ! if (w%plan(5) /= 0) call destroyfftplan_interface(igpu, w%plan(5))
-        call destroyfftplans_interface(igpu, w%plan)
+        call destroyfftplans_interface(igpu, w%handle)
 
         call gpudestroyblashandle_interface(igpu)
         call gpudestroystream_interface(igpu)
@@ -1062,7 +1054,6 @@ contains
 
         call gpucreatestream_interface(igpu)
         call gpucreateblashandle_interface(igpu)
-        call gpumalloc_interface(igpu, nsizek, w%k )
         call gpumalloc_interface(igpu, 1, w%ehart )
         call gpumalloc_interface(igpu, 1, w%eexctX )
         call gpumemset_interface(igpu, w%eexctX, 0, 1 )
@@ -1123,7 +1114,7 @@ contains
 
         integer :: switch_alg
         
-        call gpu_3d_psolver_create_plan_interface(igpu, n, w%plan, switch_alg, w%geo)
+        call gpu_3d_psolver_create_plan_interface(igpu, n, w%handle, switch_alg, w%geo)
     end subroutine create_GPU_plans
 
     pure function GPU_has_plan(w) result(hasPlan)
@@ -1131,7 +1122,7 @@ contains
         type(GPU_workarrays), intent(in) :: w
         logical :: hasPlan
 
-        hasPlan = (w%plan(1) /= 0 .or. w%plan(2) /= 0 .or. w%plan(3) /= 0 .or. w%plan(4) /= 0 .or. w%plan(5) /= 0)
+        hasPlan = c_associated(w%handle)
     end function GPU_has_plan
 
 end module psolver_workarrays

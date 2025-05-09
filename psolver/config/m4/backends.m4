@@ -72,7 +72,7 @@ AC_DEFUN([AX_CHECK_DBFFT],
     AC_ARG_WITH([dbfft-libs],
       [AS_HELP_STRING([--with-dbfft-libs], [Linker flags for dbfft (depending on dbfft stack)])],
       [user_dbfft_libs="$withval"],
-      [user_dbfft_libs="-lOpenCL -lze_loader -locloc -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir"]
+      [user_dbfft_libs="-lOpenCL -lze_loader -lbbfft-sycl -lbbfft-base -lbbfft-level-zero -lbbfft-opencl -lclir"]
     )
 
     save_CXXFLAGS="$CXXFLAGS"
@@ -125,7 +125,7 @@ AC_DEFUN([AX_CHECK_ONEMATH],
   else
     AC_LANG_PUSH([C++])
 
-    save_CXXFLAGS="$CXXFLAGS"   
+    save_CXXFLAGS="$CXXFLAGS"
     CXXFLAGS="$CXXFLAGS $SYCL_FLAGS"
 
     AC_ARG_WITH([onemath-incs],

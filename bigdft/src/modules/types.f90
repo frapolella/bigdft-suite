@@ -440,13 +440,13 @@ subroutine energies_synchronization(energs,nproc,comm)
    integer(fmpi_integer), intent(in) :: comm
    type(band_structure_energies), intent(inout) :: energs
   
-   if (.true.) then
+   ! if (.true.) then
      if (nproc > 1) call fmpi_allreduce([energs%ekin, energs%epot, energs%eproj, energs%evsic],&
          irecvbuf=energs%irecv,op=FMPI_SUM,comm=comm)
-   else
-     if (nproc > 1) call fmpi_allreduce(energs%ekin,energs%epot,energs%eproj,energs%evsic,&
-         op=FMPI_SUM, comm=comm)
-   end if
+   ! else
+   !   if (nproc > 1) call fmpi_allreduce(energs%ekin,energs%epot,energs%eproj,energs%evsic,&
+   !       op=FMPI_SUM, comm=comm)
+   ! end if
 end subroutine energies_synchronization
 
 subroutine energies_ensure(energs)

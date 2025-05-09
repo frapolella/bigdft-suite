@@ -12,7 +12,7 @@
   <repository type="tarball" name="cmake-rep"
               href="https://cmake.org/files/v3.3/"/>
   <repository type="tarball" name="cmake-latest"
-              href="https://github.com/Kitware/CMake/releases/download/v3.18.2/"/>
+              href="https://github.com/Kitware/CMake/releases/download/v4.0.1/"/>
 	<!-- <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/> -->
 	<!-- <repository type="git" name="pyyaml" href="https://github.com/dcaliste/"/> -->
   <repository type="tarball" name="pyyaml37" href="https://files.pythonhosted.org/packages/cd/e5/af35f7ea75cf72f2cd079c95ee16797de7cd71f29ea7c68ae5ce7be1eda0/"/>
@@ -33,7 +33,7 @@
   </autotools>
 
   <distutils id="meson">
-    <branch repo="meson" module="0.63.2.tar.gz" version="0.63.2" checkoutdir="meson"
+    <branch repo="meson" module="1.7.2.tar.gz" version="1.7.2" checkoutdir="meson"
       rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="ninja"/>
@@ -91,8 +91,8 @@
   </autotools>
 
   <cmake id="cmake-latest" use-ninja="no">
-    <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
-            version="3.18.2">
+    <branch repo="cmake-latest" module="cmake-4.0.1.tar.gz"
+            version="4.0.1">
     </branch>
     <dependencies>
       <if condition-set="veryoldmachine">

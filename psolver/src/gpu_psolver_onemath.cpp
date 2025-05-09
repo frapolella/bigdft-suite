@@ -1,44 +1,48 @@
 ///@file
-///    File which implements FFT solver via the Double-Batched FFT Library
-///    Note that all functions should start with 'dpcpp'.
-///    Also note that iso_c_binding is used on these functions, i.e.,
-///    no trailing underscores are utilized in the function names.
+///    File which implements FFT solver via the oneMath / oneMKL library
 ///@author
 ///    Copyright (C) 2022-2025 Intel
 ///    This file is distributed under the terms of the
 ///    GNU General Public License, see ~/COPYING file
 ///    or http://www.gnu.org/copyleft/gpl.txt .
 
-// only compile sycl code if the correct compiler is used
-
 #include "gpu_psolver_onemath.hpp"
+
+#include <algorithm>
 
 #define TILE_DIM 8
 
 namespace dfti = oneapi::math::dft;
 
 // transpose
-void dpcpp_transpose(std::complex<double> const *const __restrict__ idata,
-                     std::complex<double> *const __restrict__ odata, const int width,
-                     const int height, const sycl::nd_item<3> &item_ct1,
-                     const sycl::local_accessor<std::complex<double>, 2> &tile) {
+template <typename T>
+void dpcpp_transpose(T const *const __restrict__ idata, T *const __restrict__ odata,
+                     const std::size_t width, const std::size_t height, sycl::queue queue) {
+    auto grid = sycl::range<3>(1, 1 + (height - 1) / TILE_DIM, 1 + (width - 1) / TILE_DIM);
+    auto threads = sycl::range<3>(1, TILE_DIM, TILE_DIM);
 
-    const size_t xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
-    const size_t yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
-    const size_t xIndex1 = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(2);
-    const size_t yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1);
+    queue.submit([&](sycl::handler &cgh) {
+        auto tile = sycl::local_accessor<T, 2>(sycl::range<2>(TILE_DIM, TILE_DIM + 1), cgh);
 
-    if (xIndex < width && yIndex < height) {
-        const size_t index_in = xIndex + (yIndex) * static_cast<size_t>(width);
-        tile[item_ct1.get_local_id(1)][item_ct1.get_local_id(2)] = idata[index_in];
-    }
+        cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads), [=](sycl::nd_item<3> it) {
+            const auto xIndex = it.get_group(2) * TILE_DIM + it.get_local_id(2);
+            const auto yIndex = it.get_group(1) * TILE_DIM + it.get_local_id(1);
+            const auto xIndex1 = it.get_group(1) * TILE_DIM + it.get_local_id(2);
+            const auto yIndex1 = it.get_group(2) * TILE_DIM + it.get_local_id(1);
 
-    item_ct1.barrier(sycl::access::fence_space::local_space);
+            if (xIndex < width && yIndex < height) {
+                const auto index_in = xIndex + yIndex * width;
+                tile[it.get_local_id(1)][it.get_local_id(2)] = idata[index_in];
+            }
 
-    if (xIndex1 < height && yIndex1 < width) {
-        const size_t index_out = xIndex1 + (yIndex1) * static_cast<size_t>(height);
-        odata[index_out] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
-    }
+            it.barrier(sycl::access::fence_space::local_space);
+
+            if (xIndex1 < height && yIndex1 < width) {
+                const auto index_out = xIndex1 + yIndex1 * height;
+                odata[index_out] = tile[it.get_local_id(2)][it.get_local_id(1)];
+            }
+        });
+    });
 }
 
 // transpose spread operation without using TILE_DIM
@@ -238,17 +242,49 @@ gpu_psolver_onemath::gpu_psolver_onemath(std::array<int, 3u> const &N,
     plan2_.set_value(dfti::config_param::FWD_DISTANCE, N[2]);
     plan2_.set_value(dfti::config_param::BWD_DISTANCE, N[2]);
     plan2_.commit(queue_);
+
+    std::int64_t bytes0 = 0, bytes1 = 0, bytes2 = 0;
+    plan0_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes0);
+    plan1_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes1);
+    plan2_.get_value(dfti::config_param::WORKSPACE_EXTERNAL_BYTES, &bytes2);
+    workspace_bytes_ = bytes0 + bytes1 + bytes2;
+}
+
+auto gpu_psolver_onemath::kernel_length() -> std::size_t {
+    const auto n0 = N_[0] / 2 + 1;
+    return n0 * N_[1] * N_[2];
+}
+
+auto gpu_psolver_onemath::get_workspace_size() -> std::size_t {
+    const std::size_t kernel_size = kernel_length() * sizeof(double);
+    return kernel_size + workspace_bytes_;
+}
+
+void gpu_psolver_onemath::set_kernel(double const *kernel) {
+    const std::size_t length = kernel_length();
+    if (!kernel_) {
+        kernel_ = std::shared_ptr<double>(sycl::malloc_device<double>(length, queue_),
+                                          [=](double *ptr) { sycl::free(ptr, queue_); });
+    }
+
+    auto tmp = std::shared_ptr<double>(sycl::malloc_device<double>(length, queue_),
+                                       [=](double *ptr) { sycl::free(ptr, queue_); });
+    queue_.copy(kernel, tmp.get(), length);
+    const auto n0 = N_[0] / 2 + 1;
+    dpcpp_transpose(tmp.get(), kernel_.get(), n0 * N_[1], N_[2], queue_);
 }
 
 void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<double> *d_data2,
-                                  double const *d_kernel, double scal) {
+                                  double scal) {
+    double const *d_kernel = kernel_.get();
+
     const int NX = N_[0];
     const int NY = N_[1];
     const int NZ = N_[2];
 
     if (NX > 1024)
-        throw std::invalid_argument(
-            "NX > 1024 exceeds max wg size in dpcpp_3d_psolver_general. Report Bug to developers.");
+        throw std::invalid_argument("NX > 1024 exceeds max wg size in "
+                                    "dpcpp_3d_psolver_general. Report Bug to developers.");
 
     const int geo1 = geo_[0];
     const int geo2 = geo_[1];
@@ -271,8 +307,7 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
     try {
         // X transform
         if (geo1 == 0) {
-            src = d_data;
-            dst = d_data2;
+            std::swap(src, dst);
 
             queue_.parallel_for(
                 sycl::nd_range<3>(nblocks * sycl::range<3>(1, 1, NX), sycl::range<3>(1, 1, NX)),
@@ -298,17 +333,7 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
                     });
             });
         } else {
-
-            queue_.submit([&](sycl::handler &cgh) {
-                sycl::local_accessor<std::complex<double>, 2> tile_acc_ct1(sycl::range<2>(8, 9),
-                                                                           cgh);
-
-                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                                 [=](sycl::nd_item<3> item_ct1) {
-                                     dpcpp_transpose(src, dst, NX / 2 + 1, ysize * zsize, item_ct1,
-                                                     tile_acc_ct1);
-                                 });
-            });
+            dpcpp_transpose(src, dst, NX / 2 + 1, ysize * zsize, queue_);
         }
 
         // Y transform
@@ -331,15 +356,7 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
                     });
             });
         } else {
-            queue_.submit([&](sycl::handler &cgh) {
-                sycl::local_accessor<std::complex<double>, 2> tile_acc_ct1(sycl::range<2>(8, 9),
-                                                                           cgh);
-
-                cgh.parallel_for(
-                    sycl::nd_range<3>(grid * threads, threads), [=](sycl::nd_item<3> item_ct1) {
-                        dpcpp_transpose(src, dst, NY, (NX / 2 + 1) * NZ, item_ct1, tile_acc_ct1);
-                    });
-            });
+            dpcpp_transpose(src, dst, NY, (NX / 2 + 1) * NZ, queue_);
         }
 
         // z transpose
@@ -370,15 +387,7 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
                     });
             });
         } else {
-            queue_.submit([&](sycl::handler &cgh) {
-                sycl::local_accessor<std::complex<double>, 2> tile_acc_ct1(sycl::range<2>(8, 9),
-                                                                           cgh);
-
-                cgh.parallel_for(
-                    sycl::nd_range<3>(grid * threads, threads), [=](sycl::nd_item<3> item_ct1) {
-                        dpcpp_transpose(dst, src, NZ * (NX / 2 + 1), NY, item_ct1, tile_acc_ct1);
-                    });
-            });
+            dpcpp_transpose(dst, src, NZ * (NX / 2 + 1), NY, queue_);
         }
 
         // y transform
@@ -398,16 +407,7 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
                     });
             });
         } else {
-            queue_.submit([&](sycl::handler &cgh) {
-                sycl::local_accessor<std::complex<double>, 2> tile_acc_ct1(sycl::range<2>(8, 9),
-                                                                           cgh);
-
-                cgh.parallel_for(sycl::nd_range<3>(grid * threads, threads),
-                                 [=](sycl::nd_item<3> item_ct1) {
-                                     dpcpp_transpose(dst, src, ysize * zsize, NX / 2 + 1, item_ct1,
-                                                     tile_acc_ct1);
-                                 });
-            });
+            dpcpp_transpose(dst, src, ysize * zsize, NX / 2 + 1, queue_);
         }
 
         // X transform
@@ -429,4 +429,3 @@ void gpu_psolver_onemath::execute(std::complex<double> *d_data, std::complex<dou
         exit(1);
     }
 }
-

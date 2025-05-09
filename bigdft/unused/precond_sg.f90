@@ -368,4 +368,91 @@ SUBROUTINE CALC_GRAD_REZA(n2,n2,n3,nfl1,nfu1,nfl2,nfu2,nfl3,nfu3, &
 
         end
 
+     !this routine should go in the locreg_operation module
+     subroutine test_preconditioning()
+       use locregs
+       use mpif_module, only: mpi_wtime
+       implicit none
+
+       !Local variables
+       integer :: iorb, iiorb, ilr, ncplx, ist, i, ierr, ii, jj
+       logical :: with_confpot
+       real(gp) :: kx, ky, kz
+       real(kind=8),dimension(:),allocatable :: phi
+       real(kind=8) :: t1, t2, time, tt, maxtime
+       integer,parameter :: nit=5
+       real(kind=8),dimension(2*nit+1) :: times
+
+      call f_zero(times_convol)
+      do iorb=1,lorbs%norbp
+          iiorb=lorbs%isorb+iorb
+          ilr=lorbs%inwhichlocreg(iiorb)
+          ii = int(lzd_lin%llr(ilr)%mesh_coarse%ndim)
+          jj = 7*(lzd_lin%llr(ilr)%nboxf(2,1)-lzd_lin%llr(ilr)%nboxf(1,1)+1)*&
+                 (lzd_lin%llr(ilr)%nboxf(2,2)-lzd_lin%llr(ilr)%nboxf(1,2)+1)*&
+                 (lzd_lin%llr(ilr)%nboxf(2,3)-lzd_lin%llr(ilr)%nboxf(1,3)+1)
+          times_convol(iiorb) = real(ii+jj,kind=8)
+      end do
+      if (nproc>1) then
+          call fmpi_allreduce(times_convol, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+      end if
+
+      return !###############################################3
+
+       phi = f_malloc(lnpsidim_orbs,id='phi')
+       phi=1.d-5
+
+      call f_zero(times_convol)
+
+      if (nproc>1) then
+          call mpi_barrier(bigdft_mpi%mpi_comm, ierr)
+      end if
+       ist=0
+       tt = 0.d0
+       do iorb=1,lorbs%norbp
+           iiorb = lorbs%isorb + iorb
+           ilr = lorbs%inwhichlocreg(iiorb)
+           kx=lorbs%kpts(1,lorbs%iokpt(iorb))
+           ky=lorbs%kpts(2,lorbs%iokpt(iorb))
+           kz=lorbs%kpts(3,lorbs%iokpt(iorb))
+           if (kx**2+ky**2+kz**2 > 0.0_gp .or. lorbs%nspinor==2 ) then
+              ncplx=2
+           else
+              ncplx=1
+           end if
+           do i=1,2*nit+1
+               t1 = mpi_wtime()
+               call solvePrecondEquation(lzd_lin%llr(ilr), ncplx, 6, -0.5d0, &
+                    lzd_lin%hgrids(1), lzd_lin%hgrids(2), lzd_lin%hgrids(3), &
+                    lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), lorbs%kpts(1,lorbs%iokpt(iorb)), &
+                    phi(1+ist), lzd_lin%llr(ilr)%locregCenter,&
+                    1.d-3, 4)
+               t2 = mpi_wtime()
+               times(i) = t2-t1
+           end do
+           ! Take the median
+           write(20000+iproc,'(a,i7,2es13.2,5x,11es12.2)') 'iiorb, time, tottime, alltimes', iiorb, time, tt, times
+           maxtime = maxval(times)
+           do i=1,nit
+               times(minloc(times,1)) = maxtime
+           end do
+           do i=1,2*nit
+               times(maxloc(times,1)) = 0.d0
+           end do
+           time = maxval(times)
+           tt = tt + time
+           write(20000+iproc,'(a,i7,2es13.2,5x,11es12.2)') 'iiorb, time, tottime, alltimes', iiorb, time, tt, times
+           times_convol(iiorb) = time
+           ist = ist + array_dim(lzd_lin%llr(ilr))*ncplx
+       end do
+       write(20000+iproc,'(a)') '==========================='
+
+       call f_free(phi)
+
+       if (nproc>1) then
+           call fmpi_allreduce(times_convol, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
+       end if
+
+     end subroutine test_preconditioning
+
 

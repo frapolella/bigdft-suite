@@ -34,7 +34,7 @@ fdder_file=FDder.f90
 
 #add a switch in the future to account for non ifx compiler
 # the onemath file is only temporarily here but the estimate memory needs interface should be cleaned
-DPCPP_SOURCES = dpcppfft.cpp gpu_psolver.cpp dpcppfft_onemath.cpp
+DPCPP_SOURCES = dpcppfft.cpp gpu_psolver.cpp
 
 
 if HAVE_DBFFT
@@ -47,7 +47,7 @@ endif
 
 # Code source.
 if USE_CUDA_GPU
-CUDA_SOURCES = cufft.cu
+CUDA_SOURCES = cufft.cu cuda_util.cu gpu_psolver_cufft.cu
 CUDA_OBJS = cufft.o
 else
 CUDA_SOURCES = cufft_fake.f90
@@ -128,6 +128,10 @@ EXTRA_DIST = \
 	FiniteDiffCorff.inc\
 	FiniteDiffCorff_2der.inc\
 	PS_input_variables_definition.yaml \
+	gpu_psolver_api.h \
+	gpu_psolver.hpp \
+	gpu_psolver_bbfft.hpp \
+	gpu_psolver_onemath.hpp \
 	$(SOURCES_MOD)
 
 # Build targets.
@@ -142,8 +146,12 @@ conv_check_fft_LDADD = $(psolver_library) @LIB_ATLAB_LIBS@
 conv_check_fftw_SOURCES = conv_check_fftw.f90 fftw.cpp
 conv_check_fftw_LDADD = $(psolver_library) -lfftw3 -lfftw3_threads
 
+if USE_CUDA_GPU
+  HAVE_CUDA_FLAG = -DHAVE_CUDA
+endif
+
 AM_FCFLAGS = -I. -I$(srcdir) @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
-AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/
+AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/ $(HAVE_CUDA_FLAG)
 AM_LDFLAGS = -L$(top_builddir)/src
 
 if BUILD_DYNAMIC_LIBS
@@ -158,11 +166,11 @@ NVCC = @NVCC@
 NVCC_FLAGS = @NVCC_FLAGS@
 
 
-#If SYCL is used, specific flags should be taken into account 
+#If SYCL is used, specific flags should be taken into account
 if HAVE_SYCL
 
-AM_CXXFLAGS =@SYCL_FLAGS@ @SYCL_TARGETS@
-AM_LDFLAGS +=@SYCL_FLAGS@  
+AM_CXXFLAGS = @SYCL_FLAGS@ @SYCL_TARGETS@
+AM_LDFLAGS +=@SYCL_FLAGS@
 
 #if oneMath is used
 if HAVE_ONEMATH
@@ -173,19 +181,17 @@ endif
 
 endif
 
-
 # Dynamic library building
 if HAVE_SYCL
 #Currently (04/2025), problems if the link is done with ifx on AMD platforms, but it is ok with icpx.
-$(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
-	$(CXX) $(AM_CXXFLAGS) $(CXXFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(CXXLIBS) $(LDADD)
-	@chmod a+x $@
+DYNAMIC_SO_LINK = $(CXX) $(AM_CXXFLAGS) $(CXXFLAGS)
 else
-$(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
-	$(FC) $(FCFLAGS) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(FCLIBS) $(LDADD)
-	@chmod a+x $@
+DYNAMIC_SO_LINK = $(FC) $(FCFLAGS)
 endif
 
+$(psolver_dynamic_library): $(libPSolver_1_a_OBJECTS)
+	$(DYNAMIC_SO_LINK) -shared $(LDFLAGS) $(AM_LDFLAGS) -Wl,-soname=$(psolver_library_soname) $(LD_RPATH) -o $@ $^ @LIB_PSOLVER_DEPS@ $(LIBS) $(FCLIBS) $(LDADD)
+	@chmod a+x $@
 
 $(psolver_library_soname): $(psolver_dynamic_library)
 	ln -fs $^ $@

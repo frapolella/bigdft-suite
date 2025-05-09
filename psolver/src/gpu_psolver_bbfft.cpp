@@ -18,7 +18,7 @@ gpu_psolver_bbfft::gpu_psolver_bbfft(std::array<int, 3u> const &N, std::array<in
                                      sycl::queue q)
     : user_data_(sycl::malloc_device<multiply_user_data>(1, q),
                  [=](multiply_user_data *ptr) { sycl::free(ptr, q); }),
-      queue_(std::move(q)) {
+      N_(N), queue_(std::move(q)) {
     constexpr bool inplace = false;
 
     const std::size_t NX = N[0];
@@ -193,34 +193,52 @@ void store(global double2* out, size_t offset, double2 value, global void* user_
     }
 }
 
+auto gpu_psolver_bbfft::buffer_length() -> std::size_t {
+    const auto n0 = N_[0] / 2 + 1;
+    return n0 * N_[1] * N_[2];
+}
+
+auto gpu_psolver_bbfft::get_workspace_size() -> std::size_t {
+    return buffer_length() * sizeof(double);
+}
+
+void gpu_psolver_bbfft::set_kernel(double const *kernel) {
+    const std::size_t length = buffer_length();
+    if (!kernel_) {
+        kernel_ = std::shared_ptr<double>(sycl::malloc_device<double>(length, queue_),
+                                          [=](double *ptr) { sycl::free(ptr, queue_); });
+    }
+
+    queue_.copy(kernel, kernel_.get(), length);
+}
+
 void gpu_psolver_bbfft::execute(std::complex<double> *const d_data,
-                                std::complex<double> *const d_data2, double const *d_kernel,
-                                const double scal) {
-    auto dst = mem{d_data, mem_type::usm_pointer};
-    auto src = mem{d_data2, mem_type::usm_pointer};
-    auto user_data = multiply_user_data{scal, d_kernel};
+                                std::complex<double> *const d_data2, const double scal) {
+    auto src = mem{d_data, mem_type::usm_pointer};
+    auto dst = mem{d_data2, mem_type::usm_pointer};
+    auto user_data = multiply_user_data{scal, kernel_.get()};
 
     try {
         queue_.copy(&user_data, user_data_.get(), 1);
 
         // x transform. Note that this pads with 0 on the fly in geo1==0 case.
-        plan_[0].execute(dst, src);
+        plan_[0].execute(src, dst);
 
         // Y transform
-        plan_[2].execute(src, dst);
+        plan_[2].execute(dst, src);
 
         // z transpose and scale with the Fourier-space Green's function
-        plan_[4].execute(dst, src);
+        plan_[4].execute(src, dst);
 
         // inverse transform
         // z transpose
-        plan_[5].execute(src, dst);
+        plan_[5].execute(dst, src);
 
         // y transpose
-        plan_[3].execute(dst, src);
+        plan_[3].execute(src, dst);
 
         // X transform
-        plan_[1].execute(src, dst); // the wait here is required for the
+        plan_[1].execute(dst, src); // the wait here is required for the
                                     // GPU version. It crashes otherwise
 
         queue_.wait();

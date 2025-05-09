@@ -25,11 +25,12 @@ module gpu_fft_interfaces
 
     public :: pad_data_interface, unpad_data_interface
     public :: finalize_reduction_kernel_interface
-    public :: gpu_3d_psolver_plangeneral_interface, gpu_3d_psolver_general_interface
+    public :: gpu_3d_psolver_get_workspace_size_interface
+    public :: gpu_3d_psolver_set_kernel_interface
+    public :: gpu_3d_psolver_execute_interface
     public :: gpucreatestream_interface, gpudestroystream_interface
     public :: gpucreateblashandle_interface, gpudestroyblashandle_interface
     public :: destroyfftplans_interface
-    public :: gpu_estimate_memory_needs_interface
     public :: gpu_pre_computation_interface, gpu_post_computation_interface
     public :: gpu_accumulate_eexctX_interface
     public :: gpu_3d_psolver_create_plan_interface
@@ -45,7 +46,8 @@ contains
         integer(f_address), intent(in) :: h_data, d_data
 
         interface
-            subroutine dpcpp_pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3) bind(C, name='dpcpp_pad_data')
+            subroutine dpcpp_pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3) &
+                       bind(C, name='dpcpp_pad_data')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
@@ -72,7 +74,8 @@ contains
         integer(f_address), intent(in) :: d_data1, d_data2
 
         interface
-            subroutine dpcpp_unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3) bind(C, name='dpcpp_unpad_data')
+            subroutine dpcpp_unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3) &
+                       bind(C, name='dpcpp_unpad_data')
                 use iso_c_binding, only: c_int
                 use f_precisions, only: f_address
                 implicit none
@@ -103,7 +106,8 @@ contains
 
         interface
             subroutine dpcpp_finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
-                    pot_ion_GPU,d_odata,oncard_result,result,retrieve) bind(C, name='dpcpp_finalize_reduction_kernel')
+                       pot_ion_GPU,d_odata,oncard_result,result,retrieve) &
+                       bind(C, name='dpcpp_finalize_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double, c_bool
                 use f_precisions, only: f_address
                 implicit none
@@ -126,55 +130,71 @@ contains
         end if
     end subroutine finalize_reduction_kernel_interface
 
+    !> GPU interface for get workspace size
+    subroutine gpu_3d_psolver_get_workspace_size_interface(igpu, handle, bytes)
+        implicit none
+        integer, intent(in) :: igpu
+        type(c_ptr), intent(in) :: handle
+        integer(kind=c_size_t), intent(out) :: bytes
+
+        interface
+            subroutine gpu_psolver_get_workspace_size(handle, bytes) &
+                       bind(C, name='gpu_psolver_get_workspace_size')
+                use iso_c_binding, only: c_ptr, c_size_t
+                implicit none
+                type(c_ptr), value :: handle
+                integer(kind=c_size_t) :: bytes
+            end subroutine gpu_psolver_get_workspace_size
+        end interface
+
+        if (igpu >= 1 .and. igpu <= 4) then
+            call gpu_psolver_get_workspace_size(handle, bytes)
+        else
+            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
+        end if
+    end subroutine gpu_3d_psolver_get_workspace_size_interface
+
+    !> GPU interface for set kernel
+    subroutine gpu_3d_psolver_set_kernel_interface(igpu, handle, kernel)
+        implicit none
+        integer, intent(in) :: igpu
+        type(c_ptr), intent(in) :: handle
+        real(kind=8), dimension(:) :: kernel
+
+        interface
+            subroutine gpu_psolver_set_kernel(handle, kernel) &
+                       bind(C, name='gpu_psolver_set_kernel')
+                use iso_c_binding, only: c_ptr, c_double
+                implicit none
+                type(c_ptr), value :: handle
+                real(kind=c_double), dimension(*) :: kernel
+            end subroutine gpu_psolver_set_kernel
+        end interface
+
+        if (igpu >= 1 .and. igpu <= 4) then
+            call gpu_psolver_set_kernel(handle, kernel)
+        else
+            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
+        end if
+    end subroutine gpu_3d_psolver_set_kernel_interface
 
     !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_plangeneral_interface(igpu, N, d_data, d_data2,&
-            d_kernel, geo, scal_p)
+    subroutine gpu_3d_psolver_execute_interface(igpu, N, handle, d_data, d_data2, geo, scal_p)
         implicit none
         integer, intent(in) :: igpu
         integer, dimension(3), intent(in) :: N, geo
-        integer(f_address) :: d_data, d_data2, d_kernel
+        type(c_ptr), intent(in) :: handle
+        integer(f_address) :: d_data, d_data2
         real(f_double) :: scal_p
 
         interface
-            subroutine gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal) bind(C, name='gpu_psolver_execute_noplan')
-                use iso_c_binding, only: c_int, c_double
+            subroutine gpu_psolver_execute(handle, d_data, d_data2, scal) &
+                       bind(C, name='gpu_psolver_execute')
+                use iso_c_binding, only: c_ptr, c_double
                 use f_precisions, only: f_address
                 implicit none
-                integer(kind=c_int), dimension(3), intent(in) :: N, geo
-                integer(f_address), value :: d_data, d_data2, d_kernel
-                real(kind=c_double), value :: scal
-            end subroutine gpu_psolver_execute_noplan
-        end interface
-
-
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_plangeneral(N, d_data, d_data2, d_kernel, geo, scal_p)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
-            call gpu_psolver_execute_noplan(N, d_data, d_data2, d_kernel, geo, scal_p)
-        else
-            call f_err_throw('gpu_3d_psolver_plangeneral called with invalid value of igpu')
-        end if
-    end subroutine gpu_3d_psolver_plangeneral_interface
-
-
-    !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_general_interface(igpu, N, plan, d_data, d_data2,&
-        d_kernel, switch_alg, geo, scal_p)
-        implicit none
-        integer, intent(in) :: igpu, switch_alg
-        integer, dimension(3), intent(in) :: N, geo
-        integer(kind=c_intptr_t), dimension(5), intent(in) :: plan 
-        integer(f_address) :: d_data, d_data2, d_kernel
-        real(f_double) :: scal_p
-
-        interface
-            subroutine gpu_psolver_execute(handle, d_data, d_data2, d_kernel, scal) bind(C, name='gpu_psolver_execute')
-                use iso_c_binding, only: c_intptr_t, c_double
-                use f_precisions, only: f_address
-                implicit none
-                integer(kind=c_intptr_t), value :: handle
-                integer(f_address), value :: d_data, d_data2, d_kernel
+                type(c_ptr), value :: handle
+                integer(f_address), value :: d_data, d_data2
                 real(kind=c_double), value :: scal
             end subroutine gpu_psolver_execute
         end interface
@@ -183,21 +203,15 @@ contains
         call f_routine(id='gpu_3d_psolver_general_interface')
         call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_general(N, plan, d_data, d_data2, d_kernel, &
-                switch_alg, geo, scal_p)
-        else if (igpu == 2 .or. igpu ==4) then !sycl gpu case
-            call gpu_psolver_execute(plan(1), d_data, d_data2, d_kernel, scal_p)
-            call synchronize_interface(igpu) !required for the dbfft version. Not entirely clear why.
-        else if (igpu == 3) then !sycl cpu case
-            call gpu_psolver_execute(plan(1), d_data, d_data2, d_kernel, scal_p)
+        if (igpu >= 1 .and. igpu <= 4) then
+            call gpu_psolver_execute(handle, d_data, d_data2, scal_p)
         else
             call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')
         end if
 
         call f_timing(TCAT_PSOLV_COMPUT,'OF')
         call f_release_routine()
-    end subroutine gpu_3d_psolver_general_interface
+    end subroutine gpu_3d_psolver_execute_interface
 
 
     !> Generate cuda stream. Do nothing in OMP case and maybe a queue? in sycl
@@ -292,70 +306,27 @@ contains
 
     !> interface to destroy fft plans
     !> Note that this takes a single pointer to a single plan
-    subroutine destroyfftplans_interface(igpu, plans)
+    subroutine destroyfftplans_interface(igpu, handle)
         implicit none
         integer, intent(in) :: igpu
-        integer(kind=c_intptr_t), dimension(5), intent(inout) :: plans
+        type(c_ptr), intent(inout) :: handle
 
         interface
             subroutine gpu_psolver_destroy(handle) bind(C, name='gpu_psolver_destroy')
-                use iso_c_binding, only: c_intptr_t
+                use iso_c_binding, only: c_ptr
                 implicit none
-                integer(kind=c_intptr_t), value :: handle
+                type(c_ptr), value :: handle
             end subroutine gpu_psolver_destroy
         end interface
 
 
-        if (igpu == 1) then !cuda case
-            if (plans(1) /= 0) call cufftdestroy_ptr(plans(1))
-            if (plans(2) /= 0) call cufftdestroy_ptr(plans(2))
-            if (plans(3) /= 0) call cufftdestroy_ptr(plans(3))
-            if (plans(4) /= 0) call cufftdestroy_ptr(plans(4))
-            if (plans(5) /= 0) call cufftdestroy_ptr(plans(5))
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
-            call gpu_psolver_destroy(plans(1))
+        if (igpu >= 1 .and. igpu <= 4) then
+            call gpu_psolver_destroy(handle)
+            handle = c_null_ptr
         else
             call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
         end if
     end subroutine destroyfftplans_interface
-
-
-    !> interface function for memory needs estimation
-    subroutine gpu_estimate_memory_needs_interface(igpu, iproc, n, geo, plansSize, &
-            maxPlanSize, freeGPUSize, totalGPUSize)
-        !use onemklfft, only : onemkl_estimate_memory_needs
-        use iso_c_binding, only : c_size_t
-
-        implicit none
-        integer, intent(in) :: igpu, iproc
-        integer,dimension(3), intent(in) :: n, geo
-        integer(kind=c_size_t), intent(inout) :: maxPlanSize, freeGPUSize, totalGPUSize
-        integer(kind=8), intent(inout) :: plansSize
-
-        interface
-            subroutine dpcpp_estimate_memory_needs(iproc, n, geo, plansSize,&
-                    maxPlanSize, freeGPUSize, totalGPUSize) bind(C, name='dpcpp_estimate_memory_needs')
-                use iso_c_binding, only: c_size_t, c_int
-                implicit none
-                integer(kind=c_int), intent(in), value :: iproc
-                integer(kind=c_int),dimension(3), intent(in) :: n, geo
-                integer(kind=c_size_t), intent(inout) :: plansSize, maxPlanSize, &
-                    freeGPUSize, totalGPUSize
-            end subroutine dpcpp_estimate_memory_needs
-        end interface
-
-
-        if (igpu == 1) then !cuda case
-            call cuda_estimate_memory_needs_cu(iproc, n, geo, plansSize, maxPlanSize, &
-                freeGPUSize, totalGPUSize)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
-            call dpcpp_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, &
-                freeGPUSize, totalGPUSize)
-            !call onemkl_estimate_memory_needs(iproc, n, geo, plansSize, maxPlanSize, freeGPUSize, totalGPUSize)
-        else
-            call f_err_throw('gpu_estimate_memory_needs_interface called with invalid value of igpu')
-        end if
-    end subroutine gpu_estimate_memory_needs_interface
 
 
     !> interface function for the gpu precomputation
@@ -369,7 +340,8 @@ contains
 
         interface
             subroutine dpcpp_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, &
-                    data1_GPU, shift1, data2_GPU, shift2, hfac) bind(C, name='dpcpp_pre_computation')
+                       data1_GPU, shift1, data2_GPU, shift2, hfac) &
+                       bind(C, name='dpcpp_pre_computation')
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -403,7 +375,8 @@ contains
 
         interface
             subroutine dpcpp_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, &
-                    shift1, data2_GPU, shift2, hfac) bind(C, name='dpcpp_post_computation')
+                       shift1, data2_GPU, shift2, hfac) &
+                       bind(C, name='dpcpp_post_computation')
                 use iso_c_binding, only: c_ptr, c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -435,8 +408,8 @@ contains
         real(f_double) :: hfac
 
         interface
-            subroutine dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, &
-                    hfac) bind(C, name='dpcpp_accumulate_eexctx')
+            subroutine dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, hfac) &
+                       bind(C, name='dpcpp_accumulate_eexctx')
                 use iso_c_binding, only: c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -457,26 +430,25 @@ contains
 
 
     !> interface for the 3d plan generation
-    subroutine gpu_3d_psolver_create_plan_interface(igpu, N, plan, switch_alg, geo)
+    subroutine gpu_3d_psolver_create_plan_interface(igpu, N, handle, switch_alg, geo)
         implicit none
         integer, intent(in) :: igpu
         integer, intent(inout) :: switch_alg
         integer, dimension(3), intent(in) :: N, geo
-        integer(kind=c_intptr_t), dimension(5), intent(inout) :: plan
+        type(c_ptr), intent(inout) :: handle
 
         interface
-            subroutine gpu_psolver_create(handle, N, geo) bind(C, name='gpu_psolver_create')
-                use iso_c_binding, only: c_intptr_t, c_int
+            subroutine gpu_psolver_create(handle, igpu, N, geo) bind(C, name='gpu_psolver_create')
+                use iso_c_binding, only: c_ptr, c_int
                 implicit none
-                integer(kind=c_intptr_t) :: handle
+                type(c_ptr) :: handle
+                integer(kind=c_int), value :: igpu
                 integer(kind=c_int), dimension(3) :: N, geo
             end subroutine gpu_psolver_create
         end interface
 
-        if (igpu == 1) then !cuda case
-            call cuda_3d_psolver_general_plan(N, plan, switch_alg, geo)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
-            call gpu_psolver_create(plan(1), N, geo)
+        if (igpu >= 1 .and. igpu <= 4) then
+            call gpu_psolver_create(handle, igpu, N, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
         end if
@@ -492,8 +464,9 @@ contains
         real(f_double), intent(out) :: result
 
         interface
-            subroutine dpcpp_first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
-                    beta0,kappa,d_odata,result) bind(C, name='dpcpp_first_reduction_kernel')
+            subroutine dpcpp_first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta, &
+                       beta0,kappa,d_odata,result) &
+                       bind(C, name='dpcpp_first_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -526,8 +499,9 @@ contains
         real(f_double), intent(out) :: result
 
         interface
-            subroutine dpcpp_second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
-                beta0,kappa,d_odata,result) bind(C, name='dpcpp_second_reduction_kernel')
+            subroutine dpcpp_second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta, &
+                       beta0,kappa,d_odata,result) &
+                       bind(C, name='dpcpp_second_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none
@@ -560,7 +534,8 @@ contains
 
         interface
             subroutine dpcpp_third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
-                beta0,kappa,d_odata,result) bind(C, name='dpcpp_third_reduction_kernel')
+                       beta0,kappa,d_odata,result) &
+                       bind(C, name='dpcpp_third_reduction_kernel')
                 use iso_c_binding, only: c_int, c_double
                 use f_precisions, only: f_address
                 implicit none

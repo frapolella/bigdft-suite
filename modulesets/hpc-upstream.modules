@@ -21,9 +21,11 @@
   <repository type="tarball" name="genesis" href="https://github.com/genesis-release-r-ccs/genesis/archive/refs/tags/"/>
   <repository type="tarball" name="mdanalysis" href="https://github.com/MDAnalysis/mdanalysis/archive/refs/tags/"/>
   <repository type="tarball" name="onemath" href="https://github.com/uxlfoundation/oneMath/archive/refs/tags/"/>
+  <repository type="git" name="dbfftgit" href="https://github.com/intel/"/>
+
 
   <cmake id="onemath" use-ninja="no">
-     <branch repo="onemath"  module="v0.6.tar.gz" version="0.6" checkoutdir="onemath" rename-tarball="${name}-${version}.tar.gz"/>
+     <branch repo="onemath"  module="v0.7.tar.gz" version="0.7" checkoutdir="onemath" rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
@@ -50,8 +52,18 @@
     <cmakeargs value="-DFORTRAN_ONLY=Yes"/>
   </cmake>
 
+  <cmake id="dbfftdev" use-ninja="no">
+     <branch repo="dbfftgit"  module="double-batched-fft-library" version="0.6.1" checkoutdir="dbfft-0.6.1" revision="develop"/>
+     <dependencies>
+      <if condition-set="no_intel_gpu">
+         <dep package="levelzero"/>
+         <dep package="intelruntime"/>
+      </if>
+    </dependencies>
+  </cmake>
+
   <cmake id="dbfft" use-ninja="no">
-     <branch repo="dbfft"  module="v0.6.0.tar.gz" version="0.6.0" checkoutdir="dbfft-0.6.0" rename-tarball="${name}-${version}.tar.gz"/>
+     <branch repo="dbfft"  module="v0.6.1.tar.gz" version="0.6.1" checkoutdir="dbfft-0.6.1" rename-tarball="${name}-${version}.tar.gz"/>
      <dependencies>
       <if condition-set="no_intel_gpu">
          <dep package="levelzero"/>

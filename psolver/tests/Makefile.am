@@ -93,17 +93,17 @@ report: PS_Basics.report.yaml PS_Check.report.yaml PS_Basics.report.yaml
 	@if test $(MAKELEVEL) = 0 ; then python @FUTILE_PYTHONDIR@/report.py ; fi
 
 PS_Basics.report.yaml: PS_Basics.ref.yaml PS_Basics.out.yaml
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
 		-r $< -d PS_Basics.out.yaml -t $(srcdir)/tols.yaml \
 	        --output $@
 
 PS_Check.report.yaml: PS_Check.ref.yaml PS_Check.out.yaml
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
 		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
 	        --output $@
 
 regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
-	python @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=${CHECK_ONLY}
 
@@ -112,12 +112,12 @@ define F_REGTEST_INSTRUCTIONS
 - PS_Basics:
    binary: PS_Program
    runs:
-    # broken - $(run_parallel) ./PS_Program -n [57,48,63] -g F > PS_Basics.out.yaml
-    - $(run_parallel) ./PS_Program -n [64,64,64] -g P
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,89,90]
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,60,90]
-    # broken - $(run_parallel) ./PS_Program -n [32,64,48] -g W >> PS_Basics.out.yaml
+    # broken - $(run_parallel) ./PS_Program -n [57,48,63] -g F -i "{setup: {accel: $(or $(gpu_accel),'none')}}" > PS_Basics.out.yaml
+    - $(run_parallel) ./PS_Program -n [64,64,64] -g P -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,89,90] -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,60,90] -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
+    # broken - $(run_parallel) ./PS_Program -n [32,64,48] -g W -i "{setup: {accel: $(or $(gpu_accel),'none')}}" >> PS_Basics.out.yaml
 - PS_Check:
    runs:
     - $(run_parallel) ./PS_Check -n [57,48,63] -g F -a $(or $(run_cuda),"no")

@@ -42,7 +42,7 @@ instr = os.environ.get('F_REGTEST_INSTRUCTIONS')
 if instr is None:
     quit()
 
-d_instr = yaml.load(instr, Loader=yaml.CLoader)
+d_instr = yaml.load(instr, Loader=yaml.SafeLoader)
 
 
 def run_test(runs, out=None):

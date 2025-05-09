@@ -42,7 +42,7 @@
   <repository type="tarball" name="cmake-rep"
               href="https://cmake.org/files/v3.3/"/>
   <repository type="tarball" name="cmake-latest"
-              href="https://github.com/Kitware/CMake/releases/download/v3.18.2/"/>
+              href="https://github.com/Kitware/CMake/releases/download/v4.0.1/"/>
 
   <repository type="tarball" name="netlib"
               href="http://www.netlib.org/lapack/"/>
@@ -304,8 +304,8 @@
   </autotools>
 
   <cmake id="cmake-latest" use-ninja="no">
-    <branch repo="cmake-latest" module="cmake-3.18.2.tar.gz"
-            version="3.18.2">
+    <branch repo="cmake-latest" module="cmake-4.0.1.tar.gz"
+            version="4.0.1">
     </branch>
     <dependencies>
       <if condition-set="veryoldmachine">

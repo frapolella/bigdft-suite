@@ -140,6 +140,7 @@ AC_DEFUN([AX_PACKAGE],
   fi
 
   dnl eventually control if the library is statically linked or not
+  AC_MSG_CHECKING([for statical library version of $1])
   LIB_$1_DYNAMIC_LIBS="$3"
   dnl Remove -L in detected LIBS to make comparison independant on -Llibdir,
   dnl and ignore the pattern glib in the libraries.
@@ -157,6 +158,7 @@ AC_DEFUN([AX_PACKAGE],
   else
     ax_$1_static="yes"
   fi
+  AC_MSG_RESULT("$ax_$1_static")
 
   AC_SUBST(LIB_$1_CFLAGS)
   AC_SUBST(LIB_$1_LIBS)
