@@ -107,7 +107,6 @@ regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=${CHECK_ONLY}
 
-
 define F_REGTEST_INSTRUCTIONS
 - PS_Basics:
    binary: PS_Program
