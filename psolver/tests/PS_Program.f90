@@ -210,9 +210,7 @@ program PSolver_Program
 
   call f_multipoles_create(multipoles,lmax=2)
   bit=box_iter(karray%mesh,centered=.true.)
-
   call field_multipoles(bit,density,1,multipoles)
-
   if (iproc==0) then
      call yaml_map('Expected Eh',ehartree_exp)
      call yaml_map('monopole',get_monopole(multipoles),fmt='(1pe15.7)')
