@@ -59,15 +59,6 @@ else
 flib_libraries = libfutile-1.a @LIBS_EXT_DEPS@
 endif
 
-if HAVE_SYCL
-AM_LDFLAGS = @SYCL_FLAGS@
-
-if HAVE_ONEMATH
-AM_CXXFLAGS = @SYCL_FLAGS@ @SYCL_TARGETS@ @ONEMATH_FLAGS@
-AM_LDFLAGS += @ONEMATH_LDFLAGS@
-AM_LIBS = @ONEMATH_LIBS@
-endif
-endif
 
 
 
@@ -86,8 +77,8 @@ libfutile-1.a: $(libfutile_1_a_OBJECTS) tmp-libfutile/extract.stamp insmod
 
 # Dynamic library building
 if HAVE_SYCL
-DYNAMIC_SO_LINK = $(CXX) $(CXXFLAGS)
-DYNAMIC_SO_LINK_C = $(CXX) $(CXXFLAGS)
+DYNAMIC_SO_LINK = $(CXX) $(CXXFLAGS) @SYCL_FLAGS@ @SYCL_TARGETS@
+DYNAMIC_SO_LINK_C = $(CXX) $(CXXFLAGS) @SYCL_FLAGS@ @SYCL_TARGETS@
 else
 DYNAMIC_SO_LINK = $(FC) $(FCFLAGS)
 DYNAMIC_SO_LINK_C = $(CC) $(CFLAGS)
@@ -95,7 +86,7 @@ endif
 
 # Dynamic library building
 $(futile_dynamic_library): $(libfutile_1_a_OBJECTS) tmp-libfutile/extract.stamp
-	$(DYNAMIC_SO_LINK) @FC_BUILD_SHARED@ $(LDFLAGS) $(AM_LDFLAGS) @FC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-E -Wl,-soname=$(futile_library_soname) -o $@ $(libfutile_1_a_OBJECTS) tmp-libfutile/*.o @LIBS_EXT_DEPS@ $(LIBS) $(AM_LIBS) -lstdc++
+	$(DYNAMIC_SO_LINK) @FC_BUILD_SHARED@ $(LDFLAGS) @FC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-E -Wl,-soname=$(futile_library_soname) -o $@ $(libfutile_1_a_OBJECTS) tmp-libfutile/*.o @LIBS_EXT_DEPS@ $(LIBS) -lstdc++
 	@chmod a+x $@
 
 $(futile_library_soname): $(futile_dynamic_library)
