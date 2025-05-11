@@ -91,6 +91,7 @@ program PSolver_Program
   real(kind=8), dimension(3) :: hgrids
   type(domain) :: dom
   type(mpi_environment) :: mpi_env
+  logical :: file_exists
   nullify(rhocore_fake)
 
   !mode = "charged_thin_wire"
@@ -112,11 +113,16 @@ program PSolver_Program
      call yaml_new_document()
      call yaml_map('Commandline options provided',options)
   end if
+  call f_zero(filename)
   filename=options .get. 'file'
   if (len_trim(filename) > 0) then
+   call f_file_exists(filename, file_exists)
+   if (.not. file_exists) call f_err_throw('File "'//trim(filename)//'" not found')
    call mpi_environment_set(mpi_env,iproc,nproc,fmpi_comm(),nproc)
-   call yaml_parse_from_file(inputfile, filename, mpi_env)
-   call dict_copy(dict,inputfile)
+   call yaml_parse_from_file(inputfile, trim(filename), mpi_env=mpi_env)
+   call yaml_map('Default input file values', inputfile)
+   call dict_copy(dict,inputfile//0)
+   call dict_free(inputfile)
   end if
   ndims=options//'ndim'
   n01=ndims(1)
@@ -126,7 +132,6 @@ program PSolver_Program
   geocode=options//'geocode'
   angdeg=options//'angdeg'
   input=options .get. 'input'
-  call f_zero(filename)
   call dict_copy(dict,input) !null if absent
 
   call dict_free(options)
