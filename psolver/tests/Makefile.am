@@ -107,17 +107,16 @@ regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=${CHECK_ONLY}
 
-
 define F_REGTEST_INSTRUCTIONS
 - PS_Basics:
    binary: PS_Program
    runs:
-    # broken - $(run_parallel) ./PS_Program -n [57,48,63] -g F -i "{setup: {accel: $(or $(gpu_accel),'none')}}" > PS_Basics.out.yaml
-    - $(run_parallel) ./PS_Program -n [64,64,64] -g P -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,89,90] -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,60,90] -i "{setup: {accel: $(or $(gpu_accel),'none')}}"
-    # broken - $(run_parallel) ./PS_Program -n [32,64,48] -g W -i "{setup: {accel: $(or $(gpu_accel),'none')}}" >> PS_Basics.out.yaml
+    # broken - $(run_parallel) ./PS_Program -n [57,48,63] -g F $(or $(PSOLVER_ACCEL),) > PS_Basics.out.yaml
+    - $(run_parallel) ./PS_Program -n [64,64,64] -g P $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,89,90] $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,60,90] $(or $(PSOLVER_ACCEL),)
+    # broken - $(run_parallel) ./PS_Program -n [32,64,48] -g W $(or $(PSOLVER_ACCEL),) >> PS_Basics.out.yaml
 - PS_Check:
    runs:
     - $(run_parallel) ./PS_Check -n [57,48,63] -g F -a $(or $(run_cuda),"no")
