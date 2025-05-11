@@ -593,7 +593,7 @@ contains
        if (mpi_env%iproc == 0) then
           call f_file_exists(fname, exists = ok)
           if (ok) then
-             call getFileContent(cbuf, cbuf_len, fname, len(fname))
+             call getFileContent(cbuf, cbuf_len, trim(fname), len_trim(fname))
           else
              cbuf_len = -1
           end if
@@ -615,7 +615,7 @@ contains
     else
        call f_file_exists(fname, exists = ok)
        if (ok) then
-          call parse_from_file(dict, fname, tags)
+          call parse_from_file(dict, trim(fname), tags)
        end if
     end if
   end subroutine yaml_parse_from_file

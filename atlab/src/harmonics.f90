@@ -99,7 +99,7 @@ module f_harmonics
       !the multipoles have to be created and initialized before.
       do ispin=1,nfield
          do while(box_next_point(bit))
-            q= field(bit%ind,ispin)*bit%mesh%volume_element
+            q=field(bit%ind,ispin)*bit%mesh%volume_element
             !bit%tmp=closest_r(bit%mesh,bit%rxyz,mp%rxyz)
             !bit%tmp=rxyz_ortho(bit%mesh,bit%tmp)
             bit%tmp=box_iter_closest_r(bit,mp%rxyz,orthorhombic=.true.)
