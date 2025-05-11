@@ -24,7 +24,7 @@ EXERCISE = Exercise/plot.gnuplot \
 
 UNUSED = PS_StressCheck_angchange.f90
 
-EXTRA_DIST =  tols.yaml $(OTHERS) $(UNUSED)
+EXTRA_DIST =  tols.yaml psaccel.yaml $(OTHERS) $(UNUSED)
 
 if USE_MPI
 mpi_programs = PS_Check PS_Program PS_Exercise Generalized_PSolver Fock PS_StressCheck PSolver_examples

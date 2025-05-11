@@ -33,8 +33,7 @@ oneapi25:
     - export CXX='mpicxx'
     - export F77='ifx'
     - cd psolver/tests
-    - echo "setup:" > psaccel.yaml; echo "accel: ONEMKLCPU" >> psaccel.yaml
-    - ./PS_Program -n [92,68,54] -g F -f psaccel.yaml
+    - ./PS_Program -n [92,68,54] -g F -f ../../../psolver/tests/psaccel.yaml
       #   - export gpu_accel="ONEMKLCPU"
       #   - export CHECK_ONLY="PS_Basics"
       #   - make check
