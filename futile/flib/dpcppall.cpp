@@ -1,11 +1,11 @@
 ///@file
-///    File which implements dpcpp (sycl) functionalities equivalent to 
+///    File which implements dpcpp (sycl) functionalities equivalent to
 ///    cudall.cu file.
 ///    Note that all functions should start with 'dpcpp'.
-///    Also note that iso_c_binding is used on these functions, i.e., 
+///    Also note that iso_c_binding is used on these functions, i.e.,
 ///    no trailing underscores are utilized in the function names.
 ///    Note that the current interface is the same as the cuda (cudall.cu)
-///    interfaces (giving everything by reference). In the future, this may 
+///    interfaces (giving everything by reference). In the future, this may
 ///    be changed to have arguments by value as well.
 ///@author
 ///    Copyright (C) 2022 Intel
@@ -15,21 +15,20 @@
 ///    Last changed by Christoph Bauinger
 
 //only compile sycl code if the correct compiler is used, otherwise dummy functions are compiled below
-#if defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
+#include <config.h>
+#ifdef HAVE_SYCL_COMPILER // defined(SYCL_LANGUAGE_VERSION) //&& defined (__INTEL_LLVM_COMPILER)
 
 #include <sycl/sycl.hpp>
-#include <dpct/dpct.hpp>
-#include <dpct/blas_utils.hpp>
-#include <oneapi/mkl.hpp>
 #include <iostream>
 #include <exception>
+#include <cstddef>
 
 
+constexpr std::size_t WG_SIZE = 64;
 
 
-
-// Our simple asynchronous handler function taken from James Reinders, 
-// "Mastering DPC++ for Programming of Heterogeneous Systems using C++ and SYCL" 
+// Our simple asynchronous handler function taken from James Reinders,
+// "Mastering DPC++ for Programming of Heterogeneous Systems using C++ and SYCL"
 auto handle_async_error = [](sycl::exception_list elist) {
     for (auto &e : elist) {
         try{ std::rethrow_exception(e); }
@@ -49,22 +48,22 @@ sycl::queue* Q = nullptr;
 //put all the functions as 'extern "C" here'
 extern "C" void create_queue();
 extern "C" void destroy_queue();
-extern "C" void dpcpp_synchronize(); 
-extern "C" void dpcpp_malloc(const int nelems, double ** __restrict__ d_data, 
+extern "C" void dpcpp_synchronize();
+extern "C" void dpcpp_malloc(const int nelems, double ** __restrict__ d_data,
     int * const __restrict__ ierr);
-extern "C" void dpcpp_memset(double * const __restrict__ d_data, 
+extern "C" void dpcpp_memset(double * const __restrict__ d_data,
     const int value, const int nelems, int * const __restrict__ ierr);
 extern "C" void dpcpp_free(double ** __restrict__ d_data);
-extern "C" void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data, 
+extern "C" void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data,
     double * const __restrict__ d_data);
-extern "C" void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data, 
+extern "C" void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data,
     double const * const __restrict__ send_data);
-extern "C" void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data, 
+extern "C" void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data,
     double const * const __restrict__ d_data);
-extern "C" void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
+extern "C" void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     size_t* const __restrict__ totalSize);
-extern "C" void dpcpp_poisson_daxpy(const int size, const double alpha, 
-    double const* const __restrict__ d_x, const int facx, 
+extern "C" void dpcpp_poisson_daxpy(const int size, const double alpha,
+    double const* const __restrict__ d_x, const int facx,
     double * const __restrict__ d_y, const int facy, const int offset_y);
 extern "C" void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices);
 extern "C" void dpcpp_setdevice(const int where, const int device);
@@ -101,14 +100,14 @@ void destroy_queue()
 
 
 ///Function equivalent to cuda 'synchronize' function
-void dpcpp_synchronize() 
+void dpcpp_synchronize()
 {
     Q->wait();
 }
 
 
 ///Function equivalent to cudamalloc function for device allocations
-void dpcpp_malloc(const int nelems, 
+void dpcpp_malloc(const int nelems,
     double ** __restrict__ d_data, int * const __restrict__ ierr)
 {
     try
@@ -124,7 +123,7 @@ void dpcpp_malloc(const int nelems,
 
 
 ///Function equivalent to cudamemset
-void dpcpp_memset(double * const __restrict__ d_data, 
+void dpcpp_memset(double * const __restrict__ d_data,
     const int value, const int nelems, int * const __restrict__ ierr)
 {
     try
@@ -147,7 +146,7 @@ void dpcpp_free(double ** __restrict__ d_data)
 
 
 ///Function equivalent to reset_gpu_data
-void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data, 
+void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data,
     double * const __restrict__ d_data)
 {
     try
@@ -163,7 +162,7 @@ void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data,
 
 
 ///Function equivalent to copy_gpu_data
-void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data, 
+void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data,
     double const * const __restrict__ send_data)
 {
     try
@@ -179,7 +178,7 @@ void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data,
 
 
 ///Function equivalent to get_gpu_data
-void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data, 
+void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data,
     double const * const __restrict__ d_data)
 {
     try
@@ -198,7 +197,7 @@ void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data,
 ///ATTENTION: using intel sycl extension for free memory.
 ///If this moves to SYCL standard, change sycl::ext::intel::info::device::free_memory
 ///to sycl::info::device::free_memory
-void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
+void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     size_t* const __restrict__ totalSize)
 {
     try
@@ -219,13 +218,18 @@ void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     }
 }
 
-///Function equivalent of poisson_cublas_daxpy. Should call onemkl equivalent.
-void dpcpp_poisson_daxpy(const int size, const double alpha, 
-    double const* const __restrict__ d_x, const int facx, 
+///Function equivalent of poisson_cublas_daxpy. Should call onemath equivalent.
+void dpcpp_poisson_daxpy(const int size, const double alpha,
+    double const* const __restrict__ d_x, const int facx,
     double * const __restrict__ d_y, const int facy, const int offset_y)
 {
-    oneapi::mkl::blas::column_major::axpy(*Q, size, alpha, 
-        d_x, facx, d_y + offset_y, facy);
+    auto grid = sycl::range<1>(1 + (size - 1) / WG_SIZE);
+    auto threads = sycl::range<1>(WG_SIZE);
+
+    Q->parallel_for(sycl::nd_range{grid * threads, threads}, [=](sycl::nd_item<1> it) {
+        auto const i = it.get_global_id(0);
+        d_y[(offset_y + i) * facy] += alpha * d_x[i * facx];
+    });
 }
 
 
@@ -255,7 +259,7 @@ void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices)
 }
 
 
-///Function equivalent to cudasetdevice. 
+///Function equivalent to cudasetdevice.
 ///This function generates the sycl queue used for all the other operations.
 ///Note that in cuda, the stream and device needs to fit together but are chosen/created
 ///independently. In DPC++ we only need one queue.
@@ -263,7 +267,7 @@ void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices)
 /// @param[in] : device says the device number (GPU 0, 1, 2, or 3 if there are 4 GPUs available.)
 ///ATTENTION: right now I am using an in-order queue as equivalent to the stream in cuda
 void dpcpp_setdevice(const int where, const int device)
-{    
+{
     if (Q != nullptr)
         delete Q;
 
@@ -308,24 +312,24 @@ extern "C"
 void create_queue() {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
 void destroy_queue() {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
 void dpcpp_synchronize() {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
-void dpcpp_malloc(const int nelems, double ** __restrict__ d_data, 
+void dpcpp_malloc(const int nelems, double ** __restrict__ d_data,
     int * const __restrict__ ierr) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
-void dpcpp_memset(double * const __restrict__ d_data, 
+void dpcpp_memset(double * const __restrict__ d_data,
     const int value, const int nelems, int * const __restrict__ ierr) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
 void dpcpp_free(double ** __restrict__ d_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
-void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data, 
+void dpcpp_HtoD(const int nelems, double const * const __restrict__ h_data,
     double * const __restrict__ d_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
-void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data, 
+void dpcpp_DtoD(const int nelems, double* const __restrict__ dest_data,
     double const * const __restrict__ send_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
-void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data, 
+void dpcpp_DtoH(const int nelems, double * const __restrict__ h_data,
     double const * const __restrict__ d_data) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
-void dpcpp_get_mem_info(size_t* const __restrict__ freeSize, 
+void dpcpp_get_mem_info(size_t* const __restrict__ freeSize,
     size_t* const __restrict__ totalSize) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
-void dpcpp_poisson_daxpy(const int size, const double alpha, 
-    double const* const __restrict__ d_x, const int facx, 
+void dpcpp_poisson_daxpy(const int size, const double alpha,
+    double const* const __restrict__ d_x, const int facx,
     double * const __restrict__ d_y, const int facy, const int offset_y) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
 void dpcpp_getdevicecount(const int where, int * const __restrict__ num_devices) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
 void dpcpp_setdevice(const int where, const int device) {throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++.");}
 }
 
-#endif 
+#endif

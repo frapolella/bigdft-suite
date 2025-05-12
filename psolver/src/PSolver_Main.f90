@@ -42,7 +42,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     use dictionaries, only: f_err_throw
     use f_utils
     use wrapper_linalg
-    use gpu_utils_interfaces, only: get_gpu_data_interface, synchronize_interface
+    use gpu_utils_interfaces, only: get_gpu_data_interface, synchronize_interface, classic
     implicit none
     !> kernel of the coulomb operator, it also contains metadata about the parallelisation scheme
     !! and the data distributions in the grid.
@@ -176,7 +176,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
         end select
         call yaml_map('Box',kernel%mesh%ndims,fmt='(i5)')
         call yaml_map('MPI tasks',kernel%mpi_env%nproc,fmt='(i5)')
-        if (kernel%igpu > 0) call yaml_map('GPU acceleration',.true.)
+        if (.not. classic(kernel%egpu)) call yaml_map('GPU acceleration',.true.)
     end if
 
     !in the case of SC cavity, gather the full density and determine the depsdrho
@@ -214,7 +214,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     e_static=0.0_dp
     if (sum_ri) then
         if (sum_pi) then
-            call finalize_hartree_results(.true.,kernel%igpu,kernel%GPU,&
+            call finalize_hartree_results(.true.,kernel%egpu,kernel%GPU,&
                 kernel%method /= PS_VAC_ENUM,&
                 rho_ion,&
                 kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
@@ -238,7 +238,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     !we need to reallocate the zf array with the right size when called with stress_tensor and gpu
     if(kernel%keepzf == 1) then
         !if(kernel%igpu==1 .and. kernel%opt%calculate_strten) then !LG: what means that?
-        if(kernel%igpu>0 .and. kernel%opt%calculate_strten) then !LG: what means that?
+        if(.not. classic(kernel%egpu).and. kernel%opt%calculate_strten) then !LG: what means that?
             call f_free_ptr(kernel%w%zf)
             kernel%w%zf = f_malloc_ptr([kernel%grid%md1, kernel%grid%md3, &
                 2*kernel%grid%md2/kernel%mpi_env%nproc],id='zf')
@@ -354,7 +354,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
     ehartreeLOC=0.0_gp
     select case(trim(toa(kernel%method)))
         case('VAC')
-            call finalize_hartree_results(present(pot_ion),kernel%igpu,kernel%GPU,&
+            call finalize_hartree_results(present(pot_ion),kernel%egpu,kernel%GPU,&
                 .false.,pot_ion_eff,&
                 kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
                 kernel%grid%md1,kernel%grid%md3,2*(kernel%grid%md2/kernel%mpi_env%nproc),&
@@ -371,7 +371,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
 
         !!$     !here the harteee energy can be calculated and the ionic potential
         !!$       !added
-        !!$       call finalize_hartree_results(is_vextra,kernel%igpu,kernel,&
+        !!$       call finalize_hartree_results(is_vextra,kernel%egpu,kernel,&
         !!$          vextra_eff,&
         !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
         !!$          kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
@@ -380,9 +380,9 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
         case('PCG')
             !only useful for gpu, bring back the x array
             if (kernel%PCG_GPU%used .and. allocated_PCG_GPU(kernel%PCG_GPU)) then !GPU case
-                call get_gpu_data_interface(kernel%igpu, kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1,&
+                call get_gpu_data_interface(kernel%egpu, kernel%grid%m3*kernel%grid%n3p*kernel%grid%m1,&
                     kernel%arr%pot,kernel%PCG_GPU%x)
-                call synchronize_interface(kernel%igpu)
+                call synchronize_interface(kernel%egpu)
             end if
 
             if (calc_nabla2pot) then
@@ -415,7 +415,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
                 sum_pi,pot_ion_eff,vextra_eff)
         end if
 
-        call finalize_hartree_results(is_vextra,kernel%igpu,kernel%GPU,&
+        call finalize_hartree_results(is_vextra,kernel%egpu,kernel%GPU,&
             .true., vextra_eff,&
             kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
             kernel%grid%m1,kernel%grid%m3,kernel%grid%n3p,&
@@ -555,7 +555,7 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
         !initalise to zero the zf array
         !call f_zero(wzf)
         !core psolver routine
-        call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+        call apply_kernel(kernel%egpu,kernel%mesh,kernel%grid,&
             kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
             kernel%inplane_mpi,rho_dist,offset,strten,wzf,.false.)
     case('PI')
@@ -592,7 +592,7 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
 
             !initalise to zero the zf array
             !call f_zero(wzf)
-            call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+            call apply_kernel(kernel%egpu,kernel%mesh,kernel%grid,&
                 kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
                 kernel%inplane_mpi,arr%pot(1,i23s+1),&
                 offset,strten,wzf,.true.)
@@ -654,7 +654,7 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
             end do
             !$omp end parallel do
 
-            call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+            call apply_kernel(kernel%egpu,kernel%mesh,kernel%grid,&
                 kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
                 kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 
@@ -726,27 +726,27 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
         lPCG_GPU = kernel%PCG_GPU !Why copy?
         localPCG_GPU = lPCG_GPU%used .and. .not. allocated_PCG_GPU(lPCG_GPU)
         if (localPCG_GPU) then
-            call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, kernel%igpu, i_stat)
+            call alloc_PCG_GPU_workarrays(lPCG_GPU, n1*n23, kernel%egpu, i_stat)
             !if (i_stat /= 0) print *,'error cudamalloc',i_stat
         end if
-        call init_PCG_GPU_workarrays(lPCG_GPU, diel, kernel%igpu, w%PCG%res)
+        call init_PCG_GPU_workarrays(lPCG_GPU, diel, kernel%egpu, w%PCG%res)
 
         PCG_loop: do ip=iinit,kernel%max_iter
 
             !initalise to zero the zf array
             !call f_zero(wzf)
             !  Apply the Preconditioner
-            call apply_kernel(kernel%igpu,kernel%mesh,kernel%grid,&
+            call apply_kernel(kernel%egpu,kernel%mesh,kernel%grid,&
                 kernel%GPU,kernel%kernel,kernel%mu,kernel%mpi_env,kernel%part_mpi,&
                 kernel%inplane_mpi,w%PCG%z,offset,strten,wzf,.true.)
 
             beta0 = beta
-            beta = dielectric_PCG_reduce_beta(kernel%igpu,diel, w%PCG, lPCG_GPU)
+            beta = dielectric_PCG_reduce_beta(kernel%egpu,diel, w%PCG, lPCG_GPU)
             call PS_reduce(beta, kernel%mpi_env)
-            kappa = dielectric_PCG_reduce_kappa(kernel%igpu,diel, w%PCG, lPCG_GPU, beta, beta0)
+            kappa = dielectric_PCG_reduce_kappa(kernel%egpu,diel, w%PCG, lPCG_GPU, beta, beta0)
             call PS_reduce(kappa, kernel%mpi_env)
             alpha = beta / kappa
-            normr = dielectric_PCG_reduce_norm(kernel%igpu,diel, arr%pot, w%PCG, lPCG_GPU, alpha)
+            normr = dielectric_PCG_reduce_norm(kernel%egpu,diel, arr%pot, w%PCG, lPCG_GPU, alpha)
             call PS_reduce(normr, kernel%mpi_env)
 
             normr=sqrt(normr/rpoints)
@@ -762,7 +762,7 @@ subroutine Parallel_GPS(kernel,diel,arr,offset,strten,wrtmsg,rho_dist,use_input_
         end do PCG_loop
 
         if (localPCG_GPU) then
-            call free_PCG_GPU_workarrays(kernel%igpu, lPCG_GPU)
+            call free_PCG_GPU_workarrays(kernel%egpu, lPCG_GPU)
         end if
 
         if (wrtmsg) call yaml_sequence_close()
@@ -1041,9 +1041,10 @@ end subroutine PS_dump_coulomb_operator
 !! @author Luigi Genovese
 !! @date February 2007
 subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradient,use_wb_corr,&
-     igpu,n3d,n3p,n3pi,i3xcsh,i3s)
+     egpu,n3d,n3p,n3pi,i3xcsh,i3s)
   use PStypes
   use dictionaries, only: f_err_throw
+  use f_enums
    implicit none
    character(len=1), intent(in) :: geocode  !< @copydoc poisson_solver::doc::geocode
    character(len=1), intent(in) :: datacode !< @copydoc poisson_solver::doc::datacode
@@ -1052,7 +1053,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
    integer, intent(in) :: n01,n02,n03  !< Dimensions of the real space grid to be hit with the Poisson Solver
    logical, intent(in) :: use_gradient !< .true. if functional is using the gradient.
    logical, intent(in) :: use_wb_corr  !< .true. if functional is using WB corrections.
-   integer, intent(in) :: igpu         !< Is GPU enabled ?
+   type(f_enumerator), intent(in) :: egpu         !< Is GPU enabled ?
    !> Third dimension of the density. For distributed data, it takes into account
    !! the enlarging needed for calculating the XC functionals.
    !! For global data it is simply equal to n03.
@@ -1098,7 +1099,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
          endif
       endif
    case('S')
-      call new_S_grid(n01,n02,n03,grid,nproc,igpu,.false.)
+      call new_S_grid(n01,n02,n03,grid,nproc,egpu,.false.)
       if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
          n3pr1=nproc/(grid%n3/2+1)
          n3pr2=grid%n3/2+1
@@ -1107,7 +1108,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
          endif
       endif
    case('F','H')
-      call new_F_grid(n01,n02,n03,grid,nproc,igpu,.false.)
+      call new_F_grid(n01,n02,n03,grid,nproc,egpu,.false.)
       if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
          n3pr1=nproc/(grid%n3/2+1)
          n3pr2=grid%n3/2+1
@@ -1116,7 +1117,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
          endif
       endif
    case('W')
-      call new_W_grid(n01,n02,n03,grid,nproc,igpu,.false.)
+      call new_W_grid(n01,n02,n03,grid,nproc,egpu,.false.)
       if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
          n3pr1=nproc/(grid%n3/2+1)
          n3pr2=grid%n3/2+1
@@ -1134,7 +1135,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
    istart=iproc*(grid%md2/nproc)
    iend=min((iproc+1)*grid%md2/nproc,grid%m2)
 
-!this second part of the routine is of interest only for the XC part to be in agreement with Hattree potential distribution
+!this second part of the routine is of interest only for the XC part to be in agreement with Hartree potential distribution
    select case(datacode)
    case('D')
       call xc_dimensions(geocode,use_gradient,use_wb_corr,istart,iend,grid%m2,nxc,nxcl,nxcr,nwbl,nwbr,i3s,i3xcsh)
@@ -1327,16 +1328,17 @@ END SUBROUTINE P_FFT_dimensions
 !!    Dimensions n02 and n03 were exchanged
 !! @author Luigi Genovese
 !! @date October 2006
-subroutine S_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,gpu,enlarge_md2,non_ortho)
+subroutine S_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu,enlarge_md2,non_ortho)
   use PStypes
   implicit none
   logical, intent(in) :: enlarge_md2
-  integer, intent(in) :: n01,n02,n03,nproc,gpu
+  integer, intent(in) :: n01,n02,n03,nproc
+  type(f_enumerator), intent(in) :: egpu
   integer, intent(out) :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
   logical, intent(in), optional :: non_ortho
   type(FFT_metadata) :: grid
 
-  call new_S_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2,non_ortho)
+  call new_S_grid(n01,n02,n03,grid,nproc,egpu,enlarge_md2,non_ortho)
   m1 = grid%m1
   m2 = grid%m2
   m3 = grid%m3
@@ -1380,15 +1382,16 @@ END SUBROUTINE S_FFT_dimensions
 !!    Dimensions n02 and n03 were exchanged
 !! @author Luigi Genovese
 !! @date October 2006
-subroutine W_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,gpu,enlarge_md2)
+subroutine W_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu,enlarge_md2)
   use PStypes
   implicit none
   logical, intent(in) :: enlarge_md2
-  integer, intent(in) :: n01,n02,n03,nproc,gpu
+  integer, intent(in) :: n01,n02,n03,nproc
+  type(f_enumerator), intent(in) :: egpu
   integer, intent(out) :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
   type(FFT_metadata) :: grid
 
-  call new_W_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
+  call new_W_grid(n01,n02,n03,grid,nproc,egpu,enlarge_md2)
   m1 = grid%m1
   m2 = grid%m2
   m3 = grid%m3
@@ -1413,13 +1416,14 @@ END SUBROUTINE W_FFT_dimensions
 !!    (md1,md3,md2/nproc)
 !! @author Luigi Genovese
 !! @date February 2006
-subroutine F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,gpu,enlarge_md2)
+subroutine F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu,enlarge_md2)
     use PStypes
     implicit none
     !Arguments
     logical, intent(in) :: enlarge_md2
     integer, intent(in) :: n01,n02,n03  !< Original real dimensions
-    integer, intent(in) :: nproc,gpu
+    integer, intent(in) :: nproc
+    type(f_enumerator), intent(in) :: egpu
     integer, intent(out) :: n1,n2       !< The first FFT even dimensions greater that 2*m1, 2*m2
     integer, intent(out) :: n3          !< The double of the first FFT even dimension greater than m3
     !! (improved for the HalFFT procedure)
@@ -1432,7 +1436,7 @@ subroutine F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd
     integer, intent(out) :: m1,m2,m3
     type(FFT_metadata) :: grid
 
-    call new_F_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
+    call new_F_grid(n01,n02,n03,grid,nproc,egpu,enlarge_md2)
     m1 = grid%m1
     m2 = grid%m2
     m3 = grid%m3
@@ -1510,23 +1514,26 @@ subroutine PS_fill_variables(k,opt,dict)
 
 end subroutine PS_fill_variables
 
-subroutine PS_get_GPU_setup(k,igpu,gpudirect)
+subroutine PS_get_GPU_setup(k,egpu,gpudirect)
     use psolver_workarrays, only: GPU_has_plan
     use yaml_output, only: yaml_warning
+    use f_enums
+    use gpu_utils_interfaces, only: classic, egpu_CPU
     implicit none
     type(coulomb_operator), intent(inout) :: k
-    integer, intent(out) :: igpu, gpudirect
+    type(f_enumerator), intent(out) :: egpu
+    integer, intent(out) :: gpudirect
 
-    if(k%igpu>0 .and. .not. GPU_has_plan(k%GPU)) then
-        call yaml_warning("WARNING: igpu value forcefully set to 0 in PS_get_GPU_setup. "//&
+    if(.not. classic(k%egpu) .and. .not. GPU_has_plan(k%GPU)) then
+        call yaml_warning("WARNING: egpu value forcefully set to CPU in PS_get_GPU_setup. "//&
            "Results may not be correct or executed on wrong device.")
-        igpu=0
+        egpu=egpu_CPU()
     else
-        igpu=k%igpu
+        egpu=k%egpu
     end if
     gpudirect=0
     !check that we did not deactivate gpudirect manually
-    if(igpu>0 .and. k%use_gpu_direct) gpudirect=1
+    if(.not. classic(egpu) .and. k%use_gpu_direct) gpudirect=1
 end subroutine PS_get_GPU_setup
 
 !> Set the dictionary from the input variables
@@ -1538,6 +1545,7 @@ subroutine PS_input_fill(k,opt, level, val)
     use numerics
     use f_enums
     use PStypes
+    use gpu_utils_interfaces
     implicit none
     type(coulomb_operator), intent(inout) :: k
     type(PSolver_options), intent(inout) :: opt
@@ -1663,14 +1671,36 @@ subroutine PS_input_fill(k,opt, level, val)
             case (ACCEL)
                 strn=val
                 select case(trim(strn))
+                case('ONEMATHCPU')
+                !k%igpu=4
+                k%egpu=ONEMATH_BACKEND
+                call f_enum_attr(k%egpu, DEVICE_CPU)
+                call f_enum_attr(k%egpu, MODEL_SYCL)
+                case('ONEMATH')
+                !k%igpu=4
+                k%egpu=ONEMATH_BACKEND
+                call f_enum_attr(k%egpu, DEVICE_GPU)
+                call f_enum_attr(k%egpu, MODEL_SYCL)
                 case('ONEMKLCPU')
-                k%igpu=3
+                !k%igpu=3
+                k%egpu=DBFFT_BACKEND
+                call f_enum_attr(k%egpu, DEVICE_CPU)
+                call f_enum_attr(k%egpu, MODEL_SYCL)
                 case('ONEMKL')
-                k%igpu=2
+                !k%igpu=2
+                k%egpu=DBFFT_BACKEND
+                call f_enum_attr(k%egpu, DEVICE_GPU)
+                call f_enum_attr(k%egpu, MODEL_SYCL)
                 case('CUDA')
-                k%igpu=1
+                !k%igpu=1
+                k%egpu=CUFFT_BACKEND
+                call f_enum_attr(k%egpu, DEVICE_GPU)
+                call f_enum_attr(k%egpu, MODEL_CUDA)                
                 case('none')
-                k%igpu=0
+                !k%igpu=0
+                k%egpu=SGFFT_BACKEND
+                call f_enum_attr(k%egpu, DEVICE_CPU)
+                call f_enum_attr(k%egpu, MODEL_NONE)
                 end select
             case (KEEP_GPU_MEMORY)
                 opt%keepGPUmemory=val

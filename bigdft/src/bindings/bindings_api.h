@@ -786,13 +786,13 @@ void FC_FUNC_(density_descriptors, DENSITY_DESCRIPTORS)(const int *iproc,
                                                         int str_ln_1);
 /* denspot_communications src/init/denspotd.f90:233 */
 /* Fortran header:
-subroutine denspot_communications(iproc,nproc,igpu,xc,nspin,geocode,SICapproach,dpbox)
+subroutine denspot_communications(iproc,nproc,xc,nspin,geocode,SICapproach,dpbox)
 use module_base
 use module_dpbox, only: denspot_distribution
 use module_types
 use module_xc
 implicit none
-integer, intent(in) :: nspin,iproc,nproc,igpu
+integer, intent(in) :: nspin,iproc,nproc
 type(xc_info), intent(in) :: xc
 character(len=1), intent(in) :: geocode 
 character(len=4), intent(in) :: SICapproach
@@ -800,7 +800,6 @@ type(denspot_distribution), intent(inout) :: dpbox
 */
 void FC_FUNC_(denspot_communications, DENSPOT_COMMUNICATIONS)(const int *iproc, 
                                                               const int *nproc, 
-                                                              const int *igpu, 
                                                               const f90_xc_info *xc, 
                                                               const int *nspin, 
                                                               const char *geocode, 

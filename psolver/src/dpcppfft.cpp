@@ -16,31 +16,15 @@
 // only compile sycl code if the correct compiler is used
 #if defined(SYCL_LANGUAGE_VERSION) // && defined (__INTEL_LLVM_COMPILER)
 
+#include "dpcppfft.hpp"
+
 #include <sycl/sycl.hpp>
-
-#ifdef __INTEL_MKL__
-#include <sycl/ext/intel/esimd.hpp>  // only for intel
-#endif
-
-#include <dpct/dpct.hpp>
 #include <iostream>
 #include <stdio.h>
 #include <exception>
 
-// #include <dpct/blas_utils.hpp>
-#include <dpct/fft_utils.hpp>
-#include "bbfft/configuration.hpp"
-#include "bbfft/sycl/make_plan.hpp"
-#include "bbfft/tensor_indexer.hpp"
-#include "bbfft/mem.hpp"
-
 #include <cmath>
 #include <algorithm>
-
-#define Complex sycl::double2
-#define Transform dpct::fft::fft_type::complex_double_to_complex_double
-#define TILE_DIM 8
-
 
 enum reduction_op
 {
@@ -51,49 +35,13 @@ enum reduction_op
     finalize_sumpion
 };
 
-struct multiply_user_data {
-    double scal = 0.0;
-    const double* d_kernel = nullptr;
-};
-
-struct dbfft_plans {
-    std::array<bbfft::plan<sycl::event>, 6> plan;
-    multiply_user_data* user_data = nullptr;
-};
-
-extern sycl::queue *Q;
-
 // //put all the functions as 'extern "C" here'
 extern "C"
 {
-    void dpcpp_get_mem_info(size_t *const __restrict__ freeSize,
-                            size_t *const __restrict__ totalSize);
-    void dpcpp_fft_destroy_dbfft(void **plans);
     void dpcpp_pad_data(double *const __restrict__ h_data, double *const __restrict__ d_data,
                         const int m1, const int m2, const int m3, const int md1, const int md2, const int md3);
     void dpcpp_unpad_data(double *const __restrict__ h_data, double *const __restrict__ d_data,
                           const int m1, const int m2, const int m3, const int md1, const int md2, const int md3);
-    void dpcpp_estimate_memory_needs(const int iproc,
-                                     const int N[3], const int geo[3], size_t *const plansSize, size_t *const maxPlanSize,
-                                     size_t *const freeSize, size_t *const totalSize);
-    void dpcpp_3d_psolver_general_plan(const int N[3],
-                                       void **plan, int *const __restrict__ switch_alg,
-                                       const int geo[3]);
-    void dpcpp_3d_psolver_general(const int N[3], void **plan,
-                                  Complex *const d_data, Complex *const d_data2,
-                                  double const *const __restrict__ d_kernel, const int switch_alg,
-                                  const int geo[3], const double scal);
-    void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
-                                              void **plan, int *const __restrict__ switch_alg,
-                                              const int geo[3]);
-    void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
-                                        Complex *const d_data, Complex *const d_data2,
-                                        double const *const __restrict__ d_kernel, const int switch_alg,
-                                        const int geo[3], const double scal);
-    void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
-                                               Complex *const d_data, Complex *const d_data2,
-                                               double const *const __restrict__ d_kernel,
-                                               const int geo[3], const double scal);
     void dpcpp_first_reduction_kernel(const int n1, const int n23,
                                       double *const __restrict__ p_GPU, double *const __restrict q_GPU,
                                       double *const __restrict__ r_GPU, double *const __restrict__ x_GPU,
@@ -134,40 +82,21 @@ extern "C"
 }
 
 //////////////////////////DEFINITIONS OF SYCL FUNCTIONS BELOW THIS//////////////
-template <typename T>
-void dpcpp_fft_destroy(T **plan)
-{
-    delete *plan;
-    plan = nullptr; // set pointer to 0
-}
-
-
-void dpcpp_fft_destroy_dbfft(void **plans)
-{
-    auto p = reinterpret_cast<dbfft_plans *>(plans[0]);
-    sycl::free(p->user_data, *Q);
-    delete p;
-    plans[0] = nullptr;
-}
-
 /// Function equivalent to cuda pad_data
 void dpcpp_pad_data(double *const __restrict__ h_data, double *const __restrict__ d_data,
                     const int m1, const int m2, const int m3, const int md1, const int md2, const int md3)
 {
     try
     {
-        Q->memset(d_data, 0, md1 * md2 * md3 * sizeof(double));
-        dpct::pitched_data cpyParms_from_data_ct1((void *)(h_data), ((size_t)m1) * sizeof(double), ((size_t)m2), ((size_t)m3));
-        dpct::pitched_data cpyParms_to_data_ct1((void *)(d_data), ((size_t)md1) * sizeof(double), ((size_t)md2), ((size_t)md3));
-        sycl::id<3> cpyParms_from_pos_ct1(0, 0, 0), cpyParms_to_pos_ct1(0, 0, 0);
-        sycl::range<3> cpyParms_size_ct1(((size_t)m1) * sizeof(double), ((size_t)m3), ((size_t)m2));
-        dpct::memcpy_direction cpyParms_direction_ct1 = dpct::device_to_device;
-
-        dpct::async_dpct_memcpy(cpyParms_to_data_ct1, cpyParms_to_pos_ct1,
-                                cpyParms_from_data_ct1, cpyParms_from_pos_ct1,
-                                cpyParms_size_ct1, cpyParms_direction_ct1, *Q);
+        Q->memset(d_data, 0, md1 * md3 * md2 * sizeof(double));
+        const std::size_t s1 = m1;
+        const std::size_t s2 = m2;
+        const std::size_t s3 = m3;
+        Q->parallel_for(sycl::range{s2, s3, s1}, [=](sycl::id<3> id) {
+            d_data[id[0] * md1 * md3 + id[1] * md1 + id[2]] = h_data[id[0] * m1 * m3 + id[1] * m1 + id[2]];
+        });
     }
-    catch (sycl::exception const &exc)
+    catch (std::exception const &exc)
     {
         std::cerr << exc.what() << "Exception caught at file:" << __FILE__
                   << ", line:" << __LINE__ << std::endl;
@@ -181,619 +110,18 @@ void dpcpp_unpad_data(double *const __restrict__ h_data, double *const __restric
 {
     try
     {
-        dpct::pitched_data cpyParms_to_data_ct1((void *)(h_data), ((size_t)m1) * sizeof(double), ((size_t)m2), ((size_t)m3));
-        dpct::pitched_data cpyParms_from_data_ct1((void *)(d_data), ((size_t)md1) * sizeof(double), ((size_t)md2), ((size_t)md3));
-        sycl::id<3> cpyParms_from_pos_ct1(0, 0, 0), cpyParms_to_pos_ct1(0, 0, 0);
-        sycl::range<3> cpyParms_size_ct1(((size_t)m1) * sizeof(double), ((size_t)m3), ((size_t)m2));
-        dpct::memcpy_direction cpyParms_direction_ct1 = dpct::device_to_device;
-
-        dpct::async_dpct_memcpy(cpyParms_to_data_ct1, cpyParms_to_pos_ct1,
-                                cpyParms_from_data_ct1, cpyParms_from_pos_ct1,
-                                cpyParms_size_ct1, cpyParms_direction_ct1, *Q);
+        const std::size_t s1 = m1;
+        const std::size_t s2 = m2;
+        const std::size_t s3 = m3;
+        Q->parallel_for(sycl::range{s2, s3, s1}, [=](sycl::id<3> id) {
+            h_data[id[0] * m1 * m3 + id[1] * m1 + id[2]] = d_data[id[0] * md1 * md3 + id[1] * md1 + id[2]];
+        });
     }
-    catch (sycl::exception const &exc)
+    catch (std::exception const &exc)
     {
         std::cerr << exc.what() << "Exception caught at file:" << __FILE__
                   << ", line:" << __LINE__ << std::endl;
         std::exit(1);
-    }
-}
-
-/// Function equivalent to cuda_estimate_memory_needs_cu
-/// determine which method can be used for allocating data on the GPU
-/// for now, only valid for 1 MPI process/GPU
-void dpcpp_estimate_memory_needs(const int iproc,
-                                 const int N[3], const int geo[3],
-                                 size_t *const plansSize, size_t *const maxPlanSize,
-                                 size_t *const freeSize, size_t *const totalSize) // make sure the fixed size stuff works
-{
-
-    try
-    {
-        size_t workSize = 0;
-
-        const int NX = N[0];
-        const int NY = N[1];
-        const int NZ = N[2];
-        // const int geo1 = geo[0];
-        const int geo2 = geo[1];
-        const int geo3 = geo[2];
-
-        const int ysize = NY / 2 + geo2 * NY / 2;
-        const int zsize = NZ / 2 + geo3 * NZ / 2;
-#ifdef __INTEL_MKL__
-        // only the first MPI process of the group needs the GPU
-        if (iproc == 0)
-        {
-            dpct::fft::fft_engine::estimate_size(NX, dpct::fft::fft_type::real_double_to_complex_double,
-                                                 ysize * zsize, &workSize);
-
-            *plansSize += workSize;
-            *maxPlanSize = workSize;
-
-            dpct::fft::fft_engine::estimate_size(
-                NX, dpct::fft::fft_type::complex_double_to_real_double,
-                ysize * zsize, &workSize);
-
-            *plansSize += workSize;
-            *maxPlanSize = std::max(*maxPlanSize, workSize);
-
-            dpct::fft::fft_engine::estimate_size(
-                NY, Transform, (NX / 2 + 1) * zsize, &workSize);
-
-            *plansSize += workSize;
-            *maxPlanSize = std::max(*maxPlanSize, workSize);
-
-            dpct::fft::fft_engine::estimate_size(
-                NZ, Transform, (NX / 2 + 1) * NY, &workSize);
-
-            *plansSize += workSize;
-            *maxPlanSize = std::max(*maxPlanSize, workSize);
-        }
-
-#else
-        *maxPlanSize = 0;
-
-#endif
-
-        dpcpp_get_mem_info(freeSize, totalSize); // CB: not sure this is going to work
-    }
-    catch (sycl::exception &e)
-    {
-        std::cout << "SYCL exception (dpcpp_get_mem_info): " << e.what() << std::endl;
-        exit(1);
-    }
-    catch (std::exception &e)
-    {
-        std::cout << "SYCL exception (dpcpp_get_mem_info): " << e.what() << std::endl;
-        exit(1);
-    }
-}
-
-// transpose
-void dpcpp_transpose(Complex const *const __restrict__ idata, Complex *const __restrict__ odata,
-                     const int width, const int height, const sycl::nd_item<3> &item_ct1,
-                     const sycl::local_accessor<Complex, 2> &tile)
-{
-
-    const size_t xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
-    const size_t yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
-    const size_t xIndex1 = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(2);
-    const size_t yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1);
-
-    if (xIndex < width && yIndex < height)
-    {
-        const size_t index_in = xIndex + (yIndex) * static_cast<size_t>(width);
-        tile[item_ct1.get_local_id(1)][item_ct1.get_local_id(2)] = idata[index_in];
-    }
-
-    item_ct1.barrier(sycl::access::fence_space::local_space);
-
-    if (xIndex1 < height && yIndex1 < width)
-    {
-        const size_t index_out = xIndex1 + (yIndex1) * static_cast<size_t>(height);
-        odata[index_out] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
-    }
-}
-
-// transpose spread operation without using TILE_DIM
-void dpcpp_transpose_spread(Complex const *const __restrict__ idata, Complex *const __restrict__ odata,
-                            const int width, const int height, const int bign_h, const sycl::nd_item<3> &item_ct1,
-                            const sycl::local_accessor<Complex, 2> &tile)
-{
-
-    const size_t xIndex = item_ct1.get_global_id(2);
-    const size_t yIndex = item_ct1.get_global_id(1);
-    const size_t xIndex1 = item_ct1.get_group(1) * item_ct1.get_local_range(2) + item_ct1.get_local_id(2);
-    const size_t yIndex1 = item_ct1.get_group(2) * item_ct1.get_local_range(1) + item_ct1.get_local_id(1);
-
-    if (xIndex < width && yIndex < height)
-    {
-        const size_t index_in = xIndex + (yIndex) * static_cast<size_t>(width);
-        tile[item_ct1.get_local_id(1)][item_ct1.get_local_id(2)] = idata[index_in];
-    }
-
-    item_ct1.barrier(sycl::access::fence_space::local_space);
-
-    if (xIndex1 < height && yIndex1 < width)
-    {
-        size_t index_out = xIndex1 + (yIndex1) * static_cast<size_t>(height);
-        const size_t div = index_out / static_cast<size_t>(bign_h); // rescaling to new height bign_h, giving position in width direction?
-        const size_t mod = index_out % static_cast<size_t>(bign_h); // position in height direction?
-        index_out = div * static_cast<size_t>(bign_h << 1) + mod;   //= div * 2 * bign_h + mod
-
-        odata[index_out + static_cast<size_t>(bign_h)] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
-        odata[index_out] = 0.0;
-    }
-}
-
-// transpose together with inverse spread operation
-void dpcpp_transpose_spread_i(Complex const *const __restrict__ idata,
-                              Complex *const __restrict__ odata,
-                              const int width, const int height, const int bign_h,
-                              const sycl::nd_item<3> &item_ct1,
-                              const sycl::local_accessor<Complex, 2> &tile)
-{
-
-    const size_t xIndex = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(2);
-    const size_t yIndex = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(1);
-    const size_t xIndex1 = item_ct1.get_group(1) * TILE_DIM + item_ct1.get_local_id(2);
-    const size_t yIndex1 = item_ct1.get_group(2) * TILE_DIM + item_ct1.get_local_id(1);
-
-    if (xIndex < width && yIndex < height)
-    {
-        size_t index_in = xIndex + (yIndex) * static_cast<size_t>(width);
-        const size_t div = index_in / static_cast<size_t>(bign_h);
-        const size_t mod = index_in % static_cast<size_t>(bign_h);
-        index_in = div * static_cast<size_t>(bign_h << 1) + mod;
-        tile[item_ct1.get_local_id(1)][item_ct1.get_local_id(2)] = idata[index_in];
-    }
-
-    item_ct1.barrier(sycl::access::fence_space::local_space);
-
-    if (xIndex1 < height && yIndex1 < width)
-    {
-        const size_t index_out = xIndex1 + (yIndex1) * static_cast<size_t>(height);
-        odata[index_out] = tile[item_ct1.get_local_id(2)][item_ct1.get_local_id(1)];
-    }
-}
-
-void dpcpp_accumulate_eexctx(double const *const __restrict__ ehart_GPU,
-                             double *const __restrict__ eexctX_GPU, const double hfac) {
-    Q->submit([&](sycl::handler& h) {
-        h.single_task([=]() {
-            *eexctX_GPU = *eexctX_GPU + (*ehart_GPU * hfac);
-        });
-    }).wait(); // Ensures synchronization
-}
-
-// void dpcpp_accumulate_eexctx(double const *const __restrict__ ehart_GPU,
-//                              double *const __restrict__ eexctX_GPU, const double hfac)
-// {
-//     try
-//     {
-//         oneapi::mkl::blas::row_major::axpy(*Q, 1, hfac, ehart_GPU, 1, eexctX_GPU, 1);
-//     }
-//     catch (std::exception &e)
-//     {
-//         std::cout << "ERROR: something went wrong in dpcpp_accumulate_eexctx." << std::endl;
-//         std::cout << e.what() << std::endl;
-//         exit(1);
-//     }
-// }
-
-void dpcpp_spread(double const *const __restrict__ src, const unsigned int spitch,
-                  double *const __restrict__ dst, const unsigned int dpitch,
-                  const sycl::nd_item<3> &item_ct1)
-{
-    const unsigned int tid = item_ct1.get_local_id(2);
-
-    if (tid < dpitch)
-    {
-        const unsigned int bid = item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-                                 item_ct1.get_group(2);
-        dst[bid * dpitch + tid] = (tid >= spitch) ? src[bid * spitch + tid - spitch] : 0.0;
-    }
-}
-
-void dpcpp_spread_3d(const int move_x, const int move_y, const int move_z,
-                     const int NX, const int NY, const int NZ,
-                     double const *const __restrict__ src, double *const __restrict__ dst,
-                     const sycl::nd_item<3> &item_ct1)
-{
-    const size_t xid_src = item_ct1.get_global_id(2);
-    const size_t yid_src = item_ct1.get_global_id(1);
-    const size_t zid_src = item_ct1.get_global_id(0);
-    const size_t xid_dst = xid_src + move_x;
-    const size_t yid_dst = yid_src + move_y;
-    const size_t zid_dst = zid_src + move_z;
-
-    // get linear ids and inseert
-    const size_t linearid_src = xid_src + yid_src * item_ct1.get_global_range(2) +
-                                zid_src * item_ct1.get_global_range(2) * item_ct1.get_global_range(1);
-    const size_t linearid_dst = xid_dst + yid_dst * NX + zid_dst * NX * NY;
-
-    dst[linearid_dst] = src[linearid_src];
-}
-
-void dpcpp_spread_i_3d(const int move_x, const int move_y, const int move_z,
-                       const int NX, const int NY, const int NZ,
-                       double const *const __restrict__ src, double *const __restrict__ dst,
-                       const sycl::nd_item<3> &item_ct1)
-{
-    const size_t xid_dst = item_ct1.get_global_id(2);
-    const size_t yid_dst = item_ct1.get_global_id(1);
-    const size_t zid_dst = item_ct1.get_global_id(0);
-    const size_t xid_src = xid_dst + move_x;
-    const size_t yid_src = yid_dst + move_y;
-    const size_t zid_src = zid_dst + move_z;
-
-    // get linear ids and inseert
-    const size_t linearid_src = xid_src + yid_src * NX + zid_src * NX * NY;
-    const size_t linearid_dst = xid_dst + yid_dst * item_ct1.get_global_range(2) +
-                                zid_dst * item_ct1.get_global_range(2) * item_ct1.get_global_range(1);
-
-    dst[linearid_dst] = src[linearid_src];
-}
-
-// inverse spread operation
-void dpcpp_spread_i(double const *const __restrict__ src, const unsigned int spitch,
-                    double *const __restrict__ dst, const unsigned int dpitch,
-                    const sycl::nd_item<3> &item_ct1)
-{
-    const unsigned int tid = item_ct1.get_local_id(2);
-
-    if (tid < dpitch)
-    {
-
-        const unsigned int bid = item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-                                 item_ct1.get_group(2);
-
-        dst[bid * spitch + tid] = src[bid * dpitch + tid];
-    }
-}
-
-// spread operation for 2nd dim
-void dpcpp_spread_y(Complex const *const __restrict__ src, Complex *const __restrict__ dst,
-                    const sycl::nd_item<3> &item_ct1)
-{
-    const size_t tid = (item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-                        item_ct1.get_group(2)) *
-                           item_ct1.get_local_range(2) +
-                       item_ct1.get_local_id(2);
-    const size_t tid1 =
-        (item_ct1.get_group(1) * item_ct1.get_group_range(2) * 2 + item_ct1.get_group(2)) *
-            item_ct1.get_local_range(2) +
-        item_ct1.get_local_id(2);
-
-    dst[tid1 + item_ct1.get_local_range(2) * item_ct1.get_group_range(2)] = src[tid];
-    dst[tid1] = 0.0;
-}
-
-// inverse spread operation for 2nd dim
-void dpcpp_spread_y_i(Complex const *const __restrict__ src, Complex *const __restrict__ dst,
-                      const sycl::nd_item<3> &item_ct1)
-{
-    const size_t tid = (item_ct1.get_group(1) * item_ct1.get_group_range(2) +
-                        item_ct1.get_group(2)) *
-                           item_ct1.get_local_range(2) +
-                       item_ct1.get_local_id(2);
-    const size_t tid1 = (item_ct1.get_group(1) * item_ct1.get_group_range(2) * 2 +
-                         item_ct1.get_group(2)) *
-                            item_ct1.get_local_range(2) +
-                        item_ct1.get_local_id(2);
-
-    dst[tid] = src[tid1];
-}
-
-void dpcpp_multiply_kernel_linear(const size_t n,
-                                  Complex *const __restrict__ d_data, double const *const __restrict__ d_kernel,
-                                  const double scal, const sycl::item<1> &item_ct1)
-{
-    const size_t tj = item_ct1.get_id(0);
-
-    if (tj >= n)
-        return;
-
-    d_data[tj] *= d_kernel[tj] * scal;
-}
-
-
-dbfft_plans initDbfftPlans(const unsigned long NX,
-                           const unsigned long NY, const unsigned long NZ,
-                           const unsigned long ysize, const unsigned long zsize,
-                           const int geo1, const int geo2, const int geo3)
-{
-    using namespace bbfft;
-    auto plans = dbfft_plans{};
-    plans.user_data = malloc_device<multiply_user_data>(1, *Q);
-    constexpr bool inplace = false;
-
-    // x forward
-    {
-        char const load_template[] = R"OpenCL(
-double load(global double* in, size_t offset, global void* user_data) {
-    uint n = offset / %lu %% %lu;
-    if (n < %lu)
-        return 0.0;
-    else
-    {
-        uint k = offset / %lu;
-        return in[offset-((k+1) * %lu)];
-    }
-})OpenCL";
-        char load[1024];
-        std::size_t length = snprintf(load, sizeof(load), load_template, 1UL, NX, NX / 2, NX * 1, NX / 2);
-        configuration cfg = {1, {1, NX, ysize * zsize}, precision::f64, direction::forward, transform_type::r2c};
-        cfg.set_strides_default(inplace);
-        if (geo1 == 0)
-            cfg.callbacks = {load, length, "load", nullptr}; // only need load function if we have geo1 == 0, otherwise no padding
-        plans.plan[0] = make_plan(cfg, *Q);
-    }
-
-    // x backward
-    {
-        char const store_template[] = R"OpenCL(
-void store(global double* out, size_t offset, double value, global void* user_data) {
-    uint n = offset / %lu %% %lu;
-    if (n < %lu) {
-        uint k = offset / %lu;
-        out[offset - (k * %lu)] = value;
-    }
-})OpenCL";
-        char store[1024];
-        std::size_t length = snprintf(store, sizeof(store), store_template, 1UL, NX, NX / 2, 1 * NX, NX / 2);
-        configuration cfg = {1, {1, NX, ysize * zsize}, precision::f64, direction::backward, transform_type::c2r};
-        cfg.set_strides_default(inplace);
-        if (geo1 == 0)
-            cfg.callbacks = {store, length, nullptr, "store"}; // only need load function if we have geo1 == 0, otherwise no padding
-        plans.plan[1] = make_plan(cfg, *Q);
-    }
-
-    // y forward
-    {
-        char const load_template[] = R"OpenCL(
-double2 load(global double2* in, size_t offset, global void* user_data) {
-    uint n = offset / %lu %% %lu;
-    if (n < %lu)
-        return (double2)0;
-    else {
-        uint k = offset / %lu;
-        return in[offset- (k+1)*%lu];
-    }
-})OpenCL";
-        char load[1024];
-        std::size_t length = snprintf(load, sizeof(load), load_template, NX / 2 + 1, NY, NY / 2, (NX / 2 + 1) * NY, (NX / 2 + 1) * (NY / 2));
-        configuration cfg = {1, {NX / 2 + 1, NY, zsize}, precision::f64, direction::forward, transform_type::c2c};
-        cfg.set_strides_default(inplace);
-        if (geo2 == 0)
-            cfg.callbacks = {load, length, "load", nullptr}; // only need load function if we have geo2 == 0, otherwise no padding
-        plans.plan[2] = make_plan(cfg, *Q);
-    }
-
-    // y backward
-    {
-        char const store_template[] = R"OpenCL(
-void store(global double2* out, size_t offset, double2 value, global void* user_data) {
-    uint n = offset / %lu %% %lu;
-    if (n < %lu) {
-        uint k = offset / %lu;
-        out[offset - k*%lu] = value;
-    }
-})OpenCL";
-        char store[1024];
-        std::size_t length = snprintf(store, sizeof(store), store_template, NX / 2 + 1, NY, NY / 2, (NX / 2 + 1) * NY, (NX / 2 + 1) * (NY / 2));
-        configuration cfg = {1, {NX / 2 + 1, NY, zsize}, precision::f64, direction::backward, transform_type::c2c};
-        cfg.set_strides_default(inplace);
-        if (geo2 == 0)
-            cfg.callbacks = {store, length, nullptr, "store"}; // only need load function if we have geo2 == 0, otherwise no padding
-        plans.plan[3] = make_plan(cfg, *Q);
-    }
-
-    // z forward
-    {
-        char const loadstore_template[] = R"OpenCL(
-double2 load(global double2* in, size_t offset, global void* user_data) {
-    uint n = offset / %lu %% %lu;
-    if (n < %lu)
-        return (double2)0;
-    else
-        return in[offset- %lu];
-}
-struct multiply_user_data {
-    double scal;
-    global double* d_kernel;
-};
-void store(global double2* out, size_t offset, double2 value, global void* user_data) {
-    global struct multiply_user_data* ud = (global double2*) user_data;
-    out[offset] = ud->scal * ud->d_kernel[offset] * value;
-})OpenCL";
-        char loadstore[1024];
-        std::size_t length = snprintf(loadstore, sizeof(loadstore), loadstore_template, (NX / 2 + 1) * NY, NZ, NZ / 2, (NZ / 2) * (NX / 2 + 1) * NY);
-        configuration cfg = {1, {(NX / 2 + 1) * NY, NZ, 1}, precision::f64, direction::forward, transform_type::c2c};
-        cfg.set_strides_default(inplace);
-        cfg.callbacks = {loadstore, length, nullptr, "store", mem{plans.user_data, mem_type::usm_pointer}};
-        if (geo3 == 0) {
-          cfg.callbacks.load_function = "load"; // only need load function if we have geo3 ==
-                                                // 0, otherwise no padding
-        }
-        plans.plan[4] = make_plan(cfg, *Q);
-    }
-
-    // z backward
-    {
-        char const store_template[] = R"OpenCL(
-void store(global double2* out, size_t offset, double2 value, global void* user_data) {
-    uint n = offset / %lu %% %lu;
-    if (n < %lu)
-        out[offset] = value;
-})OpenCL";
-        char store[1024];
-        std::size_t length = snprintf(store, sizeof(store), store_template, (NX / 2 + 1) * NY, NZ, NZ / 2);
-        configuration cfg = {1, {(NX / 2 + 1) * NY, NZ, 1}, precision::f64, direction::backward, transform_type::c2c};
-        cfg.set_strides_default(inplace);
-        if (geo3 == 0)
-            cfg.callbacks = {store, length, nullptr, "store"}; // only need load function if we have geo3 == 0, otherwise no padding
-        plans.plan[5] = make_plan(cfg, *Q);
-    }
-
-    return plans;
-}
-
-void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
-                                          void **plan, int *const __restrict__ switch_alg,
-                                          const int geo[3])
-{
-    *switch_alg = 0;
-
-    plan[0] = new dbfft_plans;
-
-    const int NX = N[0];
-    const int NY = N[1];
-    const int NZ = N[2];
-
-    const int geo1 = geo[0];
-    const int geo2 = geo[1];
-    const int geo3 = geo[2];
-
-    const int ysize = NY / 2 + geo2 * NY / 2;
-    const int zsize = NZ / 2 + geo3 * NZ / 2;
-
-    *reinterpret_cast<dbfft_plans *>(plan[0]) = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
-}
-
-void plotHostVector(Complex const *const v, const int NX, const int NY, const int NZ)
-{
-    Q->wait();
-    for (int i = 0; i < NX * NY * NZ; i++)
-    {
-        std::cout << v[i].x() << "," << v[i].y() << ",";
-    }
-    std::cout << std::endl
-              << std::endl;
-    Q->wait();
-}
-
-void plotDeviceVector(Complex const *const v, const int NX, const int NY, const int NZ)
-{
-    Q->wait();
-    Complex *hv = sycl::malloc_shared<Complex>(NX * NY * NZ, *Q);
-    Q->memcpy(hv, v, sizeof(Complex) * NX * NY * NZ);
-    plotHostVector(hv, NX, NY, NZ);
-    sycl::free(hv, *Q);
-    Q->wait();
-}
-
-void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
-                                    Complex *const d_data, Complex *const d_data2,
-                                    double const *const __restrict__ d_kernel, const int switch_alg,
-                                    const int geo[3], const double scal)
-{
-    using namespace bbfft;
-
-    const int NX = N[0];
-    const int NY = N[1];
-    const int NZ = N[2];
-
-    if (switch_alg)
-        throw std::invalid_argument("switch alg was not implemented in sycl algorithm.");
-
-    auto dst = mem{d_data, mem_type::usm_pointer};
-    auto src = mem{d_data2, mem_type::usm_pointer};
-    auto user_data = multiply_user_data{scal, d_kernel};
-    auto plans = reinterpret_cast<dbfft_plans *>(plan[0]);
-
-    try
-    {
-        Q->copy(&user_data, plans->user_data, 1);
-
-        // x transform. Note that this pads with 0 on the fly in geo1==0 case.
-        plans->plan[0].execute(dst, src);
-
-        // Y transform
-        plans->plan[2].execute(src, dst);
-
-        // z transpose and scale with the Fourier-space Green's function
-        plans->plan[4].execute(dst, src);
-
-        // inverse transform
-        // z transpose
-        plans->plan[5].execute(src, dst);
-
-        // y transpose
-        plans->plan[3].execute(dst, src);
-
-        // X transform
-        plans->plan[1].execute(src, dst); // the wait here is required for the GPU version. It crashes otherwise
-
-        Q->wait();
-    }
-    catch (std::exception &e)
-    {
-        std::cout << "ERROR: in dpcpp_3d_psolver_general_bfft\n";
-        std::cout << e.what() << std::endl;
-        exit(1);
-    }
-}
-
-void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
-                                           Complex *const d_data, Complex *const d_data2,
-                                           double const *const __restrict__ d_kernel,
-                                           const int geo[3], const double scal)
-{
-    using namespace bbfft;
-    auto loc_plans = dbfft_plans{}; // x_fwd, x_backw, y_fwd, y_backw, z_fwd, z_backw.
-    std::cout << "WARNING: calling noplan dbfft\n";
-
-    const int NX = N[0];
-    const int NY = N[1];
-    const int NZ = N[2];
-
-    const int geo1 = geo[0];
-    const int geo2 = geo[1];
-    const int geo3 = geo[2];
-
-    const int ysize = NY / 2 + geo2 * NY / 2;
-    const int zsize = NZ / 2 + geo3 * NZ / 2;
-
-    auto dst = mem{d_data, mem_type::usm_pointer};
-    auto src = mem{d_data2, mem_type::usm_pointer};
-    auto user_data = multiply_user_data{scal, d_kernel};
-
-    try
-    {
-        loc_plans = initDbfftPlans(NX, NY, NZ, ysize, zsize, geo1, geo2, geo3);
-
-        Q->copy(&user_data, loc_plans.user_data, 1);
-
-        // x transform. Note that this pads with 0 on the fly in geo1==0 case.
-        loc_plans.plan[0].execute(dst, src);
-
-        // Y transform
-        loc_plans.plan[2].execute(src, dst);
-
-        // z transpose and multiply with Fourier-space Green's function
-        loc_plans.plan[4].execute(dst, src);
-
-        // inverse transform
-        // z transpose
-        loc_plans.plan[5].execute(src, dst);
-
-        // y transpose
-        loc_plans.plan[3].execute(dst, src);
-
-        // X transform
-        loc_plans.plan[1].execute(src, dst); // the wait here is required for the GPU version. It crashes otherwise
-
-        Q->wait();
-
-        sycl::free(loc_plans.user_data, *Q);
-    }
-    catch (std::exception &e)
-    {
-        std::cout << "ERROR: in dpcpp_3d_psolver_general_bfft\n";
-        std::cout << e.what() << std::endl;
-        exit(1);
     }
 }
 
@@ -1154,7 +482,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel1>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel1(s, reduceOnly, threads, nispow2, 
                         r_GPU, z_GPU, oneoeps_GPU, d_odata,
@@ -1168,7 +496,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel2>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel2(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU, r_GPU, z_GPU, corr_GPU, beta_GPU, beta0_GPU, 
@@ -1183,7 +511,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel3>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel3(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU, r_GPU, x_GPU, z_GPU, corr_GPU, oneoeps_GPU, 
@@ -1198,7 +526,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel_finalize>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                           [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel_finalize(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU,d_odata,
@@ -1212,7 +540,7 @@ void dpcpp_reduce_step(reduction_op op, const int s, const int threads, const in
                 sycl::local_accessor<double, 1> dpct_local_acc_ct1(sycl::range<1>(smemSize), cgh);
 
                 cgh.parallel_for<class reduce_step_reduce_kernel_finalize_sumpion>(sycl::nd_range<3>(dimGrid * dimBlock, dimBlock),
-                [=](sycl::nd_item<3> item_ct1)[[intel::reqd_sub_group_size(32)]] 
+                                                                                   [=](sycl::nd_item<3> item_ct1)//[[intel::reqd_sub_group_size(32)]] 
                 {
                     dpcpp_reduce_kernel_finalize_sumpion(s, reduceOnly, threads, nispow2, 
                         p_GPU, q_GPU, r_GPU, d_odata, item_ct1, dpct_local_acc_ct1);
@@ -1384,7 +712,7 @@ void dpcpp_pre_computation(const int NX, const int NY, const int NZ,
     {
         const size_t N = NX * NY * NZ;
         Q->parallel_for<class pre_comp_pre_comp_kernel>(sycl::nd_range<1>(N, NX),
-                                                        [=](sycl::nd_item<1> item_ct1) [[intel::reqd_sub_group_size(32)]]
+                                                        [=](sycl::nd_item<1> item_ct1) //[[intel::reqd_sub_group_size(32)]]
                                                         {
                                                             dpcpp_pre_computation_kernel(N, rho_GPU, data1_GPU, shift1,
                                                                                          data2_GPU, shift2, hfac, item_ct1);
@@ -1432,6 +760,17 @@ void dpcpp_post_computation(const int NX, const int NY, const int NZ,
     }
 }
 
+void dpcpp_accumulate_eexctx(double const *const __restrict__ ehart_GPU,
+                             double *const __restrict__ eexctX_GPU, const double hfac) {
+    Q->submit([&](sycl::handler& h) {
+        h.single_task([=]() {
+            *eexctX_GPU = *eexctX_GPU + (*ehart_GPU * hfac);
+        });
+    }).wait(); // Ensures synchronization
+}
+
+
+
 
 #else
 
@@ -1443,37 +782,10 @@ using Complex = std::complex<double>;
 // //put all the functions as 'extern "C" here'
 extern "C"
 {
-    void dpcpp_fft_destroy_r2c(void **plan) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_fft_destroy_c2c(void **plan) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_fft_destroy_dbfft(void **plans) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
     void dpcpp_pad_data(double *const __restrict__ h_data, double *const __restrict__ d_data,
                         const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
     void dpcpp_unpad_data(double *const __restrict__ h_data, double *const __restrict__ d_data,
                           const int m1, const int m2, const int m3, const int md1, const int md2, const int md3) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_estimate_memory_needs(const int iproc,
-                                     const int N[3], const int geo[3], size_t *const plansSize, size_t *const maxPlanSize,
-                                     size_t *const freeSize, size_t *const totalSize) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_3d_psolver_general_plan(const int N[3],
-                                       void **plan, int *const __restrict__ switch_alg,
-                                       const int geo[3]) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_3d_psolver_generate_dbfftplans(const int N[3],
-                                              void **plan, int *const __restrict__ switch_alg,
-                                              const int geo[3]) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_3d_psolver_general_dbfft(const int N[3], void **plan,
-                                        Complex *const d_data, Complex *const d_data2,
-                                        double const *const __restrict__ d_kernel, const int switch_alg,
-                                        const int geo[3], const double scal) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_3d_psolver_general_noplan_dbfft(const int N[3],
-                                               Complex *const d_data, Complex *const d_data2,
-                                               double const *const __restrict__ d_kernel,
-                                               const int geo[3], const double scal) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_3d_psolver_general(const int N[3], void **plan,
-                                  Complex *const d_data, Complex *const d_data2,
-                                  double const *const __restrict__ d_kernel, const int switch_alg,
-                                  const int geo[3], const double scal) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
-    void dpcpp_3d_psolver_plangeneral(const int N[3], Complex *const d_data,
-                                      Complex *const d_data2, double *const __restrict__ d_kernel,
-                                      const int geo[3], const double scal) { throw std::runtime_error("Calling dpc++ function but code was not compiled with dpc++."); }
     void dpcpp_first_reduction_kernel(const int n1, const int n23,
                                       double *const __restrict__ p_GPU, double *const __restrict q_GPU,
                                       double *const __restrict__ r_GPU, double *const __restrict__ x_GPU,

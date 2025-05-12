@@ -57,12 +57,18 @@ program PSolver_Program
        "  help_dict: {Allowed values: arrays of floats}}"//f_cr//&
 
        "- {name: input, shortname: i, default: None,"//&
-       "  help_string: Inpufile of Poisson Solver,"//&
+       "  help_string: Input line of Poisson Solver,"//&
+       "  help_dict: {Allowed values: dictionary in yaml format (mapping)}}"//f_cr//&
+
+       "- {name: file, shortname: f, default: None,"//&
+       "  help_string: Inpufile of Poisson Solver used as default,"//&
        "  help_dict: {Allowed values: dictionary in yaml format (mapping)}}"
+
 
 
   character(len=1) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
   character(len=30) :: mode,info
+  character(len=max_field_length) :: filename
   real(kind=8), dimension(:,:,:), allocatable :: density,rhopot,potential,pot_ion
   type(coulomb_operator) :: karray
   integer, dimension(3) :: ndims
@@ -77,7 +83,7 @@ program PSolver_Program
   !triclinic lattice
   real(kind=8) :: alpha,beta,gamma
   real(kind=8), dimension(:,:,:,:), pointer :: rhocore_fake
-  type(dictionary), pointer :: options,input
+  type(dictionary), pointer :: options,input,inputfile
   type(f_multipoles) :: multipoles
   type(box_iterator) :: bit
   external :: gather_timings
@@ -85,6 +91,8 @@ program PSolver_Program
   logical, parameter :: wrtfiles=.true. !.false.
   real(kind=8), dimension(3) :: hgrids
   type(domain) :: dom
+  type(mpi_environment) :: mpi_env
+  logical :: file_exists
   nullify(rhocore_fake)
 
   !mode = "charged_thin_wire"
@@ -105,6 +113,17 @@ program PSolver_Program
   if (iproc==0) then
      call yaml_new_document()
      call yaml_map('Commandline options provided',options)
+  end if
+  call f_zero(filename)
+  filename=options .get. 'file'
+  if (len_trim(filename) > 0) then
+   call f_file_exists(filename, file_exists)
+   if (.not. file_exists) call f_err_throw('File "'//trim(filename)//'" not found')
+   call mpi_environment_set(mpi_env,iproc,nproc,fmpi_comm(),nproc)
+   call yaml_parse_from_file(inputfile, trim(filename), mpi_env=mpi_env)
+   call yaml_map('Default input file values', inputfile)
+   call dict_copy(dict,inputfile//0)
+   call dict_free(inputfile)
   end if
   ndims=options//'ndim'
   n01=ndims(1)
@@ -155,7 +174,6 @@ program PSolver_Program
 
   !grid for the free BC case
   hgrid=max(hx,hy,hz)
-  !hgrid=hx
   hgrids=(/hx,hy,hz/) 
 
   dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
@@ -169,10 +187,6 @@ program PSolver_Program
 
   call f_timing_reset(filename='time.yaml',master=iproc==0)
   !call timing(nproc,'time.prc','IN')
-
-!  karray=pkernel_init(iproc,nproc,dict,&
-!       geocode,ndims,(/hx,hy,hz/),&
-!       alpha_bc=alpha,beta_ac=beta,gamma_ab=gamma)
 
   karray=pkernel_init(iproc,nproc,dict,&
        dom,ndims,(/hx,hy,hz/),&
@@ -197,9 +211,7 @@ program PSolver_Program
 
   call f_multipoles_create(multipoles,lmax=2)
   bit=box_iter(karray%mesh,centered=.true.)
-
   call field_multipoles(bit,density,1,multipoles)
-
   if (iproc==0) then
      call yaml_map('Expected Eh',ehartree_exp)
      call yaml_map('monopole',get_monopole(multipoles),fmt='(1pe15.7)')

@@ -169,7 +169,7 @@ contains
     type(xc_info), intent(in) :: xc
     type(denspot_distribution), intent(out) :: dpbox
     !local variables
-    integer :: npsolver_groupsize,i3sd,n3p,n3d,i3sp,igpu
+    integer :: npsolver_groupsize,i3sd,n3p,n3d,i3sp
     real(gp), dimension(3) :: or
 
     dpbox=dpbox_null()
@@ -189,8 +189,7 @@ contains
 !!$  end if
     !here we should inherit the mpi_env of the kernel
     call mpi_environment_set(dpbox%mpi_env,iproc,nproc,mpi_comm,npsolver_groupsize)
-    igpu=0
-    call denspot_communications(dpbox%mpi_env%iproc,dpbox%mpi_env%nproc,igpu,xc,&
+    call denspot_communications(dpbox%mpi_env%iproc,dpbox%mpi_env%nproc,xc,&
          nspin,domain_geocode(dpbox%mesh%dom),SICapproach,dpbox)
 
     !set the iterators for the density and the potential
@@ -207,11 +206,11 @@ contains
   end subroutine dpbox_set
 
   !> Create descriptors for density and potentials (parallel distribution)
-  subroutine denspot_communications(iproc,nproc,igpu,xc,nspin,geocode,SICapproach,dpbox)
+  subroutine denspot_communications(iproc,nproc,xc,nspin,geocode,SICapproach,dpbox)
     use module_xc
     use module_bigdft_arrays
     implicit none
-    integer, intent(in) :: nspin,iproc,nproc,igpu
+    integer, intent(in) :: nspin,iproc,nproc
     type(xc_info), intent(in) :: xc
     character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::doc::geocode
     character(len=4), intent(in) :: SICapproach
@@ -227,7 +226,7 @@ contains
     !also used for the density
     dpbox%ngatherarr = f_malloc_ptr((/ 0.to.nproc-1, 1.to.3 /),id='dpbox%ngatherarr')
 
-    call dpbox_repartition(iproc,nproc,igpu,geocode,'D',xc,dpbox)
+    call dpbox_repartition(iproc,nproc,geocode,'D',xc,dpbox)
 
     ! Allocate Charge density / Potential in real space
     ! here the full_density treatment should be put
@@ -246,12 +245,13 @@ contains
   end subroutine denspot_communications
 
   !> Do the parallel distribution and the descriptors for the density and the potential
-  subroutine dpbox_repartition(iproc,nproc,igpu,geocode,datacode,xc,dpbox)
+  subroutine dpbox_repartition(iproc,nproc,geocode,datacode,xc,dpbox)
     use Poisson_Solver
     use module_xc
+    use gpu_utils_interfaces, only: egpu_CPU
     implicit none
     !Arguments
-    integer, intent(in) :: iproc,nproc,igpu
+    integer, intent(in) :: iproc,nproc
     type(xc_info), intent(in) :: xc
     character(len=1), intent(in) :: geocode  !< @copydoc poisson_solver::doc::geocode
     character(len=1), intent(in) :: datacode !< @copydoc poisson_solver::doc::datacode
@@ -263,7 +263,7 @@ contains
        do jproc=0,nproc-1
           call PS_dim4allocation(geocode,datacode,jproc,nproc,&
                dpbox%mesh%ndims(1),dpbox%mesh%ndims(2),dpbox%mesh%ndims(3),xc_isgga(xc),(xc%ixc/=13),&
-               igpu,n3d,n3p,n3pi,i3xcsh,i3s)
+               egpu_CPU(),n3d,n3p,n3pi,i3xcsh,i3s)
           dpbox%nscatterarr(jproc,1)=n3d            !number of planes for the density
           dpbox%nscatterarr(jproc,2)=n3p            !number of planes for the potential
           dpbox%nscatterarr(jproc,3)=i3s+i3xcsh-1   !starting offset for the potential

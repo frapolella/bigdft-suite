@@ -202,7 +202,7 @@ module foe_common
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, comm, n
       real(kind=mp),intent(in) :: A, B
-      real(kind=mp),external :: func
+      real(kind=mp), external :: func
       real(8),dimension(n),intent(out) :: cc
       real(kind=mp),intent(out) :: x_max_error, max_error, mean_error
 
@@ -211,9 +211,9 @@ module foe_common
 
       call f_routine(id='get_chebyshev_expansion_coefficients')
 
-      call f_routine(id='synchronize_mpi_tasks')
-      call fmpi_barrier(comm)
-      call f_release_routine()
+      ! call f_routine(id='synchronize_mpi_tasks')
+      ! call fmpi_barrier(comm)
+      ! call f_release_routine()
 
       ! MPI parallelization... maybe only worth for large n?
       !call chebyshev_coefficients_init_parallelization(iproc, nproc, comm, n, np, is)
@@ -222,7 +222,7 @@ module foe_common
 
       call chebyshev_coefficients_calculate(n, a, b, np, is, func, cc)
 
-      call chebyshev_coefficients_communicate(comm, n, cc)
+      if (nproc > 1) call chebyshev_coefficients_communicate(comm, n, cc)
 
       call accuracy_of_chebyshev_expansion(iproc, nproc, comm, n, cc, A,B, &
            1.d-3, func, x_max_error, max_error, mean_error)
@@ -1340,18 +1340,18 @@ module foe_common
       is = is + isx - 1 !shift of the starting index
       !check
       ii = np
-      call fmpi_allreduce(ii, count=1, op=FMPI_SUM, comm=comm)
+      if (nproc >1) call fmpi_allreduce(ii, count=1, op=FMPI_SUM, comm=comm)
       if (ii/=n) then
           call f_err_throw('wrong partition: n='//trim(yaml_toa(n))//' /= '//trim(yaml_toa(ii))//'=ii &
                &(n='//trim(yaml_toa(n))//', np='//trim(yaml_toa(np))//')')
       end if
       iimin = 1 + is
-      call fmpi_allreduce(iimin, count=1, op=FMPI_MIN, comm=comm)
+      if (nproc >1) call fmpi_allreduce(iimin, count=1, op=FMPI_MIN, comm=comm)
       if (iimin/=isx) then
           call f_err_throw('wrong starting index')
       end if
       iimax = np + is
-      call fmpi_allreduce(iimax, count=1, op=FMPI_MAX, comm=comm)
+      if (nproc >1) call fmpi_allreduce(iimax, count=1, op=FMPI_MAX, comm=comm)
       if (iimax/=iex) then
           call f_err_throw('wrong ending index')
       end if
@@ -1417,11 +1417,11 @@ module foe_common
       call f_free(x_max_error_arr)
 
       ! Communicate the results... for the maximum in an array since also the position is required
-      call fmpi_allreduce(mean_error, 1, FMPI_SUM, comm=comm)
+      if (nproc >1) call fmpi_allreduce(mean_error, 1, FMPI_SUM, comm=comm)
       max_errors = f_malloc0((/1.to.2,0.to.nproc-1/),id='max_errors')
       max_errors(1,iproc) = max_error
       max_errors(2,iproc) = x_max_error
-      call fmpi_allreduce(max_errors, FMPI_SUM, comm=comm)
+      if (nproc >1) call fmpi_allreduce(max_errors, FMPI_SUM, comm=comm)
       max_error = 0.d0
       do jproc=0,nproc-1
           if (max_errors(1,jproc)>max_error) then

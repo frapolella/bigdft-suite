@@ -1004,8 +1004,8 @@ contains
     
   end function box_iter_square_gd
 
-  pure function box_iter_closest_r(bit,rxyz,orthorhombic) result (r)
-    !use f_utils, only: f_get_option
+  pure function box_iter_closest_r(bit,rxyz,orthorhombic) result(r)
+    use f_utils, only: f_get_option
     implicit none
     type(box_iterator), intent(in) :: bit
     real(gp), dimension(3), intent(in) :: rxyz
@@ -1014,9 +1014,9 @@ contains
     ! local variables
     logical :: orthorhombic_
 
-    !orthorhombic_=f_get_option(orthorhombic,.false.)
-    orthorhombic_=.false.
-    if (present(orthorhombic)) orthorhombic_=orthorhombic
+    orthorhombic_=f_get_option(.false.,orthorhombic)
+!    orthorhombic_=.false.
+!    if (present(orthorhombic)) orthorhombic_=orthorhombic
 
     r=closest_r(bit%mesh%dom,bit%rxyz,rxyz)
 

@@ -65,7 +65,7 @@ def get_files(fd, *expressions):
 
     regex = [compile(x.strip()) for x in expressions]
     result = []
-    for f in glob(join(fd, "*")):
+    for f in glob(join(fd, "*.m4")):
         with open(f) as ifile:
             for line in ifile:
                 if all(search(r, line) for r in regex) \

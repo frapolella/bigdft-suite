@@ -16,8 +16,6 @@ exclude: FDder.f90
 exclude: FDder_nehalem.f90
 exclude: FDder_nehalem_kernels.f90
 exclude: IObox.f90
-exclude: IOetsf.f90
-exclude: IOetsf_fake.f90
 exclude: mp_quadrature.f90
 exclude: PSbase.f90
 exclude: PSbox.f90

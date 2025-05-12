@@ -170,3 +170,4 @@ AC_DEFUN([AX_ACC_MIC],
   fi
   AM_CONDITIONAL(USE_MIC, test "$ax_have_acc_mic" = "yes")
 ])
+

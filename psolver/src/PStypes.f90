@@ -66,6 +66,11 @@ module PStypes
   integer, parameter, public :: RADII_BONDI_ID = 2
   integer, parameter, public :: RADII_UFF_ID = 3
 
+  integer, parameter :: SGFFT_=0, CUFFT_=1, DBFFT_=2, ONEMATH_=4
+  type(f_enumerator), parameter, public :: SGFFT_BACKEND=f_enumerator('BACKEND',SGFFT_,null())
+  type(f_enumerator), parameter, public :: CUFFT_BACKEND=f_enumerator('BACKEND',CUFFT_,null())
+  type(f_enumerator), parameter, public :: DBFFT_BACKEND=f_enumerator('BACKEND',DBFFT_,null())
+  type(f_enumerator), parameter, public :: ONEMATH_BACKEND=f_enumerator('BACKEND',ONEMATH_,null())
 
   !> Defines the internal information for application of the FFT between the kernel and the density
   type, public :: FFT_metadata
@@ -861,12 +866,15 @@ contains
   !!    Dimensions n02 and n03 were exchanged
   !! @author Luigi Genovese
   !! @date October 2006
-  subroutine new_S_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2,non_ortho)
+  subroutine new_S_grid(n01,n02,n03,grid,nproc,egpu,enlarge_md2,non_ortho)
     use dictionaries, only: f_err_throw
     use yaml_strings
+    use f_enums, only: f_enumerator
+    use gpu_utils_interfaces, only: classic
     implicit none
     logical, intent(in) :: enlarge_md2
-    integer, intent(in) :: n01,n02,n03,nproc,gpu
+    integer, intent(in) :: n01,n02,n03,nproc
+    type(f_enumerator), intent(in) :: egpu
     type(FFT_metadata), intent(out) :: grid
     integer :: l1,l2,l3
     logical, intent(in), optional :: non_ortho
@@ -884,7 +892,7 @@ contains
     ! real space grid dimension (suitable for number of processors)
     l1=grid%m1
     l2=grid%m2
-    if (gpu.eq.0) then
+    if (classic(egpu)) then
        l3=grid%m3 !beware of the half dimension
     else
        l3=2*grid%m3
@@ -912,7 +920,7 @@ contains
        end if
        l3=l3+1
     end do
-    if (gpu.eq.0) grid%n3=2*grid%n3
+    if (classic(egpu)) grid%n3=2*grid%n3
 
     !dimensions that contain the unpadded real space,
     ! compatible with the number of processes
@@ -976,12 +984,15 @@ contains
   !!    Dimensions n02 and n03 were exchanged
   !! @author Luigi Genovese
   !! @date October 2006
-  subroutine new_W_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
+  subroutine new_W_grid(n01,n02,n03,grid,nproc,egpu,enlarge_md2)
     use dictionaries, only: f_err_throw
     use yaml_strings
+    use f_enums, only: f_enumerator
+    use gpu_utils_interfaces, only: classic
     implicit none
     logical, intent(in) :: enlarge_md2
-    integer, intent(in) :: n01,n02,n03,nproc,gpu
+    integer, intent(in) :: n01,n02,n03,nproc
+    type(f_enumerator), intent(in) :: egpu
     type(FFT_metadata), intent(out) :: grid
     integer :: l1,l2,l3
 
@@ -994,7 +1005,7 @@ contains
     ! real space grid dimension (suitable for number of processors)
     l1=2*grid%m1
     l2=grid%m2
-    if (gpu.eq.0) then
+    if (classic(egpu)) then
        l3=grid%m3 !beware of the half dimension
     else
        l3=2*grid%m3
@@ -1022,7 +1033,7 @@ contains
        l3=l3+1
     end do
 
-    if (gpu.eq.0) grid%n3=2*grid%n3
+    if (classic(egpu)) grid%n3=2*grid%n3
 
     !dimensions that contain the unpadded real space,
     ! compatible with the number of processes
@@ -1064,12 +1075,15 @@ contains
   !!    (md1,md3,md2/nproc)
   !! @author Luigi Genovese
   !! @date February 2006
-  subroutine new_F_grid(n01,n02,n03,grid,nproc,gpu,enlarge_md2)
+  subroutine new_F_grid(n01,n02,n03,grid,nproc,egpu,enlarge_md2)
+    use f_enums, only: f_enumerator
+    use gpu_utils_interfaces, only: classic
     implicit none
     !Arguments
     logical, intent(in) :: enlarge_md2
     integer, intent(in) :: n01,n02,n03  !< Original real dimensions
-    integer, intent(in) :: nproc,gpu
+    integer, intent(in) :: nproc
+    type(f_enumerator), intent(in) :: egpu    
     type(FFT_metadata), intent(out) :: grid
     !Local variables
     integer :: l1,l2,l3, mul3
@@ -1082,7 +1096,7 @@ contains
     ! real space grid dimension (suitable for number of processors)
     l1=2*grid%m1
     l2=2*grid%m2
-    if (gpu.eq.0) then
+    if (classic(egpu)) then
        l3=grid%m3 !beware of the half dimension
        mul3=2
     else
@@ -1114,7 +1128,7 @@ contains
        end if
        l3=l3+1
     end do
-    if (gpu.eq.0) grid%n3=2*grid%n3
+    if (classic(egpu)) grid%n3=2*grid%n3
 
     !dimensions that contain the unpadded real space,
     ! compatible with the number of processes

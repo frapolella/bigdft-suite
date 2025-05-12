@@ -10,6 +10,7 @@
     use futile
     use overlap_point_to_point
     use wrapper_MPI
+    use gpu_utils_interfaces, only: egpu_CPU, classic, DEVICE_CPU, MODEL_NONE
     implicit none
     logical :: symmetric,nearest_neighbor,symfalse
     integer :: iproc,jproc,nproc,norbp,ngroup,igroup,ndim,norb,iobj,jobj,kobj,nij_loc,nij_glob,i,j,ndimp,isdim
@@ -20,6 +21,7 @@
     type(OP2P_data) :: OP2P_outer,OP2P_inner
     type(OP2P_iterator) :: iter_outer,iter_inner
     type(f_progress_bar) :: bar
+    type(f_enumerator) :: egpu
     integer, dimension(:,:), allocatable :: ncouples_local
     real(f_double), dimension(:,:), allocatable :: data,res,rho_i_data,v_i_data,k_ij,v_i_data_res
     real(f_double), dimension(:,:), allocatable :: v_i_dist
@@ -87,16 +89,24 @@
     if (iproc==0 .and. any(sum(nobj_par,dim=1) /= nobj)) &
           call f_err_throw('Error in orbital repartition'+yaml_toa(mpirank())+';'+yaml_toa(sum(nobj_par,dim=1)))
 
+    egpu=egpu_CPU()
+
     if (iproc==0) then
        call yaml_map('Orbital repartition per group',nobj)
        call yaml_map('Orbital repartition per mpi',nobj_p)
        call yaml_map('Groups per proc',nobj_par)
        call yaml_map('Starting simulation for the operator, symmetricity activated',symmetric)
+       call yaml_map('GPU enumerator is classic',classic(egpu))
+       call yaml_map('GPU enumerator hasattr CPU',egpu .hasattr. DEVICE_CPU)
+       call yaml_map('GPU enumerator hasattr NONE',egpu .hasattr. MODEL_NONE)
+       call yaml_map('GPU enumerator is CPU',egpu == DEVICE_CPU)
+       call yaml_map('GPU enumerator is NONE',egpu == MODEL_NONE)
+
     end if
 
     call f_free(nobj)
 
-    call OP2P_unitary_test(0,mpiworld(),mpirank(),nproc,ngroup,ndim,nobj_par,symmetric,nearest_neighbor)
+    call OP2P_unitary_test(egpu,mpiworld(),mpirank(),nproc,ngroup,ndim,nobj_par,symmetric,nearest_neighbor)
 
     !starting the test for four point coupling matrix approach
 !!$
@@ -887,6 +897,7 @@
     use futile    
     use wrapper_MPI, only: FMPI_SUM,fmpi_allreduce,mpiworld
     use overlap_point_to_point
+    use gpu_utils_interfaces, only: egpu_CPU
     implicit none
     logical, intent(in) :: nearest_neighbor
     integer, intent(in) :: iproc,nproc,ncouples_local_max
@@ -916,12 +927,12 @@
     !to calculate the couples globally let us perform a run exchanging the metadata
     !first initialize the OP2P data for the couples
     call initialize_OP2P_data(OP2P_outer,mpiworld(),iproc,nproc,1,ndim_metadata,&
-         nobj_par,0,symmetric=dosymm,nearest_neighbor=nearest_neighbor)
+         nobj_par,egpu_CPU(),symmetric=dosymm,nearest_neighbor=nearest_neighbor)
     !let us initialize two different OP2P objects, for the communication
-    call set_OP2P_iterator(0,iproc,OP2P_outer,iter_outer,norbp,pseudopsi,fake_res_psi)
+    call set_OP2P_iterator(egpu_CPU(),iproc,OP2P_outer,iter_outer,norbp,pseudopsi,fake_res_psi)
     nstep_outer=-1
     OP2P_outer_loop_init: do
-       call OP2P_communication_step(0,iproc,OP2P_outer,iter_outer)
+       call OP2P_communication_step(egpu_CPU(),iproc,OP2P_outer,iter_outer)
        if (iter_outer%event == OP2P_EXIT) exit
        nstep_outer=iter_outer%istep
        !for each step now calculate the id of the couples that will be echanged
@@ -939,7 +950,7 @@
        end do
        ncouples_local(iproc,iter_outer%istep)=ncouples_step
     end do OP2P_outer_loop_init
-    call free_OP2P_data(0,OP2P_outer)
+    call free_OP2P_data(egpu_CPU(),OP2P_outer)
     !then reduce the results of the communication for each of the steps
     call fmpi_allreduce(ncouples_local,op=FMPI_SUM)
 

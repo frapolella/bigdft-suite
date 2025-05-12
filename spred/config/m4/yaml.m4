@@ -59,13 +59,15 @@ AC_DEFUN([AX_PYYAML],
 
   AC_ARG_WITH([pyyaml-path],
               AS_HELP_STRING([--with-pyyaml-path], [give a path to find YAML python module.]),
-              [AX_PYYAML_PATH=$withval], [AX_PYYAML_PATH=$pyexecdir])
+              [AX_PYYAML_PATH=$withval], [AX_PYYAML_PATH=$pythondir])
   ax_have_pyyaml="no"
   if test "$PYTHON" != ":" ; then
-    AC_MSG_CHECKING([for PyYAML and CLoader from: "$AX_PYYAML_PATH"])
-   topath=$(echo $AX_PYYAML_PATH | sed  s/\$\{exec_prefix\}/\$\{prefix\}/g)
+    topath=$(echo $AX_PYYAML_PATH | sed  s,\$\{PYTHON_PREFIX\},${prefix},g)
+    AC_MSG_CHECKING([for PyYAML and CLoader from: "$topath"])
    cat > pytest << EOF
+from sys import path
 try:
+
   import yaml
 
   try:
@@ -74,7 +76,7 @@ try:
   except:
     print ("2")
 except:
-  print ("1")
+  print (path)
 EOF
     eval=$(PYTHONPATH=$topath $PYTHON pytest)
     rm -f pytest
@@ -89,7 +91,7 @@ EOF
         ax_have_pyyaml="yes"
         ;;
       *)
-        AC_MSG_RESULT([no])
+        AC_MSG_RESULT([no ($eval)])
         AC_MSG_WARN([PyYAML not available, use --with-pyyaml-path to specify the module location.])
         ax_have_pyyaml="no"
         ;;

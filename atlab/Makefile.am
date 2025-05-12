@@ -14,7 +14,7 @@ check:
 	@if test $(MAKELEVEL) = 0 ; then $(MAKE) report ; fi
 
 report:
-	python @FUTILE_PYTHONDIR@/report.py
+	$(PYTHON) @FUTILE_PYTHONDIR@/report.py
 
 clean-local:
 	rm -rf includes

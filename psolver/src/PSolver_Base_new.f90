@@ -8,7 +8,7 @@
 !! For the list of contributors, see ~/AUTHORS
 
 !regroup the psolver from here -------------
-subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
+subroutine apply_kernel(egpu,mesh,grid,wGPU,kernel,mu,&
      mpi_env,part_mpi,inplane_mpi,rho,offset,strten,zf,updaterho)
     use PSbase
     use wrapper_MPI
@@ -21,10 +21,11 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
     use PScore
     use gpu_utils_interfaces
     use gpu_fft_interfaces
+    use f_enums
     implicit none
     !>when true, the density is updated with the value of zf
     logical, intent(in) :: updaterho
-    integer, intent(in) :: igpu !< integer variable controlling the gpu acceleration, igpu == 0 is CPU, 1 is CUDA, 2 is sycl gpu, 3 is sycl cpu
+    type(f_enumerator), intent(in) :: egpu !< controls gpu acceleration
     type(cell), intent(in) :: mesh
     type(FFT_metadata), intent(inout) :: grid
     type(mpi_environment), intent(in) :: mpi_env, part_mpi, inplane_mpi
@@ -39,7 +40,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
     real(dp), dimension(6), intent(out) :: strten !< stress tensor associated to the cell
     !local variables
     integer, dimension(3) :: n
-    integer :: size1,size2,size3,switch_alg,i_stat,ierr
+    integer :: size1,size2,size3,i_stat,ierr
     !real(dp) :: pt,rh
     real(dp), dimension(:), allocatable :: zf1
     logical :: globalW
@@ -52,7 +53,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
     !no more overlap between planes
     !still the complex case should be defined
     call f_zero(strten)
-    if (igpu == 0) then !CPU case
+    if (classic(egpu)) then !CPU case
         call f_zero(zf)
 
         call to_fft_grid(grid, zf, rho, mpi_env%nproc)
@@ -72,7 +73,7 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
             call from_fft_grid(grid, rho, zf, mpi_env%nproc)
         end if
 
-    else if (igpu > 0) then !GPU case
+    else !if (igpu > 0) then !GPU case
         call f_timing(TCAT_PSOLV_COMPUT,'ON')
         n(1)=grid%n1!kernel%ndims(1)*(2-kernel%geo(1))
         n(2)=grid%n3!kernel%ndims(2)*(2-kernel%geo(2))
@@ -85,15 +86,15 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
         if (.not. globalW) then
             size2 = 2*grid%n1*grid%n2*grid%n3
             size3 = grid%m1*grid%n3p*grid%m3
-            call alloc_inner_GPU_workarrays(lGPU, size2, size3, igpu, i_stat)
+            call alloc_inner_GPU_workarrays(lGPU, size2, size3, egpu, i_stat)
             !if (i_stat /= 0) print *,'error cudamalloc',i_stat
         endif
 
         if (mpi_env%nproc > 1) then
             call f_zero(zf)
-            call reset_gpu_data_interface(igpu, grid%m1*grid%n3p*grid%m3,rho, lGPU%rho)
+            call reset_gpu_data_interface(egpu, grid%m1*grid%n3p*grid%m3,rho, lGPU%rho)
 
-            call pad_data_interface(igpu, lGPU%rho, lGPU%work1, grid%m1,&
+            call pad_data_interface(egpu, lGPU%rho, lGPU%work1, grid%m1,&
                 grid%n3p,grid%m3, grid%md1,&
                 grid%md2,grid%md3);
 
@@ -106,21 +107,13 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
 
             if (mpi_env%iproc == 0) then
                 !fill the GPU memory
-                call reset_gpu_data_interface(igpu, size1, zf1, lGPU%work1) !CB: I think there should be a sync afterwards
+                call reset_gpu_data_interface(egpu, size1, zf1, lGPU%work1) !CB: I think there should be a sync afterwards
 
-                switch_alg=0
-                if (GPU_has_plan(lGPU)) then
-                    !call cuda_3d_psolver_general(n,lGPU%plan,lGPU%work1,lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                    call gpu_3d_psolver_general_interface(igpu,n,lGPU%plan,lGPU%work1,&
-                        lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                else
-                    !call cuda_3d_psolver_plangeneral(n,lGPU%work1,lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-                    call gpu_3d_psolver_plangeneral_interface(igpu,n,lGPU%work1, &
-                        lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-                endif
+                call gpu_3d_psolver_execute_interface(egpu,n,lGPU%handle,lGPU%work1,&
+                    lGPU%work2,lGPU%geo,grid%scal)
 
                 !take data from GPU
-                call get_gpu_data_interface(igpu, size1,zf1,lGPU%work1)
+                call get_gpu_data_interface(egpu, size1,zf1,lGPU%work1)
                 !call get_gpu_data(size1,zf1,lGPU%work1)
             endif
 
@@ -133,47 +126,38 @@ subroutine apply_kernel(igpu,mesh,grid,wGPU,kernel,mu,&
         else
             !fill the GPU memory
             if(lGPU%stay_on_gpu /= 1) then
-                call reset_gpu_data_interface(igpu, grid%m1*grid%n3p*grid%m3, &
+                call reset_gpu_data_interface(egpu, grid%m1*grid%n3p*grid%m3, &
                                     rho, lGPU%rho)
             end if
             !lGPU%rho = f_loc(rho) !TODO: in the SYCL CPU case we do not need to allocate rho and work1 explicitly
             !lGPU%work1 = f_loc(rho)
-            call pad_data_interface(igpu, lGPU%rho, lGPU%work1, grid%m1,&
+            call pad_data_interface(egpu, lGPU%rho, lGPU%work1, grid%m1,&
                         grid%n3p,grid%m3, grid%md1,&
                         grid%md2,grid%md3);
 
-            switch_alg=0
-
-            if (GPU_has_plan(lGPU)) then
-                !call cuda_3d_psolver_general(n,lGPU%plan,lGPU%work1,lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-                call gpu_3d_psolver_general_interface(igpu,n,lGPU%plan,lGPU%work1,&
-                    lGPU%work2,lGPU%k,switch_alg,lGPU%geo,grid%scal)
-            else
-                !call cuda_3d_psolver_plangeneral(n,lGPU%work1,lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-                call gpu_3d_psolver_plangeneral_interface(igpu,n,lGPU%work1,&
-                    lGPU%work2,lGPU%k,lGPU%geo,grid%scal)
-            endif
+            call gpu_3d_psolver_execute_interface(egpu,n,lGPU%handle,lGPU%work1,&
+                lGPU%work2,lGPU%geo,grid%scal)
 
 
             !take data from GPU
-            !call get_gpu_data_interface(igpu, size1,zf,lGPU%work1)
+            !call get_gpu_data_interface(egpu, size1,zf,lGPU%work1)
         endif
 
         if (updaterho) then
-            call unpad_data_interface(igpu, lGPU%rho, lGPU%work1, grid%m1,&
+            call unpad_data_interface(egpu, lGPU%rho, lGPU%work1, grid%m1,&
                         grid%n3p,grid%m3, grid%md1,&
                         grid%md2,grid%md3);
             if(lGPU%stay_on_gpu /= 1) then
-                call get_gpu_data_interface(igpu, grid%m1*grid%n3p*grid%m3,rho,lGPU%rho)
-                call synchronize_interface(igpu)
+                call get_gpu_data_interface(egpu, grid%m1*grid%n3p*grid%m3,rho,lGPU%rho)
+                call synchronize_interface(egpu)
                 !call get_gpu_data(grid%m1*grid%n3p*grid%m3,rho,lGPU%rho)
                 !call synchronize()
             end if
         end if
 
         if (.not. globalW) then
-            call gpufree_interface(igpu, lGPU%work1)!cudafree(lGPU%work1)
-            call gpufree_interface(igpu, lGPU%work2)!cudafree(lGPU%work2)
+            call gpufree_interface(egpu, lGPU%work1)!cudafree(lGPU%work1)
+            call gpufree_interface(egpu, lGPU%work2)!cudafree(lGPU%work2)
         endif
     !     call synchronize()
         call f_timing(TCAT_PSOLV_COMPUT,'OF')
@@ -185,7 +169,7 @@ end subroutine apply_kernel
 
 !> calculate the integral between the array in zf and the array in rho
 !! copy the zf array in pot and sum with the array pot_ion if needed
-subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p,&
+subroutine finalize_hartree_results(sumpion,egpu,wGPU,resetGPU,pot_ion,m1,m2,m3p,&
      md1,md2,md3p,rho,zf,pot,eh)
     use f_enums
     use PSbase
@@ -196,7 +180,7 @@ subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p
     !if .true. the array pot is zf+pot_ion
     !if .false., pot is only zf
     logical, intent(in) :: sumpion
-    integer, intent(in) :: igpu !< integer variable controlling the gpu acceleration, igpu == 0 is CPU, 1 is CUDA, 2 is omp
+    type(f_enumerator), intent(in) :: egpu !< controls the gpu acceleration
     logical, intent(in) :: resetGPU
     type(GPU_workarrays), intent(inout) :: wGPU
     integer, intent(in) :: m1,m2,m3p !< dimension of the grid
@@ -219,35 +203,35 @@ subroutine finalize_hartree_results(sumpion,igpu,wGPU,resetGPU,pot_ion,m1,m2,m3p
     eh=0.0_dp
 
 
-    if(igpu > 0) then !GPU case
+    if(.not. classic(egpu)) then !GPU case
 
         !in VAC case, rho and zf are already on the card and untouched
         if (resetGPU .and. wGPU%stay_on_gpu /= 1) then
-            call reset_gpu_data_interface(igpu, m1*m2*m3p,rho,wGPU%rho)
-            call reset_gpu_data_interface(igpu, m1*m2*m3p,zf,wGPU%work1)
+            call reset_gpu_data_interface(egpu, m1*m2*m3p,rho,wGPU%rho)
+            call reset_gpu_data_interface(egpu, m1*m2*m3p,zf,wGPU%work1)
         end if
 
         if (sumpion) then
-            if (wGPU%pot_ion==0.d0) call gpumalloc_interface(igpu,m1*m2*m3p,wGPU%pot_ion) !instead of cudamalloc here
-            call reset_gpu_data_interface(igpu, m1*m2*m3p, pot_ion,wGPU%pot_ion)
+            if (wGPU%pot_ion==0.d0) call gpumalloc_interface(egpu,m1*m2*m3p,wGPU%pot_ion) !instead of cudamalloc here
+            call reset_gpu_data_interface(egpu, m1*m2*m3p, pot_ion,wGPU%pot_ion)
         end if
 
-        call unpad_data_interface(igpu, wGPU%work2,wGPU%work1,m1,m3p,m2, md1, md3p,md2)
+        call unpad_data_interface(egpu, wGPU%work2,wGPU%work1,m1,m3p,m2, md1, md3p,md2)
         !call unpad_data(wGPU%work2,wGPU%work1,m1,m3p,m2, md1, md3p,md2)
 
 
         if(wGPU%stay_on_gpu /= 1) then
-            call finalize_reduction_kernel_interface(igpu,sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
+            call finalize_reduction_kernel_interface(egpu,sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
                     wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,eh,1) !there may be a sync necessary again
             !call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p, wGPU%work2,&
             !        wGPU%rho, wGPU%pot_ion,wGPU%reduc,wGPU%ehart,1) !there may be a sync necessary again
-            call get_gpu_data_interface(igpu, m1*m2*m3p,pot,wGPU%rho)
-            call synchronize_interface(igpu)
+            call get_gpu_data_interface(egpu, m1*m2*m3p,pot,wGPU%rho)
+            call synchronize_interface(egpu)
             !call get_gpu_data(m1*m2*m3p,pot,wGPU%rho)
             !call synchronize()
         else
         !delay results retrieval to after communications have been finished
-            call finalize_reduction_kernel_interface(igpu,sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
+            call finalize_reduction_kernel_interface(egpu,sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
                     wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,eh,0)
             !call finalize_reduction_kernel(sumpion,m1,m2*m3p,md1,md2*md3p,wGPU%work2,&
             !        wGPU%rho,wGPU%pot_ion,wGPU%reduc,wGPU%ehart,0)            
