@@ -3589,12 +3589,12 @@ contains
          if (present(path)) then
             if (KEY_KEYS .in. dict) then
                iunit = 65
-               call f_open_file(iunit, path // trim(dict_value(dict // KEY_KEYS)), binary = .false.)
+               call f_open_file(iunit, path // trim(dict_value(dict // KEY_KEYS)), binary = .false., action = "read")
                call read_wfd_txt(iunit, lr%wfd)
                call f_close(iunit)
             else if (KEY_BINKEYS .in. dict) then
                iunit = 65
-               call f_open_file(iunit, path // trim(dict_value(dict // KEY_BINKEYS)), binary = .true.)
+               call f_open_file(iunit, path // trim(dict_value(dict // KEY_BINKEYS)), binary = .true., action = "read")
                call read_wfd_bin(iunit, lr%wfd)
                call f_close(iunit)
             end if
