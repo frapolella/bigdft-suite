@@ -2253,7 +2253,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   use f_enums
   use coeffs, only: calculate_density_kernel
   use numerics, only: onehalf,pi
-  use io, only: read_coeff_minbasis, read_matrix_local, readmywaves_linear_new
+  use io, only: open_coeff_minbasis, read_coeff_minbasis, read_matrix_local, readmywaves_linear_new
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_bigdft_profiling
@@ -2300,7 +2300,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
   real(gp), dimension(:,:,:), allocatable :: psppar
   real(gp), dimension(0:4,0:6) :: psppar_
   integer :: nzatom_, nelpsp_, ixc_, npspcode_
-  logical :: exists
+  logical :: exists, lbin
   real(kind=8) :: pnrm
   integer, dimension(:,:,:), pointer :: frag_env_mapping
   !type(work_mpiaccumulate) :: energs_work
@@ -2984,14 +2984,11 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
      ! in this case, ignore the coeffs/kernel associated with each individual fragment and take the coeffs/kernel from the full system
      ! this is only really useful in the case of embedded fragments, where both the fragment and full system coeffs/kernel are available
      else if (in%lin%kernel_restart_mode==LIN_RESTART_FULL_COEFF) then
-        ! LR: should add a check that the file exists...
-        full_filename=trim(in%dir_output)//'minBasis_coeff.bin'
-        unitwf = 99
-        call f_open_file(unitwf,file=trim(full_filename),binary=input_wf_format == WF_FORMAT_BINARY)
-
+        full_filename=trim(in%dir_output)//'minBasis_coeff'
+        call open_coeff_minbasis(unitwf, trim(full_filename), lbin)
         ! read in the coeff for ntmb * ntmb, but then copy only the relevant part since the size of coeff is really tmb%linmat%smat(2)%nfvctr, KSwfn%orbs%norbu, in%nspin
         coeff_tmp = f_malloc((/tmb%linmat%smat(2)%nfvctr, tmb%linmat%smat(2)%nfvctr, in%nspin/), id='coeff_tmp')
-        call read_coeff_minbasis(unitwf,input_wf_format == WF_FORMAT_PLAIN,iproc,tmb%orbs%norb,&
+        call read_coeff_minbasis(unitwf,.not.lbin,iproc,tmb%orbs%norb,&
              nelec,tmb%orbs%norbu,in%nspin,coeff_tmp,tmb%orbs%eval)
         call f_close(unitwf)
         do ispin=1,in%nspin
