@@ -28,9 +28,6 @@ program GPS_3D
    implicit none
    
    !now these parameters have to be specified from the command line
-!!$   integer, parameter :: n01 = 200
-!!$   integer, parameter :: n02 = 200
-!!$   integer, parameter :: n03 = 200
    integer, parameter :: nspden = 1
    character(len=4) :: PSol !, parameter :: PSol='PI'!'PCG' !    PCG = Preconditioned Conjugate Gradient Method.
                                              !    PI  = Polarization Iterative Method.
@@ -81,7 +78,7 @@ program GPS_3D
    logical :: logyes
    ! Now start modification for check.
    !real(kind=8), dimension(:,:,:,:,:), allocatable :: dens_check,pot_check
-   integer :: i_check,unt,igpu
+   integer :: i_check,unt
    ! To set 1 for normal run, 3 for check V[\rho,\epsilon] + V[\rho_ion,epsilon] is = to V[\rho + \rho_ion, epsilon]
    integer, parameter :: n_check = 1 
 
@@ -137,12 +134,7 @@ program GPS_3D
    if ('input' .in. options) &
         call dict_copy(dest=dict_input,src=options//'input')
 
-
    call dict_free(options)
-
-
-   igpu=0
-   if (usegpu) igpu=1
 
    n01=ndims(1)
    n02=ndims(2)

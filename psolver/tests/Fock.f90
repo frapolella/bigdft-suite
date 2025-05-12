@@ -32,7 +32,7 @@ program Fock_Operator_Program
     character(len=1) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
     real(f_double) :: offset,eexctX,tel,sfac,trm,ehartree_exp
     integer :: iproc,nproc,norb,norbu,norbd,norbpj,nspin,prc
-    integer :: i_stat,igpu,iorb,jproc,ndim,ngroup,isorb
+    integer :: i_stat,iorb,jproc,ndim,ngroup,isorb
     integer, dimension(3) :: nxyz
     real(f_double), dimension(3) :: hgrids
     type(OP2P_data) :: OP2P
@@ -208,25 +208,25 @@ program Fock_Operator_Program
     !     igpu=.if. pkernel%use_gpu_direct .then. pkernel%igpu .else. 0
     ! end if
     
-    call initialize_OP2P_data(OP2P,mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
+    call initialize_OP2P_data(OP2P,mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,pkernel%egpu,symmetric)
 
 
     !this part is also inaesthetic
-    if(pkernel%igpu>0 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
+    if(.not. classic(pkernel%egpu) .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
     !allocate work array for the internal exctx calculation
     rp_ij = f_malloc(ndim,id='rp_ij')
     eexctX=0.0d0
     !initialize the OP2P descriptor for the communication
-    call set_OP2P_iterator(pkernel%igpu, iproc,OP2P,iter,norbp(norb,nproc,iproc),psir,dpsir)
+    call set_OP2P_iterator(pkernel%egpu, iproc,OP2P,iter,norbp(norb,nproc,iproc),psir,dpsir)
     !main loop
     if (iproc == 0) call yaml_newline()
     OP2P_exctx_loop: do
 
         call f_routine(id='OP2P_communication_step')
         call f_timing(TCAT_PSOLV_COMMUN,'ON')
-        call OP2P_communication_step(pkernel%igpu,iproc,OP2P,iter)
+        call OP2P_communication_step(pkernel%egpu,iproc,OP2P,iter)
 
-        if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !this can be moved inside the communication step
+        if(.not. classic(pkernel%egpu)) call synchronize_interface(pkernel%egpu) !this can be moved inside the communication step
         call f_timing(TCAT_PSOLV_COMMUN,'OF')
         call f_release_routine()
 
@@ -237,7 +237,7 @@ program Fock_Operator_Program
             iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
             iter%phi_i,iter%phi_j,eexctX,rp_ij)
 
-        if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !syncrhonize added to have valid time in output and not just CPU time.
+        if(.not. classic(pkernel%egpu)) call synchronize_interface(pkernel%egpu) !syncrhonize added to have valid time in output and not just CPU time.
 
         if (iproc == 0) then
             !this part can be replaced by a progress bar
@@ -250,17 +250,17 @@ program Fock_Operator_Program
     end do OP2P_exctx_loop
 
     !we need to get the result back from the card (and synchronize with it, finally)
-    if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
+    if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu==1) then
         !here wrappers should be used
-        call get_gpu_data_interface(pkernel%igpu, 1, eexctX, pkernel%GPU%eexctX )
-        call synchronize_interface(pkernel%igpu)
+        call get_gpu_data_interface(pkernel%egpu, 1, eexctX, pkernel%GPU%eexctX )
+        call synchronize_interface(pkernel%egpu)
         !f_zero should go here
         !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
         !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
-        call gpumemset_interface(pkernel%igpu,pkernel%GPU%eexctX,0,1)
+        call gpumemset_interface(pkernel%egpu,pkernel%GPU%eexctX,0,1)
         pkernel%GPU%stay_on_gpu=0 !CB: why is this set to 0 now? The code is done?
     end if
-    call free_OP2P_data(pkernel%igpu, OP2P)
+    call free_OP2P_data(pkernel%egpu, OP2P)
     if (nproc > 1) call fmpi_allreduce(eexctX,1,op=FMPI_SUM)
     if (iproc == 0) then
         call yaml_map('Exact Exchange Energy',eexctX,fmt='(1pe18.11)')

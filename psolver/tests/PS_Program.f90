@@ -67,7 +67,8 @@ program PSolver_Program
 
 
   character(len=1) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
-  character(len=30) :: mode,info,filename
+  character(len=30) :: mode,info
+  character(len=max_field_length) :: filename
   real(kind=8), dimension(:,:,:), allocatable :: density,rhopot,potential,pot_ion
   type(coulomb_operator) :: karray
   integer, dimension(3) :: ndims

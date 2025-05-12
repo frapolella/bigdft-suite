@@ -16,6 +16,7 @@ subroutine MemoryEstimator(nproc,idsx,lr,norb,nspinor,nkpt,nprojel,nspin,itrpmax
   use locreg_operations, only: memspace_work_arrays_sumrho,memspace_work_arrays_locham
   use locregs
   use at_domain, only: domain_geocode
+  use gpu_utils_interfaces, only: egpu_CPU
   implicit none
 
   !Arguments
@@ -62,18 +63,18 @@ subroutine MemoryEstimator(nproc,idsx,lr,norb,nspinor,nkpt,nprojel,nspin,itrpmax
      n03=2*n3+2
 !!$  else if (lr%geocode == 'S') then
     case('S')
-     call S_FFT_dimensions(2*n1+2,2*n2+31,2*n3+2,m1,m2,m3,n01,n02,n03,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call S_FFT_dimensions(2*n1+2,2*n2+31,2*n3+2,m1,m2,m3,n01,n02,n03,md1,md2,md3,nd1,nd2,nd3,nproc,egpu_CPU(),.false.)
      n01=2*n1+2
      n02=2*n2+31
      n03=2*n3+2
 !!$  else if (lr%geocode == 'F') then
     case('F')
-     call F_FFT_dimensions(2*n1+31,2*n2+31,2*n3+31,m1,m2,m3,n01,n02,n03,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call F_FFT_dimensions(2*n1+31,2*n2+31,2*n3+31,m1,m2,m3,n01,n02,n03,md1,md2,md3,nd1,nd2,nd3,nproc,egpu_CPU(),.false.)
      n01=2*n1+31
      n02=2*n2+31
      n03=2*n3+31
     case('W')
-       call W_FFT_dimensions(2*n1+31,2*n2+31,2*n3+2,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+       call W_FFT_dimensions(2*n1+31,2*n2+31,2*n3+2,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu_CPU(),.false.)
        n01=2*n1+31
        n02=2*n2+31
        n03=2*n3+2

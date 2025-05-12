@@ -41,7 +41,7 @@ program PS_Check
   integer :: ncount0,ncount1,ncount_rate,ncount_max
   integer :: n01,n02,n03,itype_scf!,i_all,i_stat
   integer :: iproc,nproc,ierr,ispden
-  integer :: n_cell,igpu
+  integer :: n_cell
   integer, dimension(3) :: nxyz
   integer, dimension(3) :: ndims
   real(dp), dimension(:,:,:,:), pointer :: rhocore
@@ -105,8 +105,7 @@ program PS_Check
   n01=nxyz(1)
   n02=nxyz(2)
   n03=nxyz(3)
-  igpu=0
-  if (usegpu) igpu=1
+
   !print *,iproc,n01,n02,n03
 
   !Step size

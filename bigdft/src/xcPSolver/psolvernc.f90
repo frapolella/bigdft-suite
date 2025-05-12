@@ -37,6 +37,7 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
   use module_interfaces, only: xc_energy
   use at_domain, only: domain,domain_geocode
   use module_bigdft_arrays
+  use gpu_utils_interfaces, only: egpu_CPU
   implicit none
   !Arguments
   type(domain), intent(in) :: dom !< data type for the simulation domain
@@ -148,22 +149,22 @@ subroutine PSolver(dom,datacode,iproc,nproc,n01,n02,n03,xc,hgrids,&
      if (iproc==0 .and. wrtmsg) call PSolver_yaml('surfaces BC',n01,n02,n03,nproc,xc%ixc)
           !write(*,'(1x,a,3(i5),a,i5,a,i7,a)',advance='no')&
           !'PSolver, surfaces BC, dimensions: ',n01,n02,n03,'   proc',nproc,'  ixc:',ixc,' ... '
-     call S_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call S_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu_CPU(),.false.)
   else if (domain_geocode(dom) == 'F') then
      if (iproc==0 .and. wrtmsg) call PSolver_yaml('free BC',n01,n02,n03,nproc,xc%ixc)
           !write(*,'(1x,a,3(i5),a,i5,a,i7,a)',advance='no')&
           !'PSolver, free  BC, dimensions: ',n01,n02,n03,'   proc',nproc,'  ixc:',ixc,' ... '
-     call F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu_CPU(),.false.)
   else if (domain_geocode(dom)== 'W') then
      if (iproc==0 .and. wrtmsg) call PSolver_yaml('wires BC',n01,n02,n03,nproc,xc%ixc)
           !write(*,'(1x,a,3(i5),a,i5,a,i7,a)',advance='no')&
           !'PSolver, wires  BC, dimensions: ',n01,n02,n03,'   proc',nproc,'  ixc:',ixc,' ... '
-     call W_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call W_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu_CPU(),.false.)
   else if (domain_geocode(dom) == 'H') then
      if (iproc==0 .and. wrtmsg) call PSolver_yaml('Helmholtz Equation Solver',n01,n02,n03,nproc,xc%ixc)
           !write(*,'(1x,a,3(i5),a,i5,a,i7,a)',advance='no')&
           !'PSolver, Helmholtz Equation Solver, dimensions: ',n01,n02,n03,'   proc',nproc,'  ixc:',ixc,' ... '
-     call F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,0,.false.)
+     call F_FFT_dimensions(n01,n02,n03,m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3,nproc,egpu_CPU(),.false.)
   else
      stop 'PSolver: geometry code not admitted'
   end if

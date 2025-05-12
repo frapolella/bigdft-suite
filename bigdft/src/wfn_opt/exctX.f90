@@ -460,7 +460,8 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   type(OP2P_iterator) :: iter
   type(wvf_manager) :: manager
   type(wvf_mesh_view) :: tmp
-  integer :: ndim, ngroup, igpu, gpudirect, prc
+  integer :: ndim, ngroup, gpudirect, prc
+  type(f_enumerator) :: egpu
   logical :: symmetric
   real(gp) :: sfac
   real(f_double) :: tel,trm
@@ -502,7 +503,7 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   !if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
   !Comment because the test is not fully operational.
 !!$ call OP2P_unitary_test(bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric)
-  call PS_get_GPU_setup(pkernel,igpu,gpudirect)
+  call PS_get_GPU_setup(pkernel,egpu,gpudirect)
   ! if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
   !    igpu=0
   !    if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
@@ -513,10 +514,10 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   ! !check that we did not deactivate gpudirect manually
   ! if(igpu==1 .and. pkernel%use_gpu_direct) gpudirect=1
 
-  if (pkernel%igpu > 0 .and. igpu == 0 .and. iproc==0) then
+  if (.not. classic(pkernel%egpu) .and. classic(egpu).and. iproc==0) then
      call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
   end if
-  call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,pkernel%igpu,symmetric)
+  call initialize_OP2P_data(OP2P,bigdft_mpi%mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,pkernel%egpu,symmetric)
 
   !initialization deactivates gpudirect if not enough memory (these parts should go via accessors in the PS_set_options somehow)
   if(gpudirect==1 .and. OP2P%gpudirect==1) pkernel%GPU%stay_on_gpu=1
@@ -525,20 +526,20 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   rp_ij = f_malloc(ndim,id='rp_ij')
   eexctX=0.0_gp
   !initialize the OP2P descriptor for the communication
-  call set_OP2P_iterator(pkernel%igpu, iproc,OP2P,iter,psi_ob%orbs%norbp,psir,pot(1:OP2P%ndim*psi_ob%orbs%norbp))!vpsi_tmp)
+  call set_OP2P_iterator(pkernel%egpu, iproc,OP2P,iter,psi_ob%orbs%norbp,psir,pot(1:OP2P%ndim*psi_ob%orbs%norbp))!vpsi_tmp)
   !main loop
   if (iproc == 0) call yaml_newline()
   OP2P_exctx_loop: do
-     call OP2P_communication_step(pkernel%igpu, iproc,OP2P,iter)
+     call OP2P_communication_step(pkernel%egpu, iproc,OP2P,iter)
 
-     if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu)
+     if(.not. classic(pkernel%egpu)) call synchronize_interface(pkernel%egpu)
 
      if (iter%event == OP2P_EXIT) exit OP2P_exctx_loop
      call internal_calculation_exctx(iter%istep,sfac,pkernel,psi_ob%orbs%norb,psi_ob%orbs%occup,psi_ob%orbs%spinsgn,&
           iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
           iter%phi_i,iter%phi_j,eexctX,rp_ij)
 
-     if(pkernel%igpu>0) call synchronize_interface(pkernel%igpu) !sync for correct timing on host side. Not required for correctness
+     if(classic(pkernel%egpu)) call synchronize_interface(pkernel%egpu) !sync for correct timing on host side. Not required for correctness
 
      if (iproc == 0) then
         call OP2P_info(iter,OP2P,prc,tel,trm)
@@ -549,17 +550,17 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
   end do OP2P_exctx_loop
 
   !we need to get the result back from the card (and synchronize with it, finally)
-  if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
+  if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu==1) then
      !call get_gpu_data(1, eH_KS%eexctX, pkernel%GPU%eexctX )
      !call synchronize()
      !call cudamemset(pkernel%GPU%eexctX,0,1,i_stat)
      !if (i_stat /= 0) call f_err_throw('error cudamalloc eexctX_GPU (GPU out of memory ?) ')
      !              pkernel%stay_on_gpu=0
-     call get_gpu_data_interface(pkernel%igpu, 1, eexctX, pkernel%GPU%eexctX)
-     call synchronize_interface(pkernel%igpu)
-     call gpumemset_interface(pkernel%igpu, pkernel%GPU%eexctX,0,1)
+     call get_gpu_data_interface(pkernel%egpu, 1, eexctX, pkernel%GPU%eexctX)
+     call synchronize_interface(pkernel%egpu)
+     call gpumemset_interface(pkernel%egpu, pkernel%GPU%eexctX,0,1)
   end if
-  call free_OP2P_data(pkernel%igpu, OP2P)
+  call free_OP2P_data(pkernel%egpu, OP2P)
   if (nproc>1) call fmpi_allreduce(eexctX,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
   !call f_memcpy(n=ndim*orbs%norbp,src=vpsi_tmp(1,1),dest=pot(ispot))
   call f_free(nobj_par)
