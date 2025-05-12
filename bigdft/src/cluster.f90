@@ -1144,7 +1144,8 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
         ! Write virtual wavefunctions in ETSF format
         if (in%output_wf /= ENUM_EMPTY  .and. abs(in%norbv) > 0) then
            call  writemywaves(iproc,trim(in%dir_output) // "virtuals", toi(in%output_wf), &
-                KSwfn%Lzd,VTwfn%orbs,atoms,rxyz,VTwfn%psi)
+                KSwfn%Lzd,VTwfn%orbs,atoms,rxyz,VTwfn%psi, &
+                exportGlr = trim(in%dir_output) // 'glr.dat')
         end if
 
         if (trim(in%dir_perturbation)/='none/') then !input variable for the Completeness relation expression
