@@ -25,6 +25,7 @@ program PS_StressCheck
   use f_utils
   use at_domain
   use PStypes
+  use gpu_utils_interfaces, only: egpu_CPU
   implicit none
   !include 'mpif.h'
   !Order of interpolating scaling function
@@ -260,7 +261,7 @@ program PS_StressCheck
         call yaml_map('PSolver, surface BC', (/ n01,n02,n03/))
         call yaml_map('processes',nproc)
      end if
-     call new_S_grid(n01,n02,n03,grid,nproc,0,.false.)
+     call new_S_grid(n01,n02,n03,grid,nproc,egpu_CPU(),.false.)
   
   case('F')
 
@@ -269,7 +270,7 @@ program PS_StressCheck
         call yaml_map('PSolver, free BC', (/ n01,n02,n03 /))
         call yaml_map('processes',nproc)
      end if
-     call new_F_grid(n01,n02,n03,grid,nproc,0,.false.)
+     call new_F_grid(n01,n02,n03,grid,nproc,egpu_CPU(),.false.)
   
   case('W')
     
@@ -278,7 +279,7 @@ program PS_StressCheck
         call yaml_map('PSolver, wire BC', (/ n01,n02,n03 /))
         call yaml_map('processes',nproc)
      end if
-     call new_W_grid(n01,n02,n03,grid,nproc,0,.false.)
+     call new_W_grid(n01,n02,n03,grid,nproc,egpu_CPU(),.false.)
      
   case('H')
    
@@ -287,7 +288,7 @@ program PS_StressCheck
         call yaml_map('PSolver, Helmholtz Equation Solver', (/ n01,n02,n03 /))
         call yaml_map('processes',nproc)
      end if
-     call new_F_grid(n01,n02,n03,grid,nproc,0,.false.)
+     call new_F_grid(n01,n02,n03,grid,nproc,egpu_CPU(),.false.)
   
   end select
 

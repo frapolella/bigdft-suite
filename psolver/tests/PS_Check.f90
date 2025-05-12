@@ -320,6 +320,7 @@ contains
        density,potential,pkernel)
     use Poisson_Solver
     use dynamic_memory
+    use gpu_utils_interfaces, only: egpu_CPU
     implicit none
     character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
     character(len=1), intent(in) :: distcode
@@ -354,7 +355,7 @@ contains
 
 
     call PS_dim4allocation(geocode,distcode,iproc,nproc,n01,n02,n03,.false.,.false.,&
-         0,n3d,n3p,n3pi,i3xcsh,i3s)
+         egpu_CPU(),n3d,n3p,n3pi,i3xcsh,i3s)
 
     istpot=1
     i3sd=1
@@ -434,6 +435,7 @@ contains
        density,potential,pot_ion,pkernel)
     use Poisson_Solver
     use dynamic_memory
+    use gpu_utils_interfaces, only: egpu_CPU
     implicit none
     character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
     character(len=1), intent(in) :: distcode
@@ -458,7 +460,7 @@ contains
     nullify(rhocore)
 
     call PS_dim4allocation(geocode,distcode,pkernel%mpi_env%iproc,pkernel%mpi_env%nproc,n01,n02,n03,.false.,.false.,&
-         0,n3d,n3p,n3pi,i3xcsh,i3s)
+         egpu_CPU(),n3d,n3p,n3pi,i3xcsh,i3s)
 
     istpot=1
     i3sd=1

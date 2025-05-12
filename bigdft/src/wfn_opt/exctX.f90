@@ -539,7 +539,7 @@ subroutine exact_exchange_potential_op2p(psi_ob,iproc,nproc,glr,pkernel,pot,eexc
           iter%remote_result,iter%nloc_i,iter%nloc_j,iter%isloc_i,iter%isloc_j,&
           iter%phi_i,iter%phi_j,eexctX,rp_ij)
 
-     if(classic(pkernel%egpu)) call synchronize_interface(pkernel%egpu) !sync for correct timing on host side. Not required for correctness
+     if(.not. classic(pkernel%egpu)) call synchronize_interface(pkernel%egpu) !sync for correct timing on host side. Not required for correctness
 
      if (iproc == 0) then
         call OP2P_info(iter,OP2P,prc,tel,trm)
