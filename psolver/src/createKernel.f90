@@ -720,6 +720,9 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
         call set_offload_device(kernel%igpu)
 
         if (kernel%mpi_env%iproc == 0) then
+            ! must call alloc_GPU_workarrays before create_GPU_plans
+            ! as alloc_GPU_workarrays sets kernel%GPU%geo
+            call alloc_GPU_workarrays(kernel%GPU, kernel%igpu, geocode, i_stat)
             call create_GPU_plans(kernel%igpu, kernel%GPU, n)
         end if
 
@@ -773,7 +776,6 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             call gpu_3d_psolver_set_kernel_interface(kernel%igpu, kernel%GPU%handle, pkernel2)
             if (dump) call yaml_map('Kernel Copied on GPU',.true.)
 
-            call alloc_GPU_workarrays(kernel%GPU, sizek, kernel%igpu, geocode, i_stat)
             !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
             if (kernel%opt%keepGPUmemory) then
                 !if (kernel%igpu == 2 .or. kernel%igpu == 3) then !we use dbfft and do not pad with 0s explicitly.

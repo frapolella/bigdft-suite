@@ -1029,12 +1029,12 @@ contains
         alloc = (w%work1 /= 0 .and. w%work2 /= 0)
     end function allocated_inner_GPU_workarrays
 
-    subroutine alloc_GPU_workarrays(w, nsizek, igpu, geocode, i_stat)
+    subroutine alloc_GPU_workarrays(w, igpu, geocode, i_stat)
         use dynamic_memory
         use dictionaries, only: f_err_throw
         implicit none
         type(GPU_workarrays), intent(inout) :: w
-        integer, intent(in) :: nsizek, igpu
+        integer, intent(in) :: igpu
         character(len = 1), intent(in) :: geocode
         integer, intent(out) :: i_stat
 
