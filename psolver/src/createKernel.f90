@@ -723,7 +723,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
         if (kernel%mpi_env%iproc == 0) then
             ! must call alloc_GPU_workarrays before create_GPU_plans
             ! as alloc_GPU_workarrays sets kernel%GPU%geo
-            call alloc_GPU_workarrays(kernel%GPU, kernel%igpu, geocode, i_stat)
+            call alloc_GPU_workarrays(kernel%GPU, kernel%egpu, geocode, i_stat)
+            call create_GPU_plans(kernel%egpu, kernel%GPU, n)
         end if
 
         call estimate_memory_needs(kernel, n, int(mynproc_node,kind=8), gpuPCGRed) !LG: why longs?
