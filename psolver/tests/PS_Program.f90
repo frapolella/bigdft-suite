@@ -121,7 +121,7 @@ program PSolver_Program
    if (.not. file_exists) call f_err_throw('File "'//trim(filename)//'" not found')
    call mpi_environment_set(mpi_env,iproc,nproc,fmpi_comm(),nproc)
    call yaml_parse_from_file(inputfile, trim(filename), mpi_env=mpi_env)
-   call yaml_map('Default input file values', inputfile)
+   if (iproc==0) call yaml_map('Default input file values', inputfile)
    call dict_copy(dict,inputfile//0)
    call dict_free(inputfile)
   end if
@@ -134,7 +134,6 @@ program PSolver_Program
   angdeg=options//'angdeg'
   input=options .get. 'input'
   call dict_copy(dict,input) !null if absent
-
   call dict_free(options)
 
   alpha = angdeg(1)/180.0_f_double*pi!2.0_dp*datan(1.0_dp) !to be modified
