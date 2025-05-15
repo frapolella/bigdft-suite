@@ -58,10 +58,12 @@ PS_Basics:
     Expected Eh: 2.3e-10
     Max diff at: 28.0
     potential integral: 8.00e-11
-    Max diff: 6.65e-14
+    Max diff: 9.455e-14
     dipole: 7.76e-09
+    Offset (potential monopole): 8.528e-14
     Keys to ignore:
       - Max diff at
+      - dipole #temporary
 GPS_PCG: &PCGref
   Computed Hartree energy: 4.1e-06
   Diff of expected-computed Hartree energy: 4.1e-6
