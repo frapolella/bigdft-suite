@@ -18,8 +18,8 @@ import os
 parser = UniParse.UniParser(
     description='Regression checker', method='argparse')
 
-parser.option('-p', '--python', dest='python', default="python",
-              help="python executable (default: python)")
+parser.option('-p', '--python', dest='python', default="$PYTHON",
+              help="python executable (default: $PYTHON")
 parser.option('-f', '--fldiff', dest='fldiff', default="/dev/null",
               help="script file performing fldiff (default: /dev/null)",
               metavar='FILE')
