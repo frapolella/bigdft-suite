@@ -90,7 +90,7 @@ CLEANFILES = malloc.prc time.prc *.out.yaml *.report.yaml report report_remarks 
 check: $(mpi_regtest) #PS_Basics.out.yaml PS_Check.out.yaml PS_Check.ref.yaml tols.yaml report
 
 report: PS_Basics.report.yaml PS_Check.report.yaml PS_Basics.report.yaml
-	@if test $(MAKELEVEL) = 0 ; then python @FUTILE_PYTHONDIR@/report.py ; fi
+	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) @FUTILE_PYTHONDIR@/report.py ; fi
 
 PS_Basics.report.yaml: PS_Basics.ref.yaml PS_Basics.out.yaml
 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \

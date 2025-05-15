@@ -211,11 +211,11 @@ module overlap_point_to_point
         nullify(OP2P%resw)
       end subroutine nullify_OP2P_data
 
-    subroutine free_OP2P_pointer(igpu, OP2P, ptr)
+    subroutine free_OP2P_pointer(egpu, OP2P, ptr)
         use dynamic_memory
         use gpu_utils_interfaces, only: gpufree_interface
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(OP2P_pointer), dimension(:,:), pointer :: ptr
         type(OP2P_data), intent(inout) :: OP2P
         !local variables
@@ -230,7 +230,7 @@ module overlap_point_to_point
                     if(OP2P%gpudirect /= 1) then
                         call f_free_ptr(ptr(i,j)%ptr)
                     else
-                        call gpufree_interface(igpu, ptr(i,j)%ptr_gpu)
+                        call gpufree_interface(egpu, ptr(i,j)%ptr_gpu)
                     end if
                 end do
             end do
@@ -317,17 +317,18 @@ module overlap_point_to_point
 
     end subroutine free_local_data
 
-    subroutine gpu_estimate_memory_needs_gpudirect(igpu, iproc, nproc, OP2P, symmetric)
+    subroutine gpu_estimate_memory_needs_gpudirect(egpu, iproc, nproc, OP2P, symmetric)
         use iso_c_binding
         use yaml_output
         use wrapper_MPI
         use f_ternary
-        use gpu_utils_interfaces, only: gpugetdevicecount_interface, gpu_get_mem_info_interface
+        use gpu_utils_interfaces, only: gpugetdevicecount_interface, gpu_get_mem_info_interface, MODEL_CUDA
 
         implicit none
         integer(kind=C_SIZE_T) :: freeGPUSize, totalGPUSize, gpudirectresSize,gpudirectdataSize,phimemSize
         logical, intent(inout) :: symmetric
-        integer, intent(in) :: iproc, nproc, igpu
+        integer, intent(in) :: iproc, nproc
+        type(f_enumerator), intent(in) :: egpu
         integer :: i, igroup, iproc_node, nproc_node, ndevices, memory_requ_factor
         type(OP2P_data), intent(inout) :: OP2P
         real(wp) alpha
@@ -346,9 +347,9 @@ module overlap_point_to_point
 
         !get number of GPus on the node
         !call cudagetdevicecount(ndevices)
-        call gpugetdevicecount_interface(igpu, ndevices)
+        call gpugetdevicecount_interface(egpu, ndevices)
         
-        call gpu_get_mem_info_interface(igpu, freeGPUSize,totalGPUSize)
+        call gpu_get_mem_info_interface(egpu, freeGPUSize,totalGPUSize)
 
         do i=1,2
             do igroup=1,OP2P%ngroupp
@@ -366,7 +367,7 @@ module overlap_point_to_point
 
         phimemSize=OP2P%ndim*sum(OP2P%nobj_par(iproc,:))*2*sizeof(alpha)
 
-        if (igpu == 1) then !CUDA case
+        if (egpu .hasattr. MODEL_CUDA) then !CUDA case
             memory_requ_factor = nproc_node/ndevices
         end if !nothing to be done in SYCL case since we implicitly assume that one rank was pinned to one device
 
@@ -399,18 +400,18 @@ module overlap_point_to_point
 
     end subroutine gpu_estimate_memory_needs_gpudirect
 
-    subroutine initialize_OP2P_data(OP2P,mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,igpu,&
+    subroutine initialize_OP2P_data(OP2P,mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,egpu,&
             symmetric,nearest_neighbor,tag_offset)
         use dynamic_memory
         use wrapper_MPI
         use yaml_strings
         use dictionaries, only: f_err_throw
-        use gpu_utils_interfaces, only: gpumalloc_interface
-
+        use gpu_utils_interfaces, only: gpumalloc_interface, MODEL_NONE
         implicit none
         !>flag indicating the symmetricity of the operation. This reflects in the communication scheduling
         logical, intent(inout) :: symmetric
-        integer, intent(in) :: mpi_comm,iproc,nproc,ngroup,ndim,igpu
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: mpi_comm,iproc,nproc,ngroup,ndim
         integer, dimension(0:nproc-1,ngroup), intent(in) :: nobj_par
         type(OP2P_data), intent(out) :: OP2P
         logical, intent(in), optional :: nearest_neighbor
@@ -491,7 +492,8 @@ module overlap_point_to_point
             end if
         end do
 
-        if(igpu > 0) call gpu_estimate_memory_needs_gpudirect(igpu, iproc, nproc, OP2P, symmetric)
+        if(.not. (egpu .hasattr. MODEL_NONE)) &
+            call gpu_estimate_memory_needs_gpudirect(egpu, iproc, nproc, OP2P, symmetric)
 
         !decide the strategy for the communication
         if (symmetric) then
@@ -593,7 +595,7 @@ module overlap_point_to_point
                         f_malloc_ptr([OP2P%ndim, maxval(OP2P%nobj_par(:,OP2P%group_id(igroup)))],&
                         id='dataw'+yaml_toa(igroup)+yaml_toa(i))
                 else
-                    call gpumalloc_interface(igpu, OP2P%ndim*maxval(OP2P%nobj_par(:,OP2P%group_id(igroup))),&
+                    call gpumalloc_interface(egpu, OP2P%ndim*maxval(OP2P%nobj_par(:,OP2P%group_id(igroup))),&
                                     OP2P%dataw(igroup,i)%ptr_gpu)
                     !if (i_stat /= 0) print *,'error cudamalloc dataw GPU',i_stat
                 end if
@@ -609,7 +611,7 @@ module overlap_point_to_point
                             f_malloc_ptr([OP2P%ndim, maxval(OP2P%nobj_par(:,OP2P%group_id(igroup)))],&
                             id='resw'+yaml_toa(igroup)+yaml_toa(i))
                     else
-                        call gpumalloc_interface(igpu, OP2P%ndim* maxval(OP2P%nobj_par(:,OP2P%group_id(igroup))),&
+                        call gpumalloc_interface(egpu, OP2P%ndim* maxval(OP2P%nobj_par(:,OP2P%group_id(igroup))),&
                             OP2P%resw(igroup,i)%ptr_gpu)
                         !if (i_stat /= 0) print *,'error cudamalloc resw GPU',i_stat
                     end if
@@ -629,13 +631,13 @@ module overlap_point_to_point
     end subroutine initialize_OP2P_data
 
     !> type to control the communication scheduling
-    subroutine free_OP2P_data(igpu, OP2P)
+    subroutine free_OP2P_data(egpu, OP2P)
         use wrapper_MPI
         use dictionaries, only: f_err_throw
         use yaml_strings
         use dynamic_memory
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(OP2P_data), intent(inout) :: OP2P
         !local variables
         integer :: iproc
@@ -669,18 +671,19 @@ module overlap_point_to_point
         call f_free_ptr(OP2P%ranks)
         call f_free_ptr(OP2P%nobj_par)
         call f_free_ptr(OP2P%objects_id)
-        call free_OP2P_pointer(igpu, OP2P,OP2P%dataw)
-        call free_OP2P_pointer(igpu, OP2P,OP2P%resw)
+        call free_OP2P_pointer(egpu, OP2P,OP2P%dataw)
+        call free_OP2P_pointer(egpu, OP2P,OP2P%resw)
         call nullify_OP2P_data(OP2P)
     end subroutine free_OP2P_data
 
 
     !> Create an iterator iter from OP2P object.
-    subroutine set_OP2P_iterator(igpu,iproc,OP2P,iter,norbp,data,res)
+    subroutine set_OP2P_iterator(egpu,iproc,OP2P,iter,norbp,data,res)
         use f_utils
         use gpu_utils_interfaces, only: gpumalloc_interface, reset_gpu_data_interface, synchronize_interface
         implicit none
-        integer, intent(in) :: igpu,norbp,iproc
+        type(f_enumerator), intent(in) :: egpu        
+        integer, intent(in) :: norbp,iproc
         type(OP2P_data), intent(in) :: OP2P
         type(OP2P_iterator), intent(out) :: iter
         !todo: make res optional if the loop does not need it
@@ -702,19 +705,19 @@ module overlap_point_to_point
 
             ! initialize GPU arrays that will hold the data for all the computation
             !call cudamalloc(OP2P%ndim*norbp,iter%phi_i%data_GPU, i_stat)
-            call gpumalloc_interface(igpu,OP2P%ndim*norbp,iter%phi_i%data_GPU)
+            call gpumalloc_interface(egpu,OP2P%ndim*norbp,iter%phi_i%data_GPU)
             !if (i_stat /= 0) print *,'error cudamalloc data_GPU',i_stat
-            call reset_gpu_data_interface(igpu, OP2P%ndim*norbp,data,iter%phi_i%data_GPU)
+            call reset_gpu_data_interface(egpu, OP2P%ndim*norbp,data,iter%phi_i%data_GPU)
 
             !call cudamalloc(OP2P%ndim*norbp,iter%phi_i%res_GPU,i_stat)
-            call gpumalloc_interface(igpu, OP2P%ndim*norbp,iter%phi_i%res_GPU)
+            call gpumalloc_interface(egpu, OP2P%ndim*norbp,iter%phi_i%res_GPU)
             !if (i_stat /= 0) print *,'error cudamalloc res_GPU',i_stat
             !is this necessary?
             !call cudamemset(iter%phi_i%res_GPU, 0, OP2P%ndim*norbp,i_stat)
-            call reset_gpu_data_interface(igpu, OP2P%ndim*norbp,res,iter%phi_i%res_GPU)
+            call reset_gpu_data_interface(egpu, OP2P%ndim*norbp,res,iter%phi_i%res_GPU)
             !if (i_stat /= 0) print *,'error cudamemset phi_i%res_GPU',i_stat
 
-            call synchronize_interface(igpu)
+            call synchronize_interface(egpu)
 
         end if
 
@@ -936,14 +939,15 @@ module overlap_point_to_point
 
     end subroutine P2P_data
 
-    subroutine P2P_res(igpu, iproc,OP2P,phi)!,dpsiw)
+    subroutine P2P_res(egpu, iproc,OP2P,phi)!,dpsiw)
         use wrapper_MPI
         use dynamic_memory
         use mpif_module, only: MPI_DOUBLE_PRECISION
         use wrapper_linalg
-        use gpu_utils_interfaces, only: copy_gpu_data_interface, synchronize_interface, poisson_daxpy_interface
+        use gpu_utils_interfaces, only: copy_gpu_data_interface, synchronize_interface, gpu_daxpy_interface
         implicit none
-        integer, intent(in) :: igpu, iproc
+        integer, intent(in) :: iproc
+        type(f_enumerator), intent(in) :: egpu
         type(OP2P_data), intent(inout) :: OP2P
         type(local_data), intent(inout) :: phi
         integer :: norbp!,norbp_max
@@ -984,7 +988,7 @@ module overlap_point_to_point
                         !call poisson_cublas_daxpy(OP2P%ndim*OP2P%nobj_par(iproc,igr),1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
                         !   !dpsiw(1,1,igroup,OP2P%irecv_res),1,&
                         !    phi%res_GPU,1,jshift)
-                        call poisson_daxpy_interface(igpu,OP2P%ndim*OP2P%nobj_par(iproc,igr),&
+                        call gpu_daxpy_interface(egpu,OP2P%ndim*OP2P%nobj_par(iproc,igr),&
                             1.0_wp,OP2P%resw(igroup,OP2P%irecv_res)%ptr_gpu,1,&
                             phi%res_GPU,1,jshift)
                     end if
@@ -1010,9 +1014,9 @@ module overlap_point_to_point
                         tag=OP2P_tag(OP2P,iproc,back=.true.),comm=OP2P%mpi_comm,&
                         request=OP2P%requests_res(OP2P%nres_comms),simulate=OP2P%simulate,verbose=OP2P%verbose)
                 else
-                    call copy_gpu_data_interface(igpu, OP2P%ndim* maxval(OP2P%nobj_par(:,OP2P%group_id(igroup))),&
+                    call copy_gpu_data_interface(egpu, OP2P%ndim* maxval(OP2P%nobj_par(:,OP2P%group_id(igroup))),&
                             OP2P%resw(igroup,OP2P%isend_res)%ptr_gpu,OP2P%resw(igroup,3)%ptr_gpu)
-                    call synchronize_interface(igpu)
+                    call synchronize_interface(egpu)
                     call fmpi_send(OP2P%resw(igroup,OP2P%isend_res)%ptr_gpu,&!dpsiw(1,1,igroup,OP2P%isend_res),&
                         count,dest=dest,&
                         tag=OP2P_tag(OP2P,iproc,back=.true.),comm=OP2P%mpi_comm,&
@@ -1127,12 +1131,13 @@ module overlap_point_to_point
 
 
     !> Communication step using OP2P data + an iterator iter over OP2P.
-    subroutine OP2P_communication_step(igpu, iproc,OP2P,iter)
+    subroutine OP2P_communication_step(egpu, iproc,OP2P,iter)
         use wrapper_MPI
         use f_utils, only: f_zero
         use gpu_utils_interfaces, only: gpumemset_interface, get_gpu_data_interface, gpufree_interface, synchronize_interface
         implicit none
-        integer, intent(in) :: igpu, iproc
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: iproc
         type(OP2P_data), intent(inout) :: OP2P
         type(OP2P_iterator), intent(inout) :: iter
         !local variables
@@ -1155,7 +1160,7 @@ module overlap_point_to_point
                         else
                             norbp=maxval(OP2P%nobj_par(:,OP2P%group_id(igroup)))
                             !call cudamemset(OP2P%resw(igroup,3)%ptr_gpu, 0, OP2P%ndim*norbp,i_stat)
-                            call gpumemset_interface(igpu,OP2P%resw(igroup,3)%ptr_gpu, 0, OP2P%ndim*norbp)
+                            call gpumemset_interface(egpu,OP2P%resw(igroup,3)%ptr_gpu, 0, OP2P%ndim*norbp)
                         end if
                     end if
                 end do
@@ -1190,9 +1195,9 @@ module overlap_point_to_point
             !verify that the messages have been passed
             call fmpi_waitall(OP2P%ndata_comms,OP2P%requests_data,&
                 simulate=OP2P%simulate)
-            if(OP2P%gpudirect == 1) call synchronize_interface(igpu)
+            if(OP2P%gpudirect == 1) call synchronize_interface(egpu)
             !if we come here this section can be done nonetheless
-            call P2P_res(igpu, iproc,OP2P,iter%phi_i)!,OP2P%resw)
+            call P2P_res(egpu, iproc,OP2P,iter%phi_i)!,OP2P%resw)
 
             if (OP2P%istep>1) OP2P%isend_res=3-OP2P%isend_res
             OP2P%isend_data=3-OP2P%isend_data
@@ -1203,15 +1208,15 @@ module overlap_point_to_point
 
         !retrieve result from GPU
         if(OP2P%gpudirect == 1) then
-            call get_gpu_data_interface(igpu, OP2P%ndim*sum(OP2P%nobj_par(iproc,:)),iter%phi_i%res,iter%phi_i%res_GPU)
+            call get_gpu_data_interface(egpu, OP2P%ndim*sum(OP2P%nobj_par(iproc,:)),iter%phi_i%res,iter%phi_i%res_GPU)
             !call get_gpu_data(OP2P%ndim*sum(OP2P%nobj_par(iproc,:)),iter%phi_i%data,iter%phi_i%data_GPU)
             if(C_ASSOCIATED(iter%phi_i%data_GPU)) then
-                call gpufree_interface(igpu, iter%phi_i%data_GPU)
+                call gpufree_interface(egpu, iter%phi_i%data_GPU)
                 iter%phi_i%data_GPU=C_NULL_PTR
             end if
-            call synchronize_interface(igpu)
+            call synchronize_interface(egpu)
             if(C_ASSOCIATED(iter%phi_i%res_GPU )) then
-                call gpufree_interface(igpu,iter%phi_i%res_GPU)
+                call gpufree_interface(egpu,iter%phi_i%res_GPU)
                 iter%phi_i%res_GPU=C_NULL_PTR
             end if
         end if
@@ -1244,16 +1249,18 @@ module overlap_point_to_point
 
 
     !> Unitary test for the Overlap point-to-point.
-    subroutine OP2P_unitary_test(igpu, mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric,nearest_neighbor,assert)
+    subroutine OP2P_unitary_test(egpu, mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,symmetric,nearest_neighbor,assert)
         use yaml_output, only: yaml_map
         use yaml_strings
         use dictionaries, only: f_err_throw
         use f_utils
+        use gpu_utils_interfaces, only: egpu_CPU
         implicit none
         !Arguments
         !>flag indicating the symmetricity of the operation. This reflects in the communication scheduling
         logical, intent(inout) :: symmetric
-        integer, intent(in) :: igpu, mpi_comm,iproc,nproc,ngroup,ndim !< MPI data
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: mpi_comm,iproc,nproc,ngroup,ndim !< MPI data
         integer, dimension(0:nproc-1,ngroup), intent(in) :: nobj_par
         logical, intent(in), optional :: nearest_neighbor,assert
         !local variables
@@ -1264,9 +1271,9 @@ module overlap_point_to_point
         asst=.false.
         if (present(assert)) asst=assert
         !first initialize the OP2P data
-        call initialize_OP2P_data(OP2P,mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,0,symmetric,nearest_neighbor)
+        call initialize_OP2P_data(OP2P,mpi_comm,iproc,nproc,ngroup,ndim,nobj_par,egpu_CPU(),symmetric,nearest_neighbor)
 
-        if (.not. OP2P_test(igpu, iproc,nproc,OP2P,maxdiff,asst)) then
+        if (.not. OP2P_test(egpu, iproc,nproc,OP2P,maxdiff,asst)) then
             if (iproc==0) call f_err_throw('OP2P Unitary test not passed, maxdiff='+maxdiff**'(1pe12.5)')
         end if
         if (asst) then
@@ -1274,12 +1281,12 @@ module overlap_point_to_point
         else if (iproc==0)  then
             call yaml_map('OP2P unitary test error',maxdiff)
         end if
-        call free_OP2P_data(igpu, OP2P)
+        call free_OP2P_data(egpu, OP2P)
     end subroutine OP2P_unitary_test
 
      !> Test the coherence of the OP2P scheme within the chosen repartition.
      !! this subroutine might be useful to detect if some problem exists in a particular run.
-     function OP2P_test(igpu,iproc,nproc,OP2P,maxdiff,quiet) result(passed)
+     function OP2P_test(egpu,iproc,nproc,OP2P,maxdiff,quiet) result(passed)
        use yaml_output, only: yaml_comment
        use yaml_strings
        use wrapper_MPI
@@ -1288,7 +1295,8 @@ module overlap_point_to_point
        implicit none
        !Arguments
        logical, intent(in) :: quiet
-       integer, intent(in) :: igpu,iproc,nproc
+       integer, intent(in) :: iproc,nproc
+       type(f_enumerator), intent(in) :: egpu       
        real(wp), intent(out) :: maxdiff
        type(OP2P_data), intent(inout) :: OP2P
        logical :: passed
@@ -1312,11 +1320,11 @@ module overlap_point_to_point
 
        call test_data(iproc,OP2P,norbp,data)
 
-       call set_OP2P_iterator(igpu,iproc,OP2P,iter,norbp,data,res)
+       call set_OP2P_iterator(egpu,iproc,OP2P,iter,norbp,data,res)
 
        etot=0.0_wp
         OP2P_loop: do
-          call OP2P_communication_step(igpu,iproc,OP2P,iter)
+          call OP2P_communication_step(egpu,iproc,OP2P,iter)
           if (iter%event == OP2P_EXIT) exit
           !otherwise calculate
           call simulate_OP2P_calculation(iter%igroup,iter%istep,iter%remote_result,&

@@ -9,9 +9,6 @@
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    Christoph Bauinger
-
-
-
 module gpu_fft_interfaces
     use f_precisions, only: f_address, f_double
     use dictionaries, only: f_err_throw
@@ -40,9 +37,11 @@ module gpu_fft_interfaces
 
 contains
     !> GPU interface to the pad_data function
-    subroutine pad_data_interface(igpu, h_data, d_data, m1, m2, m3, md1, md2, md3)
+    subroutine pad_data_interface(egpu, h_data, d_data, m1, m2, m3, md1, md2, md3)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: m1, m2, m3, md1, md2, md3
         integer(f_address), intent(in) :: h_data, d_data
 
         interface
@@ -57,20 +56,22 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl offload case
             call dpcpp_pad_data(h_data, d_data, m1, m2, m3, md1, md2, md3)
         else
-            call f_err_throw('pad_data_interface called with invalid value of igpu')
+            call f_err_throw('pad_data_interface called with invalid value of egpu')
         end if
     end subroutine pad_data_interface
 
 
     !> GPU interface to the unpad_data function
-    subroutine unpad_data_interface(igpu, d_data1, d_data2, m1, m2, m3, md1, md2, md3)
+    subroutine unpad_data_interface(egpu, d_data1, d_data2, m1, m2, m3, md1, md2, md3)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu, m1, m2, m3, md1, md2, md3
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: m1, m2, m3, md1, md2, md3
         integer(f_address), intent(in) :: d_data1, d_data2
 
         interface
@@ -85,21 +86,23 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl offload case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl offload case
             call dpcpp_unpad_data(d_data1, d_data2, m1, m2, m3, md1, md2, md3)
         else
-            call f_err_throw('unpad_data_interface called with invalid value of igpu')
+            call f_err_throw('unpad_data_interface called with invalid value of egpu')
         end if
     end subroutine unpad_data_interface
 
 
     !> GPU interface to the finalize_reduction_kernel function
-    subroutine finalize_reduction_kernel_interface(igpu,sumpion,n1,n23,m1,m23,&
+    subroutine finalize_reduction_kernel_interface(egpu,sumpion,n1,n23,m1,m23,&
             zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result,result,retrieve)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu,n1,n23,m1,m23,retrieve
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: n1,n23,m1,m23,retrieve
         logical, intent(in) :: sumpion
         integer(f_address), intent(in) :: zf_GPU,rho_GPU,pot_ion_GPU,d_odata,oncard_result
         real(f_double), intent(inout) :: result
@@ -119,21 +122,22 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
                 pot_ion_GPU,d_odata,oncard_result,result,retrieve)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call dpcpp_finalize_reduction_kernel(sumpion,n1,n23,m1,m23,zf_GPU,rho_GPU,&
                 pot_ion_GPU,d_odata,oncard_result,result,retrieve)
         else
-            call f_err_throw('finalize_reduction_kernel_interface called with invalid value of igpu')
+            call f_err_throw('finalize_reduction_kernel_interface called with invalid value of egpu')
         end if
     end subroutine finalize_reduction_kernel_interface
 
     !> GPU interface for get workspace size
-    subroutine gpu_3d_psolver_get_workspace_size_interface(igpu, handle, bytes)
+    subroutine gpu_3d_psolver_get_workspace_size_interface(egpu, handle, bytes)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(c_ptr), intent(in) :: handle
         integer(kind=c_size_t), intent(out) :: bytes
 
@@ -147,17 +151,18 @@ contains
             end subroutine gpu_psolver_get_workspace_size
         end interface
 
-        if (igpu >= 1 .and. igpu <= 4) then
+        if (.not. classic(egpu)) then
             call gpu_psolver_get_workspace_size(handle, bytes)
         else
-            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
+            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of egpu')
         end if
     end subroutine gpu_3d_psolver_get_workspace_size_interface
 
     !> GPU interface for set kernel
-    subroutine gpu_3d_psolver_set_kernel_interface(igpu, handle, kernel)
+    subroutine gpu_3d_psolver_set_kernel_interface(egpu, handle, kernel)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(c_ptr), intent(in) :: handle
         real(kind=8), dimension(:) :: kernel
 
@@ -171,17 +176,18 @@ contains
             end subroutine gpu_psolver_set_kernel
         end interface
 
-        if (igpu >= 1 .and. igpu <= 4) then
+        if (.not. classic(egpu)) then
             call gpu_psolver_set_kernel(handle, kernel)
         else
-            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of igpu')
+            call f_err_throw('gpu_3d_psolver_set_kernel_interface called with invalid value of egpu')
         end if
     end subroutine gpu_3d_psolver_set_kernel_interface
 
     !> GPU interface for the 3d psolver 
-    subroutine gpu_3d_psolver_execute_interface(igpu, N, handle, d_data, d_data2, geo, scal_p)
+    subroutine gpu_3d_psolver_execute_interface(egpu, N, handle, d_data, d_data2, geo, scal_p)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         integer, dimension(3), intent(in) :: N, geo
         type(c_ptr), intent(in) :: handle
         integer(f_address) :: d_data, d_data2
@@ -203,10 +209,10 @@ contains
         call f_routine(id='gpu_3d_psolver_general_interface')
         call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
-        if (igpu >= 1 .and. igpu <= 4) then
+        if (.not. classic(egpu)) then
             call gpu_psolver_execute(handle, d_data, d_data2, scal_p)
         else
-            call f_err_throw('gpu_3d_psolver_general called with invalid value of igpu')
+            call f_err_throw('gpu_3d_psolver_general called with invalid value of egpu')
         end if
 
         call f_timing(TCAT_PSOLV_COMPUT,'OF')
@@ -215,9 +221,10 @@ contains
 
 
     !> Generate cuda stream. Do nothing in OMP case and maybe a queue? in sycl
-    subroutine gpucreatestream_interface(igpu)
+    subroutine gpucreatestream_interface(egpu)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         integer :: i_stat
 
         interface
@@ -229,13 +236,13 @@ contains
 
         i_stat = 0
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call cudacreatestream(i_stat)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu==4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             !do nothing since there are no streams.
             !call create_queue()
         else
-            call f_err_throw('gpucreatestream_interface called with invalid value of igpu')
+            call f_err_throw('gpucreatestream_interface called with invalid value of egpu')
         end if
 
         if (i_stat /= 0) call f_err_throw('Error in gpucreatestream_interface')
@@ -243,9 +250,10 @@ contains
     
     
     !> Destroy cuda stream. Do nothing in OMP case and maybe? destroy queue in sycl
-    subroutine gpudestroystream_interface(igpu)
+    subroutine gpudestroystream_interface(egpu)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         integer :: i_stat
 
         interface
@@ -257,12 +265,12 @@ contains
 
         i_stat = 0
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call cudadestroystream(i_stat)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call destroy_queue()
         else
-            call f_err_throw('gpudestroystream_interface called with invalid value of igpu')
+            call f_err_throw('gpudestroystream_interface called with invalid value of egpu')
         end if
 
         if (i_stat /= 0) call f_err_throw('Error in gpudestroystream_interface')
@@ -270,45 +278,46 @@ contains
 
 
     !> create blas handle. Cublas in cuda case, mkl blas in sycl and omp case
-    subroutine gpucreateblashandle_interface(igpu)
+    subroutine gpucreateblashandle_interface(egpu)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
-
-
-        if (igpu == 1) then !cuda case
+        type(f_enumerator), intent(in) :: egpu
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call cudacreatecublashandle()
-        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             !Nothing to be done here since we do not have cublas handle 
             !in sycl version
             !print *, "*Calling gpucreateblashandle_interface"
         else
-            call f_err_throw('gpucreateblashandle_interface called with invalid value of igpu')
+            call f_err_throw('gpucreateblashandle_interface called with invalid value of egpu')
         end if
     end subroutine gpucreateblashandle_interface 
     
     
     !> destroy the blas handle
-    subroutine gpudestroyblashandle_interface(igpu)
+    subroutine gpudestroyblashandle_interface(egpu)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
 
-
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call cudadestroycublashandle()
-        else if (igpu == 2 .or. igpu == 3 .or. igpu ==4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             !Nothing to be done here since sycl has no cublas handles
             !print *, "*Calling gpudestroyblashandle_interface"
         else
-            call f_err_throw('gpudestroyblashandle_interface called with invalid value of igpu')
+            call f_err_throw('gpudestroyblashandle_interface called with invalid value of egpu')
         end if
     end subroutine gpudestroyblashandle_interface
 
 
     !> interface to destroy fft plans
     !> Note that this takes a single pointer to a single plan
-    subroutine destroyfftplans_interface(igpu, handle)
+    subroutine destroyfftplans_interface(egpu, handle)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
+
         type(c_ptr), intent(inout) :: handle
 
         interface
@@ -320,20 +329,22 @@ contains
         end interface
 
 
-        if (igpu >= 1 .and. igpu <= 4) then
+        if (.not. classic(egpu)) then
             call gpu_psolver_destroy(handle)
             handle = c_null_ptr
         else
-            call f_err_throw('destroyfftplans_interface called with invalid value of igpu')
+            call f_err_throw('destroyfftplans_interface called with invalid value of egpu')
         end if
     end subroutine destroyfftplans_interface
 
 
     !> interface function for the gpu precomputation
-    subroutine gpu_pre_computation_interface(igpu, NX_p, NY_p, NZ_p, rho_GPU, &
+    subroutine gpu_pre_computation_interface(egpu, NX_p, NY_p, NZ_p, rho_GPU, &
             data1_GPU, shift1, data2_GPU, shift2, hfac)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu, NX_p, NY_p, NZ_p, shift1, shift2
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: NX_p, NY_p, NZ_p, shift1, shift2
         integer(f_address) :: rho_GPU
         type(c_ptr) :: data1_GPU, data2_GPU
         real(f_double) :: hfac
@@ -352,23 +363,25 @@ contains
             end subroutine dpcpp_pre_computation
         end interface
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call gpu_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, &
                 data2_GPU, shift2, hfac)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call dpcpp_pre_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, shift1, &
                 data2_GPU, shift2, hfac)
         else
-            call f_err_throw('gpu_pre_computation_interface called with invalid value of igpu')
+            call f_err_throw('gpu_pre_computation_interface called with invalid value of egpu')
         end if
     end subroutine gpu_pre_computation_interface
 
 
     !> interface function for the gpu precomputation
-    subroutine gpu_post_computation_interface(igpu, NX_p, NY_p, NZ_p, rho_GPU, &
+    subroutine gpu_post_computation_interface(egpu, NX_p, NY_p, NZ_p, rho_GPU, &
             data1_GPU, shift1, data2_GPU, shift2, hfac)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu, NX_p, NY_p, NZ_p, shift1, shift2
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: NX_p, NY_p, NZ_p, shift1, shift2
         integer(f_address) :: rho_GPU
         type(c_ptr) :: data1_GPU, data2_GPU
         real(f_double) :: hfac
@@ -388,22 +401,23 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call gpu_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, &
                 shift1, data2_GPU, shift2, hfac)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call dpcpp_post_computation(NX_p, NY_p, NZ_p, rho_GPU, data1_GPU, &
                 shift1, data2_GPU, shift2, hfac)
         else
-            call f_err_throw('gpu_post_computation_interface called with invalid value of igpu')
+            call f_err_throw('gpu_post_computation_interface called with invalid value of egpu')
         end if
     end subroutine gpu_post_computation_interface
 
 
     !> interface for the gpu accumulate eexctX function
-    subroutine gpu_accumulate_eexctX_interface(igpu, ehart_GPU, eexctX_GPU, hfac)
+    subroutine gpu_accumulate_eexctX_interface(egpu, ehart_GPU, eexctX_GPU, hfac)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         integer(f_address), intent(in) :: ehart_GPU, eexctX_GPU
         real(f_double) :: hfac
 
@@ -419,24 +433,27 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call gpu_accumulate_eexctX(ehart_GPU, eexctX_GPU, hfac)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call dpcpp_accumulate_eexctx(ehart_GPU, eexctX_GPU, hfac)
         else
-            call f_err_throw('gpu_accumulate_eexctX_interface invalid value of igpu')
+            call f_err_throw('gpu_accumulate_eexctX_interface invalid value of egpu')
         end if
     end subroutine gpu_accumulate_eexctX_interface
 
 
     !> interface for the 3d plan generation
-    subroutine gpu_3d_psolver_create_plan_interface(igpu, N, handle, switch_alg, geo)
+    subroutine gpu_3d_psolver_create_plan_interface(egpu, N, handle, switch_alg, geo)
+        use f_enums
+        use iso_c_binding, only: c_int
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         integer, intent(inout) :: switch_alg
         integer, dimension(3), intent(in) :: N, geo
         type(c_ptr), intent(inout) :: handle
-
+        !local variables
+        integer(kind=c_int) :: igpu
         interface
             subroutine gpu_psolver_create(handle, igpu, N, geo) bind(C, name='gpu_psolver_create')
                 use iso_c_binding, only: c_ptr, c_int
@@ -446,20 +463,23 @@ contains
                 integer(kind=c_int), dimension(3) :: N, geo
             end subroutine gpu_psolver_create
         end interface
-
-        if (igpu >= 1 .and. igpu <= 4) then
+        
+        igpu = toi(egpu)
+        if (.not. classic(egpu)) then
             call gpu_psolver_create(handle, igpu, N, geo)
         else
-            call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of igpu')
+            call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of egpu')
         end if
     end subroutine gpu_3d_psolver_create_plan_interface
 
 
     !> interface for first reduction kernel
-    subroutine first_reduction_kernel_interface(igpu,n1,n23,p,q,r,x,z,corr,oneoeps,&
+    subroutine first_reduction_kernel_interface(egpu,n1,n23,p,q,r,x,z,corr,oneoeps,&
             alpha,beta,beta0,kappa,d_odata,result)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu, n1, n23
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: n1, n23
         integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
         real(f_double), intent(out) :: result
 
@@ -478,23 +498,25 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call dpcpp_first_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else
-            call f_err_throw('first_reduction_kernel_interface called with invalid value of igpu')
+            call f_err_throw('first_reduction_kernel_interface called with invalid value of egpu')
         end if
     end subroutine first_reduction_kernel_interface
 
 
     !> interface for first reduction kernel
-    subroutine second_reduction_kernel_interface(igpu,n1,n23,p,q,r,x,z,corr,oneoeps,&
+    subroutine second_reduction_kernel_interface(egpu,n1,n23,p,q,r,x,z,corr,oneoeps,&
             alpha,beta,beta0,kappa,d_odata,result)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu, n1, n23
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: n1, n23
         integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
         real(f_double), intent(out) :: result
 
@@ -512,23 +534,25 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call dpcpp_second_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else
-            call f_err_throw('second_reduction_kernel_interface called with invalid value of igpu')
+            call f_err_throw('second_reduction_kernel_interface called with invalid value of egpu')
         end if
     end subroutine second_reduction_kernel_interface
 
 
     !> interface for first reduction kernel
-    subroutine third_reduction_kernel_interface(igpu,n1,n23,p,q,r,x,z,corr,oneoeps,&
+    subroutine third_reduction_kernel_interface(egpu,n1,n23,p,q,r,x,z,corr,oneoeps,&
             alpha,beta,beta0,kappa,d_odata,result)
+        use f_enums
         implicit none
-        integer, intent(in) :: igpu, n1, n23
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: n1, n23
         integer(f_address) :: p, q, r, x, z, corr, oneoeps, alpha, beta, beta0, kappa, d_odata
         real(f_double), intent(out) :: result
 
@@ -546,14 +570,14 @@ contains
         end interface
 
 
-        if (igpu == 1) then !cuda case
+        if (egpu .hasattr. MODEL_CUDA) then !cuda case
             call third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
-        else if (igpu == 2 .or. igpu == 3 .or. igpu == 4) then !sycl case
+        else if (egpu .hasattr. MODEL_SYCL) then !sycl case
             call dpcpp_third_reduction_kernel(n1,n23,p,q,r,x,z,corr,oneoeps,alpha,beta,&
                 beta0,kappa,d_odata,result)
         else
-            call f_err_throw('third_reduction_kernel_interface called with invalid value of igpu')
+            call f_err_throw('third_reduction_kernel_interface called with invalid value of egpu')
         end if
     end subroutine third_reduction_kernel_interface
 

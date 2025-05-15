@@ -191,12 +191,7 @@ AM_CPPFLAGS = -I. -I$(top_builddir) -I@CUDA_PATH@/include/
 
 if HAVE_SYCL
 AM_LDFLAGS = @SYCL_FLAGS@
-
-if HAVE_ONEMATH
-AM_CXXFLAGS = @SYCL_FLAGS@ @SYCL_TARGETS@ @ONEMATH_FLAGS@
-AM_LDFLAGS += @ONEMATH_LDFLAGS@
-AM_LIBS = @ONEMATH_LIBS@
-endif
+AM_CXXFLAGS =  @SYCL_FLAGS@ @SYCL_TARGETS@
 endif
 
 
@@ -208,7 +203,7 @@ NVCC_FLAGS = @NVCC_FLAGS@
 #dpcppall.o: dpcppall.cpp
 #	icpx -fsycl -O3 -c $< -o $@
 $(fmalloc_dynamic_library): $(libfmalloc_a_OBJECTS)
-	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS) -ldl $(AM_LIBS)
+	$(CC) $(CFLAGS) @CC_BUILD_SHARED@ $(LDFLAGS) @CC_RPATH@$(DESTDIR)$(dynlibdir) -Wl,-soname=$(fmalloc_library_soname) -o $@ $(libfmalloc_a_OBJECTS) -ldl
 	@chmod a+x $@
 
 

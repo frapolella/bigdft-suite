@@ -33,11 +33,13 @@ oneapi25:
     - export CXX='mpicxx'
     - export F77='ifx'
     - cd psolver/tests
-    - make PS_Program
-    - ./PS_Program -n [92,68,54] -g F -f ../../../psolver/tests/psaccel.yaml
-      #   - export gpu_accel="ONEMKLCPU"
-      #   - export CHECK_ONLY="PS_Basics"
-      #   - make check
+    - sed s/ONEMKL/ONEMATH/g ../../../psolver/tests/psaccel.yaml > psaccel-onemath.yaml
+    - export CHECK_ONLY="PS_Basics"
+    - PSOLVER_ACCEL="-f ../../../psolver/tests/psaccel.yaml" make check
+    - PSOLVER_ACCEL="-f psaccel-onemath.yaml" make check
+    # - make PS_Program    
+    # - ./PS_Program -n [92,68,54] -g F -f ../../../psolver/tests/psaccel.yaml
+    # - ./PS_Program -n [92,68,54] -g F -f psaccel-onemath.yaml
   artifacts:
     expire_in: 1 hour
     paths:
