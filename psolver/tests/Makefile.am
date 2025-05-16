@@ -108,6 +108,13 @@ regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
 	       --exclusive=${CHECK_ONLY}
 
 define F_REGTEST_INSTRUCTIONS
+- PS_Basics_ortho:
+   binary: PS_Program
+   runs:
+    - $(run_parallel) ./PS_Program -n [57,48,63] -g F $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [64,64,64] -g P $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g W $(or $(PSOLVER_ACCEL),)
 - PS_Basics:
    binary: PS_Program
    runs:

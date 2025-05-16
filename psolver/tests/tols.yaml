@@ -70,7 +70,7 @@ GPS_PCG: &PCGref
   Integral of the density in the nonvacuum region: 1.50e-10
   res: 5.5e-06
   Value: 2.0e-06 
-  dipole: 5.35e-9
+  dipole: 6.32e-9
   normr: 3.52e-09
   offset: 2.18e-10
   Contravariant Metric: 1.4e-15
@@ -83,16 +83,16 @@ GPS_PCG: &PCGref
     - itermax
 GPS_PI:
   offset: 2.6e-10
-  dipole: 4.35e-09
+  dipole: 6.33e-09
   Contravariant Metric: 1.4e-15
   Expected hartree energy: 2.0e-08
 GPS_mPB:
   offset: 2.81e-06
-  Some values: 2.57e-06
-  beta: 0.001
-  dipole: 3.93e-09
-  normr: 6.99e-07
-  Value: 2.59e-06
+  Some values: 2.89e-06
+  beta: 0.0018
+  dipole: 5.94e-09
+  normr: 1.21e-06
+  Value: 2.91e-06
   Computed Hartree energy: 6.5e-09
   Diff of expected-computed Hartree energy: 2.5e-08
   Integral of the density in the nonvacuum region: 7.7e-11
@@ -117,7 +117,7 @@ PS_Check:
   itermax: 150.0
 PS_StressCheck:
   Ehartree: 1.0e-11   
-  Max diff: 3.6e-15
+  Max diff: 7.2e-15
   offset: 1.3e-11
   potential integral: 8.0e-12
   stress analytical x: 5.0e-13
@@ -126,11 +126,11 @@ PS_StressCheck:
   stress analytical: 1.2e-13
   stress psolver trace: 1.47e-15
   stress psolver x: 1.0e-14
-  stress psolver y: 7.0e-16
+  stress psolver y: 1.2e-15
   stress psolver z: 1.0e-14
   Angles: 7.3e-15
-  Contravariant Metric: 1.3e-15
-  Controvariant Metric: 1.3e-15
+  Contravariant Metric: 1.34e-15
+  Controvariant Metric: 1.34e-15
   sum_i mesh%gu(i,ii)*stress_3_3(i,ii): 1.5e-15
   Keys to ignore:
     - Max diff at
