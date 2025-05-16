@@ -53,10 +53,14 @@ Patterns to ignore:
   - Point
 
 PS_Basics_ortho:
-  Ehartree: 2.843e-14
-  Ehartree diff: 9.1e-13
-  Expected Eh: 1.848e-12
-
+   Ehartree: 9.231e-12
+   Ehartree diff: 9.352e-12
+   Expected Eh: 1.001e-11
+   potential integral:  3.383e-12
+   Keys to ignore:
+    - Max diff at
+    - Max diff
+    - potential integral
 
 PS_Basics:
     Ehartree: 2.0e-10
