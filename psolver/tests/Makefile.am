@@ -17,8 +17,6 @@ REFERENCES= PS_Check.ref.yaml \
    GPS_PI.ref.yaml \
    PS_Basics_ortho.ref.yaml
 
-REPORTS = $(REFERENCES:.ref.yaml=.report.yaml)
-
 EXERCISE = Exercise/plot.gnuplot \
 	Exercise/PS_Exercise.tex \
 	Exercise/accF.pdf \
@@ -107,11 +105,9 @@ check: $(mpi_regtest) #PS_Basics.out.yaml PS_Check.out.yaml PS_Check.ref.yaml to
 # 		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
 # 	        --output $@
 
-report: $(REPORTS)
+# the reportsubset is defined in the ps_check.mk portion (evaulated at the end)
+report: $(REPORT_SUBSET)
 	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) @FUTILE_PYTHONDIR@/report.py ; fi
-
-%.report.yaml: %.ref.yaml %.out.yaml
-	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py -r $< -d $*.out.yaml -t $(srcdir)/tols.yaml --output $@
 
 regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
 	$(PYTHON) @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
@@ -186,3 +182,5 @@ define F_REGTEST_INSTRUCTIONS
     - $(run_parallel) ./Fock -g P -n [100,70,90] -o [7,5] -a $(or $(run_cuda),"no")
 endef
 export F_REGTEST_INSTRUCTIONS
+
+include $(srcdir)/ps_check.mk
