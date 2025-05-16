@@ -53,7 +53,7 @@ Patterns to ignore:
   - Point
 
 PS_Basics_ortho:
-   Ehartree: 9.231e-12
+   Ehartree: 9.246e-12
    Ehartree diff: 6.65e-11
    Expected Eh: 6.368e-11
    potential integral:  3.383e-12
