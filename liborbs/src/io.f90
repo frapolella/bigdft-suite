@@ -305,8 +305,9 @@ contains
           nvctr = orb // WITHOUT_KEYS
           call init_sized(lr, nvctr(1), nvctr(2))
        else
+          unitwf = 98
           call f_open_file(unitwf, file = trim(descr%path)//trim(filename), &
-               binary = lbin)
+               binary = lbin, action = "read")
           if (WITH_HEADER .in. orb) then
              call skip_old_header(unitwf, .not. lbin)
           end if
@@ -334,7 +335,7 @@ contains
     integer :: unitwf
 
     unitwf = 99
-    call f_open_file(unitwf, file = filename, binary = lbin)
+    call f_open_file(unitwf, file = filename, binary = lbin, action = "read")
     if (has_old_header) call skip_old_header(unitwf, .not. lbin)
     if (lbin) then
        if (has_lr_keys) call read_lr_bin(unitwf)
@@ -360,7 +361,7 @@ contains
     integer :: unitwf
 
     unitwf = 99
-    call f_open_file(unitwf, file = filename, binary = lbin)
+    call f_open_file(unitwf, file = filename, binary = lbin, action = "read")
     if (has_old_header) call skip_old_header(unitwf, .not. lbin)
     if (lbin) then
        if (has_lr_keys) call read_lr_bin(unitwf)
