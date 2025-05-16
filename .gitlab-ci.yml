@@ -30,8 +30,10 @@ oneapi25:
     - sed s/ONEMKL/ONEMATH/g ../../../psolver/tests/psaccel.yaml > psaccel-onemath.yaml
     - export CHECK_ONLY="PS_Basics_ortho"
     - PSOLVER_ACCEL="-f ../../../psolver/tests/psaccel.yaml" make check
+    - cd ../; make report; cd tests
     - rm PS_Program
     - PSOLVER_ACCEL="-f psaccel-onemath.yaml" make check
+    - cd ../;make report
   artifacts:
     expire_in: 1 hour
     paths:
