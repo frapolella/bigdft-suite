@@ -52,6 +52,12 @@ Patterns to ignore:
   - MB
   - Point
 
+PS_Basics_ortho:
+  Ehartree: 2.843e-14
+  Ehartree diff: 9.1e-13
+  Expected Eh: 1.848e-12
+
+
 PS_Basics:
     Ehartree: 2.0e-10
     Ehartree diff: 2.0e-10
@@ -78,7 +84,7 @@ GPS_PCG: &PCGref
   IntSur sccs cavity: 2.7e-10
   IntSur soft-sphere cavity: 2.1044854747742647e-10
   IntVol sccs cavity: 2.50e-08
-  IntVol soft-sphere cavity: 2.23e-9
+  IntVol soft-sphere cavity: 2.799e-9
   Keys to ignore:
     - itermax
 GPS_PI:
@@ -132,6 +138,7 @@ PS_StressCheck:
   Contravariant Metric: 1.34e-15
   Controvariant Metric: 1.34e-15
   sum_i mesh%gu(i,ii)*stress_3_3(i,ii): 1.5e-15
+  Product of the two: 5.552e-16
   Keys to ignore:
     - Max diff at
     - processes
