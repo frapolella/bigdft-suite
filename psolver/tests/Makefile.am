@@ -9,7 +9,13 @@ OTHERS = bench.csh \
 	$(REFERENCES) \
 	$(EXERCISE)
 
-REFERENCES= PS_Check.ref.yaml GPS_PCG.ref.yaml  PS_Basics.ref.yaml  PS_StressCheck.ref.yaml GPS_mPB.ref.yaml  GPS_PI.ref.yaml
+REFERENCES= PS_Check.ref.yaml \
+   GPS_PCG.ref.yaml \
+   PS_Basics.ref.yaml \
+   PS_StressCheck.ref.yaml \
+   GPS_mPB.ref.yaml \
+   GPS_PI.ref.yaml \
+   PS_Basics_ortho.ref.yaml
 
 EXERCISE = Exercise/plot.gnuplot \
 	Exercise/PS_Exercise.tex \
@@ -89,18 +95,19 @@ CLEANFILES = malloc.prc time.prc *.out.yaml *.report.yaml report report_remarks 
 
 check: $(mpi_regtest) #PS_Basics.out.yaml PS_Check.out.yaml PS_Check.ref.yaml tols.yaml report
 
-report: PS_Basics.report.yaml PS_Check.report.yaml PS_Basics.report.yaml
+# PS_Basics.report.yaml: PS_Basics.ref.yaml PS_Basics.out.yaml
+# 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+# 		-r $< -d PS_Basics.out.yaml -t $(srcdir)/tols.yaml \
+# 	        --output $@
+
+# PS_Check.report.yaml: PS_Check.ref.yaml PS_Check.out.yaml
+# 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+# 		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
+# 	        --output $@
+
+# the reportsubset is defined in the ps_check.mk portion (evaulated at the end)
+report: $(REPORT_SUBSET)
 	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) @FUTILE_PYTHONDIR@/report.py ; fi
-
-PS_Basics.report.yaml: PS_Basics.ref.yaml PS_Basics.out.yaml
-	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d PS_Basics.out.yaml -t $(srcdir)/tols.yaml \
-	        --output $@
-
-PS_Check.report.yaml: PS_Check.ref.yaml PS_Check.out.yaml
-	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
-	        --output $@
 
 regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
 	$(PYTHON) @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
@@ -108,6 +115,13 @@ regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
 	       --exclusive=${CHECK_ONLY}
 
 define F_REGTEST_INSTRUCTIONS
+- PS_Basics_ortho:
+   binary: PS_Program
+   runs:
+    - $(run_parallel) ./PS_Program -n [57,48,63] -g F $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [64,64,64] -g P $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g W $(or $(PSOLVER_ACCEL),)
 - PS_Basics:
    binary: PS_Program
    runs:
@@ -168,3 +182,5 @@ define F_REGTEST_INSTRUCTIONS
     - $(run_parallel) ./Fock -g P -n [100,70,90] -o [7,5] -a $(or $(run_cuda),"no")
 endef
 export F_REGTEST_INSTRUCTIONS
+
+include $(srcdir)/ps_check.mk

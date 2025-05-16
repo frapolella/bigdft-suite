@@ -24,22 +24,16 @@ oneapi25:
     - export run_ocl="CPU"
     - CHECK_MODE=custom make check checkonly_that="C"
     - cd ../../../../
-    - cat buildrc
     - export I_MPI_F90='ifx'
-    - export I_MPI_CC='icx'
-    - export I_MPI_CXX='icpx'
     - export FC='mpif90'
-    - export CC='mpicc'
-    - export CXX='mpicxx'
-    - export F77='ifx'
     - cd psolver/tests
-    - make PS_Program
     - sed s/ONEMKL/ONEMATH/g ../../../psolver/tests/psaccel.yaml > psaccel-onemath.yaml
-    - ./PS_Program -n [92,68,54] -g F -f ../../../psolver/tests/psaccel.yaml
-    - ./PS_Program -n [92,68,54] -g F -f psaccel-onemath.yaml
-     #   - export gpu_accel="ONEMKLCPU"
-      #   - export CHECK_ONLY="PS_Basics"
-      #   - make check
+    - export CHECK_ONLY="PS_Basics_ortho"
+    - PSOLVER_ACCEL="-f ../../../psolver/tests/psaccel.yaml" make check
+    - cd ../; make report; cd tests
+    - rm PS_Program
+    - PSOLVER_ACCEL="-f psaccel-onemath.yaml" make check
+    - cd ../;make report
   artifacts:
     expire_in: 1 hour
     paths:
@@ -47,6 +41,7 @@ oneapi25:
       - tmp/bigdft
       - tmp/psolver
       - tmp/install
+  retry: 1
 
 OpenCL:
   image: ubuntu:latest

@@ -465,7 +465,7 @@ contains
         end interface
         
         igpu = toi(egpu)
-        if (igpu >= 1 .and. igpu <= 4) then
+        if (.not. classic(egpu)) then
             call gpu_psolver_create(handle, igpu, N, geo)
         else
             call f_err_throw('gpu_3d_psolver_create_plan_interface with invalid value of egpu')

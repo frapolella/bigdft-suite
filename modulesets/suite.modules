@@ -40,7 +40,7 @@
   </distutils>
 
   <autotools id="psolver" autogen-sh="autoreconf" uninstall-before-install="yes">
-    <branch repo="local" module="psolver-1.9.tar.gz" version="1.9" checkoutdir="psolver"/>
+    <branch repo="local" module="psolver-1.10.tar.gz" version="1.10" checkoutdir="psolver"/>
     <dependencies>
       <dep package="futile"/>
       <dep package="atlab"/>

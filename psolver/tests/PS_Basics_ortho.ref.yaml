@@ -1,0 +1,288 @@
+---
+ Commandline options provided:
+   ndim: [57, 48, 63]
+   geocode                             : F
+   angdeg                              : 90.0
+ PSolver, free BC                      :  [  57,  48,  63 ]
+ processes                             :  3
+  #------------------------------------------------------------------- Kernel Initialization
+ Poisson Kernel Initialization:
+    #---------------------------------------------------------------------- Input parameters
+   kernel:
+     screening                         : 0 #      Mu screening parameter
+     isf_order                         : 16 #     Order of the Interpolating Scaling Function family
+     stress_tensor                     : Yes #    Triggers the calculation of the stress tensor
+   environment:
+     cavity                            : none #   Type of the cavity
+     fd_order                          : 16 #     Order of the Finite-difference derivatives for the GPS solver
+     itermax                           : 200 #    Maximum number of iterations of the GPS outer loop
+     minres                            : 1.e-8 #  Convergence threshold of the loop
+     pb_method                         : none #   Defines the method for the Poisson Boltzmann Equation
+   setup:
+     accel                             : none #   Material Acceleration
+     taskgroup_size                    : 0 #      Size of the taskgroups of the Poisson Solver
+     global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
+     verbose                           : Yes #    Verbosity switch
+     output                            : none #   Quantities to be plotted after the main solver routine
+   MPI tasks                           :  3
+   OpenMP threads per MPI task         :  2
+ Poisson Kernel Creation:
+   Boundary Conditions                 : Free
+   Memory Requirements per MPI task:
+     Density (MB)                      :  0.46
+     Kernel (MB)                       :  0.50
+     Full Grid Arrays (MB)             :  1.32
+     Load Balancing of calculations:
+       Density:
+         MPI tasks 0- 2                : 100%
+       Kernel:
+         MPI tasks 0- 1                : 100%
+         MPI task 2                    :  88%
+       Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
+ ixc                                   :  0
+ Expected Eh                           :  0.3989422804008637
+ monopole                              :  1.0000000E+00
+ 
+ dipole                                :  [ -6.8732537E-12, -8.1618784E-12, -6.2181960E-12 ]
+ Offset (potential monopole)           :  234.831458644259
+ Poisson Solver:
+   BC                                  : Free
+   Box                                 :  [  57,  48,  63 ]
+   MPI tasks                           :  3
+ potential integral                    :  234.8314586368969
+  #------------------------------------------------------------------------------ Taskgroup0
+ Report on comparison:
+   Ehartree                            :  0.3989422803962737
+   Ehartree diff                       : -4.5900505618590159E-012
+   Max diff at                         :  [  30,  25,  33 ]
+   Max diff                            :  3.365170364588721E-010
+   Result                              :  1.123137867732562
+   Original                            :  1.123137868069079
+ Memory Consumption Report:
+   Tot. No. of Allocations             :  294
+   Tot. No. of Deallocations           :  294
+   Remaining Memory (B)                :  0
+   Memory occupation:
+     Peak Value (MB)                   :  10.917
+     for the array                     : zt
+     in the routine                    : null
+     Memory Peak of process            : 87.948 MB
+ Walltime since initialization         :  00:00:00.378436775
+ Max No. of dictionaries used          :  512 #( 170 still in use)
+ Number of dictionary folders allocated:  1
+---
+ Commandline options provided:
+   ndim: [64, 64, 64]
+   geocode                             : P
+   angdeg                              : 90.0
+ PSolver, periodic BC                  :  [  64,  64,  64 ]
+ processes                             :  3
+  #------------------------------------------------------------------- Kernel Initialization
+ Poisson Kernel Initialization:
+    #---------------------------------------------------------------------- Input parameters
+   kernel:
+     screening                         : 0 #      Mu screening parameter
+     isf_order                         : 16 #     Order of the Interpolating Scaling Function family
+     stress_tensor                     : Yes #    Triggers the calculation of the stress tensor
+   environment:
+     cavity                            : none #   Type of the cavity
+     fd_order                          : 16 #     Order of the Finite-difference derivatives for the GPS solver
+     itermax                           : 200 #    Maximum number of iterations of the GPS outer loop
+     minres                            : 1.e-8 #  Convergence threshold of the loop
+     pb_method                         : none #   Defines the method for the Poisson Boltzmann Equation
+   setup:
+     accel                             : none #   Material Acceleration
+     taskgroup_size                    : 0 #      Size of the taskgroups of the Poisson Solver
+     global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
+     verbose                           : Yes #    Verbosity switch
+     output                            : none #   Quantities to be plotted after the main solver routine
+   MPI tasks                           :  3
+   OpenMP threads per MPI task         :  2
+ Poisson Kernel Creation:
+   Boundary Conditions                 : Periodic
+   Memory Requirements per MPI task:
+     Density (MB)                      :  0.69
+     Kernel (MB)                       :  0.09
+     Full Grid Arrays (MB)             :  2.00
+     Load Balancing of calculations:
+       Density:
+         MPI tasks 0- 1                : 100%
+         MPI task  2                   :  91%
+       Kernel:
+         MPI tasks 0- 2                : 100%
+       Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
+ ixc                                   :  0
+ Expected Eh                           :  48.40220903871401
+ monopole                              : -1.2884163E-10
+ 
+ dipole                                :  [  5.2577022E-17,  4.2641221E-16, -4.6488753E-17 ]
+ Offset (potential monopole)           : -144.0043646612875
+ Poisson Solver:
+   BC                                  : Periodic
+   Box                                 :  [  64,  64,  64 ]
+   MPI tasks                           :  3
+ potential integral                    : -144.0043646612884
+  #------------------------------------------------------------------------------ Taskgroup0
+ Report on comparison:
+   Ehartree                            :  48.4022090387012
+   Ehartree diff                       : -1.2811085525754606E-011
+   Max diff at                         :  [  5,  33,  33 ]
+   Max diff                            :  1.3450202944562497E-009
+   Result                              : -1.3450295511392094E-009
+   Original                            : -9.2566829597215059E-015
+ Memory Consumption Report:
+   Tot. No. of Allocations             :  24
+   Tot. No. of Deallocations           :  24
+   Remaining Memory (B)                :  0
+   Memory occupation:
+     Peak Value (MB)                   :  11.082
+     for the array                     : zt
+     in the routine                    : null
+     Memory Peak of process            : 86.544 MB
+ Walltime since initialization         :  00:00:00.396489359
+ Max No. of dictionaries used          :  512 #( 170 still in use)
+ Number of dictionary folders allocated:  1
+---
+ Commandline options provided:
+   ndim: [32, 64, 48]
+   geocode                             : S
+   angdeg                              : 90.0
+ PSolver, surface BC                   :  [  32,  64,  48 ]
+ processes                             :  3
+  #------------------------------------------------------------------- Kernel Initialization
+ Poisson Kernel Initialization:
+    #---------------------------------------------------------------------- Input parameters
+   kernel:
+     screening                         : 0 #      Mu screening parameter
+     isf_order                         : 16 #     Order of the Interpolating Scaling Function family
+     stress_tensor                     : Yes #    Triggers the calculation of the stress tensor
+   environment:
+     cavity                            : none #   Type of the cavity
+     fd_order                          : 16 #     Order of the Finite-difference derivatives for the GPS solver
+     itermax                           : 200 #    Maximum number of iterations of the GPS outer loop
+     minres                            : 1.e-8 #  Convergence threshold of the loop
+     pb_method                         : none #   Defines the method for the Poisson Boltzmann Equation
+   setup:
+     accel                             : none #   Material Acceleration
+     taskgroup_size                    : 0 #      Size of the taskgroups of the Poisson Solver
+     global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
+     verbose                           : Yes #    Verbosity switch
+     output                            : none #   Quantities to be plotted after the main solver routine
+   MPI tasks                           :  3
+   OpenMP threads per MPI task         :  2
+ Poisson Kernel Creation:
+   Boundary Conditions                 : Surface
+   Memory Requirements per MPI task:
+     Density (MB)                      :  0.25
+     Kernel (MB)                       :  0.07
+     Full Grid Arrays (MB)             :  0.75
+     Load Balancing of calculations:
+       Density:
+         MPI tasks 0- 2                : 100%
+       Kernel:
+         MPI tasks 0- 1                : 100%
+         MPI task 2                    :  95%
+       Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
+ ixc                                   :  0
+ Expected Eh                           :  4689.138878901062
+ monopole                              : -1.3511223E-09
+ 
+ dipole                                :  [ -6.4773423E+00,  8.3200088E-15, -4.3182282E+00 ]
+ Offset (potential monopole)           : -4541.274313318576
+ Poisson Solver:
+   BC                                  : Surface
+   Box                                 :  [  32,  64,  48 ]
+   MPI tasks                           :  3
+ potential integral                    : -4541.274312933767
+  #------------------------------------------------------------------------------ Taskgroup0
+ Report on comparison:
+   Ehartree                            :  4689.138878900856
+   Ehartree diff                       : -2.0554580260068178E-010
+   Max diff at                         :  [  17,  58,  25 ]
+   Max diff                            :  6.8481949799194979E-009
+   Result                              : -1.8293325477976726E-005
+   Original                            : -1.8286477282996807E-005
+ Memory Consumption Report:
+   Tot. No. of Allocations             :  338
+   Tot. No. of Deallocations           :  338
+   Remaining Memory (B)                :  0
+   Memory occupation:
+     Peak Value (MB)                   :  4.721
+     for the array                     : zt
+     in the routine                    : null
+     Memory Peak of process            : 84.736 MB
+ Walltime since initialization         :  00:00:00.329567135
+ Max No. of dictionaries used          :  512 #( 170 still in use)
+ Number of dictionary folders allocated:  1
+---
+ Commandline options provided:
+   ndim: [32, 64, 48]
+   geocode                             : W
+   angdeg                              : 90.0
+ PSolver, wires BC                     :  [  32,  64,  48 ]
+ processes                             :  3
+  #------------------------------------------------------------------- Kernel Initialization
+ Poisson Kernel Initialization:
+    #---------------------------------------------------------------------- Input parameters
+   kernel:
+     screening                         : 0 #      Mu screening parameter
+     isf_order                         : 16 #     Order of the Interpolating Scaling Function family
+     stress_tensor                     : Yes #    Triggers the calculation of the stress tensor
+   environment:
+     cavity                            : none #   Type of the cavity
+     fd_order                          : 16 #     Order of the Finite-difference derivatives for the GPS solver
+     itermax                           : 200 #    Maximum number of iterations of the GPS outer loop
+     minres                            : 1.e-8 #  Convergence threshold of the loop
+     pb_method                         : none #   Defines the method for the Poisson Boltzmann Equation
+   setup:
+     accel                             : none #   Material Acceleration
+     taskgroup_size                    : 0 #      Size of the taskgroups of the Poisson Solver
+     global_data                       : No #     Charge density and Electrostatic potential are given by global arrays
+     verbose                           : Yes #    Verbosity switch
+     output                            : none #   Quantities to be plotted after the main solver routine
+   MPI tasks                           :  3
+   OpenMP threads per MPI task         :  2
+ Poisson Kernel Creation:
+   Boundary Conditions                 : Wire
+   Memory Requirements per MPI task:
+     Density (MB)                      :  0.25
+     Kernel (MB)                       :  0.13
+     Full Grid Arrays (MB)             :  0.75
+     Load Balancing of calculations:
+       Density:
+         MPI tasks 0- 2                : 100%
+       Kernel:
+         MPI tasks 0- 1                : 100%
+         MPI task 2                    :  95%
+       Complete LB per task            : 1/3 LB_density + 2/3 LB_kernel
+ ixc                                   :  0
+ Expected Eh                           :  3.220007507426848
+ monopole                              :  3.4885679E-08
+ 
+ dipole                                :  [ -1.0023787E-17, -1.9506456E-17, -6.1192006E-02 ]
+ Offset (potential monopole)           : -64.35270869688151
+ Poisson Solver:
+   BC                                  : Wires
+   Box                                 :  [  32,  64,  48 ]
+   MPI tasks                           :  3
+ potential integral                    : -64.35272119812333
+  #------------------------------------------------------------------------------ Taskgroup0
+ Report on comparison:
+   Ehartree                            :  3.220007503340645
+   Ehartree diff                       : -4.0862029315746895E-009
+   Max diff at                         :  [  5,  33,  25 ]
+   Max diff                            :  6.8945293873548642E-008
+   Result                              : -7.1387540763583525E-006
+   Original                            : -7.0698087824848039E-006
+ Memory Consumption Report:
+   Tot. No. of Allocations             :  10825
+   Tot. No. of Deallocations           :  10825
+   Remaining Memory (B)                :  0
+   Memory occupation:
+     Peak Value (MB)                   :  5.868
+     for the array                     : zt
+     in the routine                    : null
+     Memory Peak of process            : 82.788 MB
+ Walltime since initialization         :  00:00:01.167431249
+ Max No. of dictionaries used          :  512 #( 170 still in use)
+ Number of dictionary folders allocated:  1
