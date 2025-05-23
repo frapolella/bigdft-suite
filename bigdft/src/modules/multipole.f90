@@ -190,7 +190,6 @@ module multipole
       use locregs, only: locreg_descriptors
       use Poisson_Solver, except_dp => dp, except_gp => gp
       use module_atoms, only: atoms_data
-      use bounds, only: isf_box_buffers
       use module_bigdft_output
       use module_bigdft_errors
       use module_bigdft_mpi
@@ -344,18 +343,14 @@ module multipole
       perif(1) = .false.
       perif(2) = .false.
       perif(3) = .false.
-      nbuf=isf_box_buffers(perif, domain_periodic_dims(denspot%dpbox%mesh%dom))
-      nl1=nbuf(1)
-      nl2=nbuf(2)
-      nl3=nbuf(3)
       !! This will not works for wires bc.
       !call geocode_buffers('F', cell_geocode(lzd%glr%mesh), nl1, nl2, nl3)
       call calculate_gaussian_1D(is1, ie1, 1, &
-           & denspot%dpbox%mesh, shift, ep, gaussians1, nonzero_startend1)
+           & denspot%dpbox, shift, ep, gaussians1, nonzero_startend1)
       call calculate_gaussian_1D(is2, ie2, 2, &
-           & denspot%dpbox%mesh, shift, ep, gaussians2, nonzero_startend2)
+           & denspot%dpbox, shift, ep, gaussians2, nonzero_startend2)
       call calculate_gaussian_1D(is3, ie3, 3, &
-           & denspot%dpbox%mesh, shift, ep, gaussians3, nonzero_startend3)
+           & denspot%dpbox, shift, ep, gaussians3, nonzero_startend3)
 !!$
 !!$          !here we define a set of gaussians to verify if the norm is preserved
 !!$          do impl=1,ep%nmpl
@@ -549,6 +544,10 @@ module multipole
               (denspot%dpbox%mesh%ndims(3)-31)*0.25d0*denspot%dpbox%mesh%hgrids(3))
       end do
 
+
+      nl1=-denspot%dpbox%nbox(1,1)
+      nl2=-denspot%dpbox%nbox(1,2)
+      nl3=-denspot%dpbox%nbox(1,3)
 
       norm_check = 0.d0
       monopole = 0.d0
@@ -1852,7 +1851,6 @@ module multipole
     subroutine apply_Slm(l,m,mesh_global,hgrids,acell,psi_ob,nphi,Slmphi,integrate_in_sphere,centers)
       use module_precisions
       use liborbs_functions
-      use locregs, only: get_isf_offset
       use orbitalbasis
 !!$      use bounds, only: geocode_buffers
       use box
@@ -1880,7 +1878,6 @@ module multipole
       type(wvf_mesh_view) :: phi2r, sphi2r
       type(wvf_daub_view) :: tmp
       real(wp), dimension(:), pointer :: sphi_ptr
-      integer, dimension(3) :: ioffset_isf
       type(box_iterator) :: bit
       !$ integer, external:: omp_get_num_threads,omp_get_thread_num
       !$ integer :: ithread,nthread
@@ -1900,7 +1897,7 @@ module multipole
               (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
               (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
 !!$         call geocode_buffers(psi_it%lr%geocode,geocode, nl1, nl2, nl3)
-         ioffset_isf(:) = get_isf_offset(psi_it%lr,mesh_global)
+         oxyz_box = -psi_it%lr%nboxi(1,:)*(hgrids*0.5d0)
          if (present(centers)) then
             lrcntr=centers(:,psi_it%ilr)
          else
@@ -1910,7 +1907,6 @@ module multipole
             phi2r = wvf_view_to_mesh(psi_it%phi)
             sphi2r = wvf_view_on_mesh(manager, phi2r%lr)
             if (sphere) call f_zero(sphi2r%c%mem)
-            oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0)
             bit=box_iter(psi_it%lr%mesh,origin=oxyz_box)
             !$omp parallel default(none) &
             !$omp shared(psi_it, lrcntr, sphere, rmax, sphi2r, phi2r, l, m,nthread)&
@@ -1950,7 +1946,6 @@ module multipole
       use module_bigdft_arrays
       use f_utils
       use liborbs_functions
-      use locregs, only: get_isf_offset
       use orbitalbasis
 !!$      use bounds, only: geocode_buffers
       use box
@@ -1977,7 +1972,6 @@ module multipole
       type(wvf_mesh_view) :: phi2r
       real(wp), dimension(:), pointer :: sphi_ptr
       real(wp),dimension(-lmax:lmax,0:lmax) :: Qlm_work
-      integer, dimension(3) :: ioffset_isf
       type(box_iterator) :: bit
       !$ integer, external:: omp_get_num_threads,omp_get_thread_num
 
@@ -1995,7 +1989,7 @@ module multipole
               (psi_it%lr%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
               (psi_it%lr%mesh_coarse%ndims(3)-1)*0.5d0*hgrids(3))+1.e-3_gp*maxval(hgrids)
 !!$         call geocode_buffers(psi_it%lr%geocode,geocode, nl1, nl2, nl3)
-         ioffset_isf(:) = get_isf_offset(psi_it%lr,mesh_global)
+         oxyz_box = -psi_it%lr%nboxi(1,:)*(hgrids*0.5d0)
          do while(ket_next(psi_it,ilr=psi_it%ilr))
             if (present(centers)) then
                lrcntr=centers(:,psi_it%iorbp)
@@ -2004,7 +1998,6 @@ module multipole
             end if
             phi2r = wvf_view_to_mesh(psi_it%phi)
             call f_zero(Qlm_work)
-            oxyz_box = -(ioffset_isf+1)*(hgrids*0.5d0)
 !--- Start new iterator loop ---------------------------------------------------------------------------------------
             bit=box_iter(psi_it%lr%mesh,origin=oxyz_box)
 !!$            !$omp parallel default(none) &
@@ -3632,7 +3625,6 @@ module multipole
    real(gp), dimension(3) :: acell
    real(wp), dimension(:,:,:), allocatable :: Qlm
    real(kind=8),dimension(:),allocatable :: gg1, gg2, gg3
-   integer, dimension(3) :: ioffset_isf
 
 
    call f_routine(id='unitary_test_multipoles')
@@ -3665,7 +3657,6 @@ module multipole
    do iorb=1,orbs%norbp
        iiorb = orbs%isorb + iorb
        ilr = orbs%inwhichlocreg(iiorb)
-       ioffset_isf(:) = get_isf_offset(lzd%llr(ilr),lzd%glr%mesh)
        !rmax = min(lzd%llr(ilr)%d%n1i*0.25d0*hgrids(1),lzd%llr(ilr)%d%n2i*0.25d0*hgrids(2),lzd%llr(ilr)%d%n3i*0.25d0*hgrids(3))
        rmax = min((lzd%llr(ilr)%mesh_coarse%ndims(1)-1)*0.5d0*hgrids(1),&
             (lzd%llr(ilr)%mesh_coarse%ndims(2)-1)*0.5d0*hgrids(2),&
@@ -3680,39 +3671,39 @@ module multipole
        gg3 = f_malloc(lzd%llr(ilr)%mesh%ndims(3),id='gg3')
        do i1=1,lzd%llr(ilr)%mesh%ndims(1)
 !!$           ii1 = lzd%llr(ilr)%nsi1 + i1 - nl1 - 1
-           ii1 = ioffset_isf(1) + i1
+           ii1 = lzd%llr(ilr)%nboxi(1,1) - 1 + i1
            x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,iorb)
            gg1(i1) = safe_exp(-0.5d0*x**2/sigma**2)
        end do
        do i2=1,lzd%llr(ilr)%mesh%ndims(2)
 !!$           ii2 = lzd%llr(ilr)%nsi2 + i2 - nl2 - 1
-           ii2 = ioffset_isf(2) + i2
+           ii2 = lzd%llr(ilr)%nboxi(1,2) - 1 + i2
            y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,iorb)
            gg2(i2) = safe_exp(-0.5d0*y**2/sigma**2)
        end do
        do i3=1,lzd%llr(ilr)%mesh%ndims(3)
 !!$           ii3 = lzd%llr(ilr)%nsi3 + i3 - nl3 - 1
-           ii3 = ioffset_isf(3) + i3
+           ii3 = lzd%llr(ilr)%nboxi(1,3) - 1 + i3
            z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,iorb)
            gg3(i3) = safe_exp(-0.5d0*z**2/sigma**2)
-       end do
+        end do
 
        !$omp parallel default(none) &
-       !$omp shared(lzd, ioffset_isf, iorb, ilr, locregcenter, sigma, phi2r, ist, factor_normalization) &
+       !$omp shared(lzd, iorb, ilr, locregcenter, sigma, phi2r, ist, factor_normalization) &
        !$omp shared(gg1, gg2, gg3, r) &
        !$omp private(i1, i2, i3, ii1, ii2, ii3, x, y, z, ind, l, m, factor)
        !$omp do schedule(static)
        do i3=1,lzd%llr(ilr)%mesh%ndims(3)
 !!$           ii3 = lzd%llr(ilr)%nsi3 + i3 - nl3 - 1
-           ii3 = ioffset_isf(3) + i3
+           ii3 = lzd%llr(ilr)%nboxi(1,3) - 1 + i3
            z = ii3*0.5d0*lzd%hgrids(3) - locregcenter(3,iorb)
            do i2=1,lzd%llr(ilr)%mesh%ndims(2)
 !!$               ii2 = lzd%llr(ilr)%nsi2 + i2 - nl2 - 1
-               ii2 = ioffset_isf(2) + i2
+               ii2 = lzd%llr(ilr)%nboxi(1,2) - 1 + i2
                y = ii2*0.5d0*lzd%hgrids(2) - locregcenter(2,iorb)
                do i1=1,lzd%llr(ilr)%mesh%ndims(1)
 !!$                   ii1 = lzd%llr(ilr)%nsi1 + i1 - nl1 - 1
-                   ii1 = ioffset_isf(1) + i1
+                   ii1 = lzd%llr(ilr)%nboxi(1,1) - 1 + i1
                    x = ii1*0.5d0*lzd%hgrids(1) - locregcenter(1,iorb)
                    ind = (i3-1)*lzd%llr(ilr)%mesh%ndims(2)*lzd%llr(ilr)%mesh%ndims(1) + (i2-1)*lzd%llr(ilr)%mesh%ndims(1) + i1
                    do l=0,lmax
@@ -4417,18 +4408,18 @@ module multipole
 
  !!end subroutine get_optimal_sigmas
 
- subroutine calculate_gaussian_1D(is, ie, idim, mesh, shift, ep, gaussian_array, nonzero_startend)
+ subroutine calculate_gaussian_1D(is, ie, idim, dpbox, shift, ep, gaussian_array, nonzero_startend)
    use module_bigdft_arrays
    use box
+   use module_dpbox
    use at_domain, only: domain_periodic_dims
-   use bounds, only: isf_box_buffers
    use multipole_base, only: lmax, external_potential_descriptors
    use module_bigdft_profiling
    implicit none
 
    ! Calling arguments
    integer,intent(in) :: is, ie, idim
-   type(cell), intent(in) :: mesh
+   type(denspot_distribution), intent(in) :: dpbox
    real(kind=8),dimension(3),intent(in) :: shift
    type(external_potential_descriptors),intent(in) :: ep
    real(kind=8),dimension(0:lmax,is:ie,ep%nmpl),intent(out) :: gaussian_array
@@ -4451,7 +4442,7 @@ module multipole
    ! Calculate the boundaries of the Gaussian to be calculated. To make it simple, take always the maximum:
    ! - free BC: entire box
    ! - periodic BC: half of the box size, with periodic wrap around
-   peri=domain_periodic_dims(mesh%dom)
+   peri=domain_periodic_dims(dpbox%mesh%dom)
    if (.not.peri(idim)) then
        js = 0
        je = 0
@@ -4459,13 +4450,9 @@ module multipole
        js = -1
        je = 1
    end if
-   perif(1) = .false.
-   perif(2) = .false.
-   perif(3) = .false.
-   nbuf=isf_box_buffers(perif, peri)
 
    !$omp parallel default(none) &
-   !$omp shared(is, ie, shift, idim, ep, gaussian_array, js, je, nonzero_startend,nbuf,mesh) &
+   !$omp shared(is, ie, shift, idim, ep, gaussian_array, js, je, nonzero_startend,nbuf,dpbox) &
    !$omp private(i, x, impl, tt, l, sig, j, dr, gg, nonzero, nonzero_segment)
    !$omp do
    do impl=1,ep%nmpl
@@ -4476,7 +4463,7 @@ module multipole
        do i=is,ie
            tt = huge(1.0d0)
            do j=js,je
-              dr = cell_r(mesh, i - nbuf(idim) + j * mesh%ndims(idim), idim) + &
+              dr = cell_r(dpbox%mesh, i + dpbox%nbox(1, idim) + j * dpbox%mesh%ndims(idim), idim) + &
                    & shift(idim) - ep%mpl(impl)%rxyz(idim)
               if (abs(dr)<abs(tt)) tt = dr
            end do
@@ -6014,7 +6001,7 @@ END SUBROUTINE calculate_dipole_moment
       use module_bigdft_arrays
       use module_bigdft_profiling
       use f_utils
-      use locregs, only: locreg_descriptors,get_isf_offset
+      use locregs, only: locreg_descriptors
       use box
 !!$      use bounds, only: geocode_buffers
       implicit none
@@ -6030,7 +6017,6 @@ END SUBROUTINE calculate_dipole_moment
       integer :: nl1, nl2, nl3, i1, i2, i3, ii1, ii2, ii3, ii
       real(kind=8) :: weight, hxh, hyh, hzh, x, y, z, tt
       real(kind=8),dimension(3) :: center,rxyz
-      integer, dimension(3) :: ioffset_isf
       type(box_iterator) :: bit
 
       call f_routine(id='calculate_weight_center')
@@ -6039,13 +6025,12 @@ END SUBROUTINE calculate_dipole_moment
       hyh = 0.5d0*hgrids(2)
       hzh = 0.5d0*hgrids(3)
 !!$      call geocode_buffers(llr%geocode, glr%geocode, nl1, nl2, nl3)
-      ioffset_isf(:) = get_isf_offset(llr,glr%mesh)
       weight = 0.d0
       center(1:3) = 0.d0
 
       !this will have to be rewritten with f_multipole
 !--- Start new loop -------------------------------------------------------------------------------------
-      bit=box_iter(llr%mesh,origin=-(ioffset_isf+1)*(hgrids*0.5d0))
+      bit=box_iter(llr%mesh,origin=-llr%nboxi(1,:)*(hgrids*0.5d0))
       do while (box_next_point(bit))
          !rxyz=rxyz_ortho(llr%mesh,bit%rxyz)
          tt = phir(bit%ind)**2

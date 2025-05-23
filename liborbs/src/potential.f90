@@ -26,6 +26,12 @@ module liborbs_potentials
   public :: nullify_confpot_data
   public :: confinement_data
 
+  interface pot_to_lr
+     module procedure global_to_local, global_to_local_parallel, global_to_local_parallel_add
+  end interface pot_to_lr
+  
+  public :: pot_to_lr
+
   public psir_to_vpsi
 
 contains
@@ -50,7 +56,7 @@ contains
 
   end subroutine nullify_confpot_data
   
-  function confinement_data(confpotorder, potentialprefac, lr, rxyz, gmesh) result(confdata)
+  function confinement_data(confpotorder, potentialprefac, lr, rxyz) result(confdata)
     use liborbs_precisions
     use locregs
     use box, only: cell
@@ -59,16 +65,285 @@ contains
     real(gp), intent(in) :: potentialprefac
     type(locreg_descriptors), intent(in) :: lr
     real(gp), dimension(3), intent(in) :: rxyz
-    type(cell), intent(in) :: gmesh
     type(confpot_data) :: confdata
 
     confdata%potorder = confpotorder
     confdata%prefac = potentialprefac
     confdata%hh = lr%mesh%hgrids
     confdata%rxyzConf = rxyz
-    confdata%ioffset = get_isf_offset(lr, gmesh)
+    confdata%ioffset = lr%nboxi(1,:) - 1
     confdata%damping = 1.0_gp
   end function confinement_data
+  
+  !> Projects a quantity stored with the global indexes (i1,i2,i3) within the localisation region.
+  !! @warning: The quantity must not be stored in a compressed form.
+  subroutine global_to_local(Glr,Llr,npot,rho,Lrho)
+    use liborbs_precisions
+    use at_domain, only: domain_geocode
+    use locregs
+    implicit none
+
+    ! Arguments
+    type(locreg_descriptors),intent(in) :: Llr   ! Local localization region
+    type(locreg_descriptors),intent(in) :: Glr   ! Global localization region
+    integer, intent(in) :: npot  !number of spins
+    real(wp),dimension(glr%mesh%ndim * npot),intent(in) :: rho  ! quantity in global region
+    real(wp),dimension(Llr%mesh%ndim * npot),intent(out) :: Lrho ! piece of quantity in local region
+
+    ! Local variable
+    integer :: ispin,i1,i2,i3,ii1,ii2,ii3  !integer for loops
+    integer :: indSmall, indSpin, indLarge ! indexes for the arrays
+    logical:: z_inside, y_inside, x_inside
+    integer:: iz, iy, m
+
+    ! Cut out a piece of the quantity (rho) from the global region (rho) and
+    ! store it in a local region (Lrho).
+
+!!$     if(Glr%geocode == 'F') then
+    if(domain_geocode(Glr%mesh%dom) == 'F') then
+       ! Use loop unrolling here
+       indSmall=0
+       indSpin=0
+       do ispin=1,npot
+          ! WARNING: I added the factors 2.
+          do i3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
+             iz=(i3-Glr%nboxi(1,3)-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
+             do i2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
+                iy=(i2-Glr%nboxi(1,2)-1)*Glr%mesh%ndims(1)
+                m=mod(Llr%nboxi(2,1)-Llr%nboxi(1,1),4)
+                if(m/=0) then
+                   do i1=Llr%nboxi(1,1)+1,Llr%nboxi(1,1)+m
+                      indSmall=indSmall+1
+                      indLarge=iz+iy+i1-Glr%nboxi(1,1)
+                      Lrho(indSmall)=rho(indLarge+indSpin)
+                   end do
+                end if
+                do i1=Llr%nboxi(1,1)+1+m,Llr%nboxi(2,1),4
+                   Lrho(indSmall+1)=rho(iz+iy+i1-Glr%nboxi(1,3)+0+indSpin)
+                   Lrho(indSmall+2)=rho(iz+iy+i1-Glr%nboxi(1,3)+1+indSpin)
+                   Lrho(indSmall+3)=rho(iz+iy+i1-Glr%nboxi(1,3)+2+indSpin)
+                   Lrho(indSmall+4)=rho(iz+iy+i1-Glr%nboxi(1,3)+3+indSpin)
+                   indSmall=indSmall+4
+                end do
+             end do
+          end do
+          indSpin=indSpin+int(Glr%mesh%ndim)
+       end do
+    else
+       ! General case
+       indSmall=0
+       indSpin=0
+       do ispin=1,npot
+          ! WARNING: I added the factors 2.
+          do ii3=Llr%nboxi(1,3)+1,Llr%nboxi(2,3)
+             i3 = mod(ii3-Glr%nboxi(1,3)-1,Glr%mesh%ndims(3))+1
+             z_inside = (i3>0 .and. i3<=Glr%mesh%ndims(3)+1)
+             iz=(i3-1)*Glr%mesh%ndims(2)*Glr%mesh%ndims(1)
+             do ii2=Llr%nboxi(1,2)+1,Llr%nboxi(2,2)
+                i2 = mod(ii2-Glr%nboxi(1,2)-1,Glr%mesh%ndims(2))+1
+                y_inside = (i2>0 .and. i2<=Glr%mesh%ndims(2)+1)
+                iy=(i2-1)*Glr%mesh%ndims(1)
+                do ii1=Llr%nboxi(1,1)+1,Llr%nboxi(2,1)
+                   i1 = mod(ii1-Glr%nboxi(1,1)-1,Glr%mesh%ndims(1))+1
+                   x_inside = (i1 > 0 .and. i1 <= Glr%mesh%ndims(1)+1)
+                   ! indSmall is the index in the local localization region
+                   indSmall=indSmall+1
+                   !!if (i3 > 0 .and. i2 > 0 .and. i1 > 0 .and.&                                       !This initializes the buffers of locreg to zeros if outside the simulation box.
+                   !!    i3 <= Glr%d%n3i+1 .and. i2 <= Glr%d%n2i+1 .and. i1 <= Glr%d%n1i+1) then       !Should use periodic image instead... MUST FIX THIS.
+                   !!   ! indLarge is the index in the global localization region.
+                   !!   indLarge=(i3-1)*Glr%d%n2i*Glr%d%n1i + (i2-1)*Glr%d%n1i + i1
+                   if(z_inside .and. y_inside .and. x_inside) then
+                      indLarge=iz+iy+i1
+                      Lrho(indSmall)=rho(indLarge+indSpin)
+                   else
+                      Lrho(indSmall)= 0.0_wp
+                   end if
+                end do
+             end do
+          end do
+          indSpin=indSpin+int(Glr%mesh%ndim)
+       end do
+    end if
+
+  END SUBROUTINE global_to_local
+  
+  !> Projects a quantity stored with the global indexes (i1,i2,i3) within the localisation region.
+  !! @warning
+  !!    The quantity must not be stored in a compressed form.
+  subroutine global_to_local_parallel(Glr,Llr,size_rho,rho,Lrho,nbox)
+    use liborbs_precisions
+    use locregs
+    use dynamic_memory
+    implicit none
+
+    ! Arguments
+    type(locreg_descriptors),intent(in) :: Llr   !< Local localization region
+    type(locreg_descriptors),intent(in) :: Glr   !< Global localization region
+    integer, dimension(2,3), intent(in) :: nbox
+    integer, intent(in) :: size_rho  ! size of rho array
+    real(wp),dimension(size_rho),intent(in) :: rho  !< quantity in global region
+    real(wp),dimension(Llr%mesh%ndim),intent(out) :: Lrho !< piece of quantity in local region
+
+    ! Local variable
+    integer :: i1s, i1e, i2s, i2e
+    integer :: i3s, i3e ! starting and ending indices on z direction (related to distribution of rho when parallel)
+    integer :: ni1, ni2 ! x and y extent of rho
+    integer :: i1shift, i2shift, i3shift
+    integer :: ispin,ii1,ii2,ii3  !integer for loops
+    !integer :: i1,i2,i3
+    integer :: indSmall, indSpin, indLarge ! indexes for the arrays
+    integer :: ist2S,ist3S, ist2L, ist3L, istsa, ists, istl
+    integer :: ii1shift, ii2shift, ii3shift, i1glob, i2glob, i3glob
+    integer :: iii1, iii2, iii3
+
+    call f_routine(id='global_to_local_parallel')
+
+    !THIS ROUTINE NEEDS OPTIMIZING
+    ! Extract the part of the potential which is needed for the current localization region.
+    i3s=modulo(Llr%nboxi(1,3)-Glr%nboxi(1,3)-1,glr%mesh%ndims(3))+1-nbox(1,3)+2 ! starting index of localized  potential with respect to total potential in recvBuf
+    i3e=i3s+Llr%mesh%ndims(3)-1 ! ending index of localized potential with respect to total potential in recvBuf
+    i2s=modulo(Llr%nboxi(1,2)-Glr%nboxi(1,2)-1,glr%mesh%ndims(2))+1-nbox(1,2)+2
+    i2e=i2s+Llr%mesh%ndims(2)-1
+    i1s=modulo(Llr%nboxi(1,1)-Glr%nboxi(1,1)-1,glr%mesh%ndims(1))+1-nbox(1,1)+2
+    i1e=i1s+Llr%mesh%ndims(1)-1
+!!!! Make sure that the length is not larger than the global box (only possible for non-free BC)
+    if (nbox(2,1)>=nbox(1,1)) then
+       ni1=nbox(2,1)-nbox(1,1)+1
+    else
+       ! This is the case with aperiodic wrap around
+       ni1=nbox(2,1)+glr%mesh%ndims(1)-nbox(1,1)+1
+    end if
+    if (nbox(2,2)>=nbox(1,2)) then
+       ni2=nbox(2,2)-nbox(1,2)+1
+    else
+       ! This is the case with aperiodic wrap around
+       ni2=nbox(2,2)+glr%mesh%ndims(2)-nbox(1,2)+1
+    end if
+
+    if (nbox(2,3)<nbox(1,3)) then
+       i3shift=nbox(2,3)
+    else
+       i3shift=0
+    end if
+    if (nbox(2,2)<nbox(1,2)) then
+       i2shift=nbox(2,2)
+    else
+       i2shift=0
+    end if
+    if (nbox(2,1)<nbox(1,1)) then
+       i1shift=nbox(2,1)
+    else
+       i1shift=0
+    end if
+
+    !!write(*,'(a,8i8)') 'in global_to_local_parallel: i1s, i1e, i2s, i2e, i3s, i3e, ni1, ni2', i1s, i1e, i2s, i2e, i3s, i3e, ni1, ni2
+
+    ! Cut out a piece of the quantity (rho) from the global region (rho) and
+    ! store it in a local region (Lrho).
+    indSmall=0
+    indSpin=0
+    ! Deactivate the spin for the moment
+    do ispin=1,1!nspin
+       !$omp parallel default(none) &
+       !$omp shared(Glr, Llr, Lrho, rho, indSpin, i1s, i1e, i2s, i2e, i3s, i3e) &
+       !$omp shared(i1shift, i2shift, i3shift, ni1, ni2, nbox) &
+       !$omp private(ii1, ii2, ii3, i1glob, i2glob, i3glob, ii1shift, ii2shift, ii3shift) &
+       !$omp private(ist3S, ist3L, istsa, ist2S, ist2L, ists, istl, indSmall, indLarge) &
+       !$omp private(iii1, iii2, iii3)
+       !$omp do
+       do ii3=i3s,i3e
+          i3glob = ii3+nbox(1,3)-1
+          !i3=modulo(i3glob-1,glr%d%n3i)+1
+          if (modulo(ii3-1,glr%mesh%ndims(3))+1>modulo(i3e-1,glr%mesh%ndims(3))+1) then
+             !This is a line before the wrap around, i.e. one needs a shift since
+             ii3shift = i3shift
+          else
+             ii3shift = 0
+          end if
+          if (i3glob<=glr%mesh%ndims(3)) then
+             iii3=ii3+i3shift
+          else
+             iii3=modulo(i3glob-1,glr%mesh%ndims(3))+1
+          end if
+          ist3S = (ii3-i3s)*Llr%mesh%ndims(2)*Llr%mesh%ndims(1)
+          ist3L = (iii3-1)*ni2*ni1
+          istsa=ist3S-i1s+1
+          do ii2=i2s,i2e
+             i2glob = ii2+nbox(1,2)-1
+             !i2=modulo(i2glob-1,glr%d%n2i)+1
+             if (modulo(ii2-1,glr%mesh%ndims(2))+1>modulo(i2e-1,glr%mesh%ndims(2))+1) then
+                !This is a line before the wrap around, i.e. one needs a shift since
+                !the potential in the global region starts with the wrapped around part
+                ii2shift = i2shift
+             else
+                ii2shift = 0
+             end if
+             if (i2glob<=glr%mesh%ndims(2)) then
+                iii2=ii2+i2shift
+             else
+                iii2=modulo(i2glob-1,glr%mesh%ndims(2))+1
+             end if
+             ist2S = (ii2-i2s)*Llr%mesh%ndims(1)
+             ist2L = (iii2-1)*ni1
+             ists=istsa+ist2S
+             istl=ist3L+ist2L
+             do ii1=i1s,i1e
+                i1glob = ii1+nbox(1,1)-1
+                !i1=modulo(i1glob-1,glr%d%n1i)+1
+                if (modulo(ii1-1,glr%mesh%ndims(1))+1>modulo(i1e-1,glr%mesh%ndims(1))+1) then
+                   !This is a line before the wrap around, i.e. one needs a shift since
+                   !the potential in the global region starts with the wrapped around part
+                   ii1shift = i1shift
+                else
+                   ii1shift = 0
+                end if
+                if (i1glob<=glr%mesh%ndims(1)) then
+                   iii1=ii1+i1shift
+                else
+                   iii1=modulo(i1glob-1,glr%mesh%ndims(1))+1
+                end if
+                ! indSmall is the index in the local localization region
+                indSmall=ists+ii1
+                ! indLarge is the index in the global localization region.
+                indLarge= iii1+istl
+                Lrho(indSmall)=rho(indLarge+indSpin)
+                !write(600+bigdft_mpi%iproc,'(a,14i7,2es16.8)') 'i1glob, i2glob, i3glob, i1, i2, i3, iii1, iii2, iii3, i1shift, i2shift, i3shift, indsmall, indlarge, val, testval', &
+                !    i1glob, i2glob, i3glob, i1, i2, i3, iii1, iii2, iii3, i1shift, i2shift, i3shift, indsmall, indlarge, Lrho(indSmall), real((i1+(i2-1)*glr%d%n1i+(i3-1)*glr%d%n1i*glr%d%n2i),kind=8)
+                !if (abs(Lrho(indSmall)-real((i1+(i2-1)*glr%d%n1i+(i3-1)*glr%d%n1i*glr%d%n2i),kind=8))>1.d-3) then
+                !    write(700+bigdft_mpi%iproc,'(a,11i7,2es16.8)') 'i1glob, i2glob, i3glob, i1, i2, i3, iii1, iii2, iii3, indsmall, indlarge, val, testval', &
+                !        i1glob, i2glob, i3glob, i1, i2, i3, iii1, iii2, iii3, indsmall, indlarge, Lrho(indSmall), real((i1+(i2-1)*glr%d%n1i+(i3-1)*glr%d%n1i*glr%d%n2i),kind=8)
+                !end if
+             end do
+          end do
+       end do
+       !$omp end do
+       !$omp end parallel
+       indSpin=indSpin+size_rho
+    end do
+
+    call f_release_routine()
+
+  END SUBROUTINE global_to_local_parallel
+
+  subroutine global_to_local_parallel_add(Glr,Llr,size_rho,rhoadd,Lrho,nbox)
+    use liborbs_precisions
+    use locregs
+    use dynamic_memory
+    implicit none
+
+    ! Arguments
+    type(locreg_descriptors),intent(in) :: Llr   !< Local localization region
+    type(locreg_descriptors),intent(in) :: Glr   !< Global localization region
+    integer, dimension(2,3), intent(in) :: nbox
+    integer, intent(in) :: size_rho  ! size of rho array
+    real(wp),intent(in) :: rhoadd  !< quantity in global region
+    real(wp),dimension(Llr%mesh%ndim),intent(out) :: Lrho !< piece of quantity in local region
+
+    real(wp), dimension(:), pointer :: rho
+
+    rho => f_subptr(rhoadd, size = size_rho)
+    call global_to_local_parallel(Glr, Llr, size_rho, rho, Lrho, nbox)
+  end subroutine global_to_local_parallel_add
 
   !> apply the potential to the psir wavefunction and calculate potential energy
   subroutine psir_to_vpsi(npot,nspinor,lr,pot,vpsir,epot,confdata,vpsir_noconf,econf)

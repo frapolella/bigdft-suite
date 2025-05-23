@@ -944,7 +944,6 @@ contains
     rxyz => io_descr_rxyz(descr)
     call io_deallocate_descriptor(descr)
 
-    call ensure_locreg_bounds(llr)
     call plot_wf(.false., filename_wfn, 1, runObj%atoms, 1.0_wp, llr, &
          & llr%mesh_coarse%hgrids, rxyz, psi)
     call f_free_ptr(rxyz)
@@ -1371,7 +1370,7 @@ contains
     rho = f_malloc((/ Lzd%Glr%mesh%ndims(1), Lzd%Glr%mesh%ndims(2), Lzd%Glr%mesh%ndims(3), nspin /),id='rho')
 
     !here the potential can be used for building the density
-    call dpbox_set(dpbox, Lzd%Glr%mesh, xc, iproc, nproc, bigdft_mpi%mpi_comm, &
+    call dpbox_set(dpbox, Lzd%Glr%mesh, Lzd%Glr%nboxi, xc, iproc, nproc, bigdft_mpi%mpi_comm, &
          "NONE", nspin)
 
     !components of the charge density

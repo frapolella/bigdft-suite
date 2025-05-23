@@ -63,7 +63,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use coeffs, only: calculate_kernel_and_energy
   use foe, only: calculate_entropy_term
   use foe_base, only: foe_data_get_real
-  use locregs, only: get_isf_offset
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_bigdft_arrays
@@ -117,7 +116,6 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   integer :: target_function, nit_basis, ieval
   logical :: keep_value
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
-  integer, dimension(:,:), allocatable :: ioffset_isf
   integer :: is1, is2, is3, ie1, ie2, ie3, i1, i2, i3, ii, jj, info, ist
   real(kind=8), dimension(:), pointer :: hpsit_c, hpsit_f
   real(kind=8),dimension(:,:),pointer :: mp_centers
@@ -817,20 +815,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   call timing(bigdft_mpi%mpi_comm,'LAST','PR')
 
   if (input%wf_extent_analysis) then
-      ioffset_isf = f_malloc((/3,tmb%orbs%norbp/),id='ioffset_isf')
-      do iorb=1,tmb%orbs%norbp
-          iiorb = tmb%orbs%isorb + iorb
-          ilr = tmb%orbs%inwhichlocreg(iiorb)
-!!$          call geocode_buffers(tmb%lzd%Llr(ilr)%geocode, tmb%lzd%glr%geocode, nl1, nl2, nl3)
-!!$          ioffset_isf(1,iorb) = tmb%lzd%llr(ilr)%nsi1 - nl1 - 1
-!!$          ioffset_isf(2,iorb) = tmb%lzd%llr(ilr)%nsi2 - nl2 - 1
-!!$          ioffset_isf(3,iorb) = tmb%lzd%llr(ilr)%nsi3 - nl3 - 1
-          ioffset_isf(:,iorb) = get_isf_offset(tmb%lzd%llr(ilr),tmb%lzd%glr%mesh)
-          !write(*,'(a,i8,2es16.8)') 'iorb, rxyzConf(3), locregcenter(3)', iorb, tmb%confdatarr(iorb)%rxyzConf(3), tmb%lzd%llr(ilr)%locregcenter(3)
-      end do
       call analyze_wavefunctions('Support functions extent analysis', 'local', &
-           tmb%lzd, tmb%orbs, tmb%npsidim_orbs, tmb%psi, ioffset_isf)
-      call f_free(ioffset_isf)
+           tmb%lzd, tmb%orbs, tmb%npsidim_orbs, tmb%psi)
   end if
 
 
@@ -2655,7 +2641,6 @@ subroutine output_fragment_rotations(iproc,nat,rxyz,iformat,filename,input_frag,
 
 end subroutine output_fragment_rotations
 
-
 !> Check the relative weight which the support functions have at the
 !! boundaries of the localization regions.
 subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi, psi, crit)
@@ -2666,7 +2651,6 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
-  use locreg_operations, only: boundary_weight
   use locregs
   implicit none
 
@@ -2714,7 +2698,7 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
 
         nsf_per_type(iatype) = nsf_per_type(iatype ) + 1
 
-        weight_normalized = boundary_weight(lzd%hgrids,lzd%glr,lzd%llr(ilr),rad,psi(ind))
+        call boundary_weight_one(weight_normalized, lzd%hgrids,lzd%glr,lzd%llr(ilr),rad,psi(ind))
 
         ind = ind + array_dim(lzd%llr(ilr))
 

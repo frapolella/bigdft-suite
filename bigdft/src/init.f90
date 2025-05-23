@@ -12,7 +12,7 @@
 !! Calculates also the bounds arrays needed for convolutions
 !! Refers this information to the global localisation region descriptor
 subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
-     crmult,frmult,calculate_bounds,Glr,output_denspot)
+     crmult,frmult,Glr,output_denspot)
   use module_precisions
   use f_precisions, only: f_byte
   use module_bigdft_profiling
@@ -29,7 +29,6 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
   real(gp), intent(in) :: hx,hy,hz,crmult,frmult
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
   !real(gp), dimension(atoms%astruct%ntypes,3), intent(in) :: radii_cf
-  logical,intent(in) :: calculate_bounds
   type(locreg_descriptors), intent(inout) :: Glr
   logical, intent(in), optional :: output_denspot
   !local variables
@@ -60,7 +59,7 @@ subroutine createWavefunctionsDescriptors(iproc,hx,hy,hz,atoms,rxyz,&
      logrid_c=.true.
      logrid_f=.true.
   end if
-  call init_glr_from_grids(Glr,logrid_c,logrid_f,calculate_bounds,iproc==0)
+  call init_glr_from_grids(Glr,logrid_c,logrid_f,iproc==0)
 
   output_denspot_ = .false.
   if (present(output_denspot)) output_denspot_ = output_denspot

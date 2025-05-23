@@ -21,8 +21,193 @@ module communications_init
   public :: orbitals_communicators
   public :: write_memory_requirements_collcom
 
+  public :: count_orbs_in_slice, orbs_in_slice
+
+  interface get_extent_of_overlap
+    module procedure get_extent_of_overlap_int
+    module procedure get_extent_of_overlap_long
+  end interface get_extent_of_overlap
 
   contains
+    
+    !> Checks whether a segment with bounds i1,i2 (where i2 might be smaller
+    !! than i1 due to periodic boundary conditions) overlaps with a segment with
+    !! bounds j1,2 (where j1<=j2). Is so, it gives the starting point, ending
+    !! point and the extent of the (possibly two) overlaps.
+    subroutine get_extent_of_overlap_int(i1, i2, j1, j2, n, ks, ke, nlen)
+      use module_bigdft_errors
+      implicit none
+      ! Calling arguments
+      integer(kind=4),intent(in) :: i1, i2, j1, j2
+      integer(kind=4),intent(out) :: n !<number of overlaps
+      integer(kind=4),dimension(2),intent(out) :: ks, ke, nlen
+      ! Local variables
+      integer :: ks1, ke1, ks2, ke2
+      logical :: case1, case2
+
+      n = 0
+      ks(:) = 0
+      ke(:) = 0
+      nlen(:) = 0
+
+      if (j2<j1) then
+         call f_err_throw('j2<j1: '//&
+              'i1='//i1//', i2='//i2//&
+              ', j1='//j1//', j2='//j2,&
+              err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (i2<i1) then
+         ! If the end is smaller than the start, we have a periodic wrap around
+         case1 = (i2>=j1)
+         if (case1) then
+            ks1 = j1 !don't need to check i1 due to periodic wrap around
+            ke1 = min(i2,j2)
+         else
+            ks1=huge(i2)
+            ke1=-huge(i2)
+         end if
+         case2 = (i1<=j2)
+         if (case2) then
+            ks2 = max(i1,j1)
+            ke2 = j2 !don't need to check i2 due to periodic wrap around
+         else
+            ks2=huge(i1)
+            ke2=-huge(i1)
+         end if
+         if (case1 .and. case2) then
+            ! There are two overlaps
+            n = 2
+            ks(1) = ks1
+            ke(1) = ke1
+            nlen(1) = ke(1) - ks(1) + 1
+            ks(2) = ks2
+            ke(2) = ke2
+            nlen(2) = ke(2) - ks(2) + 1
+         else if (case1 .or. case2) then
+            n = 1
+            ks = min(ks1,ks2)
+            ke = max(ke1,ke2)
+            nlen = ke(1) - ks(1) + 1
+         end if
+      else if (j2 >= i1 .and. j1 <= i2) then
+         n = 1
+         ks(1) = max(i1,j1)
+         ke(1) = min(i2,j2)
+         nlen(1) = ke(1) - ks(1) + 1
+      end if
+      !write(*,'(a,7i8)') 'i1, i2, j1, j2, is, ie, n', i1, i2, j1, j2, is, ie, n
+
+      if (nlen(1)<0) then
+         call f_err_throw('nlen(1)<0: '//&
+              &'i1='//  i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2//&
+              &', ks='//ks(1)//&
+              &', ke='//ke(1)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (nlen(2)<0) then
+         call f_err_throw('nlen(2)<0: i1='//  i1//&
+              ', i2='//i2//&
+              ', j1='//j1//&
+              ', j2='//j2//&
+              ', ks='//ks(2)//&
+              ', ke='//ke(2)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+    end subroutine get_extent_of_overlap_int
+
+
+    subroutine get_extent_of_overlap_long(i1, i2, j1, j2, n, ks, ke, nlen)
+      use module_bigdft_errors
+      implicit none
+      ! Calling arguments
+      integer(kind=8),intent(in) :: i1, i2, j1, j2
+      integer(kind=8),intent(out) :: n
+      integer(kind=8),dimension(2),intent(out) :: ks, ke, nlen
+      ! Local variables
+      integer(kind=8) :: ks1, ke1, ks2, ke2
+      logical :: case1, case2
+
+      n = 0
+      ks(:) = 0
+      ke(:) = 0
+      nlen(:) = 0
+
+      if (j2<j1) then
+         call f_err_throw('j2<j1: '//&
+              &'i1='  //i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (i2<i1) then
+         ! If the end is smaller than the start, we have a periodic wrap around
+         case1 = (i2>=j1)
+         if (case1) then
+            ks1 = j1 !don't need to check i1 due to periodic wrap around
+            ke1 = min(i2,j2)
+         else
+            ks1=huge(i2)
+            ke1=-huge(i2)
+         end if
+         case2 = (i1<=j2)
+         if (case2) then
+            ks2 = max(i1,j1)
+            ke2 = j2 !don't need to check i2 due to periodic wrap around
+         else
+            ks2=huge(i1)
+            ke2=-huge(i1)
+         end if
+         if (case1 .and. case2) then
+            ! There are two overlaps
+            n = 2
+            ks(1) = ks1
+            ke(1) = ke1
+            nlen(1) = ke(1) - ks(1) + 1
+            ks(2) = ks2
+            ke(2) = ke2
+            nlen(2) = ke(2) - ks(2) + 1
+         else if (case1 .or. case2) then
+            n = 1
+            ks = min(ks1,ks2)
+            ke = max(ke1,ke2)
+            nlen = ke(1) - ks(1) + 1
+         end if
+      else if (j2 >= i1 .and. j1 <= i2) then
+         n = 1
+         ks(1) = max(i1,j1)
+         ke(1) = min(i2,j2)
+         nlen(1) = ke(1) - ks(1) + 1
+      end if
+
+      if (nlen(1)<0) then
+         call f_err_throw('nlen(1)<0: i1='//  i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2//&
+              &', ks='//ks(1)//&
+              &', ke='//ke(1)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+      if (nlen(2)<0) then
+         call f_err_throw('nlen(2)<0: i1='//  i1//&
+              &', i2='//i2//&
+              &', j1='//j1//&
+              &', j2='//j2//&
+              &', ks='//ks(2)//&
+              &', ke='//ke(2)&
+              ,err_name='BIGDFT_RUNTIME_ERROR')
+      end if
+
+    end subroutine get_extent_of_overlap_long
 
     subroutine init_comms_linear(iproc, nproc, imethod_overlap, npsidim_orbs, orbs, lzd, nspin, collcom)
       use module_types
@@ -2180,7 +2365,93 @@ module communications_init
 
     end subroutine init_comms_linear_sumrho
 
+    subroutine count_orbs_in_slice(glr, llr, orbs, norbs, i3)
+      use module_types
+      use locregs
+      use module_bigdft_arrays
+      implicit none
+      type(locreg_descriptors), intent(in) :: glr
+      type(locreg_descriptors), dimension(:), intent(in) :: llr
+      type(orbitals_data), intent(in) :: orbs
+      integer, dimension(glr%mesh%ndims(1),glr%mesh%ndims(2)), intent(out) :: norbs
+      integer, intent(in) :: i3
 
+      integer :: iorb, ilr, is3, ie3, is2, ie2, is1, ie1, i2, i1, ii2, ii1
+
+      call f_zero(norbs)
+      do iorb = 1, orbs%norbu
+         ilr = orbs%inwhichlocreg(iorb)
+         is3=modulo(1+Llr(ilr)%nboxi(1,3)-glr%nboxi(1,3)-1, glr%mesh%ndims(3))+1
+         ie3=modulo(Llr(ilr)%nboxi(2,3)-glr%nboxi(2,3)-1, glr%mesh%ndims(3))+1
+         if ((is3 > ie3 .and. i3 < is3 .and. i3 > ie3) .or. &
+              (is3 <= ie3 .and. (i3 < is3 .or. i3 > ie3))) cycle
+
+         is1=modulo(1+Llr(ilr)%nboxi(1,1)-glr%nboxi(1,1)-1, glr%mesh%ndims(1))+1
+         ie1=is1+llr(ilr)%mesh%ndims(1)-1
+         is2=modulo(1+Llr(ilr)%nboxi(1,2)-glr%nboxi(1,2)-1, glr%mesh%ndims(2))+1
+         ie2=is2+llr(ilr)%mesh%ndims(2)-1
+         !$omp parallel default(none) &
+         !$omp shared(is2, ie2, is1, ie1, norbs, glr) &
+         !$omp private(i2, i1, ii2, ii1)
+         !$omp do
+         do i2=is2,ie2
+            ii2=modulo(i2-1, glr%mesh%ndims(2))+1
+            do i1=is1,ie1
+               ii1=modulo(i1-1, glr%mesh%ndims(1))+1
+               norbs(ii1,ii2) = norbs(ii1,ii2) + 1
+            end do
+         end do
+         !$omp end do
+         !$omp end parallel
+      end do
+    end subroutine count_orbs_in_slice
+
+    subroutine orbs_in_slice(glr, llr, orbs, norbs, iorbs, i3, nmax, iorbmin, iorbmax)
+      use module_types
+      use locregs
+      use module_bigdft_arrays
+      implicit none
+      type(locreg_descriptors), intent(in) :: glr
+      type(locreg_descriptors), dimension(:), intent(in) :: llr
+      type(orbitals_data), intent(in) :: orbs
+      integer, intent(in) :: i3, nmax
+      integer, dimension(glr%mesh%ndims(1),glr%mesh%ndims(2)), intent(out) :: norbs
+      integer, dimension(nmax, glr%mesh%ndims(1),glr%mesh%ndims(2)), intent(out) :: iorbs
+      integer, intent(inout) :: iorbmin, iorbmax
+
+      integer :: iorb, ilr, is3, ie3, is2, ie2, is1, ie1, i2, i1, ii2, ii1, jj
+
+      call f_zero(norbs)
+      do iorb = 1, orbs%norbu
+         ilr = orbs%inwhichlocreg(iorb)
+         is3=modulo(1+Llr(ilr)%nboxi(1,3)-glr%nboxi(1,3)-1, glr%mesh%ndims(3))+1
+         ie3=modulo(Llr(ilr)%nboxi(2,3)-glr%nboxi(2,3)-1, glr%mesh%ndims(3))+1
+         if ((is3 > ie3 .and. i3 < is3 .and. i3 > ie3) .or. &
+              (is3 <= ie3 .and. (i3 < is3 .or. i3 > ie3))) cycle
+
+         is1=modulo(1+Llr(ilr)%nboxi(1,1)-glr%nboxi(1,1)-1, glr%mesh%ndims(1))+1
+         ie1=is1+llr(ilr)%mesh%ndims(1)-1
+         is2=modulo(1+Llr(ilr)%nboxi(1,2)-glr%nboxi(1,2)-1, glr%mesh%ndims(2))+1
+         ie2=is2+llr(ilr)%mesh%ndims(2)-1
+         !$omp parallel default(none) &
+         !$omp shared(is2, ie2, is1, ie1, iorb, norbs, iorbs, iorbmin, iorbmax, glr) &
+         !$omp private(i2, i1, ii2, ii1, jj)
+         !$omp do reduction(min:iorbmin) reduction(max:iorbmax)
+         do i2=is2,ie2
+            ii2=modulo(i2-1, glr%mesh%ndims(2))+1
+            do i1=is1,ie1
+               ii1=modulo(i1-1, glr%mesh%ndims(1))+1
+               jj = norbs(ii1, ii2) + 1
+               iorbs(jj, ii1, ii2) = iorb
+               if (iorb < iorbmin) iorbmin = iorb
+               if (iorb > iorbmax) iorbmax = iorb
+               norbs(ii1, ii2) = jj
+            end do
+         end do
+         !$omp end do
+         !$omp end parallel
+      end do
+    end subroutine orbs_in_slice
 
     subroutine get_weights_sumrho(iproc, nproc, orbs, lzd, nscatterarr, &
                weight_tot, weight_ideal, weights_per_slice, weights_per_zpoint)
@@ -2188,10 +2459,7 @@ module communications_init
       use f_utils
       use module_bigdft_mpi
       use module_bigdft_profiling
-
-
       use module_types
-      use bounds, only: check_whether_bounds_overlap
       implicit none
 
       ! Calling arguments
@@ -2205,8 +2473,8 @@ module communications_init
 
       ! Local variables
       integer :: iorb, ilr, i3, i2, i1, is1, ie1, is2, ie2, is3, ie3, js3, je3, ii1, ii2
-      real(kind=8) :: tt, zz
-      real(kind=8),dimension(:,:),allocatable :: weight_xy
+      real(kind=8) :: tt, zz, w
+      integer,dimension(:,:),allocatable :: weight_xy
 
       call f_routine(id='get_weights_sumrho')
 
@@ -2223,58 +2491,15 @@ module communications_init
       je3=nscatterarr(iproc,3)+nscatterarr(iproc,2)
       !do i3=nscatterarr(iproc,3)+1,nscatterarr(iproc,3)+nscatterarr(iproc,2)
       do i3=js3,je3
-         !call to_zero(lzd%glr%d%n1i*lzd%glr%d%n2i, weight_xy(1,1))
-          call f_zero(weight_xy)
-          do iorb=1,orbs%norb
-              if (orbs%spinsgn(iorb)<0.d0) cycle !consider only up orbitals
-              ilr=orbs%inwhichlocreg(iorb)
-              !is3=1+lzd%Llr(ilr)%nsi3
-              !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
-              ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
-              !write(*,'(a,3i8,l3)') 'is3,ie3,i3,overlap',is3,ie3,i3,check_whether_bounds_overlap(is3,ie3,i3,i3)
-              !if ((is3>i3 .or. i3>ie3).neqv..not.check_whether_bounds_overlap(is3,ie3,i3,i3)) then
-              !    write(*,'(a,4i8,l3)') 'ERROR: is3,ie3,i3,i3,overlap',is3,ie3,i3,i3,check_whether_bounds_overlap(is3,ie3,i3,i3)
-              !end if
-              !if (is3>i3 .or. i3>ie3) cycle
-              !write(*,*) 'is3, ie3, i3, res', is3, ie3, i3, check_whether_bounds_overlap(is3,ie3,i3,i3)
-              if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
-              !is1=1+lzd%Llr(ilr)%nsi1
-              !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
-              !is2=1+lzd%Llr(ilr)%nsi2
-              !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
-              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
-              !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
-              ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
-              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
-              !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
-              ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
-              !write(*,*) 'is2,ie2,n2i_l,n2i_g',is2,ie2,lzd%llr(ilr)%d%n2i,lzd%glr%d%n2i
-              !!if (1+lzd%Llr(ilr)%nsi1/=is1) stop
-              !!if (1+lzd%Llr(ilr)%nsi2/=is2) stop
-              !!if (lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i/=ie1) stop
-              !!if (lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i/=ie2) stop
-              !!$omp parallel default(none) shared(is2, ie2, is1, ie1, weight_xy, lzd) private(i2, i1, ii2, ii1)
-              !!$omp do
-              do i2=is2,ie2
-                  ii2=modulo(i2-1,lzd%glr%mesh%ndims(2))+1
-                  !write(*,*) 'i3,i2,ii2',i3,i2,ii2
-                  do i1=is1,ie1
-                      ii1=modulo(i1-1,lzd%glr%mesh%ndims(1))+1
-                      !weight_xy(i1,i2) = weight_xy(i1,i2)+1.d0
-                      weight_xy(ii1,ii2) = weight_xy(ii1,ii2)+1.d0
-                  end do
-              end do
-              !!$omp end do
-              !!$omp end parallel
-          end do
+          call count_orbs_in_slice(lzd%glr, lzd%llr, orbs, weight_xy, i3)
           zz=0.d0
-          !$omp parallel default(none) shared(lzd, weight_xy, zz, tt) private(i2, i1)
+          !$omp parallel default(none) shared(lzd, weight_xy, zz, tt) private(i2, i1, w)
           !$omp do reduction(+: tt, zz)
           do i2=1,lzd%glr%mesh%ndims(2)
-              do i1=1,lzd%glr%mesh%ndims(1)
-                 tt = tt + .5d0*(weight_xy(i1,i2)*(weight_xy(i1,i2)+1.d0))
-                 zz = zz + .5d0*(weight_xy(i1,i2)*(weight_xy(i1,i2)))
+             do i1=1,lzd%glr%mesh%ndims(1)
+                w = real(weight_xy(i1,i2), kind = 8)
+                tt = tt + .5d0*(w*(w+1.d0))
+                zz = zz + .5d0*(w*w)
               end do
           end do
           !$omp end do
@@ -2282,6 +2507,7 @@ module communications_init
           weights_per_zpoint(i3)=zz
       end do
       weights_per_slice(iproc)=tt
+      call f_free(weight_xy)
       if (nproc > 1) then
          call fmpi_allreduce(weights_per_slice(0), nproc, FMPI_SUM, comm=bigdft_mpi%mpi_comm)
          call fmpi_allreduce(tt,1,FMPI_SUM, comm=bigdft_mpi%mpi_comm,recvbuf=weight_tot)
@@ -2290,7 +2516,6 @@ module communications_init
       else
          weight_tot=tt
       end if
-      call f_free(weight_xy)
 
       ! Ideal weight per process
       weight_ideal = weight_tot/dble(nproc)
@@ -2305,7 +2530,6 @@ module communications_init
       use module_types
       use module_bigdft_mpi
       use module_bigdft_errors
-      use bounds, only: check_whether_bounds_overlap
       use module_bigdft_arrays
       use module_bigdft_profiling
       use mpif_module, only: mpi_integer8
@@ -2324,9 +2548,9 @@ module communications_init
       ! Local variables
       integer :: jproc, i1, i2, i3, iorb, ilr, is1, ie1, is2, ie2, is3, ie3, jproc_out, ierr
       integer,dimension(:),allocatable :: recvcounts, displs
-      real(kind=8),dimension(:,:),allocatable :: slicearr
+      integer,dimension(:,:),allocatable :: slicearr
       real(kind=8), dimension(:,:),allocatable :: weights_startend
-      real(kind=8) :: tt
+      real(kind=8) :: tt, w
       integer(kind=8) :: ii, sendbuf
 
       call f_routine(id='assign_weight_to_process_sumrho')
@@ -2361,44 +2585,12 @@ module communications_init
                   cycle outer_loop
               end if
               i3_loop: do i3=nscatterarr(jproc_out,3)+1,nscatterarr(jproc_out,3)+nscatterarr(jproc_out,2)
-                 !call to_zero(lzd%glr%d%n1i*lzd%glr%d%n2i, slicearr(1,1))
-                  call f_zero(slicearr)
-                  do iorb=1,orbs%norb
-                      if (orbs%spinsgn(iorb)<0.d0) cycle !consider only up orbitals
-                      ilr=orbs%inwhichlocreg(iorb)
-                      !is1=1+lzd%Llr(ilr)%nsi1
-                      !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
-                      !is2=1+lzd%Llr(ilr)%nsi2
-                      !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
-                      !is3=1+lzd%Llr(ilr)%nsi3
-                      !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-                      is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
-                      ie1=modulo(lzd%Llr(ilr)%nboxi(2,1)-1,lzd%glr%mesh%ndims(1))+1
-                      is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
-                      ie2=modulo(lzd%Llr(ilr)%nboxi(2,2)-1,lzd%glr%mesh%ndims(2))+1
-                      is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
-                      ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
-                      !if (is3>i3 .or. i3>ie3) cycle
-                      if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
-                      !$omp parallel default(none) shared(lzd, slicearr, is1, ie1, is2, ie2) private(i1, i2)
-                      !$omp do
-                      do i2=1,lzd%glr%mesh%ndims(2)
-                          !if (is2>i2 .or. i2>ie2) cycle
-                          if (.not.check_whether_bounds_overlap(is2,ie2,i2,i2)) cycle
-                          do i1=1,lzd%glr%mesh%ndims(1)
-                              !if (is1<=i1 .and. i1<=ie1) then
-                              if (check_whether_bounds_overlap(is1,ie1,i1,i1)) then
-                                  slicearr(i1,i2)=slicearr(i1,i2)+1.d0
-                              end if
-                          end do
-                      end do
-                      !$omp end do
-                      !$omp end parallel
-                  end do
+                  call count_orbs_in_slice(lzd%glr, lzd%llr, orbs, slicearr, i3)
                   do i2=1,lzd%glr%mesh%ndims(2)
                       do i1=1,lzd%glr%mesh%ndims(1)
-                          ii=ii+int(1,kind=8)
-                          tt=tt+.5d0*slicearr(i1,i2)*(slicearr(i1,i2)+1.d0)
+                         ii=ii+int(1,kind=8)
+                         w = real(slicearr(i1,i2), kind = 8)
+                         tt=tt+.5d0*w*(w+1.d0)
                           if (tt>=weights_startend(1,iproc)) then
                               istartend(1,iproc)=ii
                               exit outer_loop
@@ -2466,7 +2658,6 @@ module communications_init
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_types
-      use bounds, only: check_whether_bounds_overlap
       use yaml_output
       use dictionaries
       implicit none
@@ -2507,19 +2698,20 @@ module communications_init
               ilr=orbs%inwhichlocreg(iorb)
               !is3=1+lzd%Llr(ilr)%nsi3
               !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
-              ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
+              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+              ie3=modulo(lzd%Llr(ilr)%nboxi(2,3)-lzd%glr%nboxi(2,3)-1,lzd%glr%mesh%ndims(3))+1
               !if (is3>i3 .or. i3>ie3) cycle
 
-              if (.not.check_whether_bounds_overlap(is3,ie3,i3,i3)) cycle
+              if ((is3 > ie3 .and. i3 < is3 .and. i3 > ie3) .or. &
+                   (is3 <= ie3 .and. (i3 < is3 .or. i3 > ie3))) cycle
               !is2=1+lzd%Llr(ilr)%nsi2
               !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
               !is1=1+lzd%Llr(ilr)%nsi1
               !ie1=lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i
-              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
               !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
               ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
-              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
               !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
               ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
               !$omp parallel default(none) &
@@ -2617,13 +2809,13 @@ module communications_init
           !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
           !is3=1+lzd%Llr(ilr)%nsi3
           !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-          is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+          is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
           !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
           ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
-          is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+          is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
           !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
           ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
-          is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+          is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
           !ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
           ie3=is3+lzd%llr(ilr)%mesh%ndims(3)-1
           do jproc=0,nproc-1
@@ -2778,13 +2970,13 @@ module communications_init
               !ie2=lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i
               !is3=1+lzd%Llr(ilr)%nsi3
               !ie3=lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i
-              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+              is1=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
               !ie1=modulo(lzd%Llr(ilr)%nsi1+lzd%llr(ilr)%d%n1i-1,lzd%glr%d%n1i)+1
               ie1=is1+lzd%llr(ilr)%mesh%ndims(1)-1
-              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+              is2=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
               !ie2=modulo(lzd%Llr(ilr)%nsi2+lzd%llr(ilr)%d%n2i-1,lzd%glr%d%n2i)+1
               ie2=is2+lzd%llr(ilr)%mesh%ndims(2)-1
-              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+              is3=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
               !ie3=modulo(lzd%Llr(ilr)%nsi3+lzd%llr(ilr)%d%n3i-1,lzd%glr%d%n3i)+1
               ie3=is3+lzd%llr(ilr)%mesh%ndims(3)-1
               itotadd=(ie2-is2+1)*(ie1-is1+1)
@@ -3055,7 +3247,6 @@ module communications_init
     subroutine communication_arrays_repartitionrho_general(iproc, nproc, lzd, nscatterarr, istartend, &
                ncomms_repartitionrho, commarr_repartitionrho)
       use module_types
-      use bounds, only: get_extent_of_overlap
       use module_bigdft_arrays
       use module_bigdft_profiling
       implicit none
@@ -3288,7 +3479,6 @@ module communications_init
     subroutine initialize_communication_potential(iproc, nproc, nscatterarr, orbs, lzd, nspin, comgp)
       use module_types
       use communications_base, only: p2pComms_null, bgq
-      use bounds, only: get_extent_of_overlap, check_whether_bounds_overlap
       use module_bigdft_mpi
       use module_bigdft_errors
       use module_bigdft_arrays
@@ -3343,7 +3533,7 @@ module communications_init
           iiorb=orbs%isorb+iorb
           ilr=orbs%inwhichlocreg(iiorb)
 
-          is=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,1)-lzd%glr%nboxi(1,1)-1,lzd%glr%mesh%ndims(1))+1
           if(is < is1) then
               is1=is
           end if
@@ -3353,7 +3543,7 @@ module communications_init
               ie1=ie
           end if
 
-          is=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,2)-lzd%glr%nboxi(1,2)-1,lzd%glr%mesh%ndims(2))+1
           if(is < is2) then
               is2=is
           end if
@@ -3364,7 +3554,7 @@ module communications_init
           end if
 
           !ii=1+lzd%Llr(ilr)%nboxi(1,3
-          is=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
+          is=modulo(1+lzd%Llr(ilr)%nboxi(1,3)-lzd%glr%nboxi(1,3)-1,lzd%glr%mesh%ndims(3))+1
           if(is < is3) then
               is3=is
           end if
@@ -3504,7 +3694,7 @@ module communications_init
               !SHOULD TAKE INTO ACCOUNT THE PERIODICITY HERE
               !Need to split the region
               !if(is3j<=ie3k .and. ie3j>=is3k) then
-              if(check_whether_bounds_overlap(is3j, iie3j, is3k, ie3k)) then
+!              if(check_whether_bounds_overlap(is3j, iie3j, is3k, ie3k)) then
                   !is3=max(is3j,is3k) ! starting index in z dimension for data to be sent
                   !ie3=min(ie3j,ie3k) ! ending index in z dimension for data to be sent
                   call get_extent_of_overlap(is3j, iie3j, is3k, ie3k, n3, iis3, iie3, nlen3)
@@ -3781,7 +3971,7 @@ module communications_init
               !!         end if
               !!     end if
               end do
-              end if
+              !end if
           end do
           !!comgp%ise3(1,jproc)=is3min
           !!comgp%ise3(2,jproc)=ie3max
@@ -4177,7 +4367,6 @@ module communications_init
       use module_bigdft_arrays
       use module_bigdft_mpi
       use wrapper_linalg
-      use bounds, only: get_extent_of_overlap
       use module_bigdft_profiling
       implicit none
 

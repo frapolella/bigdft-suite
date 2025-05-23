@@ -2432,7 +2432,7 @@ module get_basis
            orbs, philarge, phismall)
       use module_bigdft_profiling
       use module_types
-      use locreg_operations, only: psi_to_locreg2
+      use liborbs_functions
       use locregs
       implicit none
 
@@ -2445,21 +2445,23 @@ module get_basis
 
       ! Local variables
       integer :: istl, ists, ilr, ldim, gdim, iorb
+      type(wvf_manager) :: manager
+      type(wvf_daub_view) :: daub
            call timing(iproc,'large2small','ON') ! lr408t
       ! Transform back to small locreg
       ! No need to this array to zero, since all values will be filled with a value during the copy.
       !!call f_zero(npsidim_orbs_small, phismall(1))
+      manager = wvf_manager_new()     
       ists=1
       istl=1
       do iorb=1,orbs%norbp
-          ilr = orbs%inWhichLocreg(orbs%isorb+iorb)
-          ldim=array_dim(lzdsmall%llr(ilr))
-          gdim=array_dim(lzdlarge%llr(ilr))
-          call psi_to_locreg2(iproc, ldim, gdim, lzdsmall%llr(ilr), lzdlarge%llr(ilr), &
-               philarge(istl:istl+gdim-1), phismall(ists:ists+ldim-1))
-          ists=ists+ldim
-          istl=istl+gdim
+         ilr = orbs%inWhichLocreg(orbs%isorb+iorb)
+         daub = wvf_view_on_daub_llr(manager, lzdlarge%llr(ilr), lzdsmall%llr(ilr), &
+              philarge(istl), phismall(ists))
+         ists=ists+array_dim(lzdsmall%llr(ilr))
+         istl=istl+array_dim(lzdlarge%llr(ilr))
       end do
+      call wvf_deallocate_manager(manager)
 
       if(orbs%norbp>0 .and. ists/=npsidim_orbs_small+1) stop 'ists/=npsidim_orbs_small+1'
       if(orbs%norbp>0 .and. istl/=npsidim_orbs_large+1) stop 'istl/=npsidim_orbs_large+1'
