@@ -1696,7 +1696,7 @@ subroutine PS_input_fill(k,opt, level, val)
                 k%egpu=CUFFT_BACKEND
                 call f_enum_attr(k%egpu, DEVICE_GPU)
                 call f_enum_attr(k%egpu, MODEL_CUDA)                
-                case('none')
+                case default
                 !k%igpu=0
                 k%egpu=SGFFT_BACKEND
                 call f_enum_attr(k%egpu, DEVICE_CPU)
