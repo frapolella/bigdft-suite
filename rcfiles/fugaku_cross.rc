@@ -33,7 +33,7 @@ def env_configuration():
     env["FFLAGS"] = "-Kfast"
     env["CFLAGS"] = "-g -std=gnu99 -O2 -I" + path.join(getcwd(), "install", "include")
     env["--with-ext-linalg"] = "-fjlapackex -SCALAPACK"
-    env["LIBS"] = "-SSL2BLAMP -Kfast,openmp -Nlibomp"
+    env["LIBS"] = "-SSL2BLAMP -Kfast,openmp -Nlibomp --linkstl=libfjc++"
     env["--build"] = "x86_64-redhat-linux"
     env["--host"] = "sparc-fujitsu-linux"
 
