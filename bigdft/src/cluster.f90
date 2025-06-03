@@ -1625,7 +1625,8 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
   logical :: endloop, scpot, endlooprp, lcs
   integer :: ndiis_sd_sw, idsx_actual_before, linflag, ierr,iter_for_diis
   integer :: ikpt_homo,ikpt_lumo,ispin_homo,ispin_lumo
-  real(gp) :: gnrm_zero,homo,lumo,occup_lumo,minres_gpe
+  integer :: ikpt, iorb, iorbp
+  real(gp) :: gnrm_zero,homo,lumo,occup_lumo,minres_gpe,occ
   character(len=5) :: final_out
   !temporary variables for PAPI computation
   ! real(kind=4) :: rtime, ptime,  mflops
@@ -1838,7 +1839,20 @@ subroutine kswfn_optimization_loop(iproc, nproc, opt, &
                 call yaml_warning('No convergence within the allowed number of minimization steps')
         end if
 
-        call last_orthon(iproc,nproc,opt%iter,KSwfn,energs%evsum,.true.) !never deallocate psit and hpsi
+        if (opt%itermax > 0) then
+           call last_orthon(iproc,nproc,opt%iter,KSwfn,energs%evsum,.true.) !never deallocate psit and hpsi
+        else
+           energs%evsum = 0.0_wp
+           do iorbp = 1, KSwfn%orbs%norbp
+              ikpt = KSwfn%orbs%iokpt(iorbp)
+              iorb = KSwfn%orbs%isorb + iorbp
+              occ = KSwfn%orbs%kwgts(ikpt) * KSwfn%orbs%occup(iorb)
+              energs%evsum = energs%evsum + KSwfn%orbs%eval(iorb) * occ
+           enddo
+           if (nproc > 1) then
+              call fmpi_allreduce(energs%evsum,1,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+           end if
+        end if
 
 !!$        !EXPERIMENTAL
 !!$        !check if after convergence the integral equation associated with Helmholtz' Green function is satisfied
