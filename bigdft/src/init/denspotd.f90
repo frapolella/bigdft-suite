@@ -414,8 +414,6 @@ subroutine define_confinement_data(confdatarr,orbs,rxyz,at,hx,hy,hz,&
   use module_precisions
   use module_types
   use liborbs_potentials
-  use locregs, only: get_isf_offset
-!!$  use bounds, only: geocode_buffers
   implicit none
   real(gp), intent(in) :: hx,hy,hz
   type(atoms_data), intent(in) :: at
@@ -436,7 +434,7 @@ subroutine define_confinement_data(confdatarr,orbs,rxyz,at,hx,hy,hz,&
      icenter=confinementCenter(orbs%isorb+iorb)
      confdatarr(iorb) = confinement_data(confpotorder, &
           potentialprefac(at%astruct%iatype(icenter)), lzd%llr(ilr), &
-          rxyz(1,icenter), lzd%glr%mesh)
+          rxyz(1,icenter))
   end do
 
 end subroutine define_confinement_data
@@ -579,7 +577,7 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
   real(wp), dimension(:,:,:,:), pointer :: rhocore
   !local variables
   character(len=*), parameter :: subname='calculate_rhocore'
-  integer :: ityp,iat,j3,i1,i2,ncmax,i,jproc !,ierr,ind
+  integer :: ityp,iat,j3,i1,i2,ncmax,i !,ierr,ind
   real(wp) :: tt
   real(gp) :: rx,ry,rz,rloc,cutoff,chgat
   real(gp), dimension(:), allocatable :: chg_at
@@ -645,7 +643,6 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
         cutoff = 10.d0 * rloc
      end if
 
-     jproc = bigdft_mpi%iproc !workardound for writing
      do iat = 1, at%astruct%nat
         if (at%astruct%iatype(iat) /= ityp) cycle
 
@@ -654,20 +651,15 @@ subroutine calculate_rhocore(at,rxyz,dpbox,rhocore)
         rz=rxyz(3,iat)
 
         if (at%npspcode(ityp) == PSPCODE_PAW) then
-           call mkcore_paw_iat(bigdft_mpi%iproc,at,ityp,rx,ry,rz,cutoff,&
-                & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
-                & dpbox%mesh%ndims(1), dpbox%mesh%ndims(2),dpbox%mesh%ndims(3), &
-                & dpbox%i3s,dpbox%n3d,core_mesh, rhocore, ncmax, ifftsph, &
-                & rr, rcart, raux)
+           call mkcore_paw_iat(dpbox,at,ityp,rx,ry,rz,cutoff,&
+                & core_mesh, rhocore, ncmax, ifftsph, rr, rcart, raux)
         else
-           call calc_rhocore_iat(dpbox,jproc,at,ityp,rx,ry,rz,cutoff,&
-                & dpbox%mesh%hgrids(1),dpbox%mesh%hgrids(2),dpbox%mesh%hgrids(3), &
-                & dpbox%mesh%ndims(1), dpbox%mesh%ndims(2),dpbox%mesh%ndims(3), &
-                & dpbox%i3s,dpbox%n3d,chgat,rhocore)
+           if (iat == 1 .and. bigdft_mpi%iproc == 0) &
+                & call yaml_map('NLCC, Calculate core density for atom', trim(at%astruct%atomnames(ityp)))
+           call calc_rhocore_iat(dpbox,at,ityp,rx,ry,rz,cutoff,&
+                & chgat,rhocore)
            chg_at(ityp)=chg_at(ityp)+chgat
         end if
-        !after the first dump of the core density, remove the writing
-        if (jproc == 0) jproc = -1
      end do
      !  Deallocate
      if (at%npspcode(ityp) == PSPCODE_PAW) then
@@ -773,7 +765,7 @@ subroutine system_createKernels(in,denspot, verb)
 END SUBROUTINE system_createKernels
 
 !> calculate the dielectric function for the cavitBy
-subroutine epsilon_cavity(atoms,rxyz,pkernel)
+subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
   use module_bigdft_arrays
   use Poisson_Solver
   use module_atoms
@@ -786,9 +778,10 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
   use yaml_output
   use module_bigdft_errors
   use box
-  use bounds, only: locreg_mesh_origin
+  use module_dpbox
   use module_bigdft_arrays
   implicit none
+  type(denspot_distribution), intent(in) :: dpbox
   type(atoms_data), intent(in) :: atoms
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
   type(coulomb_operator), intent(inout) :: pkernel
@@ -843,7 +836,9 @@ subroutine epsilon_cavity(atoms,rxyz,pkernel)
   !already the radii and the atoms
 
   !mesh=cell_new(atoms%astruct%geocode,pkernel%mesh%ndims,pkernel%mesh%hgrids)
-  origin=locreg_mesh_origin(pkernel%mesh)
+  origin=(/ cell_r(dpbox%mesh, 1 - dpbox%nbox(1,1), dim = 1), &
+       cell_r(dpbox%mesh, 1 - dpbox%nbox(1,2), dim = 2), &
+       cell_r(dpbox%mesh, 1 - dpbox%nbox(1,3), dim = 3) /)
   rxyz_shifted=f_malloc([3,atoms%astruct%nat],id='rxyz_shifted')
   do iat=1,atoms%astruct%nat
      rxyz_shifted(:,iat)=rxyz(:,iat)+origin
@@ -855,7 +850,7 @@ end subroutine epsilon_cavity
 
 !> Calculate the inner cavity for a sccs run to avoit discontinuity in epsilon
 !! due to near-zero edens near atoms
-subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
+subroutine epsinnersccs_cavity(dpbox,atoms,rxyz,pkernel)
   use module_bigdft_arrays
   use Poisson_Solver
   use module_atoms
@@ -865,11 +860,12 @@ subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
   use module_bigdft_mpi
   use f_enums, f_str => toa
   use yaml_output
+  use module_dpbox
   use module_bigdft_errors
   use PStypes, only: epsilon_inner_cavity
   use box
-  use bounds, only: locreg_mesh_origin
   implicit none
+  type(denspot_distribution), intent(in) :: dpbox
   type(atoms_data), intent(in) :: atoms
   real(gp), dimension(3,atoms%astruct%nat), intent(in) :: rxyz
   type(coulomb_operator), intent(inout) :: pkernel
@@ -877,6 +873,7 @@ subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
   !local variables
   integer :: i,n1,n23,i3s
   real(gp) :: delta
+  real(gp), dimension(3) :: origin
   !type(atoms_iterator) :: it
   real(gp), dimension(:), allocatable :: radii
   real(gp), dimension(:,:,:), allocatable :: eps
@@ -887,8 +884,11 @@ subroutine epsinnersccs_cavity(atoms,rxyz,pkernel)
   do i=1,atoms%astruct%nat
    radii(i) = 0.5d0/Bohr_Ang
   end do
+  origin=(/ cell_r(dpbox%mesh, 1 - dpbox%nbox(1,1), dim = 1), &
+       cell_r(dpbox%mesh, 1 - dpbox%nbox(1,2), dim = 2), &
+       cell_r(dpbox%mesh, 1 - dpbox%nbox(1,3), dim = 3) /)
   call epsilon_inner_cavity(atoms%astruct%nat,rxyz,radii,delta,&
-      locreg_mesh_origin(pkernel%mesh),pkernel%mesh,pkernel%grid,pkernel%diel)
+      origin,pkernel%mesh,pkernel%grid,pkernel%diel)
 
   call f_free(radii)
 end subroutine epsinnersccs_cavity

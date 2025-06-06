@@ -562,7 +562,6 @@ contains
     type(f_scalar) :: coeff, expo
     integer :: i
     type(gaussian_real_space) :: grs
-    real(gp), dimension(3) :: oxyz
     type(box_iterator) :: bit
     type(gaussian_basis_iter) :: iterG
     type(ylm_coefficients) :: ylm
@@ -583,14 +582,9 @@ contains
           else
              grs = ylm_coefficients_to_gaussian(ylm, coeff, expo, ider, 0)
           end if
-          !we should modify the offset of the iterator
-          !by also including nsi inside
-          oxyz = [cell_r(lr%mesh, lr%nboxi(1,1) + 1, 1), &
-               & cell_r(lr%mesh, lr%nboxi(1,2) + 1, 2), &
-               & cell_r(lr%mesh, lr%nboxi(1,3) + 1, 3)]
           bit = lr%bit !use here the real space mesh of the projector locreg
           call three_dimensional_density(bit, grs, sqrt(lr%mesh%volume_element), &
-               & rxyz - oxyz, projector_real%c%mem)
+               & rxyz, projector_real%c%mem)
        end do
        tmp = wvf_view_to_daub(projector_real,  psi(1,1,ylm%m))
        !print *,'testRS:',sum(projector_real**2),sum(psi(:,:,ylm%m)**2)

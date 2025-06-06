@@ -181,6 +181,7 @@ contains
 
     call setup_periodicBC(data, .false.)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check(data%lr, data%psir)
     call setup_clean(data)
   end subroutine periodicBC_nohybrid
@@ -199,6 +200,7 @@ contains
 
     call setup_periodicBC(data, .true.)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check(data%lr, data%psir)
     call setup_clean(data)
   end subroutine periodicBC_hybrid
@@ -217,6 +219,7 @@ contains
 
     call setup_periodicBC(data, .false.)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check_locham(data%lr, data%psir)
     call setup_clean(data)
   end subroutine locham_periodicBC_nohybrid
@@ -235,6 +238,7 @@ contains
 
     call setup_periodicBC(data, .true.)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check_locham(data%lr, data%psir)
     call setup_clean(data)
   end subroutine locham_periodicBC_hybrid
@@ -253,6 +257,7 @@ contains
 
     call setup_surfaceBC(data)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check(data%lr, data%psir)
     call setup_clean(data)
   end subroutine surfaceBC
@@ -271,6 +276,7 @@ contains
 
     call setup_surfaceBC(data)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check_locham(data%lr, data%psir)
     call setup_clean(data)
   end subroutine locham_surfaceBC
@@ -289,6 +295,7 @@ contains
 
     call setup_wireBC(data)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check(data%lr, data%psir)
     call setup_clean(data)
   end subroutine wireBC
@@ -307,6 +314,7 @@ contains
 
     call setup_wireBC(data)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check_locham(data%lr, data%psir)
     call setup_clean(data)
   end subroutine locham_wireBC
@@ -325,6 +333,7 @@ contains
 
     call setup_freeBC(data)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check(data%lr, data%psir)
     call setup_clean(data)
   end subroutine freeBC
@@ -343,6 +352,7 @@ contains
 
     call setup_freeBC(data)
     call setup_psir(data)
+    call ensure_locreg_bounds(data%lr)
     call check_locham(data%lr, data%psir)
     call setup_clean(data)
   end subroutine locham_freeBC
@@ -464,6 +474,7 @@ contains
 
     call setup_periodicBC(data, .true.)
     call setup_psi(data, 1)
+    call ensure_locreg_bounds(data%lr)
     call check_kinetic(data%lr, data%psi, 1)
     call setup_clean(data)
   end subroutine kinetic_periodicBC_hybrid
@@ -482,6 +493,7 @@ contains
 
     call setup_surfaceBC(data)
     call setup_psi(data, 2)
+    call ensure_locreg_bounds(data%lr)
     call check_kinetic(data%lr, data%psi, 2)
     call setup_clean(data)
   end subroutine kinetic_surfaceBC
@@ -500,6 +512,7 @@ contains
 
     call setup_wireBC(data)
     call setup_psi(data, 2)
+    call ensure_locreg_bounds(data%lr)
     call check_kinetic(data%lr, data%psi, 2)
     call setup_clean(data)
   end subroutine kinetic_wireBC
@@ -518,6 +531,7 @@ contains
 
     call setup_freeBC(data)
     call setup_psi(data, 1)
+    call ensure_locreg_bounds(data%lr)
     call check_kinetic(data%lr, data%psi, 1)
     call setup_clean(data)
   end subroutine kinetic_freeBC

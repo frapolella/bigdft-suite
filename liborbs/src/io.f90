@@ -274,7 +274,7 @@ contains
     end if
   end subroutine skip_old_header
 
-  function io_descr_locreg(descr, iorbp, gdom, filename, lbin) result(lr)
+  function io_descr_locreg(descr, iorbp, filename, lbin) result(lr)
     use f_precisions, only: UNINITIALIZED
     use liborbs_precisions
     use dictionaries
@@ -286,7 +286,6 @@ contains
     integer, intent(in) :: iorbp
     type(locreg_descriptors) :: lr
     type(dictionary), pointer :: orb
-    type(domain), intent(in) :: gdom
     character(len = *), intent(in) :: filename
     logical, intent(in) :: lbin
 
@@ -299,7 +298,7 @@ contains
     if (LOCREG .notin. orb) then
        call copy_locreg_descriptors(descr%glr, lr)
     else
-       call lr_set_from_dict(lr, orb // LOCREG, gdom = gdom, path = trim(descr%path))
+       call lr_set_from_dict(lr, orb // LOCREG, path = trim(descr%path))
 
        if (WITHOUT_KEYS .in. orb) then
           nvctr = orb // WITHOUT_KEYS
@@ -373,7 +372,7 @@ contains
     call f_close(unitwf)
   end subroutine read_grid
 
-  function phi_iorbp(descr, iorbp, lr, ispinor, gdom) result(phi)
+  function phi_iorbp(descr, iorbp, lr, ispinor) result(phi)
     use liborbs_precisions
     use liborbs_errors
     use dictionaries
@@ -388,7 +387,6 @@ contains
     real(wp), dimension(:), pointer :: phi
     integer, intent(in), optional :: ispinor
     type(locreg_descriptors), intent(out), optional :: lr
-    type(domain), intent(in), optional :: gdom
 
     integer :: i, nspinor
     real(wp), dimension(:), pointer :: subphi
@@ -417,7 +415,7 @@ contains
        end do
     end if
 
-    lr_ = io_descr_locreg(descr, iorbp, gdom, trim(fwave(1)), lbin)
+    lr_ = io_descr_locreg(descr, iorbp, trim(fwave(1)), lbin)
     if (present(ispinor)) then
        phi = f_malloc_ptr(array_dim(lr_), id = "phi")
        call read_compressed(lbin, trim(descr%path)//trim(fwave(ispinor)), &
@@ -482,7 +480,7 @@ contains
          "wrong phi dimension, read nspinor = " // yaml_toa(nspinor), &
          err_id = LIBORBS_IO_FORMAT_ERROR())) return
 
-    lr_ = io_descr_locreg(descr, iorbp, glr%mesh%dom, trim(fwave(1)), lbin)
+    lr_ = io_descr_locreg(descr, iorbp, trim(fwave(1)), lbin)
     if (lr_do_reformat(lr_, glr, displ, iorbp == 1)) then
        psigold = f_malloc(grid_dim(lr_), id = 'psigold')
        do i = 1, nspinor
@@ -571,7 +569,7 @@ contains
     end do
   end function phi_indices
 
-  function phig_iorbp(descr, iorbp, ispinor, lr, gdom) result(phig)
+  function phig_iorbp(descr, iorbp, ispinor, lr) result(phig)
     use liborbs_precisions
     use liborbs_errors
     use dictionaries
@@ -585,7 +583,6 @@ contains
     integer, intent(in) :: iorbp, ispinor
     real(wp), dimension(:,:,:,:,:,:), pointer :: phig
     type(locreg_descriptors), intent(out), optional :: lr
-    type(domain), intent(in), optional :: gdom
 
     integer :: nspinor
     character(len = max_field_length), dimension(4) :: fwave
@@ -604,7 +601,7 @@ contains
     call f_file_exists(file = trim(descr%path)//trim(fwave(ispinor)), exists = ok)
     if (.not. ok) return
 
-    lr_ = io_descr_locreg(descr, iorbp, gdom, trim(fwave(ispinor)), lbin)
+    lr_ = io_descr_locreg(descr, iorbp, trim(fwave(ispinor)), lbin)
 
     phig = f_malloc_ptr(grid_dim(lr_), id = 'phig')
     call read_grid(lbin, trim(descr%path)//trim(fwave(ispinor)), &

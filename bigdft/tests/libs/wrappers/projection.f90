@@ -117,12 +117,12 @@ program projection
   call atomic_projector_iter_new(iterRS, aproj, lr, kpoint)
   projRS = f_malloc0([iter%nc * iter%nproj], id = 'projRS')
   call atomic_projector_iter_set_destination(iterRS, projRS) !, size(projRS), 1)
-  call atomic_projector_iter_set_method(iterRS, PROJECTION_RS_COLLOCATION)
+  call atomic_projector_iter_set_method(iterRS, PROJECTION_RS_COLLOCATION, lr)
 
   call atomic_projector_iter_new(iterMP, aproj, lr, kpoint)
   projMP = f_malloc0([iter%nc * iter%nproj], id = 'projMP')
   call atomic_projector_iter_set_destination(iterMP, projMP) !, size(projMP), 1)
-  call atomic_projector_iter_set_method(iterMP, PROJECTION_MP_COLLOCATION)
+  call atomic_projector_iter_set_method(iterMP, PROJECTION_MP_COLLOCATION, lr)
 
   call atomic_projector_iter_start(iter)
   call atomic_projector_iter_start(iterRS)

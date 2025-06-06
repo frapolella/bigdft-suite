@@ -76,6 +76,10 @@ module liborbs_functions
      module procedure view_on_daub_glr, view_on_daub_glr_add
   end interface wvf_view_on_daub_glr
 
+  interface wvf_view_on_daub_llr
+     module procedure view_on_daub_llr, view_on_daub_llr_add
+  end interface wvf_view_on_daub_llr
+
   interface wvf_view_to_mesh
      module procedure to_mesh, from_mesh, to_mesh_1d, to_mesh_add
   end interface wvf_view_to_mesh
@@ -102,7 +106,7 @@ module liborbs_functions
   end interface wvf_normalize
 
   public :: wvf_view_on_daub, wvf_view_on_mesh
-  public :: wvf_view_on_daub_glr
+  public :: wvf_view_on_daub_glr, wvf_view_on_daub_llr
   public :: wvf_view_to_daub, wvf_view_to_mesh
   public :: wvf_potential_operator, wvf_potential_inplace
   public :: wvf_kinetic_operator, wvf_kinetic_operator_dir
@@ -642,7 +646,7 @@ contains
     end select
   end function work_array_daub
 
-  function view_on_daub_glr(manager, glr, lr, psi) result(view)
+  function view_on_daub_glr(manager, glr, lr, psi, gpsi) result(view)
     use locregs
     use locreg_operations
     use f_utils
@@ -651,19 +655,17 @@ contains
     type(locreg_descriptors), intent(in), target :: glr
     type(locreg_descriptors), intent(in) :: lr
     real(wp), dimension(array_dim(lr), manager%nspinor), intent(in) :: psi
+    real(wp), dimension(array_dim(glr), manager%nspinor), intent(in), target, optional :: gpsi
 
     type(wvf_daub_view) :: view
 
-    view%manager => manager
-    view%lr => glr
-    view%c%mem => work_array_daub(manager, glr)
-
+    view = wvf_view_on_daub(manager, glr, gpsi)
     call f_zero(view%c%mem)
     call Lpsi_to_global2(array_dim(lr) * manager%nspinor, &
          array_dim(glr) * manager%nspinor, 1, 1, glr, lr, psi, view%c%mem)
   end function view_on_daub_glr
 
-  function view_on_daub_glr_add(manager, glr, lr, psiadd) result(view)
+  function view_on_daub_glr_add(manager, glr, lr, psiadd, gpsiadd) result(view)
     use dynamic_memory
     use locregs
     implicit none
@@ -671,13 +673,58 @@ contains
     type(locreg_descriptors), intent(in), target :: glr
     type(locreg_descriptors), intent(in) :: lr
     real(wp), intent(in) :: psiadd
+    real(wp), intent(in), optional :: gpsiadd
 
     type(wvf_daub_view) :: view
-    real(wp), dimension(:), pointer :: psi
+    real(wp), dimension(:), pointer :: psi, gpsi
 
     psi => f_subptr(psiadd, size = array_dim(lr) * manager%nspinor)
-    view = view_on_daub_glr(manager, glr, lr, psi)
+    if (present(gpsiadd)) then
+       gpsi => f_subptr(gpsiadd, size = array_dim(glr) * manager%nspinor)
+       view = view_on_daub_glr(manager, glr, lr, psi, gpsi)
+    else
+       view = view_on_daub_glr(manager, glr, lr, psi)
+    end if
   end function view_on_daub_glr_add
+
+  function view_on_daub_llr(manager, glr, lr, gpsi, psi) result(view)
+    use locregs
+    use locreg_operations
+    implicit none
+    type(wvf_manager), intent(inout), target :: manager
+    type(locreg_descriptors), intent(in), target :: lr
+    type(locreg_descriptors), intent(in) :: glr
+    real(wp), dimension(array_dim(glr), manager%nspinor), intent(in) :: gpsi
+    real(wp), dimension(array_dim(lr), manager%nspinor), intent(in), target, optional :: psi
+
+    type(wvf_daub_view) :: view
+
+    view = wvf_view_on_daub(manager, lr, psi)
+    call psi_to_locreg2(array_dim(lr) * manager%nspinor, &
+         array_dim(glr) * manager%nspinor, lr, glr, gpsi, view%c%mem)
+  end function view_on_daub_llr
+
+  function view_on_daub_llr_add(manager, glr, lr, gpsiadd, psiadd) result(view)
+    use dynamic_memory
+    use locregs
+    implicit none
+    type(wvf_manager), intent(inout), target :: manager
+    type(locreg_descriptors), intent(in), target :: lr
+    type(locreg_descriptors), intent(in) :: glr
+    real(wp), intent(in) :: gpsiadd
+    real(wp), intent(in), optional :: psiadd
+
+    type(wvf_daub_view) :: view
+    real(wp), dimension(:), pointer :: psi, gpsi
+
+    gpsi => f_subptr(gpsiadd, size = array_dim(glr) * manager%nspinor)
+    if (present(psiadd)) then
+       psi => f_subptr(psiadd, size = array_dim(lr) * manager%nspinor)
+       view = view_on_daub_llr(manager, glr, lr, gpsi, psi)
+    else
+       view = view_on_daub_llr(manager, glr, lr, gpsi)
+    end if
+  end function view_on_daub_llr_add
 
   function wvf_view_on_daub(manager, lr, psi, psisrc, pin) result(view)
     use locregs
@@ -746,6 +793,7 @@ contains
     if (.not. present(psir) .and. .not. store_ .and. &
         domain_geocode(view%lr%mesh%dom) == 'F') call f_zero(out%c%mem)
 
+    call ensure_locreg_bounds(view%lr)
     if (store_) then
        w_locham => work_array_locham(view%manager, view%lr)
        call daub_to_isf_locham(view%manager%nspinor, view%lr, &
@@ -913,6 +961,8 @@ contains
 
   function wvf_potential_operator(view, pot, npot, epot, vpsi) result(out)
     use liborbs_potentials
+    use locregs
+    use at_domain, only: domain_geocode
     implicit none
     type(wvf_mesh_view), intent(in) :: view
     integer, intent(in) :: npot
@@ -923,11 +973,14 @@ contains
     type(wvf_mesh_view) :: out
 
     out = wvf_view_to_mesh(view, vpsi)
+    if (domain_geocode(view%lr%mesh%dom) == 'F') call ensure_locreg_bounds(view%lr)
     call psir_to_vpsi(npot, view%manager%nspinor, view%lr, pot, out%c%mem, epot)
   end function wvf_potential_operator
   
   subroutine wvf_potential_inplace(view, pot, npot, epot, confdata, noconf, enoconf)
     use liborbs_potentials
+    use locregs
+    use at_domain, only: domain_geocode
     implicit none
     type(wvf_mesh_view), intent(inout) :: view
     integer, intent(in) :: npot
@@ -937,6 +990,7 @@ contains
     type(wvf_mesh_view), intent(out), optional :: noconf
     real(gp), intent(out), optional :: enoconf
 
+    if (domain_geocode(view%lr%mesh%dom) == 'F') call ensure_locreg_bounds(view%lr)
     if (present(noconf) .and. present(confdata)) then
        noconf = wvf_view_to_mesh(view)
        call psir_to_vpsi(npot, view%manager%nspinor, view%lr, &
@@ -972,6 +1026,7 @@ contains
     if (present(kpt)) kpt_ = kpt
     out = wvf_view_on_daub(view%manager, view%lr, tpsi)
     if (.not. present(tpsi)) call f_zero(out%c%mem)
+    call ensure_locreg_bounds(view%lr)
     call isf_to_daub_kinetic(view%lr, kpt_(1), kpt_(2), kpt_(3), &
          view%manager%nspinor, view%manager%w_locham, view%c%mem, out%c%mem, ekin_, stress_)
     if (present(ekin)) ekin = ekin_
@@ -1117,6 +1172,7 @@ contains
 
     out = wvf_view_on_daub(view%manager, view%lr, psi)
     if (.not. present(psi)) call f_zero(out%c%mem)
+    call ensure_locreg_bounds(view%lr)
     do ispinor = 1, view%manager%nspinor
        call isf_to_daub(view%lr, work_array_sumrho(view%manager, view%lr), &
             view%c%mem(1, ispinor), out%c%mem(1, ispinor))
@@ -1196,6 +1252,7 @@ contains
   subroutine wvf_precondition(view, ncong, eval, eval_zero, scpr2, kpt, ncplx, confdata)
     use liborbs_precisions
     use liborbs_potentials
+    use at_domain, only: domain_geocode
     use locregs
     use dynamic_memory
     implicit none
@@ -1240,6 +1297,8 @@ contains
        if (confdata%prefac > 0.0_gp .or. confdata%potorder > 0) &
             q => work_array_quartic(view%manager, view%lr, .true.)
     end if
+
+    if (domain_geocode(view%lr%mesh%dom) == 'F') call ensure_locreg_bounds(view%lr)
 
     scpr2 = 0._wp
     do inds = 1, view%manager%nspinor, ncplx_
@@ -1530,7 +1589,6 @@ contains
     integer :: mp_isf, ispinor, icomp
     integer :: ithread, nthread
     integer, dimension(2,3) :: nbox
-    real(gp), dimension(3) :: oxyz
     type(f_scalar) :: expo
     type(box_iterator) :: boxit
     real(gp) :: gaussian_radial_value, prefactor
@@ -1542,15 +1600,11 @@ contains
     mp_isf = 0
     if (present(mp_isf_order)) mp_isf = mp_isf_order
 
-    oxyz = rxyz - [cell_r(view%lr%mesh, view%lr%nboxi(1,1) + 1, 1), &
-         & cell_r(view%lr%mesh, view%lr%nboxi(1,2) + 1, 2), &
-         & cell_r(view%lr%mesh, view%lr%nboxi(1,3) + 1, 3)]
-
     expo = 0.5_gp / sigma / sigma
     prefactor = sqrt(view%lr%mesh%volume_element)
 
     !first calculate the box that the gaussian would have without MP treatment
-    nbox = box_nbox_from_cutoff(view%lr%mesh, oxyz + view%lr%bit%oxyz, cut)
+    nbox = box_nbox_from_cutoff(view%lr%mesh, rxyz + view%lr%bit%oxyz, cut)
     !then further enlarge such box in each dimension in the case of separable MP treatment
     if (mp_initialized()) then
        nbox(1,:) = nbox(1,:) - mp_isf
@@ -1560,7 +1614,7 @@ contains
     call box_iter_set_nbox(view%lr%bit, nbox = nbox)
     if (mp_isf > 0) then
        call mp_gaussian_workarrays(nterms, nbox, abs(expo), lxyz, &
-            oxyz, view%lr%mesh%hgrids)
+            rxyz, view%lr%mesh%hgrids)
     end if
 
     do icomp = 1, view%manager%nspinor / min(2, view%manager%nspinor)
@@ -1577,7 +1631,7 @@ contains
           ispinor = icomp * min(2, view%manager%nspinor)
           view%c%mem(boxit%ind, ispinor) = &
                view%c%mem(boxit%ind, ispinor) + &
-               prefactor * gaussian_radial_value(expo, oxyz, &
+               prefactor * gaussian_radial_value(expo, rxyz, &
                nterms, factors(1, icomp), lxyz, boxit, mp_isf)
        end do
        !$omp end parallel
