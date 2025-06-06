@@ -229,7 +229,8 @@ def find_timefile(log):
 
     basedir = dirname(log.label)
     datadir = getattr(log, 'data_directory', None)
-    possible_dirs += [] if datadir is None else [join(basedir, datadir)]
+    possible_dirs += [] if datadir is None else [join(basedir, datadir),
+                                                 basedir]
 
     radical = log.log.get('radical')
     if radical is None:  # sometimes it is None in the yaml file
@@ -272,7 +273,7 @@ def build_tuple(inp):
 
 def get_scf_curves(iters):
     xy = {}
-    it = 0 
+    it = 0
     for itout in iters:
         for k in ['wfn', 'rho', 'outer']:
             lxy = {}
@@ -349,7 +350,7 @@ def find_iterations(log):
 def get_convergence_quality(log):
     """Inform about the quality of the convergence."""
     iters = find_iterations(log)
-    return iters[-1]['outer'][-1] 
+    return iters[-1]['outer'][-1]
 
 
 def plot_wfn_convergence(xy, gnrm_cv, label=None, ax=None):

@@ -746,11 +746,7 @@ subroutine system_initKernels(verb, iproc, nproc, geocode, in, denspot)
   !create the sequential kernel if the exctX parallelisation scheme requires it
 !  if ((xc_exctXfac(denspot%xc) /= 0.0_gp .or. in%SIC%alpha /= 0.0_gp))then
   if (pkernel_seq_is_needed(in,denspot)) then
-!       .and. denspot%dpbox%mpi_env%nproc > 1) then
-     !the communicator of this kernel is bigdft_mpi%mpi_comm
-     !this might pose problems when using SIC or exact exchange with taskgroups
      denspot%pkernelseq=pkernel_init(0,1,in%PS_dict_seq,&
-          !geocode,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
           denspot%dpbox%mesh%dom,denspot%dpbox%mesh%ndims,denspot%dpbox%mesh%hgrids)
   else
      denspot%pkernelseq = denspot%pkernel

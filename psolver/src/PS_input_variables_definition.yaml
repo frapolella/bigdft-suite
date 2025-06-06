@@ -19,56 +19,56 @@
 ##     - fooval4
 ## PROFILE_FROM: foo #inputvar inherit the profile from the one specified by foo variable
 ###then the profiles follows, which gives to the variables the allowed name
-## default: value of the default, written as a string 
+## default: value of the default, written as a string
 ## profile1: value1 # if the user specifies inputvar: profile1 then inputvars will be value1
 ## profile2: value2
 ##
 ## DO NOT USE the character ':' and "" in the COMMENT of DESCRIPTION
 ############################################
- #geometry parameters, to be provided as a single structure
- #ndims: 100
- #hgrids: 0.3
- #BC: free
- #angrad: 90.0
- kernel:
+#geometry parameters, to be provided as a single structure
+#ndims: 100
+#hgrids: 0.3
+#BC: free
+#angrad: 90.0
+kernel:
   DESCRIPTION: Parameters of  the Coulomb Kernel
-  screening: 
+  screening:
     COMMENT: Mu screening parameter
     DESCRIPTION: Activates the exponential (Yukawa-like) screening in the coulomb kernel
     RANGE: [0.0, .inf] #.inf might be implemented in the range detection
     default: 0
-  isf_order: 
+  isf_order:
     COMMENT: Order of the Interpolating Scaling Function family
     DESCRIPTION: Fixes the order of the ISF family that is used for the discretization of the kernel
     default: 16
-    EXCLUSIVE: [ 2, 4, 6, 8, 14, 16, 20, 24, 30, 40, 50, 60, 100]
-  stress_tensor: 
+    EXCLUSIVE: [2, 4, 6, 8, 14, 16, 20, 24, 30, 40, 50, 60, 100]
+  stress_tensor:
     COMMENT: Triggers the calculation of the stress tensor
     DESCRIPTION: It calculates the derivative of the hartree energy with respect to the deformation. It makes sense only for a vacuum-like calculation
     default: Yes
- environment:
+environment:
   DESCRIPTION: Parameters of the environment, triggers the generalised Poisson Equation solver
-  cavity: 
+  cavity:
     COMMENT: Type of the cavity
     DESCRIPTION: When not none, a cavity around the density is fixed
-    EXCLUSIVE: 
+    EXCLUSIVE:
       none: No cavity, traditional vacuum treatment
       soft-sphere: PCM-like cavity, fixed by some distance from the external atoms
       sccs: Self-Consistent determination of the cavity from the charge density
     default: none
-  epsilon: 
+  epsilon:
     COMMENT: Dielectric constant of the exterior region
-    RANGE: [1.0, .inf ]
+    RANGE: [1.0, .inf]
     default: water
     water: 78.36
     vacuum: 1.0
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: cavity
-      WHEN_NOT: [none] 
+      WHEN_NOT: [none]
     PROFILE_FROM: cavity
-  edensmaxmin: 
+  edensmaxmin:
     COMMENT: Extremum values of the charge density, for the definition of the transition region
-    default: [ 1.0e-4, 5.0e-3]
+    default: [1.0e-4, 5.0e-3]
     CONDITION:
       MASTER_KEY: cavity
       WHEN: [sccs]
@@ -88,50 +88,50 @@
     CONDITION:
       MASTER_KEY: cavity
       WHEN: [soft-sphere]
-  delta: 
+  delta:
     COMMENT: Amplitude of the transition region in the soft-sphere cavity (AU)
     default: 0.5
     CONDITION:
       MASTER_KEY: cavity
       WHEN: [soft-sphere]
     PROFILE_FROM: cavity
-  cavitation: 
+  cavitation:
     COMMENT: Triggers the evaluation of the extra cavitation terms
     default: Yes
     CONDITION:
       MASTER_KEY: cavity
       WHEN_NOT: [none]
-  fact_rigid: 
+  fact_rigid:
     COMMENT: Multiplying factor for the whole soft-sphere cavity
     default: 1.12
     CONDITION:
       MASTER_KEY: cavity
       WHEN: [soft-sphere]
     PROFILE_FROM: cavity
-  gammaS: 
+  gammaS:
     COMMENT: Cavitation term, surface tension of the solvent [dyn/cm]
     default: water
     water: 72.0
     vacuum: 0.0
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: cavitation
       WHEN: [Yes]
     PROFILE_FROM: epsilon
-  alphaS: 
+  alphaS:
     COMMENT: Proportionality of repulsion free energy in term of the surface integral [dyn/cm]
     default: water
     water: -22.0
     vacuum: 0.0
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: cavitation
       WHEN: [Yes]
     PROFILE_FROM: epsilon
-  betaV: 
+  betaV:
     COMMENT: Proportionality of dispersion free energy in term of volume integral [GPa]
     default: water
     water: -0.35
     vacuum: 0.0
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: cavitation
       WHEN: [Yes]
     PROFILE_FROM: epsilon
@@ -141,45 +141,45 @@
     EXCLUSIVE:
       SC: Self-Consistent method
       PCG: Preconditioned Conjugate Gradient
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: cavity
       WHEN_NOT: [none]
     PROFILE_FROM: cavity
-  pi_eta: 
+  pi_eta:
     COMMENT: Mixing parameter of the SC algorithm
     RANGE: [0.0, 1.0]
     default: 0.6
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: gps_algorithm
       WHEN: [SC]
     PROFILE_FROM: gps_algorithm
-  input_guess: 
+  input_guess:
     COMMENT: Triggers the input guess procedure of gps_algorithm
     default: Yes
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: cavity
       WHEN_NOT: [none]
-  fd_order: 
+  fd_order:
     COMMENT: Order of the Finite-difference derivatives for the GPS solver
     default: 16
-    EXCLUSIVE: [ 2, 4, 6, 8, 16 ]
-  itermax: 
+    EXCLUSIVE: [2, 4, 6, 8, 16]
+  itermax:
     COMMENT: Maximum number of iterations of the GPS outer loop
     default: 200
-  minres: 
+  minres:
     COMMENT: Convergence threshold of the loop
     default: 1.e-8
   pb_method:
     COMMENT: Defines the method for the Poisson Boltzmann Equation
     default: none
-    EXCLUSIVE: 
+    EXCLUSIVE:
       none: No PBe, only GPe equation
       linear: Linearized PBe
       standard: PBe Equation, Gouy-Chapmann method
       modified: Bikermann-type modified expression
   pb_minres:
     COMMENT: Convergence criterion of the PBe loop
-    RANGE: [0.0, .inf ]
+    RANGE: [0.0, .inf]
     default: 1.e-10
     CONDITION:
       MASTER_KEY: pb_method
@@ -190,14 +190,14 @@
     CONDITION:
       MASTER_KEY: pb_method
       WHEN_NOT: [none]
-  pb_eta: 
+  pb_eta:
     COMMENT: Mixing parameter of the PBe loop
     RANGE: [0.0, 1.0]
     default: 1.0
     CONDITION:
       MASTER_KEY: pb_method
       WHEN_NOT: [none]
-  pb_itermax: 
+  pb_itermax:
     COMMENT: Maximum number of iterations of the PBe loop
     default: 50
     CONDITION:
@@ -214,52 +214,54 @@
     COMMENT: List of the ions of the PBe environment
     default: nacl
     nacl: #case for monotytic ionic solvent, parameters
-      - {z: 1, c: 100.0, rad: 3.0}
-      - {z: -1, c: 100.0, rad: 3.0}
+      - { z: 1, c: 100.0, rad: 3.0 }
+      - { z: -1, c: 100.0, rad: 3.0 }
     CONDITION:
       MASTER_KEY: pb_method
       WHEN_NOT: [none]
- setup:
+setup:
   DESCRIPTION: Define the computational parameters of the run
-  accel: 
+  accel:
     COMMENT: Material Acceleration
     EXCLUSIVE:
       none: CPU Solver
       CUDA: CUFFT-based solver
-      ONEMKL: MKL-SYCL-based GPU solver
-      ONEMKLCPU: MKL-SYCL-based CPU solver
+      DBFFT: MKL-SYCL-based GPU solver
+      DBFFTCPU: MKL-SYCL-based CPU solver
       ONEMATH: oneMATH-SYCL GPU solver
       ONEMATHCPU: oneMATH-SYCL CPU solver
     default: none
-  keep_gpu_memory: 
+    ONEMKL: DBFFT #for backward compatibility
+    ONEMKLCPU: DBFFTCPU
+  keep_gpu_memory:
     COMMENT: Do not deallocate GPU memory at each call of the (G)PS routine
     default: Yes
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: accel
       WHEN_NOT: [none]
-  use_gpu_direct: 
+  use_gpu_direct:
     COMMENT: Force (or not) the usage of GPUdirect communication, if available
     default: Yes
-    CONDITION: 
+    CONDITION:
       MASTER_KEY: accel
       WHEN_NOT: [none]
-  taskgroup_size: 
+  taskgroup_size:
     COMMENT: Size of the taskgroups of the Poisson Solver
     default: 0
-  global_data: 
+  global_data:
     COMMENT: Charge density and Electrostatic potential are given by global arrays
     default: No
-  verbose: 
+  verbose:
     COMMENT: Verbosity switch
     default: Yes
-  output: 
+  output:
     COMMENT: Quantities to be plotted after the main solver routine
     DESCRIPTION: Might be a list containing kewywords like cavity, potential or density
     default: none
 --- #here starts the document of possible profiles, that have to be evoked with the 'import' keyword
 water:
- COMMENT: Solvation in water
- environment:
-  cavity: sccs
-  epsilon: water
-  cavitation: Yes 
+  COMMENT: Solvation in water
+  environment:
+    cavity: sccs
+    epsilon: water
+    cavitation: Yes

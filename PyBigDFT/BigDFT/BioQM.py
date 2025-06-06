@@ -412,6 +412,28 @@ def read_structure(filename, name='protein'):
     return parser.get_structure(name, filename)
 
 
+def number_of_significative_digits(scl, ref):
+    """
+    Identify the number of significative digits that are preserved in both
+    the values.
+    """
+    import math
+    # first check the sign
+    if (scl >= 0) != (ref >= 0):
+        return 0
+    rel_diff = abs(float(scl) / ref - 1.0)
+    digits = math.log(rel_diff) / math.log(10)
+    return 1 - int(digits)
+
+
+def compare_vectors(v1, v2):
+    """Compare the minimum significative digits of two vectors."""
+    dg = 100000
+    for x1,x2 in zip(v1,v2):
+        dg = min(dg, number_of_significative_digits(x1, x2))
+    return dg
+
+
 def residue_list(structure, system, strict=True):
     """
     Identify the residues of the sequence in the fragment of the system
@@ -445,6 +467,10 @@ def residue_list(structure, system, strict=True):
             else:
                 found = np.linalg.norm(
                     centroids_dict[frag] - np.array(centroid)) < 1.e-4
+                if not found:
+                    found = compare_vectors(centroids_dict[frag],
+                                            np.array(centroid)) >= 6
+
             if found:
                 reslist.append(frag)
                 centroids_dict.pop(frag)
@@ -476,15 +502,15 @@ def sequences_to_residues(reslist, chains, valid_chains):
     #         chain_letters.append(chain_id)
     #     ch = chain_letters.index(chain_id)
     #     pos = res.full_id[3][1] - 1
-    #     if ch < len(lookup) and ch >= 0 and 
+    #     if ch < len(lookup) and ch >= 0 and
     #          pos < len(lookup[ch]) and pos >= 0:
     #          lookup[ch][pos] = ires
 
     ch_keys = list(valid_chains.keys())
     assert len(chains) == len(ch_keys), 'Calculated vs. parsed unmatching.'
     for seq, ch in zip(chains, ch_keys):
-        word = ''.join([lt for lt in str(seq.sequence) if lt != 'X']) 
-        reword = ''.join(valid_chains[ch][res][0] 
+        word = ''.join([lt for lt in str(seq.sequence) if lt != 'X'])
+        reword = ''.join(valid_chains[ch][res][0]
                          for res in sorted(valid_chains[ch].keys()))
         assert word == reword, 'Sequences on chain ' + ch + ' unmatching.'
 
@@ -817,8 +843,8 @@ def fragment_name_conversion(fragments):
     This function is useful to define a dictionary to be used to reform
     the fragment of a system such that the resulting PDB
     can be more easily read as a BioSystem.
-    Such function can be used in conjunction with 
-    `py:func:Systems.reform_superunits` and 
+    Such function can be used in conjunction with
+    `py:func:Systems.reform_superunits` and
     `py:func:Systems.to_file` in order to define a better pdb for
     Bioystem instantiation.
 
@@ -845,7 +871,7 @@ def fragment_name_conversion(fragments):
         letter = name_letter(newres)
         dt.setdefault(ch, {}).setdefault(num, (frag, newres, letter))
 
-    # now reorder. 
+    # now reorder.
     hetchains = sorted([ch for ch in dt if all(v[2] == 'X'
                         for v in dt[ch].values())])
     neworder = sorted([ch for ch in dt if ch not in hetchains]) + hetchains
@@ -958,7 +984,7 @@ class BioSystem(System):
 
     def _sequence_identification(self, sequence_from_fragments):
         chdict = order_chains(self.keys())
-        chlett = residue_to_chains(chdict, self.residues)        
+        chlett = residue_to_chains(chdict, self.residues)
         # identify sequences
         if sequence_from_fragments:
             self.chains, self.chains_to_residues = chains_to_sequences(chlett)
