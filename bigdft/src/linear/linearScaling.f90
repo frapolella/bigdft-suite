@@ -46,8 +46,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
-  use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond,workarr_sumrho, &
-                               initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho, lpsi_to_global2
+  ! use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond,workarr_sumrho, &
+  !                              initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho, lpsi_to_global2
   use locregs_init, only: small_to_large_locreg
   use locregs
   use public_enums
@@ -169,7 +169,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   !real(kind=gp), allocatable, dimension(:) :: gpsi, psit_large_c, psit_large_f, kpsit_c, kpsit_f, kpsi, kpsi_small
   !real(kind=gp), pointer, dimension(:) :: gpsi_all, gpsi_virt
   !type(orbitals_data) :: fakeorbs
-  
+
   integer :: ndim,nbox,ldim,gdim,ider,inder,ist_der,iformat
   real(wp), dimension(:), allocatable :: psit_c,psit_f,psi_der,psit_der_c,psit_der_f,psi_der_x,psi_der_y,psi_der_z
   !real(wp), dimension(:,:), allocatable :: gpsi_orbder,gpsir_orbder
@@ -323,7 +323,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
              call yaml_map('Vc',cdft%constraints(i)%lag_mult,fmt='(es12.2)')
              call yaml_mapping_close()
          end if
-   
+
         call deallocate_matrices(weight_matrix_(1))
         deallocate(weight_matrix_)
      end do
@@ -1086,7 +1086,7 @@ end if
     call local_to_global(iproc, nproc, tmb, KSwfn, at, rxyz, input, ref_frags, frag_coeffs, input%apply_coeffs)
 
   end if
-  
+
   !! Computations of momentum matrix elements
   !! Warning: spin is not yet implemented
   if (mod(input%lin%output_matder,10)>0) then ! add input file parameter
@@ -1094,7 +1094,7 @@ end if
         call yaml_map('Writes the matrices of the support functions derivatives',.true.)
     end if
     !! (1) apply derivatives by filtering
-    ndim = tmb%npsidim_orbs 
+    ndim = tmb%npsidim_orbs
     psi_der = f_malloc0(3*ndim, id='psi_der')                                               ! derivative on llr
     psi_der_x = f_malloc0(ndim, id='psi_der_x')
     psi_der_y = f_malloc0(ndim, id='psi_der_y')
@@ -1122,19 +1122,19 @@ end if
         psi_der_z(ist_der:ist_der+ldim-1) = psi_der(ist+2*ldim:ist+3*ldim-1)
         ist_der = ist_der+ldim
         ! iterate over gdim_x, gdim_y and gdim_z, not parallelised > use small_to_large_locreg
-        do ider=1,3    
+        do ider=1,3
         !    if in%write_psi-der==.true.
-        !        inder = 1+(ider-1)*gdim                
+        !        inder = 1+(ider-1)*gdim
         !        call lpsi_to_global2(ldim, gdim, 1, tmb%orbs%nspin, tmb%lzd%glr, tmb%lzd%llr(ilr), &
         !             psi_der(ist), gpsi_orbder(inder,iorb))
         !        call daub_to_isf(tmb%lzd%glr, w, gpsi_orbder(inder,iorb), gpsir_orbder(1,iorb))
         !        call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb))) &
-        !             //'_'//trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, & 
+        !             //'_'//trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, &
         !             gpsir_orbder(1,iorb), rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
         !    end if
             ist = ist+ldim
         end do
-    end do 
+    end do
     call f_free(psi_der)
     !call f_free(gpsi_orbder)
     !call f_free(gpsir_orbder)
@@ -1142,13 +1142,13 @@ end if
     !! (3) extend to hamiltonian descriptor
     !call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
     !     tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, tmb%psi, tmb%ham_descr%psi)
-    !hdim = tmb%ham_descr%npsidim_orbs 
+    !hdim = tmb%ham_descr%npsidim_orbs
     !hpsi_der_x = f_malloc0(hdim, id='hpsi_der_x')
     !hpsi_der_y = f_malloc0(hdim, id='hpsi_der_y')
     !hpsi_der_z = f_malloc0(hdim, id='hpsi_der_z')
     !call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
     !     tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, psi_der_x, hpsi_der_x)
-    !! (4) compute the overlap matrix 
+    !! (4) compute the overlap matrix
     iformat = 1
     psit_c = f_malloc0(  tmb%collcom%ndimind_c, id='psit_c')
     psit_f = f_malloc0(7*tmb%collcom%ndimind_f, id='psit_f')
@@ -1158,7 +1158,7 @@ end if
     !     TRANSPOSE_FULL, tmb%ham_descr%psi, psit_c, psit_f, tmb%ham_descr%lzd)
     psit_der_c = f_malloc0(  tmb%collcom%ndimind_c, id='psit_der_c')
     psit_der_f = f_malloc0(7*tmb%collcom%ndimind_f, id='psit_der_f')
-    !! in x 
+    !! in x
     call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
          TRANSPOSE_FULL, psi_der_x, psit_der_c, psit_der_f, tmb%lzd)
     ovrlp_x%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=SPARSE_TASKGROUP, id='ovrlp_x')
@@ -1502,7 +1502,7 @@ end if
      end if
   end if
   ! Write the sparse matrices
-  
+
   ! LR: could use write_full_system variable to only write the matrices when requested
   ! LR: but there may be cases where we only write fragment SFs to save on disk space, but still want the full matrices
   ! LR: so for now will leave it as always writing the matrices for the full system, just not the SFs
@@ -1691,7 +1691,7 @@ end if
 
        ! Local variables
        logical :: calculate_overlap, invert_overlap_matrix, calculate_pspandkin, calculate_ham
-       
+
 
        call f_routine(id='scf_kernel')
 
@@ -1708,8 +1708,8 @@ end if
            !if(iproc==0) write(*,'(a,9es14.6)') 'energs', &
            !    energs%ebs, energs%ekin, energs%epot, energs%eproj, energs%ekin+energs%epot+energs%eproj, &
            !         energs%eh, energs%exc, energs%evxc, energs%eion
-       end if          
-           
+       end if
+
        kernel_loop : do it_scc=1,nit_scc
            dmin_diag_it=dmin_diag_it+1
            ! If the hamiltonian is available do not recalculate it
@@ -1771,7 +1771,7 @@ end if
                  !call gather_matrix_from_taskgroups_inplace(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(2), weight_matrix_)
                  do i=1,cdft%num_constraints
                     call deallocate_matrices(weight_matrix_(i))
-                 end do 
+                 end do
                  deallocate(weight_matrix_)
                  call DIIS_free(vdiis)
               else

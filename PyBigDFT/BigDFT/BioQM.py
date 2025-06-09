@@ -429,7 +429,7 @@ def number_of_significative_digits(scl, ref):
 def compare_vectors(v1, v2):
     """Compare the minimum significative digits of two vectors."""
     dg = 100000
-    for x1,x2 in zip(v1,v2):
+    for x1, x2 in zip(v1, v2):
         dg = min(dg, number_of_significative_digits(x1, x2))
     return dg
 

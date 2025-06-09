@@ -240,7 +240,8 @@ class System(MutableMapping):
         """
         from BigDFT.Atoms import IsReduced, MULTIPOLE_ANALYSIS_KEYS
         pos = []
-        nokey = ['r', 'frag', 'Frozen', 'sym', 'units'] + MULTIPOLE_ANALYSIS_KEYS
+        nokey = ['r', 'frag', 'Frozen', 'sym', 'units']
+        nokey += MULTIPOLE_ANALYSIS_KEYS
         if order is None:
             order = list(self)
         for fragid in order:
