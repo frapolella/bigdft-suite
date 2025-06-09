@@ -1396,8 +1396,8 @@ contains
     real(gp), dimension(3, astruct%nat), intent(in), optional :: fxyz
     !local variables
     type(dictionary), pointer :: pos, at, last, tmp
-    integer :: iat,ichg,ispol,i
-    real(gp) :: factor(3)
+    integer :: iat,ichg,ispol,i,j
+    real(gp) :: factor(3), xred
     logical, dimension(3) :: peri
     logical :: reduced
     character(len = 4) :: frzstr
@@ -1436,7 +1436,7 @@ contains
     do i=1,3
        if (peri(i)) then
           call set(dict // ASTRUCT_CELL // (i-1), yaml_toa(astruct%cell_dim(i)*factor(i)))
-          !if (reduced) factor(i) = 1._gp / astruct%cell_dim(i)
+          if (reduced) factor(i) = 1._gp / astruct%cell_dim(i)
        else
           call set(dict // ASTRUCT_CELL // (i-1), '.inf')
        end if
@@ -1449,6 +1449,7 @@ contains
           call dict_free(last)
           if (.not. associated(dict)) call dict_init(dict)
        end if
+       reduced = .false.
 !!$         if (has_key(dict, ASTRUCT_CELL)) call dict_remove(dict, ASTRUCT_CELL,destroy=.false.)
     end if
 
@@ -1462,9 +1463,17 @@ contains
     nullify(last)
     do iat=1,astruct%nat
        call dict_init(at)
-       call add(at // astruct%atomnames(astruct%iatype(iat)), rxyz(1,iat) * factor(1))
-       call add(at // astruct%atomnames(astruct%iatype(iat)), rxyz(2,iat) * factor(2))
-       call add(at // astruct%atomnames(astruct%iatype(iat)), rxyz(3,iat) * factor(3))
+       do i =1, 3
+          if (reduced .and. peri(i)) then
+             xred = 0._gp
+             do j = 1, 3
+                xred = xred + astruct%dom%gd(i, j) * rxyz(j, iat)
+             end do
+             call add(at // astruct%atomnames(astruct%iatype(iat)), xred * factor(i))
+          else
+             call add(at // astruct%atomnames(astruct%iatype(iat)), rxyz(i,iat) * factor(i))
+          end if
+       end do
        if (astruct%ifrztyp(iat) /= 0) then
           call frozen_itof(astruct%ifrztyp(iat), frzstr)
           call set(at // ASTRUCT_ATT_FROZEN, adjustl(frzstr))

@@ -3,6 +3,16 @@ A module for handling unit cells for periodic calculations.
 """
 
 
+def _yaml_float(f):
+    """A yaml-compliant float representation."""
+    from futile.Utils import floatify
+    ft = floatify(f)
+    if ft < float('inf'):
+        return ft
+    else:
+        return '.inf'
+
+
 class UnitCell:
     """
     Defines a wrapper for unit cells.
@@ -17,6 +27,7 @@ class UnitCell:
     def __init__(self, cell=None, units="bohr"):
         from BigDFT.Atoms import AU_to_A, IsAngstroem
         from warnings import warn
+        from futile.Utils import floatify
 
         # Early exit for free boundary condition
         if cell is None:
@@ -29,9 +40,9 @@ class UnitCell:
         if isinstance(cell[0], list):
             self.cell = cell
         else:
-            self.cell = [[float(cell[0]), 0, 0],
-                         [0, float(cell[1]), 0],
-                         [0, 0, float(cell[2])]]
+            self.cell = [[floatify(cell[0]), 0, 0],
+                         [0, floatify(cell[1]), 0],
+                         [0, 0, floatify(cell[2])]]
 
         # Check that the unit cell is valid
         if self[2, 2] == float("inf") and not (self[1, 1] == float("inf") and
@@ -100,9 +111,9 @@ class UnitCell:
         """
         from BigDFT.Atoms import AU_to_A, IsAngstroem, IsBohr
         if IsAngstroem(units):
-            return [float(self[i, i]) * AU_to_A for i in range(3)]
+            return [_yaml_float(self[i, i] * AU_to_A) for i in range(3)]
         elif IsBohr(units):
-            return [float(self[i, i]) for i in range(3)]
+            return [_yaml_float(self[i, i]) for i in range(3)]
         else:
             raise ValueError("Posinp units must be bohr or angstroem")
 

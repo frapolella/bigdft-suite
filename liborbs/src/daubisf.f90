@@ -14,7 +14,7 @@ subroutine daub_to_isf(lr,w,psi,psir)
   use liborbs_precisions
   use compression
   use locregs
-  use workarrays
+  use liborbs_workarrays
   use at_domain, only: domain_geocode
   use dynamic_memory
   use f_utils, only: f_zero
@@ -95,7 +95,7 @@ subroutine isf_to_daub(lr,w,psir,psi)
   use dynamic_memory
   use compression
   use locregs
-  use workarrays
+  use liborbs_workarrays
   use at_domain, only: domain_geocode
   implicit none
   type(locreg_descriptors), intent(in) :: lr

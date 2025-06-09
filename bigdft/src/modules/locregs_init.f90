@@ -49,8 +49,8 @@ module locregs_init
       integer(f_address) :: queue, context
       equivalence(rcontext, context)
       equivalence(rqueue, queue)
-      rcontext = GPU%context
-      rqueue = GPU%queue
+      rcontext = GPU%context_handle
+      rqueue = GPU%queue_handle
 
       lr=locreg_null()
       call system_size(atoms,rxyz,crmult,frmult,&

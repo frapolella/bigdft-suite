@@ -22,7 +22,7 @@ def _get_datadir(log):
     Given a log file, this returns the path to the data directory.
 
     Args:
-      log (Logfile): logfile from a BigDFT run.
+      log (Logfile): logfile class instance from a BigDFT run.
     Returns:
       str: path to the data directory.
     """
@@ -353,6 +353,7 @@ class BigDFTool(object):
             assume_pure (bool): an optimization can be performed if we assume
               the target is pure.
             kwargs (dict): any extra options to pass to the DoS constructor.
+
         Returns:
           (BigDFT.DoS.DoS): a density of states object built using the partial
           density of states.
@@ -1166,7 +1167,7 @@ def units_quadratic_traces(unitlist1, unitlist2, frag_indices, mat1, mat2,
 
 def superunits_quadratic_quantities(bo, superunits):
     """
-    Compute quantities that transforms like the bond orders of the superunits
+    Compute quantities that transform like the bond orders of the superunits
     described as a unification of the units
 
     Args:

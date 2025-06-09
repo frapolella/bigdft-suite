@@ -1,5 +1,5 @@
 !> Module for handling workarrays
-module workarrays
+module liborbs_workarrays
   use liborbs_precisions
   use f_precisions, only: f_long
   implicit none
@@ -7,7 +7,7 @@ module workarrays
   private
 
   type, public :: workarr_compression
-     integer :: nc, nf
+     integer :: nc=0, nf=0
      real(wp), dimension(:), pointer :: c => null(), f => null()
   end type workarr_compression
 
@@ -15,13 +15,13 @@ module workarrays
   !! with all the BC
   type, public :: workarr_sumrho
      type(workarr_compression) :: cf
-     integer :: nw1,nw2
+     integer :: nw1=0,nw2=0
      real(wp), dimension(:), pointer :: w1 => null(), w2 => null()
   end type workarr_sumrho
 
   !> Contains the work arrays needed for hamiltonian application with all the BC
   type, public :: workarr_locham
-     integer :: nw1,nw2,nxc,nyc,nxf1,nxf2,nxf3,nxf,nyf
+     integer :: nw1=0,nw2=0,nxc=0,nyc=0,nxf1=0,nxf2=0,nxf3=0,nxf=0,nyf=0
      real(wp), dimension(:), pointer :: w1 => null(), w2 => null()
      !for the periodic BC case, these arrays substitute
      !psifscf,psifscfk,psig,ww respectively
@@ -32,9 +32,9 @@ module workarrays
   !> Contains the work arrays needed for th preconditioner with all the BC
   !! Take different pointers depending on the boundary conditions
   type, public :: workarr_precond
-     character(len = 1) :: geocode
-     integer(f_long) :: nc, nf, nfi
-     integer :: nc1, nc2, nc3, ncplx
+     character(len = 1) :: geocode='X'
+     integer(f_long) :: nc=int(0,f_long), nf=int(0,f_long), nfi=int(0,f_long)
+     integer :: nc1=0, nc2=0, nc3=0, ncplx=0
      integer, dimension(:), pointer :: modul1,modul2,modul3
      real(wp), dimension(:,:), pointer :: af,bf,cf,ef
      real(wp), dimension(:), pointer :: psifscf,ww,kern_k1,kern_k2,kern_k3
@@ -340,7 +340,11 @@ contains
 
     tozero = (domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on .or. domain_geocode(lr%mesh%dom) == 'W')
     if (.not. associated(w%x_c)) then
-       call initialize_locham_sized(nspinor, w%nw1, w%nw2, w%nxc, w%nxf, tozero, w)
+      nw=w%nw1 
+      nww=w%nw2
+      nc=w%nxc
+      nf=w%nxf
+      call initialize_locham_sized(nspinor, nw, nww, nc, nf, tozero, w)
     else if (tozero) then
        call f_zero(w%x_c)
        call f_zero(w%y_c)
@@ -361,17 +365,23 @@ contains
     old_nww = 0
     if (associated(w%w2)) old_nww = size(w%w2)
     old_nc = 0
-    if (associated(w%x_c)) old_nc = size(w%x_c, 1)
+    if (associated(w%x_c)) then
+      old_nc = size(w%x_c, 1)
+      !this conditional should be moved here
+      if (f_err_raise(nspinor > size(w%x_c, 2), &
+                      "too small nspinor size in reset", &
+                      err_id = LIBORBS_LOCREG_ERROR())) return
+    end if
     old_nf = 0
     if (associated(w%x_f)) old_nf = size(w%x_f, 1)
     old_nfx = 0
     if (associated(w%x_f1)) old_nfx = size(w%x_f1, 1)
-    if (f_err_raise(nspinor > size(w%x_c, 2), "too small nspinor size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nw > old_nw, "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nww > old_nww, "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nc > old_nc, "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nf > old_nf, "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
-         f_err_raise(nf / 7 > old_nfx, "too small x_fi size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
+
+    if (f_err_raise(nw > old_nw, "too small w1 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nww > old_nww, "too small w2 size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nc > old_nc, "too small x_c size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nf > old_nf, "too small x_f size in reset", err_id = LIBORBS_LOCREG_ERROR()) .or. &
+        f_err_raise(nf / 7 > old_nfx, "too small x_fi size in reset", err_id = LIBORBS_LOCREG_ERROR())) return
 
     w%nw1 = nw
     w%nw2 = nww
@@ -516,7 +526,11 @@ contains
 
     tozero = (domain_geocode(lr%mesh%dom) == 'F' .or. lr%hybrid_on .or. domain_geocode(lr%mesh%dom) == 'W')
     if (.not. associated(w%cf%c)) then
-       call initialize_sumrho_sized(w%nw1, w%nw2, w%cf%nc, w%cf%nf, tozero, w)
+       nw=w%nw1
+       nww=w%nw2
+       nc=w%cf%nc
+       nf=w%cf%nf
+       call initialize_sumrho_sized(nw, nww, nc, nf, tozero, w)
     else if (tozero) then
        call f_zero(w%cf%c)
        if (associated(w%cf%f)) call f_zero(w%cf%f)
@@ -1232,13 +1246,16 @@ contains
     type(locreg_descriptors), intent(in) :: lr
     logical, intent(in) :: with_confpot
     ! Local variables
-    integer :: n1, n2, n3
-    integer(f_long) :: nf
+    integer :: n1, n2, n3, ncmax
+    integer(f_long) :: nf, nc
 
     call f_routine(id='zero_local_work_arrays')
 
     if (.not. associated(work%xx_c)) then
-       call initialize_quartic_sized(work, work%nc, work%nf, work%ncmax, with_confpot)
+       nc=work%nc
+       nf=work%nf
+       ncmax=work%ncmax
+       call initialize_quartic_sized(work, nc, nf, ncmax, with_confpot)
     else
        call f_zero(work%xx_c)
        call f_zero(work%xy_c)
@@ -1337,19 +1354,19 @@ contains
 
   end subroutine reset_work_arrays_quartic
 
-  pure function workarrays_tensor_prod_null() result(wp)
+  pure function workarrays_tensor_prod_null() result(wtp)
     implicit none
-    type(workarr_tensor_prod) :: wp
-    call nullify_workarrays_tensor_prod(wp)
+    type(workarr_tensor_prod) :: wtp
+    call nullify_workarrays_tensor_prod(wtp)
   end function workarrays_tensor_prod_null
 
-  pure subroutine nullify_workarrays_tensor_prod(wp)
+  pure subroutine nullify_workarrays_tensor_prod(wtp)
     implicit none
-    type(workarr_tensor_prod),intent(out) :: wp
-    nullify(wp%wprojx)
-    nullify(wp%wprojy)
-    nullify(wp%wprojz)
-    nullify(wp%work)
+    type(workarr_tensor_prod),intent(out) :: wtp
+    nullify(wtp%wprojx)
+    nullify(wtp%wprojy)
+    nullify(wtp%wprojz)
+    nullify(wtp%work)
   end subroutine nullify_workarrays_tensor_prod
 
   subroutine initialize_work_arrays_tensor_prod(lr, nspinor, ncplx, w, maxkbsize, nterms)
@@ -1431,14 +1448,14 @@ contains
     wp%work = f_malloc_ptr((/ 0.to.nw, 1.to.2, 1.to.ncplx /),id='work')
   end subroutine allocate_workarrays_tensor_prod
 
-  subroutine deallocate_work_arrays_tensor_prod(wp)
+  subroutine deallocate_work_arrays_tensor_prod(wtp)
     use dynamic_memory
     implicit none
-    type(workarr_tensor_prod),intent(inout) :: wp
-    call f_free_ptr(wp%wprojx)
-    call f_free_ptr(wp%wprojy)
-    call f_free_ptr(wp%wprojz)
-    call f_free_ptr(wp%work)
+    type(workarr_tensor_prod),intent(inout) :: wtp
+    call f_free_ptr(wtp%wprojx)
+    call f_free_ptr(wtp%wprojy)
+    call f_free_ptr(wtp%wprojz)
+    call f_free_ptr(wtp%work)
   end subroutine deallocate_work_arrays_tensor_prod
 
-end module workarrays
+  end module liborbs_workarrays

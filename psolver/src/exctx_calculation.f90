@@ -12,7 +12,7 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
     use PSbase, wp=>dp
     use overlap_point_to_point
     use Poisson_Solver
-    use gpu_utils_interfaces, only: synchronize_interface, reset_gpu_data_interface, get_gpu_data_interface
+    use gpu_utils_interfaces, only: synchronize_interface, reset_gpu_data_interface, get_gpu_data_interface, classic
     use time_profiling, only: f_timing
     use dynamic_memory, only: f_routine, f_release_routine
     implicit none
@@ -42,8 +42,8 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
     call f_timing(TCAT_PSOLV_COMPUT,'ON')
 
     ndim=product(pkernel%mesh%ndims)
-    if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu /= 1) then
-        call synchronize_interface(pkernel%igpu)
+    if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu /= 1) then
+        call synchronize_interface(pkernel%egpu)
     end if
     do iorb=isloc_i,nloc_i+isloc_i-1
         do jorb=isloc_j,nloc_j+isloc_j-1
@@ -63,8 +63,8 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
             end if
             !do it only for upper triangular results 
             if (istep /= 0 .or. jorb_glb >= iorb_glb) then
-                if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu /= 1 .and. istep ==0) then
-                    call reset_gpu_data_interface(pkernel%igpu, ndim,rp_ij,pkernel%GPU%rho)
+                if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu /= 1 .and. istep ==0) then
+                    call reset_gpu_data_interface(pkernel%egpu, ndim,rp_ij,pkernel%GPU%rho)
                 end if 
 
                 call exctx_pre_computation(iorb, jorb,rp_ij,phi_i,phi_j,pkernel)
@@ -100,8 +100,8 @@ subroutine internal_calculation_exctx(istep,factor,pkernel,norb,occup,spinsgn,re
         end do
     end do
 
-    if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu /= 1) then
-        call get_gpu_data_interface(pkernel%igpu, ndim,rp_ij,pkernel%GPU%rho)
+    if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu /= 1) then
+        call get_gpu_data_interface(pkernel%egpu, ndim,rp_ij,pkernel%GPU%rho)
     end if
 
     call f_timing(TCAT_PSOLV_COMPUT,'OF')
@@ -116,6 +116,7 @@ subroutine exctx_pre_computation(iorb, jorb, rp_ij, phi1, phi2, pkernel)
     use dictionaries, only: f_err_throw
     use Poisson_Solver
     use gpu_fft_interfaces, only: gpu_pre_computation_interface
+    use gpu_utils_interfaces, only: classic
     use time_profiling, only: f_timing
     use dynamic_memory, only: f_routine, f_release_routine
     implicit none
@@ -135,12 +136,12 @@ subroutine exctx_pre_computation(iorb, jorb, rp_ij, phi1, phi2, pkernel)
     shift2=phi2%displ(jorb)
     ndim=product(pkernel%mesh%ndims)
 
-    if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
+    if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu==1) then
     !   call cudamalloc(ndim,myrho_GPU,i_stat)
         !  if (i_stat /= 0) call f_err_throw('error cudamalloc myrho_GPU (GPU out of memory ?) ')
         !first attempt : send data each time, to remove later.
         !call reset_gpu_data(ndim,rp_ij,myrho_GPU)
-        call gpu_pre_computation_interface(pkernel%igpu, pkernel%mesh%ndims(1),pkernel%mesh%ndims(2),pkernel%mesh%ndims(3),&
+        call gpu_pre_computation_interface(pkernel%egpu, pkernel%mesh%ndims(1),pkernel%mesh%ndims(2),pkernel%mesh%ndims(3),&
                 pkernel%GPU%rho, phi1%data_GPU,shift1,phi2%data_GPU,shift2,hfac)
         !call get_gpu_data(ndim,rp_ij,myrho_GPU)
 
@@ -168,6 +169,7 @@ subroutine exctx_post_computation(orb1, orb2, rp_ij, phi1, phi2, pkernel, norb, 
     use dictionaries, only: f_err_throw
     use Poisson_Solver
     use gpu_fft_interfaces, only: gpu_post_computation_interface
+    use gpu_utils_interfaces, only: classic
     use time_profiling, only: f_timing
     use dynamic_memory, only: f_routine, f_release_routine
     implicit none
@@ -192,8 +194,8 @@ subroutine exctx_post_computation(orb1, orb2, rp_ij, phi1, phi2, pkernel, norb, 
     hfac1=-factor*occup(orb2_glb)
     ndim=product(pkernel%mesh%ndims)
 
-    if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
-        call gpu_post_computation_interface(pkernel%igpu, pkernel%mesh%ndims(1),&
+    if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu==1) then
+        call gpu_post_computation_interface(pkernel%egpu, pkernel%mesh%ndims(1),&
             pkernel%mesh%ndims(2),pkernel%mesh%ndims(3),&
             pkernel%GPU%rho, phi1%res_GPU, shift1_res, phi2%data_GPU, shift2, hfac1)
     else
@@ -217,6 +219,7 @@ subroutine exctx_accum_eexctX(orb1, orb2, phi1, phi2, pkernel, norb, occup, fact
     use wrapper_MPI
     use iso_c_binding
     use gpu_fft_interfaces, only: gpu_accumulate_eexctX_interface
+    use gpu_utils_interfaces, only: classic
     use time_profiling, only: f_timing
     use dynamic_memory, only: f_routine, f_release_routine
     implicit none
@@ -240,20 +243,20 @@ subroutine exctx_accum_eexctX(orb1, orb2, phi1, phi2, pkernel, norb, occup, fact
     !can be easily generalised to the k-point case
     hfac2=factor*occup(orb1_glb)*occup(orb2_glb)
 
-    if(pkernel%igpu>0 .and. pkernel%GPU%stay_on_gpu==1) then
+    if(.not. classic(pkernel%egpu) .and. pkernel%GPU%stay_on_gpu==1) then
         !this part is usually computed at the end of h_potential
         hfac2=hfac2*0.5_dp*product(pkernel%mesh%hgrids) 
     !    val = TRANSFER(pkernel%GPU%ehart, C_NULL_PTR)
     !    call c_f_pointer(val, sendbuf)
     !    call mpiallred(sendbuf,1,MPI_SUM,comm=pkernel%mpi_env%mpi_comm)
         if (orb1_glb == orb2_glb) then
-            call gpu_accumulate_eexctX_interface(pkernel%igpu, pkernel%GPU%ehart, pkernel%GPU%eexctX, hfac2)
+            call gpu_accumulate_eexctX_interface(pkernel%egpu, pkernel%GPU%ehart, pkernel%GPU%eexctX, hfac2)
         else
         !if the result has to be sent away
             if (remote_result .or. istep==0) then
-                call gpu_accumulate_eexctX_interface(pkernel%igpu, pkernel%GPU%ehart, pkernel%GPU%eexctX, 2.0_gp*hfac2)
+                call gpu_accumulate_eexctX_interface(pkernel%egpu, pkernel%GPU%ehart, pkernel%GPU%eexctX, 2.0_gp*hfac2)
             else !otherwise other processors are already calculating it
-                call gpu_accumulate_eexctX_interface(pkernel%igpu, pkernel%GPU%ehart, pkernel%GPU%eexctX, hfac2)
+                call gpu_accumulate_eexctX_interface(pkernel%egpu, pkernel%GPU%ehart, pkernel%GPU%eexctX, hfac2)
             end if
         end if
     else

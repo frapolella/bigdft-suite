@@ -9,7 +9,13 @@ OTHERS = bench.csh \
 	$(REFERENCES) \
 	$(EXERCISE)
 
-REFERENCES= PS_Check.ref.yaml GPS_PCG.ref.yaml  PS_Basics.ref.yaml  PS_StressCheck.ref.yaml GPS_mPB.ref.yaml  GPS_PI.ref.yaml
+REFERENCES= PS_Check.ref.yaml \
+   GPS_PCG.ref.yaml \
+   PS_Basics.ref.yaml \
+   PS_StressCheck.ref.yaml \
+   GPS_mPB.ref.yaml \
+   GPS_PI.ref.yaml \
+   PS_Basics_ortho.ref.yaml
 
 EXERCISE = Exercise/plot.gnuplot \
 	Exercise/PS_Exercise.tex \
@@ -24,7 +30,7 @@ EXERCISE = Exercise/plot.gnuplot \
 
 UNUSED = PS_StressCheck_angchange.f90
 
-EXTRA_DIST =  tols.yaml $(OTHERS) $(UNUSED)
+EXTRA_DIST =  tols.yaml psaccel.yaml $(OTHERS) $(UNUSED)
 
 if USE_MPI
 mpi_programs = PS_Check PS_Program PS_Exercise Generalized_PSolver Fock PS_StressCheck PSolver_examples
@@ -33,7 +39,7 @@ endif
 
 check_PROGRAMS = $(mpi_programs)
 
-AM_FCFLAGS = -I./ -I$(top_srcdir)/src -I$(top_builddir)/src @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @LIBETSFIO_INCLUDE@ @MPI_INCLUDE@
+AM_FCFLAGS = -I./ -I$(top_srcdir)/src -I$(top_builddir)/src @LIB_ATLAB_CFLAGS@ @LIB_FUTILE_CFLAGS@ @MPI_INCLUDE@
 AM_LDFLAGS = -L$(top_builddir)/src
 if BUILD_DYNAMIC_LIBS
 AM_LDFLAGS += -Wl,-rpath=$(abs_top_builddir)/src -Wl,-rpath=$(DESTDIR)$(libdir)
@@ -89,35 +95,42 @@ CLEANFILES = malloc.prc time.prc *.out.yaml *.report.yaml report report_remarks 
 
 check: $(mpi_regtest) #PS_Basics.out.yaml PS_Check.out.yaml PS_Check.ref.yaml tols.yaml report
 
-report: PS_Basics.report.yaml PS_Check.report.yaml PS_Basics.report.yaml
-	@if test $(MAKELEVEL) = 0 ; then python @FUTILE_PYTHONDIR@/report.py ; fi
+# PS_Basics.report.yaml: PS_Basics.ref.yaml PS_Basics.out.yaml
+# 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+# 		-r $< -d PS_Basics.out.yaml -t $(srcdir)/tols.yaml \
+# 	        --output $@
 
-PS_Basics.report.yaml: PS_Basics.ref.yaml PS_Basics.out.yaml
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d PS_Basics.out.yaml -t $(srcdir)/tols.yaml \
-	        --output $@
+# PS_Check.report.yaml: PS_Check.ref.yaml PS_Check.out.yaml
+# 	$(PYTHON) @FUTILE_PYTHONDIR@/fldiff_yaml.py \
+# 		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
+# 	        --output $@
 
-PS_Check.report.yaml: PS_Check.ref.yaml PS_Check.out.yaml
-	python @FUTILE_PYTHONDIR@/fldiff_yaml.py \
-		-r $< -d PS_Check.out.yaml -t $(srcdir)/tols.yaml \
-	        --output $@
+# the reportsubset is defined in the ps_check.mk portion (evaulated at the end)
+report: $(REPORT_SUBSET)
+	@if test $(MAKELEVEL) = 0 ; then $(PYTHON) @FUTILE_PYTHONDIR@/report.py ; fi
 
 regtest: PS_Program PS_Exercise PS_Check Generalized_PSolver PS_StressCheck Fock
-	python @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
+	$(PYTHON) @FUTILE_PYTHONDIR@/f_regtest.py --fldiff=@FUTILE_PYTHONDIR@/fldiff_yaml.py \
 	       --tols=$(srcdir)/tols.yaml --srcdir=$(srcdir) \
 	       --exclusive=${CHECK_ONLY}
 
-
 define F_REGTEST_INSTRUCTIONS
+- PS_Basics_ortho:
+   binary: PS_Program
+   runs:
+    - $(run_parallel) ./PS_Program -n [57,48,63] -g F $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [64,64,64] -g P $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g W $(or $(PSOLVER_ACCEL),)
 - PS_Basics:
    binary: PS_Program
    runs:
-    # broken - $(run_parallel) ./PS_Program -n [57,48,63] -g F > PS_Basics.out.yaml
-    - $(run_parallel) ./PS_Program -n [64,64,64] -g P
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,89,90]
-    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,60,90]
-    # broken - $(run_parallel) ./PS_Program -n [32,64,48] -g W >> PS_Basics.out.yaml
+    # broken - $(run_parallel) ./PS_Program -n [57,48,63] -g F $(or $(PSOLVER_ACCEL),) > PS_Basics.out.yaml
+    - $(run_parallel) ./PS_Program -n [64,64,64] -g P $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,89,90] $(or $(PSOLVER_ACCEL),)
+    - $(run_parallel) ./PS_Program -n [32,64,48] -g S -d [90,60,90] $(or $(PSOLVER_ACCEL),)
+    # broken - $(run_parallel) ./PS_Program -n [32,64,48] -g W $(or $(PSOLVER_ACCEL),) >> PS_Basics.out.yaml
 - PS_Check:
    runs:
     - $(run_parallel) ./PS_Check -n [57,48,63] -g F -a $(or $(run_cuda),"no")
@@ -169,3 +182,5 @@ define F_REGTEST_INSTRUCTIONS
     - $(run_parallel) ./Fock -g P -n [100,70,90] -o [7,5] -a $(or $(run_cuda),"no")
 endef
 export F_REGTEST_INSTRUCTIONS
+
+include $(srcdir)/ps_check.mk

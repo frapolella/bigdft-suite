@@ -151,7 +151,7 @@ module module_types
      real(kind=8) :: pinned_in,pinned_out
      real(kind=8), dimension(:), pointer :: psi
      type(workarrays_ocl_precond), dimension(2) :: precond
-     real(kind=8) :: context = 0.d0, queue = 0.d0
+     real(kind=8) :: context_handle = 0.d0 ,queue_handle=0.d0 !those are handles, addresses of the C struct
      !host pointers to be freed
      real(kind=8) :: rhopot_down_host, rhopot_up_host
      real(kind=8), dimension(:,:,:), pointer :: ekinpot_host
@@ -440,13 +440,13 @@ subroutine energies_synchronization(energs,nproc,comm)
    integer(fmpi_integer), intent(in) :: comm
    type(band_structure_energies), intent(inout) :: energs
   
-   if (.true.) then
+   ! if (.true.) then
      if (nproc > 1) call fmpi_allreduce([energs%ekin, energs%epot, energs%eproj, energs%evsic],&
          irecvbuf=energs%irecv,op=FMPI_SUM,comm=comm)
-   else
-     if (nproc > 1) call fmpi_allreduce(energs%ekin,energs%epot,energs%eproj,energs%evsic,&
-         op=FMPI_SUM, comm=comm)
-   end if
+   ! else
+   !   if (nproc > 1) call fmpi_allreduce(energs%ekin,energs%epot,energs%eproj,energs%evsic,&
+   !       op=FMPI_SUM, comm=comm)
+   ! end if
 end subroutine energies_synchronization
 
 subroutine energies_ensure(energs)
@@ -727,8 +727,8 @@ end subroutine total_energies
     implicit none
     type(GPU_pointers), intent(out) :: gpup
 
-    gpup%context = 0.d0
-    gpup%queue = 0.d0
+    gpup%context_handle = 0.d0
+    gpup%queue_handle = 0.d0
     nullify(gpup%psi)
     nullify(gpup%ekinpot_host)
     nullify(gpup%psicf_host)

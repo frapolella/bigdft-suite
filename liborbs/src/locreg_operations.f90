@@ -15,7 +15,7 @@ module locreg_operations
   use f_enums
   use f_utils, only: f_zero
   use f_precisions, only: f_address
-  use workarrays, only: memspace_work_arrays_sumrho, memspace_work_arrays_locham, memspace_work_arrays_precond
+  use liborbs_workarrays, only: memspace_work_arrays_sumrho, memspace_work_arrays_locham, memspace_work_arrays_precond
   implicit none
 
   private
@@ -878,7 +878,7 @@ module locreg_operations
       use liborbs_precisions
       use compression
       use locregs
-      use workarrays
+      use liborbs_workarrays
       use at_domain, only: domain_geocode
       use dynamic_memory
       use f_utils, only: f_zero
@@ -969,7 +969,7 @@ module locreg_operations
     END SUBROUTINE daub_to_isf_locham
 
     subroutine isf_to_daub_kinetic(lr,kx,ky,kz,nspinor,w,psir,hpsi,ekin,k_strten)
-      use workarrays
+      use liborbs_workarrays
       use at_domain, only: domain_geocode
       use liborbs_errors
       implicit none
@@ -1245,7 +1245,7 @@ module locreg_operations
     subroutine psi_to_tpsi(kptv,nspinor,lr,psi,w,hpsi,ekin,k_strten)
       use liborbs_precisions
       use locregs
-      use workarrays
+      use liborbs_workarrays
       use at_domain, only: domain_geocode
       use wrapper_linalg
       use f_utils, only: f_zero
@@ -1842,7 +1842,7 @@ module locreg_operations
          ncong, cprecr, ekin, w, b, w_sumrho, w_precond, &
          p_addr, h_addr, h_offset)
       use wrapper_linalg
-      use workarrays
+      use liborbs_workarrays
       use at_domain, only: domain_periodic_dims
       implicit none
       type(locreg_descriptors), intent(in) :: lr

@@ -32,7 +32,7 @@ AC_DEFUN([AX_INTROSPECTION],
       dnl Add Python support for the PythonGI plug-in.
       AC_LANG_PUSH(C)
       AM_CHECK_PYTHON_HEADERS([AC_DEFINE([HAVE_PYTHON], [], [If set, we can call Python.h])],[AC_MSG_WARN(could not find Python headers)])
-      PYTHON_LIBS="`python-config --libs`"
+      PYTHON_LIBS="$PYTHON_LIBS `$PYTHON-config --libs`"
       AC_SUBST(PYTHON_LIBS)
       AC_LANG_POP(C)
     fi

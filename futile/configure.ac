@@ -121,6 +121,12 @@ AX_ACC_CUDA()
 AX_ACC_OCL()
 AX_ACC_MIC()
 
+dnl Test if SYCL is used
+AX_CHECK_SYCL_COMPILER()
+
+dnl Test if oneMath is available
+AX_CHECK_ONEMATH()
+
 dnl do we use simgrid shared allocators or fake version?
 AX_SIMGRID_SHARED()
 
@@ -224,6 +230,10 @@ Options:
   With linalg:
    | C flags:                $LINALG_CFLAGS
    | linked libraries:       $LINALG_LIBS
+  With oneMath support:      $ONEMATH_AVAILABLE
+   | onemath_flags:          $ONEMATH_FLAGS
+   | onemath_ldflags:        $ONEMATH_LDFLAGS
+   | onemath_libs:           $ONEMATH_LIBS
 
 Installation paths:
   Source code location:      ${srcdir}

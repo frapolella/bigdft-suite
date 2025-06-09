@@ -64,7 +64,6 @@ program PSolver_examples
    integer :: iproc,nproc,ixc,n01,n02,n03,n1,n23,i1,i2,i3
    real(kind=8) :: hx,hy,hz,einit,offset,alpha,beta,gamma
    logical :: logyes
-   integer :: igpu
    real(kind=8), dimension(:,:), allocatable :: rxyz
    real(kind=8), dimension(:), allocatable :: radii
    real(kind=8), dimension(:,:,:), allocatable :: density,potential,rho,rhopot
@@ -114,8 +113,6 @@ program PSolver_examples
 
    call dict_free(options)
 
-   igpu=0
-   if (usegpu) igpu=1
    ! number of grid points in each direction, taken from the input ndims
    n01=ndims(1)
    n02=ndims(2)

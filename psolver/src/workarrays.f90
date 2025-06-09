@@ -1,8 +1,9 @@
-module workarrays
+module psolver_workarrays
   use f_precisions, dp => f_double, gp => f_double
   use gpu_utils_interfaces
   use gpu_fft_interfaces
-  use iso_c_binding, only: c_intptr_t
+  use iso_c_binding, only: c_ptr, c_null_ptr, c_associated
+  use f_enums, only: f_enumerator
   implicit none
   private
 
@@ -92,21 +93,15 @@ module workarrays
      integer, dimension(3) :: geo
      integer :: stay_on_gpu
 
-     integer(f_address) :: work1=0, work2=0, rho=0, pot_ion=0, k=0 !<addresses for the GPU memory
+     integer(f_address) :: work1=0, work2=0, rho=0, pot_ion=0 !<addresses for the GPU memory
      !> GPU scalars. Event if they are scalars of course their address is needed
      integer(f_address) :: eexctX=0, reduc=0, ehart=0
 
      !> Arrays needed to gather the information of the Poisson solver on multiple gpus
      integer, dimension(:), pointer :: rhocounts, rhodispls
 
-     !integer, dimension(5) :: plan 
-
-     !> Array of c pointers. In the cuda case, we store pointers to unsigned integers
-     !! here.
-     !! In the sycl case we store pointers to dpct::fft::fft_engine here
-     !! Note that cufftHandle is 'typedef unsigned int cufftHandle'
-     !! initialize pointers to 0
-     integer(kind=c_intptr_t), dimension(5) :: plan = 0
+     !> GPU psolver handle
+     type(c_ptr) :: handle = c_null_ptr
   end type GPU_workarrays
   public :: nullify_GPU_workarrays, free_GPU_workarrays
   public :: alloc_GPU_workarrays, alloc_inner_GPU_workarrays, allocated_inner_GPU_workarrays
@@ -210,91 +205,61 @@ contains
     call f_zero(w%reduc)
   end subroutine nullify_PCG_GPU_workarrays
   
-    subroutine free_PCG_GPU_workarrays(igpu, w)
+    subroutine free_PCG_GPU_workarrays(egpu, w)
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(PCG_GPU_workarrays), intent(inout) :: w    
 
         if (.not. w%used) return
 
-        call gpufree_interface(igpu, w%z)
-        call gpufree_interface(igpu, w%r)
-        call gpufree_interface(igpu, w%p)
-        call gpufree_interface(igpu, w%q)
-        call gpufree_interface(igpu, w%x)
-        call gpufree_interface(igpu, w%oneoeps)
-        call gpufree_interface(igpu, w%corr)
-        call gpufree_interface(igpu, w%alpha)
-        call gpufree_interface(igpu, w%beta)
-        call gpufree_interface(igpu, w%beta0)
-        call gpufree_interface(igpu, w%kappa)
-        call gpufree_interface(igpu, w%reduc)
+        call gpufree_interface(egpu, w%z)
+        call gpufree_interface(egpu, w%r)
+        call gpufree_interface(egpu, w%p)
+        call gpufree_interface(egpu, w%q)
+        call gpufree_interface(egpu, w%x)
+        call gpufree_interface(egpu, w%oneoeps)
+        call gpufree_interface(egpu, w%corr)
+        call gpufree_interface(egpu, w%alpha)
+        call gpufree_interface(egpu, w%beta)
+        call gpufree_interface(egpu, w%beta0)
+        call gpufree_interface(egpu, w%kappa)
+        call gpufree_interface(egpu, w%reduc)
 
-        ! call cudafree(w%z)
-        ! call cudafree(w%r)
-        ! call cudafree(w%p)
-        ! call cudafree(w%q)
-        ! call cudafree(w%x)
-        ! call cudafree(w%oneoeps)
-        ! call cudafree(w%corr)
-        ! call cudafree(w%alpha)
-        ! call cudafree(w%beta)
-        ! call cudafree(w%beta0)
-        ! call cudafree(w%kappa)
-        ! call cudafree(w%reduc)
         call nullify_PCG_GPU_workarrays(w)
         w%used = .true.
     end subroutine free_PCG_GPU_workarrays
 
-  subroutine alloc_PCG_GPU_workarrays(w, nsize, igpu, i_stat)
+  subroutine alloc_PCG_GPU_workarrays(w, nsize, egpu, i_stat)
     use dictionaries, only: f_err_throw
     implicit none
     type(PCG_GPU_workarrays), intent(inout) :: w
-    integer, intent(in) :: nsize, igpu
+    type(f_enumerator), intent(in) :: egpu
+    integer, intent(in) :: nsize
     integer, intent(out) :: i_stat
     real(dp) :: alpha
-
 
     i_stat = 0
 
     if (.not. w%used) return
 
-    call gpumalloc_interface(igpu, nsize, w%z)
-    call gpumalloc_interface(igpu, nsize, w%r)
-    call gpumalloc_interface(igpu, nsize, w%p)
-    call gpumalloc_interface(igpu, nsize, w%q)
-    call gpumalloc_interface(igpu, nsize, w%x)
-    call gpumalloc_interface(igpu, nsize, w%oneoeps)
-    call gpumalloc_interface(igpu, nsize, w%corr)
-    call gpumalloc_interface(igpu, 1, w%alpha)
-    call gpumalloc_interface(igpu, 1, w%beta)
-    call gpumalloc_interface(igpu, 1, w%beta0)
-    call gpumalloc_interface(igpu, 1, w%kappa)
-    call gpumalloc_interface(igpu, 1, w%reduc)
+    call gpumalloc_interface(egpu, nsize, w%z)
+    call gpumalloc_interface(egpu, nsize, w%r)
+    call gpumalloc_interface(egpu, nsize, w%p)
+    call gpumalloc_interface(egpu, nsize, w%q)
+    call gpumalloc_interface(egpu, nsize, w%x)
+    call gpumalloc_interface(egpu, nsize, w%oneoeps)
+    call gpumalloc_interface(egpu, nsize, w%corr)
+    call gpumalloc_interface(egpu, 1, w%alpha)
+    call gpumalloc_interface(egpu, 1, w%beta)
+    call gpumalloc_interface(egpu, 1, w%beta0)
+    call gpumalloc_interface(egpu, 1, w%kappa)
+    call gpumalloc_interface(egpu, 1, w%reduc)
     ! call gpumalloc_interface(igpu, sizeof(alpha), w%alpha)
     ! call gpumalloc_interface(igpu, sizeof(alpha), w%beta)
     ! call gpumalloc_interface(igpu, sizeof(alpha), w%beta0)
     ! call gpumalloc_interface(igpu, sizeof(alpha), w%kappa)
     ! call gpumalloc_interface(igpu, sizeof(alpha), w%reduc)
 
-    ! if (igpu == 1) then !cuda case
-    !     call cudamalloc(nsize, w%z, i_stat)
-    !     if (i_stat == 0) call cudamalloc(nsize, w%r, i_stat)
-    !     if (i_stat == 0) call cudamalloc(nsize, w%p, i_stat)
-    !     if (i_stat == 0) call cudamalloc(nsize, w%q, i_stat)
-    !     if (i_stat == 0) call cudamalloc(nsize, w%x, i_stat)
-    !     if (i_stat == 0) call cudamalloc(nsize, w%oneoeps, i_stat)
-    !     if (i_stat == 0) call cudamalloc(nsize, w%corr, i_stat)
-    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%alpha, i_stat)
-    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta, i_stat)
-    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%beta0, i_stat)
-    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%kappa, i_stat)
-    !     if (i_stat == 0) call cudamalloc(sizeof(alpha), w%reduc, i_stat)
-    ! else if (igpu == 2) then !omp case
-    !     print *, "*Calling alloc_PCG_GPU_workarrays"
-    ! end if
-
-    ! if (i_stat /= 0) call f_err_throw('error alloc_PCG_GPU_workarrays (GPU out of memory ?) ')
   end subroutine alloc_PCG_GPU_workarrays
 
   pure function allocated_PCG_GPU(w) result(alloc)
@@ -306,12 +271,12 @@ contains
     alloc = (w%z /= 0)
   end function allocated_PCG_GPU
 
-    subroutine init_PCG_GPU_workarrays(w, diel, igpu, res)
+    subroutine init_PCG_GPU_workarrays(w, diel, egpu, res)
         use dictionaries, only: f_err_throw
         implicit none
         type(PCG_GPU_workarrays), intent(in) :: w
         type(dielectric_arrays), intent(in) :: diel
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         real(dp), dimension(:,:), intent(in) :: res
         
 
@@ -322,13 +287,13 @@ contains
         if (.not. w%used) return
         
         nsize = product(shape(diel%oneoeps))
-        call gpumemset_interface(igpu, w%p, 0, nsize)
-        call gpumemset_interface(igpu, w%q, 0, nsize)
-        call gpumemset_interface(igpu, w%x, 0, nsize)
+        call gpumemset_interface(egpu, w%p, 0, nsize)
+        call gpumemset_interface(egpu, w%q, 0, nsize)
+        call gpumemset_interface(egpu, w%x, 0, nsize)
 
-        call reset_gpu_data_interface(igpu, nsize, res, w%r)
-        call reset_gpu_data_interface(igpu, nsize, diel%oneoeps, w%oneoeps)
-        call reset_gpu_data_interface(igpu, nsize, diel%corr, w%corr)
+        call reset_gpu_data_interface(egpu, nsize, res, w%r)
+        call reset_gpu_data_interface(egpu, nsize, diel%oneoeps, w%oneoeps)
+        call reset_gpu_data_interface(egpu, nsize, diel%corr, w%corr)
 
 
         ! if (igpu == 1) then !cuda case
@@ -550,12 +515,12 @@ contains
         end if
     end subroutine set_dielectric_arrays_forPCG
 
-    function dielectric_PCG_reduce_beta(igpu, diel, PCG, GPU) result(beta)
+    function dielectric_PCG_reduce_beta(egpu, diel, PCG, GPU) result(beta)
         use gpu_utils_interfaces, only: reset_gpu_data_interface, gpumemset_interface
         use gpu_fft_interfaces, only: first_reduction_kernel_interface
 
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(dielectric_arrays), intent(in) :: diel
         type(PCG_workarrays), intent(inout) :: PCG
         type(PCG_GPU_workarrays), intent(in) :: GPU
@@ -579,20 +544,20 @@ contains
             end do
             !$omp end parallel do
         else
-            call reset_gpu_data_interface(igpu, size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
-            call gpumemset_interface(igpu, GPU%beta, 0, 1)
-            call first_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
+            call reset_gpu_data_interface(egpu, size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
+            call gpumemset_interface(egpu, GPU%beta, 0, 1)
+            call first_reduction_kernel_interface(egpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
                 GPU%beta, GPU%beta0, GPU%kappa, GPU%reduc, beta)
         end if
     end function dielectric_PCG_reduce_beta
 
-    function dielectric_PCG_reduce_kappa(igpu,diel, PCG, GPU, beta, beta0) result(kappa)
+    function dielectric_PCG_reduce_kappa(egpu,diel, PCG, GPU, beta, beta0) result(kappa)
         use gpu_utils_interfaces, only: reset_gpu_data_interface, gpumemset_interface
         use gpu_fft_interfaces, only: second_reduction_kernel_interface
 
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(dielectric_arrays), intent(in) :: diel
         type(PCG_workarrays), intent(inout) :: PCG
         type(PCG_GPU_workarrays), intent(in) :: GPU
@@ -623,13 +588,13 @@ contains
             end do
             !$omp end parallel do
         else
-            call gpumemset_interface(igpu,GPU%kappa, 0, 1)
+            call gpumemset_interface(egpu,GPU%kappa, 0, 1)
 
-            call reset_gpu_data_interface(igpu, 1, beta, GPU%beta)
-            call reset_gpu_data_interface(igpu, 1, beta0, GPU%beta0)
-            call synchronize_interface(igpu)
+            call reset_gpu_data_interface(egpu, 1, beta, GPU%beta)
+            call reset_gpu_data_interface(egpu, 1, beta0, GPU%beta0)
+            call synchronize_interface(egpu)
 
-            call second_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
+            call second_reduction_kernel_interface(egpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
                 GPU%beta, GPU%beta0, GPU%kappa, GPU%reduc, kappa)
 
@@ -638,12 +603,12 @@ contains
         end if
     end function dielectric_PCG_reduce_kappa
   
-    function dielectric_PCG_reduce_norm(igpu,diel, x, PCG, GPU, alpha) result(normr)
+    function dielectric_PCG_reduce_norm(egpu,diel, x, PCG, GPU, alpha) result(normr)
         use gpu_utils_interfaces, only: reset_gpu_data_interface, get_gpu_data_interface
         use gpu_fft_interfaces, only: third_reduction_kernel_interface
 
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(dielectric_arrays), intent(in) :: diel
         real(dp), dimension(:,:), intent(inout) :: x
         type(PCG_workarrays), intent(inout) :: PCG
@@ -667,12 +632,12 @@ contains
             end do
             !$omp end parallel do
         else
-            call reset_gpu_data_interface(igpu, 1, alpha, GPU%alpha)
-            call third_reduction_kernel_interface(igpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
+            call reset_gpu_data_interface(egpu, 1, alpha, GPU%alpha)
+            call third_reduction_kernel_interface(egpu,size(PCG%z, 1),size(PCG%z, 2),GPU%p,GPU%q,GPU%r,&
                 GPU%x,GPU%z,GPU%corr, GPU%oneoeps, GPU%alpha,&
                 GPU%beta, GPU%beta0, GPU%kappa, GPU%reduc, normr)
-            call get_gpu_data_interface(igpu, size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
-            call synchronize_interface(igpu)
+            call get_gpu_data_interface(egpu, size(PCG%z, 1) * size(PCG%z, 2), PCG%z, GPU%z)
+            call synchronize_interface(egpu)
         end if
     end function dielectric_PCG_reduce_norm
   
@@ -937,47 +902,45 @@ contains
         call f_zero(w%work2)
         call f_zero(w%rho)
         call f_zero(w%pot_ion)
-        call f_zero(w%k)
         call f_zero(w%eexctX)
         call f_zero(w%ehart)
         call f_zero(w%reduc)
         nullify(w%rhocounts)
         nullify(w%rhodispls)
-        w%plan = (/ 0, 0, 0, 0, 0 /)
+        w%handle = c_null_ptr
     end subroutine nullify_GPU_workarrays
 
-    subroutine free_GPU_workarrays(igpu, w)
+    subroutine free_GPU_workarrays(egpu, w)
         use dictionaries
         use dynamic_memory
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(GPU_workarrays), intent(inout) :: w
 
         
         
         
-        call gpufree_interface(igpu, w%k)
-        call gpufree_interface(igpu, w%ehart)
-        call gpufree_interface(igpu, w%eexctX)
-        call gpufree_interface(igpu, w%reduc)
+        call gpufree_interface(egpu, w%ehart)
+        call gpufree_interface(egpu, w%eexctX)
+        call gpufree_interface(egpu, w%reduc)
 
-        call gpufree_interface(igpu, w%work1)
-        call gpufree_interface(igpu, w%work2)
-        call gpufree_interface(igpu, w%rho)
-        call gpufree_interface(igpu, w%pot_ion)
+        call gpufree_interface(egpu, w%work1)
+        call gpufree_interface(egpu, w%work2)
+        call gpufree_interface(egpu, w%rho)
+        call gpufree_interface(egpu, w%pot_ion)
 
         call f_free_ptr(w%rhocounts)
         call f_free_ptr(w%rhodispls)
 
-        ! if (w%plan(1) /= 0) call destroyfftplan_interface(igpu, w%plan(1))
-        ! if (w%plan(2) /= 0) call destroyfftplan_interface(igpu, w%plan(2))
-        ! if (w%plan(3) /= 0) call destroyfftplan_interface(igpu, w%plan(3))
-        ! if (w%plan(4) /= 0) call destroyfftplan_interface(igpu, w%plan(4))
-        ! if (w%plan(5) /= 0) call destroyfftplan_interface(igpu, w%plan(5))
-        call destroyfftplans_interface(igpu, w%plan)
+        ! if (w%plan(1) /= 0) call destroyfftplan_interface(egpu, w%plan(1))
+        ! if (w%plan(2) /= 0) call destroyfftplan_interface(egpu, w%plan(2))
+        ! if (w%plan(3) /= 0) call destroyfftplan_interface(egpu, w%plan(3))
+        ! if (w%plan(4) /= 0) call destroyfftplan_interface(egpu, w%plan(4))
+        ! if (w%plan(5) /= 0) call destroyfftplan_interface(egpu, w%plan(5))
+        call destroyfftplans_interface(egpu, w%handle)
 
-        call gpudestroyblashandle_interface(igpu)
-        call gpudestroystream_interface(igpu)
+        call gpudestroyblashandle_interface(egpu)
+        call gpudestroystream_interface(egpu)
 
         ! call cudadestroystream(i_stat)
         ! if (i_stat /= 0) call f_err_throw('error freeing stream ')
@@ -1002,19 +965,20 @@ contains
         ! if (w%plan(4) /= 0) call cufftDestroy(w%plan(4))
     end subroutine free_GPU_workarrays
 
-    subroutine alloc_inner_GPU_workarrays(w, nsize2, nsize3, igpu, i_stat)
+    subroutine alloc_inner_GPU_workarrays(w, nsize2, nsize3, egpu, i_stat)
         use dictionaries, only: f_err_throw
         implicit none
         type(GPU_workarrays), intent(inout) :: w
-        integer, intent(in) :: nsize2, nsize3, igpu
+        type(f_enumerator), intent(in) :: egpu
+        integer, intent(in) :: nsize2, nsize3
         integer, intent(out) :: i_stat
 
 
         i_stat = 0
 
-        call gpumalloc_interface(igpu, nsize2, w%work1)
-        call gpumalloc_interface(igpu, nsize2, w%work2)
-        call gpumalloc_interface(igpu, nsize3, w%rho)
+        call gpumalloc_interface(egpu, nsize2, w%work1)
+        call gpumalloc_interface(egpu, nsize2, w%work2)
+        call gpumalloc_interface(egpu, nsize3, w%rho)
 
         ! if (igpu == 1) then !cuda case
         !     call cudamalloc(nsize2, w%work1, i_stat)
@@ -1037,12 +1001,12 @@ contains
         alloc = (w%work1 /= 0 .and. w%work2 /= 0)
     end function allocated_inner_GPU_workarrays
 
-    subroutine alloc_GPU_workarrays(w, nsizek, igpu, geocode, i_stat)
+    subroutine alloc_GPU_workarrays(w, egpu, geocode, i_stat)
         use dynamic_memory
         use dictionaries, only: f_err_throw
         implicit none
         type(GPU_workarrays), intent(inout) :: w
-        integer, intent(in) :: nsizek, igpu
+        type(f_enumerator), intent(in) :: egpu
         character(len = 1), intent(in) :: geocode
         integer, intent(out) :: i_stat
 
@@ -1060,13 +1024,12 @@ contains
                 w%geo=[0,0,0]
         end select
 
-        call gpucreatestream_interface(igpu)
-        call gpucreateblashandle_interface(igpu)
-        call gpumalloc_interface(igpu, nsizek, w%k )
-        call gpumalloc_interface(igpu, 1, w%ehart )
-        call gpumalloc_interface(igpu, 1, w%eexctX )
-        call gpumemset_interface(igpu, w%eexctX, 0, 1 )
-        call gpumalloc_interface(igpu, 64, w%reduc)
+        call gpucreatestream_interface(egpu)
+        call gpucreateblashandle_interface(egpu)
+        call gpumalloc_interface(egpu, 1, w%ehart )
+        call gpumalloc_interface(egpu, 1, w%eexctX )
+        call gpumemset_interface(egpu, w%eexctX, 0, 1 )
+        call gpumalloc_interface(egpu, 64, w%reduc)
         
         ! if (igpu == 1) then !cuda case
         !     call cudacreatestream(i_stat)
@@ -1115,15 +1078,15 @@ contains
         end do
     end subroutine create_GPU_rho_distribution
 
-    subroutine create_GPU_plans(igpu, w, n)
+    subroutine create_GPU_plans(egpu, w, n)
         implicit none
-        integer, intent(in) :: igpu
+        type(f_enumerator), intent(in) :: egpu
         type(GPU_workarrays), intent(inout) :: w
         integer, dimension(3), intent(in) :: n
 
         integer :: switch_alg
         
-        call gpu_3d_psolver_create_plan_interface(igpu, n, w%plan, switch_alg, w%geo)
+        call gpu_3d_psolver_create_plan_interface(egpu, n, w%handle, switch_alg, w%geo)
     end subroutine create_GPU_plans
 
     pure function GPU_has_plan(w) result(hasPlan)
@@ -1131,7 +1094,7 @@ contains
         type(GPU_workarrays), intent(in) :: w
         logical :: hasPlan
 
-        hasPlan = (w%plan(1) /= 0 .or. w%plan(2) /= 0 .or. w%plan(3) /= 0 .or. w%plan(4) /= 0 .or. w%plan(5) /= 0)
+        hasPlan = c_associated(w%handle)
     end function GPU_has_plan
 
-end module workarrays
+end module psolver_workarrays

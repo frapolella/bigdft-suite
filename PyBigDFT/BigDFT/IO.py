@@ -636,7 +636,8 @@ def read_yaml(ifile):
 
     data = load(ifile, Loader=SafeLoader)
     return system_from_dict_positions(data["positions"],
-                                      data.get("units", "angstroem"))
+                                      data.get("units", "angstroem"),
+                                      data.get('cell'))
 
 
 def write_yaml(sys, ofile):

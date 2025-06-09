@@ -7,7 +7,7 @@ dnl  - PACKAGE_TARNAME, the name used for the tarball ;
 dnl  - PACKAGE_VERSION, the version ;
 dnl  - PACKAGE_STRING, the name + the version ;
 dnl  - PACKAGE_BUGREPORT, the mail.
-AC_INIT([Poisson solver],[1.9],[Damien.Caliste@cea.fr],[psolver])
+AC_INIT([Poisson solver],[1.10],[Damien.Caliste@cea.fr],[psolver])
 
 dnl All temporary building files are put in this directory.
 dnl his must be called before AM_INIT_AUTOMAKE
@@ -75,7 +75,8 @@ dnl Test accelerators
 AX_ACC_CUDA()
 
 AX_LINALG()
-AX_ETSF_IO()
+AX_CHECK_DBFFT()
+AX_CHECK_ONEMATH()
 
 dnl Agregate all the optional libs.
 LIB_PSOLVER_DEPS="$LIB_ATLAB_LIBS -lstdc++"
@@ -100,7 +101,7 @@ dnl Test for the documentation.
 AC_CHECK_PROG(ac_have_pdflatex, [pdflatex], [yes], [no])
 AM_CONDITIONAL(BUILD_PDFDOC, test x"$ac_have_pdflatex" = x"yes" -a x"$ac_devel_doc" = x"yes")
 
-dnl LIB_PSOLVER_DEPS="$LIBETSFIO_LIBS $LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"
+dnl LIB_PSOLVER_DEPS="$LIBCUDA_LIBS $LINALG_LIBS $MPI_LDFLAGS $MPI_LIBS"
 dnl LIB_PSOLVER_PKG=""
 dnl if test $ax_build_dynamic != "yes" ; then
 dnl   LIB_PSOLVER_PKG="$LIB_PSOLVER_DEPS"
@@ -159,9 +160,18 @@ Options:
    | MPI2 support:           $ac_with_mpi2
   With Cuda support:         $ax_have_acc_cuda
    | NVidia Cuda Compiler:   $NVCC
-   | Cuda flags:             $CUDA_FLAGS
-  With ETSF_IO:              $ax_have_etsf_io
-   | include dir.:           $LIBETSFIO_INCLUDE
+   | Cuda flags:             $NVCC_FLAGS
+  With SYCL support:         $ac_sycl_compiler
+   | SYCL flags:             $SYCL_FLAGS
+  With dbbft support:        $DBFFT_AVAILABLE
+   | dbbft_flags:            $DBFFT_FLAGS
+   | dbfft_libs:             $DBFFT_LIBS
+  With oneMath support:      $ONEMATH_AVAILABLE
+   | onemath_flags:          $ONEMATH_FLAGS
+   | onemath_ldflags:        $ONEMATH_LDFLAGS
+   | onemath_libs:           $ONEMATH_LIBS
+    
+
 
 Installation paths:
   Source code location:      ${srcdir}
@@ -173,13 +183,10 @@ Installation paths:
   Documentation:             $docdir
 "
 
-if test x"$ac_use_mpi" = x"warn" -o x"$ax_have_etsf_io" = x"warn" -o x"$withscalapack" = x"warn" ; then
+if test x"$ac_use_mpi" = x"warn" -o x"$withscalapack" = x"warn" ; then
   echo "Warnings:"
   if test x"$ac_use_mpi" = x"warn" ; then
     echo "  MPI:                       disabled by tests"
-  fi
-  if test x"$ax_have_etsf_io" = x"warn" ; then
-    echo "  ETSF_IO:                   disabled by tests"
   fi
   if test x"$withscalapack" = x"warn" ; then
     echo "  Scalapack binding:         disabled by tests"

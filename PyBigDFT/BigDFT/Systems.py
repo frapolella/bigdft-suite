@@ -593,13 +593,45 @@ class System(MutableMapping):
 
         return mapping
 
-    def display(self, colordict=None, field_vals=None, cartoon=False):
+    def atomtype_system(self):
+        """Returns a system Fragments along atom types. For display."""
+
+        from BigDFT.Fragments import Fragment as F
+        from collections import defaultdict
+
+        sysd = defaultdict(F)
+        for at in self.get_atoms():
+            sysd[at.sym+':1'].append(at)
+
+        return System(sysd)
+
+    def display(self, colordict=None, field_vals=None, cartoon=False,
+                by_types=False):
         """
-        Display the system using the inline visualizer of Py3DMol
+        Display the system using the inline visualizer of Py3DMol.
+
+        Arguments:
+
+            cartoon(bool): define the cartoon representation.
+
+            by_types(bool): when true, atoms are colorized by types.
+                Other arguments are then ignored.
+
+            colordict(dict): dictionary indicating the color per each fragment.
+
+            field_vals(array-type): values in the fragment order of a scalar
+                field defining the colors.
+
         """
-        from BigDFT.Visualization import InlineVisualizer
+        from BigDFT.Visualization import InlineVisualizer, _atoms
         viz = InlineVisualizer(400, 300)
-        viz.display_system(self, colordict=colordict, field_vals=field_vals,
+        if by_types:
+            sys = self.atomtype_system()
+            cd = {f: _atoms[GetFragTuple(f)[0]] for f in sys}
+        else:
+            sys = self
+            cd = colordict
+        viz.display_system(sys, colordict=cd, field_vals=field_vals,
                            cartoon=cartoon)
         return viz
 
@@ -822,6 +854,10 @@ class System(MutableMapping):
                         remap[frag] += view[orig_frag]
             remapping = remap
         return remapping
+
+    def bare_nel(self):
+        """Total number of electrons of the neutral system"""
+        return float(sum(f.nel for f in self.values()))
 
 
 def lineup_system(sys):
@@ -1136,25 +1172,32 @@ def flatten_from_view(target, view):
     return flattened_target
 
 
-def system_from_dict_positions(posinp, units='angstroem'):
+def system_from_dict_positions(positions, units='angstroem', cell=None,
+                               **useless_kwargs):
     """
     Build a system from a set of positions from a dictionary whose yaml
     serialisation is compliant with the BigDFT yaml position format
 
     Args:
        posinp (list): list of the atomic specifications
+       units (str): units of measure
+       cell (list): description of the cell
+
     Returns:
        BigDFT.Systems.System: an instance of the system class.
           The employed fragment specification is specified in the file.
     """
     from BigDFT.Atoms import Atom
     from BigDFT.Fragments import Fragment
+    from BigDFT.UnitCells import UnitCell
     sys = System()
-    for iat, at in enumerate(posinp):
+    for iat, at in enumerate(positions):
         frag = GetFragId(at, iat)
         if frag not in sys:
             sys[frag] = Fragment()
         sys[frag].append(Atom(at, units=units))
+    if cell is not None:
+        sys.cell = UnitCell(cell=cell, units=units)
     return sys
 
 

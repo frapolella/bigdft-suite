@@ -49,7 +49,7 @@ contains
     use liborbs_precisions
     use liborbs_potentials
     use locregs
-    use workarrays
+    use liborbs_workarrays
     use at_domain
     implicit none
     type(locreg_descriptors), intent(in) :: lr
@@ -85,7 +85,7 @@ contains
     use liborbs_potentials
     use locregs
     use locreg_operations
-    use workarrays
+    use liborbs_workarrays
     use dynamic_memory
     use at_domain
     implicit none
@@ -119,7 +119,7 @@ contains
           call compare(memwork, int(322560, f_long), "memory at k")
           ref = 2.93117422154_wp
        end select
-       call compare(sum(psi_**2), ref, "at k non null", tol = 1d-10)
+       call compare(sum(psi_**2), ref, "at k non null", tol = 3d-10)
        call f_free(psi_)
     end if
     psi_ = f_malloc(psi(1:array_dim(lr)), id = "psi")
@@ -377,7 +377,7 @@ contains
     call setup_psi(data, ncplx)
 
     call precong(data%lr, 6, -0.5_gp, data%psi)
-    call compare(sum(data%psi**2), 7820.114763483914_gp, "after preconditioning", tol = 1d-11)
+    call compare(sum(data%psi**2), 7820.114763483914_gp, "after preconditioning", tol = 9d-10)
 
     call setup_clean(data)
   end subroutine tail

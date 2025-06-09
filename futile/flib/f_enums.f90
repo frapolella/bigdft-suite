@@ -179,15 +179,7 @@ contains
     logical :: ok
 
     ok =associated(en .getattr. family)
-!!$    !local variables
-!!$    type(f_enumerator), pointer :: iter
-!!$
-!!$    ok=.false.
-!!$    iter=>en%family
-!!$    do while(associated(iter) .and. .not. ok)
-!!$       ok= iter == family
-!!$       iter => iter%family
-!!$    end do
+
   end function enum_has_attribute
 
   !> used in the assignment. Change the basic enumerator but combine hte attributes of the previous one
@@ -217,15 +209,7 @@ contains
     logical :: ok
 
     ok =associated(en .getattr. family)
-!!$    !local variables
-!!$    type(f_enumerator), pointer :: iter
-!!$
-!!$    ok=.false.
-!!$    iter=>en%family
-!!$    do while(associated(iter) .and. .not. ok)
-!!$       ok= iter == family
-!!$       iter => iter%family
-!!$    end do
+
   end function enum_has_char
 
   function enum_has_int(en,family) result(ok)
@@ -236,15 +220,6 @@ contains
 
     ok =associated(en .getattr. family)
 
-!!$    !local variables
-!!$    type(f_enumerator), pointer :: iter
-!!$
-!!$    ok=.false.
-!!$    iter=>en%family
-!!$    do while(associated(iter) .and. .not. ok)
-!!$       ok= iter == family
-!!$       iter => iter%family
-!!$    end do
   end function enum_has_int
 
   elemental pure function enum_is_enum(en,en1) result(ok)

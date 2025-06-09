@@ -228,6 +228,8 @@
       CUDA: CUFFT-based solver
       ONEMKL: MKL-SYCL-based GPU solver
       ONEMKLCPU: MKL-SYCL-based CPU solver
+      ONEMATH: oneMATH-SYCL GPU solver
+      ONEMATHCPU: oneMATH-SYCL CPU solver
     default: none
   keep_gpu_memory: 
     COMMENT: Do not deallocate GPU memory at each call of the (G)PS routine

@@ -41,7 +41,7 @@ program PS_Check
   integer :: ncount0,ncount1,ncount_rate,ncount_max
   integer :: n01,n02,n03,itype_scf!,i_all,i_stat
   integer :: iproc,nproc,ierr,ispden
-  integer :: n_cell,igpu
+  integer :: n_cell
   integer, dimension(3) :: nxyz
   integer, dimension(3) :: ndims
   real(dp), dimension(:,:,:,:), pointer :: rhocore
@@ -105,8 +105,7 @@ program PS_Check
   n01=nxyz(1)
   n02=nxyz(2)
   n03=nxyz(3)
-  igpu=0
-  if (usegpu) igpu=1
+
   !print *,iproc,n01,n02,n03
 
   !Step size
@@ -286,7 +285,7 @@ program PS_Check
   !call f_malloc_dump_status()
 
   call f_free(potential,pot_ion,extra_ref)
-  call f_free_ptr(density)
+  call f_free_ptr(density,cptr=.true.)
 
   call f_timing_stop(mpi_comm=FMPI_COMM_WORLD,nproc=nproc,gather_routine=gather_timings)
 
@@ -321,6 +320,7 @@ contains
        density,potential,pkernel)
     use Poisson_Solver
     use dynamic_memory
+    use gpu_utils_interfaces, only: egpu_CPU
     implicit none
     character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
     character(len=1), intent(in) :: distcode
@@ -355,7 +355,7 @@ contains
 
 
     call PS_dim4allocation(geocode,distcode,iproc,nproc,n01,n02,n03,.false.,.false.,&
-         0,n3d,n3p,n3pi,i3xcsh,i3s)
+         egpu_CPU(),n3d,n3p,n3pi,i3xcsh,i3s)
 
     istpot=1
     i3sd=1
@@ -435,6 +435,7 @@ contains
        density,potential,pot_ion,pkernel)
     use Poisson_Solver
     use dynamic_memory
+    use gpu_utils_interfaces, only: egpu_CPU
     implicit none
     character(len=1), intent(in) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
     character(len=1), intent(in) :: distcode
@@ -459,7 +460,7 @@ contains
     nullify(rhocore)
 
     call PS_dim4allocation(geocode,distcode,pkernel%mpi_env%iproc,pkernel%mpi_env%nproc,n01,n02,n03,.false.,.false.,&
-         0,n3d,n3p,n3pi,i3xcsh,i3s)
+         egpu_CPU(),n3d,n3p,n3pi,i3xcsh,i3s)
 
     istpot=1
     i3sd=1

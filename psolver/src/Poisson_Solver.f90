@@ -64,7 +64,7 @@ module Poisson_Solver
    use PSbase
    use psolver_environment, only: cavity_data
    use PStypes, only: FFT_metadata, PSolver_options, PS_workarrays, PSolver_energies
-   use workarrays, only: GPU_workarrays, dielectric_arrays, grid_observables, PCG_GPU_workarrays
+   use psolver_workarrays, only: GPU_workarrays, dielectric_arrays, grid_observables, PCG_GPU_workarrays
 
    implicit none
 
@@ -124,7 +124,7 @@ module Poisson_Solver
       type(mpi_environment) :: inplane_mpi,part_mpi !<mpi_environment for internal ini-plane parallelization
       type(FFT_metadata) :: grid !<dimensions of the FFT grid associated to this kernel
       logical :: use_gpu_direct
-      integer :: igpu !< control the usage of the GPU
+      type(f_enumerator) :: egpu !< control the usage of the GPU
       integer :: keepzf
       !parameters for the iterative methods
       !> default set of radii for the rigid cavity

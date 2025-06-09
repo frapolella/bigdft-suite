@@ -18,8 +18,11 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    use module_interfaces, only: hpsitopsi, last_orthon, orthogonalize
    use module_bigdft_scf_cycle, only: FullHamiltonianApplication, write_energies
    use module_xc
+   use dictionaries
    use locregs
    use yaml_output
+   use public_enums
+   use f_enums
    use communications, only: transpose_v, untranspose_v
    use rhopotential
    use diis_sd_optimization
@@ -43,6 +46,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    type(xc_info), intent(in) :: xc
    !local variables
    character(len=*), parameter :: subname='direct_minimization'
+   character(len = max_field_length) :: source
    logical :: msg,exctX,occorbs,endloop !extended output
    integer :: nrhodim,i3rho_add !n(c) occnorb, occnorbu, occnorbd
    integer :: i_stat,i_all,iter,ikpt,idsx_actual_before,ndiis_sd_sw
@@ -145,7 +149,10 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
    VTwfn%orbs%eval(1:VTwfn%orbs%norb*VTwfn%orbs%nkpts)=-0.5d0
 
    !prepare the v array starting from a set of gaussians
-   call psivirt_from_gaussians(iproc,nproc,trim(in%dir_output) // "virtuals",&
+   if (in%inputpsiid == INPUT_PSI_DISK_WVL) then
+      source = trim(in%dir_output) // "virtuals"
+   end if
+   call psivirt_from_gaussians(iproc,nproc,trim(source),&
         at,VTwfn%orbs,VTwfn%Lzd,VTwfn%comms,rxyz,in%nspin,&
         VTwfn%psi, max(VTwfn%orbs%npsidim_orbs, VTwfn%orbs%npsidim_comp))
 
@@ -409,11 +416,14 @@ subroutine davidson(iproc,nproc,in,at,&
    use module_precisions
    use module_dpbox
    use module_types
-   use module_interfaces, only: orthogonalize
+   use module_interfaces, only: orthogonalize, preconditionall2
    use module_bigdft_scf_cycle, only: FullHamiltonianApplication
    use module_xc
+   use dictionaries
    use locregs
    use yaml_output
+   use public_enums
+   use f_enums
    use communications_base
    use communications, only: transpose_v, untranspose_v
    use rhopotential
@@ -444,6 +454,7 @@ subroutine davidson(iproc,nproc,in,at,&
    !v, that is psivirt, is transposed on input and direct on output
    !local variables
    character(len=*), parameter :: subname='davidson',print_precise='1pe20.12',print_rough='1pe12.4 '
+   character(len = max_field_length) :: source
    character(len=8) :: prteigu,prteigd !format for eigenvalues printing
    logical :: msg,exctX,occorbs !extended output
    integer :: ierr,i_stat,i_all,iorb,jorb,iter,nwork,norb,nspinor
@@ -554,7 +565,10 @@ subroutine davidson(iproc,nproc,in,at,&
    end if
 
    !prepare the v array starting from a set of gaussians
-   call psivirt_from_gaussians(iproc,nproc,trim(in%dir_output) // "virtuals",&
+   if (in%inputpsiid == INPUT_PSI_DISK_WVL) then
+      source = trim(in%dir_output) // "virtuals"
+   end if
+   call psivirt_from_gaussians(iproc,nproc,trim(source),&
         at,orbsv,Lzd,commsv,rxyz,in%nspin,&
         v, max(orbsv%npsidim_orbs, orbsv%npsidim_comp))
 
@@ -1461,7 +1475,7 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
    use box
    use bounds
    use locregs
-   use liborbs_io, only: io_descr_is_valid
+   use liborbs_io, only: io_descr_is_valid, io_descr_invalidate
    use liborbs_functions
    use yaml_output !debug
    use module_bigdft_mpi
@@ -1500,8 +1514,12 @@ subroutine psivirt_from_gaussians(iproc,nproc,filerad,at,orbs,Lzd,comms,rxyz,nsp
 
    mask = f_malloc(orbs%norbp,id='mask')
 
-   allwaves = io_read_description(filerad, at%astruct%nat, orbs, &
-        lzd%glr%mesh_coarse%dom, bigdft_mpi)
+   if (len_trim(filerad) > 0) then
+      allwaves = io_read_description(filerad, at%astruct%nat, orbs, &
+           lzd%glr%mesh_coarse%dom, bigdft_mpi)
+   else
+      call io_descr_invalidate(allwaves%parent)
+   end if
    if (io_descr_is_valid(allwaves%parent)) then
       call readmywaves(allwaves, orbs, lzd%glr, at, rxyz, psivirt, mask = mask)
    else
@@ -1888,34 +1906,32 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   real(gp), dimension(3,at%astruct%nat), intent(in) :: rxyz !<atomic positions
   real(wp), dimension(array_dim(lr)), intent(in) :: psi,psivirt !<occupied and virtual eigenfunctions
   !local variables
-  integer :: ind,iorb
+  integer :: ind,iorb,iorbp
   character(len=300) :: orbname,denname
 
   !add a modulo operator to get rid of the particular k-point
-  do iorb=1,orbsv%norbp!requested: nvirt of nvirte orbitals
+  do iorbp=1,orbsv%norbp!requested: nvirt of nvirte orbitals
+     iorb = modulo(orbsv%isorb + iorbp - 1, orbsv%norb) + 1
+     if (modulo(iorb - 1, orbsv%norbu) < nplot) then
+        ind=1+array_dim(lr)*(iorbp-1)
+        !plot the orbital and the density
+        write(orbname,'(A,i4.4)')trim(dir_output)//'virtual',orbsv%isorb + iorbp
+        write(denname,'(A,i4.4)')trim(dir_output)//'denvirt',orbsv%isorb + iorbp
+        !write(comment,'(1pe10.3)')orbsv%eval(iorb+orbsv%isorb)!e(modulo(iorb+orbsv%isorb-1,orbsv%norb)+1,orbsv%iokpt(iorb),1)
 
-     if(modulo(iorb+orbsv%isorb-1,orbsv%norb)+1 > abs(nplot) .or. nplot < 0) then
-        exit
-        !if(iproc == 0 .and. abs(nplot) > 0) write(*,'(A)')'No plots of occupied orbitals requested.'
+        call plot_wf(.false.,trim(orbname),1,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
+        call plot_wf(.false.,trim(denname),2,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
      end if
-
-     ind=1+array_dim(lr)*(iorb-1)
-     !plot the orbital and the density
-     write(orbname,'(A,i4.4)')trim(dir_output)//'virtual',iorb+orbsv%isorb
-     write(denname,'(A,i4.4)')trim(dir_output)//'denvirt',iorb+orbsv%isorb
-     !write(comment,'(1pe10.3)')orbsv%eval(iorb+orbsv%isorb)!e(modulo(iorb+orbsv%isorb-1,orbsv%norb)+1,orbsv%iokpt(iorb),1)
-
-     call plot_wf(.false.,trim(orbname),1,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
-     call plot_wf(.false.,trim(denname),2,at,1.0_wp,lr,hgrids,rxyz,psivirt(ind:))
-
   end do
 
-  do iorb=orbs%norbp,1,-1 ! sweep over highest occupied orbitals
-     if(modulo(orbs%norb-iorb-orbs%isorb-0,orbs%norb)+1 <=  abs(nplot)) then  ! SG
+  do iorbp=orbs%norbp,1,-1 ! sweep over highest occupied orbitals
+     iorb = modulo(orbs%isorb + iorbp - 1, orbs%norb) + 1
+     if (((iorb > orbs%norbu) .and. (iorb + abs(nplot) > orbs%norb)) .or. &
+          ((iorb <= orbs%norbu) .and. (iorb + abs(nplot) > orbs%norbu))) then
         !address
-        ind=1+array_dim(lr)*(iorb-1)
-        write(orbname,'(A,i4.4)')trim(dir_output)//'orbital',iorb+orbs%isorb
-        write(denname,'(A,i4.4)')trim(dir_output)//'densocc',iorb+orbs%isorb
+        ind=1+array_dim(lr)*(iorbp-1)
+        write(orbname,'(A,i4.4)')trim(dir_output)//'orbital',orbs%isorb + iorbp
+        write(denname,'(A,i4.4)')trim(dir_output)//'densocc',orbs%isorb + iorbp
         !write(comment,'(1pe10.3)')orbs%eval(iorb+orbs%isorb)
 
         call plot_wf(.false.,trim(orbname),1,at,1.0_wp,lr,hgrids,rxyz,psi(ind:))

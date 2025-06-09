@@ -5,7 +5,7 @@ subroutine precond_locham(ncplx,lr,kx,ky,kz,&
   use liborbs_errors
   use compression
   use locregs
-  use workarrays
+  use liborbs_workarrays
   use liborbs_potentials
   use at_domain, only: domain_geocode
   implicit none
@@ -379,7 +379,7 @@ subroutine precong(lr, ncong,cprecr,hpsi)
   use dynamic_memory
   use wrapper_linalg
   use locregs
-  use workarrays
+  use liborbs_workarrays
   implicit none
   integer, intent(in) :: ncong
   real(gp), intent(in) :: cprecr
@@ -555,7 +555,7 @@ END SUBROUTINE precong
 subroutine precondition_preconditioner(lr,ncplx,scal,cprecr,w,x,b)
   use liborbs_precisions
   use locregs
-  use workarrays
+  use liborbs_workarrays
   use at_domain, only: domain_geocode
   use dynamic_memory
   use f_utils
@@ -794,7 +794,7 @@ subroutine precondition_ket(ncong,confdata,ncplx,kpoint,lr,eval,eval_zero,hpsi,s
   use liborbs_precisions
   use wrapper_linalg, only: nrm2
   use locregs
-  use workarrays
+  use liborbs_workarrays
   use liborbs_potentials
   use at_domain, only: domain_geocode
   implicit none
@@ -848,7 +848,7 @@ end subroutine precondition_ket
 subroutine precondition_residue(lr,ncplx,ncong,cprecr,kx,ky,kz,x,confdata,w,wq)
   use liborbs_precisions
   use locregs
-  use workarrays
+  use liborbs_workarrays
   use dynamic_memory
   use wrapper_linalg
   use liborbs_potentials

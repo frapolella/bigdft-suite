@@ -1,6 +1,5 @@
 #aclocaldir = $(datadir)/aclocal
-#dist_aclocal_DATA = config/m4/etsfio.m4 \
-#	config/m4/libxc.m4 \
+#dist_aclocal_DATA = config/m4/libxc.m4 \
 #	config/m4/psolver.m4
 
 EXTRA_DIST= config/m4
@@ -26,6 +25,6 @@ check:
 	@if test $(MAKELEVEL) = 0 ; then $(MAKE) report ; fi
 
 report:
-	python @FUTILE_PYTHONDIR@/report.py
+	$(PYTHON) @FUTILE_PYTHONDIR@/report.py
 
 PHONY: report

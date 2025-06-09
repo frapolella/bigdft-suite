@@ -150,7 +150,7 @@ subroutine prepare_gpu_for_locham(n1,n2,n3,nspin,hx,hy,hz,wfd,orbs,GPU)
   real(gp), intent(in) :: hx,hy,hz
   type(wavefunctions_descriptors), intent(in) :: wfd
   type(orbitals_data), intent(in) :: orbs
-  type(GPU_pointers), intent(out) :: GPU
+  type(GPU_pointers), intent(inout) :: GPU
   !local variables
   character(len=*), parameter :: subname='prepare_gpu_for_locham'
   integer :: i_stat,iorb

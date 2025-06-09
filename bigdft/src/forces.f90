@@ -169,8 +169,6 @@ subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxy
      call erf_stress(atoms,rxyz,dpbox,iproc,nproc,rho,strtens(1,4))
   end if
 
-
-
   !add to the forces the ionic and dispersion contribution
   if (.true.) then!.not. experimental_modulebase_var_onlyfion) then !normal case
      if (iproc==0) then
@@ -1562,7 +1560,7 @@ subroutine local_hamiltonian_stress(orbs,glr,psi,tens)
   call f_routine(id='local_hamiltonian_stress')
 
   !initialise the work arrays
-  manager = wvf_manager(orbs%nspinor)
+  manager = wvf_manager_new(orbs%nspinor)
 
   tens=0.d0
 

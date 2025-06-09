@@ -375,7 +375,7 @@ contains
     use locregs
     use rototranslations
     !use yaml_output
-    use workarrays
+    use liborbs_workarrays
     use box
     use at_domain, only: domain_geocode
     use dynamic_memory

@@ -57,12 +57,18 @@ program PSolver_Program
        "  help_dict: {Allowed values: arrays of floats}}"//f_cr//&
 
        "- {name: input, shortname: i, default: None,"//&
-       "  help_string: Inpufile of Poisson Solver,"//&
+       "  help_string: Input line of Poisson Solver,"//&
+       "  help_dict: {Allowed values: dictionary in yaml format (mapping)}}"//f_cr//&
+
+       "- {name: file, shortname: f, default: None,"//&
+       "  help_string: Inpufile of Poisson Solver used as default,"//&
        "  help_dict: {Allowed values: dictionary in yaml format (mapping)}}"
+
 
 
   character(len=1) :: geocode !< @copydoc poisson_solver::coulomb_operator::geocode
   character(len=30) :: mode,info
+  character(len=max_field_length) :: filename
   real(kind=8), dimension(:,:,:), allocatable :: density,rhopot,potential,pot_ion
   type(coulomb_operator) :: karray
   integer, dimension(3) :: ndims
@@ -72,12 +78,12 @@ program PSolver_Program
   real(kind=8) :: ehartree,eexcu,diff_par,e1,ehartree_exp
   integer :: n01,n02,n03
   integer :: i1,i2,i3,j1,j2,j3,i1_max,i2_max,i3_max,iproc,nproc,i3sd,ncomp
-  integer :: n_cell,ixc,i3s,unit
+  integer :: n_cell,ixc,i3s,unit,igroup
   !integer :: m1,m2,m3,n1,n2,n3,md1,md2,md3,nd1,nd2,nd3
   !triclinic lattice
   real(kind=8) :: alpha,beta,gamma
   real(kind=8), dimension(:,:,:,:), pointer :: rhocore_fake
-  type(dictionary), pointer :: options,input
+  type(dictionary), pointer :: options,input,inputfile
   type(f_multipoles) :: multipoles
   type(box_iterator) :: bit
   external :: gather_timings
@@ -85,6 +91,8 @@ program PSolver_Program
   logical, parameter :: wrtfiles=.true. !.false.
   real(kind=8), dimension(3) :: hgrids
   type(domain) :: dom
+  type(mpi_environment) :: mpi_env
+  logical :: file_exists
   nullify(rhocore_fake)
 
   !mode = "charged_thin_wire"
@@ -106,6 +114,17 @@ program PSolver_Program
      call yaml_new_document()
      call yaml_map('Commandline options provided',options)
   end if
+  call f_zero(filename)
+  filename=options .get. 'file'
+  if (len_trim(filename) > 0) then
+   call f_file_exists(filename, file_exists)
+   if (.not. file_exists) call f_err_throw('File "'//trim(filename)//'" not found')
+   call mpi_environment_set(mpi_env,iproc,nproc,fmpi_comm(),nproc)
+   call yaml_parse_from_file(inputfile, trim(filename), mpi_env=mpi_env)
+   if (iproc==0) call yaml_map('Default input file values', inputfile)
+   call dict_copy(dict,inputfile//0)
+   call dict_free(inputfile)
+  end if
   ndims=options//'ndim'
   n01=ndims(1)
   n02=ndims(2)
@@ -115,7 +134,6 @@ program PSolver_Program
   angdeg=options//'angdeg'
   input=options .get. 'input'
   call dict_copy(dict,input) !null if absent
-
   call dict_free(options)
 
   alpha = angdeg(1)/180.0_f_double*pi!2.0_dp*datan(1.0_dp) !to be modified
@@ -155,7 +173,6 @@ program PSolver_Program
 
   !grid for the free BC case
   hgrid=max(hx,hy,hz)
-  !hgrid=hx
   hgrids=(/hx,hy,hz/) 
 
   dom=domain_new(units=ATOMIC_UNITS,bc=geocode_to_bc_enum(geocode),&
@@ -169,10 +186,6 @@ program PSolver_Program
 
   call f_timing_reset(filename='time.yaml',master=iproc==0)
   !call timing(nproc,'time.prc','IN')
-
-!  karray=pkernel_init(iproc,nproc,dict,&
-!       geocode,ndims,(/hx,hy,hz/),&
-!       alpha_bc=alpha,beta_ac=beta,gamma_ab=gamma)
 
   karray=pkernel_init(iproc,nproc,dict,&
        dom,ndims,(/hx,hy,hz/),&
@@ -197,9 +210,7 @@ program PSolver_Program
 
   call f_multipoles_create(multipoles,lmax=2)
   bit=box_iter(karray%mesh,centered=.true.)
-
   call field_multipoles(bit,density,1,multipoles)
-
   if (iproc==0) then
      call yaml_map('Expected Eh',ehartree_exp)
      call yaml_map('monopole',get_monopole(multipoles),fmt='(1pe15.7)')
@@ -289,25 +300,29 @@ program PSolver_Program
   end if
 
   call f_timing_stop(mpi_comm=karray%mpi_env%mpi_comm,nproc=karray%mpi_env%nproc,gather_routine=gather_timings)
-  call pkernel_free(karray)
 
   call compare(n01,n02,n03,potential,density,i1_max,i2_max,i3_max,diff_par)
 
-  if (iproc == 0) then
-     call yaml_mapping_open('Report on comparison')
-     call yaml_map('Ehartree',ehartree)
-     call yaml_map('Ehartree diff',ehartree-ehartree_exp)
-     call yaml_map('Max diff at',[i1_max,i2_max,i3_max])
-     call yaml_get_default_stream(unit)
-!     if (f_tty(unit) .and. abs(diff_par) > tol) then
-!        call yaml_map('Max diff',yaml_blink(trim(yaml_toa(diff_par))))
-!     else
-        call yaml_map('Max diff',diff_par)
-!     end if
-     call yaml_map('Result',density(i1_max,i2_max,i3_max))
-     call yaml_map('Original',potential(i1_max,i2_max,i3_max))
-     call yaml_mapping_close()
-  end if
+  do igroup=0,karray%mpi_env%ngroup-1
+     if (karray%mpi_env%iproc == 0 .and. karray%mpi_env%igroup == igroup) then
+        call yaml_comment('Taskgroup '+igroup,hfill='-')
+        call yaml_mapping_open('Report on comparison')
+        call yaml_map('Ehartree',ehartree)
+        call yaml_map('Ehartree diff',ehartree-ehartree_exp)
+        call yaml_map('Max diff at',[i1_max,i2_max,i3_max])
+        call yaml_get_default_stream(unit)
+   !     if (f_tty(unit) .and. abs(diff_par) > tol) then
+   !        call yaml_map('Max diff',yaml_blink(trim(yaml_toa(diff_par))))
+   !     else
+           call yaml_map('Max diff',diff_par)
+   !     end if
+        call yaml_map('Result',density(i1_max,i2_max,i3_max))
+        call yaml_map('Original',potential(i1_max,i2_max,i3_max))
+        call yaml_mapping_close()
+     end if
+     call fmpi_barrier()
+   end do
+  call pkernel_free(karray) !needs to be here for the mpi_env comparison
 
   call dict_free(dict)
   call f_free(density)

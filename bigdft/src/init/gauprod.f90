@@ -255,7 +255,7 @@ subroutine gaussian_pswf_basis(ng,enlargerprb,iproc,nspin,at,rxyz,G,Gocc, gaenes
      return
   end if
 
-  norbsc_arr = f_malloc((/ at%natsc+1, 1 /),id='norbsc_arr')
+  norbsc_arr = f_malloc((/ at%natsc+1, nspin /),id='norbsc_arr')
   locrad = f_malloc(at%astruct%nat,id='locrad')
 
   !for the moment, only collinear

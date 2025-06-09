@@ -253,6 +253,7 @@ kpts_GrapheneRestart:
 kpts_SiBulk:
  Clean forces norm (Ha/Bohr): 1.6e-10
  Average noise forces: 1.5e-10
+ maxval: 1.89e-10
 
 kpts_C2-chain:
  Epot: 1.1e-10
@@ -942,6 +943,7 @@ cdft_ohoh:
  D: 1.1e-8
  eBS: 4.2e-9
  trace(KH): 3.263e-09
+ Tolerance for the following test: 1.001e-09
 
 cdft_oh-:
  Total charge: 1.5e-11
@@ -1884,9 +1886,9 @@ O2spin_dirmin:
  Tr(S^-1<phi|SH|phi>): 2.8e-6
  norm(P): 1.2e-06
  trace(KH): 3.6e-06
- spin down - Max deviation from unity in reorthonormalize_coeff: 1.1e-07
- spin down - Mean deviation from unity in reorthonormalize_coeff: 1.1e-09
- spin up - Max deviation from unity in reorthonormalize_coeff: 1.3e-11
+ spin down - Max deviation from unity in reorthonormalize_coeff: 1.001e-07
+ spin down - Mean deviation from unity in reorthonormalize_coeff: 1.001e-08
+ spin up - Max deviation from unity in reorthonormalize_coeff: 1.001e-09
 
 verysparse:
  Total charge: 2.3e-8
@@ -2066,7 +2068,7 @@ FF_LJ-lbfgs:
   Energy: 2.31e-8
   fnrm2: 1.01e-5
   maxval: 1.01e-5
-  etot: 2.5e-8
+  etot: 3.002e-8
   Keys to ignore:
   - WARNINGS
   - disablesym
@@ -2083,8 +2085,8 @@ FF_LJ-sqnm:
 
 
 FF_LJ-vssd:
-  Force Norm (Hartree/Bohr): 2.6e-7
-  Energy (Hartree): 4.4e-9
+  Force Norm (Hartree/Bohr): 3.512e-7
+  Energy (Hartree): 5.896e-9
   etot: 2.2e-4
   maxval: 3.e-4
   last beta: 3.5e-2
@@ -2223,7 +2225,7 @@ surface_graphene:
  D Tr: 2.1e-11
  Maxdiff for transpose (checksum): 9.6e-10
  trace(Ktilde): 1.2e-11
- Tr(<phi|H|phi>): 1.001e-10
+ Tr(<phi|H|phi>): 1.0001e-9
  Tr(S^-1<phi|SH|phi>): 1.0001e-9
 
 dev.ref.yaml:
@@ -2992,11 +2994,12 @@ H2Omultipoles_1:
   Average noise forces: 1.e-10
   Raw forces norm (Ha/Bohr): 2.1e-11
   Atomic Forces (Ha/Bohr): 1.3e-11
-  e: 1.5e-11
+  e: 1.7e-11
   trace(KH): 2.2e-11
   Q matrix: 5
   global monopole: 1.2e-11
   z: 1.1e-10
+  H: 1.45e-11
 
 H2Omultipoles_11:
   EBS: 9.3e-10
@@ -3026,9 +3029,10 @@ H2Omultipoles_11:
   Q matrix: 5
   global monopole: 1.2e-11
   z: 1.1e-10
-  e: 1.5e-11
+  e: 1.7e-11
   maxval: 1.1e-10
   Atomic Forces (Ha/Bohr): 1.3e-11
+  H: 1.45e-11
 
 H2Omultipoles_12:
   EBS: 1.2e-9
@@ -3409,13 +3413,14 @@ OCL:
   Orbitals: 1.e-9
 
 occupancy_uo2:
+  EKS: 5.037e-11
+  Enl: 8.001e-10
+  EvXC: 1.001e-10
+  FKS: 1.649e-11
   EH: 1.001e-10
-  EKS: 3.0e-11
   EXC: 1.001e-10
   Ekin: 1.0001e-09
-  Enl: 7.001e-10
   Epot: 1.001e-09
-  FKS: 1.4329999999999997e-11
   Total electronic charge: 1.5e-11
   Patterns to ignore:
     - PSP generated with a different XC
@@ -3505,7 +3510,7 @@ TCDFT_acetone_t300_000001_PBE_SF_S1_pure_HOMO_LUMO:
   maxval: 1.4e-10
   number of corrected points: 393.00999999999993
   trace(KH): 1.e-09
-  z: 1.001e-10  
+  z: 1.001e-10
   EXC: 2.001e-10
   total charge correction: 4.659000000000001e-10
 

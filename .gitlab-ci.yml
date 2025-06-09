@@ -10,6 +10,39 @@ stages:
   - lint
   - deploy
 
+oneapi25:
+  image: bigdft/sdk:oneapi25.1
+  stage: build
+  script:
+    - $PYTHON ./Installer.py -y autogen
+    - mkdir -p tmp
+    - cd tmp
+    - $PYTHON ../Installer.py -f oneapi-hpc.rc -y build
+    - source install/bin/bigdftvars.sh
+    - cd bigdft/tests/DFT/cubic
+    - export OMP_NUM_THREADS=2
+    - export run_ocl="CPU"
+    - CHECK_MODE=custom make check checkonly_that="C"
+    - cd ../../../../
+    - export I_MPI_F90='ifx'
+    - export FC='mpif90'
+    - cd psolver/tests
+    - sed s/ONEMKL/ONEMATH/g ../../../psolver/tests/psaccel.yaml > psaccel-onemath.yaml
+    - export CHECK_ONLY="PS_Basics_ortho"
+    - PSOLVER_ACCEL="-f ../../../psolver/tests/psaccel.yaml" make check
+    - cd ../; make report; cd tests
+    - rm PS_Program
+    - PSOLVER_ACCEL="-f psaccel-onemath.yaml" make check
+    - cd ../;make report
+  artifacts:
+    expire_in: 1 hour
+    paths:
+      - bigdft
+      - tmp/bigdft
+      - tmp/psolver
+      - tmp/install
+  retry: 1
+
 OpenCL:
   image: ubuntu:latest
   stage: build
@@ -23,8 +56,8 @@ OpenCL:
     - cd tmp/
     - cp ../rcfiles/ubuntu_OCL.rc jhbuildrc #Installer takes care of this
     - echo 'prefix = "/opt/bigdft-suite"' >> jhbuildrc
-    - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
     - python3 ../Installer.py -y -f jhbuildrc build spred
+    - export PYTHONPATH=/opt/bigdft-suite/local/lib/python3.12/dist-packages:$PYTHONPATH #problems with distutils path
     - python3 ../bundler/jhbuild.py -f jhbuildrc dist --dist-only bigdft-suite
     - apt -y install debhelper fakeroot
     - tar -xf bigdft-suite.tar.gz
@@ -39,16 +72,9 @@ OpenCL:
     paths:
       - tmp/bigdft-suite.tar.gz
       - tmp/bigdft-suite_*
-      # - futile
-      # - tmp/futile
-      # - atlab
-      # - tmp/atlab
-      # - psolver
-      # - tmp/psolver
       - bigdft
       - tmp/bigdft
       - tmp/install
-
 
 Basic:
   image: $SDK_DOCKER_IMAGE
@@ -78,13 +104,13 @@ Basic:
   - export OMPI_MCA_btl_vader_single_copy_mechanism=none
   - export OMP_NUM_THREADS=2
   - export run_parallel="mpirun -np 3 --allow-run-as-root --oversubscribe"
-# LD_LIBRARY_PATH is for libbabel.so
+  # LD_LIBRARY_PATH is for libbabel.so
   - export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/opt/bigdft-suite/lib
   - export PYTHON=python3
 
 .push_into_gitlab:
   before_script:
-    - 'which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )'
+    - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client git -y )"
     - eval $(ssh-agent -s)
     - echo "$SSH_PRIVATE_KEY" | ssh-add - > /dev/null  || private_key_available=$?
     - if test $private_key_available==1; then echo "Private key not available to push on remote repo. Generate a public-private key pair and add the private in the CI Variables section. Remember to unprotect it."; fi
@@ -106,8 +132,7 @@ Basic:
     REMOTE_URL: git@gitlab.com:${CI_PROJECT_NAMESPACE}/${LIB_DIRECTORY}.git
     REMOTE_BRANCH: upstream
 
-.commit_and_push: &commit_and_push
-  # Pull repo
+.commit_and_push: &commit_and_push # Pull repo
   - echo "Pulling external repo into build"
   - git checkout -B ${LIB_DIRECTORY}/tmp_prepush
   - git status
@@ -171,24 +196,27 @@ bigdft-cubic:
   retry: 1
 
 # bigdft-OCL:
-#   image: ubuntu:latest
-#   stage: check
-#   needs: [OpenCL]
+#   extends: .check_directory
+#   needs: [oneapi25]
 #   before_script:
-#     - apt update && apt -y install git make openmpi-bin libblas3 liblapack3 libyaml-0-2 ocl-icd-libopencl1 python3-minimal libgfortran5 libgomp1 libopenmpi3 libpython3.10 libstdc++6
-#     - dpkg -i tmp/bigdft-suite_1.9-1_amd64.deb
-#     - *test_environment_variables
-#     - export run_ocl="wunderbar"
-#   artifacts:
-#     when: always
-#     paths:
-#       - tmp/bigdft/tests/DFT/cubic
+#     - source tmp/install/bin/bigdftvars.sh
+#     - cd tmp/bigdft/tests/${TEST_DIRECTORY}
+#   variables:
+#     TEST_DIRECTORY: DFT/cubic
+#     run_ocl: wunderbar
 #   script:
-#     - cd tmp/bigdft/tests/DFT/cubic
-#     - make OCL.check
-#     - make report
+#     - CHECK_MODE=custom make check checkonly_that="OCL"
 #   retry: 1
-#   allow_failure: true
+
+# bigdft-OCL:
+#   extends: .check_directory
+#   needs: [OpenCL]
+#   variables:
+#     TEST_DIRECTORY: DFT/cubic
+#     run_ocl: CPU
+#   script:
+#     - CHECK_MODE=custom make check checkonly_that="OCL"
+#   retry: 1
 
 bigdft-overDFT:
   extends: .check_directory
@@ -237,7 +265,7 @@ ntpoly-check:
   needs: [Basic]
   script:
     - cd tmp/bigdft/tests/DFT/linear
-# LD_LIBRARY_PATH is for libbabel.so
+    # LD_LIBRARY_PATH is for libbabel.so
     - OMP_NUM_THREADS=2 run_parallel="mpirun -np 3" LD_LIBRARY_PATH=$LD_LIBRARY_PATH:${CI_PROJECT_DIR}/tmp/install/lib CHECK_MODE=custom make check checkonly_that="bigpoly"
   artifacts:
     when: always
@@ -330,7 +358,7 @@ Sphinx:
       - "futile"
       - "build"
       - "coverage"
-  coverage: '/percentage.*?:(.*)/'
+  coverage: "/percentage.*?:(.*)/"
 
 flake8:
   stage: lint
@@ -354,7 +382,7 @@ bigdft-coverage:
   artifacts:
     paths:
       - tmp/bigdft/src/sysprop.f90.gcov
-  coverage: '/Lines executed:(.*)/'
+  coverage: "/Lines executed:(.*)/"
 
 liborbs-coverage:
   stage: lint
@@ -375,7 +403,7 @@ liborbs-coverage:
   artifacts:
     paths:
       - tmp/liborbs/src/gcov
-  coverage: '/Total coverage (.*)/'
+  coverage: "/Total coverage (.*)/"
 
 pages:
   stage: deploy
@@ -391,7 +419,7 @@ pages:
   artifacts:
     paths:
       - public
-  needs: ["Basic", "OpenCL", "Sphinx"]  # deploy pages after build
+  needs: ["Basic", "OpenCL", "Sphinx"] # deploy pages after build
 
 dist-install:
   stage: deploy
@@ -401,7 +429,6 @@ dist-install:
     - mkdir compile && cd compile
     - export PYTHON=python3
     - python3 ../bigdft-suite/bundler/jhbuild.py -f ../bigdft-suite/rcfiles/jhbuildrc --conditions=+python37  build
-
 
 client-build:
   image: ubuntu:latest

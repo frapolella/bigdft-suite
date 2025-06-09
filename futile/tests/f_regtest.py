@@ -18,8 +18,8 @@ import os
 parser = UniParse.UniParser(
     description='Regression checker', method='argparse')
 
-parser.option('-p', '--python', dest='python', default="python",
-              help="python executable (default: python)")
+parser.option('-p', '--python', dest='python', default="$PYTHON",
+              help="python executable (default: $PYTHON")
 parser.option('-f', '--fldiff', dest='fldiff', default="/dev/null",
               help="script file performing fldiff (default: /dev/null)",
               metavar='FILE')
@@ -42,7 +42,7 @@ instr = os.environ.get('F_REGTEST_INSTRUCTIONS')
 if instr is None:
     quit()
 
-d_instr = yaml.load(instr, Loader=yaml.CLoader)
+d_instr = yaml.load(instr, Loader=yaml.SafeLoader)
 
 
 def run_test(runs, out=None):
