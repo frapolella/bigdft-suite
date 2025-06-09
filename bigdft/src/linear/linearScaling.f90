@@ -160,6 +160,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   logical :: output_eigenvalues
   integer :: output_mpmat
   real(kind=8), dimension(:), allocatable :: occup_tmp
+  type(f_enumerator) :: output_wf
 
   real(kind=8), dimension(:,:), allocatable :: ovrlp_fullp
   real(kind=8) :: max_deviation, mean_deviation, max_deviation_p, mean_deviation_p
@@ -1464,8 +1465,17 @@ end if
         ityp=at%astruct%iatype(iat)
         nelec=nelec+at%nelpsp(ityp)
      enddo
+     output_wf = ENUM_TEXT
+     if (mod(input%lin%plotBasisFunctions,10) == 2) then
+        output_wf = ENUM_BINARY
+     else if (mod(input%lin%plotBasisFunctions,10) == 3) then
+        output_wf = ENUM_ETSF
+     end if
+     if (input%lin%plotBasisFunctions>20) then
+        call f_enum_attr(output_wf, ENUM_CUBE)
+     end if
      if (write_full_system) then
-        call writemywaves(iproc,trim(input%dir_output) // 'minBasis',mod(input%lin%plotBasisFunctions,10),&
+        call writemywaves(iproc,trim(input%dir_output) // 'minBasis',output_wf,&
              tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi,nelec,tmb%linmat%smat(3)%nfvctr,tmb%coeff, &
              exportGlr = trim(input%dir_output) // 'KSgrid.dat')
 
@@ -1473,11 +1483,7 @@ end if
         !!     mod(input%lin%plotBasisFunctions,10),tmb,at,rxyz,input%lin%calculate_onsite_overlap)
         !!call write_linear_coefficients(0, trim(input%dir_output)//'KS_coeffs.bin', at, rxyz, &
         !!     tmb%linmat%smat(3)%nfvctr, tmb%orbs%norb, tmb%linmat%smat(3)%nspin, tmb%coeff, tmb%orbs%eval)
-        if (input%lin%plotBasisFunctions>20) then
-            call write_orbital_density(iproc, .true., mod(input%lin%plotBasisFunctions,10), &
-                 trim(input%dir_output)//'SupFun', &
-                 tmb%npsidim_orbs, tmb%psi, tmb%orbs, KSwfn%lzd, at, rxyz, .false., lzd_l=tmb%lzd)
-        else if (input%lin%plotBasisFunctions>10) then
+        if (input%lin%plotBasisFunctions>10 .and. input%lin%plotBasisFunctions<20) then
             call write_orbital_density(iproc, .true., mod(input%lin%plotBasisFunctions,10), &
                  trim(input%dir_output)//'SupFunDens', &
                  tmb%npsidim_orbs, tmb%psi, tmb%orbs, KSwfn%lzd, at, rxyz, .true., lzd_l=tmb%lzd)
@@ -1487,7 +1493,7 @@ end if
      !write as fragments - for now don't write matrices, think later if this is useful/worth the effort
      !(now kernel is done internally in writemywaves)
      if (write_fragments .and. input%lin%fragment_calculation) then
-        call writemywaves_linear_fragments(iproc,'minBasis',mod(input%lin%plotBasisFunctions,10),input%lin%output_mat_format,&
+        call writemywaves_linear_fragments(iproc,'minBasis',output_wf,input%lin%output_mat_format,&
              max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi, &
              trim(input%dir_output),input%frag,ref_frags,tmb%linmat,input%lin%frag_num_neighbours,input%lin%frag_neighbour_cutoff)
 

@@ -51,6 +51,9 @@ endif
 
 liborbs_a_SOURCES = $(CONV_SOURCES) \
 	$(OCL_SOURCES) \
+	manager.f90 \
+	views.f90 \
+	operators.f90 \
 	wavefunction.f90 \
 	profiling.f90 \
 	precisions.f90 \
@@ -124,6 +127,9 @@ modules = \
 	COMPRESSION.@FC_MOD_EXT@ \
 	LIBORBS_FUNCTIONS.@FC_MOD_EXT@ \
 	LIBORBS_WORKARRAYS.@FC_MOD_EXT@ \
+	LIBORBS_MANAGER.@FC_MOD_EXT@ \
+	LIBORBS_VIEWS.@FC_MOD_EXT@ \
+	LIBORBS_OPERATORS.@FC_MOD_EXT@ \
 	LIBORBS_PRECISIONS.@FC_MOD_EXT@ \
 	LIBORBS_IO.@FC_MOD_EXT@ \
 	LIBORBS_POTENTIALS.@FC_MOD_EXT@
@@ -136,6 +142,9 @@ modules = \
 	compression.@FC_MOD_EXT@ \
 	liborbs_functions.@FC_MOD_EXT@ \
 	liborbs_workarrays.@FC_MOD_EXT@ \
+	liborbs_manager.@FC_MOD_EXT@ \
+	liborbs_views.@FC_MOD_EXT@ \
+	liborbs_operators.@FC_MOD_EXT@ \
 	liborbs_precisions.@FC_MOD_EXT@ \
 	liborbs_io.@FC_MOD_EXT@ \
 	liborbs_potentials.@FC_MOD_EXT@
@@ -165,8 +174,11 @@ potential.o: precisions.o locregs.o
 compression.o: precisions.o errors.o
 un-compress.o: locregs.o compression.o precisions.o
 scalar_product.o: precisions.o
-io.o: locregs.o precisions.o errors.o
-wavefunction.o: locregs.o locreg_operations.o potential.o
+io.o: locregs.o precisions.o errors.o wavefunction.o
+manager.o: locregs.o workarrays.o
+views.o: locregs.o locreg_operations.o manager.o
+operators.o: views.o manager.o
+wavefunction.o: locregs.o locreg_operations.o potential.o manager.o views.o operators.o
 workarrays.o: precisions.o errors.o locregs.o bounds.o
 gauss.o: precisions.o recs16.inc sym_16.inc errors.o
 

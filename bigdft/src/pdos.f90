@@ -20,13 +20,11 @@ subroutine spatially_resolved_dos(ob,output_dir)
   !real(wp), dimension(ob%orbs%npsidim_orbs), intent(in) :: hpsi
   !local variables
   logical :: assert_cubic
-  integer :: ispinor
   type(wvf_manager) :: manager
   type(wvf_mesh_view) :: psir
   type(ket) :: psi_it
   type(box_iterator) :: box_it
   real(wp), dimension(:,:), allocatable :: epsx,epsy,epsz!,hpsir
-  real(wp), dimension(:), pointer :: psi_ptr!,hpsi_ptr
 
   if (ob%orbs%nspinor > 2) &
        call f_err_throw('Spatially resolved DoS not available for spinors',&
@@ -46,7 +44,7 @@ subroutine spatially_resolved_dos(ob,output_dir)
      epsz=f_malloc([psi_it%lr%mesh%ndims(3),ob%orbs%norbp],id='epsz')
      do while(ket_next(psi_it,ilr=psi_it%ilr))
         psir = wvf_view_to_mesh(psi_it%phi)
-        call calculate_sdos(psi_it%nspinor,psi_it%lr%bit,psir%c,&!hpsir,&
+        call calculate_sdos(psi_it%nspinor,psi_it%lr%bit,psir%c%mem,&!hpsir,&
              epsx(1,psi_it%iorbp),epsy(1,psi_it%iorbp),epsz(1,psi_it%iorbp))
      end do
      assert_cubic=.false. !we should exit now as we need the iterator
@@ -527,9 +525,8 @@ subroutine gaussian_pdos(iproc,nproc,dir_output,orbs,G,coeff,duals) !n(c) Gocc (
    real(wp), dimension(G%ncoeff,orbs%norbp), intent(in) :: coeff,duals
    !local variables
    character(len=*), parameter :: subname='gaussian_pdos'
-   integer :: icoeff,ierr,iorb,ikpt !n(c) ispin
-   integer :: jproc,iunit!,nspin
-   real(wp) :: rsum,tnorm
+   integer :: icoeff,ierr,iorb !n(c) ispin
+   integer :: jproc!,nspin
    integer, dimension(:), allocatable :: norb_displ
    real(wp), dimension(:), allocatable :: work
    real(wp), dimension(:,:), allocatable :: pdos

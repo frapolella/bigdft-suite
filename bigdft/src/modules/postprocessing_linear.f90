@@ -738,8 +738,8 @@ module postprocessing_linear
       !!write(*,*) 'iproc, input%output_wf_format',iproc, WF_FORMAT_PLAIN
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
-           toi(input%output_wf), &
-           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
+           input%output_wf, &
+           KSwfn%Lzd, KSwfn%orbs, at, rxyz, phiwork_global)
 
 !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
 !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
@@ -968,7 +968,7 @@ module postprocessing_linear
 !!      call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
 !!           orbs_ks, lzd%glr, &
 !!           at, rxyz, phiwork_global, iorb_shift=istart_ks-1)
-      call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
+      call writemywaves(iproc,trim(filename), ENUM_TEXT, &
            lzd, orbs_ks, at, rxyz, psi_global_local, iorb_shift=istart_ks-1)
 
       !!lzd_global = local_zone_descriptors_null()
@@ -1156,8 +1156,8 @@ module postprocessing_linear
       ! DO WE WANT TO CHANGE FILENAME WHEN APPLY_COEFFS iS FALSE?
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
-           toi(input%output_wf), &
-           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
+           input%output_wf, &
+           KSwfn%Lzd, KSwfn%orbs, at, rxyz, phiwork_global)
 
     !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
     !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
