@@ -1661,6 +1661,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   use module_bigdft_arrays
   use orbitalbasis
   use locregs
+  use io
   implicit none
   !Arguments
   integer, intent(in) :: iproc,nproc,ixc
@@ -1803,6 +1804,11 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   call orbital_basis_release(ob)
   call timing(iproc,'wavefunction  ','OF')
   call f_free(locrad)
+
+  if (input%output_wf /= ENUM_EMPTY) then
+     call writemywaves(iproc, trim(input%dir_output) // "atomic_orbitals", &
+          input%output_wf, Lzde, orbse, at, rxyz, psi)
+  end if
 
   ! IF onlywf return
   if(onlywf) then
