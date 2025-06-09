@@ -50,7 +50,7 @@ def _spec_calls(obj, specs):
             arg = rearg.pop('args')
         else:
             arg = []
-        getattr(obj, spec)(*arg, **rearg)    
+        getattr(obj, spec)(*arg, **rearg)
 
 
 def plot_one_field_vals(ax, xrange, field_vals, kind='bar', specs={},
@@ -76,9 +76,9 @@ def plot_one_field_vals(ax, xrange, field_vals, kind='bar', specs={},
     if errors is not None:
         ax.errorbar(xrange, field_vals, errors, fmt='none',
                     elinewidth=0.5, ecolor='k')
-    
+
     _spec_calls(ax, specs)
-    
+
     ax.xaxis.tick_top()
     ax.xaxis.set_major_locator(loc)
 
@@ -513,7 +513,8 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
             feature.
         shift (dict): shift to be applied to each of the chain id.
         chain_labels (dict): label to be written in the figure title,
-            per chain.
+            per chain. A value `None` is interpreted by excluding the chain
+            from the records.
         line_length (int): number of residues par line.
         restrict_to (dict): dictionary of chunks to be plot per chain id.
         field_vals (dict): {label: {``data``: field_vals, ``kwargs``: kwargs,
@@ -541,6 +542,8 @@ def sys_into_records(sys, features={}, shift={}, chain_labels={},
               for f in frags]
         ch = get_chain_id(frags)
         title = chain_labels.get(ch, 'Chain: '+ch)
+        if title is None:
+            continue
         default_shift = construct_frag_tuple(frags[0]).id - 1
         start_index = shift.get(ch, 0) + default_shift + 1
         record = SequenceRecord(str(seq.sequence),
