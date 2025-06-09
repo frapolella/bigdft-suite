@@ -1657,6 +1657,17 @@
          22: Fortran binary sparse and dense
          31: Matrix market format text.
          4:  MPI native binary sparse
+     output_matder:
+       COMMENT: |
+         Output sparse matrices derivatives; 0 no output, 1 formatted sparse,
+       DESCRIPTION: |
+         Indicates how the support function matrices should be written to disk at the end of the run:
+          *  0 => None
+          *  1 => Plain text in sparse format
+       default: 0
+       EXCLUSIVE:
+         0:  None
+         1:  Plain text sparse
      output_coeff:
        COMMENT: Output KS coefficients; 0 no output, 1 formatted output
        DESCRIPTION: |

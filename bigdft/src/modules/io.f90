@@ -17,6 +17,7 @@ module io
   public :: input_check_psi_id
 
   public :: write_linear_matrices
+  public :: write_linear_selector
   public :: write_partial_charges
   public :: open_coeff_minbasis, read_coeff_minbasis
   public :: read_matrix_local

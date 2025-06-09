@@ -32,7 +32,8 @@ LONG_TESTDIRS = $(SHORT_TESTDIRS) \
     extendedfrags \
 	matrixtaskgroups \
 	TCDFT \
-	metals
+	metals \
+	matderivatives
 
 EXTRA_TESTDIRS = reformatcomplete \
     water \

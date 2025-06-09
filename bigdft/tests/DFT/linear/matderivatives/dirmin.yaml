@@ -1,0 +1,47 @@
+dft:
+   hgrids: 0.5
+   rmult: 5.0
+   gnrm_cv: accurate
+   itermax: 100
+   ncong: 5
+   idsx: 10
+   inputpsiid: linear
+   disablesym: Yes
+lin_general:
+   nit: [2, 5]
+   rpnrm_cv: [9.9999999999999995E-008, 9.9999999999999994E-012]
+   output_matder: 1
+   calc_dipole: No
+lin_basis:
+   nit: 3
+   idsx: [5, 0]
+   gnrm_cv: 4.0000000000000003E-005
+lin_kernel:
+   nit: [3, 5]
+   alphamix: 1.0
+   rpnrm_cv: 1.0000000000000001E-009
+posinp:
+  cell: [.inf, .inf, .inf]
+  positions:
+  - O: [2.6458860546, 0.0, 0.1173]
+    frag: [WAT, '0']
+  - H: [2.6458860546, 0.7572, -0.4692]
+    frag: [WAT, '0']
+  - H: [2.6458860546, -0.7572, -0.4692]
+    frag: [WAT, '0']
+  units: angstroem
+lin_basis_params:
+   O:
+     ao_confinement: 2.9999999999999999E-002
+     confinement: [2.9999999999999999E-002, 0.0]
+     rloc: 4.0
+     rloc_kernel: 4.0
+     rloc_kernel_foe: 8.0
+   H:
+     nbasis: 1
+     ao_confinement: 2.9999999999999999E-002
+     confinement: [2.9999999999999999E-002, 0.0]
+     rloc: 3.0
+     rloc_kernel: 3.0
+     rloc_kernel_foe: 8.0
+

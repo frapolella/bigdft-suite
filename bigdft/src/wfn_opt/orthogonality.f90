@@ -1191,7 +1191,7 @@ subroutine orthon_virt_occup(iproc,nproc,orbs,orbsv,comms,commsv,psi_occ,psi_vir
              end if
           end do
 
-END SUBROUTINE dimension_ovrlp
+         END SUBROUTINE dimension_ovrlp
 
 subroutine zipped_offset(orbs,orbsv,jspin,nspin,jkpt,istart)
   use module_types, only: orbitals_data

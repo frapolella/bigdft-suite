@@ -33,10 +33,11 @@ def env_configuration():
     env["FCFLAGS"] = fflags()
     env["CFLAGS"] = "-O2 -fpic"
     env["CXXFLAGS"] = "-std=c++11"
-    linkline = " -Wl,--start-group ${MKLROOT}/lib/intel64/libmkl_gf_lp64.a ${MKLROOT}/lib/intel64/libmkl_intel_thread.a ${MKLROOT}/lib/intel64/libmkl_core.a -Wl,--end-group -liomp5 -lpthread -lm -ldl"
+    linkline = "  -Wl,--start-group ${MKLROOT}/lib/intel64/libmkl_gf_lp64.a ${MKLROOT}/lib/intel64/libmkl_intel_thread.a ${MKLROOT}/lib/intel64/libmkl_core.a -Wl,--end-group -liomp5 -lpthread -lm -ldl"
     env["--with-ext-linalg"] = linkline
-    env["--with-pyyaml-path"] = path.join(getcwd(), "install", "lib", "python3.6", "site-packages")
-    #env["--with-pyyaml-path"] = "%(prefix)s/lib/python3.6/site-packages"
+    env["--with-pyyaml-path"] = path.join(getcwd(), "install", "lib", "python3.8", "site-packages")
+    #env["--with-pyyaml-path"] = "%(prefix)s/lib/python3.8/site-packages"
+    env["LIBS"] = "-lstdc++"
 
     return " ".join(['"' + x + '=' + y + '"' for x, y in env.items()])
 
@@ -53,7 +54,7 @@ def cmake_configuration():
     cmake_flags["CMAKE_CXX_COMPILER"] = "g++"
     cmake_flags["USE_MPIH"] = "ON"
     cmake_flags["CMAKE_PREFIX_PATH"] = path.join(getcwd(), "install")
-    cmake_flags["CMAKE_BINARY_DIR"] = "/home/sd271316/files/cmake-3.2.2"
+    cmake_flags["CMAKE_BINARY_DIR"] = "/home/sd271316/files/cmake-3.24.2"
 
     return " ".join(['-D' + x + '="' + y + '"' for x, y in cmake_flags.items()])
 
