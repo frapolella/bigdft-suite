@@ -120,6 +120,7 @@ EXTRA_DIST = scalar_product-inc.f90 wpdot-inc.f90 v.inc v_long.inc v_17.inc recs
 # Module files.
 if FC_MOD_CAPITALIZE
 modules = \
+	BOUNDS.@FC_MOD_EXT@ \
 	LOCREG_OPERATIONS.@FC_MOD_EXT@ \
 	LOCREGS.@FC_MOD_EXT@ \
 	REFORMATTING.@FC_MOD_EXT@ \
@@ -135,6 +136,7 @@ modules = \
 	LIBORBS_POTENTIALS.@FC_MOD_EXT@
 else
 modules = \
+    bounds.@FC_MOD_EXT@ \
 	locreg_operations.@FC_MOD_EXT@ \
 	locregs.@FC_MOD_EXT@ \
 	reformatting.@FC_MOD_EXT@ \
