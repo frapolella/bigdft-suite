@@ -3,7 +3,7 @@
 !!  May work either in parallel or in serial case
 !!  And for different geometries
 !! @author
-!!    Copyright (C) 2016-2016 BigDFT group 
+!!    Copyright (C) 2016-2016 BigDFT group
 !!    This file is distributed under the terms of the
 !!    GNU General Public License, see ~/COPYING file
 !!    or http://www.gnu.org/copyleft/gpl.txt .
@@ -45,10 +45,10 @@ program Fock_Operator_Program
     real(f_double), dimension(:,:,:), allocatable :: density,rhopot
     real(f_double), dimension(:,:,:), allocatable :: potential,pot_ion
     real(f_double), dimension(:,:,:,:), allocatable :: psir,dpsir
-    external :: gather_timings  
+    external :: gather_timings
     type(domain) :: dom
 
-    call f_lib_initialize() 
+    call f_lib_initialize()
 
   !read command line
     call parse_command_line_options(options)
@@ -111,8 +111,13 @@ program Fock_Operator_Program
         norbd=options//'norb'//1
     end if
     norb=norbu+norbd
+
+    symmetric= options//'symmetric'
+    !symmetric=.false. !this is as in the actual full bidft-suite
+
+
     call dict_free(options)
- 
+
     !initialize the Poisson Solver main structure
     hgrids=acell/nxyz
 
@@ -125,7 +130,7 @@ program Fock_Operator_Program
     pkernel=pkernel_init(0,1,dict_input,dom,nxyz,hgrids)
     call dict_free(dict_input)
     call pkernel_set(pkernel,verbose=iproc==0)
-    
+
 
     !fill the psir functions, first find the test functions
     density = f_malloc(nxyz,id='density')
@@ -193,21 +198,19 @@ program Fock_Operator_Program
 
     ndim=product(nxyz)
 
-    symmetric=.true.
-    !symmetric=.false. !this is as in the actual full bidft-suite
     call f_zero(dpsir)
     if (iproc==0) call yaml_map('Orbital repartition',nobj_par)
     !  call OP2P_unitary_test(mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,symmetric)
-    
+
     !ATTENTION: CB removed this since it is not doing anything
-    ! !this part should go inside the kernel initialization 
+    ! !this part should go inside the kernel initialization
     ! if(pkernel%igpu==1 .and. .not. GPU_has_plan(pkernel%GPU)) then
     !     igpu=0
     !     if (iproc==0) call yaml_warning("not enough memory to allocate cuFFT plans on the GPU - no GPUDirect either")
     ! else
     !     igpu=.if. pkernel%use_gpu_direct .then. pkernel%igpu .else. 0
     ! end if
-    
+
     call initialize_OP2P_data(OP2P,mpiworld(),iproc,nproc,ngroup,ndim,nobj_par,pkernel%egpu,symmetric)
 
 
@@ -246,7 +249,7 @@ program Fock_Operator_Program
                 '%; Time (s): Elapsed='+tel**'(f12.4)'&
                 +', Remaining='+trm**'(1pg12.2)')
         end if
-        
+
     end do OP2P_exctx_loop
 
     !we need to get the result back from the card (and synchronize with it, finally)
@@ -295,9 +298,15 @@ contains
     implicit none
     integer, intent(in) :: jproc,norb,nproc
     integer :: norbp
+    integer :: kproc, jorb
 
-    norbp=norb/nproc !integer division
-    norbp=min(max(norb-jproc*norbp,0),norbp)
+    norbp = 0
+    do jorb=1,norb
+       kproc = modulo(jorb-1,nproc)
+       if (jproc == kproc) norbp = norbp + 1
+    end do
+    ! norbp=(norb-1)/nproc+1 !integer division
+    ! norbp=min(max(norb-jproc*norbp,0),norbp)
 
   end function norbp
 
@@ -309,7 +318,7 @@ contains
     implicit none
     !> dictionary of the options of the run
     !! on entry, it contains the options for initializing
-    !! on exit, it contains in the key "BigDFT", a list of the 
+    !! on exit, it contains in the key "BigDFT", a list of the
     !! dictionaries of each of the run that the local instance of BigDFT
     !! code has to execute
     type(dictionary), pointer :: options
@@ -343,6 +352,14 @@ contains
        'default: 10,'//&
        'help_string: Number of orbitals for each spin,'//&
        'help_dict: {Allowed values: list of integers}}')
+
+    call yaml_cl_parse_option(parser,&
+        '{name: symmetric,'//&
+        'shortname: s,'//&
+        'default: Yes,'//&
+        'help_string: Symmetric algorithm (communicate results to the twin process),'//&
+        'help_dict: {Allowed values: boolean}}')
+
 
    call yaml_cl_parse_option(parser,&
        '{name: onemkl,'//&
