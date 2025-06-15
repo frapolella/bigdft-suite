@@ -125,8 +125,8 @@ contains
     !not sure if the correct thing to be passed is true_origin
     !perhaps the shift might be inferred from the value of the
     !offset of the box iterator of the localization regions
-    oxyz_src=true_origin(mesh_glr_src,llr_src)
-    oxyz_dest=true_origin(mesh_glr_dest,llr_dest)
+    oxyz_src=true_origin(llr_src)
+    oxyz_dest=true_origin(llr_dest)
 
     centre_src=closest_r(mesh_glr_src%dom,rt%rot_center_src,oxyz_src)
     centre_dest=closest_r(mesh_glr_dest%dom,rt%rot_center_dest,oxyz_dest)
@@ -338,20 +338,17 @@ contains
 !!!
   !> this might be moved in locregs methods
   !! it might be interesting to avoid the +1 value
-  function true_origin(mesh_glr,lr) result(oxyz)
+  function true_origin(lr) result(oxyz)
     use locregs, only: locreg_descriptors
-    use bounds, only: locreg_mesh_origin
     use box, only: cell_r,cell
     implicit none
-    type(cell), intent(in) :: mesh_glr
     type(locreg_descriptors), intent(in) :: lr
     real(gp), dimension(3) :: oxyz
 
     !that is a workaround as we should have to pass the isf_mesh of glr in here
-    oxyz=-0.5_gp*locreg_mesh_origin(mesh_glr)
-    oxyz(1)=oxyz(1)+cell_r(lr%mesh,lr%nboxi(1,1)+1,dim=1)
-    oxyz(2)=oxyz(2)+cell_r(lr%mesh,lr%nboxi(1,2)+1,dim=2)
-    oxyz(3)=oxyz(3)+cell_r(lr%mesh,lr%nboxi(1,3)+1,dim=3)
+    oxyz(1)=cell_r(lr%mesh,lr%nboxi(1,1)+1,dim=1)
+    oxyz(2)=cell_r(lr%mesh,lr%nboxi(1,2)+1,dim=2)
+    oxyz(3)=cell_r(lr%mesh,lr%nboxi(1,3)+1,dim=3)
 !!$    oxyz(1)=oxyz(1)+cell_r(lr%mesh_coarse,lr%ns1+1,dim=1)
 !!$    oxyz(2)=oxyz(2)+cell_r(lr%mesh_coarse,lr%ns2+1,dim=2)
 !!$    oxyz(3)=oxyz(3)+cell_r(lr%mesh_coarse,lr%ns3+1,dim=3)

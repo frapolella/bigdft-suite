@@ -426,7 +426,7 @@ subroutine Electrostatic_Solver(kernel,rhov,energies,pot_ion,rho_ion,ehartree)
         !destroy oneoverepsilon array in the case of the forces for the rigid case
         !if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,kernel%w%eps,nabla2_rhopot(1,1,i3sd2),kernel%w%oneoeps)
         if (kernel%opt%final_call) call nabla2pot_epsm1(n1,n23,nabla2_rhopot(1,1,i3sd2),kernel%diel%oneoeps)
-        
+
         call f_free(nabla2_rhopot)
     end if
 
@@ -1681,12 +1681,12 @@ subroutine PS_input_fill(k,opt, level, val)
                 k%egpu=ONEMATH_BACKEND
                 call f_enum_attr(k%egpu, DEVICE_GPU)
                 call f_enum_attr(k%egpu, MODEL_SYCL)
-                case('ONEMKLCPU')
+                case('DBFFTCPU')
                 !k%igpu=3
                 k%egpu=DBFFT_BACKEND
                 call f_enum_attr(k%egpu, DEVICE_CPU)
                 call f_enum_attr(k%egpu, MODEL_SYCL)
-                case('ONEMKL')
+                case('DBFFT')
                 !k%igpu=2
                 k%egpu=DBFFT_BACKEND
                 call f_enum_attr(k%egpu, DEVICE_GPU)
@@ -1695,8 +1695,8 @@ subroutine PS_input_fill(k,opt, level, val)
                 !k%igpu=1
                 k%egpu=CUFFT_BACKEND
                 call f_enum_attr(k%egpu, DEVICE_GPU)
-                call f_enum_attr(k%egpu, MODEL_CUDA)                
-                case('none')
+                call f_enum_attr(k%egpu, MODEL_CUDA)
+                case default
                 !k%igpu=0
                 k%egpu=SGFFT_BACKEND
                 call f_enum_attr(k%egpu, DEVICE_CPU)

@@ -242,7 +242,7 @@ endif
 
 ATOMS_INCLUDES = astruct-inc.f90
 COMMS_INCLUDES = transpose-inc.f90
-AO_INCLUDES = eleconf-inc.f90 
+AO_INCLUDES = eleconf-inc.f90
 
 EXTRA_DIST = $(ATOMS_INCLUDES) $(COMMS_INCLUDES) $(AO_INCLUDES)
 CLEANFILES = *.@MODULE_EXT@
@@ -264,7 +264,7 @@ ao_inguess.o: $(AO_INCLUDES)
 pseudopotentials.o: ao_inguess.o $(pspio_deps)
 input.o: fragment_base.o
 input_dicts.o: fragment_base.o input.o
-atoms_data.o: $(ATOMS_INCLUDES) internal_coordinates.o input_dicts.o multipole_base.o
+atoms_data.o: $(ATOMS_INCLUDES) internal_coordinates.o input_dicts.o multipole_base.o gaussians.o
 input_keys.o: multipole_base.o atoms_data.o input.o fragment_base.o vdwcorrection.o constrained_dft.o
 types.o: psp_projectors_base.o atoms_data.o input_keys.o diis_module.o \
 	ab7_mixing.o multipole_base.o dpbox.o constrained_magnetic_field.o module_asd.o chess_utils.o
@@ -305,7 +305,7 @@ module_bornmayerhugginstosifumi.o: atoms_data.o
 transposed_operations.o: types.o bigdft_matrices.o
 module_forces.o: types.o
 unitary_tests.o: types.o interfaces.o communications_init.o communications.o transposed_operations.o rhopotential.o
-io.o: types.o input_keys.o fragments.o interfaces.o
+io.o: types.o input_keys.o fragments.o interfaces.o psp_projectors.o
 postprocessing_linear.o: types.o interfaces.o communications.o transposed_operations.o rhopotential.o sort.o communications_init.o locregs_init.o multipole_base.o multipole.o io.o get_kernel.o
 rhopotential.o: types.o interfaces.o communications.o bigdft_matrices.o constrained_magnetic_field.o atoms_data.o
 multipole.o: multipole_base.o interfaces.o orthonormalization.o io.o orbital_basis.o

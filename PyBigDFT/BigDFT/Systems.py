@@ -238,9 +238,10 @@ class System(MutableMapping):
         Returns:
            dict: dictionary of the atomic positions ready to be employed.
         """
-        from BigDFT.Atoms import IsReduced
+        from BigDFT.Atoms import IsReduced, MULTIPOLE_ANALYSIS_KEYS
         pos = []
         nokey = ['r', 'frag', 'Frozen', 'sym', 'units']
+        nokey += MULTIPOLE_ANALYSIS_KEYS
         if order is None:
             order = list(self)
         for fragid in order:
@@ -1179,7 +1180,7 @@ def system_from_dict_positions(positions, units='angstroem', cell=None,
     serialisation is compliant with the BigDFT yaml position format
 
     Args:
-       posinp (list): list of the atomic specifications
+       positions (list): list of the atomic specifications
        units (str): units of measure
        cell (list): description of the cell
 
@@ -1228,7 +1229,8 @@ def system_from_log(log, fragmentation=None):
 
     full_system = System()
     posinp = log.log.get('posinp')
-    if posinp is not None and not isinstance(posinp, str):
+    useless_posinp = posinp is None or isinstance(posinp, str)
+    if not useless_posinp:
         full_system[name] = Fragment(posinp=posinp)
         cell = UnitCell(cell=posinp.get('cell'),
                         units=posinp.get('units', 'angstroem'))
@@ -1236,20 +1238,19 @@ def system_from_log(log, fragmentation=None):
         full_system[name] = Fragment(astruct=log.astruct)
         cell = UnitCell(cell=log.astruct.get('cell'),
                         units=log.astruct.get('units', 'angstroem'))
-
+    full_system.cell = cell
     full_system.set_logfile_info(log)
 
     # now we may defragment the system according to the provided scheme
     if fragmentation == 'full':
         return full_system
-    elif fragmentation == 'atomic' or 'posinp' not in log.log:
+    elif fragmentation == 'atomic' or useless_posinp:
         atomic_system = System()
         atomic_system.cell = cell
         for iat, at in enumerate(full_system[name]):
             atomic_system['ATOM:' + str(iat)] = Fragment([at])
         return atomic_system
     else:
-        posinp = log.log['posinp']
         frag_dict = {}
         for iat, tupl in enumerate(zip(posinp['positions'],
                                        full_system[name])):

@@ -209,7 +209,6 @@ def linear_projection_info(log, thresh=PROJECTION_THRESHOLD):
                 warn("Uncertainty about support function character" + str(atm))
             ptype = ltype
         proj_info[sym][ptype].append(i)
-
     return _defaultdict_to_dict(proj_info)
 
 
@@ -260,7 +259,7 @@ def linear_projection_weights(evec, proj_info, s, k):
     return _defaultdict_to_dict(weights)
 
 
-def compute_fragment_weights(sys, log, evec, evals, s, k):
+def compute_fragment_weights(sys, log, evec, s, k):
     """
     Computes the weights associated with fragments in a system for each
     eigenvalue for a Fragment Projected Density of States (PDoS) calculation.
@@ -290,6 +289,35 @@ def compute_fragment_weights(sys, log, evec, evals, s, k):
     for i, v in enumerate(weights):
         weights[i] = v["frag"]
     return _defaultdict_to_dict(weights)
+
+
+def compute_SFs_weights(evec, metadata, mapping):
+    """
+    Computes the support functions weights from the mapped indices
+
+    Args:
+        evec (numpy.array): Array of eigenvectors
+        metadata (BigDFT.Spillage.MatrixMetadata): The information
+        on the matrices indexing
+        mapping (dict): The instruction to fold the eigenvectors
+
+    Returns:
+        list of dict: A list where each element corresponds to an
+        eigenvalue. Each element is a dict, mapping SFs to their
+        computed weights.
+    """
+    from numpy import array, sum
+
+    id_mat = [i.get('indices') for i in metadata.atoms]
+    id_sym = [i.get('sym') for i in metadata.atoms]
+    weights = [{k: [] for k, v in mapping.items()} for _ in range(len(evec))]
+    evec2 = evec**2
+    for k, v in mapping.items():
+        id_k = array([id_mat[i] for i, ai in enumerate(id_sym) if ai == k])
+        wg_k = array([sum(evec2[id_k[:, vi].flatten(), :], 0) for vi in v])
+        [weights[i].update({k: [float(w_ii)for w_ii in w_i]})
+         for i, w_i in enumerate(wg_k.T)]
+    return weights
 
 
 def _defaultdict_to_dict(d):

@@ -1624,10 +1624,10 @@ contains
        case(ASTRUCT_ATT_CAVRAD)
           if (present(cavity_radius)) cavity_radius= atData
        case default
-          ! Heuristic to find symbol and coordinates.
+          ! Heuristic to find symbol and coordinates. Remove the presence of atomic dipole
           if (dict_len(atData) == 3 .and. &
-               & (len_trim(str) < 3 .or. (index(str, "_") > 0 .and. &
-               & index(str, "_") < 4))) then
+               & ((len_trim(str) < 3 .and. trim(str) /= "q1") .or. &
+               & (index(str, "_") > 0 .and. index(str, "_") < 4))) then
              if (present(symbol)) symbol = str
              if (present(rxyz)) rxyz = atData
              if (present(rxyz_add)) then
@@ -2228,11 +2228,11 @@ contains
     implicit none
     character(len=*), intent(in) :: filename
     type(atoms_data), intent(inout) :: atoms
-    integer , intent(in):: ityp 
+    integer , intent(in):: ityp
     integer , intent(inout):: paw_tot_l, paw_tot_q, paw_tot_coefficients, paw_tot_matrices
     logical, intent(in) :: storeit
 
-    !! local variables  
+    !! local variables
     character(len=*), parameter :: subname='pawpatch_from_file'
     integer :: npawl, ipawl, paw_l
     integer :: paw_nofgaussians, paw_nofchannels, il, ierror, ig
@@ -2375,7 +2375,7 @@ contains
              !!print *, string, " reading  " , filename
              do il=1, paw_nofchannels
                 do ig=1, paw_nofchannels
-                   read(11,*)  dumpaw 
+                   read(11,*)  dumpaw
                    atoms%paw_H_matrices(paw_tot_matrices +(il-1)*paw_nofchannels+ig   )=dumpaw
                 end do
              enddo
@@ -2643,7 +2643,7 @@ subroutine astruct_set_symmetries(astruct, disableSym, tol, elecfield, nspin)
         transNon(:,1) = [0.d0, 0.d0, 0.d0]
         symAfm(1) =1
         call symmetry_set_n_sym(astruct%sym%symObj, 1, &
-          & sym, transNon, symAfm, ierr)        
+          & sym, transNon, symAfm, ierr)
         ! call symmetry_set_n_sym(astruct%sym%symObj, 1, &
         !   & reshape((/ 1, 0, 0, 0, 1, 0, 0, 0, 1 /), (/ 3 ,3, 1 /)), &
         !   & reshape((/ 0.d0, 0.d0, 0.d0 /), (/ 3, 1/)), (/ 1 /), ierr)

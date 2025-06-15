@@ -79,16 +79,16 @@ contains
     call verify(.not. associated(manager%w_precond), "precond workarrays not associated")
     call verify(.not. associated(manager%w_quartic), "quartic workarrays not associated")
     call verify(.not. associated(manager%w_tensp), "tensor product workarrays not associated")
-    call verify(.not. associated(manager%w_daub_1%mem) .and. &
-         .not. associated(manager%w_daub_2%mem) .and. &
-         .not. associated(manager%w_daub_3%mem) .and. &
-         .not. associated(manager%w_daub_4%mem) .and. &
-         .not. associated(manager%w_daub_5%mem), "daub workarrays not associated")
-    call verify(.not. associated(manager%w_mesh_1%mem) .and. &
-         .not. associated(manager%w_mesh_2%mem) .and. &
-         .not. associated(manager%w_mesh_3%mem) .and. &
-         .not. associated(manager%w_mesh_4%mem) .and. &
-         .not. associated(manager%w_mesh_5%mem), "mesh workarrays not associated")
+    call verify(.not. associated(manager%w_daub%w_1%mem) .and. &
+         .not. associated(manager%w_daub%w_2%mem) .and. &
+         .not. associated(manager%w_daub%w_3%mem) .and. &
+         .not. associated(manager%w_daub%w_4%mem) .and. &
+         .not. associated(manager%w_daub%w_5%mem), "daub workarrays not associated")
+    call verify(.not. associated(manager%w_mesh%w_1%mem) .and. &
+         .not. associated(manager%w_mesh%w_2%mem) .and. &
+         .not. associated(manager%w_mesh%w_3%mem) .and. &
+         .not. associated(manager%w_mesh%w_4%mem) .and. &
+         .not. associated(manager%w_mesh%w_5%mem), "mesh workarrays not associated")
   end subroutine null_manager
   
   subroutine simple_manager(label)
@@ -115,32 +115,32 @@ contains
     call verify(.not. associated(manager%w_precond), "precond workarrays not associated")
     call verify(.not. associated(manager%w_quartic), "quartic workarrays not associated")
     call verify(.not. associated(manager%w_tensp), "tensor product workarrays not associated")
-    call verify(.not. associated(manager%w_daub_1%mem) .and. &
-         .not. associated(manager%w_daub_2%mem) .and. &
-         .not. associated(manager%w_daub_3%mem) .and. &
-         .not. associated(manager%w_daub_4%mem) .and. &
-         .not. associated(manager%w_daub_5%mem), "daub workarrays not associated")
-    call verify(.not. associated(manager%w_mesh_1%mem) .and. &
-         .not. associated(manager%w_mesh_2%mem) .and. &
-         .not. associated(manager%w_mesh_3%mem) .and. &
-         .not. associated(manager%w_mesh_4%mem) .and. &
-         .not. associated(manager%w_mesh_5%mem), "mesh workarrays not associated")
+    call verify(.not. associated(manager%w_daub%w_1%mem) .and. &
+         .not. associated(manager%w_daub%w_2%mem) .and. &
+         .not. associated(manager%w_daub%w_3%mem) .and. &
+         .not. associated(manager%w_daub%w_4%mem) .and. &
+         .not. associated(manager%w_daub%w_5%mem), "daub workarrays not associated")
+    call verify(.not. associated(manager%w_mesh%w_1%mem) .and. &
+         .not. associated(manager%w_mesh%w_2%mem) .and. &
+         .not. associated(manager%w_mesh%w_3%mem) .and. &
+         .not. associated(manager%w_mesh%w_4%mem) .and. &
+         .not. associated(manager%w_mesh%w_5%mem), "mesh workarrays not associated")
 
     call setup_freeBC(data1, ndims = (/ 4, 4, 3 /)) ! smallest
     call setup_freeBC(data2, ndims = (/ 3, 5, 4 /)) ! largest
     daub = wvf_view_on_daub(manager, data1%lr)
-    call compare(manager%i_daub, 1, "buffer index")
-    call verify(associated(manager%w_daub_1%mem), "daub workarray 1")
-    call compare(size(manager%w_daub_1%mem, 1), int(array_dim(data1%lr)), "daub 1 size")
+    call compare(manager%w_daub%i_buffer, 1, "buffer index")
+    call verify(associated(manager%w_daub%w_1%mem), "daub workarray 1")
+    call compare(size(manager%w_daub%w_1%mem, 1), int(array_dim(data1%lr)), "daub 1 size")
 
-    call wvf_manager_release(manager, daub)
-    call compare(manager%i_daub, 0, "buffer index")
-    call verify(associated(manager%w_daub_1%mem), "memory association")
+    call wvf_view_release(daub)
+    call compare(manager%w_daub%i_buffer, 0, "buffer index")
+    call verify(associated(manager%w_daub%w_1%mem), "memory association")
 
     daub = wvf_view_on_daub(manager, data2%lr)
-    call compare(manager%i_daub, 1, "buffer index")
-    call verify(associated(manager%w_daub_1%mem), "reallocating daub workarray 1")
-    call compare(size(manager%w_daub_1%mem, 1), int(array_dim(data2%lr)), "daub 1 resize")
+    call compare(manager%w_daub%i_buffer, 1, "buffer index")
+    call verify(associated(manager%w_daub%w_1%mem), "reallocating daub workarray 1")
+    call compare(size(manager%w_daub%w_1%mem, 1), int(array_dim(data2%lr)), "daub 1 resize")
     call wvf_deallocate_manager(manager)
 
     call setup_clean(data1)
@@ -179,30 +179,30 @@ contains
     call verify(associated(manager%w_precond), "precond workarrays not associated")
     call verify(associated(manager%w_quartic), "quartic workarrays not associated")
     call verify(associated(manager%w_tensp), "tensor product workarrays not associated")
-    call verify(.not. associated(manager%w_daub_1%mem) .and. &
-         .not. associated(manager%w_daub_2%mem) .and. &
-         .not. associated(manager%w_daub_3%mem) .and. &
-         .not. associated(manager%w_daub_4%mem) .and. &
-         .not. associated(manager%w_daub_5%mem), "daub workarrays not associated")
-    call verify(.not. associated(manager%w_mesh_1%mem) .and. &
-         .not. associated(manager%w_mesh_2%mem) .and. &
-         .not. associated(manager%w_mesh_3%mem) .and. &
-         .not. associated(manager%w_mesh_4%mem) .and. &
-         .not. associated(manager%w_mesh_5%mem), "mesh workarrays not associated")
+    call verify(.not. associated(manager%w_daub%w_1%mem) .and. &
+         .not. associated(manager%w_daub%w_2%mem) .and. &
+         .not. associated(manager%w_daub%w_3%mem) .and. &
+         .not. associated(manager%w_daub%w_4%mem) .and. &
+         .not. associated(manager%w_daub%w_5%mem), "daub workarrays not associated")
+    call verify(.not. associated(manager%w_mesh%w_1%mem) .and. &
+         .not. associated(manager%w_mesh%w_2%mem) .and. &
+         .not. associated(manager%w_mesh%w_3%mem) .and. &
+         .not. associated(manager%w_mesh%w_4%mem) .and. &
+         .not. associated(manager%w_mesh%w_5%mem), "mesh workarrays not associated")
 
     daub = wvf_view_on_daub(manager, data1%lr)
-    call compare(manager%i_daub, 1, "buffer index")
-    call verify(associated(manager%w_daub_1%mem), "daub workarray 1")
-    call verify(size(manager%w_daub_1%mem, 1) >= array_dim(data1%lr), "daub 1 size")
+    call compare(manager%w_daub%i_buffer, 1, "buffer index")
+    call verify(associated(manager%w_daub%w_1%mem), "daub workarray 1")
+    call verify(size(manager%w_daub%w_1%mem, 1) >= array_dim(data1%lr), "daub 1 size")
 
-    call wvf_manager_release(manager, daub)
-    call compare(manager%i_daub, 0, "buffer index")
-    call verify(associated(manager%w_daub_1%mem), "memory association")
+    call wvf_view_release(daub)
+    call compare(manager%w_daub%i_buffer, 0, "buffer index")
+    call verify(associated(manager%w_daub%w_1%mem), "memory association")
 
     daub = wvf_view_on_daub(manager, data2%lr)
-    call compare(manager%i_daub, 1, "buffer index")
-    call verify(associated(manager%w_daub_1%mem), "reallocating daub workarray 1")
-    call verify(size(manager%w_daub_1%mem, 1) >= array_dim(data2%lr), "daub 1 resize")
+    call compare(manager%w_daub%i_buffer, 1, "buffer index")
+    call verify(associated(manager%w_daub%w_1%mem), "reallocating daub workarray 1")
+    call verify(size(manager%w_daub%w_1%mem, 1) >= array_dim(data2%lr), "daub 1 resize")
     call wvf_deallocate_manager(manager)
 
     call setup_clean(data1)
@@ -212,6 +212,7 @@ contains
   subroutine null_daub(label)
     use liborbs_precisions
     use liborbs_functions
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -229,6 +230,7 @@ contains
   subroutine factor_daub(label)
     use liborbs_precisions
     use liborbs_functions
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -252,6 +254,7 @@ contains
     use liborbs_functions
     use setup
     use locregs
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -269,7 +272,7 @@ contains
     call verify(associated(daub%manager, target = manager), "manager associated")
     call compare(daub%factor, f_scalar(1., 0.), "unity factor")
     call verify(associated(daub%lr, target = data%lr), "locreg associated")
-    call verify(associated(daub%c%mem, target = manager%w_daub_1%mem), "memory associated")
+    call verify(associated(daub%c%mem, target = manager%w_daub%w_1%mem), "memory associated")
     call compare(size(daub%c%mem), array_dim(data%lr), "memory size")
     call verify(.not. associated(daub%c%gpu), "GPU memory not associated")
 
@@ -283,6 +286,7 @@ contains
     use setup
     use locregs
     use dynamic_memory
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -306,7 +310,7 @@ contains
     call compare(daub%factor, f_scalar(1., 0.), "unity factor")
     call verify(associated(daub%lr, target = data%lr), "locreg associated")
     call verify(associated(daub%c%mem), "memory associated")
-    call verify(.not. associated(daub%c%mem, target = manager%w_daub_1%mem), "public memory")
+    call verify(.not. associated(daub%c%mem, target = manager%w_daub%w_1%mem), "public memory")
     call compare(size(daub%c%mem), array_dim(data%lr), "memory size")
     call verify(.not. associated(daub%c%gpu), "GPU memory not associated")
 
@@ -322,6 +326,7 @@ contains
     use setup
     use locregs
     use dynamic_memory
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -348,7 +353,7 @@ contains
     call verify(associated(daub%manager, target = manager), "manager associated")
     call compare(daub%factor, f_scalar(1., 0.), "unity factor")
     call verify(associated(daub%lr, target = data%lr), "locreg associated")
-    call verify(associated(daub%c%mem, target = manager%w_daub_1%mem), "memory associated")
+    call verify(associated(daub%c%mem, target = manager%w_daub%w_1%mem), "memory associated")
     call compare(size(daub%c%mem), array_dim(data%lr), "memory size")
     call compare(sum(sub), sum(daub%c%mem), "by copy")
     call verify(.not. associated(daub%c%gpu), "GPU memory not associated")
@@ -360,8 +365,10 @@ contains
   end subroutine create_daub_by_copy
 
   subroutine mesh_check(mesh, manager, lr, psir)
+    use liborbs_precisions
     use liborbs_functions
     use locregs
+    use f_arrays
     implicit none
     type(wvf_mesh_view), intent(in) :: mesh
     type(wvf_manager), intent(in), target :: manager
@@ -376,11 +383,11 @@ contains
        call verify(associated(mesh%c%mem, target = psir), "memory associated")
     else
        asso = .false.
-       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh_1%mem)
-       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh_2%mem)
-       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh_3%mem)
-       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh_4%mem)
-       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh_5%mem)
+       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh%w_1%mem)
+       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh%w_2%mem)
+       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh%w_3%mem)
+       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh%w_4%mem)
+       asso = asso .or. associated(mesh%c%mem, target = manager%w_mesh%w_5%mem)
        call verify(asso, "memory associated")
     end if
     call compare(size(mesh%c%mem), int(lr%mesh%ndim * manager%nspinor), "memory size")
@@ -388,6 +395,7 @@ contains
   end subroutine mesh_check
 
   subroutine check_daub_to_mesh(lr)
+    use liborbs_precisions
     use liborbs_functions
     use locregs
     use f_utils
@@ -413,12 +421,12 @@ contains
     mesh = daub
     call mesh_check(mesh, manager, lr)
     call compare(wvf_nrm(mesh), wvf_nrm(daub), "norm", tol = 4.d-6)
-    call wvf_manager_release(manager, mesh)
+    call wvf_view_release(mesh)
 
     mesh = wvf_view_to_mesh(daub, store = .true.)
     call mesh_check(mesh, manager, lr)
     call compare(wvf_nrm(mesh), wvf_nrm(daub), "norm", tol = 4.d-6)
-    call wvf_manager_release(manager, mesh)
+    call wvf_view_release(mesh)
 
     psir = f_malloc(2 * lr%mesh%ndim, id = "psir")
     mesh = wvf_view_to_mesh(daub, psir = psir)
@@ -644,6 +652,7 @@ contains
   subroutine null_mesh(label)
     use liborbs_precisions
     use liborbs_functions
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -661,6 +670,7 @@ contains
   subroutine factor_mesh(label)
     use liborbs_precisions
     use liborbs_functions
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -684,6 +694,7 @@ contains
     use liborbs_functions
     use setup
     use locregs
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -701,7 +712,7 @@ contains
     call verify(associated(mesh%manager, target = manager), "manager associated")
     call compare(mesh%factor, f_scalar(1., 0.), "unity factor")
     call verify(associated(mesh%lr, target = data%lr), "locreg associated")
-    call verify(associated(mesh%c%mem, target = manager%w_mesh_1%mem), "memory associated")
+    call verify(associated(mesh%c%mem, target = manager%w_mesh%w_1%mem), "memory associated")
     call compare(int(size(mesh%c%mem), f_long), data%lr%mesh%ndim, "memory size")
     call verify(.not. associated(mesh%c%gpu), "GPU memory not associated")
 
@@ -715,6 +726,7 @@ contains
     use setup
     use locregs
     use dynamic_memory
+    use f_arrays
     implicit none
     character(len = *), intent(out) :: label
 
@@ -738,7 +750,7 @@ contains
     call compare(mesh%factor, f_scalar(1., 0.), "unity factor")
     call verify(associated(mesh%lr, target = data%lr), "locreg associated")
     call verify(associated(mesh%c%mem), "memory associated")
-    call verify(.not. associated(mesh%c%mem, target = manager%w_mesh_1%mem), "public memory")
+    call verify(.not. associated(mesh%c%mem, target = manager%w_mesh%w_1%mem), "public memory")
     call compare(int(size(mesh%c%mem), f_long), data%lr%mesh%ndim, "memory size")
     call verify(.not. associated(mesh%c%gpu), "GPU memory not associated")
 
@@ -749,8 +761,10 @@ contains
   end subroutine create_mesh_on_sub
 
   subroutine daub_check(daub, manager, lr, psi)
+    use liborbs_precisions
     use liborbs_functions
     use locregs
+    use f_arrays
     implicit none
     type(wvf_daub_view), intent(in) :: daub
     type(wvf_manager), intent(in), target :: manager
@@ -765,11 +779,11 @@ contains
        call verify(associated(daub%c%mem, target = psi), "memory associated")
     else
        asso = .false.
-       asso = asso .or. associated(daub%c%mem, target = manager%w_daub_1%mem)
-       asso = asso .or. associated(daub%c%mem, target = manager%w_daub_2%mem)
-       asso = asso .or. associated(daub%c%mem, target = manager%w_daub_3%mem)
-       asso = asso .or. associated(daub%c%mem, target = manager%w_daub_4%mem)
-       asso = asso .or. associated(daub%c%mem, target = manager%w_daub_5%mem)
+       asso = asso .or. associated(daub%c%mem, target = manager%w_daub%w_1%mem)
+       asso = asso .or. associated(daub%c%mem, target = manager%w_daub%w_2%mem)
+       asso = asso .or. associated(daub%c%mem, target = manager%w_daub%w_3%mem)
+       asso = asso .or. associated(daub%c%mem, target = manager%w_daub%w_4%mem)
+       asso = asso .or. associated(daub%c%mem, target = manager%w_daub%w_5%mem)
        call verify(asso, "memory associated")
     end if
     call compare(size(daub%c%mem), array_dim(lr) * manager%nspinor, "memory size")
@@ -777,6 +791,7 @@ contains
   end subroutine daub_check
 
   subroutine check_mesh_to_daub(lr)
+    use liborbs_precisions
     use liborbs_functions
     use locregs
     use f_utils
@@ -815,7 +830,7 @@ contains
     call daub_check(daub, manager, lr)
     call compare(wvf_nrm(daub), wvf_nrm(mesh), "norm", tol = 9.d-4)
     call compare(wvf_nrm(daub), wvf_nrm(ref), "after", tol = 3.d-5)
-    call wvf_manager_release(manager, daub)
+    call wvf_view_release(daub)
 
     tmp = wvf_view_to_mesh(mesh)
     psi = f_malloc0(array_dim(lr), id = "psi")
@@ -924,7 +939,7 @@ contains
     sigma = 0.1_gp
     factor = 1._gp
     lxyz = 0
-    call mesh_accumulate_gaussian(mesh, sigma, (/ 2._gp, 2._gp, 2._gp /), &
+    call wvf_accumulate_gaussian(mesh, sigma, (/ 2._gp, 2._gp, 2._gp /), &
          1, factor, lxyz)
     call wvf_normalize(mesh)
 
@@ -1155,7 +1170,7 @@ contains
     call compare(wvf_nrm(view), 6.60887988e-3_wp, "norm^2", tol = 1.e-10_wp)
     call compare(scpr2, 1._wp, "scpr^2", tol = 1.e-6_wp)
 
-    confpot = confinement_data(4, 1._gp, data%lr, (/ 1.5_gp, 1.2_gp, 0.8_gp /), data%lr%mesh)
+    confpot = confinement_data(4, 1._gp, data%lr, (/ 1.5_gp, 1.2_gp, 0.8_gp /))
     call wvf_precondition(view, 10, 1._gp, 1._gp, scpr2, kpt, 2, confpot)
 
     call daub_check(view, manager, data%lr)

@@ -85,6 +85,13 @@ class Inputfile(dict):
                       'run_from_files', 'skip']:
             if purge in valid_dict:
                 valid_dict.pop(purge)
+        nlcc = 'Non Linear Core Correction term'
+        nav = '__not_a_value__'
+        for key in valid_dict:
+            if 'psppar' not in key:
+                continue
+            if valid_dict[key].get(nlcc, '') == nav:
+                valid_dict[key].pop(nlcc)
         return cls(valid_dict)
 
     @classmethod

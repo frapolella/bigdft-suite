@@ -7,49 +7,6 @@
 !!    or http://www.gnu.org/copyleft/gpl.txt .
 !!    For the list of contributors, see ~/AUTHORS
 
-!> calculate the forces terms for PCM
-subroutine soft_PCM_forces(mesh,n1,n2,n3p,i3s,nat,radii,cavity,rxyz,eps,np2,fpcm,depsilon)
-  use module_precisions
-  use psolver_environment, only: cavity_data,rigid_cavity_forces
-  use box
-  use bounds, only: locreg_mesh_origin
-  implicit none
-  type(cell), intent(in) :: mesh
-  type(cavity_data), intent(in) :: cavity
-  integer, intent(in) :: n1,n2,n3p,nat,i3s
-  real(dp), dimension(nat), intent(in) :: radii
-  real(dp), dimension(3,nat), intent(in) :: rxyz
-  real(dp), dimension(n1,n2,n3p), intent(in) :: eps !<dielectric function epsilon in the space
-  real(dp), dimension(n1,n2,n3p), intent(in) :: np2 !<square of potential gradient
-  real(dp), dimension(3,nat), intent(inout) :: fpcm !<forces
-  real(dp), dimension(3,n1,n2,n3p), intent(in) :: depsilon !<dielectric funtion
-  !local variables
-  real(dp), parameter :: thr=1.e-10
-  integer :: i1,i2,i3
-  real(dp) :: tt,epr,kk
-  real(dp), dimension(3) :: v,origin,deps
-
-  !mesh=cell_new(geocode,[n1,n2,n3],hgrids)
-
-  origin=locreg_mesh_origin(mesh) !this function in bigdft and not in PSolver
-  do i3=1,n3p
-     v(3)=cell_r(mesh,i3+i3s,dim=3)
-     do i2=1,n2
-        v(2)=cell_r(mesh,i2,dim=2)
-        do i1=1,n1
-           tt=np2(i1,i2,i3)
-           epr=eps(i1,i2,i3)
-           deps(:)=depsilon(:,i1,i2,i3)
-           if (abs(tt) < thr) cycle
-           v(1)=cell_r(mesh,i1,dim=1)
-           v=v-origin
-           call rigid_cavity_forces(.false.,cavity,mesh,v,nat,rxyz,radii,epr,tt,fpcm,deps,kk)
-        end do
-     end do
-  end do
-
-end subroutine soft_PCM_forces
-
 !> Calculate atomic forces
 subroutine calculate_forces(iproc,nproc,psolver_groupsize,Glr,atoms,ob,nlpsp,rxyz, &
      dpbox, &
@@ -928,7 +885,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
              & lr = psi_it%lr, glr = lr))
 
            ! Specific treatment of proj, before derivatives.
-           call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, nwarnings, lr)
+           call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, 0, lr, nwarnings)
            loop_psi_kpt0: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
               call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, nlpsp%scpr, &
                    & hcproj0(1, psi_it%iorbp), paw = paw)
@@ -938,7 +895,7 @@ subroutine nonlocal_forces(lr,at,ob,nlpsp,paw,fsep,calculate_strten,strten)
 
            ! Compute the force arising from region psp_it%iat
            loop_dir: do idir = 1, ndir
-              call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, nwarnings, lr)
+              call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, lr, nwarnings)
               loop_psi_kpt: do while(ket_next(psi_it,ikpt=psi_it%ikpt,ilr=psi_it%ilr))
                  call DFT_PSP_projectors_iter_scpr(psp_it, psi_it, at, nlpsp%scpr, paw = paw)
 

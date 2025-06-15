@@ -26,7 +26,7 @@ module locregs_init
   contains
 
     !> form a locreg given atoms. Should be used to create the Glr localisation region
-    subroutine lr_set(lr,iproc,GPU,dump,crmult,frmult,hgrids,rxyz,atoms,calculate_bounds,output_grid)
+    subroutine lr_set(lr,iproc,GPU,dump,crmult,frmult,hgrids,rxyz,atoms,output_grid)
       use f_precisions, only: f_address
       use module_interfaces
       use locregs
@@ -43,7 +43,7 @@ module locregs_init
       real(gp), intent(in) :: crmult,frmult
       real(gp), dimension(3,atoms%astruct%nat), intent(inout) :: rxyz
       real(gp), dimension(3), intent(inout) :: hgrids
-      logical, intent(in) :: calculate_bounds,output_grid
+      logical, intent(in) :: output_grid
 
       real(kind=8) :: rqueue, rcontext
       integer(f_address) :: queue, context
@@ -59,7 +59,7 @@ module locregs_init
            hgrids(1),hgrids(2),hgrids(3))
       call lr_attach_gpu(lr, context, queue)
       call createWavefunctionsDescriptors(iproc,hgrids(1),hgrids(2),hgrids(3),atoms,&
-           rxyz,crmult,frmult,calculate_bounds,lr, output_grid)
+           rxyz,crmult,frmult,lr, output_grid)
       if (iproc == 0 .and. dump) then
          call yaml_mapping_open('Wavefunctions Descriptors, full simulation domain')
          call print_lr_compression(lr)
@@ -173,10 +173,10 @@ module locregs_init
                phismall, philarge, to_global)
       use module_precisions
       use module_types, only: orbitals_data, local_zone_descriptors
-      use locreg_operations, only: lpsi_to_global2
       use module_bigdft_arrays
       use module_bigdft_profiling
       use locregs
+      use liborbs_functions
       implicit none
 
       ! Calling arguments
@@ -188,8 +188,10 @@ module locregs_init
       logical,intent(in),optional :: to_global
 
       ! Local variables
-      integer :: ists, istl, iorb, ilr, sdim, ldim, nspin
+      integer :: ists, istl, iorb, ilr
       logical :: global
+      type(wvf_manager) :: manager
+      type(wvf_daub_view) :: daub
 
       call f_routine(id='small_to_large_locreg')
 
@@ -200,29 +202,24 @@ module locregs_init
       end if
 
       call timing(iproc,'small2large','ON') ! lr408t 
-      ! No need to put arrays to zero, Lpsi_to_global2 will handle this.
-      call f_zero(philarge)
+      ! No need to put arrays to zero, wvf_view_on_daub_glr() will handle this
+      manager = wvf_manager_new()
       ists=1
       istl=1
       do iorb=1,norbp
          ilr = in_which_locreg(isorb+iorb)
-         sdim=array_dim(lzdsmall%llr(ilr))
          if (global) then
-            ldim=array_dim(lzdsmall%glr)
+            daub = wvf_view_on_daub_glr(manager, lzdsmall%glr, lzdsmall%llr(ilr), &
+                 phismall(ists), philarge(istl))
+            istl=istl+array_dim(lzdsmall%glr)
          else
-            ldim=array_dim(lzdlarge%llr(ilr))
+            daub = wvf_view_on_daub_glr(manager, lzdlarge%llr(ilr), lzdsmall%llr(ilr), &
+                 phismall(ists), philarge(istl))
+            istl=istl+array_dim(lzdlarge%llr(ilr))
          end if
-         nspin=1 !this must be modified later
-         if (global) then
-            call Lpsi_to_global2(sdim, ldim, norb, nspin, lzdsmall%glr, &
-                 lzdsmall%llr(ilr), phismall(ists), philarge(istl))
-         else
-            call Lpsi_to_global2(sdim, ldim, norb, nspin, lzdlarge%llr(ilr), &
-                 lzdsmall%llr(ilr), phismall(ists), philarge(istl))
-         end if
-         ists=ists+sdim
-         istl=istl+ldim
+         ists=ists+array_dim(lzdsmall%llr(ilr))
       end do
+      call wvf_deallocate_manager(manager)
       if(norbp>0 .and. ists/=npsidim_orbs_small+1) then
          write(*,'(3(a,i0))') 'ERROR on process ',iproc,': ',ists,'=ists /= npsidim_orbs_small+1=',npsidim_orbs_small+1
          stop

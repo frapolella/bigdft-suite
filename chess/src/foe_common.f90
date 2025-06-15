@@ -1,21 +1,21 @@
 !> @file
 
-!!  
+!!
 !! @author
 !!   Copyright (C) 2016 CheSS developers
 !!
 !!   This file is part of CheSS.
-!!   
+!!
 !!   CheSS is free software: you can redistribute it and/or modify
 !!   it under the terms of the GNU Lesser General Public License as published by
 !!   the Free Software Foundation, either version 3 of the License, or
 !!   (at your option) any later version.
-!!   
+!!
 !!   CheSS is distributed in the hope that it will be useful,
 !!   but WITHOUT ANY WARRANTY; without even the implied warranty of
 !!   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 !!   GNU Lesser General Public License for more details.
-!!   
+!!
 !!   You should have received a copy of the GNU Lesser General Public License
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
@@ -207,7 +207,7 @@ module foe_common
       real(kind=mp),intent(out) :: x_max_error, max_error, mean_error
 
       ! Local variables
-      integer :: is, np
+      integer :: is, np, jproc, mproc
 
       call f_routine(id='get_chebyshev_expansion_coefficients')
 
@@ -216,15 +216,22 @@ module foe_common
       ! call f_release_routine()
 
       ! MPI parallelization... maybe only worth for large n?
+      if (n < nproc * 10) then
+         jproc = 0
+         mproc = 1
+      else
+         jproc = iproc
+         mproc = nproc
+      end if
       !call chebyshev_coefficients_init_parallelization(iproc, nproc, comm, n, np, is)
       ! Initialize the parallelization.
-      call distribute_on_tasks(n, iproc, nproc, np, is)
+      call distribute_on_tasks(n, jproc, mproc, np, is)
 
       call chebyshev_coefficients_calculate(n, a, b, np, is, func, cc)
 
-      if (nproc > 1) call chebyshev_coefficients_communicate(comm, n, cc)
+      if (mproc > 1) call chebyshev_coefficients_communicate(comm, n, cc)
 
-      call accuracy_of_chebyshev_expansion(iproc, nproc, comm, n, cc, A,B, &
+      call accuracy_of_chebyshev_expansion(jproc, mproc, comm, n, cc, A,B, &
            1.d-3, func, x_max_error, max_error, mean_error)
 
       call f_release_routine()
@@ -1018,7 +1025,7 @@ module foe_common
         end select
 
 
-    
+
         if (onesided_action==ONESIDED_POST .or. onesided_action==ONESIDED_FULL) then
             if (.not.smat%smatmul_initialized) then
                 call f_err_throw('sparse matrix multiplication not initialized', &
@@ -1249,7 +1256,7 @@ module foe_common
       if (present(adjust_fscale)) adjust_fscale_ = adjust_fscale
       if (present(fscale_ediff_low)) fscale_ediff_low_ = fscale_ediff_low
       if (present(fscale_ediff_low)) fscale_ediff_up_ = fscale_ediff_up
-    
+
       foe_obj = foe_data_null()
 
       call foe_data_set_real(foe_obj,"ef",ef_)
@@ -1940,7 +1947,7 @@ module foe_common
                       ! (to be checked what a sensible maximum is)
                       if (it == 1000) then
                          call f_err_throw('FOE loop tending towards infinity')
-                      end if 
+                      end if
 
 
                       if (iproc==0 .and. foe_verbosity>0) then
@@ -2019,7 +2026,7 @@ module foe_common
 
                       sumn = 0.0_mp
                       do jspin=1,smatl%nspin
-                      
+
                           if (.not. calculate_spin_channels(jspin)) cycle
 
                           !call timing(iproc, 'FOE_auxiliary ', 'OF')
@@ -2143,7 +2150,7 @@ module foe_common
                       call yaml_map('D Tr(K)',sumn-foe_data_get_real(foe_obj,"charge",ispin),fmt='(es9.2)')
                       call yaml_mapping_close()
                   end if
-            
+
          do jspin=1,smatl%nspin
              ilshift=(jspin-1)*smatl%nvctrp_tg
              !!call compress_matrix_distributed_wrapper(iproc, nproc, smatl, SPARSE_MATMUL_SMALL, &
@@ -2476,7 +2483,7 @@ module foe_common
       bpa=0.5d0*(b+a)
       fac=2.d0/real(n,kind=mp)
       one_over_n = 1.d0/real(n,kind=mp)
-      !$omp parallel default(shared) & !none) 
+      !$omp parallel default(shared) & !none)
       !!$omp shared(bma,bpa,fac,n,cf,cc,is,np,tt,one_over_n) !&
       !$omp private(k,y,arg,j,jj)
       !$omp do
@@ -2602,12 +2609,12 @@ module foe_common
       end select
 
       select case (func_name)
-      case (FUNCTION_ERRORFUNCTION, FUNCTION_FERMIFUNCTION) 
+      case (FUNCTION_ERRORFUNCTION, FUNCTION_FERMIFUNCTION)
           if (.not.present(efarr)) call f_err_throw('efarr not present')
           if (.not.present(fscale_arr)) call f_err_throw('fscale_arr not present')
       case (FUNCTION_POLYNOMIAL) !generalized eigenvalue problem, i.e. the overlap matrix must be provided
           if (.not.present(ex)) call f_err_throw('ex not present')
-      case (FUNCTION_FERMIFUNCTION_ENTROPY) 
+      case (FUNCTION_FERMIFUNCTION_ENTROPY)
       case default
           call f_err_throw('wrong value for func_name')
       end select
@@ -2623,7 +2630,7 @@ module foe_common
       max_error = f_malloc(ncalc,id='max_error')
       x_max_error = f_malloc(ncalc,id='x_max_error')
       mean_error = f_malloc(ncalc,id='mean_error')
-    
+
       ham_scaled = matrices_null()
       if (do_scaling) then
           ham_scaled%matrix_compr = sparsematrix_malloc_ptr(smatm, &
@@ -2632,8 +2639,8 @@ module foe_common
       else
           ham_scaled%matrix_compr => ham_%matrix_compr
       end if
-    
-    
+
+
       if (iproc==0 .and. foe_verbosity>0) then
           call yaml_map('beta for penaltyfunction',foe_data_get_real(foe_obj,"betax"),fmt='(f7.1)')
           call yaml_sequence_open('determine eigenvalue bounds')
@@ -2645,7 +2652,7 @@ module foe_common
               call dscal(size(ham_scaled%matrix_compr), eval_multiplicator, ham_scaled%matrix_compr(1), 1)
               eval_multiplicator_total = eval_multiplicator_total*eval_multiplicator
           end if
-          spin_loop: do jspin=1,smatl%nspin 
+          spin_loop: do jspin=1,smatl%nspin
 
 
               ilshift = (jspin-1)*smatl%nvctrp_tg
@@ -2654,7 +2661,7 @@ module foe_common
               !fscale_arr(1) = foe_data_get_real(foe_obj,"fscale",ispin)
 
               if (jspin==1) then
-    
+
                   if (func_name==FUNCTION_ERRORFUNCTION .or. func_name==FUNCTION_FERMIFUNCTION) then
                       call get_polynomial_degree(iproc, nproc, comm, 1, ncalc, &
                            foe_data_get_int(foe_obj,"occupation_function"), foe_obj, &
@@ -2701,7 +2708,7 @@ module foe_common
                       call yaml_mapping_open(trim(yaml_toa('down')))
                   end if
               end if
-    
+
               if (itype==2) then
                   call get_chebyshev_polynomials(iproc, nproc, comm, &
                        itype, foe_verbosity, npl, npl_penalty, smatm, smatl, &
@@ -2732,7 +2739,7 @@ module foe_common
               do i=1,2
                   if (eval_bounds_ok_allspins(i)) then
                       eval_bounds_ok_allspins(i) = eval_bounds_ok(i)
-                  end if 
+                  end if
               end do
 
           end do spin_loop
@@ -2817,7 +2824,7 @@ module foe_common
       call f_free(mean_error)
 
       call f_release_routine()
-      
+
 
     end subroutine get_bounds_and_polynomials
 

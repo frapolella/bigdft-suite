@@ -115,6 +115,7 @@ subroutine bind_dump_field( &
     nzatom_dim_0, &
     nelpsp, &
     nelpsp_dim_0, &
+    with_avg, &
     ixyz0)
   use box
   use f_precisions, only: f_long, &
@@ -142,6 +143,7 @@ subroutine bind_dump_field( &
   integer, dimension(iatype_dim_0), target, optional, intent(in) :: iatype
   integer, dimension(nzatom_dim_0), target, optional, intent(in) :: nzatom
   integer, dimension(nelpsp_dim_0), target, optional, intent(in) :: nelpsp
+  logical, optional, intent(in) :: with_avg
   integer, dimension(3), optional, intent(in) :: ixyz0
   real(kind = gp), dimension(rxyz_dim_0, &
  rxyz_dim_1), target, optional, intent(in) :: rxyz
@@ -159,6 +161,7 @@ subroutine bind_dump_field( &
     iatype, &
     nzatom, &
     nelpsp, &
+    with_avg, &
     ixyz0)
 end subroutine bind_dump_field
 

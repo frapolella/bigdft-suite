@@ -738,8 +738,8 @@ module postprocessing_linear
       !!write(*,*) 'iproc, input%output_wf_format',iproc, WF_FORMAT_PLAIN
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
-           toi(input%output_wf), &
-           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
+           input%output_wf, &
+           KSwfn%Lzd, KSwfn%orbs, at, rxyz, phiwork_global)
 
 !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
 !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
@@ -968,7 +968,7 @@ module postprocessing_linear
 !!      call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
 !!           orbs_ks, lzd%glr, &
 !!           at, rxyz, phiwork_global, iorb_shift=istart_ks-1)
-      call writemywaves(iproc,trim(filename), WF_FORMAT_PLAIN, &
+      call writemywaves(iproc,trim(filename), ENUM_TEXT, &
            lzd, orbs_ks, at, rxyz, psi_global_local, iorb_shift=istart_ks-1)
 
       !!lzd_global = local_zone_descriptors_null()
@@ -1156,8 +1156,8 @@ module postprocessing_linear
       ! DO WE WANT TO CHANGE FILENAME WHEN APPLY_COEFFS iS FALSE?
       call writemywaves(iproc,&
            trim(input%dir_output)//trim(input%outputpsiid),&
-           toi(input%output_wf), &
-           KSwfn%Lzd, orbs, at, rxyz, phiwork_global)
+           input%output_wf, &
+           KSwfn%Lzd, KSwfn%orbs, at, rxyz, phiwork_global)
 
     !!$      call writemywaves(iproc,trim(input%dir_output)//"wavefunction", WF_FORMAT_PLAIN, &
     !!$           KSwfn%orbs, KSwfn%Lzd%Glr, &
@@ -1187,11 +1187,8 @@ module postprocessing_linear
       end if
 
       if (input%wf_extent_analysis) then
-          ioffset_isf = f_malloc0((/3,KSwfn%orbs%norbp/),id='ioffset_isf')
-          !!call analyze_wavefunctions('Kohn Sham orbitals extent analysis', 'global', &
-          !!     KSwfn%lzd, KSwfn%orbs, KSwfn%orbs%npsidim_orbs, phiwork_global, ioffset_isf)
           call analyze_wavefunctions('Kohn Sham orbitals extent analysis', 'global', &
-               KSwfn%lzd, tmb%orbs, npsidim_global, phiwork_global, ioffset_isf)
+               KSwfn%lzd, tmb%orbs, npsidim_global, phiwork_global)
           call f_free(ioffset_isf)
       end if
 

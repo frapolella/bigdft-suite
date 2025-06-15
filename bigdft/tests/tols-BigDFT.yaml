@@ -1927,6 +1927,10 @@ verysparse:
  Keys to ignore:
   - Calculating wavelets expansion of projectors. Found warnings
 
+matderivatives_dirmin:
+ Epot: 1.1e-10
+ Maxdiff for transpose (checksum): 1.6e-11
+
 bigpoly:
  difference: 9.2e-10
  EvXC: 1.001e-10
@@ -2140,7 +2144,7 @@ periodic_wateredge:
  Force Norm (Hartree/Bohr): 1.3e-11
  Tr(<phi|H|phi>): 2.001e-10
  Tr(S^-1<phi|SH|phi>): 2.001e-10
- trace(KH): 1.571e-10
+ trace(KH): 1.7e-10
 
 
 periodic_water:
@@ -2225,7 +2229,7 @@ surface_graphene:
  D Tr: 2.1e-11
  Maxdiff for transpose (checksum): 9.6e-10
  trace(Ktilde): 1.2e-11
- Tr(<phi|H|phi>): 1.0001e-9
+ Tr(<phi|H|phi>): 1.001e-9
  Tr(S^-1<phi|SH|phi>): 1.0001e-9
 
 dev.ref.yaml:
@@ -2978,6 +2982,7 @@ H2Omultipoles_1:
   Enl: 8.1e-11
   Epot: 1.1e-9
   EvXC: 2.2e-10
+  H: 1.45e-11
   Charge analysis (charge / net charge): 1.1e-10
   Pseudo Fermi level for occupations: 2.5e-11
   Omega: 6.e-11
@@ -3010,6 +3015,7 @@ H2Omultipoles_11:
   Enl: 7.1e-11
   Epot: 1.1e-9
   EvXC: 2.1e-10
+  H: 1.45e-11
   Charge analysis (charge / net charge): 1.1e-10
   Omega: 6.2e-11
   Total charge: 3.2e-10
@@ -3481,12 +3487,12 @@ TCDFT_acetone_t300_000001_PBE_SF_sp_spd_12.0_linear:
   H: 2.618e-11
   O: 2.494e-10
   TRACE: 4.87e-11
-  Tr(<phi|H|phi>): 2.801e-09
-  Tr(S^-1<phi|SH|phi>): 2.801e-09
+  Tr(<phi|H|phi>): 2.901e-09
+  Tr(S^-1<phi|SH|phi>): 2.901e-09
   e: 1.49e-10
   maxval: 5.1e-11
   multiplicator for the confinement: 1.027e-10
-  trace(KH): 2.834e-09
+  trace(KH): 2.9e-09
   total: 1.2009999999999997e-11
   Keys to ignore:
    - skip

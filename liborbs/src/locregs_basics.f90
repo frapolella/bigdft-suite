@@ -45,7 +45,7 @@ subroutine get_one_derivative_supportfunction(lr,phi,phid)
 
    ! Compress the z wavefunction.
    call compress_forstandard(lr%wfd, lr%nboxc, lr%nboxf, &
-        phid(2*array_dim(lr)+1), phiy_c, phiy_f, scal)
+        phid(2*array_dim(lr)+1), phiz_c, phiz_f, scal)
 
    call deallocateWorkarrays()
 

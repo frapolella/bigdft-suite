@@ -538,7 +538,7 @@ module forces_linear
 
                   !calculate projectors
                   if (extra_timing) call cpu_time(tr0)
-                  call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, nwarnings, glr)
+                  call DFT_PSP_projectors_iter_ensure(psp_it, psi_it%kpoint, idir, glr, nwarnings)
                   if (extra_timing) call cpu_time(tr1)
                   if (extra_timing) time0=time0+real(tr1-tr0,kind=8)
                   if (extra_timing) call cpu_time(tr0)

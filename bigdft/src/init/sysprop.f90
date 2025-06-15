@@ -16,7 +16,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      norb_par_ref, norbu_par_ref, norbd_par_ref,output_grid)
   use module_precisions
   use module_types
-  use module_interfaces, only: createWavefunctionsDescriptors, &
+  use module_interfaces, only: &
        & init_orbitals_data_for_linear, orbitals_descriptors
   use module_xc
   use module_fragments
@@ -28,6 +28,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   use Poisson_Solver, only: pkernel_allocate_cavity
   use public_enums
   use f_enums
+  use io
   use locregs_init, only: initLocregs,lr_set
   use orbitalbasis
   use chess_base, only: chess_init
@@ -61,7 +62,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   !local variables
   character(len = *), parameter :: subname = "system_initialization"
   integer :: nB,nKB,nMB,ii,iat,iorb,nspin_ig,norbe,norbsc,ifrag,nspinor
-  logical:: present_inwhichlocreg_old, present_onwhichatom_old, output_grid_, frag_allocated, calculate_bounds
+  logical:: present_inwhichlocreg_old, present_onwhichatom_old, output_grid_, frag_allocated
   integer, dimension(:,:), allocatable :: norbsc_arr
   integer, dimension(:), allocatable :: norb_par, norbu_par, norbd_par
   real(kind=8), dimension(:), allocatable :: locrad, times_convol
@@ -86,9 +87,8 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   !call lzd_set_hgrids(Lzd,h_input)
   Lzd%hgrids=(/ in%hx, in%hy, in%hz /) !to be adjusted with the constraints of the box
   ! Create wavefunctions descriptors and allocate them inside the global locreg desc.
-  calculate_bounds = .not. (inputpsi .hasattr. 'LINEAR')
   call lr_set(lzd%Glr,iproc,GPU,dump,in%crmult,in%frmult,lzd%hgrids,rxyz,atoms,&
-       calculate_bounds,output_grid_)
+       output_grid_)
 
   if (present(locregcenters)) then
       do iat=1,atoms%astruct%nat
@@ -107,20 +107,20 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
      call initialize_DFT_local_fields(denspot, in%ixc, in%nspin, in%alpha_hartree_fock)
 
      !here the initialization of dpbox can be set up
-     call dpbox_set(denspot%dpbox,Lzd%Glr%mesh,denspot%xc,iproc,nproc,bigdft_mpi%mpi_comm, &
+     call dpbox_set(denspot%dpbox,Lzd%Glr%mesh,Lzd%Glr%nboxi,denspot%xc,iproc,nproc,bigdft_mpi%mpi_comm, &
           in%SIC%approach, in%nspin)
 
      ! Create the Poisson solver kernels.
      call system_initKernels(.true.,iproc,nproc,domain_geocode(atoms%astruct%dom),in,denspot)
      call system_createKernels(in,denspot, (get_verbose_level() > 1))
      if (denspot%pkernel%method .hasattr. 'rigid') then
-        call epsilon_cavity(atoms,rxyz,denspot%pkernel)
+        call epsilon_cavity(denspot%dpbox,atoms,rxyz,denspot%pkernel)
         !allocate cavity, in the case of nonvacuum treatment
      else if (denspot%pkernel%method /= 'VAC') then
           call pkernel_allocate_cavity(denspot%pkernel,&
           vacuum=.not. (denspot%pkernel%method .hasattr. 'sccs'))
 
-          call epsinnersccs_cavity(atoms,rxyz,denspot%pkernel)
+          call epsinnersccs_cavity(denspot%dpbox,atoms,rxyz,denspot%pkernel)
 
      end if
   end if
@@ -364,8 +364,7 @@ subroutine system_initialization(iproc,nproc,dump,inputpsi,input_wf_format,dry_r
   call orbital_basis_release(ob)
   if (iproc == 0 .and. dump) call print_nlpsp(nlpsp)
   if (iproc == 0 .and. .not. nlpsp%on_the_fly .and. .false.) then
-     call writemyproj("proj",WF_FORMAT_BINARY,orbs,Lzd%hgrids(1),Lzd%hgrids(2),&
-       Lzd%hgrids(3),atoms,rxyz,nlpsp,lzd%glr)
+     call writemyproj("proj",ENUM_BINARY,orbs,nlpsp,lzd%glr)
   end if
   !the complicated part of the descriptors has not been filled
   if (dry_run) then

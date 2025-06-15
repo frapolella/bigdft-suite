@@ -547,7 +547,7 @@ module IObox
 
     !> Write a (sum of two) field in the ISF basis in the cube format
     subroutine write_cube_fields(form,prefix,message,mesh,ns,&
-         factor,a,x,nexpo,b,y,nat,rxyz,iatype,nzatom,nelpsp,ixyz0)
+         factor,a,x,nexpo,b,y,nat,rxyz,iatype,nzatom,nelpsp,with_avg,ixyz0)
       use f_utils
       use dynamic_memory
       implicit none
@@ -566,6 +566,7 @@ module IObox
       integer, dimension(nat), intent(in) :: iatype
       integer, dimension(*), intent(in) :: nzatom !< of dimension ntypes
       integer, dimension(*), intent(in) :: nelpsp !< of dimension ntypes
+      logical, intent(in) :: with_avg
       integer, dimension(3), intent(in) :: ixyz0
       !local variables
       character(len=5) :: suffix
@@ -601,7 +602,7 @@ module IObox
       !close(22)
       call f_close(fileunit0)
       !  close(23)
-      call dump_fields_lateral_averages(prefix,mesh,x,y,a,b,nexpo,factor,ns,form)
+      if (with_avg) call dump_fields_lateral_averages(prefix,mesh,x,y,a,b,nexpo,factor,ns,form)
 
       !plot one single line of the file
       if ( .not. all(ixyz0 == -1)) call dump_fields_lines(prefix,mesh,x,y,a,b,nexpo,ixyz0)
@@ -866,7 +867,7 @@ module IObox
     end subroutine get_format_enum
 
 
-    subroutine dump_field(filename,mesh,nspin,rho,rxyz,iatype,nzatom,nelpsp,ixyz0)
+    subroutine dump_field(filename,mesh,nspin,rho,rxyz,iatype,nzatom,nelpsp,with_avg,ixyz0)
       use dynamic_memory
       use dictionaries, only: f_err_throw
       use f_utils
@@ -885,6 +886,7 @@ module IObox
       integer, dimension(:), intent(in), optional, target  :: iatype
       integer, dimension(:), intent(in), optional, target  :: nzatom !< of dimension ntypes
       integer, dimension(:), intent(in), optional, target  :: nelpsp !< of dimension ntypes
+      logical, intent(in), optional :: with_avg !< outut averages along directions
       integer, dimension(3), intent(in), optional ::  ixyz0 !< points that have to be plot as lines
       !local variables
       character(len=1) :: geocode
@@ -909,6 +911,7 @@ module IObox
       type(f_multipoles) :: multipoles
       type(box_iterator) :: bit
       type(f_enumerator) :: form
+      logical :: with_avg_
 
       call f_routine(id='dump_field')
 
@@ -953,6 +956,9 @@ module IObox
          end if
          ixyz0_=ixyz0
       end if
+
+      with_avg_ = .true.
+      if (present(with_avg)) with_avg_ = with_avg
 
       call f_zero(ns)
 
@@ -1065,7 +1071,7 @@ module IObox
 
         call write_cube_fields(form,filename,message,mesh,ns,&
              1.0_dp,a,rho(1,1,1,ia),1,b,rho(1,1,1,ib),&
-             nat,rxyz_,iatype_,nzatom_,nelpsp_,ixyz0_)
+             nat,rxyz_,iatype_,nzatom_,nelpsp_,with_avg_,ixyz0_)
 
       end subroutine dump_rho_section
 

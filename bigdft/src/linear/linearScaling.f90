@@ -26,7 +26,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use communications_base, only: work_transpose, allocate_p2pComms_buffer, &
                                  deallocate_p2pComms_buffer, &
                                  work_transpose_null, allocate_work_transpose, deallocate_work_transpose, &
-                                 TRANSPOSE_POST, TRANSPOSE_GATHER
+                                 TRANSPOSE_POST, TRANSPOSE_GATHER, TRANSPOSE_FULL
   use communications, only: synchronize_onesided_communication, transpose_localized, untranspose_localized
   !use communications_init, only: orbitals_communicators
   use sparsematrix_base, only: sparse_matrix, matrices, sparse_matrix_null, deallocate_sparse_matrix, &
@@ -38,13 +38,16 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                           delete_coupling_terms, transform_sparse_matrix, matrix_matrix_mult_wrapper, &
                           uncompress_matrix_distributed2
   use communications, only: transpose_localized
+  use communications_init, only: orbitals_communicators
   use sparsematrix_init, only: matrixindex_in_compressed
   use io, only: writemywaves, writemywaves_linear_fragments, write_linear_matrices, &
-       plot_locreg_grids
+       plot_locreg_grids, write_linear_selector
   use module_bigdft_scf_cycle, only: write_energies
   use postprocessing_linear, only: loewdin_charge_analysis, &
                                    local_to_global, build_ks_orbitals
   use rhopotential, only: updatePotential, sumrho_for_TMBs, corrections_for_negative_charge
+  ! use locreg_operations, only: workarrays_quartic_convolutions,workarr_precond,workarr_sumrho, &
+  !                              initialize_work_arrays_sumrho,deallocate_work_arrays_sumrho, lpsi_to_global2
   use locregs_init, only: small_to_large_locreg
   use locregs
   use public_enums
@@ -63,13 +66,15 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   use coeffs, only: calculate_kernel_and_energy
   use foe, only: calculate_entropy_term
   use foe_base, only: foe_data_get_real
-  use locregs, only: get_isf_offset
   use module_bigdft_mpi
   use module_bigdft_errors
   use module_bigdft_arrays
   use module_bigdft_profiling
   use f_utils
   use f_enums
+  ! added by SD
+  use IObox, only: dump_field
+  use sparsematrix_base, only: sparsematrix_malloc
   implicit none
 
   ! Calling arguments
@@ -117,8 +122,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   integer :: target_function, nit_basis, ieval
   logical :: keep_value
   type(work_transpose) :: wt_philarge, wt_hphi, wt_phi
-  integer, dimension(:,:), allocatable :: ioffset_isf
-  integer :: is1, is2, is3, ie1, ie2, ie3, i1, i2, i3, ii, jj, info, ist
+  integer :: is1, is2, is3, ie1, ie2, ie3, i1, i2, i3, ii, jj, info, ist, istd
   real(kind=8), dimension(:), pointer :: hpsit_c, hpsit_f
   real(kind=8),dimension(:,:),pointer :: mp_centers
 
@@ -156,6 +160,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   logical :: output_eigenvalues
   integer :: output_mpmat
   real(kind=8), dimension(:), allocatable :: occup_tmp
+  type(f_enumerator) :: output_wf
 
   real(kind=8), dimension(:,:), allocatable :: ovrlp_fullp
   real(kind=8) :: max_deviation, mean_deviation, max_deviation_p, mean_deviation_p
@@ -164,9 +169,12 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   !real(kind=gp), allocatable, dimension(:) :: gpsi, psit_large_c, psit_large_f, kpsit_c, kpsit_f, kpsi, kpsi_small
   !real(kind=gp), pointer, dimension(:) :: gpsi_all, gpsi_virt
   !type(orbitals_data) :: fakeorbs
-  !type(comms_cubic) :: comms
 
-
+  integer :: ndim,nbox,ldim,gdim,ider,inder,ist_der,iformat
+  real(wp), dimension(:), allocatable :: psit_c,psit_f,psi_der,psit_der_c,psit_der_f,psi_der_x,psi_der_y,psi_der_z
+  !real(wp), dimension(:,:), allocatable :: gpsi_orbder,gpsir_orbder
+  !type(workarr_sumrho) :: w
+  type(matrices) :: ovrlp_x,ovrlp_y,ovrlp_z
   !!rho_tmp = f_malloc(size(denspot%rhov),id='rho_tmp')
 
   call timing(iproc,'linscalinit','ON')
@@ -315,7 +323,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
              call yaml_map('Vc',cdft%constraints(i)%lag_mult,fmt='(es12.2)')
              call yaml_mapping_close()
          end if
-   
+
         call deallocate_matrices(weight_matrix_(1))
         deallocate(weight_matrix_)
      end do
@@ -817,20 +825,8 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
   call timing(bigdft_mpi%mpi_comm,'LAST','PR')
 
   if (input%wf_extent_analysis) then
-      ioffset_isf = f_malloc((/3,tmb%orbs%norbp/),id='ioffset_isf')
-      do iorb=1,tmb%orbs%norbp
-          iiorb = tmb%orbs%isorb + iorb
-          ilr = tmb%orbs%inwhichlocreg(iiorb)
-!!$          call geocode_buffers(tmb%lzd%Llr(ilr)%geocode, tmb%lzd%glr%geocode, nl1, nl2, nl3)
-!!$          ioffset_isf(1,iorb) = tmb%lzd%llr(ilr)%nsi1 - nl1 - 1
-!!$          ioffset_isf(2,iorb) = tmb%lzd%llr(ilr)%nsi2 - nl2 - 1
-!!$          ioffset_isf(3,iorb) = tmb%lzd%llr(ilr)%nsi3 - nl3 - 1
-          ioffset_isf(:,iorb) = get_isf_offset(tmb%lzd%llr(ilr),tmb%lzd%glr%mesh)
-          !write(*,'(a,i8,2es16.8)') 'iorb, rxyzConf(3), locregcenter(3)', iorb, tmb%confdatarr(iorb)%rxyzConf(3), tmb%lzd%llr(ilr)%locregcenter(3)
-      end do
       call analyze_wavefunctions('Support functions extent analysis', 'local', &
-           tmb%lzd, tmb%orbs, tmb%npsidim_orbs, tmb%psi, ioffset_isf)
-      call f_free(ioffset_isf)
+           tmb%lzd, tmb%orbs, tmb%npsidim_orbs, tmb%psi)
   end if
 
 
@@ -1091,7 +1087,113 @@ end if
 
   end if
 
-
+  !! Computations of momentum matrix elements
+  !! Warning: spin is not yet implemented
+  if (mod(input%lin%output_matder,10)>0) then ! add input file parameter
+    if (iproc==0) then
+        call yaml_map('Writes the matrices of the support functions derivatives',.true.)
+    end if
+    !! (1) apply derivatives by filtering
+    ndim = tmb%npsidim_orbs
+    psi_der = f_malloc0(3*ndim, id='psi_der')                                               ! derivative on llr
+    psi_der_x = f_malloc0(ndim, id='psi_der_x')
+    psi_der_y = f_malloc0(ndim, id='psi_der_y')
+    psi_der_z = f_malloc0(ndim, id='psi_der_z')
+    ! add orthogonalization?
+    call get_derivative_supportfunctions(ndim, tmb%lzd%hgrids(1), tmb%lzd, tmb%orbs, tmb%psi, psi_der)
+    !! (2) write to whole box
+    !if (in%write_psider==.true.) .and. (iproc==0) then
+    !    call yaml_map('write support functions derivatives in cube format',.true.)
+    !end if
+    !gdim = array_dim(tmb%lzd%glr)
+    !nbox = int(tmb%lzd%glr%mesh%ndim)
+    !gpsi_orbder = f_malloc0((/ 3*gdim, tmb%orbs%nspin*tmb%orbs%norbp /), id='gpsi_orbder')  ! orbitals derivative on glr
+    !gpsir_orbder = f_malloc0((/ nbox, tmb%orbs%norbp /), id='gpsir_orbder')                 ! gpsir_der on mesh
+    !call initialize_work_arrays_sumrho(tmb%lzd%glr, .true., w)
+    call ensure_locreg_bounds(tmb%lzd%glr)
+    ist=1
+    ist_der=1
+    do iorb=1,tmb%orbs%norbp
+        iiorb = tmb%orbs%isorb+iorb
+        ilr = tmb%orbs%inwhichlocreg(iiorb)
+        ldim = array_dim(tmb%lzd%llr(ilr))
+        psi_der_x(ist_der:ist_der+ldim-1) = psi_der(ist+0*ldim:ist+1*ldim-1)
+        psi_der_y(ist_der:ist_der+ldim-1) = psi_der(ist+1*ldim:ist+2*ldim-1)
+        psi_der_z(ist_der:ist_der+ldim-1) = psi_der(ist+2*ldim:ist+3*ldim-1)
+        ist_der = ist_der+ldim
+        ! iterate over gdim_x, gdim_y and gdim_z, not parallelised > use small_to_large_locreg
+        do ider=1,3
+        !    if in%write_psi-der==.true.
+        !        inder = 1+(ider-1)*gdim
+        !        call lpsi_to_global2(ldim, gdim, 1, tmb%orbs%nspin, tmb%lzd%glr, tmb%lzd%llr(ilr), &
+        !             psi_der(ist), gpsi_orbder(inder,iorb))
+        !        call daub_to_isf(tmb%lzd%glr, w, gpsi_orbder(inder,iorb), gpsir_orbder(1,iorb))
+        !        call dump_field(trim(input%dir_output)//'SupFunDer'//trim(adjustl(yaml_toa(iorb))) &
+        !             //'_'//trim(adjustl(yaml_toa(ider)))//'.cube', tmb%lzd%glr%mesh, 1, &
+        !             gpsir_orbder(1,iorb), rxyz, at%astruct%iatype, at%nzatom, at%nelpsp)
+        !    end if
+            ist = ist+ldim
+        end do
+    end do
+    call f_free(psi_der)
+    !call f_free(gpsi_orbder)
+    !call f_free(gpsir_orbder)
+    !call deallocate_work_arrays_sumrho(w)
+    !! (3) extend to hamiltonian descriptor
+    !call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
+    !     tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, tmb%psi, tmb%ham_descr%psi)
+    !hdim = tmb%ham_descr%npsidim_orbs
+    !hpsi_der_x = f_malloc0(hdim, id='hpsi_der_x')
+    !hpsi_der_y = f_malloc0(hdim, id='hpsi_der_y')
+    !hpsi_der_z = f_malloc0(hdim, id='hpsi_der_z')
+    !call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
+    !     tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, psi_der_x, hpsi_der_x)
+    !! (4) compute the overlap matrix
+    iformat = 1
+    psit_c = f_malloc0(  tmb%collcom%ndimind_c, id='psit_c')
+    psit_f = f_malloc0(7*tmb%collcom%ndimind_f, id='psit_f')
+    call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
+         TRANSPOSE_FULL, tmb%psi, psit_c, psit_f, tmb%lzd)
+    !call transpose_localized(iproc, nproc, tmb%ham_descr%npsidim_orbs, tmb%orbs, tmb%ham_descr%collcom, &
+    !     TRANSPOSE_FULL, tmb%ham_descr%psi, psit_c, psit_f, tmb%ham_descr%lzd)
+    psit_der_c = f_malloc0(  tmb%collcom%ndimind_c, id='psit_der_c')
+    psit_der_f = f_malloc0(7*tmb%collcom%ndimind_f, id='psit_der_f')
+    !! in x
+    call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
+         TRANSPOSE_FULL, psi_der_x, psit_der_c, psit_der_f, tmb%lzd)
+    ovrlp_x%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=SPARSE_TASKGROUP, id='ovrlp_x')
+    call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, psit_c, &
+         psit_der_c, psit_f, psit_der_f, tmb%linmat%smat(1), tmb%linmat%auxs, ovrlp_x)
+    call write_linear_selector(iproc, nproc, bigdft_mpi%mpi_comm, (mod(iformat,10)/=WF_FORMAT_PLAIN), & ! sparse
+         .False., .True., .False., iformat, tmb%linmat%smat(1), ovrlp_x, trim(input%dir_output), "momentum_x", 1)
+    !!! in y
+    call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
+         TRANSPOSE_FULL, psi_der_y, psit_der_c, psit_der_f, tmb%lzd)
+    ovrlp_y%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=SPARSE_TASKGROUP, id='ovrlp_y')
+    call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, psit_c, &
+         psit_der_c, psit_f, psit_der_f, tmb%linmat%smat(1), tmb%linmat%auxs, ovrlp_y)
+    call write_linear_selector(iproc, nproc, bigdft_mpi%mpi_comm, (mod(iformat,10)/=WF_FORMAT_PLAIN), & ! sparse
+         .False., .True., .False., iformat, tmb%linmat%smat(1), ovrlp_y, trim(input%dir_output), "momentum_y", 1)
+    !! in z
+    call transpose_localized(iproc, nproc, tmb%npsidim_orbs, tmb%orbs, tmb%collcom, &
+         TRANSPOSE_FULL, psi_der_z, psit_der_c, psit_der_f, tmb%lzd)
+    ovrlp_z%matrix_compr = sparsematrix_malloc_ptr(tmb%linmat%smat(1), iaction=SPARSE_TASKGROUP, id='ovrlp_z')
+    call calculate_overlap_transposed(iproc, nproc, tmb%orbs, tmb%collcom, psit_c, &
+         psit_der_c, psit_f, psit_der_f, tmb%linmat%smat(1), tmb%linmat%auxs, ovrlp_z)
+    call write_linear_selector(iproc, nproc, bigdft_mpi%mpi_comm, (mod(iformat,10)/=WF_FORMAT_PLAIN), & ! sparse
+         .False., .True., .False., iformat, tmb%linmat%smat(1), ovrlp_z, trim(input%dir_output), "momentum_z", 1)
+    ! deallocation
+    call f_free(psi_der_x)
+    call f_free(psi_der_y)
+    call f_free(psi_der_z)
+    call f_free(psit_c)
+    call f_free(psit_f)
+    call f_free(psit_der_f)
+    call f_free(psit_der_c)
+    call f_free_ptr(ovrlp_x%matrix_compr)
+    call f_free_ptr(ovrlp_y%matrix_compr)
+    call f_free_ptr(ovrlp_z%matrix_compr)
+  end if
 
   ! only do if explicitly activated, but still check for fragment calculation
   if (input%coeff_weight_analysis .and. input%lin%fragment_calculation) then ! .and. input%frag%nfrag>1) then
@@ -1363,8 +1465,17 @@ end if
         ityp=at%astruct%iatype(iat)
         nelec=nelec+at%nelpsp(ityp)
      enddo
+     output_wf = ENUM_TEXT
+     if (mod(input%lin%plotBasisFunctions,10) == 2) then
+        output_wf = ENUM_BINARY
+     else if (mod(input%lin%plotBasisFunctions,10) == 3) then
+        output_wf = ENUM_ETSF
+     end if
+     if (input%lin%plotBasisFunctions>20) then
+        call f_enum_attr(output_wf, ENUM_CUBE)
+     end if
      if (write_full_system) then
-        call writemywaves(iproc,trim(input%dir_output) // 'minBasis',mod(input%lin%plotBasisFunctions,10),&
+        call writemywaves(iproc,trim(input%dir_output) // 'minBasis',output_wf,&
              tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi,nelec,tmb%linmat%smat(3)%nfvctr,tmb%coeff, &
              exportGlr = trim(input%dir_output) // 'KSgrid.dat')
 
@@ -1372,11 +1483,7 @@ end if
         !!     mod(input%lin%plotBasisFunctions,10),tmb,at,rxyz,input%lin%calculate_onsite_overlap)
         !!call write_linear_coefficients(0, trim(input%dir_output)//'KS_coeffs.bin', at, rxyz, &
         !!     tmb%linmat%smat(3)%nfvctr, tmb%orbs%norb, tmb%linmat%smat(3)%nspin, tmb%coeff, tmb%orbs%eval)
-        if (input%lin%plotBasisFunctions>20) then
-            call write_orbital_density(iproc, .true., mod(input%lin%plotBasisFunctions,10), &
-                 trim(input%dir_output)//'SupFun', &
-                 tmb%npsidim_orbs, tmb%psi, tmb%orbs, KSwfn%lzd, at, rxyz, .false., lzd_l=tmb%lzd)
-        else if (input%lin%plotBasisFunctions>10) then
+        if (input%lin%plotBasisFunctions>10 .and. input%lin%plotBasisFunctions<20) then
             call write_orbital_density(iproc, .true., mod(input%lin%plotBasisFunctions,10), &
                  trim(input%dir_output)//'SupFunDens', &
                  tmb%npsidim_orbs, tmb%psi, tmb%orbs, KSwfn%lzd, at, rxyz, .true., lzd_l=tmb%lzd)
@@ -1386,7 +1493,7 @@ end if
      !write as fragments - for now don't write matrices, think later if this is useful/worth the effort
      !(now kernel is done internally in writemywaves)
      if (write_fragments .and. input%lin%fragment_calculation) then
-        call writemywaves_linear_fragments(iproc,'minBasis',mod(input%lin%plotBasisFunctions,10),input%lin%output_mat_format,&
+        call writemywaves_linear_fragments(iproc,'minBasis',output_wf,input%lin%output_mat_format,&
              max(tmb%npsidim_orbs,tmb%npsidim_comp),tmb%Lzd,tmb%orbs,at,rxyz,tmb%psi, &
              trim(input%dir_output),input%frag,ref_frags,tmb%linmat,input%lin%frag_num_neighbours,input%lin%frag_neighbour_cutoff)
 
@@ -1395,7 +1502,7 @@ end if
      end if
   end if
   ! Write the sparse matrices
-  
+
   ! LR: could use write_full_system variable to only write the matrices when requested
   ! LR: but there may be cases where we only write fragment SFs to save on disk space, but still want the full matrices
   ! LR: so for now will leave it as always writing the matrices for the full system, just not the SFs
@@ -1584,7 +1691,7 @@ end if
 
        ! Local variables
        logical :: calculate_overlap, invert_overlap_matrix, calculate_pspandkin, calculate_ham
-       
+
 
        call f_routine(id='scf_kernel')
 
@@ -1601,8 +1708,8 @@ end if
            !if(iproc==0) write(*,'(a,9es14.6)') 'energs', &
            !    energs%ebs, energs%ekin, energs%epot, energs%eproj, energs%ekin+energs%epot+energs%eproj, &
            !         energs%eh, energs%exc, energs%evxc, energs%eion
-       end if          
-           
+       end if
+
        kernel_loop : do it_scc=1,nit_scc
            dmin_diag_it=dmin_diag_it+1
            ! If the hamiltonian is available do not recalculate it
@@ -1664,7 +1771,7 @@ end if
                  !call gather_matrix_from_taskgroups_inplace(iproc, nproc, bigdft_mpi%mpi_comm, tmb%linmat%smat(2), weight_matrix_)
                  do i=1,cdft%num_constraints
                     call deallocate_matrices(weight_matrix_(i))
-                 end do 
+                 end do
                  deallocate(weight_matrix_)
                  call DIIS_free(vdiis)
               else
@@ -2655,7 +2762,6 @@ subroutine output_fragment_rotations(iproc,nat,rxyz,iformat,filename,input_frag,
 
 end subroutine output_fragment_rotations
 
-
 !> Check the relative weight which the support functions have at the
 !! boundaries of the localization regions.
 subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi, psi, crit)
@@ -2666,7 +2772,6 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
   use module_bigdft_mpi
   use module_bigdft_arrays
   use module_bigdft_profiling
-  use locreg_operations, only: boundary_weight
   use locregs
   implicit none
 
@@ -2714,7 +2819,7 @@ subroutine get_boundary_weight(iproc, nproc, orbs, lzd, atoms, crmult, nsize_psi
 
         nsf_per_type(iatype) = nsf_per_type(iatype ) + 1
 
-        weight_normalized = boundary_weight(lzd%hgrids,lzd%glr,lzd%llr(ilr),rad,psi(ind))
+        call boundary_weight_one(weight_normalized, lzd%hgrids,lzd%glr,lzd%llr(ilr),rad,psi(ind))
 
         ind = ind + array_dim(lzd%llr(ilr))
 

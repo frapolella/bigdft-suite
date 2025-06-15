@@ -1814,7 +1814,7 @@ module communications
       use module_bigdft_errors
       use communications_base, only: comms_cubic
       use locregs
-      use locreg_operations, only: Lpsi_to_global2
+      use liborbs_functions
       use module_bigdft_arrays
       use module_bigdft_profiling
       implicit none
@@ -1830,6 +1830,8 @@ module communications
       integer :: psishift1,totshift,iorb,ilr,ldim,Gdim
       real(wp) :: workdum
       real(wp), dimension(:), pointer :: workarr
+      type(wvf_manager) :: manager
+      type(wvf_daub_view) :: daub
 
       call f_routine(id='toglobal_and_transpose')
       call timing(iproc,'Un-TransSwitch','ON')
@@ -1840,26 +1842,23 @@ module communications
          psishift1 = 1
          totshift = 1
          Gdim = max(array_dim(Lzd%Glr)*orbs%norb_par(iproc,0)*orbs%nspinor,&
-               sum(comms%ncntt(0:nproc-1)))
+              sum(comms%ncntt(0:nproc-1)))
          workarr = f_malloc0_ptr(Gdim,id='workarr')
-         !call to_zero(Gdim,workarr)
+         manager = wvf_manager_new(orbs%nspinor)
          do iorb=1,orbs%norbp
             ilr = orbs%inwhichlocreg(iorb+orbs%isorb)
-            ldim = array_dim(Lzd%Llr(ilr))*orbs%nspinor
 
-            !!call Lpsi_to_global(Lzd%Glr,Gdim,Lzd%Llr(ilr),psi(psishift1),&
-            !!     ldim,orbs%norbp,orbs%nspinor,orbs%nspin,totshift,workarr)
-            call Lpsi_to_global2(ldim, gdim, orbs%norbp, &
-                 orbs%nspin, lzd%glr, lzd%llr(ilr), psi(psishift1:), workarr(totshift:))
-            psishift1 = psishift1 + ldim
+            daub = wvf_view_on_daub_glr(manager, lzd%glr, lzd%llr(ilr), &
+                 psi(psishift1), workarr(totshift))
+
+            psishift1 = psishift1 + array_dim(Lzd%Llr(ilr))*orbs%nspinor
             totshift = totshift + array_dim(Lzd%Glr)*orbs%nspinor
          end do
+         call wvf_deallocate_manager(manager)
 
          !reallocate psi to the global dimensions
          call f_free_ptr(psi)
-         psi = f_malloc_ptr(Gdim,id='psi')
-         call vcopy(Gdim,workarr(1),1,psi(1),1) !psi=work
-         call f_free_ptr(workarr)
+         psi => workarr
       end if
 
       if (nproc > 1 .and. present(work)) then
