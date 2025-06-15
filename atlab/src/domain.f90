@@ -245,7 +245,7 @@ contains
          dom%uabc(2,1) * (dom%uabc(1,2) * dom%uabc(3,3) - dom%uabc(3,2) * dom%uabc(1,3)) + &
          dom%uabc(3,1) * (dom%uabc(1,2) * dom%uabc(2,3) - dom%uabc(2,2) * dom%uabc(1,3))
     detuabc = 1d0 / detuabc;
-    
+
     dom%uabci(1,1) = detuabc * (dom%uabc(2,2) * dom%uabc(3,3) - dom%uabc(3,2) * dom%uabc(2,3))
     dom%uabci(2,1) = detuabc * (dom%uabc(3,1) * dom%uabc(2,3) - dom%uabc(2,1) * dom%uabc(3,3))
     dom%uabci(3,1) = detuabc * (dom%uabc(2,1) * dom%uabc(3,2) - dom%uabc(3,1) * dom%uabc(2,2))
@@ -269,7 +269,7 @@ contains
     call f_assert(get_abc_angrad_acell_consistency(dom%abc,dom%angrad,dom%acell)< 1.e-10,&
           'Domain inconsistency: bad definition of angles angrad or acell wrt abc')
 
-    dom%orthorhombic=all(dom%angrad==onehalf*pi)
+    dom%orthorhombic=all(abs(dom%angrad - onehalf*pi) <= epsilon(dom%angrad(1)))
 
     if ((domain_geocode(dom) == 'F' .or. domain_geocode(dom) == 'W') .and. (.not. dom%orthorhombic)) &
          call f_err_throw('For geocode="F","W" the cell must be orthorhombic')
@@ -675,7 +675,7 @@ contains
        return
     end select
   end function factor_to_unit
-  
+
   pure subroutine to_unit_d0(val, from, to)
     implicit none
     real(gp), intent(inout) :: val

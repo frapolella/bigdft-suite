@@ -586,7 +586,7 @@ END SUBROUTINE test_functions_new
 !! the poisson solver, in order to have a reliable analytic comparison.
 !! The parameters of the functions must be adjusted in order to have a sufficiently localized
 !! function in the isolated direction and an explicitly periodic function in the periodic ones.
-!! Beware of the high-frequency components that may falsify the results when hgrid is too high.
+!! Beware of the high-frequency components that may falsify the results when hgrid is too large.
 subroutine test_functions_new2(mesh,acell,a_gauss,mu0,density,potential)
   use yaml_output
   use f_utils

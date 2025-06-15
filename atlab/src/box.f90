@@ -25,7 +25,7 @@ module box
   integer, parameter :: START_=1,END_=2
   integer, parameter :: X_=1,Y_=2,Z_=3
 
-  !> data type which stores all informations of the simulation box. 
+  !> data type which stores all informations of the simulation box.
   !! It contains also the metric for nonorthorhombic cells.
   type cell
      type(domain) :: dom !< data type for the simulation domain
@@ -314,10 +314,11 @@ contains
          rbox(START_,i2)=min(rbox(START_,i2),oxyz(i2)-cutoff*fac(i2))
          rbox(END_,i2)  =max(rbox(END_,i2),oxyz(i2)+cutoff*fac(i2))
         end do
-        do i=1,3
-         if (rbox(START_,i) .lt. 0.0_gp) rbox(START_,i) = 0.0_gp
-         if (rbox(END_,i) .gt. mesh%hgrids(i)*(mesh%ndims(i)-1)) rbox(END_,i) = mesh%hgrids(i)*(mesh%ndims(i)-1)
-        end do
+        !LG: this part is not consistent with the choice in non-ortho, commenting out
+        !do i=1,3
+        ! if (rbox(START_,i) .lt. 0.0_gp) rbox(START_,i) = 0.0_gp
+        ! if (rbox(END_,i) .gt. mesh%hgrids(i)*(mesh%ndims(i)-1)) rbox(END_,i) = mesh%hgrids(i)*(mesh%ndims(i)-1)
+        !end do
     end if
 
   end function cell_cutoff_extrema
@@ -461,7 +462,7 @@ contains
        call f_assert(lz(jz)+bit%i3s-1 == bit%k,'H') !&
        !yaml_toa([lz(jz),bit%k,bit%i3s]))!,&
     end do
-    if (impossible_wrap_on_z) then 
+    if (impossible_wrap_on_z) then
          call f_assert(jz == min(subdims(Z_),bit%i3e-bit%i3s+1),'I') !,&
     !'Error boxit, iz='+iz+', itgtz='+subdims(Z_))
          call f_assert(icnt == itgt_inner,'J')!,&
@@ -995,13 +996,13 @@ contains
     t=mesh%hgrids(dim)*(i-1)
   end function cell_r
 
-  pure function box_iter_square_gd(bit) 
+  pure function box_iter_square_gd(bit)
     implicit none
     type(box_iterator), intent(in) :: bit
     real(gp) :: box_iter_square_gd
 
     box_iter_square_gd=square_gd(bit%mesh%dom,bit%rxyz)
-    
+
   end function box_iter_square_gd
 
   pure function box_iter_closest_r(bit,rxyz,orthorhombic) result(r)
@@ -1021,17 +1022,17 @@ contains
     r=closest_r(bit%mesh%dom,bit%rxyz,rxyz)
 
     if (orthorhombic_) r=rxyz_ortho(bit%mesh%dom,r)
-    
+
   end function box_iter_closest_r
 
-  pure function box_iter_distance(bit,rxyz0) 
+  pure function box_iter_distance(bit,rxyz0)
     implicit none
     type(box_iterator), intent(in) :: bit
     real(gp), dimension(3), intent(in) :: rxyz0
     real(gp) :: box_iter_distance
 
     box_iter_distance=distance(bit%mesh%dom,bit%rxyz,rxyz0)
-    
+
   end function box_iter_distance
 
   pure function box_iter_inside(iter, sub) result(in)
@@ -1055,7 +1056,7 @@ contains
     sub%nbox(:, 2) = UNSET
     sub%nbox(:, 3) = UNSET
   end function subbox_null
-  
+
   elemental pure function subbox_union(sb1, sb2) result(sb)
     implicit none
     type(subbox), intent(in) :: sb1, sb2

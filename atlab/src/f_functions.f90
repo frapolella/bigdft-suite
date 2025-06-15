@@ -51,7 +51,7 @@ module f_functions
 
 
   type, public :: f_function
-     integer :: function_type
+     integer :: function_type = FUNCTION_NULL
      !>parameter of the function that has to be defined
      real(f_double), dimension(MAX_FUNC_PARAMETERS) :: params=0.0_f_double
      !type(kernel_ctx) :: func !<for more elaborate evaluations
