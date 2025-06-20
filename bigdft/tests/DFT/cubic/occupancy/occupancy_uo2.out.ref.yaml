@@ -2329,6 +2329,7 @@ Symbol: Ud,  #Atom  10
  - No convergence within the allowed number of minimization steps
  - KS Hamiltonian is not Hermitian in the subspace, diff: 2.89E-02
  - Wavefunctions not converged after cycle  1
+ - DoLastRunThings triggered without convergence
  - Self-consistent cycle did not meet convergence criteria
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:

@@ -1995,6 +1995,7 @@
  - support function optimization not converged
  - density optimization not converged
  - The support function localization radii might be too small, got 4 warnings
+ - DoLastRunThings triggered without convergence
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
    CPU time (s)                        :  102.70
