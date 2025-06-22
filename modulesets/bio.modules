@@ -22,7 +22,7 @@
   <include href="lowlevel.modules"/>
 
   <distutils id="pdbfixer">
-    <branch repo="pdbfixer" module="1.9.tar.gz" version="1.9" checkoutdir="pdbfixer"
+    <branch repo="pdbfixer" module="1.11.tar.gz" version="1.11" checkoutdir="pdbfixer"
       rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="openmm"/>
@@ -67,8 +67,8 @@
   </distutils>
 
   <distutils id="simtk" supports-non-srcdir-builds='no' >
-    <branch repo="simtk" module="simtk-8.1.1.tar.gz"
-            version="8.1.1" checkoutdir="openmm/python"/>
+    <branch repo="simtk" module="simtk-8.3.0.tar.gz"
+            version="8.3.0" checkoutdir="openmm/python"/>
     <dependencies>
       <dep package="openmm"/>
     </dependencies>
@@ -85,7 +85,7 @@
   </distutils>
 
   <cmake id="openmm" use-ninja="no" supports-non-srcdir-builds='no' force-non-srcdir-builds='no'>
-    <branch repo="openmmarchive" module="8.1.1.tar.gz" version="8.1.1" checkoutdir="openmm"
+	  <branch repo="openmmarchive" module="8.3.0.tar.gz" version="8.3.0" checkoutdir="openmm"
       rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <if condition-unset="no_swig">
@@ -112,7 +112,7 @@
   </cmake>
 
   <distutils id="biopython">
-    <branch repo="biopython" module="biopython-183.tar.gz" version="1.83" checkoutdir="biopython-${version}"
+    <branch repo="biopython" module="biopython-185.tar.gz" version="1.85" checkoutdir="biopython-${version}"
      rename-tarball="biopython-${version}.tar.gz">
     </branch>
   </distutils>
