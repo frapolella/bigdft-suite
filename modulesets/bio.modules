@@ -17,12 +17,11 @@
   <repository type="tarball" name="openff-units" href="https://github.com/openforcefield/openff-units/archive/refs/tags/" />
   <repository type="tarball" name="openff-utilities" href="https://github.com/openforcefield/openff-utilities/archive/refs/tags/" />
   <repository type="tarball" name="openff-nagl" href="https://github.com/openforcefield/openff-nagl/archive/refs/tags/" />
-
   <repository type="tarball" name="pdbfixer" href="https://github.com/openmm/pdbfixer/archive/refs/tags/" />
   <include href="lowlevel.modules"/>
 
   <distutils id="pdbfixer">
-    <branch repo="pdbfixer" module="1.11.tar.gz" version="1.11" checkoutdir="pdbfixer"
+    <branch repo="pdbfixer" module="v1.11.tar.gz" version="1.11" checkoutdir="pdbfixer"
       rename-tarball="${name}-${version}.tar.gz"/>
     <dependencies>
       <dep package="openmm"/>
