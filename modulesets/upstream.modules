@@ -48,9 +48,9 @@
 
   <distutils id="sphinx-fortran">
     <branch repo="L_Sim" module="sphinx-fortran" revision="lsim" />
-    <dependencies>
+    <!-- <dependencies>
       <dep package="lsim-f2py"/>
-    </dependencies>
+    </dependencies> -->
   </distutils>
 
   <distutils id="lsim-f2py">
