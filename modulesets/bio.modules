@@ -123,7 +123,7 @@
   </distutils>
 
   <cmake id="ambertools" use-ninja="no">
-    <branch repo="upstream" module="AmberTools22.tar.bz2" version="22"
+    <branch repo="upstream" module="ambertools25.tar.bz2" version="25"
       checkoutdir="ambertools">
     </branch>
   </cmake>
