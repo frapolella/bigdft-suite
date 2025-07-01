@@ -1079,7 +1079,7 @@ class BioSystem(System):
              BioSystem load function.
 
         Returns:
-            BioSystem: a System population instance
+            BioSystem: a System instance
         """
         from futile.Utils import kw_pop
         kw, version = kw_pop('serialization_version', '1.1', **kwargs)
