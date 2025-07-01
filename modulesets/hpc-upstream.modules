@@ -22,10 +22,33 @@
   <repository type="tarball" name="mdanalysis" href="https://github.com/MDAnalysis/mdanalysis/archive/refs/tags/"/>
   <repository type="tarball" name="onemath" href="https://github.com/uxlfoundation/oneMath/archive/refs/tags/"/>
   <repository type="git" name="dbfftgit" href="https://github.com/intel/"/>
+  <repository type="tarball" name="icd" href="https://github.com/KhronosGroup/OpenCL-ICD-Loader/archive/refs/tags/"/>
+  <repository type="tarball" name="openclheaders" href="https://github.com/KhronosGroup/OpenCL-Headers/archive/refs/tags/"/>
+  <repository type="tarball" name="onetbb" href="https://github.com/uxlfoundation/oneTBB/archive/refs/tags/"/>
 
 
-  <cmake id="onemath" use-ninja="no">
-     <branch repo="onemath"  module="v0.7.tar.gz" version="0.7" checkoutdir="onemath" rename-tarball="${name}-${version}.tar.gz"/>
+  <cmake id="openclheaders" use-ninja="no">
+     <branch repo="openclheaders"  module="v2024.10.24.tar.gz" version="2024.10.24" checkoutdir="openclheaders" rename-tarball="${name}-${version}.tar.gz"/>
+  </cmake>
+
+  <cmake id="icd" use-ninja="no">
+          <branch repo="icd"  module="v2024.10.24.tar.gz" version="2024.10.24" checkoutdir="icd" rename-tarball="${name}-${version}.tar.gz"/>
+    <dependencies>
+       <dep package="openclheaders"/>
+    </dependencies>
+  </cmake>
+
+  <cmake id="onetbb" use-ninja="no">
+     <branch repo="onetbb"  module="v2022.2.0.tar.gz" version="2022.2.0" checkoutdir="onetbb" rename-tarball="${name}-${version}.tar.gz"/>
+  </cmake>
+
+   <cmake id="onemath" use-ninja="no">
+           <branch repo="onemath"  module="v0.7.tar.gz" version="0.7" checkoutdir="onemath" rename-tarball="${name}-${version}.tar.gz"/>
+     <dependencies>
+      <if condition-set="no_intel_gpu">
+         <dep package="onetbb"/>
+      </if>
+    </dependencies>
   </cmake>
 
   <autotools id="libxc" check-target="false" autogen-sh="autoreconf">
@@ -57,7 +80,7 @@
      <dependencies>
       <if condition-set="no_intel_gpu">
          <dep package="levelzero"/>
-         <dep package="intelruntime"/>
+         <dep package="icd"/>
       </if>
     </dependencies>
   </cmake>
@@ -67,13 +90,13 @@
      <dependencies>
       <if condition-set="no_intel_gpu">
          <dep package="levelzero"/>
-         <dep package="intelruntime"/>
+         <dep package="icd"/>
       </if>
     </dependencies>
   </cmake>
 
   <cmake id="levelzero" use-ninja="no">
-     <branch repo="levelzero"  module="v1.13.1.tar.gz" version="1.13.1" checkoutdir="levelzero" rename-tarball="${name}-${version}.tar.gz"/>
+     <branch repo="levelzero"  module="v1.22.4.tar.gz" version="1.22.4" checkoutdir="levelzero" rename-tarball="${name}-${version}.tar.gz"/>
   </cmake>
 
   <cmake id="intelruntime" use-ninja="no">
