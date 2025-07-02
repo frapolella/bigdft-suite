@@ -32,8 +32,12 @@ UNUSED = PS_StressCheck_angchange.f90
 
 EXTRA_DIST =  tols.yaml psaccel.yaml $(OTHERS) $(UNUSED)
 
+MINIAPPS = PS_Program Fock
+
+bin_PROGRAMS = $(MINIAPPS)
+
 if USE_MPI
-mpi_programs = PS_Check PS_Program PS_Exercise Generalized_PSolver Fock PS_StressCheck PSolver_examples
+mpi_programs = $(MINIAPPS) PS_Check PS_Exercise Generalized_PSolver PS_StressCheck PSolver_examples
 mpi_regtest = regtest report
 endif
 
