@@ -47,6 +47,7 @@ program Fock_Operator_Program
     real(f_double), dimension(:,:,:,:), allocatable :: psir,dpsir
     external :: gather_timings
     type(domain) :: dom
+    character(len=256) :: jobname
 
     call f_lib_initialize()
 
@@ -69,7 +70,8 @@ program Fock_Operator_Program
         call PSolver_logo()
     end if
     !initialize memory counting and timings
-    call f_timing_reset(filename='time.yaml',master=iproc==0)
+    jobname = options//'name'
+    call f_timing_reset(filename='time-'//trim(jobname)//'.yaml',master=iproc==0)
     nxyz=options//'ndim'
     geocode=options//'geocode'
     usegpu = options // 'accel'
@@ -360,7 +362,6 @@ contains
         'help_string: Symmetric algorithm (communicate results to the twin process),'//&
         'help_dict: {Allowed values: boolean}}')
 
-
    call yaml_cl_parse_option(parser,&
        '{name: onemkl,'//&
        'default: No,'//&
@@ -372,6 +373,12 @@ contains
        'default: No,'//&
        'help_string: Use oneMATH path of the code, for GPU.'//&
        'help_dict: {Allowed values: Yes, No}}')
+
+   call yaml_cl_parse_option(parser,&
+       '{name: name,'//&
+       'default: Fock,'//&
+       'help_string: Name of the run, for timing file.'//&
+       'help_dict: {Allowed values: string}}')
 
 end subroutine Fock_test_options
 
