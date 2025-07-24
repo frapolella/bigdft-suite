@@ -258,7 +258,11 @@ class Fragment(MutableSequence):
                 for line in xyzfile:
                     self.append(Atom(line))
         elif posinp:
-            units = posinp.get('units', 'angstroem')
+            getred = posinp.get('properties', {}).get('reduced', False)
+            if not getred:
+                units = posinp.get('units', 'angstroem')
+            else:
+                units = 'reduced'
             for atom in posinp['positions']:
                 self.append(Atom(atom, units=units))
         elif astruct:
