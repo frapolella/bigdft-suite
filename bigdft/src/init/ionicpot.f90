@@ -32,7 +32,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use abi_interfaces_numeric, only: abi_derf_ab
   use vdwcorrection
   use yaml_output
-  use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
+  use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC, PSPCODE_AE_FG
   use gaussians
   use box
   use at_domain, only: domain_periodic_dims,domain_geocode
@@ -806,7 +806,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   use module_precisions
   use abi_interfaces_numeric, only: abi_derf_ab
   use public_enums, only: PSPCODE_PAW, PSPCODE_PSPIO, PSPCODE_GTH, PSPCODE_HGH, &
-       & PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
+       & PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC, PSPCODE_AE_FG
   use pspiof_m, only: pspiof_pspdata_get_vlocal, pspiof_potential_t, &
        & pspiof_potential_eval_deriv, pspiof_potential_eval_deriv2, &
        & pspiof_potential_eval, pspiof_pspdata_get_zvalence
@@ -991,6 +991,11 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
            if (at%npspcode(atit%ityp) == PSPCODE_PSPIO) &
                 & pot = pspiof_pspdata_get_vlocal(at%pspio(atit%ityp))
 
+           !if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
+           !     call gaussian_real_space_set(g1,sigma,nterms,factors,lxyz,pows,at%mp_isf)
+           !     call gaussian_real_space_set(g2,sigma,nterms,factors,lxyz,pows,at%mp_isf)
+           !end if
+
            call atomic_charge_density(g,at,atit)
            call set_box_around_gaussian(dpbox%bitp,g,rxyz(1,atit%iat))
            do while(box_next_point(dpbox%bitp))
@@ -999,8 +1004,8 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
               pot_ion(dpbox%bitp%ind)=pot_ion(dpbox%bitp%ind)+raux1(1)
 
               !Create the additional part, should be done also for HGH in fact.
-              if (at%npspcode(atit%ityp) == PSPCODE_PAW .or. &
-                   & at%npspcode(atit%ityp) == PSPCODE_PSPIO) then
+              select case(at%npspcode(atit%ityp))
+              case(PSPCODE_PAW, PSPCODE_PSPIO)
                  !rr1(1)=distance(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
                  rr1(1)=box_iter_distance(dpbox%bitp,rxyz(1,atit%iat))
                  ! Analytical part, to be removed, obtained by Poisson solver.
@@ -1028,9 +1033,21 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
 
                  pot_add(dpbox%bitp%ind) = pot_add(dpbox%bitp%ind) + raux1(1) - tt
                  if (domain_geocode(dpbox%mesh%dom) == 'P') psoff = psoff + raux1(1) - tt
-              end if
+              case(PSPCODE_AE_FG)
+                 ! rr1(1)=box_iter_distance(dpbox%bitp,rxyz(1,atit%iat))
+                 ! a_val = at%psppar(0,1,atit%ityp)
+                 ! b_val = at%psppar(0,2,atit%ityp)
+                 ! c_val = at%psppar(0,3,atit%ityp)
+                 ! !separable part
+              end select
            end do
            call box_iter_expand_nbox(dpbox%bitp)
+           call free_gaussian_real_space(g)
+           !if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
+           !     call free_gaussian_real_space(g1)
+           !     call free_gaussian_real_space(g2)
+           !end if
+
            rholeaked=0.0_dp
 
 !!$           ! hgrid independant estimation of psoffset due to pot_add

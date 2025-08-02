@@ -8,13 +8,13 @@
 !!    For the list of contributors, see ~/AUTHORS
 module public_keys
      implicit none
-   
+
      public ! guess why?
-   
+
      character(len = *), parameter :: MODE_VARIABLES = "mode"
      character(len = *), parameter :: METHOD_KEY = "method"
      character(len = *), parameter :: RUN_NAME_KEY = "name"
-   
+
      character(len = *), parameter :: SKIP_RUN = "skip_run"
      character(len = *), parameter :: PY_HOOKS = "py_hooks"
      character(len = *), parameter :: PLUGINS = "plugins"
@@ -43,7 +43,7 @@ module public_keys
      character(len = *), parameter :: PROJECTION = "projection"
      character(len = *), parameter :: OUTPUT_WF = "output_wf"
      character(len = *), parameter :: OUTPUT_MAT = "output_mat"
-     character(len = *), parameter :: OUTPUT_MATDER = "output_matder"  
+     character(len = *), parameter :: OUTPUT_MATDER = "output_matder"
      character(len = *), parameter :: OUTPUT_COEFF = "output_coeff"
      character(len = *), parameter :: OUTPUT_MULTIPOLE_MATRICES = "output_multipole_matrices"
      character(len = *), parameter :: OUTPUT_MATMUL = "output_matmul"
@@ -73,17 +73,17 @@ module public_keys
      character(len = *), parameter :: MAGNETIC_TORQUE = "magnetic_torque"
      character(len = *), parameter :: SPIN_DYNAMICS = "spin_dynamics"
      character(len = *), parameter :: CENTERS_AUTO = "centers_auto"
-   
+
      character(len = *), parameter :: PSOLVER = "psolver"
-   
+
      character(len = *), parameter :: CHESS = "chess"
      character(len = *), parameter :: NTPOLY = "ntpoly"
-   
+
      character(len = *), parameter :: CODE_LOGO = "Code logo"
      character(len = *), parameter :: OUTPUT_VARIABLES = "output"
      character(len = *), parameter :: ATOMIC_DENSITY_MATRIX = "atomic_density_matrix"
      character(len = *), parameter :: SPATIAL_DOS = "sdos"
-   
+
      character(len = *), parameter :: KPT_VARIABLES = "kpt"
      character(len = *), parameter :: KPT_METHOD = "method"
      character(len = *), parameter :: KPTRLEN = "kptrlen"
@@ -96,7 +96,7 @@ module public_keys
      character(len = *), parameter :: KPTV = "kptv"
      character(len = *), parameter :: NGRANULARITY = "ngranularity"
      character(len = *), parameter :: BAND_STRUCTURE_FILENAME = "band_structure_filename"
-   
+
      character(len = *), parameter :: GEOPT_VARIABLES = "geopt"
      character(len = *), parameter :: GEOPT_METHOD = "method"
      character(len = *), parameter :: NCOUNT_CLUSTER_X = "ncount_cluster_x"
@@ -138,7 +138,7 @@ module public_keys
      character(len = *), parameter :: CUTOFFRATIO = "cutoffratio"
      character(len = *), parameter :: STEEPTHRESH = "steepthresh"
      character(len = *), parameter :: TRUSTR = "trustr"
-   
+
    !MD keywords
      character(len = *), parameter :: MD_VARIABLES = "md"
      character(len = *), parameter :: MDSTEPS = "mdsteps"
@@ -156,7 +156,7 @@ module public_keys
      character(len = *), parameter :: RESTART_POS="restart_pos"
      character(len = *), parameter :: RESTART_VEL="restart_vel"
      character(len = *), parameter :: RESTART_NOSE="restart_nose"
-   
+
      !mode parameter keywords
      character(len = *), parameter :: PLUGIN_ID="plugin_id"
      character(len = *), parameter :: ADD_COULOMB_FORCE_KEY = "add_coulomb_force"
@@ -168,7 +168,7 @@ module public_keys
      character(len = *), parameter :: SECTION_PASSIVATION = "section_passivation"
      character(len = *), parameter :: NAB_OPTIONS = "nab_options"
      character(len = *), parameter :: SIRIUS_CONFIG = "sirius_config"
-   
+
      character(len = *), parameter :: MIX_VARIABLES = "mix"
      character(len = *), parameter :: ISCF = "iscf"
      character(len = *), parameter :: ITRPMAX = "itrpmax"
@@ -180,16 +180,16 @@ module public_keys
      character(len = *), parameter :: ALPHADIIS = "alphadiis"
      character(len = *), parameter :: DIIS_SD_SWITCH_TOLERANCE = 'diis_sd_switch_tolerance'
      character(len = *), parameter :: LPOTENTIAL = "local_potential"
-   
+
      character(len = *), parameter :: SIC_VARIABLES = "sic"
      character(len = *), parameter :: SIC_APPROACH = "sic_approach"
      character(len = *), parameter :: SIC_ALPHA = "sic_alpha"
      character(len = *), parameter :: SIC_FREF = "sic_fref"
-   
+
      character(len = *), parameter :: TDDFT_VARIABLES = "tddft"
      character(len = *), parameter :: TDDFT_APPROACH = "tddft_approach"
      character(len = *), parameter :: DECOMPOSE_PERTURBATION = 'decompose_perturbation'
-   
+
      character(len = *), parameter :: PERF_VARIABLES = "perf"
      character(len = *), parameter :: DEBUG = "debug"
      !character(len = *), parameter :: PROFILING_DEPTH = "profiling_depth"
@@ -251,7 +251,7 @@ module public_keys
      character(len = *), parameter :: CALCULATE_FOE_EIGENVALUES = "calculate_FOE_eigenvalues"
      character(len = *), parameter :: PRECISION_FOE_EIGENVALUES = "precision_FOE_eigenvalues"
      character(len = *), parameter :: CONSIDER_ENTROPY = "consider_entropy"
-   
+
      !keys for linear input variables
      !level keys
      character(len=*), parameter :: LIN_GENERAL     ='lin_general'
@@ -310,7 +310,7 @@ module public_keys
      character(len=*), parameter :: CALCULATE_ONSITE_OVERLAP='calculate_onsite_overlap'
      character(len=*), parameter :: DELTA_PNRM='delta_pnrm'
      character(len=*), parameter :: CDFT_VARIABLES='constrained_dft'
-   
+
      !> Parameters to avoid typos in dictionary keys
      character(len=*), parameter :: ASTRUCT_UNITS = 'units'
      character(len=*), parameter :: ASTRUCT_CELL = 'cell'
@@ -335,7 +335,7 @@ module public_keys
      character(len=*), parameter :: ASTRUCT_ATT_RXYZ_INT_2 = 'rxyz_int_atoms_2'
      character(len=*), parameter :: ASTRUCT_ATT_RXYZ_INT_3 = 'rxyz_int_atoms_3'
      character(len=*), parameter :: ASTRUCT_ATT_ORIG_ID = 'fromNode'
-   
+
      character(len=*), parameter :: GOUT_ENERGY = 'energy (Ha)'
      character(len=*), parameter :: GOUT_FORCES = 'forces (Ha/Bohr)'
      character(len=*), parameter :: FORMAT_KEY = 'format'
@@ -356,49 +356,49 @@ module public_keys
      character(len=*), parameter :: POSINP_SOURCE = 'source'
      character(len=*), parameter :: BABEL_SOURCE = 'babel'
    end module public_keys
-   
-   
+
+
    !> Module identifying constants that have to be used as enumerators
    !! they can be used to define f_enumerator types or directly as integers
    module public_enums
      use f_enums
      implicit none
-   
+
      private !as we use at least one module, private become compulsory
-   
+
      !> Error codes, to be documented little by little
      integer, parameter, public :: BIGDFT_SUCCESS        = 0   !< No errors
      integer, parameter, public :: BIGDFT_UNINITIALIZED  = -10 !< The quantities we want to access seem not yet defined
      integer, parameter, public :: BIGDFT_INCONSISTENCY  = -11 !< Some of the quantities is not correct
      integer, parameter, public :: BIGDFT_INVALID        = -12 !< Invalid entry
-   
+
      !> How to do the partition of the support functions (linear scaling version)
      integer,parameter,public :: LINEAR_PARTITION_SIMPLE = 61
      integer,parameter,public :: LINEAR_PARTITION_OPTIMAL = 62
      integer,parameter,public :: LINEAR_PARTITION_NONE = 63
-   
+
      !> Flags for rhov status
      integer, parameter, public :: EMPTY              = -1980
      integer, parameter, public :: ELECTRONIC_DENSITY = -1979
      integer, parameter, public :: CHARGE_DENSITY     = -1978
      integer, parameter, public :: KS_POTENTIAL       = -1977
      integer, parameter, public :: HARTREE_POTENTIAL  = -1976
-   
+
      !> Flags for the restart (linear scaling only)
      integer, parameter, public :: LINEAR_LOWACCURACY  = 101 !< Low accuracy after restart
      integer, parameter, public :: LINEAR_HIGHACCURACY = 102 !< High accuracy after restart
-   
+
      !> Flags for optimization loop id
      integer, parameter, public :: OPTLOOP_HAMILTONIAN   = 0
      integer, parameter, public :: OPTLOOP_SUBSPACE      = 1
      integer, parameter, public :: OPTLOOP_WAVEFUNCTIONS = 2
      integer, parameter, public :: OPTLOOP_N_LOOPS       = 3
-   
+
      !> Constants to determine between cubic version and linear version
      integer, parameter, public :: CUBIC_VERSION =  0
      integer, parameter, public :: LINEAR_VERSION = 100
      integer, parameter  :: GAUSSIAN_ENHANCEMENT = 102
-   
+
      integer, parameter :: NONE=0
      integer, parameter :: TEXT=1
      integer, parameter :: BINARY=2
@@ -406,28 +406,28 @@ module public_keys
      integer, parameter :: YAML=4
      integer, parameter :: CUBE=22
      integer, parameter :: MPI_NATIVE=4 !<native (i.e. non-portable) MPI format
-   
+
      integer, parameter :: RPA=-1
      integer, parameter :: FXC=-2
      integer, parameter :: SUM_CONTRIBUTIONS=-3
-   
+
      integer, parameter :: TDDFT_TDA=-10
      integer, parameter :: TDDFT_FULL=-11
-   
+
      !> Output wf parameters.
      integer, parameter, public :: WF_FORMAT_NONE       = NONE
      integer, parameter, public :: WF_FORMAT_PLAIN      = TEXT
      integer, parameter, public :: WF_FORMAT_BINARY     = BINARY
      integer, parameter, public :: WF_FORMAT_ETSF       = ETSF
      integer, parameter, public :: WF_FORMAT_YAML       = YAML
-   
+
      !> Output matrix parameters.
      integer, parameter, public :: MATRIX_FORMAT_NONE       = NONE
      integer, parameter, public :: MATRIX_FORMAT_PLAIN      = TEXT
      integer, parameter, public :: MATRIX_FORMAT_BINARY     = BINARY
      integer, parameter, public :: MATRIX_FORMAT_ETSF       = ETSF
      integer, parameter, public :: MATRIX_FORMAT_MPI_NATIVE = MPI_NATIVE
-   
+
      !> Output grid parameters.
      ! with these options we would have
      ! 0 : none
@@ -437,43 +437,43 @@ module public_keys
      integer, parameter, public :: OUTPUT_DENSPOT_NONE    = 0
      integer, parameter, public :: OUTPUT_DENSPOT_DENSITY = 1
      integer, parameter, public :: OUTPUT_DENSPOT_DENSPOT = 2
-   
+
      integer, parameter, public :: OUTPUT_DENSPOT_FORMAT_TEXT = TEXT
      integer, parameter, public :: OUTPUT_DENSPOT_FORMAT_ETSF = ETSF
      integer, parameter, public :: OUTPUT_DENSPOT_FORMAT_CUBE = CUBE
-   
-   
+
+
      !>empty enumerator
      type(f_enumerator), public :: ENUM_EMPTY =f_enumerator('NONE',0,null())
-   
+
      !> enumerators defining the psi policy
      type(f_enumerator), public :: ENUM_SCRATCH =f_enumerator('SCRATCH',10000,null())
      type(f_enumerator), public :: ENUM_MEMORY =f_enumerator('MEMORY',10001,null())
      type(f_enumerator), public :: ENUM_FILE =f_enumerator('FILE',10002,null())
-   
+
      !> enumerators defining the mode
      type(f_enumerator), public :: ENUM_CUBIC =f_enumerator('CUBIC',CUBIC_VERSION,null())
      type(f_enumerator), public :: ENUM_LINEAR =f_enumerator('LINEAR',LINEAR_VERSION,null())
      type(f_enumerator), public :: ENUM_GAUSSIAN =f_enumerator('GAUSSIAN',20002,null())
-   
+
      type(f_enumerator), public :: TDDFT_FULL_ENUM=f_enumerator('full',TDDFT_FULL,null())
      type(f_enumerator), public :: TDDFT_TDA_ENUM=f_enumerator('TDA',TDDFT_TDA,null())
-   
+
      !> enumerators defining the i/o format
      type(f_enumerator), public :: ENUM_TEXT =f_enumerator('TEXT',TEXT,null())
      type(f_enumerator), public :: ENUM_ETSF =f_enumerator('ETSF',ETSF,null())
      type(f_enumerator), public :: ENUM_CUBE =f_enumerator('CUBE',CUBE,null())
      type(f_enumerator), public :: ENUM_BINARY =f_enumerator('BINARY',BINARY,null())
-   
+
      !> enumerator for the dumping of the coupling matrix
      type(f_enumerator), public :: DUMP_COUPLING_MATRIX_RPA_ENUM =f_enumerator('rpa',RPA,null())
      type(f_enumerator), public :: DUMP_COUPLING_MATRIX_FXC_ENUM =f_enumerator('fxc',FXC,null())
      type(f_enumerator), public :: DUMP_COUPLING_MATRIX_SUM_ENUM =f_enumerator('complete',SUM_CONTRIBUTIONS,null())
-   
-   
+
+
      !> enumerators defining the operations
      type(f_enumerator), public :: ENUM_DENSITY =f_enumerator('DENSITY',CHARGE_DENSITY,null())
-   
+
      !> Input wf parameters. @relates module_types::input_variables::inputpsiid @relates inputpsiid
      !! used to define the inputpsiid enumerator and the corresponding attributes
      integer, parameter, public :: INPUT_PSI_EMPTY        = -1000  !< Input PSI to 0
@@ -489,7 +489,7 @@ module public_keys
      integer, parameter, public :: INPUT_PSI_LINEAR_AO    = 100    !< Input PSI for linear from Atomic Orbital
      integer, parameter, public :: INPUT_PSI_MEMORY_LINEAR= 101    !< Input PSI for linear in memory
      integer, parameter, public :: INPUT_PSI_DISK_LINEAR  = 102    !< Input PSI for linear from disk
-   
+
      !> Variables for kernel restart in linear
      integer, parameter, public :: LIN_RESTART_KERNEL       = 0  !< Use kernel
      integer, parameter, public :: LIN_RESTART_COEFF        = 1  !< Use coefficients
@@ -499,12 +499,12 @@ module public_keys
      integer, parameter, public :: LIN_RESTART_FULL_KERNEL  = 5  !< Use kernel from the full system, in the case where both full and fragment kernel is available
      integer, parameter, public :: LIN_RESTART_FULL_COEFF   = 6  !< Use coefficients from the full system, in the case where both full and fragment coefficients are available
      integer, parameter, public :: LIN_RESTART_SMEAR        = 7  !< Use diagonal kernel but add smearing
-   
+
      !> Variables for fragment output
      integer, parameter, public :: OUTPUT_FRAGMENTS_AND_FULL = 0  !< Output both
      integer, parameter, public :: OUTPUT_FRAGMENTS_ONLY     = 1  !< Output fragments only
      integer, parameter, public :: OUTPUT_FULL_ONLY          = 2  !< Output full system onlu
-   
+
      !> Source of the radii coefficients
      integer, parameter, public :: RADII_SOURCE_HARD_CODED = 1
      integer, parameter, public :: RADII_SOURCE_FILE = 2
@@ -515,21 +515,21 @@ module public_keys
           "PSP File    ", &
           "User defined", &
           "Unknown     " /)
-   
-   
-   
+
+
+
      !> SCF mixing parameters (@todo mixing parameters to be added).
      integer, parameter, public :: SCF_KIND_FIXED_POTENTIAL = -2
      integer, parameter, public :: SCF_KIND_GENERALIZED_DIRMIN = -1
      integer, parameter, public :: SCF_KIND_DIRECT_MINIMIZATION = 0
-   
+
      !!!> Function to determine the occupation numbers
      !!integer, parameter, public :: SMEARING_DIST_ERF   = 1  !< Tends to 0 and 1 faster \f$1/2\left[1-erf\left(\frac{E-\mu}{\delta E}\right)\right]\f$
      !!integer, parameter, public :: SMEARING_DIST_FERMI = 2  !< Normal Fermi distribution i.e.\f$\frac{1}{1+e^{E-\mu}/k_BT}\f$
      !!integer, parameter, public :: SMEARING_DIST_COLD1 = 3  !< Marzari's cold smearing with a=-.5634 (bumb minimization)
      !!integer, parameter, public :: SMEARING_DIST_COLD2 = 4  !< Marzari's cold smearing with a=-.8165 (monotonic tail)
      !!integer, parameter, public :: SMEARING_DIST_METPX = 5  !< Methfessel and Paxton (same as COLD with a=0)
-   
+
      !> Target function for the optimization of the basis functions (linear scaling version)
      integer, parameter, public :: TARGET_FUNCTION_IS_TRACE=0
      integer, parameter, public :: TARGET_FUNCTION_IS_ENERGY=1
@@ -551,10 +551,10 @@ module public_keys
      integer, parameter, public :: MIXINGMODE_POT = 21
      integer, parameter, public :: FOE_ACCURATE = 30
      integer, parameter, public :: FOE_FAST = 31
-   
+
      integer, parameter :: MIXING= 1000
      integer, parameter :: DIRMIN= 0
-   
+
      integer, parameter, public :: AB7_MIXING_NONE        = 0
      integer, parameter, public :: AB7_MIXING_EIG         = 1
      integer, parameter, public :: AB7_MIXING_SIMPLE      = 2
@@ -563,32 +563,32 @@ module public_keys
      integer, parameter, public :: AB7_MIXING_CG_ENERGY   = 5
      integer, parameter, public :: AB7_MIXING_CG_ENERGY_2 = 6
      integer, parameter, public :: AB7_MIXING_PULAY       = 7
-   
+
      integer, parameter, public :: AB7_MIXING_POTENTIAL  = 0
      integer, parameter, public :: AB7_MIXING_DENSITY    = 1
-   
+
      integer, parameter, public :: AB7_MIXING_REAL_SPACE    = 1
      integer, parameter, public :: AB7_MIXING_FOURIER_SPACE = 2
-   
+
      type(f_enumerator), public :: MIX_ENUM=f_enumerator('MIXING',MIXING,null())
-   
+
      type(f_enumerator), public :: POT_MIX_ENUM=f_enumerator('MIXING_ON',AB7_MIXING_POTENTIAL,null())
      type(f_enumerator), public :: DEN_MIX_ENUM=f_enumerator('MIXING_ON',AB7_MIXING_DENSITY,null())
-   
+
      type(f_enumerator), public :: RSPACE_MIX_ENUM=f_enumerator('MIXING_SPACE',AB7_MIXING_REAL_SPACE,null())
      type(f_enumerator), public :: FSPACE_MIX_ENUM=f_enumerator('MIXING_SPACE',AB7_MIXING_FOURIER_SPACE,null())
-   
-   
-   
+
+
+
      !> How to update the density kernel during teh support function optimization
      integer, parameter, public :: UPDATE_BY_PURIFICATION = 0
      integer, parameter, public :: UPDATE_BY_FOE = 1
      integer, parameter, public :: UPDATE_BY_RENORMALIZATION = 2
-   
+
      integer, parameter, public :: INPUT_IG_OFF  = 0
      integer, parameter, public :: INPUT_IG_LIG  = 1
      integer, parameter, public :: INPUT_IG_FULL = 2
-   
+
      !> Flags for the input files.
      integer, parameter, public :: INPUTS_NONE  =   0
      integer, parameter, public :: INPUTS_DFT   =   1
@@ -601,7 +601,7 @@ module public_keys
      integer, parameter, public :: INPUTS_FREQ  = 128
      integer, parameter, public :: INPUTS_LIN   = 256
      integer, parameter, public :: INPUTS_FRAG  = 512
-   
+
      !> Type of pseudopotential
      integer, parameter, public :: PSPCODE_UNINITIALIZED = 1
      integer, parameter, public :: PSPCODE_GTH = 2
@@ -609,8 +609,9 @@ module public_keys
      integer, parameter, public :: PSPCODE_PAW = 7
      integer, parameter, public :: PSPCODE_HGH_K = 10
      integer, parameter, public :: PSPCODE_HGH_K_NLCC = 12
+     integer, parameter, public :: PSPCODE_AE_FG = 100
      integer, parameter, public :: PSPCODE_PSPIO = 50
-   
+
      !> Constraint types
      integer, parameter, public :: SPATIAL = 1
      integer, parameter, public :: CHARGE_TRANSFER = 2
@@ -618,12 +619,12 @@ module public_keys
      integer, parameter, public :: OPTICAL = 4
      integer, parameter, public :: SINGLET = 1
      integer, parameter, public :: TRIPLET = 2
-   
+
      !> Output for run modes
      type(f_enumerator), public :: RUN_MODE_CREATE_DOCUMENT = &
           & f_enumerator('RUN_MODE_CREATE_DOCUMENT',1,null())
      type(f_enumerator), parameter, public :: TDPOT_RUN_MODE      =f_enumerator('TDPOT_RUN_MODE',-989,null())
-   
+
      !run modes
      type(f_enumerator), parameter, public :: LENNARD_JONES_RUN_MODE      = &
           & f_enumerator('LENNARD_JONES_RUN_MODE',-1000,null())
@@ -659,6 +660,5 @@ module public_keys
           & f_enumerator('PLUGIN_RUN_MODE',-985,null())
      type(f_enumerator), parameter, public :: SIRIUS_RUN_MODE             = &
           & f_enumerator('SIRIUS_RUN_MODE',-984,null())
-   
+
    end module public_enums
-   

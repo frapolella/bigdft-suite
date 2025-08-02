@@ -386,6 +386,10 @@ contains
          end select
       end if
 
+      !values that have to be retrieved from the AE_PSP
+      ! a => sigma (rloc) = eventually stored in psppar(0,0)
+      ! c => tabulated from the value of a if absent and a in some range (1-12) => stored in psppar(0,1)
+
       ! Optional values.
       if (present(iradii_source)) iradii_source = RADII_SOURCE_HARD_CODED
       if (present(radii_cf))      radii_cf(:)   = UNINITIALIZED(1._gp)

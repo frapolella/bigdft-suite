@@ -66,7 +66,8 @@ module gaussians
      type(f_scalar) :: exponent
      type(f_scalar) :: sigma
      real(gp) :: cutoff=0.0_gp
-     real(dp), dimension(:), pointer :: mpx=>null(),mpy=>null(),mpz=>null()
+     type(f_matrix), dimension(3) :: mp_exps
+     !real(dp), dimension(:), pointer :: mpx=>null(),mpy=>null(),mpz=>null()
   end type gaussian_real_space
 
   public :: gaudim_check,normalize_shell,gaussian_overlap,kinetic_overlap,gauint0,overlap,kinetic
@@ -89,7 +90,7 @@ module gaussians
   public :: gaussian_iter_start, gaussian_iter_next_shell, gaussian_iter_next_gaussian,three_dimensional_density
   public :: gaussian_iter_to_wavelets_separable, gaussian_iter_to_wavelets_collocation
   public :: gaussian_real_space_set,gaussian_radial_value,set_box_around_gaussian
-  public :: spherical_times_gaussian
+  public :: spherical_times_gaussian, free_gaussian_real_space
 
   type, public :: ylm_coefficients
      integer :: n, l, m
@@ -108,6 +109,12 @@ contains
     type(gaussian_real_space), intent(out) :: g
   end subroutine nullify_gaussian_real_space
 
+  subroutine free_gaussian_real_space(g)
+    implicit none
+    type(gaussian_real_space), intent(inout) :: g
+    call f_array_free(g%mp_exps)
+    call nullify_gaussian_real_space(g)
+  end subroutine free_gaussian_real_space
 
   !here the different treatment of the gaussian for multipole preserving can be triggered
   !pure
@@ -206,7 +213,7 @@ contains
 !!$          stop
 !!$       end if
        itmp=bit%inext-1
-       f=get_mp_exps_product(g%nterms,itmp,g%factors)
+       f=get_mp_exps_product(g%nterms,itmp,g%factors,mp_exps=g%mp_exps)
 !!$       do i=1,g%nterms
           !here the distance is calculated in a way that might be better handled
 !!$          bit%tmp(3)=mp_exp(bit%mesh%hgrids(3),rxyz(3),g%exponent,itmp(3),g%lxyz(3,i),domp)
@@ -365,7 +372,7 @@ contains
     use multipole_preserving
     implicit none
     type(box_iterator) :: bit
-    type(gaussian_real_space), intent(in) :: g
+    type(gaussian_real_space), intent(inout) :: g
     real(gp), dimension(3), intent(in) :: rxyz
     !local variables
     integer, dimension(2,3) :: nbox
@@ -375,7 +382,8 @@ contains
     !we might increase the box in each direction for multipole preserving and pass such box to the set_nbox routine
     call box_iter_set_nbox(bit,nbox=nbox)
     if (g%discretization_method==MULTIPOLE_PRESERVING_COLLOCATION)&
-         call mp_gaussian_workarrays(g%nterms,nbox,abs(g%exponent),g%lxyz,rxyz+bit%oxyz,bit%mesh%hgrids)
+         call mp_gaussian_workarrays(g%nterms,nbox,abs(g%exponent),g%lxyz,rxyz+bit%oxyz,bit%mesh%hgrids,&
+               mp_exps=g%mp_exps)
   end subroutine set_box_around_gaussian
 
   !> set the nbox necessary for the Gaussian.
@@ -405,7 +413,7 @@ contains
     use box
     implicit none
     type(box_iterator) :: boxit
-    type(gaussian_real_space), intent(in) :: gaussian
+    type(gaussian_real_space), intent(inout) :: gaussian
     real(gp), intent(in) :: prefactor
     real(gp), dimension(3), intent(in) :: oxyz
     real(gp), dimension(*), intent(inout) :: density
@@ -496,6 +504,7 @@ contains
     !end select
 
     call box_iter_expand_nbox(boxit)
+    call free_gaussian_real_space(gaussian)
 
   end subroutine three_dimensional_density
 
@@ -2360,7 +2369,7 @@ contains
     integer, dimension(2*ylm%l+1) :: nterms
     integer, dimension(nterm_max,3,2*ylm%l+1) :: lxyz
     real(gp), dimension(2,nterm_max,2*ylm%l+1) :: factors
-    
+
     call nullify_gaussian_real_space(g)
     g%sigma = f_scalar(1._gp / sqrt(2._gp * real(expo)), imag(expo))
     g%exponent = expo
