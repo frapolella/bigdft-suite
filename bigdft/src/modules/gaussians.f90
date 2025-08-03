@@ -504,7 +504,6 @@ contains
     !end select
 
     call box_iter_expand_nbox(boxit)
-    call free_gaussian_real_space(gaussian)
 
   end subroutine three_dimensional_density
 
@@ -594,6 +593,7 @@ contains
           bit = lr%bit !use here the real space mesh of the projector locreg
           call three_dimensional_density(bit, grs, sqrt(lr%mesh%volume_element), &
                & rxyz, projector_real%c%mem)
+          call free_gaussian_real_space(grs)
        end do
        tmp = wvf_view_to_daub(projector_real,  psi(1,1,ylm%m))
        !print *,'testRS:',sum(projector_real**2),sum(psi(:,:,ylm%m)**2)

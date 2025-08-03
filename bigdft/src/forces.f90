@@ -384,6 +384,7 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
                enddo
               end do
               call box_iter_expand_nbox(dpbox%bitp)
+              call free_gaussian_real_space(g)
 !!$ end new giuseppe ----------------------------------------------------------------------
 !!$ start old ----------------------------------------------------------------------
 !!$                 frcx=0.0_gp
@@ -674,6 +675,7 @@ subroutine local_forces(iproc,at,rxyz,dpbox,rho,pot,floc,locstrten,charge)
         fzerf=fzerf+xp*Vel*dpbox%bitp%tmp(3)
      end do
      call box_iter_expand_nbox(dpbox%bitp)
+     call free_gaussian_real_space(g)
 !!$ End new loop giuseppe ------------------------------------------------------------------------------------
 !!$!!$ Start old loop ------------------------------------------------------------------------------------
 !!$

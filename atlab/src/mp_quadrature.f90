@@ -154,7 +154,7 @@ module multipole_preserving
       !matrix to be added to allocate the arrays
       if (present(mp_exps)) then
         do i=1,3
-            mp_exps(i)=f_malloc_ptr([1.to.nterms,nbox(1,i).to.nbox(2,i)],id='mp_Exp_i')
+            mp_exps(i)=f_malloc_ptr([1.to.nterms,nbox(1,i).to.nbox(2,i)],id='mp_Exp')
             do it=nbox(1,i),nbox(2,i)
                 do iterm=1,nterms
                 mp_exps(i)%ptr(iterm,it)=&
@@ -164,7 +164,7 @@ module multipole_preserving
         end do
       else
         do i=1,3
-            mp_exps_(i)=f_malloc_ptr([1.to.nterms,nbox(1,i).to.nbox(2,i)],id='mp_Exp_i')
+            mp_exps_(i)=f_malloc_ptr([1.to.nterms,nbox(1,i).to.nbox(2,i)],id='mp_Exp_')
             do it=nbox(1,i),nbox(2,i)
                 do iterm=1,nterms
                 mp_exps_(i)%ptr(iterm,it)=&

@@ -439,7 +439,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
 !!$           call gaussian_real_space_set(g,rlocinv2sq,1,[charge],[0,0,0])
            call atomic_charge_density(g,at,atit)
            call three_dimensional_density(dpbox%bitp,g,-1.0_dp,rxyz(1,atit%iat),pot_ion)
-
+           call free_gaussian_real_space(g)
 !!$           !cutoff of the range
 !!$           cutoff=10.0_gp*rloc
 !!$           if (at%multipole_preserving) then
@@ -570,6 +570,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
               fzerf=fzerf+xp*Vel*dpbox%bitp%tmp(3)
            end do
            call box_iter_expand_nbox(dpbox%bitp)
+           call free_gaussian_real_space(g)
            fion(1,atit%iat) = fion(1,atit%iat) + fxerf
            fion(2,atit%iat) = fion(2,atit%iat) + fyerf
            fion(3,atit%iat) = fion(3,atit%iat) + fzerf
@@ -1833,7 +1834,7 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
 
         call atomic_charge_density(g,at,atit)
         call three_dimensional_density(dpbox%bitp,g,-1.0_dp,[rx,ry,rz],pot_ion)
-
+        call free_gaussian_real_space(g)
 !!!!!-        rloc=at%psppar(0,0,ityp)
 !!!!!-        charge=real(at%nelpsp(ityp),gp)/(2.0_gp*pi*sqrt(2.0_gp*pi)*rloc**3)
 !!!        rloc=at%psppar(0,0,atit%ityp)

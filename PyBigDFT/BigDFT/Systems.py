@@ -233,7 +233,6 @@ class System(MutableMapping):
         """
         return set(at.sym for at in self.get_atoms())
 
-
     def get_posinp(self, units='angstroem', order=None):
         """
         Provide the dictionary which has to be passed to the ``posinp`` value
@@ -1202,9 +1201,9 @@ def system_from_dict_positions(positions, units='angstroem', cell=None,
     from BigDFT.UnitCells import UnitCell
     sys = System()
     if kwargs.get('properties', {}).get('reduced', False):
-       at_units = 'reduced'
+        at_units = 'reduced'
     else:
-       at_units = units
+        at_units = units
     for iat, at in enumerate(positions):
         frag = GetFragId(at, iat)
         if frag not in sys:

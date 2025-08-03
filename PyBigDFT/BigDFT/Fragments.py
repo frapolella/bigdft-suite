@@ -275,13 +275,15 @@ class Fragment(MutableSequence):
                 units = 'reduced'
             for atom in posinp['positions']:
                 # print(atom, at_syms, at_kwargs(atom, at_syms))
-                self.append(Atom(atom, units=units, **at_kwargs(atom, at_syms)))
+                self.append(Atom(atom, units=units,
+                                 **at_kwargs(atom, at_syms)))
         elif astruct:
             units = astruct.get('units', 'angstroem')
             rshift = astruct.get('Rigid Shift Applied (AU)', [0.0, 0.0, 0.0])
             for atom in astruct["positions"]:
                 # print(atom, at_kwargs(atom, at_syms))
-                self.append(Atom(atom, units=units, **at_kwargs(atom, at_syms)))
+                self.append(Atom(atom, units=units,
+                                 **at_kwargs(atom, at_syms)))
             self.translate([-1.0*x for x in rshift])
 
         # Values
