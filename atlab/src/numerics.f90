@@ -22,6 +22,7 @@ module numerics
   !rationals
   !real(db), parameter, public :: =0.0_db
   real(db), parameter, public :: oneosqrtpi=0.564189583547756286948079451560772585844050629328998856844086_db
+  real(db), parameter, public :: oneosqrt2=0.7071067811865475244008443621048490392848359376884740365883398689953662_db
 
   real(db), parameter, public :: one=1.0_db
   real(db), parameter, public :: two=2.0_db
@@ -114,7 +115,7 @@ module numerics
       real(db), intent(in) :: x
       real(db) :: ex
       !local variables
-      
+
       if (x==0.0_db) then
          ex=log(tiny(x))
          return

@@ -850,22 +850,23 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   integer :: iex,iey,iez,ind,indj3,indj23,isx,isy,isz,j1,j2,j3
   integer :: n1i,n2i,n3i,mpnx,mpny,mpnz
   real(gp) :: hxh,hyh,hzh
-  real(gp) :: rloc,cutoff,r2,arg,xp,tt,rx,ry,rz
+  real(gp) :: rloc,cutoff,r2,arg,xp,tt,rx,ry,rz,tts,ttns
   real(gp) :: tt_tot,potxyz,aval,amplitude, alpha
   real(gp) :: rlocinvsq,rlocinv2sq
-  real(gp) :: x,y,z,yp,zp,zsq,yzsq,rholeaked,rholeaked_tot,psoff,psoff_tot
+  real(gp) :: x,y,z,yp,zp,zsq,yzsq,rholeaked,rholeaked_tot,psoff,psoff_tot,v_nonsep_tot, v_sep_tot
+  real(gp) :: v_sep,v_sep_int,v_sep_expected_int,v_nonsep,v_nonsep_int,v_nonsep_expected_int
   !  real(gp), dimension(1) :: raux,rr
   real(wp) :: maxdiff
   real(gp) :: ehart
   logical, dimension(3) :: peri
-  real(dp), dimension(3) :: charges_mpi
+  real(dp), dimension(5) :: charges_mpi
   real(dp), dimension(:), allocatable :: potion_corr, pot_add
   logical, parameter :: pawErfCorrection = .true.
   real(gp), dimension(:), allocatable  :: mpx,mpy,mpz
   !real(dp), dimension(:), allocatable :: den_aux
   type(atoms_iterator) :: atit
   type(box_iterator) :: bitp
-  type(gaussian_real_space) :: g
+  type(gaussian_real_space) :: g,g1,g2,g3
   type(pspiof_potential_t) :: pot
   real(gp), dimension(3) :: center_of_charge_ions
 
@@ -895,6 +896,11 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   ! Recalculated PSoffset on grid for real space potentials.
   psoff = 0._gp
 
+  !AE psp expected values of the integrals, useful to evaluate the collocation error
+  v_sep_expected_int = 0._gp
+  v_nonsep_expected_int = 0._gp
+  v_sep_int = 0._gp
+  v_nonsep_int = 0._gp
   !Creates charge density arising from the ionic PSP cores
   call f_zero(pot_ion(1),n1i*n2i*dpbox%n3pi)
   if (any(at%npspcode == PSPCODE_PAW) .or. any(at%npspcode == PSPCODE_PSPIO)) then
@@ -992,10 +998,11 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
            if (at%npspcode(atit%ityp) == PSPCODE_PSPIO) &
                 & pot = pspiof_pspdata_get_vlocal(at%pspio(atit%ityp))
 
-           !if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
-           !     call gaussian_real_space_set(g1,sigma,nterms,factors,lxyz,pows,at%mp_isf)
-           !     call gaussian_real_space_set(g2,sigma,nterms,factors,lxyz,pows,at%mp_isf)
-           !end if
+           if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
+               call gaussians_AE_FG(atit, at, g1, g2, g3, tts, ttns)
+               v_sep_expected_int = v_sep_expected_int + tts
+               v_nonsep_expected_int = v_nonsep_expected_int + ttns
+           end if
 
            call atomic_charge_density(g,at,atit)
            call set_box_around_gaussian(dpbox%bitp,g,rxyz(1,atit%iat))
@@ -1035,19 +1042,21 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
                  pot_add(dpbox%bitp%ind) = pot_add(dpbox%bitp%ind) + raux1(1) - tt
                  if (domain_geocode(dpbox%mesh%dom) == 'P') psoff = psoff + raux1(1) - tt
               case(PSPCODE_AE_FG)
-                 ! rr1(1)=box_iter_distance(dpbox%bitp,rxyz(1,atit%iat))
-                 ! a_val = at%psppar(0,1,atit%ityp)
-                 ! b_val = at%psppar(0,2,atit%ityp)
-                 ! c_val = at%psppar(0,3,atit%ityp)
-                 ! !separable part
+                call short_range_AE_FG_potential(atit,dpbox%bitp,rxyz(1,atit%iat),at,g1,g2,g3,&
+                     v_sep,v_nonsep)
+                v_sep_int = v_sep_int + v_sep
+                v_nonsep_int = v_nonsep_int + v_nonsep
+                pot_add(dpbox%bitp%ind) = pot_add(dpbox%bitp%ind) + v_sep + v_nonsep
+                if (domain_geocode(dpbox%mesh%dom) == 'P') psoff = psoff + v_sep + v_nonsep
               end select
            end do
            call box_iter_expand_nbox(dpbox%bitp)
            call free_gaussian_real_space(g)
-           !if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
-           !     call free_gaussian_real_space(g1)
-           !     call free_gaussian_real_space(g2)
-           !end if
+           if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
+                call free_gaussian_real_space(g1)
+                call free_gaussian_real_space(g2)
+                call free_gaussian_real_space(g3)
+           end if
 
            rholeaked=0.0_dp
 
@@ -1102,6 +1111,8 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   tt=tt*dpbox%mesh%volume_element!hxh*hyh*hzh
   rholeaked=rholeaked*dpbox%mesh%volume_element!hxh*hyh*hzh
   psoff=psoff*dpbox%mesh%volume_element!hxh*hyh*hzh
+  v_sep_int=v_sep_int*dpbox%mesh%volume_element
+  v_nonsep_int=v_nonsep_int*dpbox%mesh%volume_element
 
   !print *,'test case input_rho_ion',iproc,i3start,i3end,n3pi,2*n3+16,tt
   !if rho_ion is needed for the SCF cycle copy in the array
@@ -1113,6 +1124,8 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
      charges_mpi(1)=tt
      charges_mpi(2)=rholeaked
      charges_mpi(3)=psoff
+     charges_mpi(4)=v_sep_int
+     charges_mpi(5)=v_nonsep_int
 
      !Reduce from all mpi proc
      call fmpi_allreduce(charges_mpi,FMPI_SUM,comm=pkernel%mpi_env%mpi_comm)
@@ -1120,16 +1133,26 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
      tt_tot=charges_mpi(1)
      rholeaked_tot=charges_mpi(2)
      psoff_tot=charges_mpi(3)
+     v_sep_tot=charges_mpi(4)
+     v_nonsep_tot=charges_mpi(5)
   else
      tt_tot=tt
      rholeaked_tot=rholeaked
      psoff_tot=psoff
+     v_sep_tot=v_sep_int
+     v_nonsep_tot=v_nonsep_int
   end if
 
   if (verb) then
      call yaml_comment('Ionic Potential Creation',hfill='-')
      call yaml_map('Total ionic charge',tt_tot,fmt='(f26.12)')
      if (rholeaked_tot /= 0.0_gp) call yaml_map('Leaked charge',rholeaked_tot,fmt='(1pe10.3)')
+     if (abs(v_sep_tot + v_nonsep_tot) /= 0.0_gp) then
+         call yaml_map('AE Separable PSP integral (value, expected, accuracy)',&
+            [v_sep_tot,v_sep_expected_int,v_sep_tot-v_sep_expected_int], fmt='(1pe10.3)')
+         call yaml_map('AE Nonseparable PSP integral (value, expected, accuracy)',&
+               [v_nonsep_tot,v_nonsep_expected_int,v_nonsep_tot-v_nonsep_expected_int], fmt='(1pe10.3)')
+     end if
      quiet = "no "
   else
      quiet = "yes"
