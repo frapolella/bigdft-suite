@@ -560,7 +560,8 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
            !call box_iter_set_nbox(dpbox%bitp,nbox=gaussian_nbox(rxyz(1,atit%iat),dpbox%bitp%mesh,g))
            do while(box_next_point(dpbox%bitp))
               !r = distance(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
-              xp=gaussian_radial_value(g,rxyz(1,atit%iat),dpbox%bitp)/real(g%sigma)**2
+              call get_gaussian_radial_value(xp,g,rxyz(1,atit%iat),dpbox%bitp)
+              xp=xp/real(g%sigma)**2
               !error fucntion per volume element for the integration
               !dpbox%bitp%tmp=closest_r(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
               dpbox%bitp%tmp=box_iter_closest_r(dpbox%bitp,rxyz(1,atit%iat))
@@ -821,6 +822,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   use at_domain, only: domain_periodic_dims,domain_geocode,square_gd
   use module_bigdft_mpi
   use module_bigdft_profiling
+  use f_utils, only: f_savetxt
   implicit none
 
   !Arguments
@@ -903,7 +905,8 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   v_nonsep_int = 0._gp
   !Creates charge density arising from the ionic PSP cores
   call f_zero(pot_ion(1),n1i*n2i*dpbox%n3pi)
-  if (any(at%npspcode == PSPCODE_PAW) .or. any(at%npspcode == PSPCODE_PSPIO)) then
+  if (any(at%npspcode == PSPCODE_PAW) .or. any(at%npspcode == PSPCODE_PSPIO) &
+      .or. any(at%npspcode == PSPCODE_AE_FG)) then
      pot_add = f_malloc0(n1i*n2i*dpbox%n3pi, id = "pot_add")
   end if
 
@@ -998,17 +1001,24 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
            if (at%npspcode(atit%ityp) == PSPCODE_PSPIO) &
                 & pot = pspiof_pspdata_get_vlocal(at%pspio(atit%ityp))
 
+           call atomic_charge_density(g,at,atit)
+           call set_box_around_gaussian(dpbox%bitp,g,rxyz(1,atit%iat))
            if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
                call gaussians_AE_FG(atit, at, g1, g2, g3, tts, ttns)
+               ! print *,'pows,factors',g1%pows(1:g1%nterms),g1%lxyz(:,1:g1%nterms),g1%factors(1:g1%nterms)
+               call set_mp_workarrays(dpbox%bitp,g1,rxyz(1,atit%iat))
+               call set_mp_workarrays(dpbox%bitp,g2,rxyz(1,atit%iat))
+               call set_mp_workarrays(dpbox%bitp,g3,rxyz(1,atit%iat))
+               ! call f_savetxt('Xmp.txt',g1%mp_exps(1)%ptr)
+               ! call f_savetxt('Ymp.txt',g1%mp_exps(2)%ptr)
+               ! call f_savetxt('Zmp.txt',g1%mp_exps(3)%ptr)
                v_sep_expected_int = v_sep_expected_int + tts
                v_nonsep_expected_int = v_nonsep_expected_int + ttns
            end if
-
-           call atomic_charge_density(g,at,atit)
-           call set_box_around_gaussian(dpbox%bitp,g,rxyz(1,atit%iat))
            do while(box_next_point(dpbox%bitp))
               !Take the HGH form for rho_L (long range)
-              raux1(1)=-gaussian_radial_value(g,rxyz(1,atit%iat),dpbox%bitp)
+              call get_gaussian_radial_value(raux1(1),g,rxyz(1,atit%iat),dpbox%bitp)
+              raux1(1)=-raux1(1)
               pot_ion(dpbox%bitp%ind)=pot_ion(dpbox%bitp%ind)+raux1(1)
 
               !Create the additional part, should be done also for HGH in fact.

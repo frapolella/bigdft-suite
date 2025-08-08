@@ -147,7 +147,7 @@ module multipole_preserving
       real(gp), intent(in) :: expo
       real(gp), dimension(3), intent(in) :: rxyz,hgrids
       integer, dimension(2,3), intent(in) :: nbox
-      integer, dimension(nterms,3), intent(in) :: lxyz
+      integer, dimension(3,nterms), intent(in) :: lxyz
       type(f_matrix), dimension(3), intent(inout), optional :: mp_exps
       !Local variables
       integer :: i,iterm,it
@@ -158,7 +158,7 @@ module multipole_preserving
             do it=nbox(1,i),nbox(2,i)
                 do iterm=1,nterms
                 mp_exps(i)%ptr(iterm,it)=&
-                        mp_exp(hgrids(i),rxyz(i),expo,it-1,lxyz(iterm,i),.true.)
+                        mp_exp(hgrids(i),rxyz(i),expo,it-1,lxyz(i,iterm),.true.)
                 end do
             end do
         end do
@@ -168,7 +168,7 @@ module multipole_preserving
             do it=nbox(1,i),nbox(2,i)
                 do iterm=1,nterms
                 mp_exps_(i)%ptr(iterm,it)=&
-                        mp_exp(hgrids(i),rxyz(i),expo,it-1,lxyz(iterm,i),.true.)
+                        mp_exp(hgrids(i),rxyz(i),expo,it-1,lxyz(i,iterm),.true.)
                 end do
             end do
         end do
@@ -339,7 +339,7 @@ module multipole_preserving
             fabsci = fabsci*safe_exp(absci)!,underflow=mn_scf)
             !calculate the integral
             gint = gint + scf_data(i)*fabsci
-            !       print *,'test',i,scf_data(i),fabsci,pgauss,pow,absci
+            !print *,'test',i,scf_data(i),fabsci,pgauss,pow,absci
          end do
       else
          !do i=0,n_scf

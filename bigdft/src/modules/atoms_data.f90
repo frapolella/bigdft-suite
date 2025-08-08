@@ -543,7 +543,7 @@ contains
     astruct_neighbours_next = .true.
   END FUNCTION astruct_neighbours_next
 
-  subroutine gaussians_AE_FG(atit, at, g1, g2, g3, v_sep_int, v_nonsep_int)
+  pure subroutine gaussians_AE_FG(atit, at, g1, g2, g3, v_sep_int, v_nonsep_int)
     use numerics, only: oneosqrt2, oneosqrtpi, pi, twopi, two
     use gaussians
     implicit none
@@ -552,35 +552,45 @@ contains
     type(gaussian_real_space), intent(out) :: g1,g2,g3
     real(gp), intent(out) :: v_sep_int, v_nonsep_int
     !local variables
-    integer :: Z_val
+    integer :: Z_val, mp_isf
     real(gp) :: sigma1, A_val, C_val, sigma2
     integer, dimension(1) :: pows2, pows3
     integer, dimension(2) :: pows1
-    integer, dimension(3,2) :: zeros
+    integer, dimension(3,2) :: zeros!, lxyz1
     real(gp), dimension(1) :: factor2, factor3
     real(gp), dimension(2) :: factor1
+
+    mp_isf=at%mp_isf
+    if (.not. at%multipole_preserving) mp_isf=0
+
     sigma1 = at%psppar(0,0,atit%ityp)
     A_val = at%psppar(0,1,atit%ityp)
     C_val = at%psppar(0,2,atit%ityp)
     Z_val = at%nelpsp(atit%ityp)
+    !print *,'ACZ',A_val,C_val
     factor1(1) = 3*C_val - Z_val*A_val*oneosqrtpi
     factor1(2) = -2*A_val**2*C_val
     pows1(1) = 0
-    pows1(2) = 2
+    pows1(2) = 1 !in powers of r2
+    ! pows1=0
+    ! lxyz1=0
+    ! lxyz1(1,2)=2
+    ! lxyz1(2,3)=2
+    ! lxyz1(3,4)=2
     zeros = 0
     sigma2 = oneosqrt2*sigma1
     factor2(1) = 2*C_val**2
-    pows2(1) = 2
+    pows2(1) = 1 !in powers of r2
     factor3(1) = -2*Z_val*C_val
     pows3 = 0
-    call gaussian_real_space_set(g1,sigma1,2,factor1,zeros,pows1,at%mp_isf)
-    call gaussian_real_space_set(g2,sigma2,1,factor2,zeros,pows2,at%mp_isf)
-    call gaussian_real_space_set(g3,sigma1,1,factor3,zeros,pows3,at%mp_isf)
+    call gaussian_real_space_set(g1,sigma1,2,factor1,zeros,pows1,mp_isf)
+    call gaussian_real_space_set(g2,sigma2,1,factor2,zeros,pows2,mp_isf)
+    call gaussian_real_space_set(g3,sigma1,1,factor3,zeros,pows3,mp_isf)
     v_sep_int = -Z_val * pi / A_val**2 + 3*pi*sqrt(twopi)*C_val**2/(8*A_val**5)
-    v_nonsep_int = 5*Z_val**2*sqrt(twopi)/(6*A_val**3) + 5*Z_val*C_val/(sqrt(two)*A_val**4)
+    v_nonsep_int = -5*Z_val**2*sqrt(twopi)/(6*A_val**3) - 5*Z_val*C_val*pi/(sqrt(two)*A_val**4)
   end subroutine gaussians_AE_FG
 
-  subroutine short_range_AE_FG_potential(atit,bit,rxyz,at,g1,g2,g3,v_sep,v_nonsep)
+  pure subroutine short_range_AE_FG_potential(atit,bit,rxyz,at,g1,g2,g3,v_sep,v_nonsep)
      use numerics, only: safe_erf, onehalf
      use gaussians
      use box
@@ -593,13 +603,14 @@ contains
      real(gp), intent(out) :: v_sep, v_nonsep
      !local variables
      integer :: Z_val
-     real(gp) :: r_val, A_val, erf_val, erfc_val, erfp_val, v_erfc
+     real(gp) :: r_val, A_val, erf_val, erfc_val, erfp_val, v_erfc, tt
 
     !separable part
-    v_sep = gaussian_radial_value(g1,rxyz,bit)
-    v_sep = v_sep + gaussian_radial_value(g2,rxyz,bit)
+    call get_gaussian_radial_value(v_sep,g1,rxyz,bit)
+    call get_gaussian_radial_value(tt,g2,rxyz,bit)
+    v_sep = v_sep + tt
     !non separable part
-    v_nonsep = gaussian_radial_value(g3,rxyz,bit)
+    call get_gaussian_radial_value(v_nonsep,g3,rxyz,bit)
     r_val=box_iter_distance(bit,rxyz)
     A_val = at%psppar(0,1,atit%ityp)
     Z_val = at%nelpsp(atit%ityp)
@@ -608,7 +619,7 @@ contains
     erfc_val = 1.0_gp - erf_val
     erfp_val = onehalf + onehalf*erf_val
     v_erfc = Z_val**2 * erfc_val* erfp_val
-    v_nonsep = v_nonsep + v_erfc
+    v_nonsep = v_nonsep - v_erfc
 end subroutine short_range_AE_FG_potential
 
   !> Determine the gaussian structure related to the given atom

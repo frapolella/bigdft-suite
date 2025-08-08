@@ -75,7 +75,7 @@ module gaussians
   public :: nullify_gaussian_basis, deallocate_gwf, gaussian_basis_null, gaussian_basis_free
 
   public :: gaussian_basis_from_psp, gaussian_basis_from_paw,nullify_gaussian_basis_new,overlap_gain,kinetic_gain
-  public :: gaussian_basis_add_one, init_gaussian_basis
+  public :: gaussian_basis_add_one, init_gaussian_basis, set_mp_workarrays
 
   type, public :: gaussian_basis_iter
      integer :: nshell = 0 !< Number of shells to iter on, read only.
@@ -89,7 +89,7 @@ module gaussians
   end type gaussian_basis_iter
   public :: gaussian_iter_start, gaussian_iter_next_shell, gaussian_iter_next_gaussian,three_dimensional_density
   public :: gaussian_iter_to_wavelets_separable, gaussian_iter_to_wavelets_collocation
-  public :: gaussian_real_space_set,gaussian_radial_value,set_box_around_gaussian
+  public :: gaussian_real_space_set,get_gaussian_radial_value,set_box_around_gaussian
   public :: spherical_times_gaussian, free_gaussian_real_space
 
   type, public :: ylm_coefficients
@@ -117,8 +117,7 @@ contains
   end subroutine free_gaussian_real_space
 
   !here the different treatment of the gaussian for multipole preserving can be triggered
-  !pure
-  function gaussian_radial_value(g,rxyz,bit,ider) result(fr)
+  pure subroutine get_gaussian_radial_value(fr,g,rxyz,bit,ider)
     use numerics
     use box
     use multipole_preserving
@@ -127,9 +126,9 @@ contains
     implicit none
     real(gp), dimension(3), intent(in) :: rxyz
     type(gaussian_real_space), intent(in) :: g
-    type(box_iterator) :: bit
+    type(box_iterator), intent(inout) :: bit
     integer, intent(in), optional :: ider
-    real(gp) :: fr
+    real(gp), intent(out) :: fr
     !local variables
     logical :: domp
     integer :: i,ider_,pow
@@ -178,8 +177,8 @@ contains
        !g%lxyz(:,i). nterms maybe not the same for g%lxyz(:,i) and g%pows.
        ! The implemented approach does not work for mixed conditions, when both
        ! g%lxyz(:,i) and g%pows are /= 0 .
-       tt=0.0_gp
        if (sum(abs(g%pows(:))) == 0) then
+          tt=0.0_gp
           do i=1,g%nterms
              !this should be in absolute coordinates
              val=product(vect**g%lxyz(:,i))
@@ -187,6 +186,8 @@ contains
           end do
           f=fe*tt
        else if (sum(abs(g%pows(:))) /= 0) then
+          tt0=0.0_gp
+          tt1=0.0_gp
           do i=1,g%nterms
              !this should be in absolute coordinates
              tt0=tt0+g%factors(i)*r2**g%pows(i)
@@ -229,11 +230,12 @@ contains
     end if
 
     fr = real(f)
-  end function gaussian_radial_value
+  end subroutine get_gaussian_radial_value
 
   !> Calculate the value of the gaussian described by a sum of spherical harmonics of s-channel with
   !! principal quantum number increased with a given exponent.
   !! the principal quantum numbers admitted are from 1 to 4
+  !pure
   function spherical_times_gaussian(g,rxyz,bit,rhoc,ider) result(f)
     use numerics
     use box
@@ -256,7 +258,7 @@ contains
     !bit%tmp = bit%mesh%hgrids*(bit%inext-2)-rxyz-bit%oxyz
     bit%tmp = bit%rxyz_nbox-rxyz
     r2 = square_gd(bit%mesh%dom,bit%tmp)
-    fe = gaussian_radial_value(g,rxyz(1),bit)
+    call get_gaussian_radial_value(fe,g,rxyz(1),bit)
     f = (rhoc(1)+r2*rhoc(2)+r2**2*rhoc(3)+r2**3*rhoc(4))*fe
     if (ider ==1) then !first derivative with respect to r2
        f=-real(g%exponent)*f+(rhoc(2)+2.0_gp*r2*rhoc(3)+3.0_gp*r2**2*rhoc(4))*fe
@@ -277,7 +279,7 @@ contains
     integer :: n,p,q
     real(gp) :: facn,facq,facpq
 
-    n=pow/2
+    n=pow
     nterms=0
     do p=0,n
        facn=rfac(n-p+1,n)
@@ -307,7 +309,7 @@ contains
     !local variables
     integer :: iA,iB
 
-    nc=0
+    nC=0
     do iA=1,nA
        do iB=1,nB
           nC=nC+1
@@ -351,25 +353,23 @@ contains
        g%pows(1:nterms)=pows
     case(MULTIPOLE_PRESERVING_COLLOCATION)
        !here the pow is not allowed (yet) therefore combine the powers
-       !into separable terms. Assume that the powers here are all even
+       !into separable terms. Assume that the powers here are all in terms of r2
        g%nterms=0
        do iterm=1,nterms
           call expand_r2_power(pows(iterm),factors_tmp,lxyz_tmp,nterms_tmp)
           call multiply_separable_terms(nterms_tmp,factors_tmp,lxyz_tmp,&
-               nterms,f_scalar(1._gp, 0._gp) * factors,lxyz,nC,facC,lxyzC)
+               1,f_scalar(1._gp, 0._gp)*factors(iterm),lxyz(:,iterm),nC,facC,lxyzC)
           g%factors(g%nterms+1:g%nterms+nC)=facC(1:nC)
           g%lxyz(:,g%nterms+1:g%nterms+nC)=lxyzC(:,1:nC)
           g%nterms=g%nterms+nC
        end do
     end select
-
   end subroutine gaussian_real_space_set
 
 
   !>prepare for the discretization of the gaussian in real space
   subroutine set_box_around_gaussian(bit,g,rxyz)
     use box
-    use multipole_preserving
     implicit none
     type(box_iterator) :: bit
     type(gaussian_real_space), intent(inout) :: g
@@ -381,10 +381,20 @@ contains
     nbox=gaussian_nbox(bit%tmp,bit%mesh,g)
     !we might increase the box in each direction for multipole preserving and pass such box to the set_nbox routine
     call box_iter_set_nbox(bit,nbox=nbox)
-    if (g%discretization_method==MULTIPOLE_PRESERVING_COLLOCATION)&
-         call mp_gaussian_workarrays(g%nterms,nbox,abs(g%exponent),g%lxyz,rxyz+bit%oxyz,bit%mesh%hgrids,&
-               mp_exps=g%mp_exps)
+    call set_mp_workarrays(bit,g,rxyz)
   end subroutine set_box_around_gaussian
+
+  subroutine set_mp_workarrays(bit,g,rxyz)
+      use box
+      use multipole_preserving
+      implicit none
+      type(box_iterator), intent(in) :: bit
+      type(gaussian_real_space), intent(inout) :: g
+      real(gp), dimension(3), intent(in) :: rxyz
+      if (g%discretization_method==MULTIPOLE_PRESERVING_COLLOCATION)&
+           call mp_gaussian_workarrays(g%nterms,bit%nbox,abs(g%exponent),g%lxyz,rxyz+bit%oxyz,bit%mesh%hgrids,&
+                 mp_exps=g%mp_exps)
+  end subroutine set_mp_workarrays
 
   !> set the nbox necessary for the Gaussian.
   !! based on the cutoff and on the possible discretization treatment
@@ -440,7 +450,8 @@ contains
        do while(box_next_point(boxit))
           !r = distance(boxit%mesh,boxit%rxyz,oxyz)
           !f(bit%i,bit%j,bit%k) =factor*eval(func,r)
-          density(boxit%ind) = density(boxit%ind)+ prefactor*gaussian_radial_value(gaussian,oxyz,boxit)
+          call get_gaussian_radial_value(r,gaussian,oxyz,boxit)
+          density(boxit%ind) = density(boxit%ind)+ prefactor*r
        end do
        call box_iter_merge(boxit)
        !$omp end parallel

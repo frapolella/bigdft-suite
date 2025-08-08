@@ -302,7 +302,7 @@ contains
       use public_enums
       use dictionaries
       use public_keys, rloc_fake => rloc
-      use numerics, only: oneosqrt2
+      use numerics, only: oneosqrt2, onethird, oneosqrtpi
       implicit none
       !Arguments
       type(dictionary), pointer :: dict
@@ -314,8 +314,8 @@ contains
       real(gp), dimension(3), intent(out), optional :: radii_cf
       !Local variables
       type(dictionary), pointer :: loc
-      character(len = max_field_length) :: str
-      integer :: l, npspcode_, Z_val
+      character(len = max_field_length) :: str, pspcode_
+      integer :: l, Z_val
       real(gp) :: sigma, C_val, A_val, c_v, a_v
 
       ! Default values
@@ -363,9 +363,9 @@ contains
       if (has_key(dict, ELECTRON_NUMBER) .and. present(nelpsp)) nelpsp = dict // ELECTRON_NUMBER
       if (has_key(dict, PSPXC_KEY) .and. present(ixcpsp))       ixcpsp = dict // PSPXC_KEY
       if (present(valid)) then
-          npspcode_ = dict // PSP_TYPE
+          pspcode_ = dict // PSP_TYPE
           valid = valid .and. has_key(dict, ATOMIC_NUMBER) .and. has_key(dict, ELECTRON_NUMBER) .and. &
-             (has_key(dict, PSPXC_KEY) .and. npspcode_ /= PSPCODE_AE_FG)
+             (has_key(dict, PSPXC_KEY) .and. trim(pspcode_) /= 'AE FG')
       end if
       ! Local terms
       if (present(rloc))   rloc      = 0._gp
@@ -1369,7 +1369,7 @@ contains
         real(gp) :: C
         !local variables
         integer :: ia
-        real(gp) :: dist
+        real(gp) :: dist, B
 
         !case corresponding to b==0
         C = -oneosqrtpi*A
@@ -1378,30 +1378,43 @@ contains
         if (abs(dist) > 2.0_gp*epsilon(1.0_gp)) return
         select case(ia)
         case(1)
-         C= -1.408030912305516_gp
+        B = -0.3644229386_gp
+        C = -0.1997666449477563_gp
         case(2)
-         C= -2.758770944171032_gp
+        B = -0.19653418941_gp
+        C = -0.3422424094555126_gp
         case(3)
-         C= -4.108337123686548_gp
+        B = -0.13433604767_gp
+        C = -0.4835443216132690_gp
         case(4)
-         C= -5.457726022502064_gp
+        B = -0.10200558632_gp
+        C = -0.6246689530710252_gp
         case(5)
-         C= -6.807066983352580_gp
+        B = -0.082208090847_gp
+        C = -0.7657456465637817_gp
         case(6)
-         C= -8.156390847045096_gp
+        B = -0.068842562733_gp
+        C = -0.9068052428985374_gp
         case(7)
-         C= -9.505707563859612_gp
+        B = -0.059213661071_gp
+        C = -1.047857692355294_gp
         case(8)
-         C= -10.85502098900413_gp
+        B = -0.05194702841_gp
+        C = -1.188906850142050_gp
         case(9)
-         C= -12.20433280936664_gp
+        B = -0.046268541343_gp
+        C = -1.329954403146807_gp
         case(10)
-         C= -13.55364382865516_gp
+        B = -0.041708946804_gp
+        C = -1.471001155077563_gp
         case(11)
-         C= -14.90295445317268_gp
+        B = -0.037967255428_gp
+        C = -1.612047512237319_gp
         case(12)
-         C= -16.25226489755419_gp
+        B = -0.034841536898_gp
+        C = -1.753093689261075_gp
         end select
+
     end function AE_FG_NC_coeff
 
 end module pseudopotentials

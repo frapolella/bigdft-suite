@@ -32,7 +32,7 @@ module liborbs_functions
   interface wvf_accumulate_gaussian
      module procedure daub_accumulate_gaussian, mesh_accumulate_gaussian
   end interface wvf_accumulate_gaussian
-  
+
   interface wvf_add
      module procedure mesh_add, daub_add
   end interface wvf_add
@@ -335,7 +335,7 @@ contains
        scpr2 = scpr2 + scpr ** 2
     end do
   end subroutine wvf_precondition
-  
+
   subroutine wvf_precondition_ocl(view, ncong, eval, eval_zero, scpr2, &
        ekin, b, ocl_sumrho, ocl_precond, p_addr, h_addr, offset, kpt, ncplx)
     use liborbs_precisions
@@ -390,7 +390,7 @@ contains
             ocl_sumrho, ocl_precond, p_addr, h_addr, offset)
     end do
   end subroutine wvf_precondition_ocl
-  
+
   subroutine wvf_add_noise(view, factor, id)
     use liborbs_precisions
     use numerics, only: twopi
@@ -578,7 +578,7 @@ contains
          lxyz_(3), view%lr%nboxc(1,3), view%lr%mesh_coarse%ndims(3)-1, &
          ml3, mu3, wpr%wprojz(sh(3)), &
          wpr%work, size(wpr%work, 1)-1, peri(3), cut)
-    
+
     call next_work_array_tensor_prod(view%manager, isfull)
     if (isfull) then
        call release_work_array_tensor_prod(view%manager, view)
@@ -662,6 +662,7 @@ contains
                prefactor * gaussian_radial_value(expo, rxyz, &
                nterms, factors(1, icomp), lxyz, boxit, mp_isf)
        end do
+       call box_iter_merge(boxit)
        !$omp end parallel
     end do
 

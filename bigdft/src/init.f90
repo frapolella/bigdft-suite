@@ -86,7 +86,7 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
   use module_types
   use gaussians, only: gaussian_basis_from_psp
   use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, &
-       & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO
+       & PSPCODE_HGH_K_NLCC, PSPCODE_PSPIO, PSPCODE_AE_FG
   use ao_inguess, only: lmax_ao
   use locregs
   use liborbs_functions
@@ -145,10 +145,8 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
         nl%pbasis(ireg)%rxyz = rxyz(:, ireg)
         nl%pbasis(ireg)%radius = at%radii_cf(ityp,3) * cpmult
         nl%pbasis(ireg)%fine_radius = at%radii_cf(ityp,2) * fpmult
-        if (at%npspcode(ityp) == PSPCODE_GTH .or. &
-             & at%npspcode(ityp) == PSPCODE_HGH .or. &
-             & at%npspcode(ityp) == PSPCODE_HGH_K .or. &
-             & at%npspcode(ityp) == PSPCODE_HGH_K_NLCC) then
+        select case(at%npspcode(ityp))
+        case(PSPCODE_GTH,PSPCODE_HGH,PSPCODE_HGH_K,PSPCODE_HGH_K_NLCC,PSPCODE_AE_FG)
            nl%pbasis(ireg)%kind = PROJ_DESCRIPTION_GAUSSIAN
            call gaussian_basis_from_psp(1, onevec, nl%pbasis(ireg)%rxyz, &
                 & at%psppar(:,:,ityp:ityp), 1, nl%pbasis(ireg)%gbasis)
@@ -170,14 +168,14 @@ subroutine createProjectorsArrays(lr,rxyz,at,orbs,&
            end if
            totzerovol=totzerovol+zerovol
            totfullvol=totfullvol+fullvol
-        else if (at%npspcode(ityp) == PSPCODE_PSPIO) then
+        case(PSPCODE_PSPIO)
            call rfunc_basis_from_pspio(nl%pbasis(ireg), at%pspio(ityp))
-        else if (at%npspcode(ityp) == PSPCODE_PAW) then
+        case(PSPCODE_PAW)
            call rfunc_basis_from_paw(nl%pbasis(ireg), at%pawrad(ityp), at%pawtab(ityp))
-        else
+        case default
            call f_err_throw("Unknown PSP code for atom " // trim(yaml_toa(ireg)), &
                 & err_name = 'BIGDFT_RUNTIME_ERROR')
-        end if
+        end select
         do l = 0, lmax_ao
            !setup the iagamma array in the case of needed density matrix
            if (at%dogamma(l, ireg) .and. (at%psppar(l+1,1,ityp) /= 0.0_gp)) then
@@ -1734,7 +1732,7 @@ subroutine input_wf_diag(iproc,nproc,at,denspot,&
   !call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=comms%nvctr_par(0:,1:))
   ! LG: Solution to avoid the array copy
   basedist=>f_subptr(comms%nvctr_par(0,1),size=nproc*orbse%nkpts)
-  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=basedist) 
+  call orbitals_communicators(iproc,nproc,Lzd%Glr,orbse,commse,basedist=basedist)
 
 
   !use the eval array of orbse structure to save the original values
