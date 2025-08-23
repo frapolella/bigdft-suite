@@ -2543,6 +2543,20 @@ linear_fragments:
     adjust_kernel_iterations: No
     adjust_kernel_threshold: No
 
+linear_convergence:
+  COMMENT: Parameters to supplement linear to help with convergence.
+  DESCRIPTION: |
+         Include this profile with linear if you have convergence problems.
+  lin_kernel:
+    rpnrm_cv: 1e-10
+  lin_general:
+    nit: 100
+  lin_basis:
+    nit: 2
+  perf:
+    adjust_kernel_iterations: No
+    adjust_kernel_threshold: No
+
 md:
   COMMENT: Molecular dynamics input parameters for H2O molecules
   geopt:
