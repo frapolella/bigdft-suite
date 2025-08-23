@@ -881,6 +881,7 @@
  - Odd number of electrons, no closed shell system
  - support function optimization not converged
  - density optimization not converged
+ - DoLastRunThings triggered without convergence
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
    CPU time (s)                        :  11.03

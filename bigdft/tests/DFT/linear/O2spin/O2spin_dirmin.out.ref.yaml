@@ -3886,6 +3886,7 @@
  - density optimization not converged
  - multiply the gradient by 2.0, check this!
  - divide the band stucture energy by 2.0, check this!
+ - DoLastRunThings triggered without convergence
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
    CPU time (s)                        :  76.96

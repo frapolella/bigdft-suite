@@ -2096,6 +2096,7 @@
  - The support function localization radii might be too small, got 6 warnings
  - The support function localization radii might be too small, got 5 warnings
  - oscillation of the energy, increase counter
+ - DoLastRunThings triggered without convergence
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
    CPU time (s)                        :  157.61
