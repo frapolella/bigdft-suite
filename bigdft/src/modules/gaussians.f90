@@ -333,6 +333,7 @@ contains
     !local variables
     integer :: nterms_tmp,nC,iterm
     real(gp), dimension(NTERM_MAX_RS) :: factors_tmp
+    type(f_scalar), dimension(1) :: facB
     type(f_scalar), dimension(NTERM_MAX_RS) :: facC
     integer, dimension(3,NTERM_MAX_RS) :: lxyz_tmp,lxyzC
 
@@ -356,9 +357,10 @@ contains
        !into separable terms. Assume that the powers here are all in terms of r2
        g%nterms=0
        do iterm=1,nterms
+          facB(1)=f_scalar(1._gp, 0._gp)*factors(iterm)
           call expand_r2_power(pows(iterm),factors_tmp,lxyz_tmp,nterms_tmp)
           call multiply_separable_terms(nterms_tmp,factors_tmp,lxyz_tmp,&
-               1,f_scalar(1._gp, 0._gp)*factors(iterm),lxyz(:,iterm),nC,facC,lxyzC)
+               1,facB,lxyz(:,iterm),nC,facC,lxyzC)
           g%factors(g%nterms+1:g%nterms+nC)=facC(1:nC)
           g%lxyz(:,g%nterms+1:g%nterms+nC)=lxyzC(:,1:nC)
           g%nterms=g%nterms+nC
