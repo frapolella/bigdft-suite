@@ -24,7 +24,7 @@ module multipole_preserving
   integer :: n_scf=-1      !< Number of points of the allocated data
   integer :: nrange_scf=0  !< Range of the integration [-nrange_scf/2+1,nrange_scf/2+1]
   real(gp), dimension(:), allocatable :: scf_data !< Values for the interpolating scaling functions points
-  type(f_matrix), dimension(3), save :: mp_exps !< Refcounted arrays to precalculate the coefficients
+  type(f_matrix), dimension(3), save :: mp_exps_ !< Refcounted arrays to precalculate the coefficients
 
   !> log of the minimum value of the scf data
   !! to avoid floating point exceptions while multiplying with it
@@ -140,44 +140,66 @@ module multipole_preserving
 
 
     !> Build the work arrays
-    subroutine mp_gaussian_workarrays(nterms,nbox,expo,lxyz,rxyz,hgrids)
+    subroutine mp_gaussian_workarrays(nterms,nbox,expo,lxyz,rxyz,hgrids,mp_exps)
       implicit none
       !Arguments
       integer, intent(in) :: nterms
       real(gp), intent(in) :: expo
       real(gp), dimension(3), intent(in) :: rxyz,hgrids
       integer, dimension(2,3), intent(in) :: nbox
-      integer, dimension(nterms,3), intent(in) :: lxyz
+      integer, dimension(3,nterms), intent(in) :: lxyz
+      type(f_matrix), dimension(3), intent(inout), optional :: mp_exps
       !Local variables
       integer :: i,iterm,it
       !matrix to be added to allocate the arrays
-      do i=1,3
-         mp_exps(i)=f_malloc_ptr([1.to.nterms,nbox(1,i).to.nbox(2,i)],id='mp_Exp_i')
-         do it=nbox(1,i),nbox(2,i)
-            do iterm=1,nterms
-               mp_exps(i)%ptr(iterm,it)=&
-                    mp_exp(hgrids(i),rxyz(i),expo,it-1,lxyz(iterm,i),.true.)
+      if (present(mp_exps)) then
+        do i=1,3
+            mp_exps(i)=f_malloc_ptr([1.to.nterms,nbox(1,i).to.nbox(2,i)],id='mp_Exp')
+            do it=nbox(1,i),nbox(2,i)
+                do iterm=1,nterms
+                mp_exps(i)%ptr(iterm,it)=&
+                        mp_exp(hgrids(i),rxyz(i),expo,it-1,lxyz(i,iterm),.true.)
+                end do
             end do
-         end do
-      end do
+        end do
+      else
+        do i=1,3
+            mp_exps_(i)=f_malloc_ptr([1.to.nterms,nbox(1,i).to.nbox(2,i)],id='mp_Exp_')
+            do it=nbox(1,i),nbox(2,i)
+                do iterm=1,nterms
+                mp_exps_(i)%ptr(iterm,it)=&
+                        mp_exp(hgrids(i),rxyz(i),expo,it-1,lxyz(i,iterm),.true.)
+                end do
+            end do
+        end do
+      end if
 
     end subroutine mp_gaussian_workarrays
 
 
-    pure function get_mp_exps_product(nterms,ival,factors) result(f)
+    pure function get_mp_exps_product(nterms,ival,factors, mp_exps) result(f)
       implicit none
       integer, intent(in) :: nterms
       type(f_scalar), dimension(nterms), intent(in) :: factors
       integer, dimension(3), intent(in) :: ival
+      type(f_matrix), dimension(3), intent(in), optional :: mp_exps
       type(f_scalar) :: f
       !local variables
       integer :: iterm
       f=0.0_gp
-      do iterm=1,nterms
-         f=f+mp_exps(1)%ptr(iterm,ival(1))*&
-              mp_exps(2)%ptr(iterm,ival(2))*&
-              mp_exps(3)%ptr(iterm,ival(3))*factors(iterm)
-      end do
+      if (present(mp_exps)) then
+        do iterm=1,nterms
+            f=f+mp_exps(1)%ptr(iterm,ival(1))*&
+                mp_exps(2)%ptr(iterm,ival(2))*&
+                mp_exps(3)%ptr(iterm,ival(3))*factors(iterm)
+        end do
+      else
+        do iterm=1,nterms
+            f=f+mp_exps_(1)%ptr(iterm,ival(1))*&
+                mp_exps_(2)%ptr(iterm,ival(2))*&
+                mp_exps_(3)%ptr(iterm,ival(3))*factors(iterm)
+        end do
+      end if
     end function get_mp_exps_product
 
 
@@ -221,7 +243,7 @@ module multipole_preserving
       mn_scf=0.0_gp
       nrange_scf=0
       call f_free(scf_data)
-      call f_array_free(mp_exps)
+      call f_array_free(mp_exps_)
 
     end subroutine finalize_real_space_conversion
 
@@ -317,7 +339,7 @@ module multipole_preserving
             fabsci = fabsci*safe_exp(absci)!,underflow=mn_scf)
             !calculate the integral
             gint = gint + scf_data(i)*fabsci
-            !       print *,'test',i,scf_data(i),fabsci,pgauss,pow,absci
+            !print *,'test',i,scf_data(i),fabsci,pgauss,pow,absci
          end do
       else
          !do i=0,n_scf

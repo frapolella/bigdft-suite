@@ -225,6 +225,14 @@ class System(MutableMapping):
             for at in self[frag]:
                 yield at
 
+    def get_types(self):
+        """Returns a set of the atom types of the system.
+
+        Returns:
+            set: the Set of th atom types of the system.
+        """
+        return set(at.sym for at in self.get_atoms())
+
     def get_posinp(self, units='angstroem', order=None):
         """
         Provide the dictionary which has to be passed to the ``posinp`` value
@@ -1174,7 +1182,7 @@ def flatten_from_view(target, view):
 
 
 def system_from_dict_positions(positions, units='angstroem', cell=None,
-                               **useless_kwargs):
+                               **kwargs):
     """
     Build a system from a set of positions from a dictionary whose yaml
     serialisation is compliant with the BigDFT yaml position format
@@ -1192,17 +1200,21 @@ def system_from_dict_positions(positions, units='angstroem', cell=None,
     from BigDFT.Fragments import Fragment
     from BigDFT.UnitCells import UnitCell
     sys = System()
+    if kwargs.get('properties', {}).get('reduced', False):
+        at_units = 'reduced'
+    else:
+        at_units = units
     for iat, at in enumerate(positions):
         frag = GetFragId(at, iat)
         if frag not in sys:
             sys[frag] = Fragment()
-        sys[frag].append(Atom(at, units=units))
+        sys[frag].append(Atom(at, units=at_units))
     if cell is not None:
         sys.cell = UnitCell(cell=cell, units=units)
     return sys
 
 
-def system_from_log(log, fragmentation=None):
+def system_from_log(log, fragmentation=None, at_syms={}):
     """
     This function returns a :class:`~BigDFT.Fragment.System` class out of a
     logfile. If the logfile contains information about fragmentation and atomic
@@ -1219,6 +1231,8 @@ def system_from_log(log, fragmentation=None):
            The possible values are ``atomic`` and ``full``, in which case the
            system as as many fragments as the number of atoms, or only one
            fragment, respectively.
+       at_syms (dict): Atomic symbols to be used for atoms instantiation.
+           Enable the user to specify how to interpret custom atomic names.
     Returns:
         (BigDFT.Systems.System): The instance of the class containing
         fragments.
@@ -1231,11 +1245,11 @@ def system_from_log(log, fragmentation=None):
     posinp = log.log.get('posinp')
     useless_posinp = posinp is None or isinstance(posinp, str)
     if not useless_posinp:
-        full_system[name] = Fragment(posinp=posinp)
+        full_system[name] = Fragment(posinp=posinp, at_syms=at_syms)
         cell = UnitCell(cell=posinp.get('cell'),
                         units=posinp.get('units', 'angstroem'))
     else:
-        full_system[name] = Fragment(astruct=log.astruct)
+        full_system[name] = Fragment(astruct=log.astruct, at_syms=at_syms)
         cell = UnitCell(cell=log.astruct.get('cell'),
                         units=log.astruct.get('units', 'angstroem'))
     full_system.cell = cell
@@ -1251,6 +1265,8 @@ def system_from_log(log, fragmentation=None):
             atomic_system['ATOM:' + str(iat)] = Fragment([at])
         return atomic_system
     else:
+        frag_system = System()
+        frag_system.cell = cell
         frag_dict = {}
         for iat, tupl in enumerate(zip(posinp['positions'],
                                        full_system[name])):
@@ -1262,8 +1278,6 @@ def system_from_log(log, fragmentation=None):
                 frag_dict[fragid] = [obj]
             else:
                 frag_dict[fragid].append(obj)
-        frag_system = System()
-        frag_system.cell = cell
         for fragid in frag_dict:
             frag_system[fragid] = Fragment(frag_dict[fragid])
         return frag_system

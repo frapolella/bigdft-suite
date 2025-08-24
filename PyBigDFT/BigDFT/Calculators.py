@@ -644,7 +644,7 @@ class SystemCalculator(Runner):
           absolute. Copied into `run_dir` if not existing. If it is a
           dictionary, it is a representation of the atomic position.
           For extensions which are supported externally of the bigdft
-          executable, the system is read by the IO module and converted 
+          executable, the system is read by the IO module and converted
           into a posinp class.
 
         Returns:

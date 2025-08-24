@@ -230,6 +230,8 @@ class Fragment(MutableSequence):
       astruct (dict): a BigDFT atomic structure style dictionary.
       system (BigDFT.Systems.System): a BigDFT system, esssentially this
         reduces many fragments into a single fragment.
+      at_syms (dict): Atomic symbols to be used for atoms instantiation.
+        Enable the user to specify how to interpret custom atomic names.
 
     .. todo::
        Define and describe if this API is also suitable for solid-state
@@ -238,9 +240,17 @@ class Fragment(MutableSequence):
     """
 
     def __init__(self, atomlist=None, xyzfile=None, posinp=None, astruct=None,
-                 system=None):
+                 system=None, at_syms={}):
         from BigDFT.Atoms import Atom
         self.atoms = []
+
+        def at_kwargs(atom, at_syms):
+            kw = {}
+            for k, v in at_syms.items():
+                if k in atom:
+                    kw = {'sym': v}
+                    break
+            return kw
 
         if system is not None:
             self._system_to_fragment(system)
@@ -258,14 +268,22 @@ class Fragment(MutableSequence):
                 for line in xyzfile:
                     self.append(Atom(line))
         elif posinp:
-            units = posinp.get('units', 'angstroem')
+            getred = posinp.get('properties', {}).get('reduced', False)
+            if not getred:
+                units = posinp.get('units', 'angstroem')
+            else:
+                units = 'reduced'
             for atom in posinp['positions']:
-                self.append(Atom(atom, units=units))
+                # print(atom, at_syms, at_kwargs(atom, at_syms))
+                self.append(Atom(atom, units=units,
+                                 **at_kwargs(atom, at_syms)))
         elif astruct:
             units = astruct.get('units', 'angstroem')
             rshift = astruct.get('Rigid Shift Applied (AU)', [0.0, 0.0, 0.0])
             for atom in astruct["positions"]:
-                self.append(Atom(atom, units=units))
+                # print(atom, at_kwargs(atom, at_syms))
+                self.append(Atom(atom, units=units,
+                                 **at_kwargs(atom, at_syms)))
             self.translate([-1.0*x for x in rshift])
 
         # Values

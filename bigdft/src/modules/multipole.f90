@@ -506,7 +506,7 @@ module multipole
 
                call atomic_cores_charge_density(g,at,ep%mpl(impl))
                call three_dimensional_density(denspot%dpbox%bitp,g,-1.0_dp,[rx,ry,rz],density_cores)
-
+               call free_gaussian_real_space(g)
                !!call gaussian_density(perx, pery, perz, n1i, n2i, n3i, nbl1, nbl2, nbl3, i3s, n3pi, hxh, hyh, hzh, &
                !!     rx, ry, rz, &
                !!     ep%mpl(impl)%sigma(0), nelpsp(impl), at%multipole_preserving, use_iterator, at%mp_isf, &
