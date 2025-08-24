@@ -707,6 +707,7 @@ Iteration quality: {iter:  6, res:  3.43312059415071477E-05}],
  WARNINGS:
  - No convergence within the allowed number of minimization steps
  - Wavefunctions not converged after cycle  1
+ - DoLastRunThings triggered without convergence
  - Self-consistent cycle did not meet convergence criteria
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:

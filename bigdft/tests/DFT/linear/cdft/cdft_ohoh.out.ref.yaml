@@ -3018,6 +3018,7 @@
  - Inconsistency in Tr(H), check your cutoff radii
  - support function optimization not converged
  - density optimization not converged
+ - DoLastRunThings triggered without convergence
   #-------------------------------------------------------------------- Timing for root process
  Timings for root process:
    CPU time (s)                        :  40.26
