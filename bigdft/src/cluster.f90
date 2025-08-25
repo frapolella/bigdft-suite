@@ -752,11 +752,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      & in)
      infocode = optLoop%infocode
 
-     !if we are in the last_run case, validate the last_run only for the last cycle
-     !do the last_run things regardless of infocode
-     !nrepmax=0 is needed for the Band Structure calculations
-     DoLastRunThings=(in%last_run == 1 .and. optLoop%nrepmax == 0) .or. &
-          & (in%last_run == 1 .and. optLoop%itrep >= optLoop%nrepmax)
               !print the energies only if they are meaningful
      energy = energs%energy
      !Davidson is set to false first because used in deallocate_before_exiting
@@ -895,15 +890,13 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
   end if skip_if_linear
 
   !last run things has to be done:
-  !if it is the last run and the infocode is zero or one
-  !if infocode is not zero but the last run has been done for nrepmax times
-  if ((in%last_run == 1 .and. infocode == 1) .or. DoLastRunThings) then
-    if (iproc == 0) then
-       call yaml_comment("DoLastRunThings triggered without convergence")
-    end if
-    DoLastRunThings = .true.
+  !if we are in the last_run case, validate the last_run only for the last cycle
+  !do the last_run things regardless of infocode
+  DoLastRunThings=(in%last_run == 1)
+
+  if (DoLastRunThings .and. infocode == 1 .and. iproc == 0) then
+     call yaml_warning("DoLastRunThings triggered without convergence")
   end if
-  DoLastRunThings= (in%last_run == 1 .and. infocode == 0) .or. DoLastRunThings
 
   !analyse the possibility to calculate Davidson treatment
   !(nvirt > 0 .and. in%inputPsiId == 0)
