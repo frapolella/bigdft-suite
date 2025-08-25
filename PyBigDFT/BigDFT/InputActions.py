@@ -896,7 +896,8 @@ def set_psp_AE(inp, scales):
     Defines the AE pseudopotential for the provided elements
 
     Arguments:
-        scales (dict): dictionay of {element: scale} determining the nature of the PSP
+        scales (dict): dictionay of {element: scale} determining
+             the nature of the PSP.
     """
     from BigDFT.Atoms import _atomic_number
     for element, a_val in scales.items():
