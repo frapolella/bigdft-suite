@@ -458,15 +458,16 @@ class SystemCalculator(Runner):
         if posinp is not None:
             local_input['posinp'] = self._posinp_dictionary_value(posinp)
 
-        # Creating the yaml input file
-        if 'input' in self.run_options:
-            input_file = self._get_inputfilename()
-        elif 'run_names' not in self.run_options:
-            input_file = os.path.join(self.run_dir, 'default.yaml')
+        # Creating the yaml input file (for a single run case)
+        if 'run_names' not in self.run_options:
+            if 'input' in self.run_options:
+                input_file = self._get_inputfilename()
+            else:
+                input_file = os.path.join(self.run_dir, 'default.yaml')
 
-        if self.run_options['verbose']:
-            safe_print('Creating the yaml input file "%s"' % input_file)
-        Y.dump(local_input, filename=input_file)
+            if self.run_options['verbose']:
+                safe_print('Creating the yaml input file "%s"' % input_file)
+            Y.dump(local_input, filename=input_file)
         return {'command': self._get_command()}
 
     def process_run(self, command):
@@ -590,7 +591,7 @@ class SystemCalculator(Runner):
             if outdir:
                 command += ' -d ' + outdir
             if taskgroup_size:
-                command += ' -t ' + taskgroup_size
+                command += ' -t ' + str(taskgroup_size)
             if self.run_options['skip']:
                 command += ' -s Yes'
         return command
