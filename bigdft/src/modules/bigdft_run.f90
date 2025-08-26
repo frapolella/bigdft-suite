@@ -2221,7 +2221,7 @@ contains
           exit loop_cluster
        case(2) !too big residue after restart, come back to scratch
           call bigdft_set_input_policy(INPUT_POLICY_SCRATCH,runObj)
-       case(3) !even with scracth policy, residue is too big. Exit with failure
+       case(3) !even with scracth policy, residue is too big. Exit with warning
           !for the moment there is no crash for the linear scaling
           if (runObj%inputs%inputPsiId .hasattr. 'CUBIC') then
              if (bigdft_mpi%iproc == 0) then
@@ -2234,7 +2234,8 @@ contains
              call deallocate_locreg_descriptors(runObj%rst%KSwfn%Lzd%Glr)
 
              call fmpi_barrier(bigdft_mpi%mpi_comm)
-             call f_err_throw('Convergence error (probably gnrm>4.0), cannot proceed. '//&
+             ! do not raise errors here as we may be in a taskgroup case
+             call yaml_warning('Convergence error (probably gnrm>4.0), cannot proceed. '//&
                   'Writing positions in file posfail.xyz',err_name='BIGDFT_RUNTIME_ERROR')
              !test if stderr works
              write(0,*) 'unnormal end'
