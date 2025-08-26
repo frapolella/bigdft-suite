@@ -2236,7 +2236,7 @@ contains
              call fmpi_barrier(bigdft_mpi%mpi_comm)
              ! do not raise errors here as we may be in a taskgroup case
              call yaml_warning('Convergence error (probably gnrm>4.0), cannot proceed. '//&
-                  'Writing positions in file posfail.xyz',err_name='BIGDFT_RUNTIME_ERROR')
+                  'Writing positions in file posfail.xyz') !,err_name='BIGDFT_RUNTIME_ERROR')
              !test if stderr works
              write(0,*) 'unnormal end'
 
