@@ -1051,7 +1051,7 @@ contains
        l3=2*grid%m3
     endif
 
-    call get_fourier_dimension(l1,grid%n1,enlarge=.true.,double=.false.,stride=1)
+    call get_fourier_dimension(l1,grid%n1,enlarge=.true.,double=.false.,stride=2)
     call get_fourier_dimension(l2,grid%n2,enlarge=.false.,double=.false.,stride=1)
     call get_fourier_dimension(l3,grid%n3,enlarge=.true.,double=classic(egpu),stride=2)
 
