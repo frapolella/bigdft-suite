@@ -756,7 +756,38 @@ contains
 
   end subroutine epsilon_inner_cavity
 
+  subroutine get_fourier_dimension(nin,nfft,enlarge,double,stride)
+      use yaml_strings
+      implicit none
+      integer, intent(in) :: nin, stride
+      integer, intent(out) :: nfft
+      logical, intent(in) :: enlarge, double
+      !local variables
+      integer :: lin, nfft2
 
+      if (enlarge) then
+          lin = nin
+          find_closest: do
+             call fourier_dim(lin,nfft)
+             if (double) then
+                 call fourier_dim(2*nfft, nfft2)
+             else
+                nfft2 = 2*nfft
+             end if
+             if (modulo(nfft,stride) == 0 .and. nfft2==2*nfft) then
+                exit find_closest
+             end if
+             lin=lin+1
+          end do find_closest
+          if (double) nfft = nfft2
+      else
+        call fourier_dim(nin,nfft)
+        if (nfft /= nin) then
+          call f_err_throw('The FFT with such dimension is not allowed '//nin)
+        end if
+      end if
+
+  end subroutine get_fourier_dimension
 
   !> Calculate four sets of dimension needed for the calculation of the
   !! convolution for the periodic system
@@ -796,20 +827,24 @@ contains
     grid%n2=l2
     grid%n3=l3
 
-    call fourier_dim(l1,grid%n1)
-    if (grid%n1 /= grid%m1) then
-       call f_err_throw('The FFT in the x direction is not allowed, n01 dimension '//n01)
-    end if
+    call get_fourier_dimension(l1,grid%n1,enlarge=.false.,double=.false.,stride=1)
+    call get_fourier_dimension(l2,grid%n2,enlarge=.false.,double=.false.,stride=1)
+    call get_fourier_dimension(l3,grid%n3,enlarge=.false.,double=.false.,stride=1)
 
-    call fourier_dim(l2,grid%n2)
-    if (grid%n2 /= grid%m2) then
-       call f_err_throw('The FFT in the z direction is not allowed, n03 dimension '//n03)
-    end if
+    ! call fourier_dim(l1,grid%n1)
+    ! if (grid%n1 /= grid%m1) then
+    !    call f_err_throw('The FFT in the x direction is not allowed, n01 dimension '//n01)
+    ! end if
 
-    call fourier_dim(l3,grid%n3)
-    if (grid%n3 /= grid%m3) then
-       call f_err_throw('The FFT in the y direction is not allowed, n02 dimension '//n02)
-    end if
+    ! call fourier_dim(l2,grid%n2)
+    ! if (grid%n2 /= grid%m2) then
+    !    call f_err_throw('The FFT in the z direction is not allowed, n03 dimension '//n03)
+    ! end if
+
+    ! call fourier_dim(l3,grid%n3)
+    ! if (grid%n3 /= grid%m3) then
+    !    call f_err_throw('The FFT in the y direction is not allowed, n02 dimension '//n02)
+    ! end if
 
     !dimensions that contain the unpadded real space,
     ! compatible with the number of processes
@@ -903,24 +938,29 @@ contains
     grid%n2=l2
     grid%n3=l3
 
-    call fourier_dim(l1,grid%n1)
-    if (grid%n1 /= grid%m1) then
-       call f_err_throw('The FFT in the x direction is not allowed, n03 dimension '//n01)
-    end if
 
-    call fourier_dim(l2,grid%n2)
-    if (grid%n2 /= grid%m2) then
-       call f_err_throw('The FFT in the z direction is not allowed, n03 dimension '//n03)
-    end if
+    call get_fourier_dimension(l1,grid%n1,enlarge=.false.,double=.false.,stride=1)
+    call get_fourier_dimension(l2,grid%n2,enlarge=.false.,double=.false.,stride=1)
+    call get_fourier_dimension(l3,grid%n3,enlarge=.true.,double=classic(egpu),stride=2)
 
-    do
-       call fourier_dim(l3,grid%n3)
-       if (modulo(grid%n3,2) == 0) then
-          exit
-       end if
-       l3=l3+1
-    end do
-    if (classic(egpu)) grid%n3=2*grid%n3
+    ! call fourier_dim(l1,grid%n1)
+    ! if (grid%n1 /= grid%m1) then
+    !    call f_err_throw('The FFT in the x direction is not allowed, n03 dimension '//n01)
+    ! end if
+
+    ! call fourier_dim(l2,grid%n2)
+    ! if (grid%n2 /= grid%m2) then
+    !    call f_err_throw('The FFT in the z direction is not allowed, n03 dimension '//n03)
+    ! end if
+
+    ! do
+    !    call fourier_dim(l3,grid%n3)
+    !    if (modulo(grid%n3,2) == 0) then
+    !       exit
+    !    end if
+    !    l3=l3+1
+    ! end do
+    ! if (classic(egpu)) grid%n3=2*grid%n3
 
     !dimensions that contain the unpadded real space,
     ! compatible with the number of processes
@@ -1011,29 +1051,33 @@ contains
        l3=2*grid%m3
     endif
 
-    do
-       call fourier_dim(l1,grid%n1)
-       if (modulo(grid%n1,2) == 0) then
-          exit
-       end if
-       l1=l1+1
-    end do
+    call get_fourier_dimension(l1,grid%n1,enlarge=.true.,double=.false.,stride=1)
+    call get_fourier_dimension(l2,grid%n2,enlarge=.false.,double=.false.,stride=1)
+    call get_fourier_dimension(l3,grid%n3,enlarge=.true.,double=classic(egpu),stride=2)
+
+    ! do
+    !    call fourier_dim(l1,grid%n1)
+    !    if (modulo(grid%n1,2) == 0) then
+    !       exit
+    !    end if
+    !    l1=l1+1
+    ! end do
 
 
-    call fourier_dim(l2,grid%n2)
-    if (grid%n2 /= grid%m2) then
-       call f_err_throw('The FFT in the z direction is not allowed, n03 dimension '//n03)
-    end if
+    ! call fourier_dim(l2,grid%n2)
+    ! if (grid%n2 /= grid%m2) then
+    !    call f_err_throw('The FFT in the z direction is not allowed, n03 dimension '//n03)
+    ! end if
 
-    do
-       call fourier_dim(l3,grid%n3)
-       if (modulo(grid%n3,2) == 0) then
-          exit
-       end if
-       l3=l3+1
-    end do
+    ! do
+    !    call fourier_dim(l3,grid%n3)
+    !    if (modulo(grid%n3,2) == 0) then
+    !       exit
+    !    end if
+    !    l3=l3+1
+    ! end do
 
-    if (classic(egpu)) grid%n3=2*grid%n3
+    ! if (classic(egpu)) grid%n3=2*grid%n3
 
     !dimensions that contain the unpadded real space,
     ! compatible with the number of processes
@@ -1083,7 +1127,7 @@ contains
     logical, intent(in) :: enlarge_md2
     integer, intent(in) :: n01,n02,n03  !< Original real dimensions
     integer, intent(in) :: nproc
-    type(f_enumerator), intent(in) :: egpu    
+    type(f_enumerator), intent(in) :: egpu
     type(FFT_metadata), intent(out) :: grid
     !Local variables
     integer :: l1,l2,l3, mul3
@@ -1107,28 +1151,33 @@ contains
     grid%n1=l1
     grid%n2=l2
     grid%n3=l3
-    do
-       call fourier_dim(l1,grid%n1)
-       if (modulo(grid%n1,2) == 0) then
-          exit
-       end if
-       l1=l1+1
-    end do
-    do
-       call fourier_dim(l2,grid%n2)
-       if (modulo(grid%n2,2) == 0) then
-          exit
-       end if
-       l2=l2+1
-    end do
-    do
-       call fourier_dim(l3,grid%n3)
-       if (modulo(grid%n3,mul3) == 0) then
-          exit
-       end if
-       l3=l3+1
-    end do
-    if (classic(egpu)) grid%n3=2*grid%n3
+
+    call get_fourier_dimension(l1,grid%n1,enlarge=.true.,double=.false.,stride=2)
+    call get_fourier_dimension(l2,grid%n2,enlarge=.true.,double=.false.,stride=2)
+    call get_fourier_dimension(l3,grid%n3,enlarge=.true.,double=classic(egpu),stride=mul3)
+
+    ! do
+    !    call fourier_dim(l1,grid%n1)
+    !    if (modulo(grid%n1,2) == 0) then
+    !       exit
+    !    end if
+    !    l1=l1+1
+    ! end do
+    ! do
+    !    call fourier_dim(l2,grid%n2)
+    !    if (modulo(grid%n2,2) == 0) then
+    !       exit
+    !    end if
+    !    l2=l2+1
+    ! end do
+    ! do
+    !    call fourier_dim(l3,grid%n3)
+    !    if (modulo(grid%n3,mul3) == 0) then
+    !       exit
+    !    end if
+    !    l3=l3+1
+    ! end do
+    ! if (classic(egpu)) grid%n3=2*grid%n3
 
     !dimensions that contain the unpadded real space,
     ! compatible with the number of processes
