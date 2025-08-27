@@ -560,12 +560,14 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                 kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
 
             if (.not. classic(kernel%egpu)) then
-                kernel%kernel = f_malloc_ptr(int((kernel%grid%n1/2+1),kind=f_long)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+                kernel%kernel = f_malloc_ptr(int((kernel%grid%n1/2+1),kind=f_long)*&
+                    kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
             else
                 !allocate(kernel%kernel(nd1*nd2*nd3/kernelnproc+ndebug),stat=i_stat)
                 if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
                 call f_err_throw('Parallel convolution:ERROR:nd3')
-                kernel%kernel = f_malloc_ptr(int(kernel%grid%nd1,kind=f_long)*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
+                kernel%kernel = f_malloc_ptr(int(kernel%grid%nd1,kind=f_long)*&
+                    kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
             endif
 
             !!! PSolver n1-n2 plane mpi partitioning !!!
