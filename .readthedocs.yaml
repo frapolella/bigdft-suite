@@ -1,0 +1,32 @@
+version: 2
+
+# Build environment configuration
+build:
+  # Set OS and Python version
+  os: ubuntu-24.04
+  tools:
+    python: "3.12"
+  # Custom commands to mimic the GitLab CI sphinx job
+  commands:
+    # Compile BigDFT client for documentation (as in CI job)
+    - python3 bundler/jhbuild.py --conditions=+devdoc,+python37 -f rcfiles/jhbuildrc build bigdft-client
+    # Upgrade pip and install Sphinx theme extensions used in CI
+    - python3 -m pip install --upgrade pip
+    - python3 -m pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
+    # Generate API documentation stubs
+    - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
+    # Set PYTHONPATH so Sphinx can find the built Python packages
+    - export PYTHONPATH="$PWD/install/lib/python3.7/site-packages:$PYTHONPATH"
+    # Build documentation using Sphinx
+    - sphinx-build bigdft-doc build
+
+# Sphinx-specific configuration
+sphinx:
+  # Use the configuration from the bigdft-doc directory
+  configuration: bigdft-doc/conf.py
+
+# Python dependencies for the docs build
+python:
+  install:
+    # Optional: install additional requirements for the docs
+    - requirements: bigdft-doc/requirements.txt

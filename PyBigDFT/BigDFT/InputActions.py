@@ -848,7 +848,7 @@ def set_psp_directory(inp, directory='.', elements=None):
         else:
             islist = isinstance(elements, list)
             for element in elements:
-                if psp.endswith(element):
+                if psp.endswith(element+'.yaml'):
                     newel = element if islist else elements[element]
                     set_psp_file(inp, filename=psp, element=newel)
 
