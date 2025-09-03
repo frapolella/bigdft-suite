@@ -8,8 +8,6 @@ build:
     python: "3.12"
   # Custom commands to mimic the GitLab CI sphinx job
   commands:
-    # Compile BigDFT client for documentation (as in CI job)
-    - python3 bundler/jhbuild.py --conditions=+devdoc,+python37 -f rcfiles/jhbuildrc build bigdft-client
     # Upgrade pip and install Sphinx theme extensions used in CI
     - python3 -m pip install --upgrade pip
     - python3 -m pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
