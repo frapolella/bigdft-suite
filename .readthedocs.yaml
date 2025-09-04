@@ -31,7 +31,7 @@ build:
         - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
         # Run sphinx with PYTHONPATH inline so it applies to this command only
         - export PYTHONPATH="$PWD/install/lib/python3.11/site-packages"
-        - sphinx-build -b html bigdft-doc "$READTHEDOCS_OUTPUT/html"
+        - PYTHONPATH="$PWD/install/lib/python3.11/site-packages" sphinx-build -b html bigdft-doc "$READTHEDOCS_OUTPUT/html"
 
 # Sphinx-specific configuration
 sphinx:
