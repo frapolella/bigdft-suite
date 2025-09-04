@@ -5,7 +5,7 @@ build:
   # Set OS and Python version
   os: ubuntu-24.04
   tools:
-    python: "3.12"
+    python: "3.11"
   # Custom commands to mimic the GitLab CI sphinx job
   commands:
     - export PYTHON=python3
