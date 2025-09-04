@@ -22,7 +22,6 @@ build:
       - if [ -f bigdft-doc/requirements.txt ]; then python -m pip install -r bigdft-doc/requirements.txt; fi
       # Optional: reproduce your CI's lightweight build (only if you really need it)
       - python bundler/jhbuild.py --conditions=+devdoc,+python37 -f rcfiles/jhbuildrc build bigdft-client
-      - . install/bin/bigdftvars.sh
 
     build:
       html:
@@ -31,7 +30,8 @@ build:
         # Generate API stubs just like your CI
         - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
         # Run sphinx with PYTHONPATH inline so it applies to this command only
-        - PYTHONPATH="$PWD/install/lib/python3.11/site-packages" sphinx-build -b html bigdft-doc "$READTHEDOCS_OUTPUT/html"
+        - export PYTHONPATH="$PWD/install/lib/python3.11/site-packages"
+        - sphinx-build -b html bigdft-doc "$READTHEDOCS_OUTPUT/html"
 
 # Sphinx-specific configuration
 sphinx:
