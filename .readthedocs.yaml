@@ -12,7 +12,7 @@ build:
     - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
     # Upgrade pip and install Sphinx theme extensions used in CI
     - python3 -m pip install --upgrade pip
-    - python3 -m pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
+    - python3 -m pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx sphinx-rtd-theme
     # Generate API documentation stubs
     - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
     # Set PYTHONPATH so Sphinx can find the built Python packages
