@@ -16,9 +16,9 @@ build:
     # Generate API documentation stubs
     - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
     # Set PYTHONPATH so Sphinx can find the built Python packages
-    - export PYTHONPATH="/home/docs/checkouts/readthedocs.org/user_builds/bigdft-suite/checkouts/latest/install/lib/python3.11/site-packages:$PYTHONPATH"
     # Build documentation using Sphinx
-    - sphinx-build bigdft-doc build
+    - ls install/lib/python3.11/site-packages
+    - PYTHONPATH=install/lib/python3.11/site-packages sphinx-build bigdft-doc build
 
 # Sphinx-specific configuration
 sphinx:
