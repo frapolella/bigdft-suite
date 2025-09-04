@@ -6,19 +6,27 @@ build:
   os: ubuntu-24.04
   tools:
     python: "3.11"
-  # Custom commands to mimic the GitLab CI sphinx job
-  commands:
-    - export PYTHON=python3
-    - python3 bundler/jhbuild.py --conditions=+devdoc -f rcfiles/jhbuildrc  build bigdft-client
-    # Upgrade pip and install Sphinx theme extensions used in CI
-    - python3 -m pip install --upgrade pip
-    - python3 -m pip install guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx sphinx-rtd-theme
-    # Generate API documentation stubs
-    - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
-    # Set PYTHONPATH so Sphinx can find the built Python packages
-    # Build documentation using Sphinx
-    - ls install/lib/python3.11/site-packages
-    - PYTHONPATH=install/lib/python3.11/site-packages sphinx-build bigdft-doc build
+  jobs:
+    # Install step (runs in one shell; commands here can export env for following
+    # commands only if you prefix, so we just install deps here).
+    install:
+      - export PYTHON=python3
+      - python -m pip install --upgrade pip
+      - python -m pip install sphinx-rtd-theme guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
+      # If you keep doc deps in a file, this will also work:
+      - if [ -f bigdft-doc/requirements.txt ]; then python -m pip install -r bigdft-doc/requirements.txt; fi
+      # Optional: reproduce your CI's lightweight build (only if you really need it)
+      - python bundler/jhbuild.py --conditions=+devdoc,+python37 -f rcfiles/jhbuildrc build bigdft-client
+
+    build:
+      html:
+        # RTD requires outputs to land under $READTHEDOCS_OUTPUT/html
+        - mkdir -p "$READTHEDOCS_OUTPUT/html"
+        # Generate API stubs just like your CI
+        - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
+        # Run sphinx with PYTHONPATH inline so it applies to this command only
+        - PYTHONPATH="$PWD/install/lib/python3.11/site-packages:$PYTHONPATH" \
+          sphinx-build -b html bigdft-doc "$READTHEDOCS_OUTPUT/html"
 
 # Sphinx-specific configuration
 sphinx:
