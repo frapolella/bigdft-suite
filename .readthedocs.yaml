@@ -1,5 +1,10 @@
 version: 2
 
+# Build PDF & ePub
+formats:
+  - htmlzip
+  - pdf
+
 # Build environment configuration
 build:
   # Set OS and Python version
