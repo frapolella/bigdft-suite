@@ -197,10 +197,14 @@ epub_copyright = copyright
 # A list of files that should not be packed into the epub file.
 epub_exclude_files = ['search.html']
 
-intersphinx_mapping = {'https://docs.python.org/3/': None}
+intersphinx_mapping = {
+    "python": ("https://docs.python.org/3", None),
+    # add more if you like:
+    # "numpy": ("https://numpy.org/doc/stable", None),
+    # "scipy": ("https://docs.scipy.org/doc/scipy", None),
+}
 
 builddir = None
-
 
 def get_project_tuple(package):
 	projectdir = os.path.abspath(os.path.join(suitepath, package, 'build',

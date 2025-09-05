@@ -560,12 +560,14 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                 kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
 
             if (.not. classic(kernel%egpu)) then
-                kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
+                kernel%kernel = f_malloc_ptr(int((kernel%grid%n1/2+1),kind=f_long)*&
+                    kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
             else
                 !allocate(kernel%kernel(nd1*nd2*nd3/kernelnproc+ndebug),stat=i_stat)
                 if (mod(kernel%grid%nd3,kernelnproc) /= 0) &
                 call f_err_throw('Parallel convolution:ERROR:nd3')
-                kernel%kernel = f_malloc_ptr(kernel%grid%nd1*kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
+                kernel%kernel = f_malloc_ptr(int(kernel%grid%nd1,kind=f_long)*&
+                    kernel%grid%nd2*(kernel%grid%nd3/kernelnproc),id='kernel%kernel')
             endif
 
             !!! PSolver n1-n2 plane mpi partitioning !!!
@@ -758,7 +760,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                         ind=j1+(j2-1)*kernel%grid%nd1+(j3-1)*kernel%grid%nd1*kernel%grid%nd2
                         !unfolded index
                         indt=j1+(i3-1)*kernel%grid%nd1+(i2-1)*kernel%grid%nd1*kernel%grid%n3
-                        
+
                         if (geocode == 'P') then
                             p1=real(j1-1,dp)/real(kernel%grid%n1,dp)
                             ker = pi*((p1/kernel%mesh%hgrids(1))**2+(p2/kernel%mesh%hgrids(3))**2+mu3)+ &
@@ -780,9 +782,9 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             !if (i_stat /= 0) call f_err_throw('error allocating GPU workarrays')
             if (kernel%opt%keepGPUmemory) then
                 !if (kernel%igpu == 2 .or. kernel%igpu == 3) then !we use dbfft and do not pad with 0s explicitly.
-                !    size2=2*kernel%grid%nd1*kernel%grid%n2*kernel%grid%n3 
+                !    size2=2*kernel%grid%nd1*kernel%grid%n2*kernel%grid%n3
                 !else
-                    size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3 
+                    size2=2*kernel%grid%n1*kernel%grid%n2*kernel%grid%n3
                 !end if
                 call alloc_inner_GPU_workarrays(kernel%GPU, size2, size3, kernel%egpu, i_stat)
                 !if (i_stat /= 0) call f_err_throw('error allocating inner GPU workarrays')
@@ -1066,7 +1068,7 @@ function pkernel_get_radius(kernel,atname) result(radius)
 end function pkernel_get_radius
 
 
-!> subroutine which takes the current igpu value and sets the default 
+!> subroutine which takes the current igpu value and sets the default
 !! device the code should run on.
 !! igpu==1 means Nvidia, igpu==2 means omp offload. All other values
 !! are not doing anything.
@@ -1076,7 +1078,7 @@ subroutine set_offload_device(egpu)
     use dictionaries, only: f_err_throw
     use f_enums, only: f_enumerator
 
-    implicit none 
+    implicit none
     type(f_enumerator), intent(in) :: egpu
     integer :: myiproc_node, mynproc_node, ndevices
 
@@ -1131,7 +1133,7 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, gpuPCGRed)
     end if
 
     call gpu_get_mem_info_interface(kernel_loc%egpu, freeGPUSize, totalGPUSize)
-  
+
     !only the first MPI process of the group needs the GPU for apply_kernel
     if(kernel_loc%mpi_env%iproc==0) then
         size2=2*n(1)*n(2)*n(3)*sizeof(alpha)
@@ -1162,7 +1164,7 @@ subroutine estimate_memory_needs(kernel_loc, n, nproc_node, gpuPCGRed)
         end if
         gpuPCGRed = .false.
     end if
-    
+
 
     call fmpi_barrier(comm=kernel_loc%mpi_env%mpi_comm)
 

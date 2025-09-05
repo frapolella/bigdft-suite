@@ -390,14 +390,19 @@ class System(MutableMapping):
                 routine
         """
         from BigDFT import IO
+        from futile import YamlIO as Y
 
         extension = filename.split('.')[-1].lower()
 
-        with open(filename, 'w') as ofile:
-            if extension == 'pdb':
+        if extension == 'pdb':
+            with open(filename, 'w') as ofile:
                 IO.write_pdb(system=self, ofile=ofile)
-            if extension == 'xyz':
+        if extension == 'xyz':
+            with open(filename, 'w') as ofile:
                 IO.write_xyz(system=self, ofile=ofile)
+        if extension == 'yaml':
+            Y.dump(self.get_posinp(), filename=filename)
+
 
     @property
     def PointParticles(self):

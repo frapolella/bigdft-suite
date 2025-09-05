@@ -228,19 +228,25 @@ def _read_xyz_header(ifile):
     except IndexError:
         units = "angstroem"
 
+    if 'reduced' in units:
+        cellunt = 'bohr' if 'angstro' not in units else 'angstroem'
+        units = 'reduced'
+    else:
+        cellunt = units
+
     # Read the boundary condition.
     line = next(ifile).split()
     if len(line) == 0:
         cell = UnitCell()
     elif line[0] == "wire":
         cell = UnitCell([float("inf"), float("inf"),
-                        float(line[3])], units=units)
+                        float(line[3])], units=cellunt)
     elif line[0] == "surface":
         cell = UnitCell([float(line[1]), float("inf"),
-                        float(line[3])], units=units)
+                        float(line[3])], units=cellunt)
     elif line[0] == "periodic":
         cell = UnitCell([float(x) for x in line[1:4]],
-                        units=units)
+                        units=cellunt)
     else:
         cell = UnitCell()
 
