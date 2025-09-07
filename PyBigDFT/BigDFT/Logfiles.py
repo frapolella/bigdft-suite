@@ -105,7 +105,7 @@ BUILTIN = {
     'memory_peak': {PATH: [['Estimated Memory Peak (MB)']]},
     'nat': {PATH: [['Atomic System Properties', 'Number of atoms']],
             PRINT: "Number of Atoms", GLOBAL: True},
-    'pressure': {PATH: [['Pressure', 'GPa']], PRINT: True},
+    'pressure': {PATH: [['Stress Tensor', 'Pressure', 'GPa']], PRINT: True},
     'sdos': {PATH: [['SDos files']], GLOBAL: True},
     'support_functions': {PATH: [["Gross support functions moments",
                                   'Multipole coefficients', 'values']]},
