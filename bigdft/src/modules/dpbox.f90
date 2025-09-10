@@ -300,7 +300,7 @@ contains
     implicit none
     type(denspot_distribution), intent(in) :: dpbox
     real(dp), dimension(dpbox%mesh%ndim), intent(out) :: full
-    real(dp), dimension(dpbox%mesh%ndims(1)*dpbox%mesh%ndims(2)*dpbox%n3p) :: partial
+    real(dp), dimension(max(1,dpbox%ndimpot)) :: partial
     type(mpi_environment), intent(in), optional :: mpi_env
     integer, intent(in), optional :: densorpot
 
