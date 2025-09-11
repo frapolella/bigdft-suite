@@ -530,7 +530,10 @@ class SystemCalculator(Runner):
                 # the debug file is sane, we may print out the error message
                 self._dump_debugfile_info()
             try:
-                return Lf.Logfile(logname)
+                log = Lf.Logfile(logname)
+                if self.in_dry_run:
+                    meminfo = log.log['Memory Consumption Report']
+                return log
             except IOError:
                 return None
         if os.path.exists(logname):
@@ -577,6 +580,7 @@ class SystemCalculator(Runner):
                 dry_run = True
                 dry_mpi = mpi_dry_run
 
+        self.in_dry_run = dry_run
         # Check if it is a dry run
         if dry_run:
             # Use bigdft-tool (do not use BIGDFT_MPIRUN because it is a python
