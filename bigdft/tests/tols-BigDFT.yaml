@@ -3005,6 +3005,7 @@ H2Omultipoles_1:
   global monopole: 1.2e-11
   z: 1.1e-10
   H: 1.45e-11
+  maxval: 2.362e-11
 
 H2Omultipoles_11:
   EBS: 9.3e-10

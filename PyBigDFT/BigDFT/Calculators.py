@@ -570,6 +570,13 @@ class SystemCalculator(Runner):
         outdir = self.run_options.get('outdir', '')
         dry_mpi = self.run_options.get('dry_mpi')
         taskgroup_size = self.run_options.get('taskgroup_size', '')
+
+        if not dry_run:
+            mpi_dry_run = os.environ.get('BIGDFT_MPIDRYRUN', '0')
+            if mpi_dry_run != '0':
+                dry_run = True
+                dry_mpi = mpi_dry_run
+
         # Check if it is a dry run
         if dry_run:
             # Use bigdft-tool (do not use BIGDFT_MPIRUN because it is a python
