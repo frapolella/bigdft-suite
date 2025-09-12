@@ -533,6 +533,7 @@ class SystemCalculator(Runner):
                 log = Lf.Logfile(logname)
                 if self.in_dry_run:
                     meminfo = log.log['Memory Consumption Report']
+                    setattr(log, 'energy', float('NaN'))
                 return log
             except IOError:
                 return None
