@@ -546,7 +546,11 @@ class SystemCalculator(Runner):
                            ") is older than the inputfile (", inputname, ").")
                 return None
             else:
-                return Lf.Logfile(logname)
+                log = Lf.Logfile(logname)
+                if self.in_dry_run:
+                    meminfo = log.log['Memory Consumption Report']
+                    setattr(log, 'energy', float('NaN'))
+                return log
         else:
             # there can be an error file within this folder
             # if so, print the contents of that
