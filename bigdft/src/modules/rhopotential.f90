@@ -192,7 +192,7 @@ module rhopotential
 
       integer :: iorb, ilr
       integer(f_long) :: potdim
-      
+
       ! Max of llr mesh dimensions, need to extract from comgp for each locreg
       potdim = 0
       do iorb = 1, orbs%norbp
@@ -272,7 +272,7 @@ module rhopotential
       type(locreg_descriptors), intent(in) :: glr
 
       integer :: iorb
-      
+
       do iorb = 1, orbs%norbp
          ispot(iorb) = 1_f_long
          if(orbs%spinsgn(orbs%isorb+iorb) <= 0.0_gp) &
@@ -324,7 +324,7 @@ module rhopotential
          lt%distributedPotential => potential
          lt%dpbox = dpbox
       end if
-         
+
       ! Prepare orbital dependant potential and metadata.
       nullify(lt%pkernel%kernel)
       lt%exctXcoeff = xc_exctXfac(xc)
@@ -379,9 +379,8 @@ module rhopotential
             ispotential = 1
             do ispin = 1, orbs%nspin
                subfull => f_subptr(full(isfull), size = lt%dpbox%mesh%ndim)
-               if (lt%dpbox%ndimpot > 0) then
-                  subpot => f_subptr(lt%distributedPotential(ispotential), size = lt%dpbox%ndimpot)
-               else
+               subpot => f_subptr(lt%distributedPotential(ispotential), size = lt%dpbox%ndimpot)
+               if (.not. associated(subpot)) then
                   subpot => fakepot
                end if
                call dpbox_gather(lt%dpbox, subfull, subpot, mpi_env=lt%dpbox%mpi_env)
@@ -393,7 +392,7 @@ module rhopotential
          end if
       end if
       call timing(bigdft_mpi%iproc,'Pot_commun    ','OF')
-         
+
       ! Prepare orbital independent potential.
       call timing(bigdft_mpi%iproc,'Pot_after_comm','ON')
       lt%ispot = f_malloc_ptr(orbs%norbp, id = "lt%ispot")
@@ -440,6 +439,9 @@ module rhopotential
             do ispin = 1, orbs%nspin
                subfull => f_subptr(lt%odp(isfull), size = lt%dpbox%mesh%ndim)
                subpot => f_subptr(lt%distributedPotential(ispotential), size = lt%dpbox%ndimpot)
+               if (.not. associated(subpot)) then
+                  subpot => fakepot
+               end if
                call dpbox_gather(lt%dpbox, subfull, subpot, mpi_env=lt%dpbox%mpi_env)
                isfull = isfull + lt%dpbox%mesh%ndim
                ispotential = ispotential + lt%dpbox%ndimpot
@@ -486,7 +488,7 @@ module rhopotential
          nullify(pot)
       end if
     end function local_operator_get_pot_for_orbital
-    
+
     function local_operator_get_SIC_for_orbital(lt, iorbp) result(pot)
       use module_precisions
       use module_bigdft_arrays
@@ -505,7 +507,7 @@ module rhopotential
          nullify(pot)
       end if
     end function local_operator_get_SIC_for_orbital
-    
+
     function local_operator_get_exctX_for_orbital(lt, iorbp) result(pot)
       use module_precisions
       use module_bigdft_arrays
@@ -522,7 +524,7 @@ module rhopotential
          nullify(pot)
       end if
     end function local_operator_get_exctX_for_orbital
-    
+
     function local_potential_iter_new(lt) result(pot_it)
       use module_bigdft_arrays
       use liborbs_potentials, only: nullify_confpot_data
