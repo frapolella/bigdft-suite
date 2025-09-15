@@ -367,6 +367,7 @@ module rhopotential
       integer(f_long) :: potdim, isfull, ispotential
       real(wp), dimension(:), pointer :: subpot, subfull
       real(wp), dimension(:), pointer :: full
+      real(wp), dimension(1), target :: fakepot
 
       call timing(bigdft_mpi%iproc,'Pot_commun    ','ON')
       if (associated(lt%comgp%recvBuf)) then
@@ -378,7 +379,11 @@ module rhopotential
             ispotential = 1
             do ispin = 1, orbs%nspin
                subfull => f_subptr(full(isfull), size = lt%dpbox%mesh%ndim)
-               subpot => f_subptr(lt%distributedPotential(ispotential), size = lt%dpbox%ndimpot)
+               if (lt%dpbox%ndimpot > 0) then
+                  subpot => f_subptr(lt%distributedPotential(ispotential), size = lt%dpbox%ndimpot)
+               else
+                  subpot => fakepot
+               end if
                call dpbox_gather(lt%dpbox, subfull, subpot, mpi_env=lt%dpbox%mpi_env)
                isfull = isfull + lt%dpbox%mesh%ndim
                ispotential = ispotential + lt%dpbox%ndimpot
