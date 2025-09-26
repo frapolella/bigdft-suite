@@ -530,7 +530,11 @@ class SystemCalculator(Runner):
                 # the debug file is sane, we may print out the error message
                 self._dump_debugfile_info()
             try:
-                return Lf.Logfile(logname)
+                log = Lf.Logfile(logname)
+                if self.in_dry_run:
+                    meminfo = log.log['Memory Consumption Report']
+                    setattr(log, 'energy', float('NaN'))
+                return log
             except IOError:
                 return None
         if os.path.exists(logname):
@@ -542,7 +546,11 @@ class SystemCalculator(Runner):
                            ") is older than the inputfile (", inputname, ").")
                 return None
             else:
-                return Lf.Logfile(logname)
+                log = Lf.Logfile(logname)
+                if self.in_dry_run:
+                    meminfo = log.log['Memory Consumption Report']
+                    setattr(log, 'energy', float('NaN'))
+                return log
         else:
             # there can be an error file within this folder
             # if so, print the contents of that
@@ -570,6 +578,14 @@ class SystemCalculator(Runner):
         outdir = self.run_options.get('outdir', '')
         dry_mpi = self.run_options.get('dry_mpi')
         taskgroup_size = self.run_options.get('taskgroup_size', '')
+
+        if not dry_run:
+            mpi_dry_run = os.environ.get('BIGDFT_MPIDRYRUN', '0')
+            if mpi_dry_run != '0':
+                dry_run = True
+                dry_mpi = mpi_dry_run
+
+        self.in_dry_run = dry_run
         # Check if it is a dry run
         if dry_run:
             # Use bigdft-tool (do not use BIGDFT_MPIRUN because it is a python
