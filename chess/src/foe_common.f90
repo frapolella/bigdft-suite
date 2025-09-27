@@ -770,8 +770,7 @@ module foe_common
 
       eval_bounds_ok(1) = .true.
       eval_bounds_ok(2) = .true.
-      if (any((/abs(penalty)>noise/))) then
-          if (all((/abs(penalty)>noise/))) then
+         if (abs(penalty)>noise) then
               if (penalty>0.d0) then
                   ! lower bound too large
                   eval_bounds_ok(1)=.false.
@@ -790,13 +789,8 @@ module foe_common
                       !eval_multiplicator = eval_multiplicator/2.0d0
                       eval_multiplicator = 1.d0/2.0d0
                   end if
-              else
-                  call f_err_throw('The errors should have opposite signs')
               end if
-          else
-              call f_err_throw('The errors should have the same magnitude')
           end if
-      end if
 
       call f_release_routine()
 

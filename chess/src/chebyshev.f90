@@ -60,7 +60,7 @@ module chebyshev
       real(kind=mp),dimension(kernel%smmm%nvctrp,ncalc),intent(out) :: fermi_new
       real(kind=mp),dimension(kernel%smmm%nvctrp),intent(out) :: penalty_ev_new
       real(kind=mp),dimension(nsize_polynomial,npl),intent(out) :: chebyshev_polynomials
-      logical,dimension(2),intent(out) :: emergency_stop
+      logical,dimension(2),intent(inout) :: emergency_stop !there is a shallow return
       real(kind=mp),dimension(kernel%nvctrp_tg),intent(in),optional :: invovrlp_compr
       integer,intent(in),optional :: npl_resume
       ! Local variables
