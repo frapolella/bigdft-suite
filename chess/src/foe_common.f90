@@ -216,13 +216,13 @@ module foe_common
       ! call f_release_routine()
 
       ! MPI parallelization... maybe only worth for large n?
-      if (n < nproc * 10) then
-         jproc = 0
-         mproc = 1
-      else
+      ! if (n < nproc * 10) then
+      !    jproc = 0
+      !    mproc = 1
+      ! else
          jproc = iproc
          mproc = nproc
-      end if
+      ! end if
       !call chebyshev_coefficients_init_parallelization(iproc, nproc, comm, n, np, is)
       ! Initialize the parallelization.
       call distribute_on_tasks(n, jproc, mproc, np, is)
@@ -704,6 +704,7 @@ module foe_common
                err_name='SPARSEMATRIX_RUNTIME_ERROR')
       end if
 
+      !verbosity_ = f_get_option(opt=verbosity, default=1) !much more intentional
       if (present(verbosity)) then
           verbosity_ = verbosity
       else
@@ -2415,7 +2416,7 @@ module foe_common
       !call f_free(max_error)
       !call f_free(x_max_error)
 
-      call f_release_routine
+      call f_release_routine()
 
     end subroutine get_polynomial_degree
 
@@ -2543,7 +2544,14 @@ module foe_common
 
     end subroutine penalty_communicate
 
-
+! call get_bounds_and_polynomials(iproc, nproc, comm, 1, 1, NPL_MAX, NPL_STRIDE, &
+!            ncalc, FUNCTION_POLYNOMIAL, accuracy_function, accuracy_penalty, .true., 1.0_mp/1.2_mp, 1.2_mp, verbosity_, &
+!            ovrlp_smat, inv_ovrlp_smat, ovrlp_mat, ice_obj, npl_min_fake, &
+!            inv_ovrlp(1)%matrix_compr, chebyshev_polynomials, &
+!            npl, scale_factor, shift_value, hamscal_compr, &
+!            ex=ex, scaling_factor_low=1.2_mp, scaling_factor_up=1.0_mp/1.2_mp, &
+!            eval_multiplicator=eval_multiplicator, eval_multiplicator_total=eval_multiplicator_total, &
+!            cc=cc, max_errorx=max_error)
 
     subroutine get_bounds_and_polynomials(iproc, nproc, comm, itype, ispin, &
                npl_max, npl_stride, ncalc, func_name, accuracy_function, accuracy_penalty, &

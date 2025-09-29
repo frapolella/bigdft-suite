@@ -780,6 +780,7 @@ subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
   use box
   use module_dpbox
   use module_bigdft_arrays
+  use dictionaries
   implicit none
   type(denspot_distribution), intent(in) :: dpbox
   type(atoms_data), intent(in) :: atoms
@@ -800,6 +801,7 @@ subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
   real(dp), dimension(3) :: origin
   integer, parameter :: radii_cav = 3 ! 1 for Pauling, 2 for Bondi, 3 for UFF.
   character(2) :: atname
+  type(dictionary), pointer :: radii_per_names
 
   !set the vdW radii for the cavity definition
   !iterate above atoms
@@ -807,11 +809,13 @@ subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
   radii=f_malloc(atoms%astruct%nat,id='radii')
   !radii_nofact=f_malloc(atoms%astruct%nat,id='radii_nofact')
 
+
+  call dict_init(radii_per_names)
   it=atoms_iter(atoms%astruct)
   !python metod
-  if (bigdft_mpi%iproc==0) call yaml_mapping_open('Covalent radii',flow=.true.)
+  !if (bigdft_mpi%iproc==0) call yaml_mapping_open('Covalent radii',flow=.true.)
   do while(atoms_iter_next(it))
-     !only amu is extracted here
+     !only rcov is extracted here
      call atomic_info(atoms%nzatom(it%ityp),atoms%nelpsp(it%ityp),&
           rcov=radii(it%iat))
      call astruct_at_from_dict(it%attrs,cavity_radius=rcav)
@@ -820,9 +824,13 @@ subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
      else
         radii(it%iat)=rcav
      end if
-     if (bigdft_mpi%iproc==0) call yaml_map(it%name,radii(it%iat))
+     if (it%name .notin. radii_per_names) call set(radii_per_names//it%name, radii(it%iat))
+     !if (bigdft_mpi%iproc==0) call yaml_map(it%name,radii(it%iat))
   end do
-  if (bigdft_mpi%iproc==0) call yaml_mapping_close()
+  !if (bigdft_mpi%iproc==0) call yaml_mapping_close()
+
+  if (bigdft_mpi%iproc==0) call yaml_map('Covalent radii', radii_per_names,flow=.true.)
+  call dict_free(radii_per_names)
 
 !  if (bigdft_mpi%iproc==0) call yaml_map('Covalent radii',radii)
 
