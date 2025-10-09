@@ -355,7 +355,7 @@ def residue_to_chains(chdict, residues):
         lett = chdict[ch].pop(resnum)
         if lett != 'X':
             chlett.setdefault(ch, {})[num] = (lett, ires)
-    assert all(len(ch) == 0 for ch in chdict.values())
+    assert all(len(ch) == 0 for ch in chdict.values()), chdict
     return chlett
 
 
