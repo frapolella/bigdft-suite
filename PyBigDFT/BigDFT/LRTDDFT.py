@@ -41,7 +41,7 @@ def transition_indexes(np, nalpha, indexes):
     for iorb, ialpha, ispin in indexes:
         jspin = ispin if nspin == 2 else 0
         assert iorb <= np[jspin] and ialpha <= nalpha[jspin], \
-             'iorb and/or ialpha are invalid'
+            'iorb and/or ialpha are invalid'
         ind = ialpha+iorb*nalpha[jspin]  # local index of the spin subspace
         if ispin == 1:
             ind += np[0]*nalpha[0]  # spin 2 comes after spin one
@@ -74,8 +74,6 @@ def _collection_indexes_iocc(iocc, nvirt, spin=None):
             harvest.append([iocc, ialpha, ispin])
     return harvest
 
-import numpy as np
-import os
 
 class TransitionMatrix(np.ndarray):
     """
@@ -90,7 +88,8 @@ class TransitionMatrix(np.ndarray):
         log (Logfile): Instance of the logfile from which the coupling matrix
             calculation is performed. Automatically retrieves the
             ``norb_occ`` and ``norb_virt`` parameters.
-            When ``log`` parameter is present, the parameter ``matrix`` is ignored.
+            When ``log`` parameter is present, the parameter ``matrix``
+            is ignored.
 
     Raises:
         ValueError: if the file of the coupling matrix indicated by ``log``
@@ -103,6 +102,7 @@ class TransitionMatrix(np.ndarray):
         """
         Create the object from the arguments and return the ``self`` instance.
         """
+        import os
         if log is not None:
             datadir = log.log.get('radical', '')
             datadir = 'data-' + datadir if len(datadir) > 0 else 'data'
@@ -164,8 +164,12 @@ class TransitionMatrix(np.ndarray):
             return isinstance(obj, tuple)
 
         def _convert_to_int(idx):
-            """Convert a tuple index (i,j,s) to integer using the provided mapping."""
-            return self._convert_selector(idx) if _is_tuple_index(idx) else idx
+            """Convert a tuple index (i,j,s) to integer using
+            the provided mapping."""
+            if _is_tuple_index(idx):
+                return self._convert_selector(idx)
+            else:
+                return idx
 
         def _convert_to_slice(k):
             start = _convert_to_int(k.start)
@@ -173,7 +177,7 @@ class TransitionMatrix(np.ndarray):
             step = k.step
             return slice(start, stop, step)
 
-        # Case 1: If key is a tuple of indices/slices (most common for 2D array)
+        # If key is a tuple of indices/slices (most common for 2D array)
         if isinstance(key, tuple):
             new_key = []
             for k in key:
@@ -182,21 +186,24 @@ class TransitionMatrix(np.ndarray):
                 else:
                     new_key.append(_convert_to_int(k))
             key = tuple(new_key)
-        # Case 2: key itself might be a single slice or a single tuple
+        # key itself might be a single slice or a single tuple
         elif isinstance(key, slice):
             key = _convert_to_slice(key)
         elif _is_tuple_index(key):
             key = _convert_to_int(key)
         # Case 3: numpy array or list of tuples
-        elif isinstance(key, (list, np.ndarray)) and len(key) > 0 and isinstance(key[0], tuple):
+        elif isinstance(key, (list, np.ndarray)) and \
+            len(key) > 0 and isinstance(key[0], tuple):
             key = transition_indexes(self.norb_occ, self.norb_virt,
-                                    [list(t) + ([] if len(t)==3 else [0])
-                                    for t in key])
+                                     [list(t) +
+                                      ([] if len(t)==3 else [0])
+                                      for t in key])
         return key
 
     def __getitem__(self, key):
         """
-        Extended getitem to allow both standard numpy indexing and tuple-based indexing.
+        Extended getitem to allow both standard
+        numpy indexing and tuple-based indexing.
 
         Supported forms:
             fp[k, l]               # normal indexing
@@ -217,7 +224,8 @@ class TransitionMatrix(np.ndarray):
 
     def __setitem__(self, key, value):
         """
-        Extended setitem to allow both standard numpy assignment and tuple-based assignment.
+        Extended setitem to allow both standard
+        numpy assignment and tuple-based assignment.
 
         Supported forms:
             fp[k, l] = v                 # normal assignment
@@ -231,21 +239,29 @@ class TransitionMatrix(np.ndarray):
 
     # --- helper to translate tuple/slice into integer/slice ---
     def _convert_selector(self, sel):
+
+        def recurse(val):
+            if isinstance(val, tuple):
+                return self._convert_selector(val)
+            else:
+                return val
+
         # Case 1: selector is a tuple (i,j,s)
         if isinstance(sel, tuple):
-            assert len(sel) <= 3, 'Tuples have to be in the form (i, j [,spin])'
+            assert len(sel) <= 3, 'Tuples should have form (i, j [,spin])'
             return transition_indexes(self.norb_occ, self.norb_virt,
                         [list(sel) + ([] if len(sel)==3 else [0])])[0]
 
         # Case 2: selector is a slice with tuple-based limits
         elif isinstance(sel, slice):
-            start = self._convert_selector(sel.start) if isinstance(sel.start, tuple) else sel.start
-            stop  = self._convert_selector(sel.stop)  if isinstance(sel.stop, tuple) else sel.stop
+            start = recurse(sel.start)
+            stop  = recurse(sel.stop)
             step  = sel.step
             return slice(start, stop, step)
 
         # Case 3: numpy array or list of tuples
-        elif isinstance(sel, (list, np.ndarray)) and len(sel) > 0 and isinstance(sel[0], tuple):
+        elif isinstance(sel, (list, np.ndarray)) and \
+            len(sel) > 0 and isinstance(sel[0], tuple):
             return transition_indexes(self.norb_occ, self.norb_virt,
                 [list(t) + ([] if len(t)==3 else [0]) for t in sel])
 
@@ -264,7 +280,8 @@ class TransitionMatrix(np.ndarray):
         for i, (no, nv) in enumerate(zip(norb_occ, norb_virt)):
             assert no <= self.norb_occ[i] and nv <= self.norb_virt[i]
         harvest = _collection_indexes(norb_occ, norb_virt)
-        return np.array(transition_indexes(norb_occ, self.norb_virt, harvest))
+        return np.array(transition_indexes(norb_occ, self.norb_virt,
+                                           harvest))
 
     def _sanity_check(self):
         pass

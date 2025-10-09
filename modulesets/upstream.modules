@@ -66,7 +66,7 @@
 
   <cmake id="openbabel" use-ninja="no">
 	  <branch repo="openbabel" module="openbabel-3.1.1-source.tar.bz2" version="3.1.1" checkoutdir="openbabel">
-      <patch file="add-ctime.patch" />
+     <patch file="add-ctime.patch" />
     </branch>
     <cmakeargs value="-DPYTHON_BINDINGS=Yes -DRUN_SWIG=ON"/>
     <dependencies>
@@ -96,7 +96,8 @@
   </cmake>
 
   <distutils id="ase">
-    <branch repo="ase" module="ase-3.26.0.tar.gz" version="3.26.0" checkoutdir="ase">
+	  <branch repo="ase" module="ase-3.26.0.tar.gz" version="3.26.0" checkoutdir="ase">
+         <patch file="ase-license.patch" />
     </branch>
   </distutils>
 

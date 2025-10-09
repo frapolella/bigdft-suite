@@ -818,7 +818,8 @@ class BigDFTool(object):
         vals = []
         if ks_meth:
             with open(infile) as ifile:
-                nspin, ntmb, nfvctr = [int(x) for x in next(ifile).split()[:3]]
+                nspin, ntmb, nfvctr = [int(x)
+                                       for x in next(ifile).split()[:3]]
 
                 # Values
                 for i in range(0, nfvctr):
@@ -832,7 +833,8 @@ class BigDFTool(object):
                     vals.append(float(coeff))
         else:
             with open(infile) as ifile:
-                nfvctr, nelec, nspin = [int(x) for x in next(ifile).split()[:3]]
+                nfvctr, nelec, nspin = [int(x)
+                                        for x in next(ifile).split()[:3]]
                 nat = int(next(ifile).split()[0])
 
                 # Values
@@ -840,7 +842,8 @@ class BigDFTool(object):
                     next(ifile)  # rxyz here
 
                 for j in range(nspin*nfvctr):
-                    ispin, iorb, eval = [float(x) for x in next(ifile).split()[:3]]
+                    ispin, iorb, eval = [float(x)
+                                         for x in next(ifile).split()[:3]]
                     evals.append(eval)
 
                 # Vectors
