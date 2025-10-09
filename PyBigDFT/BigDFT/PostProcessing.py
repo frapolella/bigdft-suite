@@ -802,30 +802,55 @@ class BigDFTool(object):
           (scipy.sparse.csc_matrix): the matrix of coefficients
           (list): list of eigenvalues.
         """
-        from os.path import join
+        from os.path import join, isfile
         from scipy.sparse import coo_matrix, csc_matrix
 
         # Define the input files.
         data_dir = _get_datadir(log)
         infile = join(data_dir, "KS_coeffs.bin")
-
+        ks_meth = True
+        if not isfile(infile):
+            infile = join(data_dir, "minBasis_coeff")
+            ks_meth = False
         evals = []
         rows = []
         cols = []
         vals = []
-        with open(infile) as ifile:
-            nspin, ntmb, nfvctr = [int(x) for x in next(ifile).split()[:3]]
+        if ks_meth:
+            with open(infile) as ifile:
+                nspin, ntmb, nfvctr = [int(x) for x in next(ifile).split()[:3]]
 
-            # Values
-            for i in range(0, nfvctr):
-                evals.append(float(next(ifile).split()[0]))
+                # Values
+                for i in range(0, nfvctr):
+                    evals.append(float(next(ifile).split()[0]))
 
-            # Vectors
-            for line in ifile:
-                coeff, j, i = line.split()[:3]
-                rows.append(int(j)-1)
-                cols.append(int(i)-1)
-                vals.append(float(coeff))
+                # Vectors
+                for line in ifile:
+                    coeff, j, i = line.split()[:3]
+                    rows.append(int(j)-1)
+                    cols.append(int(i)-1)
+                    vals.append(float(coeff))
+        else:
+            with open(infile) as ifile:
+                nfvctr, nelec, nspin = [int(x) for x in next(ifile).split()[:3]]
+                nat = int(next(ifile).split()[0])
+
+                # Values
+                for i in range(nat):
+                    next(ifile)  # rxyz here
+
+                for j in range(nspin*nfvctr):
+                    ispin, iorb, eval = [float(x) for x in next(ifile).split()[:3]]
+                    evals.append(eval)
+
+                # Vectors
+                ntmb = 0
+                for line in ifile:
+                    ispin, j, i, coeff = line.split()[:4]
+                    ntmb = max(ntmb, int(j))
+                    rows.append(int(j)-1)
+                    cols.append(int(i)-1)
+                    vals.append(float(coeff))
 
         mat = coo_matrix((vals, (rows, cols)), shape=(ntmb, nfvctr))
 

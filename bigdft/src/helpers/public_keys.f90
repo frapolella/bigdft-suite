@@ -411,6 +411,7 @@ module public_keys
      integer, parameter :: RPA=-1
      integer, parameter :: FXC=-2
      integer, parameter :: SUM_CONTRIBUTIONS=-3
+     integer, parameter :: FOUR_POINT=-4
 
      integer, parameter :: TDDFT_TDA=-10
      integer, parameter :: TDDFT_FULL=-11
@@ -469,6 +470,7 @@ module public_keys
      !> enumerator for the dumping of the coupling matrix
      type(f_enumerator), public :: DUMP_COUPLING_MATRIX_RPA_ENUM =f_enumerator('rpa',RPA,null())
      type(f_enumerator), public :: DUMP_COUPLING_MATRIX_FXC_ENUM =f_enumerator('fxc',FXC,null())
+     type(f_enumerator), public :: DUMP_COUPLING_MATRIX_FP_ENUM =f_enumerator('four_point',FOUR_POINT,null())
      type(f_enumerator), public :: DUMP_COUPLING_MATRIX_SUM_ENUM =f_enumerator('complete',SUM_CONTRIBUTIONS,null())
 
 

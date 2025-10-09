@@ -250,11 +250,12 @@ def get_mutation_name(mut, offset=0):
     Returns:
         str: the mutation name.
     """
-    from Bio.PDB.Polypeptide import one_to_three
+    from Bio.PDB.Polypeptide import protein_letters_3to1 as three1
+    one_to_three = {v: k for k, v in three1.items()}
     wt = mut[0]
     mt = mut[-1]
     num = int(mut[1:-1]) - offset
-    return '-'.join([one_to_three(wt), str(num), one_to_three(mt)])
+    return '-'.join([one_to_three[wt], str(num), one_to_three[mt]])
 
 
 def _remove_extremal_missing_residues(fixer):

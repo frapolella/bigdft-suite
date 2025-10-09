@@ -403,7 +403,6 @@ class System(MutableMapping):
         if extension == 'yaml':
             Y.dump(self.get_posinp(), filename=filename)
 
-
     @property
     def PointParticles(self):
         """

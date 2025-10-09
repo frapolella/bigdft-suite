@@ -41,7 +41,6 @@ using binding (GIBinding) or using system call (SystemCalculator).
 
 import os
 from futile.Utils import write as safe_print
-import BigDFT.Logfiles as Lf
 
 import logging
 from BigDFT.LogUtils import format_iterable
@@ -530,11 +529,7 @@ class SystemCalculator(Runner):
                 # the debug file is sane, we may print out the error message
                 self._dump_debugfile_info()
             try:
-                log = Lf.Logfile(logname)
-                if self.in_dry_run:
-                    meminfo = log.log['Memory Consumption Report']
-                    setattr(log, 'energy', float('NaN'))
-                return log
+                return self._get_logfile_instance(logname)
             except IOError:
                 return None
         if os.path.exists(logname):
@@ -546,11 +541,7 @@ class SystemCalculator(Runner):
                            ") is older than the inputfile (", inputname, ").")
                 return None
             else:
-                log = Lf.Logfile(logname)
-                if self.in_dry_run:
-                    meminfo = log.log['Memory Consumption Report']
-                    setattr(log, 'energy', float('NaN'))
-                return log
+                return self._get_logfile_instance(logname)
         else:
             # there can be an error file within this folder
             # if so, print the contents of that
@@ -570,6 +561,14 @@ class SystemCalculator(Runner):
                         safe_print(f' {i}: {line}')
                         i += 1
             raise ValueError(f'The logfile {logname} does not exist.')
+
+    def _get_logfile_instance(self, logname):
+        import BigDFT.Logfiles as Lf
+        log = Lf.Logfile(logname)
+        if self.in_dry_run:
+            assert 'Memory Consumption Report' in log.log
+            setattr(log, 'energy', float('NaN'))
+        return log
 
     def _get_command(self):
         name = self.run_options.get('name', '')

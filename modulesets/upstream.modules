@@ -12,7 +12,6 @@
   <repository type="tarball" name="ase" href="https://pypi.org/packages/source/a/ase/"/>
   <repository type="tarball" name="dill" href="https://github.com/uqfoundation/dill/releases/download/dill-0.3.3/"/>
   <repository type="git" name="sphinx" href="https://github.com/rowanG077/"/>
-
   <repository type="git" name="L_Sim" href="https://gitlab.com/l_sim/"/>
   <repository type="tarball" name="local-upstream" href="https://gitlab.com/l_sim/bigdft-upstream-tarballs/-/raw/master/"/>
 
@@ -74,7 +73,7 @@
       <dep package="eigen3"/>
       <if condition-unset="no_swig">
         <dep package="swig"/>
-      </if>      
+      </if>
       <if condition-set="oldmachine">
         <dep package="cmake-latest"/>
       </if>
@@ -97,7 +96,7 @@
   </cmake>
 
   <distutils id="ase">
-    <branch repo="ase" module="ase-3.20.1.tar.gz" version="3.20.1" checkoutdir="ase">
+    <branch repo="ase" module="ase-3.26.0.tar.gz" version="3.26.0" checkoutdir="ase">
     </branch>
   </distutils>
 
