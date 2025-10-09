@@ -629,7 +629,8 @@ def change_data_directory(inp, name=''):
     __set__(inp, 'radical', name)
 
 
-def calculate_coupling_matrix(inp, tda=False, rpa=True, fxc=True, four_point=False):
+def calculate_coupling_matrix(inp, tda=False, rpa=True, fxc=True,
+                              four_point=False):
     """
     Perform a (Casida TDDFT or four point) coupling matrix extraction.
 

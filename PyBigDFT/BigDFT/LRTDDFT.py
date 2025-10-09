@@ -193,10 +193,10 @@ class TransitionMatrix(np.ndarray):
             key = _convert_to_int(key)
         # Case 3: numpy array or list of tuples
         elif isinstance(key, (list, np.ndarray)) and \
-            len(key) > 0 and isinstance(key[0], tuple):
+                len(key) > 0 and isinstance(key[0], tuple):
             key = transition_indexes(self.norb_occ, self.norb_virt,
                                      [list(t) +
-                                      ([] if len(t)==3 else [0])
+                                      ([] if len(t) == 3 else [0])
                                       for t in key])
         return key
 
@@ -250,20 +250,20 @@ class TransitionMatrix(np.ndarray):
         if isinstance(sel, tuple):
             assert len(sel) <= 3, 'Tuples should have form (i, j [,spin])'
             return transition_indexes(self.norb_occ, self.norb_virt,
-                        [list(sel) + ([] if len(sel)==3 else [0])])[0]
+                          [list(sel) + ([] if len(sel) == 3 else [0])])[0]
 
         # Case 2: selector is a slice with tuple-based limits
         elif isinstance(sel, slice):
             start = recurse(sel.start)
-            stop  = recurse(sel.stop)
-            step  = sel.step
+            stop = recurse(sel.stop)
+            step = sel.step
             return slice(start, stop, step)
 
         # Case 3: numpy array or list of tuples
         elif isinstance(sel, (list, np.ndarray)) and \
             len(sel) > 0 and isinstance(sel[0], tuple):
             return transition_indexes(self.norb_occ, self.norb_virt,
-                [list(t) + ([] if len(t)==3 else [0]) for t in sel])
+                  [list(t) + ([] if len(t) == 3 else [0]) for t in sel])
 
         # Case 4: keep selector unchanged
         return sel
@@ -289,7 +289,8 @@ class TransitionMatrix(np.ndarray):
 
 class FourPointMatrix(TransitionMatrix):
     """
-    Two-Electrons Integral Matrix, extracted from the calculation performed by BigDFT
+    Two-Electrons Integral Matrix, extracted from the calculation
+    performed by BigDFT
     """
     _filename = 'four_point_integrals.txt'
 
