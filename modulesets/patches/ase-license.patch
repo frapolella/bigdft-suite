@@ -6,8 +6,8 @@
  dynamic = ['version']
  readme = 'README.rst'
 -license = 'LGPL-2.1-or-later'
-+#license = 'LGPL-2.1-or-later'
- license-files = ['LICENSE']
+-license-files = ['LICENSE']
++license = { file = 'LICENSE' }
  maintainers = [{ name = 'ASE Community', email = 'ase-users@listserv.fysik.dtu.dk' }]
  classifiers = [
 

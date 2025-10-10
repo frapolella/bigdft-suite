@@ -250,7 +250,8 @@ class TransitionMatrix(np.ndarray):
         if isinstance(sel, tuple):
             assert len(sel) <= 3, 'Tuples should have form (i, j [,spin])'
             return transition_indexes(self.norb_occ, self.norb_virt,
-                          [list(sel) + ([] if len(sel) == 3 else [0])])[0]
+                                      [list(sel) + \
+                                       ([] if len(sel) == 3 else [0])])[0]
 
         # Case 2: selector is a slice with tuple-based limits
         elif isinstance(sel, slice):
@@ -261,9 +262,11 @@ class TransitionMatrix(np.ndarray):
 
         # Case 3: numpy array or list of tuples
         elif isinstance(sel, (list, np.ndarray)) and \
-            len(sel) > 0 and isinstance(sel[0], tuple):
+              len(sel) > 0 and isinstance(sel[0], tuple):
             return transition_indexes(self.norb_occ, self.norb_virt,
-                  [list(t) + ([] if len(t) == 3 else [0]) for t in sel])
+                                      [list(t) + \
+                                       ([] if len(t) == 3 else [0])
+                                       for t in sel])
 
         # Case 4: keep selector unchanged
         return sel
