@@ -261,11 +261,12 @@ class TransitionMatrix(np.ndarray):
             return slice(start, stop, step)
 
         # Case 3: numpy array or list of tuples
-        elif isinstance(sel, (list, np.ndarray)) and \
-              len(sel) > 0 and isinstance(sel[0], tuple):
+        elif isinstance(sel, (list, np.ndarray)) and len(sel) > 0 and \
+            isinstance(sel[0], tuple):
             return transition_indexes(self.norb_occ, self.norb_virt,
-                [list(t) + ([] if len(t) == 3 else [0])
-                 for t in sel])
+                                      [list(t) +
+                                       ([] if len(t) == 3 else [0])
+                                       for t in sel])
 
         # Case 4: keep selector unchanged
         return sel
