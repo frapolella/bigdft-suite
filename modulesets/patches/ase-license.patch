@@ -9,5 +9,4 @@
 -license-files = ['LICENSE']
 +license = { file = 'LICENSE' }
  maintainers = [{ name = 'ASE Community', email = 'ase-users@listserv.fysik.dtu.dk' }]
- classifiers = [
 
