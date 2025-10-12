@@ -262,7 +262,7 @@ class TransitionMatrix(np.ndarray):
 
         # Case 3: numpy array or list of tuples
         elif isinstance(sel, (list, np.ndarray)) and len(sel) > 0 and \
-            isinstance(sel[0], tuple):
+                isinstance(sel[0], tuple):
             return transition_indexes(self.norb_occ, self.norb_virt,
                                       [list(t) +
                                        ([] if len(t) == 3 else [0])
