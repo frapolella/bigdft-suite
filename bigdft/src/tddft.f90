@@ -62,6 +62,37 @@ subroutine tddft_casida(iproc,nproc,dir_output,atoms,rxyz,dpbox,n3parr,Glr,tddft
 
 end subroutine tddft_casida
 
+!> Calculate the two-electron integrals of the orbitals
+subroutine four_point_integrals(iproc,nproc,dir_output,dpbox,Glr,orbs,&
+    pkernelseq,psi,bitp)
+  use module_precisions
+  use module_types
+  use module_dpbox
+  use locregs
+  use box
+  use module_bigdft_arrays
+  use f_enums
+  use public_enums
+  implicit none
+  integer, intent(in) :: iproc,nproc
+  type(orbitals_data), intent(in) :: orbs
+  type(locreg_descriptors), intent(in) :: Glr
+  type(denspot_distribution), intent(in) :: dpbox
+  character(len=*), intent(in) :: dir_output
+  type(coulomb_operator), intent(inout) :: pkernelseq
+  real(wp), dimension(orbs%npsidim_orbs), intent(in) :: psi
+  type(box_iterator) :: bitp
+  !local variables
+  real(wp), dimension(:), allocatable :: psirocc
+
+  !temporary call to the coupling matrix calculation
+  psirocc = f_malloc(max(dpbox_exctx_dim(dpbox, orbs%norb, orbs%norbp), 1),id='psirocc')
+  call prepare_psirocc(iproc,nproc,Glr,orbs,dpbox,psi,psirocc)
+  call calculate_four_point_matrix(iproc,nproc,dir_output,bitp,orbs%nspin,dpbox%ndimpot,orbs,&
+       pkernelseq,psirocc)
+  call f_free(psirocc)
+
+end subroutine four_point_integrals
 
 
 !!$
@@ -103,7 +134,7 @@ end subroutine tddft_casida
 !!$      call OP2P_communication_step(iproc,OP2P_virt,iter_virt)
 !!$      if(igpu==1) call synchronize() !to be removed in future version
 !!$      if (iter_occ%event == OP2P_EXIT) exit OP2P_virt
-!!$      
+!!$
 !!$      !here the coupling matrix can be calculated
 !!$      !we can calculate rho_{p,alpha}
 !!$      !we can apply the poisson solver -> V_{p,alpha}

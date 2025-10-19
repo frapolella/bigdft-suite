@@ -81,7 +81,7 @@ Post-Processing and other functionalities
 
    calculate_dipole
    calculate_pdos
-   calculate_tddft_coupling_matrix
+   calculate_coupling_matrix
    calculate_multipoles
    add_cdft_constraint
 
@@ -629,9 +629,10 @@ def change_data_directory(inp, name=''):
     __set__(inp, 'radical', name)
 
 
-def calculate_tddft_coupling_matrix(inp, tda=False, rpa=True, fxc=True):
+def calculate_coupling_matrix(inp, tda=False, rpa=True, fxc=True,
+                              four_point=False):
     """
-    Perform a Casida TDDFT coupling matrix extraction.
+    Perform a (Casida TDDFT or four point) coupling matrix extraction.
 
     Args:
        tda (bool): when ``True``, Tamm-Dancoff approximation is used for the
@@ -640,6 +641,8 @@ def calculate_tddft_coupling_matrix(inp, tda=False, rpa=True, fxc=True):
          response of the hartree potential) is switched off
        fxc (bool): when ``False``, the calculation of the fxc term (the linear
          response of the XC operator) is switched off.
+       four_point (bool): when ``True`` the four point matrix is evaluated.
+         This calculations neglects virtual orbitals.
 
     Note:
        The arguments ``fxc`` and ``rpa`` should not be simultaneously
@@ -650,13 +653,16 @@ def calculate_tddft_coupling_matrix(inp, tda=False, rpa=True, fxc=True):
        functionals in ABINIT flavour.
     """
     approach = 'TDA' if tda else 'full'
-    __set__(inp, 'tddft', 'tddft_approach', approach)
-    if rpa and fxc:
-        output = 'complete'
-    elif rpa:
-        output = 'rpa'
+    if not four_point:
+        __set__(inp, 'tddft', 'tddft_approach', approach)
+        if rpa and fxc:
+            output = 'complete'
+        elif rpa:
+            output = 'rpa'
+        else:
+            output = 'fxc'
     else:
-        output = 'fxc'
+        output = 'four_point'
     __set__(inp, 'output', 'coupling_matrix', output)
 
 

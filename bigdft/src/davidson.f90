@@ -1898,6 +1898,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   use locregs
   use module_types, only: atoms_data,orbitals_data
   use module_interfaces, only: plot_wf
+  use module_bigdft_profiling, only: f_routine, f_release_routine
   implicit none
   !>number of eigenfuncitions to be plotted close to the fermi level
   !! in the case of negative nplot, only the occupied orbitals are plotted
@@ -1914,6 +1915,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   integer :: ind,iorb,iorbp
   character(len=300) :: orbname,denname
 
+  call f_routine(id='dump_eigenfunctions')
   !add a modulo operator to get rid of the particular k-point
   do iorbp=1,orbsv%norbp!requested: nvirt of nvirte orbitals
      iorb = modulo(orbsv%isorb + iorbp - 1, orbsv%norb) + 1
@@ -1945,6 +1947,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
      endif
   end do
   ! END OF PLOTTING
+  call f_release_routine()
 end subroutine dump_eigenfunctions
 
 

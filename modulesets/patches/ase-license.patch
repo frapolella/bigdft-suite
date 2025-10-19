@@ -1,0 +1,12 @@
+--- pyproject.toml	2025-10-12 08:28:52.859589745 +0000
++++ pyproject.toml	2025-10-12 08:29:29.958905557 +0000
+@@ -7,8 +7,7 @@
+ description='Atomic Simulation Environment'
+ dynamic = ['version']
+ readme = 'README.rst'
+-license = 'LGPL-2.1-or-later'
+-license-files = ['LICENSE']
++license = { file = 'LICENSE'}
+ maintainers = [{ name = 'ASE Community', email = 'ase-users@listserv.fysik.dtu.dk' }]
+ classifiers = [
+     'Development Status :: 6 - Mature',

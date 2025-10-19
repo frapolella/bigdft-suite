@@ -40,6 +40,8 @@ def transition_indexes(np, nalpha, indexes):
     inds = []
     for iorb, ialpha, ispin in indexes:
         jspin = ispin if nspin == 2 else 0
+        assert iorb <= np[jspin] and ialpha <= nalpha[jspin], \
+            'iorb and/or ialpha are invalid'
         ind = ialpha+iorb*nalpha[jspin]  # local index of the spin subspace
         if ispin == 1:
             ind += np[0]*nalpha[0]  # spin 2 comes after spin one
@@ -73,52 +75,227 @@ def _collection_indexes_iocc(iocc, nvirt, spin=None):
     return harvest
 
 
-class TransitionMatrix(np.matrix):
+class TransitionMatrix(np.ndarray):
     """
     Matrix of Transition Quantities, might be either :class:`CouplingMatrix`
-    or :class:`TransitionMultipoles`
+    or :class:`TransitionMultipoles`.
 
     Args:
-        matrix (matrix-like): data of the coupling matrix. If present also
-          the number of orbitals should be provided.
-        norb_occ (tuple): number of occupied orbitals per spin channnel.
-          Compulsory if ``matrix`` is specified.
-        norb_virt (tuple): number of empty orbitals per spin channnel.
-          Compulsory if ``matrix`` is specified.
+        matrix (array-like): data of the coupling matrix. If present, also
+            the number of orbitals should be provided.
+        norb_occ (tuple): number of occupied orbitals per spin channel.
+        norb_virt (tuple): number of empty orbitals per spin channel.
         log (Logfile): Instance of the logfile from which the coupling matrix
-          calculation is performed. Automatically retrieves the ``norb_occ``
-          and `norb_virt`` parameters. When ``log`` parameter is present the
-          parameter ``matrix`` is ignored.
+            calculation is performed. Automatically retrieves the
+            ``norb_occ`` and ``norb_virt`` parameters.
+            When ``log`` parameter is present, the parameter ``matrix``
+            is ignored.
 
     Raises:
         ValueError: if the file of the coupling matrix indicated by ``log``
-          does not exists
+            does not exist.
     """
+
+    _filename = "transition_matrix.dat"  # You can adjust this if needed
+
     def __new__(cls, matrix=None, norb_occ=None, norb_virt=None, log=None):
         """
-        Create the object from the arguments and return the ``self`` instance
+        Create the object from the arguments and return the ``self`` instance.
         """
         import os
         if log is not None:
             datadir = log.log.get('radical', '')
-            datadir = 'data-'+datadir if len(datadir) > 0 else 'data'
+            datadir = 'data-' + datadir if len(datadir) > 0 else 'data'
             cmfile = os.path.join(log.srcdir, datadir, cls._filename)
             if not os.path.isfile(cmfile):
-                raise ValueError('The file "'+cmfile+'" does not exist')
-            norb, norbv = _occ_and_virt(log)
-            write('Loading data with ', norb, ' occupied and ',
-                  norbv, ' empty states, from file "', cmfile, '"')
+                raise ValueError(f'The file "{cmfile}" does not exist')
+
             try:
                 import pandas as pd
                 write('Using pandas:')
-                mat = pd.read_csv(cmfile, delim_whitespace=True, header=None)
+                mat = pd.read_csv(cmfile, sep=r'\s+', header=None).values
             except ImportError:
                 write('Using numpy:')
                 mat = np.loadtxt(cmfile)
             write('done')
         else:
-            mat = matrix
-        return super(TransitionMatrix, cls).__new__(cls, mat)
+            mat = np.asarray(matrix)
+
+        # Create the ndarray view
+        obj = np.asarray(mat).view(cls)
+        # Store custom attributes temporarily (will be finalized later)
+        obj.log = log
+        obj.norb_occ = norb_occ
+        obj.norb_virt = norb_virt
+        return obj
+
+    def __array_finalize__(self, obj):
+        """
+        Called when a new view of the array is created.
+        Ensures custom attributes persist in derived arrays.
+        """
+        if obj is None:
+            return
+        self.log = getattr(obj, "log", None)
+        self.norb_occ = getattr(obj, "norb_occ", None)
+        self.norb_virt = getattr(obj, "norb_virt", None)
+
+    def __init__(self, *args, **kwargs):
+        """
+        Perform sanity checks on the loaded matrix
+        """
+        log = kwargs.get('log', getattr(self, "log", None))
+        if log is not None:
+            self.norb_occ, self.norb_virt = _occ_and_virt(log)
+        else:
+            self.norb_occ = kwargs.get('norb_occ', self.norb_occ)
+            self.norb_virt = kwargs.get('norb_virt', self.norb_virt)
+
+        assert self.shape[0] == self._total_transitions(), \
+            "Matrix shape does not match the number of orbitals"
+        write("Shape is conformal with the number of orbitals")
+        self._sanity_check()
+
+    def _override_key(self, key):
+        import numpy as np
+
+        def _is_tuple_index(obj):
+            """Check if the object is a tuple of ints of length 2 or 3."""
+            return isinstance(obj, tuple)
+
+        def _convert_to_int(idx):
+            """Convert a tuple index (i,j,s) to integer using
+            the provided mapping."""
+            if _is_tuple_index(idx):
+                return self._convert_selector(idx)
+            else:
+                return idx
+
+        def _convert_to_slice(k):
+            start = _convert_to_int(k.start)
+            stop = _convert_to_int(k.stop)
+            step = k.step
+            return slice(start, stop, step)
+
+        # If key is a tuple of indices/slices (most common for 2D array)
+        if isinstance(key, tuple):
+            new_key = []
+            for k in key:
+                if isinstance(k, slice):
+                    new_key.append(_convert_to_slice(k))
+                else:
+                    new_key.append(_convert_to_int(k))
+            key = tuple(new_key)
+        # key itself might be a single slice or a single tuple
+        elif isinstance(key, slice):
+            key = _convert_to_slice(key)
+        elif _is_tuple_index(key):
+            key = _convert_to_int(key)
+        # Case 3: numpy array or list of tuples
+        elif isinstance(key, (list, np.ndarray)) and \
+                len(key) > 0 and isinstance(key[0], tuple):
+            key = transition_indexes(self.norb_occ, self.norb_virt,
+                                     [list(t) +
+                                      ([] if len(t) == 3 else [0])
+                                      for t in key])
+        return key
+
+    def __getitem__(self, key):
+        """
+        Extended getitem to allow both standard
+        numpy indexing and tuple-based indexing.
+
+        Supported forms:
+            fp[k, l]               # normal indexing
+            fp[k:, :]              # normal slicing
+            fp[(i, j, s), (k, l, t)]   # tuple-based indexing
+            fp[(i, j, s):, :]          # tuple-based slicing
+        """
+
+        key = self._override_key(key)
+        # Delegate to parent __getitem__
+        result = super().__getitem__(key)
+
+        # Preserve subclass type if result is an array
+        if isinstance(result, np.ndarray):
+            result = result.view(self.__class__)
+
+        return result
+
+    def __setitem__(self, key, value):
+        """
+        Extended setitem to allow both standard
+        numpy assignment and tuple-based assignment.
+
+        Supported forms:
+            fp[k, l] = v                 # normal assignment
+            fp[k:, :] = v                # normal slicing
+            fp[(i, j, s), (k, l, t)] = v # tuple-based assignment
+            fp[(i, j, s):, :] = v        # tuple-based slicing
+        """
+        key = self._override_key(key)
+        # Delegate to ndarray.__setitem__
+        super().__setitem__(key, value)
+
+    # --- helper to translate tuple/slice into integer/slice ---
+    def _convert_selector(self, sel):
+
+        def recurse(val):
+            if isinstance(val, tuple):
+                return self._convert_selector(val)
+            else:
+                return val
+
+        # Case 1: selector is a tuple (i,j,s)
+        if isinstance(sel, tuple):
+            assert len(sel) <= 3, 'Tuples should have form (i, j [,spin])'
+            return transition_indexes(self.norb_occ, self.norb_virt,
+                                      [list(sel) +
+                                       ([] if len(sel) == 3 else [0])])[0]
+
+        # Case 2: selector is a slice with tuple-based limits
+        elif isinstance(sel, slice):
+            start = recurse(sel.start)
+            stop = recurse(sel.stop)
+            step = sel.step
+            return slice(start, stop, step)
+
+        # Case 3: numpy array or list of tuples
+        elif isinstance(sel, (list, np.ndarray)) and len(sel) > 0 and \
+                isinstance(sel[0], tuple):
+            return transition_indexes(self.norb_occ, self.norb_virt,
+                                      [list(t) +
+                                       ([] if len(t) == 3 else [0])
+                                       for t in sel])
+
+        # Case 4: keep selector unchanged
+        return sel
+
+    def _total_transitions(self):
+        ntot = 0
+        for no, nv in zip(self.norb_occ, self.norb_virt):
+            ntot += no * nv
+        if len(self.norb_occ) == 1:
+            ntot *= 2
+        return ntot
+
+    def _subindices(self, norb_occ, norb_virt):
+        for i, (no, nv) in enumerate(zip(norb_occ, norb_virt)):
+            assert no <= self.norb_occ[i] and nv <= self.norb_virt[i]
+        harvest = _collection_indexes(norb_occ, norb_virt)
+        return np.array(transition_indexes(norb_occ, self.norb_virt,
+                                           harvest))
+
+    def _sanity_check(self):
+        pass
+
+
+class FourPointMatrix(TransitionMatrix):
+    """
+    Two-Electrons Integral Matrix, extracted from the calculation
+    performed by BigDFT
+    """
+    _filename = 'four_point_integrals.txt'
 
     def __init__(self, *args, **kwargs):
         """
@@ -126,30 +303,17 @@ class TransitionMatrix(np.matrix):
         """
         log = kwargs.get('log')
         if log is not None:
-            self.norb_occ, self.norb_virt = _occ_and_virt(log)
+            self.norb_occ = [log.number_of_orbitals]
         else:
             self.norb_occ = kwargs.get('norb_occ')
-            self.norb_virt = kwargs.get('norb_virt')
-        assert(self.shape[0] == self._total_transitions())
+        self.norb_virt = self.norb_occ
+        assert(self.shape[0] == self.norb_virt[0]*self.norb_occ[0])
         write("Shape is conformal with the number of orbitals")
         self._sanity_check()
 
-    def _total_transitions(self):
-        ntot = 0
-        for no, nv in zip(self.norb_occ, self.norb_virt):
-            ntot += no*nv
-        if len(self.norb_occ) == 1:
-            ntot *= 2
-        return ntot
-
-    def _subindices(self, norb_occ, norb_virt):
-        for i, (no, nv) in enumerate(zip(norb_occ, norb_virt)):
-            assert(no <= self.norb_occ[i] and nv <= self.norb_virt[i])
-        harvest = _collection_indexes(norb_occ, norb_virt)
-        return np.array(transition_indexes(norb_occ, self.norb_virt, harvest))
-
     def _sanity_check(self):
-        pass
+        write('Four Point Matrix is symmetric',
+              np.allclose(self, self.T, atol=1.e-12))
 
 
 class CouplingMatrix(TransitionMatrix):
