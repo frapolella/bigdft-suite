@@ -610,7 +610,18 @@ def _process_atom(line, include_chain=False, charmm_format=False):
                "units": "angstroem"})
 
     # Get the atom id for building the lookup table
-    atid = int(line[6:11])
+    field = line[6:11].strip()
+    # Standard numeric field
+    if field.isdigit():
+        atid = int(field)
+    else:
+        # Within-block count: interpret suffix as base-36 to allow A,B,... digits
+        try:
+            atid = int(field, 36) - int('A0000', 36) + 1
+        except ValueError:
+            raise ValueError(f"Invalid atom id suffix: '{suffix}'")
+
+    # atid = int(line[6:11])
 
     # Information about the residue
     resname = line[17:20]
