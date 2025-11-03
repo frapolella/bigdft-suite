@@ -92,12 +92,14 @@ void dpcpp_pad_data(double *const __restrict__ h_data, double *const __restrict_
         const std::size_t s1 = m1;
         const std::size_t s2 = m2;
         const std::size_t s3 = m3;
-        Q->parallel_for(sycl::range{s2, s3}, [=](sycl::id<2> id) {
-            size_t d_offset = id[0] * md1 * md3 + id[1] * md1;
-            size_t h_offset = id[0] * m1 * m3 + id[1] * m1;
-            for (int i = 0; i < s1; ++i) {
-                d_data[d_offset + i] = h_data[h_offset + i];
-            }
+         Q->parallel_for(sycl::range{s2, s3, s1}, [=](sycl::id<3> id) {
+            d_data[id[0] * md1 * md3 + id[1] * md1 + id[2]] = h_data[id[0] * m1 * m3 + id[1] * m1 + id[2]];
+        // Q->parallel_for(sycl::range{s2, s3}, [=](sycl::id<2> id) {
+        //     size_t d_offset = id[0] * md1 * md3 + id[1] * md1;
+        //     size_t h_offset = id[0] * m1 * m3 + id[1] * m1;
+        //     for (int i = 0; i < s1; ++i) {
+        //         d_data[d_offset + i] = h_data[h_offset + i];
+        //     }
         });
     }    catch (std::exception const &exc)    {
         std::cerr << exc.what() << "Exception caught at file:" << __FILE__
@@ -115,12 +117,14 @@ void dpcpp_unpad_data(double *const __restrict__ h_data, double *const __restric
         const std::size_t s1 = m1;
         const std::size_t s2 = m2;
         const std::size_t s3 = m3;
-        Q->parallel_for(sycl::range{s2, s3}, [=](sycl::id<2> id) {
-            size_t d_offset = id[0] * md1 * md3 + id[1] * md1;
-            size_t h_offset = id[0] * m1 * m3 + id[1] * m1;
-            for (int i = 0; i < s1; ++i) {
-                h_data[h_offset + i] = d_data[d_offset + i];
-            }
+        Q->parallel_for(sycl::range{s2, s3, s1}, [=](sycl::id<3> id) {
+            h_data[id[0] * m1 * m3 + id[1] * m1 + id[2]] = d_data[id[0] * md1 * md3 + id[1] * md1 + id[2]];
+        // Q->parallel_for(sycl::range{s2, s3}, [=](sycl::id<2> id) {
+        //     size_t d_offset = id[0] * md1 * md3 + id[1] * md1;
+        //     size_t h_offset = id[0] * m1 * m3 + id[1] * m1;
+        //     for (int i = 0; i < s1; ++i) {
+        //         h_data[h_offset + i] = d_data[d_offset + i];
+        //     }
         });
     }
     catch (std::exception const &exc)
