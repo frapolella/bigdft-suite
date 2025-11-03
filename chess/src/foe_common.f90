@@ -216,19 +216,21 @@ module foe_common
       ! call f_release_routine()
 
       ! MPI parallelization... maybe only worth for large n?
-      ! if (n < nproc * 10) then
-      !    jproc = 0
-      !    mproc = 1
-      ! else
+      if (n < nproc * 10) then
+         jproc = 0
+         mproc = 1
+      else
          jproc = iproc
          mproc = nproc
-      ! end if
+      end if
       !call chebyshev_coefficients_init_parallelization(iproc, nproc, comm, n, np, is)
       ! Initialize the parallelization.
       call distribute_on_tasks(n, jproc, mproc, np, is)
 
       call chebyshev_coefficients_calculate(n, a, b, np, is, func, cc)
 
+      !LG: could be interesting to control if the value of cc is identical to all
+      !the process in the case of repeated calculation
       if (mproc > 1) call chebyshev_coefficients_communicate(comm, n, cc)
 
       call accuracy_of_chebyshev_expansion(jproc, mproc, comm, n, cc, A,B, &

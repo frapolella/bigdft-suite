@@ -406,6 +406,10 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     if (.not. classic(kernel%egpu)) kernelnproc=1
 
     geocode=domain_geocode(kernel%mesh%dom)
+    call new_grid(kernel%mesh%ndims,domain_periodic_dims(kernel%mesh%dom),&
+        kernel%grid,kernel%mpi_env%nproc,kernel%egpu,&
+        non_ortho=.not. kernel%mesh%dom%orthorhombic .and. geocode == 'S')
+    
 
     select case(geocode)
         !if (kernel%geocode == 'P') then
@@ -414,6 +418,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             if (dump) then
                 call yaml_map('Boundary Conditions','Periodic')
             end if
+
             call new_P_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
                 kernel%grid,kernel%mpi_env%nproc,.false.)
 
@@ -556,6 +561,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             end if
         !     print *,'debug',kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3)
             !Build the Kernel
+
             call new_F_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
                 kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
 
@@ -624,6 +630,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
             if (dump) then
                 call yaml_map('Boundary Conditions','Wire')
             end if
+
             call new_W_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
                     kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
 
