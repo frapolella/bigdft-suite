@@ -801,130 +801,223 @@ contains
 
   end subroutine get_fourier_dimension
 
-  !> Calculate four sets of dimension needed for the calculation of the
-  !! convolution for the periodic system
-  !!
-  !! @warning
-  !!    This four sets of dimensions are actually redundant (mi=n0i),
-  !!    due to the backward-compatibility
-  !!    with the other geometries of the Poisson Solver.
-  !!    The dimensions 2 and 3 are exchanged.
-  !! @author Luigi Genovese
-  !! @date October 2006
-  subroutine new_grid(n0,per,grid,nproc,egpu,non_ortho)
+
+  subroutine new_grid(n0, per, grid, nproc, egpu, non_ortho)
     use yaml_strings
-    use f_enums, only: f_enumerator
-    use gpu_utils_interfaces, only: classic
-    use f_utils, only: f_get_option
+    use f_enums,               only: f_enumerator
+    use gpu_utils_interfaces,  only: classic
+    use f_utils,               only: f_get_option
     implicit none
-    logical, dimension(3), intent(in) :: per
-    integer, intent(in) :: nproc
-    integer, dimension(3), intent(in) :: n0
-    type(f_enumerator), intent(in) :: egpu
-    type(FFT_metadata), intent(out) :: grid
+    ! Inputs
+    integer,                 intent(in)           :: nproc
+    integer, dimension(3),   intent(in)           :: n0
+    logical, dimension(3),   intent(in)           :: per     ! periodicity in (x,z,y) with 2<->3 swap down below
+    type(f_enumerator),      intent(in)           :: egpu
+    logical,                 intent(in), optional :: non_ortho
+    ! Output
+    type(FFT_metadata),      intent(out)          :: grid
+    ! Locals
     integer :: l1,l2,l3
-    logical, intent(in), optional :: non_ortho
-    !local variables
-    logical :: north, free
-    integer :: minmul1,minmul2,minmul3,exfac
+    logical :: north, free_case, is_classic
+    integer :: minmul1, minmul2, minmul3
+    integer :: stride1, stride2, stride3
+    integer :: target_md2
 
     grid = FFT_metadata_null()
 
-    north = f_get_option(opt=non_ortho,default=.false.)
+    north      = f_get_option(opt=non_ortho, default=.false.)
+    free_case  = .not. any(per)
+    is_classic = classic(egpu)
 
-    free = .not. any(per)
+    ! --- m mapping (2 <-> 3 swapped, as in the legacy code) ---
+    grid%m1 = n0(1)
+    grid%m2 = n0(3)
+    grid%m3 = n0(2)
 
-    !dimensions of the kernel, 1/8 of the total volume,
-
-
-    !dimensions of the density in the real space
-    grid%m1=n0(1)
-    grid%m2=n0(3) !exchanged dimension
-    grid%m3=n0(2)
-
-
-    ! real space grid dimension (suitable for number of processors)
-    if (per(1)) then
-    l1=grid%m1
+    ! --- l setup (double when non-periodic; special handling for 3rd dim) ---
+    l1 = merge(grid%m1, 2*grid%m1, per(1))  ! periodic -> m, non-periodic -> 2*m
+    l2 = merge(grid%m2, 2*grid%m2, per(3))
+    if (per(2) .or. is_classic) then
+       l3 = grid%m3
     else
-    l1=2*grid%m1
-    end if
-  
-    if (per(3)) then
-    l2=grid%m2
-    else
-    l2=2*grid%m2
+       l3 = 2*grid%m3
     end if
 
-    if (classic(egpu) .or. per(2)) then
-       l3=grid%m3 !beware of the half dimension
-    else
-       l3=2*grid%m3
-    endif
+    ! Initialize (Cray workaround)
+    grid%n1 = l1
+    grid%n2 = l2
+    grid%n3 = l3
 
-    !initialize the n dimension to solve Cray compiler bug
-    grid%n1=l1
-    grid%n2=l2
-    grid%n3=l3
+    ! Strides for n1,n2: 1 if periodic, else 2
+    minmul1 = merge(1,2, per(1))
+    minmul2 = merge(1,2, per(3))
+    minmul3 = merge(1,2, per(2))   ! 1 if periodic in dim-2, else 2
 
-    if (per(1)) then
-    minmul1=1
-    else
-    minmul1=2
+    stride1 = minmul1
+    stride2 = minmul2
+    stride3 = minmul3
+    if (free_case) then
+       ! free: stride3 = 2 if classic/CPU, 4 if GPU
+       stride3 = minmul3 * merge(1, 2, is_classic)
     end if
 
-    if (per(3)) then
-    minmul2=1
+    call get_fourier_dimension(l1, grid%n1, enlarge=.not. per(1), double=.false.,                             stride=stride1)
+    call get_fourier_dimension(l2, grid%n2, enlarge=.not. per(3), double=.false.,                             stride=stride2)
+    call get_fourier_dimension(l3, grid%n3, enlarge=.not. per(2), double=(.not. per(2)) .and. is_classic,     stride=stride3)
+
+    ! --- md (unpadded real-space extents) ---
+    grid%md1 = grid%n1 / minmul1
+    grid%md2 = grid%n2 / minmul2
+    grid%md3 = grid%n3 / minmul3
+
+    ! md2 enlargement: reach TARGET (kept from legacy); no final rounding to multiple of nproc
+    if (free_case) then
+       target_md2 = grid%n2/2
     else
-    minmul2=2
+       target_md2 = grid%n2
     end if
+    do while ( nproc * (grid%md2 / nproc) < target_md2 )
+       grid%md2 = grid%md2 + 1
+    end do
 
-    if (per(2)) then
-    minmul3=1
-    else
-    minmul3=2
-    end if
-
-    if (free) then
-    exfac=2
-    else
-    exfac=1
-    end if
-
-    call get_fourier_dimension(l1,grid%n1,enlarge=.not. per(1),double=.false.,stride=minmul1)
-    call get_fourier_dimension(l2,grid%n2,enlarge=.not. per(3),double=.false.,stride=minmul2)
-    call get_fourier_dimension(l3,grid%n3,enlarge=.not. per(2),double=classic(egpu),stride=minmul3*exfac)
-
-    !dimensions that contain the unpadded real space,
-    ! compatible with the number of processes
-    grid%md1=grid%n1/minmul1
-    grid%md2=grid%n2/minmul2
-    grid%md3=grid%n3/minmul3
-
-    !note: for non-orthorhombic cells the dimensions of the kernel
-    !should become double either in nd1 or in nd2
-    !dimensions of the kernel, 1/8 of the total volume,
-    !compatible with nproc
-    grid%nd1=grid%n1/2+1
+    ! --- nd (kernel sizes) ---
+    grid%nd1 = grid%n1/2 + 1
     if (north .and. per(3)) then
-        grid%nd2=grid%n2
+       grid%nd2 = grid%n2          ! surface + non-orthorhombic override
     else
-        grid%nd2=grid%n2/2+1
+       grid%nd2 = grid%n2/2 + 1
     end if
-    grid%nd3=grid%n3/2+1
-
-    !enlarge the md2 dimension to be compatible with MPI_ALLTOALL communication
-    do while(nproc*(grid%md2/nproc) < grid%n2)
-       grid%md2=grid%md2+1
-    end do
-    !if (enlarge_md2) grid%md2=(grid%md2/nproc+1)*nproc
-
-    !enlarge the nd3 dimension to be compatible with MPI_ALLTOALL communication
-    do while(modulo(grid%nd3,nproc) /= 0)
-       grid%nd3=grid%nd3+1
+    grid%nd3 = grid%n3/2 + 1
+    do while (modulo(grid%nd3, nproc) /= 0)
+       grid%nd3 = grid%nd3 + 1
     end do
 
-  END SUBROUTINE new_grid
+  end subroutine new_grid
+
+  ! !> Calculate four sets of dimension needed for the calculation of the
+  ! !! convolution for the periodic system
+  ! !!
+  ! !! @warning
+  ! !!    This four sets of dimensions are actually redundant (mi=n0i),
+  ! !!    due to the backward-compatibility
+  ! !!    with the other geometries of the Poisson Solver.
+  ! !!    The dimensions 2 and 3 are exchanged.
+  ! !! @author Luigi Genovese
+  ! !! @date October 2006
+  ! subroutine new_grid(n0,per,grid,nproc,egpu,non_ortho)
+  !   use yaml_strings
+  !   use f_enums, only: f_enumerator
+  !   use gpu_utils_interfaces, only: classic
+  !   use f_utils, only: f_get_option
+  !   implicit none
+  !   logical, dimension(3), intent(in) :: per
+  !   integer, intent(in) :: nproc
+  !   integer, dimension(3), intent(in) :: n0
+  !   type(f_enumerator), intent(in) :: egpu
+  !   type(FFT_metadata), intent(out) :: grid
+  !   integer :: l1,l2,l3
+  !   logical, intent(in), optional :: non_ortho
+  !   !local variables
+  !   logical :: north, free
+  !   integer :: minmul1,minmul2,minmul3,exfac
+
+  !   grid = FFT_metadata_null()
+
+  !   north = f_get_option(opt=non_ortho,default=.false.)
+
+  !   free = .not. any(per)
+
+  !   !dimensions of the kernel, 1/8 of the total volume,
+
+
+  !   !dimensions of the density in the real space
+  !   grid%m1=n0(1)
+  !   grid%m2=n0(3) !exchanged dimension
+  !   grid%m3=n0(2)
+
+
+  !   ! real space grid dimension (suitable for number of processors)
+  !   if (per(1)) then
+  !   l1=grid%m1
+  !   else
+  !   l1=2*grid%m1
+  !   end if
+
+  !   if (per(3)) then
+  !   l2=grid%m2
+  !   else
+  !   l2=2*grid%m2
+  !   end if
+
+  !   if (classic(egpu) .or. per(2)) then
+  !      l3=grid%m3 !beware of the half dimension
+  !   else
+  !      l3=2*grid%m3
+  !   endif
+
+  !   !initialize the n dimension to solve Cray compiler bug
+  !   grid%n1=l1
+  !   grid%n2=l2
+  !   grid%n3=l3
+
+  !   if (per(1)) then
+  !   minmul1=1
+  !   else
+  !   minmul1=2
+  !   end if
+
+  !   if (per(3)) then
+  !   minmul2=1
+  !   else
+  !   minmul2=2
+  !   end if
+
+  !   if (per(2)) then
+  !   minmul3=1
+  !   else
+  !   minmul3=2
+  !   end if
+
+  !   if (free) then
+  !   exfac=2
+  !   else
+  !   exfac=1
+  !   end if
+
+  !   call get_fourier_dimension(l1,grid%n1,enlarge=.not. per(1),double=.false.,stride=minmul1)
+  !   call get_fourier_dimension(l2,grid%n2,enlarge=.not. per(3),double=.false.,stride=minmul2)
+  !   call get_fourier_dimension(l3,grid%n3,enlarge=.not. per(2),double=classic(egpu),stride=minmul3*exfac)
+
+  !   !dimensions that contain the unpadded real space,
+  !   ! compatible with the number of processes
+  !   grid%md1=grid%n1/minmul1
+  !   grid%md2=grid%n2/minmul2
+  !   grid%md3=grid%n3/minmul3
+
+  !   !note: for non-orthorhombic cells the dimensions of the kernel
+  !   !should become double either in nd1 or in nd2
+  !   !dimensions of the kernel, 1/8 of the total volume,
+  !   !compatible with nproc
+  !   grid%nd1=grid%n1/2+1
+  !   if (north .and. per(3)) then
+  !       grid%nd2=grid%n2
+  !   else
+  !       grid%nd2=grid%n2/2+1
+  !   end if
+  !   grid%nd3=grid%n3/2+1
+
+  !   !enlarge the md2 dimension to be compatible with MPI_ALLTOALL communication
+  !   do while(nproc*(grid%md2/nproc) < grid%n2)
+  !      grid%md2=grid%md2+1
+  !   end do
+  !   !if (enlarge_md2) grid%md2=(grid%md2/nproc+1)*nproc
+
+  !   !enlarge the nd3 dimension to be compatible with MPI_ALLTOALL communication
+  !   do while(modulo(grid%nd3,nproc) /= 0)
+  !      grid%nd3=grid%nd3+1
+  !   end do
+
+  ! END SUBROUTINE new_grid
 
 
 !> Calculate four sets of dimension needed for the calculation of the

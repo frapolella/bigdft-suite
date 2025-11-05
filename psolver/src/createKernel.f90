@@ -409,7 +409,7 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
     call new_grid(kernel%mesh%ndims,domain_periodic_dims(kernel%mesh%dom),&
         kernel%grid,kernel%mpi_env%nproc,kernel%egpu,&
         non_ortho=.not. kernel%mesh%dom%orthorhombic .and. geocode == 'S')
-    
+
 
     select case(geocode)
         !if (kernel%geocode == 'P') then
@@ -419,8 +419,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                 call yaml_map('Boundary Conditions','Periodic')
             end if
 
-            call new_P_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-                kernel%grid,kernel%mpi_env%nproc,.false.)
+            ! call new_P_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+            !     kernel%grid,kernel%mpi_env%nproc,.false.)
 
             if (.not. classic(kernel%egpu)) then
                 kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
@@ -484,9 +484,9 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                 call yaml_map('Boundary Conditions','Surface')
             end if
             !Build the Kernel
-            call new_S_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-                kernel%grid,kernel%mpi_env%nproc,&
-                kernel%egpu,.false.,non_ortho=.not. kernel%mesh%dom%orthorhombic)
+            ! call new_S_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+            !     kernel%grid,kernel%mpi_env%nproc,&
+            !     kernel%egpu,.false.,non_ortho=.not. kernel%mesh%dom%orthorhombic)
 
 
             if (.not. classic(kernel%egpu)) then
@@ -562,8 +562,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
         !     print *,'debug',kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),kernel%mesh%hgrids(1),kernel%mesh%hgrids(2),kernel%mesh%hgrids(3)
             !Build the Kernel
 
-            call new_F_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-                kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
+            ! call new_F_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+            !     kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
 
             if (.not. classic(kernel%egpu)) then
                 kernel%kernel = f_malloc_ptr(int((kernel%grid%n1/2+1),kind=f_long)*&
@@ -631,8 +631,8 @@ subroutine pkernel_set(kernel,eps,dlogeps,oneoeps,oneosqrteps,corr,verbose) !opt
                 call yaml_map('Boundary Conditions','Wire')
             end if
 
-            call new_W_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
-                    kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
+            ! call new_W_grid(kernel%mesh%ndims(1),kernel%mesh%ndims(2),kernel%mesh%ndims(3),&
+            !         kernel%grid,kernel%mpi_env%nproc,kernel%egpu,.false.)
 
             if (.not. classic(kernel%egpu)) then
                 kernel%kernel = f_malloc_ptr((kernel%grid%n1/2+1)*kernel%grid%n2*kernel%grid%n3/kernelnproc,id='kernel%kernel')
