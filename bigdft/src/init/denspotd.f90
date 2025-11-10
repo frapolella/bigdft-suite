@@ -823,7 +823,7 @@ subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
         if (it%name .notin. radii_per_names) call set(radii_per_names//it%name, radii(it%iat))
      else
         radii(it%iat)=rcav
-        call set(radii_per_names//('Atom No. '//trim(yaml_toa(it%iat))), radii(it%iat))
+        call set(radii_per_names//('Atom No.'//trim(yaml_toa(it%iat))), radii(it%iat))
      end if
 
      !if (bigdft_mpi%iproc==0) call yaml_map(it%name,radii(it%iat))
