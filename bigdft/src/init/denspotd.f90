@@ -775,7 +775,6 @@ subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
   use module_bigdft_mpi
   use f_precisions, only: UNINITIALIZED
   use f_enums, f_str => toa
-  use yaml_output
   use module_bigdft_errors
   use box
   use module_dpbox
@@ -821,10 +820,12 @@ subroutine epsilon_cavity(dpbox,atoms,rxyz,pkernel)
      call astruct_at_from_dict(it%attrs,cavity_radius=rcav)
      if (rcav==UNINITIALIZED(rcav)) then
         radii(it%iat)=pkernel_get_radius(pkernel,it%name)
+        if (it%name .notin. radii_per_names) call set(radii_per_names//it%name, radii(it%iat))
      else
         radii(it%iat)=rcav
+        call set(radii_per_names//('Atom No. '//trim(yaml_toa(it%iat))), radii(it%iat))
      end if
-     if (it%name .notin. radii_per_names) call set(radii_per_names//it%name, radii(it%iat))
+
      !if (bigdft_mpi%iproc==0) call yaml_map(it%name,radii(it%iat))
   end do
   !if (bigdft_mpi%iproc==0) call yaml_mapping_close()
