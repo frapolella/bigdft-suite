@@ -348,6 +348,72 @@ contains
 
   end function surf_term
 
+
+  ! !rigid cavity terms
+  ! subroutine rigid_cavity_arrays(cavity,dom,v,nat,rxyz,radii,eps,deps,corr)
+  !   use at_domain
+  !   implicit none
+  !   type(cavity_data), intent(in) :: cavity
+  !   type(domain), intent(in) :: dom
+  !   integer, intent(in) :: nat !< number of centres defining the cavity
+  !   real(gp), dimension(nat), intent(in) :: radii !< radii of each of the atoms
+  !   !>array of the position in the reference frame of rxyz
+  !   real(gp), dimension(3), intent(in) :: v
+  !   !> position of all the atoms in the grid coordinates
+  !   real(gp), dimension(3,nat), intent(in) :: rxyz
+  !   real(gp), intent(out) :: eps,deps,corr
+  !   real(gp), dimension(3), intent(out) :: dleps
+  !   !real(gp), intent(out), optional :: kk !<factor for the force surface term
+  !   real(gp), intent(out) :: kk !<factor for the force surface term
+  !   !local variables
+  !   integer :: iat,i,j
+  !   real(gp) :: ep,dcorrha,rad,eh,d1e,dlogh,d2e,d,d2ha,dd,ll,f0,f1,f2,hes,sqd2ha
+  !   real(gp), dimension(3) :: dha,vr
+
+  !   ep=1.0_dp
+  !   dha=0.0_dp
+  !   dcorrha=0.0_dp
+  !   kk=0.0_dp
+  !   ll=0.0_dp
+  !   loop_at: do iat=1,nat
+  !      rad=radii(iat)
+  !      d=distance(dom,v,rxyz(1,iat))
+  !      if (d.eq.0.d0) then
+  !       d=1.0d-30
+  !       eh=epsl(d,rad,cavity%delta)
+  !       ep=ep*eh
+  !       d1e=0.0_dp
+  !       d2e=0.0_dp
+  !      else
+  !       eh=epsl(d,rad,cavity%delta)
+  !       ep=ep*eh
+  !       d1e=d1eps(d,rad,cavity%delta)
+  !       d2e=d2eps(d,rad,cavity%delta)
+  !      end if
+  !      if (ep < thr) then
+  !         ep=0.0_dp
+  !         exit loop_at
+  !      end if
+  !      if (abs(d1e) < thr) then
+  !         dlogh=0.0_gp
+  !      else
+  !         dlogh=d1e/eh
+  !         dcorrha=dcorrha+d2e/eh-(d1e**2)/eh**2+2.0_gp*d1e/eh/d
+  !         vr(:)=closest_r(dom,v,center=rxyz(:,iat))/d
+  !         dha=dha+dlogh*vr
+  !         !end if
+  !      end if
+  !   end do loop_at
+  !   eps=(cavity%epsilon0-vacuum_eps)*ep+vacuum_eps
+  !   d2ha=square_gu(dom,dha)
+  !   sqd2ha=sqrt(d2ha)
+  !   deps=(eps-vacuum_eps)*sqd2ha
+  !   !corr=0.5_gp*(eps-vacuum_eps)/eps*(0.5_gp*d2ha*(1+eps)/eps+dcorrha)
+  !   dd=(eps-vacuum_eps)*(d2ha+dcorrha)
+  !   corr=-oneoeightpi*(0.5_gp*(eps-vacuum_eps)**2/eps*d2ha-dd)
+
+  ! end subroutine rigid_cavity_arrays
+
   !rigid cavity terms
   subroutine rigid_cavity_arrays(cavity,dom,v,nat,rxyz,radii,eps,deps,dleps,corr,kk)
     use at_domain

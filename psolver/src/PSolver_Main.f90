@@ -1045,6 +1045,7 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
   use PStypes
   use dictionaries, only: f_err_throw
   use f_enums
+  use at_domain, only: geocode_to_bc, bc_periodic_dims
    implicit none
    character(len=1), intent(in) :: geocode  !< @copydoc poisson_solver::doc::geocode
    character(len=1), intent(in) :: datacode !< @copydoc poisson_solver::doc::datacode
@@ -1086,50 +1087,51 @@ subroutine PS_dim4allocation(geocode,datacode,iproc,nproc,n01,n02,n03,use_gradie
    integer :: istart,iend,nxc,nwb,nxt,nxcl,nxcr,nwbl,nwbr
    integer :: n3pr1,n3pr2
 
-
    !calculate the dimensions wrt the geocode
-   select case(geocode)
-   case('P')
-      call new_P_grid(n01,n02,n03,grid,nproc,.false.)
-      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
-         n3pr1=nproc/(grid%n3/2+1)
-         n3pr2=grid%n3/2+1
-         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
-            grid%md2=(grid%md2/nproc+1)*nproc
-         endif
-      endif
-   case('S')
-      call new_S_grid(n01,n02,n03,grid,nproc,egpu,.false.)
-      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
-         n3pr1=nproc/(grid%n3/2+1)
-         n3pr2=grid%n3/2+1
-         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
-            grid%md2=(grid%md2/nproc+1)*nproc
-         endif
-      endif
-   case('F','H')
-      call new_F_grid(n01,n02,n03,grid,nproc,egpu,.false.)
-      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
-         n3pr1=nproc/(grid%n3/2+1)
-         n3pr2=grid%n3/2+1
-         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2/2) then
-            grid%md2=(grid%md2/nproc+1)*nproc
-         endif
-      endif
-   case('W')
-      call new_W_grid(n01,n02,n03,grid,nproc,egpu,.false.)
-      if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
-         n3pr1=nproc/(grid%n3/2+1)
-         n3pr2=grid%n3/2+1
-         if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
-            grid%md2=(grid%md2/nproc+1)*nproc
-         endif
-      endif
-   case default
-      !write(*,*) geocode
-      !stop 'PS_dim4allocation: geometry code not admitted'
-      call f_err_throw('Geometry code "'//geocode//'" not admitted in PS_dim4allocation')
-   end select
+
+   call new_grid([n01,n02,n03],bc_periodic_dims(geocode_to_bc(geocode)),grid,nproc,egpu)
+   ! select case(geocode)
+   ! case('P')
+   !    call new_P_grid(n01,n02,n03,grid,nproc,.false.)
+   !    if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+   !       n3pr1=nproc/(grid%n3/2+1)
+   !       n3pr2=grid%n3/2+1
+   !       if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
+   !          grid%md2=(grid%md2/nproc+1)*nproc
+   !       endif
+   !    endif
+   ! case('S')
+   !    call new_S_grid(n01,n02,n03,grid,nproc,egpu,.false.)
+   !    if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+   !       n3pr1=nproc/(grid%n3/2+1)
+   !       n3pr2=grid%n3/2+1
+   !       if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
+   !          grid%md2=(grid%md2/nproc+1)*nproc
+   !       endif
+   !    endif
+   ! case('F','H')
+   !    call new_F_grid(n01,n02,n03,grid,nproc,egpu,.false.)
+   !    if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+   !       n3pr1=nproc/(grid%n3/2+1)
+   !       n3pr2=grid%n3/2+1
+   !       if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2/2) then
+   !          grid%md2=(grid%md2/nproc+1)*nproc
+   !       endif
+   !    endif
+   ! case('W')
+   !    call new_W_grid(n01,n02,n03,grid,nproc,egpu,.false.)
+   !    if (nproc>2*(grid%n3/2+1)-1 .and. .false.) then
+   !       n3pr1=nproc/(grid%n3/2+1)
+   !       n3pr2=grid%n3/2+1
+   !       if ((grid%md2/nproc)*n3pr1*n3pr2 < grid%n2) then
+   !          grid%md2=(grid%md2/nproc+1)*nproc
+   !       endif
+   !    endif
+   ! case default
+   !    !write(*,*) geocode
+   !    !stop 'PS_dim4allocation: geometry code not admitted'
+   !    call f_err_throw('Geometry code "'//geocode//'" not admitted in PS_dim4allocation')
+   ! end select
 
    !formal start and end of the slice
    istart=iproc*(grid%md2/nproc)

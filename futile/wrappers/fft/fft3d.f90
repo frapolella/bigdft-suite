@@ -1,18 +1,18 @@
 
-!>  @file 
+!>  @file
 !!  @brief 3-dimensional complex-complex FFT routines
 !!
-!!   When compared to the best vendor implementations on RISC architectures 
+!!   When compared to the best vendor implementations on RISC architectures
 !!   it gives close to optimal performance (perhaps loosing 20 percent in speed)
-!!   and it is significanly faster than many not so good vendor implementations 
-!!   as well as other portable FFT's. 
-!!   On all vector machines tested so far (Cray, NEC, Fujitsu) is 
+!!   and it is significanly faster than many not so good vendor implementations
+!!   as well as other portable FFT's.
+!!   On all vector machines tested so far (Cray, NEC, Fujitsu) is
 !!   was significantly faster than the vendor routines
 !!   The theoretical background is described in :\n
 !!   1) S. Goedecker: Rotating a three-dimensional array in optimal
 !!   positions for vector processing: Case study for a three-dimensional Fast
 !!   Fourier Transform, Comp. Phys. Commun. 76, 294 (1993)
-!!   Citing of this reference is greatly appreciated if the routines are used 
+!!   Citing of this reference is greatly appreciated if the routines are used
 !!   for scientific work.
 !!
 !! @author
@@ -20,37 +20,37 @@
 !!   Copyright (C) Stefan Goedecker, Cornell University, Ithaca, USA, 1994
 !!   Copyright (C) Stefan Goedecker, MPI Stuttgart, Germany, 1999
 !!   Copyright (C) Stefan Goedecker, CEA Grenoble, 2002
-!!   Copyright (C) 2002-2010 BigDFT group 
+!!   Copyright (C) 2002-2010 BigDFT group
 !!   The part for radix 7 added by Alexey Neelov, Basel University,  2008
 !!   This file is distributed under the terms of the
 !!   GNU General Public License, see ~/COPYING file
 !!   or http://www.gnu.org/copyleft/gpl.txt .
-!!   For the list of contributors, see ~/AUTHORS 
+!!   For the list of contributors, see ~/AUTHORS
 !!
 !! @warning
 !!   Presumably good compiler flags:
 !!   IBM, serial power 2: xlf -qarch=pwr2 -O2 -qmaxmem=-1
-!!   with OpenMP: IBM: xlf_r -qfree -O4 -qarch=pwr3 -qtune=pwr3 -qsmp=omp -qmaxmem=-1 ; 
+!!   with OpenMP: IBM: xlf_r -qfree -O4 -qarch=pwr3 -qtune=pwr3 -qsmp=omp -qmaxmem=-1 ;
 !!                     a.out
 !!   DEC: f90 -O3 -arch ev67 -pipeline
-!!   with OpenMP: DEC: f90 -O3 -arch ev67 -pipeline -omp -lelan ; 
+!!   with OpenMP: DEC: f90 -O3 -arch ev67 -pipeline -omp -lelan ;
 !!                     prun -N1 -c4 a.out
 !!
 !! PERFORMANCE AND THE NCACHE
-!!  The most important feature for performance is the right choice of 
+!!  The most important feature for performance is the right choice of
 !!  the parameter ncache. On a vector machine ncache has to be put to 0.
-!!  On a RISC machine with cache, it is very important to find the optimal 
+!!  On a RISC machine with cache, it is very important to find the optimal
 !!  value of NCACHE. NCACHE determines the size of the work array zw, that
-!!  has to fit into cache. It has therefore to be chosen to equal roughly 
+!!  has to fit into cache. It has therefore to be chosen to equal roughly
 !!  half the size of the physical cache in units of real(kind=8) numbers.
-!!  If the machine has 2 cache levels it can not be predicted which 
-!!  cache level will be the most relevant one for choosing ncache. 
-!!  The optimal value of ncache can easily be determined by numerical 
-!!  experimentation. A too large value of ncache leads to a dramatic 
-!!  and sudden decrease of performance, a too small value to a to a 
-!!  slow and less dramatic decrease of performance. If NCACHE is set 
-!!  to a value so small, that not even a single one dimensional transform 
-!!  can be done in the workarray zw, the program stops with an error 
+!!  If the machine has 2 cache levels it can not be predicted which
+!!  cache level will be the most relevant one for choosing ncache.
+!!  The optimal value of ncache can easily be determined by numerical
+!!  experimentation. A too large value of ncache leads to a dramatic
+!!  and sudden decrease of performance, a too small value to a to a
+!!  slow and less dramatic decrease of performance. If NCACHE is set
+!!  to a value so small, that not even a single one dimensional transform
+!!  can be done in the workarray zw, the program stops with an error
 !!  message.
 !!
 
@@ -71,8 +71,8 @@ integer, parameter :: MODE_WO=-1002
 integer, parameter :: MODE_WW=-1003
 
 !! @warning
-!!   some reasonable values of ncache: 
-!!   IBM/RS6000/590: 16*1024 ; IBM/RS6000/390: 3*1024 ; 
+!!   some reasonable values of ncache:
+!!   IBM/RS6000/590: 16*1024 ; IBM/RS6000/390: 3*1024 ;
 !!   IBM/PwPC: 1*1024 ; SGI/MIPS/R8000: 16*1024 ; DEC/Alpha/EV5 and EV6 6*1024
 !!   But if you care about performance find the optimal value of ncache yourself!
 !!       On all vector machines: ncache=0
@@ -280,7 +280,7 @@ data ((ij_data(i_d,j_d),i_d=1,1+n_factors),j_d=1,ndata) /  &
 32768,   8,   8,   8,   8,   8,   1,   1,    65536,   8,   8,   8,   8,   8,   2,   1,  &
 131072,  8,   8,   8,   8,   8,   4,   1,    262144,  8,   8,   8,   8,   8,   8,   1,  &
 524288,  8,   8,   8,   8,   8,   8,   2,    1048576, 8,   8,   8,   8,   8,   8,   4,  &
-2097152, 8,   8,   8,   8,   8,   8,   8    /  
+2097152, 8,   8,   8,   8,   8,   8,   8    /
 
 contains
   !>impulse coordinate, from 0,...,n/2+1,-n/2+1,...-1
@@ -347,7 +347,7 @@ subroutine dimensions_fft(n1,n2,n3,nd1,nd2,nd3,n1f,n3f,n1b,n3b,nd1f,nd3f,nd1b,nd
    nd2=n2+2
    nd3=n3+2
    ! n1b>=n1f;   n3f>=n3b
-   n1f=(n1+2)/2 
+   n1f=(n1+2)/2
    n3f=(n3+1)/2+1
 
    n1b=(n1+1)/2+1
@@ -380,7 +380,7 @@ subroutine fft_1d_ctoc(isign,nfft,n,zinout,inzee)
    allocate(trig(2,ntrig))
    !arrays for the FFT (to be halved)
    call ctrig_sg(n,ntrig,trig,after,before,now,isign,ic)
-   !perform the FFT 
+   !perform the FFT
    inzee=1
    !write(15,*)halfft_cache(:,:,inzee)
    do i=1,ic
@@ -406,13 +406,13 @@ subroutine FFT_1d(n,nfft,zinout,isign,inzee,transpose,real_input)
   !automatic arrays for the FFT
   integer, dimension(n_factors) :: after,now,before
   real(kind=8), dimension(:,:), allocatable :: trig
-  real(kind=8), allocatable, dimension(:,:,:) :: zw  
+  real(kind=8), allocatable, dimension(:,:,:) :: zw
 
   ntrig=n
   allocate(trig(2,ntrig))
   !arrays for the FFT (to be halved)
   call ctrig_sg(n,ntrig,trig,after,before,now,isign,ic)
-  !perform the FFT 
+  !perform the FFT
 
 !!!!$omp critical
    allocate(zw(2,ncache/4,2))
@@ -433,7 +433,7 @@ subroutine FFT_1d(n,nfft,zinout,isign,inzee,transpose,real_input)
   end if
 
   deallocate(zw)
-!!!!!!!!!!$omp end parallel  
+!!!!!!!!!!$omp end parallel
   deallocate(trig)
 end subroutine FFT_1d
 
@@ -448,7 +448,7 @@ subroutine FFT_3d(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
    real(kind=8), intent(inout) :: z(2,nd1*nd2*nd3,2)
    !Local variables
    integer, dimension(n_factors) :: after,now,before
-   real(kind=8), dimension(:), save, allocatable :: zw  
+   real(kind=8), dimension(:), save, allocatable :: zw
    real(kind=8), dimension(:,:), save, allocatable :: trig
    !local variables
    integer :: iam,ic,mm,npr,ntrig,nfft,outzee
@@ -512,7 +512,7 @@ subroutine FFT_3d(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
    deallocate(zw)
    deallocate(trig)
    !$omp end critical (deallocate_critical_fft3d)
-   !$omp end parallel  
+   !$omp end parallel
    inzee=outzee
  end subroutine FFT_3d
 
@@ -526,7 +526,7 @@ subroutine FFT_3d(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
 !!$   real(kind=8), intent(inout) :: z(2,nd1*nd2*nd3,2)
 !!$   !Local variables
 !!$   integer, dimension(n_factors) :: after,now,before
-!!$   real(kind=8), allocatable, dimension(:,:,:) :: zw  
+!!$   real(kind=8), allocatable, dimension(:,:,:) :: zw
 !!$   real(kind=8), dimension(:,:), allocatable :: trig
 !!$   !local variables
 !!$   integer :: iam,ic,mm,npr,ntrig,nfft
@@ -548,9 +548,9 @@ subroutine FFT_3d(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
 !!$
 !!$   ! Intel IFC does not understand default(private)
 !!$!!!!!$omp parallel  default(private) &
-!!$!!!!$omp parallel & 
+!!$!!!!$omp parallel &
 !!$!!!!$omp private(zw,trig,before,after,now,i,j,iam,npr,jj,ma,mb,mm,ic,n,m,jompa,jompb,lot,lotomp,inzeep,inzet,nn,nfft) &
-!!$!!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache) 
+!!$!!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache)
 !!$
 !!$   npr=1
 !!$!!!!$       npr=omp_get_num_threads()
@@ -590,7 +590,7 @@ subroutine FFT_3d(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
 !!$        ncache,ntrig,trig,after,now,before,ic,&
 !!$        i_sign,inzee,.true.,iam,npr,z3,zw)
 !!$   deallocate(zw)
-!!$!!!!!!!!!!$omp end parallel  
+!!$!!!!!!!!!!$omp end parallel
 !!$   deallocate(trig)
 !!$ END SUBROUTINE FFT_3D_RTOC
 
@@ -713,7 +713,7 @@ subroutine FFT_3d(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
 subroutine zhalf_to_z(n_left_in,n_left_out,ldl_in,ldl_out,&
      n_half,ld_in,ld_out,n_right,n,&
      z1,z3)
-  ! transforms the array z1 that stores elements of z corresponding to even 
+  ! transforms the array z1 that stores elements of z corresponding to even
   ! and odd values of i1, as symmetric and antisymmetric combinations w.r.t.
   ! flip of i3,
   ! into the array z3 that stores only elements of z with i3=<ldl_out
@@ -824,11 +824,11 @@ END SUBROUTINE zhalf_to_z
 !!$  call fft_inorder(tocache,n,nfft,lot,ldo,inzee,&
 !!$       ntrig,trig,after,now,before,ic,isign,&
 !!$       zcache,zout)
-!!$  !output: i2,I1,j3,(jp3)  
+!!$  !output: i2,I1,j3,(jp3)
 !!$
 !!$  !in case it should be retrieved extract the cache results in the zout array
-!!$  
-!!$  !input: i2,I1,j3,(jp3)  
+!!$
+!!$  !input: i2,I1,j3,(jp3)
 !!$  call transpose_output(ndims,lds,n1dim,lot,nfft,j3,&
 !!$     i2s,i2ps,zcache(1,inzee),zout)
 !!$  !output: I1,j2,j3,jp2,(jp3)
@@ -1022,7 +1022,7 @@ subroutine fft_1d_base(ndat_in,ld_in,ndat_out,ld_out,nfft,ninout,n,&
      if (transpose) then
         jj=j*ld_out-ld_out+1
         !input z(2,ndat_in,ld_in,inzet)
-        !output z(2,ld_out,ndat_out,3-inzet)          
+        !output z(2,ld_out,ndat_out,3-inzet)
         call fftrot_sg(ndat_in,nfft_th,ld_in,ndat_out,ld_out,&
              z(1,j,inzet),z(1,jj,3-inzet), &
              ntrig,trig,after(i),now(i),before(i),i_sign)
@@ -1122,7 +1122,7 @@ subroutine unpack_rfft(ndat,n,zin,zout)
   return
   if (2*(ndat/2)==ndat) return
   !last case, idat=(ndat-1)/2+1
-  idat=(ndat-1)/2+1 
+  idat=(ndat-1)/2+1
   zout(1,1,2*idat-1)=2.0_f_double*zin(1,1,idat)
   zout(2,1,2*idat-1)=0.0_f_double
   do i=2,n/2
@@ -1160,7 +1160,7 @@ subroutine unpack_rfft_t(ndath,ndat,n,zin,zout)
   end do
   if (2*(ndat/2)==ndat) return
   !last case, idat=(ndat-1)/2+1
-  idat=(ndat-1)/2+1 
+  idat=(ndat-1)/2+1
   zout(1,2*idat-1,1)=2.0_f_double*zin(1,idat,1)
   zout(2,2*idat-1,1)=0.0_f_double
   do i=2,n/2
@@ -1176,35 +1176,35 @@ end subroutine unpack_rfft_t
 !!
 !! F(I1,I2,I3)= S_(j1,j2,j3) EXP(i_sign*i*2*pi*(j1*i1/n1+j2*i2/n2+j3*i3/n3)) R(j1,j2,j3)
 !!
-!!  with optimal performance on vector computer, workstations and 
+!!  with optimal performance on vector computer, workstations and
 !!  multiprocessor shared memory computers using OpenMP compiler directives
 !!   INPUT:
-!!       n1,n2,n3:physical dimension of the transform. It must be a 
-!!                product of the prime factors 2,3,5, but greater than 3. 
-!!               If two ni's are equal it is recommended to place them 
+!!       n1,n2,n3:physical dimension of the transform. It must be a
+!!                product of the prime factors 2,3,5, but greater than 3.
+!!               If two ni's are equal it is recommended to place them
 !!               behind each other.
-!!       nd1,nd2,nd3:memory dimension of Z. ndi must always be greater or 
-!!                   equal than ni. On a vector machine, it is recomended 
-!!                  to chose ndi=ni if ni is odd and ndi=ni+1 if ni is 
-!!                  even to obtain optimal execution speed. On RISC 
-!!                  machines ndi=ni is usually fine for odd ni, for even 
-!!                  ni one should try ndi=ni+1, ni+2, ni+4 to find the 
-!!                  optimal performance. 
-!!      inzee=1: first part of Z is data (input) array, 
+!!       nd1,nd2,nd3:memory dimension of Z. ndi must always be greater or
+!!                   equal than ni. On a vector machine, it is recomended
+!!                  to chose ndi=ni if ni is odd and ndi=ni+1 if ni is
+!!                  even to obtain optimal execution speed. On RISC
+!!                  machines ndi=ni is usually fine for odd ni, for even
+!!                  ni one should try ndi=ni+1, ni+2, ni+4 to find the
+!!                  optimal performance.
+!!      inzee=1: first part of Z is data (input) array,
 !!               second part work array
 !!      inzee=2: first part of Z is work array, second part data array
 !!           Z(1,i1,i2,i3,inzee)=real(R(i1,i2,i3))
 !!           Z(2,i1,i2,i3,inzee)=imag(R(i1,i2,i3))
 !!   OUTPUT:
-!!      inzee=1: first part of Z is data (output) array, 
+!!      inzee=1: first part of Z is data (output) array,
 !!               second part work array
 !!      inzee=2: first part of Z is work array, second part data array
 !!           real(F(i1,i2,i3))=Z(1,i1,i2,i3,inzee)
 !!           imag(F(i1,i2,i3))=Z(2,i1,i2,i3,inzee)
 !!      inzee on output is in general different from inzee on input
-!!   The input data are always overwritten independently of the 
+!!   The input data are always overwritten independently of the
 !!  value of inzee.
-!! 
+!!
 !!
 !!
 subroutine FFT(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
@@ -1226,7 +1226,7 @@ subroutine FFT(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
    real(kind=8), intent(inout) :: z(2,nd1*nd2*nd3,2)
    !Local variables
    integer, dimension(n_factors) :: after,now,before
-   real(kind=8), allocatable, dimension(:,:,:) :: zw  
+   real(kind=8), allocatable, dimension(:,:,:) :: zw
    real(kind=8), dimension(:,:), allocatable :: trig
 
    if (max(n1,n2,n3).gt.nfft_max) then
@@ -1293,9 +1293,9 @@ subroutine FFT(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
    else
       ! Intel IFC does not understand default(private)
       !!!!!$omp parallel  default(private) &
-      !!!!$omp parallel & 
+      !!!!$omp parallel &
       !!!!$omp private(zw,trig,before,after,now,i,j,iam,npr,jj,ma,mb,mm,ic,n,m,jompa,jompb,lot,lotomp,inzeep,inzet,nn,nfft) &
-      !!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache) 
+      !!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache)
       npr=1
       !!!!$       npr=omp_get_num_threads()
       iam=0
@@ -1469,7 +1469,7 @@ subroutine FFT(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
 
       deallocate(zw)
       if (iam.eq.0) inzee=inzet
-      !!!!!!!!!!$omp end parallel  
+      !!!!!!!!!!$omp end parallel
 
    end if
 
@@ -1477,36 +1477,36 @@ subroutine FFT(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee)
 END SUBROUTINE FFT
 
 
-!> @brief Calculates the discrete Fourier transform 
+!> @brief Calculates the discrete Fourier transform
 !!
 !! F(I1,I2,I3) = S_(j1,j2,j3) EXP(i_sign*i*2*pi*(j1*i1/n1+j2*i2/n2+j3*i3/n3)) R(j1,j2,j3)
-!!  with optimal performance on vector computer, workstations and 
+!!  with optimal performance on vector computer, workstations and
 !!  multiprocessor shared memory computers using OpenMP compiler directives
 !!   INPUT:
-!!       n1,n2,n3:physical dimension of the transform. It must be a 
-!!                product of the prime factors 2,3,5, but greater than 3. 
-!!               If two ni's are equal it is recommended to place them 
+!!       n1,n2,n3:physical dimension of the transform. It must be a
+!!                product of the prime factors 2,3,5, but greater than 3.
+!!               If two ni's are equal it is recommended to place them
 !!               behind each other.
-!!       nd1,nd2,nd3:memory dimension of Z. ndi must always be greater or 
-!!                   equal than ni. On a vector machine, it is recomended 
-!!                  to chose ndi=ni if ni is odd and ndi=ni+1 if ni is 
-!!                  even to obtain optimal execution speed. On RISC 
-!!                  machines ndi=ni is usually fine for odd ni, for even 
-!!                  ni one should try ndi=ni+1, ni+2, ni+4 to find the 
-!!                  optimal performance. 
-!!      inzee=1: first part of Z is data (input) array, 
+!!       nd1,nd2,nd3:memory dimension of Z. ndi must always be greater or
+!!                   equal than ni. On a vector machine, it is recomended
+!!                  to chose ndi=ni if ni is odd and ndi=ni+1 if ni is
+!!                  even to obtain optimal execution speed. On RISC
+!!                  machines ndi=ni is usually fine for odd ni, for even
+!!                  ni one should try ndi=ni+1, ni+2, ni+4 to find the
+!!                  optimal performance.
+!!      inzee=1: first part of Z is data (input) array,
 !!               second part work array
 !!      inzee=2: first part of Z is work array, second part data array
 !!           Z(1,i1,i2,i3,inzee)=real(R(i1,i2,i3))
 !!           Z(2,i1,i2,i3,inzee)=imag(R(i1,i2,i3))
 !!   OUTPUT:
-!!      inzee=1: first part of Z is data (output) array, 
+!!      inzee=1: first part of Z is data (output) array,
 !!               second part work array
 !!      inzee=2: first part of Z is work array, second part data array
 !!           real(F(i1,i2,i3))=Z(1,i1,i2,i3,inzee)
 !!           imag(F(i1,i2,i3))=Z(2,i1,i2,i3,inzee)
 !!      inzee on output is in general different from inzee on input
-!!   The input data are always overwritten independently of the 
+!!   The input data are always overwritten independently of the
 !!  value of inzee.
 !!
 !!
@@ -1532,7 +1532,7 @@ subroutine FFT_for(n1,n2,n3,n1f,n3f,nd1,nd2,nd3,nd1f,nd3f,x0,z1,z3,inzee)
    real(kind=8), intent(out) :: z3(2,nd1*nd2*nd3f,2)
    real(kind=8), intent(inout) :: z1(2,nd1f*nd2*nd3,2) ! work array
    !Local variables
-   real(kind=8), allocatable, dimension(:,:,:) :: zw  
+   real(kind=8), allocatable, dimension(:,:,:) :: zw
    integer, dimension(n_factors) :: after,now,before
    real(kind=8), dimension(:,:), allocatable :: trig
    integer::mm,nffta,i_sign=1
@@ -1564,7 +1564,7 @@ subroutine FFT_for(n1,n2,n3,n1f,n3f,nd1,nd2,nd3,nd1f,nd3f,x0,z1,z3,inzee)
    if (ncache.eq.0) then
       ! vector computer with memory banks:
       call ctrig_sg(n3,ntrig,trig,after,before,now,i_sign,ic)
-      mm=nd1f*nd2 
+      mm=nd1f*nd2
       nffta=nd1f*n2
       do i=1,ic-1
          call fftstp_sg(mm,nffta,nd3,mm,nd3,z1(1,1,inzee),z1(1,1,3-inzee), &
@@ -1599,7 +1599,7 @@ subroutine FFT_for(n1,n2,n3,n1f,n3f,nd1,nd2,nd3,nd1f,nd3f,x0,z1,z3,inzee)
          call fftstp_sg(mm,nfft,nd1,mm,nd1,z3(1,1,inzee),z3(1,1,3-inzee), &
          ntrig,trig,after(i),now(i),before(i),i_sign)
          inzee=3-inzee
-      end do 
+      end do
       i=ic
       call fftrot_sg(mm,nfft,nd1,mm,nd1,z3(1,1,inzee),z3(1,1,3-inzee), &
       ntrig,trig,after(i),now(i),before(i),i_sign)
@@ -1609,9 +1609,9 @@ subroutine FFT_for(n1,n2,n3,n1f,n3f,nd1,nd2,nd3,nd1f,nd3f,x0,z1,z3,inzee)
    else
       ! Intel IFC does not understand default(private)
       !!!!$omp parallel  default(private) &
-      !!!!$omp parallel & 
+      !!!!$omp parallel &
       !!!!$omp private(zw,trig,before,after,now,i,j,iam,npr,jj,ma,mb,mm,ic,n,m,jompa,jompb,lot,lotomp,inzeep,inzet,nn,nfft) &
-      !!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache) 
+      !!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache)
       npr=1
       !!!!!!!$       npr=omp_get_num_threads()
       iam=0
@@ -1630,7 +1630,7 @@ subroutine FFT_for(n1,n2,n3,n1f,n3f,nd1,nd2,nd3,nd1f,nd3f,x0,z1,z3,inzee)
       lot=max(1,ncache/(4*n3))
       nn=lot
       n=n3
-      if (2*n*lot*2.gt.ncache) then 
+      if (2*n*lot*2.gt.ncache) then
          write(*,*) ncache,lot,n,2*n*lot*2
          stop 'ncache1'
       end if
@@ -1776,7 +1776,7 @@ subroutine FFT_for(n1,n2,n3,n1f,n3f,nd1,nd2,nd3,nd1f,nd3f,x0,z1,z3,inzee)
       inzet=3-inzet
       deallocate(zw)
       if (iam.eq.0) inzee=inzet
-      !!!!!!!!!$omp end parallel  
+      !!!!!!!!!$omp end parallel
 
    end if
 
@@ -1848,7 +1848,7 @@ z1=0.d0
    END SUBROUTINE x0_to_z1_simple
 
    subroutine z1_to_z3(z1,z3,inzee)
-      ! transforms the array z1 that stores elements of z corresponding to even 
+      ! transforms the array z1 that stores elements of z corresponding to even
       ! and odd values of i1, as symmetric and antisymmetric combinations w.r.t.
       ! flip of i3,
       ! into the array z3 that stores only elements of z with i3=<nd3f
@@ -1929,7 +1929,7 @@ z3=0.d0
 END SUBROUTINE fft_for
 
 
-!> Calculates the discrete fourier transform 
+!> Calculates the discrete fourier transform
 !! F(I1,I2,I3) = S_(j1,j2,j3) EXP(i_sign*i*2*pi*(j1*i1/n1+j2*i2/n2+j3*i3/n3)) R(j1,j2,j3)
 !!
 subroutine FFT_back(n1,n2,n3,n1b,n3f,n3b,nd1,nd2,nd3,nd1b,nd3f,nd3b,y,z1,z3,inzee)
@@ -1953,7 +1953,7 @@ subroutine FFT_back(n1,n2,n3,n1b,n3f,n3b,nd1,nd2,nd3,nd1b,nd3f,nd3b,y,z1,z3,inze
    real(kind=8),intent(inout) :: z3(2,nd1*nd2*nd3b,2)
    real(kind=8)                :: z1(2,nd1b*nd2*nd3,2) ! work array
    !Local variables
-   real(kind=8), allocatable, dimension(:,:,:) :: zw  
+   real(kind=8), allocatable, dimension(:,:,:) :: zw
    real(kind=8), dimension(:,:), allocatable :: trig
    integer, dimension(n_factors) :: after,now,before
 
@@ -2027,9 +2027,9 @@ subroutine FFT_back(n1,n2,n3,n1b,n3f,n3b,nd1,nd2,nd3,nd1b,nd3f,nd3b,y,z1,z3,inze
    else
       ! Intel IFC does not understand default(private)
       !!!!!!!!!$omp parallel  default(private) &
-      !!!!!$omp parallel & 
+      !!!!!$omp parallel &
       !!!!!$omp private(zw,trig,before,after,now,i,j,iam,npr,jj,ma,mb,mm,ic,n,m,jompa,jompb,lot,lotomp,inzeep,inzet,nn,nfft) &
-      !!!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache) 
+      !!!!!$omp shared(n1,n2,n3,nd1,nd2,nd3,z,i_sign,inzee,ncache)
       npr=1
       !!!!!$     npr=omp_get_num_threads()
       iam=0
@@ -2211,7 +2211,7 @@ subroutine FFT_back(n1,n2,n3,n1b,n3f,n3b,nd1,nd2,nd3,nd1b,nd3f,nd3b,y,z1,z3,inze
       call z3_to_y(z3,y,inzet)
       deallocate(zw)
       if (iam.eq.0) inzee=inzet
-      !!!!!!!!!!!$omp end parallel  
+      !!!!!!!!!!!$omp end parallel
 
 
    end if
@@ -2223,7 +2223,7 @@ subroutine FFT_back(n1,n2,n3,n1b,n3f,n3b,nd1,nd2,nd3,nd1b,nd3f,nd3b,y,z1,z3,inze
    subroutine z3_to_z1(z3,z1,inzee)
       ! transforms the data from the format z3:
       ! output of fft_for: stores only elements of z with i3=<nd3f
-      ! 
+      !
       ! to the format z1:
       ! input of fft_back: stores only elements of z with i1=<nd1b
       implicit none
@@ -2232,13 +2232,13 @@ subroutine FFT_back(n1,n2,n3,n1b,n3f,n3b,nd1,nd2,nd3,nd1b,nd3f,nd3b,y,z1,z3,inze
       real(kind=8),intent(out)::z1(2,nd1b,nd2,nd3,2)
       integer i1,i2,i3
 z1=0.d0
-      ! i3=1: then z1 is contained in z3 
+      ! i3=1: then z1 is contained in z3
       do i2=1,n2
          do i1=1,n1b
             z1(1,i1,i2,1,inzee)=z3(1,i1,i2,1,inzee)
             z1(2,i1,i2,1,inzee)=z3(2,i1,i2,1,inzee)
          end do
-      end do    
+      end do
 
       do i3=2,n3f
          ! i2=1
@@ -2279,7 +2279,7 @@ z1=0.d0
 
    subroutine z1_to_z3(z1,z3,inzee)
       ! transforms the data from the format z1:
-      ! stores the part of z with i1=<nd1b 
+      ! stores the part of z with i1=<nd1b
       ! to the format z3:
       ! stores the elements of z with even and odd values of i3
       ! as its even and odd parts w.r.t. flip of n1
@@ -2289,7 +2289,7 @@ z1=0.d0
       real(kind=8),intent(out)::z3(2,nd2,nd3b,nd1,2)
       integer i1,i2,i3
 z3=0.d0
-      if (2*n3b.eq.n3) then 
+      if (2*n3b.eq.n3) then
          ! i1=1
          do i3=1,n3b
             do i2=1,n2
@@ -2364,7 +2364,7 @@ z3=0.d0
 
       fac=.5d0/(n1*n2*n3)
 
-      if (2*n3b.eq.n3) then 
+      if (2*n3b.eq.n3) then
          do i3=1,n3b
             do i2=1,n2
                do i1=1,n1
@@ -2682,7 +2682,7 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
 
       ! Radix 4
    else if (now.eq.4) then
-      if (i_sign.eq.1) then 
+      if (i_sign.eq.1) then
          ia=1
          nin1=ia-after
          nout1=ia-atn
@@ -2710,15 +2710,15 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                zout(1,j,nout3) = r - s
                r=r1 - r3
                s=s2 - s4
-               zout(1,j,nout2) = r - s 
+               zout(1,j,nout2) = r - s
                zout(1,j,nout4) = r + s
                r=s1 + s3
                s=s2 + s4
-               zout(2,j,nout1) = r + s 
+               zout(2,j,nout1) = r + s
                zout(2,j,nout3) = r - s
                r=s1 - s3
                s=r2 - r4
-               zout(2,j,nout2) = r + s 
+               zout(2,j,nout2) = r + s
                zout(2,j,nout4) = r - s
             end do
          end do
@@ -2755,15 +2755,15 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,j,nout3) = r - s
                      r=r1 + r3
                      s=s2 - s4
-                     zout(1,j,nout2) = r - s 
+                     zout(1,j,nout2) = r - s
                      zout(1,j,nout4) = r + s
                      r=s1 + s3
                      s=s2 + s4
-                     zout(2,j,nout1) = r + s 
+                     zout(2,j,nout1) = r + s
                      zout(2,j,nout3) = r - s
                      r=s1 - s3
                      s=r2 + r4
-                     zout(2,j,nout2) = r + s 
+                     zout(2,j,nout2) = r + s
                      zout(2,j,nout4) = r - s
                   end do
                end do
@@ -2810,15 +2810,15 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,j,nout3) = r - s
                      r=r1 - r3
                      s=s2 - s4
-                     zout(1,j,nout2) = r - s 
+                     zout(1,j,nout2) = r - s
                      zout(1,j,nout4) = r + s
                      r=s1 + s3
                      s=s2 + s4
-                     zout(2,j,nout1) = r + s 
+                     zout(2,j,nout1) = r + s
                      zout(2,j,nout3) = r - s
                      r=s1 - s3
                      s=r2 - r4
-                     zout(2,j,nout2) = r + s 
+                     zout(2,j,nout2) = r + s
                      zout(2,j,nout4) = r - s
                   end do
                end do
@@ -2971,7 +2971,7 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
 
       ! Radix 8
    else if (now.eq.8) then
-      if (i_sign.eq.-1) then 
+      if (i_sign.eq.-1) then
          ia=1
          nin1=ia-after
          nout1=ia-atn
@@ -3445,9 +3445,9 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
             s1=s1 - .5d0*s
             r2=bb*(r2-r3)
             s2=bb*(s2-s3)
-            zout(1,j,nout2) = r1 - s2 
+            zout(1,j,nout2) = r1 - s2
             zout(2,j,nout2) = s1 + r2
-            zout(1,j,nout3) = r1 + s2 
+            zout(1,j,nout3) = r1 + s2
             zout(2,j,nout3) = s1 - r2
          end do
       end do
@@ -3476,12 +3476,12 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,j,nout1) = r1 - r
                      zout(2,j,nout1) = s + s1
                      r1=r1 + .5d0*r
-                     s1=s1 - .5d0*s        
-                     r2=bb*(r2-r3)        
+                     s1=s1 - .5d0*s
+                     r2=bb*(r2-r3)
                      s2=bb*(s2+s3)
-                     zout(1,j,nout2) = r1 - s2 
+                     zout(1,j,nout2) = r1 - s2
                      zout(2,j,nout2) = s1 - r2
-                     zout(1,j,nout3) = r1 + s2 
+                     zout(1,j,nout3) = r1 + s2
                      zout(2,j,nout3) = s1 + r2
                   end do
                end do
@@ -3507,12 +3507,12 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,j,nout1) = r + r1
                      zout(2,j,nout1) = s1 - s
                      r1=r1 - .5d0*r
-                     s1=s1 + .5d0*s        
-                     r2=bb*(r2+r3)        
+                     s1=s1 + .5d0*s
+                     r2=bb*(r2+r3)
                      s2=bb*(s2-s3)
-                     zout(1,j,nout2) = r1 + s2 
+                     zout(1,j,nout2) = r1 + s2
                      zout(2,j,nout2) = s1 + r2
-                     zout(1,j,nout3) = r1 - s2 
+                     zout(1,j,nout3) = r1 - s2
                      zout(2,j,nout3) = s1 - r2
                   end do
                end do
@@ -3536,18 +3536,18 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      r2=(r - s)*rt2i
                      s2=(r + s)*rt2i
                      r3=zin(2,j,nin3)
-                     s3=zin(1,j,nin3) 
+                     s3=zin(1,j,nin3)
                      r=r2 - r3
                      s=s2 + s3
                      zout(1,j,nout1) = r + r1
                      zout(2,j,nout1) = s + s1
                      r1=r1 - .5d0*r
-                     s1=s1 - .5d0*s        
-                     r2=bb*(r2+r3)        
+                     s1=s1 - .5d0*s
+                     r2=bb*(r2+r3)
                      s2=bb*(s2-s3)
-                     zout(1,j,nout2) = r1 - s2 
+                     zout(1,j,nout2) = r1 - s2
                      zout(2,j,nout2) = s1 + r2
-                     zout(1,j,nout3) = r1 + s2 
+                     zout(1,j,nout3) = r1 + s2
                      zout(2,j,nout3) = s1 - r2
                   end do
                end do
@@ -3575,12 +3575,12 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,j,nout1) = r + r1
                      zout(2,j,nout1) = s + s1
                      r1=r1 - .5d0*r
-                     s1=s1 - .5d0*s        
-                     r2=bb*(r2-r3)        
+                     s1=s1 - .5d0*s
+                     r2=bb*(r2-r3)
                      s2=bb*(s2+s3)
-                     zout(1,j,nout2) = r1 - s2 
+                     zout(1,j,nout2) = r1 - s2
                      zout(2,j,nout2) = s1 + r2
-                     zout(1,j,nout3) = r1 + s2 
+                     zout(1,j,nout3) = r1 + s2
                      zout(2,j,nout3) = s1 - r2
                   end do
                end do
@@ -3621,9 +3621,9 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                   s1=s1 - .5d0*s
                   r2=bb*(r2-r3)
                   s2=bb*(s2-s3)
-                  zout(1,j,nout2) = r1 - s2 
+                  zout(1,j,nout2) = r1 - s2
                   zout(2,j,nout2) = s1 + r2
-                  zout(1,j,nout3) = r1 + s2 
+                  zout(1,j,nout3) = r1 + s2
                   zout(2,j,nout3) = s1 - r2
                end do
             end do
@@ -3705,7 +3705,7 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                   nin2=nin1+atb
                   nin3=nin2+atb
                   nin4=nin3+atb
-                  nin5=nin4+atb        
+                  nin5=nin4+atb
                   nout1=nout1+atn
                   nout2=nout1+after
                   nout3=nout2+after
@@ -3719,7 +3719,7 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      r2=(r - s)*rt2i
                      s2=(r + s)*rt2i
                      r3=zin(2,j,nin3)
-                     s3=zin(1,j,nin3) 
+                     s3=zin(1,j,nin3)
                      r=zin(1,j,nin4)
                      s=zin(2,j,nin4)
                      r4=(r + s)*rt2i
@@ -3731,11 +3731,11 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      s25 = s2 + s5
                      s34 = s3 - s4
                      zout(1,j,nout1) = r1 + r25 - r34
-                     r = r1 + cos2*r25 - cos4*r34 
+                     r = r1 + cos2*r25 - cos4*r34
                      s = sin2*s25 + sin4*s34
                      zout(1,j,nout2) = r - s
                      zout(1,j,nout5) = r + s
-                     r = r1 + cos4*r25 - cos2*r34 
+                     r = r1 + cos4*r25 - cos2*r34
                      s = sin4*s25 - sin2*s34
                      zout(1,j,nout3) = r - s
                      zout(1,j,nout4) = r + s
@@ -3762,7 +3762,7 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                   nin2=nin1+atb
                   nin3=nin2+atb
                   nin4=nin3+atb
-                  nin5=nin4+atb        
+                  nin5=nin4+atb
                   nout1=nout1+atn
                   nout2=nout1+after
                   nout3=nout2+after
@@ -4035,7 +4035,7 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
             zout(1,j,nout4)=ur4-vr4;        zout(2,j,nout4)=ui4+vi4
             zout(1,j,nout5)=ur4+vr4;        zout(2,j,nout5)=ui4-vi4
             zout(1,j,nout6)=ur3+vr3;        zout(2,j,nout6)=ui3-vi3
-            zout(1,j,nout7)=ur2+vr2;        zout(2,j,nout7)=ui2-vi2 
+            zout(1,j,nout7)=ur2+vr2;        zout(2,j,nout7)=ui2-vi2
             !(3+6)*2 =18 flops
          end do
 
@@ -4043,7 +4043,7 @@ subroutine fftstp_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
       end do
       ! End of radix 7
 
-   else 
+   else
       write(*,'(a,i6)') 'Error fftstp_sg: radix not defined ',now
       stop
    end if !end of now
@@ -4248,7 +4248,7 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
 
       ! Radix 4
    else if (now.eq.4) then
-      if (i_sign.eq.1) then 
+      if (i_sign.eq.1) then
          ia=1
          nin1=ia-after
          nout1=ia-atn
@@ -4276,15 +4276,15 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                zout(1,nout3,j) = r - s
                r=r1 - r3
                s=s2 - s4
-               zout(1,nout2,j) = r - s 
+               zout(1,nout2,j) = r - s
                zout(1,nout4,j) = r + s
                r=s1 + s3
                s=s2 + s4
-               zout(2,nout1,j) = r + s 
+               zout(2,nout1,j) = r + s
                zout(2,nout3,j) = r - s
                r=s1 - s3
                s=r2 - r4
-               zout(2,nout2,j) = r + s 
+               zout(2,nout2,j) = r + s
                zout(2,nout4,j) = r - s
             end do
          end do
@@ -4321,15 +4321,15 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,nout3,j) = r - s
                      r=r1 + r3
                      s=s2 - s4
-                     zout(1,nout2,j) = r - s 
+                     zout(1,nout2,j) = r - s
                      zout(1,nout4,j) = r + s
                      r=s1 + s3
                      s=s2 + s4
-                     zout(2,nout1,j) = r + s 
+                     zout(2,nout1,j) = r + s
                      zout(2,nout3,j) = r - s
                      r=s1 - s3
                      s=r2 + r4
-                     zout(2,nout2,j) = r + s 
+                     zout(2,nout2,j) = r + s
                      zout(2,nout4,j) = r - s
                   end do
                end do
@@ -4376,15 +4376,15 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,nout3,j) = r - s
                      r=r1 - r3
                      s=s2 - s4
-                     zout(1,nout2,j) = r - s 
+                     zout(1,nout2,j) = r - s
                      zout(1,nout4,j) = r + s
                      r=s1 + s3
                      s=s2 + s4
-                     zout(2,nout1,j) = r + s 
+                     zout(2,nout1,j) = r + s
                      zout(2,nout3,j) = r - s
                      r=s1 - s3
                      s=r2 - r4
-                     zout(2,nout2,j) = r + s 
+                     zout(2,nout2,j) = r + s
                      zout(2,nout4,j) = r - s
                   end do
                end do
@@ -4538,7 +4538,7 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
 
       ! Radix 8
    else if (now.eq.8) then
-      if (i_sign.eq.-1) then 
+      if (i_sign.eq.-1) then
          ia=1
          nin1=ia-after
          nout1=ia-atn
@@ -4988,7 +4988,7 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
       !End of radix 8
 
       ! Radix 3
-   else if (now.eq.3) then 
+   else if (now.eq.3) then
       ! .5d0*sqrt(3.d0)
       bb=i_sign*0.8660254037844387d0
       ia=1
@@ -5016,9 +5016,9 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
             s1=s1 - .5d0*s
             r2=bb*(r2-r3)
             s2=bb*(s2-s3)
-            zout(1,nout2,j) = r1 - s2 
+            zout(1,nout2,j) = r1 - s2
             zout(2,nout2,j) = s1 + r2
-            zout(1,nout3,j) = r1 + s2 
+            zout(1,nout3,j) = r1 + s2
             zout(2,nout3,j) = s1 - r2
          end do
       end do
@@ -5048,12 +5048,12 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,nout1,j) = r1 - r
                      zout(2,nout1,j) = s + s1
                      r1=r1 + .5d0*r
-                     s1=s1 - .5d0*s        
-                     r2=bb*(r2-r3)        
+                     s1=s1 - .5d0*s
+                     r2=bb*(r2-r3)
                      s2=bb*(s2+s3)
-                     zout(1,nout2,j) = r1 - s2 
+                     zout(1,nout2,j) = r1 - s2
                      zout(2,nout2,j) = s1 - r2
-                     zout(1,nout3,j) = r1 + s2 
+                     zout(1,nout3,j) = r1 + s2
                      zout(2,nout3,j) = s1 + r2
                   end do
                end do
@@ -5079,12 +5079,12 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,nout1,j) = r + r1
                      zout(2,nout1,j) = s1 - s
                      r1=r1 - .5d0*r
-                     s1=s1 + .5d0*s        
-                     r2=bb*(r2+r3)        
+                     s1=s1 + .5d0*s
+                     r2=bb*(r2+r3)
                      s2=bb*(s2-s3)
-                     zout(1,nout2,j) = r1 + s2 
+                     zout(1,nout2,j) = r1 + s2
                      zout(2,nout2,j) = s1 + r2
-                     zout(1,nout3,j) = r1 - s2 
+                     zout(1,nout3,j) = r1 - s2
                      zout(2,nout3,j) = s1 - r2
                   end do
                end do
@@ -5109,18 +5109,18 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      r2=(r - s)*rt2i
                      s2=(r + s)*rt2i
                      r3=zin(2,j,nin3)
-                     s3=zin(1,j,nin3) 
+                     s3=zin(1,j,nin3)
                      r=r2 - r3
                      s=s2 + s3
                      zout(1,nout1,j) = r + r1
                      zout(2,nout1,j) = s + s1
                      r1=r1 - .5d0*r
-                     s1=s1 - .5d0*s        
-                     r2=bb*(r2+r3)        
+                     s1=s1 - .5d0*s
+                     r2=bb*(r2+r3)
                      s2=bb*(s2-s3)
-                     zout(1,nout2,j) = r1 - s2 
+                     zout(1,nout2,j) = r1 - s2
                      zout(2,nout2,j) = s1 + r2
-                     zout(1,nout3,j) = r1 + s2 
+                     zout(1,nout3,j) = r1 + s2
                      zout(2,nout3,j) = s1 - r2
                   end do
                end do
@@ -5148,12 +5148,12 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      zout(1,nout1,j) = r + r1
                      zout(2,nout1,j) = s + s1
                      r1=r1 - .5d0*r
-                     s1=s1 - .5d0*s        
-                     r2=bb*(r2-r3)        
+                     s1=s1 - .5d0*s
+                     r2=bb*(r2-r3)
                      s2=bb*(s2+s3)
-                     zout(1,nout2,j) = r1 - s2 
+                     zout(1,nout2,j) = r1 - s2
                      zout(2,nout2,j) = s1 + r2
-                     zout(1,nout3,j) = r1 + s2 
+                     zout(1,nout3,j) = r1 + s2
                      zout(2,nout3,j) = s1 - r2
                   end do
                end do
@@ -5194,9 +5194,9 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                   s1=s1 - .5d0*s
                   r2=bb*(r2-r3)
                   s2=bb*(s2-s3)
-                  zout(1,nout2,j) = r1 - s2 
+                  zout(1,nout2,j) = r1 - s2
                   zout(2,nout2,j) = s1 + r2
-                  zout(1,nout3,j) = r1 + s2 
+                  zout(1,nout3,j) = r1 + s2
                   zout(2,nout3,j) = s1 - r2
                end do
             end do
@@ -5278,7 +5278,7 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                   nin2=nin1+atb
                   nin3=nin2+atb
                   nin4=nin3+atb
-                  nin5=nin4+atb        
+                  nin5=nin4+atb
                   nout1=nout1+atn
                   nout2=nout1+after
                   nout3=nout2+after
@@ -5292,7 +5292,7 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                      r2=(r - s)*rt2i
                      s2=(r + s)*rt2i
                      r3=zin(2,j,nin3)
-                     s3=zin(1,j,nin3) 
+                     s3=zin(1,j,nin3)
                      r=zin(1,j,nin4)
                      s=zin(2,j,nin4)
                      r4=(r + s)*rt2i
@@ -5335,7 +5335,7 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
                   nin2=nin1+atb
                   nin3=nin2+atb
                   nin4=nin3+atb
-                  nin5=nin4+atb        
+                  nin5=nin4+atb
                   nout1=nout1+atn
                   nout2=nout1+after
                   nout3=nout2+after
@@ -5619,4 +5619,3 @@ subroutine fftrot_sg(mm,nfft,m,nn,n,zin,zout,ntrig,trig,after,now,before,i_sign)
    end if
 
 END SUBROUTINE fftrot_sg
-

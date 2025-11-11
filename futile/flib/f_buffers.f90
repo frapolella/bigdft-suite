@@ -52,7 +52,22 @@ module f_buffers
      real(f_double), dimension(:), pointer :: f_ptr_d
      type(c_ptr) :: ptr !< points to GPU data of C_PTR
      type(f_context), pointer :: context => null()
+     !integer(kind=f_long), dimension(7) :: size, stride
   end type f_buffer
+
+
+! buf = f_malloc([md1,md2,md3],id='strided_buffer', size=[m1,m2,m3])
+
+! buf = f_malloc([m1,m2,m3],id='strided_buffer', stride=[md1,md2,md3])
+
+! buf = f_malloc([m1,m2,m3],id='strided_buffer', distribute=[1,1,nproc], info='{pointer_type: CUDA}')
+
+! call axpy(x=buf1, a=a, y=buf2)
+
+! call axpy(buf1.user_size, buf1, a, buf2)
+
+! call axpy(buf1.memory_size, buf1, a, buf2)
+
 
 ! x_context == y_context == axpy_context
 
