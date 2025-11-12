@@ -299,7 +299,7 @@ pybigdft-examples:
   script:
     # - curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
       # 1. Download to a file so you can inspect the size/checksum
-    - curl -L https://micro.mamba.pm/api/micromamba/linux-64/latest -o micromamba.tar.bz2
+    - curl -L https://github.com/mamba-org/micromamba-releases/releases/latest/download/micromamba-linux-64.tar.bz2 -o micromamba.tar.bz2
       # 2. Test integrity (optional)
     - bzip2 -tv micromamba.tar.bz2
       # 3. Extract just the binary
