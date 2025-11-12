@@ -898,9 +898,8 @@ def _example():
     with XYZReader("test.xyz") as ifile:
         print(ifile.cell.get_boundary_condition())
 
-    with XYZWriter(
-        "test.xyz", len(atom_list), reader.units, 
-                    cell=UnitCell([5, float("inf"), 5])
+    with XYZWriter("test.xyz", len(atom_list),
+                   reader.units, cell=UnitCell([5, float("inf"), 5])
     ) as writer:
         for at in atom_list:
             writer.write(at)
