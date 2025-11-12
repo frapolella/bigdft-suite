@@ -114,9 +114,9 @@ def read_pdb(
     for line in ifile:
         try:  # See if there is an atom on this line
             if line[:4] == "ATOM" or line[:6] == "HETATM":
-                at, atid, fragid = _process_atom(
-                    line, include_chain=include_chain, charmm_format=charmm_format
-                )
+                at, atid, fragid = _process_atom(line,
+                                                 include_chain=include_chain,
+                                                 charmm_format=charmm_format)
 
                 # We can ignore lone pairs
                 if at.sym == "Lp":
@@ -274,9 +274,11 @@ def _read_xyz_header(ifile):
     if len(line) == 0:
         cell = UnitCell()
     elif line[0] == "wire":
-        cell = UnitCell([float("inf"), float("inf"), float(line[3])], units=cellunt)
+        cell = UnitCell([float("inf"), float("inf"), float(line[3])],
+                        units=cellunt)
     elif line[0] == "surface":
-        cell = UnitCell([float(line[1]), float("inf"), float(line[3])], units=cellunt)
+        cell = UnitCell([float(line[1]), float("inf"), float(line[3])],
+                        units=cellunt)
     elif line[0] == "periodic":
         cell = UnitCell([float(x) for x in line[1:4]], units=cellunt)
     else:
@@ -498,9 +500,8 @@ def read_mol2(ifile, disable_warnings=False):
         if sum([len(x) for x in sys.values()]) == 0:
             warn("Warning: zero atoms found", UserWarning)
         if bowarn:
-            warn(
-                "Unsupported bond type had to be set to 1 (i.e. aromatic)", UserWarning
-            )
+            warn("Unsupported bond type had to be set to 1 (i.e. aromatic)",
+                 UserWarning)
 
     return sys
 
@@ -643,7 +644,8 @@ def _process_atom(line, include_chain=False, charmm_format=False):
     ypos = float(line[38:46])
     zpos = float(line[46:54])
 
-    at = Atom({"sym": sym, "r": [xpos, ypos, zpos], "name": name, "units": "angstroem"})
+    at = Atom({"sym": sym, "r": [xpos, ypos, zpos],
+               "name": name, "units": "angstroem"})
 
     # Get the atom id for building the lookup table
     field = line[6:11].strip()
@@ -772,8 +774,7 @@ class XYZReader:
     def close(self):
         if self.natoms != len(self.atoms_positions):
             raise IOError(
-                "The number of atoms is not consistent with the number of lines"
-            )
+                "Number of atoms is not consistent with number of lines")
         self.__exit__()
 
     def __exit__(self, exc_type=None, exc_value=None, traceback=None):
@@ -882,7 +883,8 @@ def _example():
     safe_print()
 
     safe_print("Print with various boundary conditions")
-    with XYZWriter("test.xyz", len(atom_list), reader.units, cell=UnitCell()) as writer:
+    with XYZWriter("test.xyz", len(atom_list), reader.units,
+                   cell=UnitCell()) as writer:
         for at in atom_list:
             writer.write(at)
     with XYZReader("test.xyz") as ifile:
@@ -897,7 +899,8 @@ def _example():
         print(ifile.cell.get_boundary_condition())
 
     with XYZWriter(
-        "test.xyz", len(atom_list), reader.units, cell=UnitCell([5, float("inf"), 5])
+        "test.xyz", len(atom_list), reader.units, 
+                    cell=UnitCell([5, float("inf"), 5])
     ) as writer:
         for at in atom_list:
             writer.write(at)

@@ -297,7 +297,15 @@ pybigdft-examples:
     - source tmp/install/bin/bigdftvars.sh
     - export BIGDFT_MPIRUN="mpirun -np 3"
   script:
-    - curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
+    # - curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
+      # 1. Download to a file so you can inspect the size/checksum
+    - curl -L https://micro.mamba.pm/api/micromamba/linux-64/latest -o micromamba.tar.bz2
+      # 2. Test integrity (optional)
+    - bzip2 -tv micromamba.tar.bz2
+      # 3. Extract just the binary
+    - tar -xvjf micromamba.tar.bz2 bin/micromamba
+      # 4. Move it to a proper location
+    - chmod +x bin/micromamba    
     # - wget -qO- http://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xvj bin/micromamba
     - eval "$(./bin/micromamba shell hook -s posix)"
     - micromamba create --name bigdft_client
