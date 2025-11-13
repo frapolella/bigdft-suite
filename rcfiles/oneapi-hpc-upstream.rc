@@ -105,7 +105,7 @@ module_cmakeargs.update({
     'openbabel': "-DCMAKE_CXX_COMPILER=g++",
     'dftd3': '-Dpython=true -Dpython_version=${PYTHON} -DBLAS_LIBRARIES="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl -lstdc++"',
     'boost': "-DBOOST_ENABLE_PYTHON=ON -DBOOST_ENABLE_MPI=ON -DBUILD_SHARED_LIBS=ON", #-DBOOST_INCLUDE_LIBRARIES='python;serialization;timer;chrono;filesystem;graph;program_options;regex;iostreams' 
-    'ambertools' : "-DCOMPILER=AUTO -DMPI=FALSE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE"
+    'ambertools' : "-DCOMPILER=AUTO -DMPI=FALSE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE", 'spglib-dev': '-DCMAKE_POLICY_VERSION_MINIMUM=3.5'
 })
 
 module_mesonargs.update({
