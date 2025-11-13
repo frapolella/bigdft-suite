@@ -104,12 +104,10 @@ cmakeargs = '-DCMAKE_POLICY_VERSION_MINIMUM=3.5'
 
 module_cmakeargs.update({
     'rdkit': "-DCMAKE_CXX_FLAGS_RELEASE='-Wno-error=enum-constexpr-conversion' -DRDK_INSTALL_COMIC_FONTS=OFF -DPYTHON_EXECUTABLE=${PYTHON} -DPYTHON_LIBRARY=${INTELPYTHON}/lib -DPYTHON_INCLUDE_DIR="+get_include_dir(),
-    'openbabel': "-DCMAKE_CXX_COMPILER=g++",
-    'dftd3': '-Dpython=true -Dpython_version=${PYTHON} -DBLAS_LIBRARIES="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl -lstdc++"',
+    'openbabel': "-DCMAKE_CXX_COMPILER=g++ -DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+    'dftd3': '-DCMAKE_POLICY_VERSION_MINIMUM=3.5 -Dpython=true -Dpython_version=${PYTHON} -DBLAS_LIBRARIES="-L${MKLROOT}/lib/intel64 -lmkl_intel_lp64 -lmkl_intel_thread -lmkl_core -liomp5 -lpthread -lm -ldl -lstdc++"',
     'boost': "-DBOOST_ENABLE_PYTHON=ON -DBOOST_ENABLE_MPI=ON -DBUILD_SHARED_LIBS=ON", #-DBOOST_INCLUDE_LIBRARIES='python;serialization;timer;chrono;filesystem;graph;program_options;regex;iostreams' 
-    'ambertools' : "-DCOMPILER=AUTO -DMPI=FALSE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE", 'spglib-dev': '-DCMAKE_POLICY_VERSION_MINIMUM=3.5',
-    'json-fortran': '-DCMAKE_POLICY_VERSION_MINIMUM=3.5'
-})
+    'ambertools' : "-DCOMPILER=AUTO -DMPI=FALSE -DCUDA=FALSE -DINSTALL_TESTS=TRUE -DDOWNLOAD_MINICONDA=FALSE"})
 
 module_mesonargs.update({
 'glib':'-Dc_args="-Wno-format-pedantic -Wno-cast-function-type-mismatch"',
