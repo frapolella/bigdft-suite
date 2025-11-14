@@ -384,6 +384,7 @@ subroutine rhocore_forces(iproc,atoms,dpbox,nspin,rxyz,potxc,fxyz)
                enddo
               end do
               call box_iter_expand_nbox(dpbox%bitp)
+              call free_gaussian_real_space(g)
 !!$ end new giuseppe ----------------------------------------------------------------------
 !!$ start old ----------------------------------------------------------------------
 !!$                 frcx=0.0_gp
@@ -636,7 +637,8 @@ subroutine local_forces(iproc,at,rxyz,dpbox,rho,pot,floc,locstrten,charge)
      !call box_iter_set_nbox(dpbox%bitp,nbox=gaussian_nbox(rxyz(1,atit%iat),dpbox%bitp%mesh,g))
      do while(box_next_point(dpbox%bitp))
         !gaussian part
-        xp=gaussian_radial_value(g,rxyz(1,atit%iat),dpbox%bitp)/real(g%factors(1))
+        call get_gaussian_radial_value(xp,g,rxyz(1,atit%iat),dpbox%bitp)
+        xp =xp/real(g%factors(1))
         dpbox%bitp%tmp=dpbox%bitp%rxyz_nbox-rxyz(:,atit%iat) ! instead ofclosest_r(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
         r2=square_gd(dpbox%bitp%mesh%dom,dpbox%bitp%tmp)
         arg=r2*rlocinvsq
@@ -674,6 +676,7 @@ subroutine local_forces(iproc,at,rxyz,dpbox,rho,pot,floc,locstrten,charge)
         fzerf=fzerf+xp*Vel*dpbox%bitp%tmp(3)
      end do
      call box_iter_expand_nbox(dpbox%bitp)
+     call free_gaussian_real_space(g)
 !!$ End new loop giuseppe ------------------------------------------------------------------------------------
 !!$!!$ Start old loop ------------------------------------------------------------------------------------
 !!$

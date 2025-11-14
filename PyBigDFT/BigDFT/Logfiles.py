@@ -105,7 +105,7 @@ BUILTIN = {
     'memory_peak': {PATH: [['Estimated Memory Peak (MB)']]},
     'nat': {PATH: [['Atomic System Properties', 'Number of atoms']],
             PRINT: "Number of Atoms", GLOBAL: True},
-    'pressure': {PATH: [['Pressure', 'GPa']], PRINT: True},
+    'pressure': {PATH: [['Stress Tensor', 'Pressure', 'GPa']], PRINT: True},
     'sdos': {PATH: [['SDos files']], GLOBAL: True},
     'support_functions': {PATH: [["Gross support functions moments",
                                   'Multipole coefficients', 'values']]},
@@ -161,7 +161,7 @@ def document_quantities(doc, to_extract):
                 # as soon as there is a problem the quantity is null
                 try:
                     value = value[key]
-                except (KeyError, TypeError):
+                except (KeyError, TypeError, IndexError):
                     value = None
                     break
             if value is not None:
@@ -857,7 +857,7 @@ class Logfile:
         df['Nat'] = len(self.astruct['positions'])
         df['cores'] = df['MPI']*df['OMP']
         df['TotMem'] = df['MPI']*df['Mem']
-        df['MPI/Node'] = df.get('MPI tasks of root process node', 1)
+        df['MPI/Node'] = first.log.get('MPI tasks of root process node', 1)
         df['Nodes'] = int((df['MPI'] - 1)/df['MPI/Node']) + 1
         df['NodeMem'] = df['MPI/Node']*df['Mem']
         df['CPUhours'] = df['cores']*df['Walltime']/3600.0

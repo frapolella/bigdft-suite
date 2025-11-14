@@ -32,7 +32,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
   use abi_interfaces_numeric, only: abi_derf_ab
   use vdwcorrection
   use yaml_output
-  use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
+  use public_enums, only: PSPCODE_PAW, PSPCODE_GTH, PSPCODE_HGH, PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC, PSPCODE_AE_FG
   use gaussians
   use box
   use at_domain, only: domain_periodic_dims,domain_geocode
@@ -439,7 +439,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
 !!$           call gaussian_real_space_set(g,rlocinv2sq,1,[charge],[0,0,0])
            call atomic_charge_density(g,at,atit)
            call three_dimensional_density(dpbox%bitp,g,-1.0_dp,rxyz(1,atit%iat),pot_ion)
-
+           call free_gaussian_real_space(g)
 !!$           !cutoff of the range
 !!$           cutoff=10.0_gp*rloc
 !!$           if (at%multipole_preserving) then
@@ -560,7 +560,8 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
            !call box_iter_set_nbox(dpbox%bitp,nbox=gaussian_nbox(rxyz(1,atit%iat),dpbox%bitp%mesh,g))
            do while(box_next_point(dpbox%bitp))
               !r = distance(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
-              xp=gaussian_radial_value(g,rxyz(1,atit%iat),dpbox%bitp)/real(g%sigma)**2
+              call get_gaussian_radial_value(xp,g,rxyz(1,atit%iat),dpbox%bitp)
+              xp=xp/real(g%sigma)**2
               !error fucntion per volume element for the integration
               !dpbox%bitp%tmp=closest_r(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
               dpbox%bitp%tmp=box_iter_closest_r(dpbox%bitp,rxyz(1,atit%iat))
@@ -570,6 +571,7 @@ subroutine IonicEnergyandForces(iproc,nproc,dpbox,at,elecfield,&
               fzerf=fzerf+xp*Vel*dpbox%bitp%tmp(3)
            end do
            call box_iter_expand_nbox(dpbox%bitp)
+           call free_gaussian_real_space(g)
            fion(1,atit%iat) = fion(1,atit%iat) + fxerf
            fion(2,atit%iat) = fion(2,atit%iat) + fyerf
            fion(3,atit%iat) = fion(3,atit%iat) + fzerf
@@ -806,7 +808,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   use module_precisions
   use abi_interfaces_numeric, only: abi_derf_ab
   use public_enums, only: PSPCODE_PAW, PSPCODE_PSPIO, PSPCODE_GTH, PSPCODE_HGH, &
-       & PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC
+       & PSPCODE_HGH_K, PSPCODE_HGH_K_NLCC, PSPCODE_AE_FG
   use pspiof_m, only: pspiof_pspdata_get_vlocal, pspiof_potential_t, &
        & pspiof_potential_eval_deriv, pspiof_potential_eval_deriv2, &
        & pspiof_potential_eval, pspiof_pspdata_get_zvalence
@@ -820,6 +822,7 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   use at_domain, only: domain_periodic_dims,domain_geocode,square_gd
   use module_bigdft_mpi
   use module_bigdft_profiling
+  use f_utils, only: f_savetxt
   implicit none
 
   !Arguments
@@ -849,22 +852,23 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   integer :: iex,iey,iez,ind,indj3,indj23,isx,isy,isz,j1,j2,j3
   integer :: n1i,n2i,n3i,mpnx,mpny,mpnz
   real(gp) :: hxh,hyh,hzh
-  real(gp) :: rloc,cutoff,r2,arg,xp,tt,rx,ry,rz
+  real(gp) :: rloc,cutoff,r2,arg,xp,tt,rx,ry,rz,tts,ttns
   real(gp) :: tt_tot,potxyz,aval,amplitude, alpha
   real(gp) :: rlocinvsq,rlocinv2sq
-  real(gp) :: x,y,z,yp,zp,zsq,yzsq,rholeaked,rholeaked_tot,psoff,psoff_tot
+  real(gp) :: x,y,z,yp,zp,zsq,yzsq,rholeaked,rholeaked_tot,psoff,psoff_tot,v_nonsep_tot, v_sep_tot
+  real(gp) :: v_sep,v_sep_int,v_sep_expected_int,v_nonsep,v_nonsep_int,v_nonsep_expected_int
   !  real(gp), dimension(1) :: raux,rr
   real(wp) :: maxdiff
   real(gp) :: ehart
   logical, dimension(3) :: peri
-  real(dp), dimension(3) :: charges_mpi
+  real(dp), dimension(5) :: charges_mpi
   real(dp), dimension(:), allocatable :: potion_corr, pot_add
   logical, parameter :: pawErfCorrection = .true.
   real(gp), dimension(:), allocatable  :: mpx,mpy,mpz
   !real(dp), dimension(:), allocatable :: den_aux
   type(atoms_iterator) :: atit
   type(box_iterator) :: bitp
-  type(gaussian_real_space) :: g
+  type(gaussian_real_space) :: g,g1,g2,g3
   type(pspiof_potential_t) :: pot
   real(gp), dimension(3) :: center_of_charge_ions
 
@@ -894,9 +898,15 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   ! Recalculated PSoffset on grid for real space potentials.
   psoff = 0._gp
 
+  !AE psp expected values of the integrals, useful to evaluate the collocation error
+  v_sep_expected_int = 0._gp
+  v_nonsep_expected_int = 0._gp
+  v_sep_int = 0._gp
+  v_nonsep_int = 0._gp
   !Creates charge density arising from the ionic PSP cores
   call f_zero(pot_ion(1),n1i*n2i*dpbox%n3pi)
-  if (any(at%npspcode == PSPCODE_PAW) .or. any(at%npspcode == PSPCODE_PSPIO)) then
+  if (any(at%npspcode == PSPCODE_PAW) .or. any(at%npspcode == PSPCODE_PSPIO) &
+      .or. any(at%npspcode == PSPCODE_AE_FG)) then
      pot_add = f_malloc0(n1i*n2i*dpbox%n3pi, id = "pot_add")
   end if
 
@@ -993,14 +1003,27 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
 
            call atomic_charge_density(g,at,atit)
            call set_box_around_gaussian(dpbox%bitp,g,rxyz(1,atit%iat))
+           if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
+               call gaussians_AE_FG(atit, at, g1, g2, g3, tts, ttns)
+               ! print *,'pows,factors',g1%pows(1:g1%nterms),g1%lxyz(:,1:g1%nterms),g1%factors(1:g1%nterms)
+               call set_mp_workarrays(dpbox%bitp,g1,rxyz(1,atit%iat))
+               call set_mp_workarrays(dpbox%bitp,g2,rxyz(1,atit%iat))
+               call set_mp_workarrays(dpbox%bitp,g3,rxyz(1,atit%iat))
+               ! call f_savetxt('Xmp.txt',g1%mp_exps(1)%ptr)
+               ! call f_savetxt('Ymp.txt',g1%mp_exps(2)%ptr)
+               ! call f_savetxt('Zmp.txt',g1%mp_exps(3)%ptr)
+               v_sep_expected_int = v_sep_expected_int + tts
+               v_nonsep_expected_int = v_nonsep_expected_int + ttns
+           end if
            do while(box_next_point(dpbox%bitp))
               !Take the HGH form for rho_L (long range)
-              raux1(1)=-gaussian_radial_value(g,rxyz(1,atit%iat),dpbox%bitp)
+              call get_gaussian_radial_value(raux1(1),g,rxyz(1,atit%iat),dpbox%bitp)
+              raux1(1)=-raux1(1)
               pot_ion(dpbox%bitp%ind)=pot_ion(dpbox%bitp%ind)+raux1(1)
 
               !Create the additional part, should be done also for HGH in fact.
-              if (at%npspcode(atit%ityp) == PSPCODE_PAW .or. &
-                   & at%npspcode(atit%ityp) == PSPCODE_PSPIO) then
+              select case(at%npspcode(atit%ityp))
+              case(PSPCODE_PAW, PSPCODE_PSPIO)
                  !rr1(1)=distance(dpbox%bitp%mesh,dpbox%bitp%rxyz,rxyz(1,atit%iat))
                  rr1(1)=box_iter_distance(dpbox%bitp,rxyz(1,atit%iat))
                  ! Analytical part, to be removed, obtained by Poisson solver.
@@ -1028,9 +1051,23 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
 
                  pot_add(dpbox%bitp%ind) = pot_add(dpbox%bitp%ind) + raux1(1) - tt
                  if (domain_geocode(dpbox%mesh%dom) == 'P') psoff = psoff + raux1(1) - tt
-              end if
+              case(PSPCODE_AE_FG)
+                call short_range_AE_FG_potential(atit,dpbox%bitp,rxyz(1,atit%iat),at,g1,g2,g3,&
+                     v_sep,v_nonsep)
+                v_sep_int = v_sep_int + v_sep
+                v_nonsep_int = v_nonsep_int + v_nonsep
+                pot_add(dpbox%bitp%ind) = pot_add(dpbox%bitp%ind) + v_sep + v_nonsep
+                if (domain_geocode(dpbox%mesh%dom) == 'P') psoff = psoff + v_sep + v_nonsep
+              end select
            end do
            call box_iter_expand_nbox(dpbox%bitp)
+           call free_gaussian_real_space(g)
+           if (at%npspcode(atit%ityp) == PSPCODE_AE_FG) then
+                call free_gaussian_real_space(g1)
+                call free_gaussian_real_space(g2)
+                call free_gaussian_real_space(g3)
+           end if
+
            rholeaked=0.0_dp
 
 !!$           ! hgrid independant estimation of psoffset due to pot_add
@@ -1084,6 +1121,8 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
   tt=tt*dpbox%mesh%volume_element!hxh*hyh*hzh
   rholeaked=rholeaked*dpbox%mesh%volume_element!hxh*hyh*hzh
   psoff=psoff*dpbox%mesh%volume_element!hxh*hyh*hzh
+  v_sep_int=v_sep_int*dpbox%mesh%volume_element
+  v_nonsep_int=v_nonsep_int*dpbox%mesh%volume_element
 
   !print *,'test case input_rho_ion',iproc,i3start,i3end,n3pi,2*n3+16,tt
   !if rho_ion is needed for the SCF cycle copy in the array
@@ -1095,6 +1134,8 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
      charges_mpi(1)=tt
      charges_mpi(2)=rholeaked
      charges_mpi(3)=psoff
+     charges_mpi(4)=v_sep_int
+     charges_mpi(5)=v_nonsep_int
 
      !Reduce from all mpi proc
      call fmpi_allreduce(charges_mpi,FMPI_SUM,comm=pkernel%mpi_env%mpi_comm)
@@ -1102,16 +1143,26 @@ subroutine createIonicPotential(iproc,verb,at,rxyz,&
      tt_tot=charges_mpi(1)
      rholeaked_tot=charges_mpi(2)
      psoff_tot=charges_mpi(3)
+     v_sep_tot=charges_mpi(4)
+     v_nonsep_tot=charges_mpi(5)
   else
      tt_tot=tt
      rholeaked_tot=rholeaked
      psoff_tot=psoff
+     v_sep_tot=v_sep_int
+     v_nonsep_tot=v_nonsep_int
   end if
 
   if (verb) then
      call yaml_comment('Ionic Potential Creation',hfill='-')
      call yaml_map('Total ionic charge',tt_tot,fmt='(f26.12)')
      if (rholeaked_tot /= 0.0_gp) call yaml_map('Leaked charge',rholeaked_tot,fmt='(1pe10.3)')
+     if (abs(v_sep_tot + v_nonsep_tot) /= 0.0_gp) then
+         call yaml_map('AE Separable PSP integral (value, expected, accuracy)',&
+            [v_sep_tot,v_sep_expected_int,v_sep_tot-v_sep_expected_int], fmt='(1pe10.3)')
+         call yaml_map('AE Nonseparable PSP integral (value, expected, accuracy)',&
+               [v_nonsep_tot,v_nonsep_expected_int,v_nonsep_tot-v_nonsep_expected_int], fmt='(1pe10.3)')
+     end if
      quiet = "no "
   else
      quiet = "yes"
@@ -1816,7 +1867,7 @@ subroutine CounterIonPotential(iproc,in,shift,dpbox,pkernel,npot_ion,pot_ion)
 
         call atomic_charge_density(g,at,atit)
         call three_dimensional_density(dpbox%bitp,g,-1.0_dp,[rx,ry,rz],pot_ion)
-
+        call free_gaussian_real_space(g)
 !!!!!-        rloc=at%psppar(0,0,ityp)
 !!!!!-        charge=real(at%nelpsp(ityp),gp)/(2.0_gp*pi*sqrt(2.0_gp*pi)*rloc**3)
 !!!        rloc=at%psppar(0,0,atit%ityp)

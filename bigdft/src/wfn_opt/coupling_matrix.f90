@@ -89,7 +89,7 @@ subroutine calculate_coupling_matrix(iproc,nproc,dir_output,boxit,tddft_approach
 
   do_rpa=tddft_approach .hasattr. 'rpa'
   do_fxc=tddft_approach .hasattr. 'fxc'
-  
+
   call allocate_transitions_lookup()
   nmulti=nalphap
   ndipoles=nmulti
@@ -337,6 +337,164 @@ contains
 
  end subroutine allocate_transitions_lookup
 end subroutine calculate_coupling_matrix
+
+!> Calculate the rpa matrix
+subroutine calculate_four_point_matrix(iproc,nproc,dir_output,boxit,nspin,ndimp,orbsocc,&
+     pkernel,psirocc)
+  use module_types
+  use Poisson_Solver, except_dp => dp, except_gp => gp
+  use module_precisions
+  use yaml_output
+  use box
+  use f_harmonics
+  use module_bigdft_arrays
+  use f_utils
+  use f_enums
+  use module_bigdft_mpi
+  use module_bigdft_profiling
+  implicit none
+  character(len=*), intent(in) :: dir_output
+  integer, intent(in) :: iproc,nproc,nspin,ndimp
+  type(orbitals_data), intent(in) :: orbsocc
+  real(wp), dimension(ndimp,orbsocc%norb), intent(in) :: psirocc
+  type(coulomb_operator) :: pkernel
+  type(box_iterator) :: boxit
+  !local variables
+  integer, parameter :: ALPHA_=2,P_=1,SPIN_=3
+  logical :: parallelize_omp
+  integer :: imulti,jmulti,spinindex,ialpha,ip,ibeta,iq,ispin,jspin
+  integer :: nmulti,iap,ibq,nalphap,istep
+  real(wp) :: krpa,q,rho_bq
+  type(f_progress_bar) :: bar
+  integer, dimension(:,:), allocatable :: transitions
+  real(wp), dimension(:,:), pointer :: K
+  real(wp), dimension(:), allocatable :: v_ias
+  real(wp), dimension(:), allocatable :: rho_ias
+  !$ integer, external :: omp_get_max_threads
+  !$ integer :: nthreads
+
+  call f_routine('calculate_coupling_matrix')
+
+  if(iproc==0) call yaml_comment('Four Point calculations',hfill='-')
+
+  call allocate_transitions_lookup()
+  nmulti=nalphap
+
+  !Allocate partial densities and potentials
+  rho_ias = f_malloc(ndimp,id='rho_ias')
+  v_ias = f_malloc(ndimp,id='v_ias')
+
+  K = f_malloc0_ptr([nmulti, nmulti],id='K')
+
+  if (iproc==0) bar=f_progress_bar_new(nstep=((nalphap+1)*nalphap)/2)
+
+  !$ nthreads=omp_get_max_threads()
+  call PS_set_options(pkernel,verbose=.false.)
+  istep=0
+  do iap=1,nalphap
+       ialpha=transitions(ALPHA_,iap)
+       ip=transitions(P_,iap)
+       ispin=transitions(SPIN_,iap)
+
+       do while(box_next_point(boxit))
+         !fill the rho_ias array
+         rho_ias(boxit%ind)=psirocc(boxit%ind,ip)*psirocc(boxit%ind,ialpha)/boxit%mesh%volume_element
+       end do
+       call f_memcpy(src=rho_ias,dest=v_ias)
+       call Electrostatic_Solver(pkernel,v_ias)
+
+       !$ parallelize_omp = iap>=6*nthreads .and. nthreads>1
+       !now we have to calculate the corresponding element of the RPA part of the coupling matrix
+       !$omp parallel do if (parallelize_omp) default(none) &
+       !$omp shared(transitions,orbsocc,ispin,iap,psirocc)&
+       !$omp shared(v_ias,rho_ias,K,nspin)&
+       !$omp private(ibq,ibeta,iq,jspin,spinindex,krpa,rho_bq)&
+       !$omp firstprivate(boxit)
+       do ibq=1,iap
+         ibeta=transitions(ALPHA_,ibq)
+         iq=transitions(P_,ibq)
+         jspin=transitions(SPIN_,ibq)
+         spinindex=ispin+jspin-1
+
+         !and of the rpa part
+         !reconstruct the density on the fly
+         krpa=0.0_dp
+         do while(box_next_point(boxit))
+            rho_bq=psirocc(boxit%ind,iq)*psirocc(boxit%ind,ibeta) !volume element for the integration is considered inside
+            krpa=krpa+v_ias(boxit%ind)*rho_bq
+         end do
+         K(iap,ibq)=krpa
+      end do
+      !$omp end parallel do
+       if (iproc==0) call dump_progress_bar(bar,step=((iap+1)*iap)/2)
+    end do
+  !If more than one processor, then perform the MPI_all_reduce of K (and of Kaux if nspin=1) and of dipoles.
+  if (nproc > 1) then
+     call fmpi_allreduce(K,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
+  end if
+  !Build the upper triangular part of K (and Kaux if nspin=1)
+  do imulti=1,nmulti
+     do jmulti=imulti+1,nmulti
+        K(imulti,jmulti)=K(jmulti,imulti)
+     end do
+  end do
+
+  !here the matrix can be written on disk, together with the transition dipoles
+  if (iproc==0) then
+     call f_savetxt(dir_output//'four_point_integrals.txt',K)
+  end if
+
+  !Deallocations
+  call f_free_ptr(K)
+  call f_free(transitions)
+  call f_free(rho_ias)
+  call f_free(v_ias)
+
+  call f_release_routine()
+
+contains
+
+  !> internal routine to define the lookup arrays
+  subroutine allocate_transitions_lookup()
+    use dictionaries
+    implicit none
+    integer :: imulti,iorbi,iorba,i
+    integer, dimension(3) :: tmp
+    type(dictionary), pointer :: lookup,local
+
+    call dict_init(lookup)
+    loop_i: do imulti=1,orbsocc%norb*orbsocc%norb
+      iorbi=(imulti-1)/orbsocc%norb+1 !occ. state index
+      iorba=imulti-(iorbi-1)*orbsocc%norb !virt. state index
+        !Check the sign of the spin (used later for the choice of exchange correlation kernel).
+        if (orbsocc%spinsgn(iorbi) == 1.0_gp) then
+          ispin=1
+        else if (orbsocc%spinsgn(iorbi) == -1.0_gp) then
+          ispin=2
+        end if
+      tmp(P_)=iorbi
+      tmp(ALPHA_)=iorba
+      tmp(SPIN_)=ispin
+      local=>list_new(.item. tmp)
+      call add(lookup,local)
+   end do loop_i
+
+   nalphap=dict_len(lookup)
+
+   !now allocate lookup array accordingly
+   transitions=f_malloc([3,nalphap],id='transitions')
+   do iap=0,nalphap-1
+      !here we write the transitions information
+      tmp=lookup//iap
+      do i=1,3
+         transitions(i,iap+1)=tmp(i)
+      end do
+   end do
+   call dict_free(lookup)
+
+ end subroutine allocate_transitions_lookup
+end subroutine calculate_four_point_matrix
+
 
 !> Calculate the coupling matrix needed for Casida's TDDFT approach
 subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,orbsocc,orbsvirt,i3s,n3p,&
@@ -739,7 +897,7 @@ subroutine coupling_matrix_prelim(iproc,nproc,geocode,tddft_approach,nspin,lr,or
      call vcopy(3*nmulti,dipoles(1,1),1,dipoles(1,nmulti+1),1)
   end if
 
- 
+
   call dscal(3*ndipoles,hxh*hyh*hzh,dipoles(1,1),1)
 
   !Build the upper triangular part of K (and Kaux if nspin=1)

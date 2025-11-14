@@ -15,7 +15,7 @@ module f_refcnts
   !> Reference counter. Can be used to control the pointer
   !! referencing to a derived datatype
   type f_reference_counter
-     !> Counter of references. When nullified or zero, 
+     !> Counter of references. When nullified or zero,
      !! the associated object is ready to be destroyed
      integer, pointer :: iref =>null()
      !> Information about the associated object
@@ -221,7 +221,7 @@ contains
 !!$    implicit none
 !!$    type(f_reference_counter), intent(out) :: dest
 !!$    type(f_reference_counter), intent(in) :: src
-!!$    
+!!$
 !!$    !the destination is completely scratched
 !!$    call nullify_f_ref(dest)
 !!$    call f_ref_associate(src,dest)

@@ -355,7 +355,7 @@ subroutine direct_minimization(iproc,nproc,in,at,nvirt,rxyz,rhopot,nlpsp, &
         VTwfn%orbs%eval,VTwfn%orbs%ikptproc)
 
    !deallocate potential
-   call local_operator_free(lt)   
+   call local_operator_free(lt)
 
    if (GPU%OCLconv) then
       call free_gpu_OCL(GPU,VTwfn%orbs,in%nspin)
@@ -956,13 +956,12 @@ subroutine davidson(iproc,nproc,in,at,&
 
       if(msg) then
          call f_zero(e(1,1,2),orbsv%norb*orbsv%nkpts)
-         write(*,'(1x,a)')"Norm of all preconditioned gradients"
+         !write(*,'(1x,a)')"Norm of all preconditioned gradients"
          ispsi=1
          do ikptp=1,orbsv%nkptsp
             ikpt=orbsv%iskpts+ikptp!orbsv%ikptsp(ikptp)
             nvctrp=commsv%nvctr_par(iproc,ikpt)
             if (nvctrp == 0) cycle
-
             nspinor=orbsv%nspinor
             do iorb=1,orbsv%norb
                e(iorb,ikpt,2)=nrm2(nvctrp*nspinor,g(ispsi+nvctrp*nspinor*(iorb-1)),1)**2
@@ -970,23 +969,27 @@ subroutine davidson(iproc,nproc,in,at,&
             ispsi=ispsi+nvctrp*orbsv%norb*orbsv%nspinor
          end do
       end if
-
       if(nproc > 1)then
          !sum up the contributions of nproc sets with nvctrp wavelet coefficients each
          call fmpi_allreduce(e(1,1,2),orbsv%norb*orbsv%nkpts,FMPI_SUM,comm=bigdft_mpi%mpi_comm)
       end if
       if (msg) then
          gnrm=0.0_dp
+         call yaml_sequence_open("Norm of all preconditioned gradients")
          do ikpt=1,orbsv%nkpts
             do iorb=1,orbsv%norb
                tt=real(e(iorb,ikpt,2)*orbsv%kwgts(ikpt),dp)
-               if(msg)write(*,'(1x,i3,1x,1pe21.14)')iorb,tt
+               !if(msg)write(*,'(1x,i3,1x,1pe21.14)')iorb,tt
+               call yaml_sequence(trim(yaml_toa(tt,fmt='(1pe21.14)')),advance='no')
+               call yaml_comment(trim(yaml_toa(iorb)))
                gnrm=gnrm+tt
             end do
          end do
-         gnrm=sqrt(gnrm/real(orbsv%norb,dp))
+         call yaml_sequence_close()
 
-         write(*,'(1x,a,2(1x,1pe21.14))')"gnrm of all",gnrm
+         gnrm=sqrt(gnrm/real(orbsv%norb,dp))
+         call yaml_map('gnrm of all',gnrm, fmt='(1pe21.14)')
+         !write(*,'(1x,a,2(1x,1pe21.14))')"gnrm of all",gnrm
       end if
 
       !if(iproc==0)write(*,'(1x,a)',advance="no")"Expanding subspace matrices..."
@@ -1095,12 +1098,15 @@ subroutine davidson(iproc,nproc,in,at,&
                   call yaml_sequence(yaml_toa([(e(iorb,ikpt,j),j=1,2)],fmt='(1pe21.14)'))
                end do
                call yaml_sequence_close()
-               call yaml_sequence_open("and the eigenvectors are")
-               do iorb=1,2*norbs
-                  call yaml_sequence(yaml_toa(&
-                       [(hamovr(ish1-1+iorb+(jorb-1)*2*norbs),jorb=1,2*norb)],fmt='(1pe12.5)'))
-               end do
-               call yaml_sequence_close()
+               call yaml_map('and the eigenvectors are',&
+                   reshape(f_subptr(hamovr,from=ish1+1,size=2*norbs*2*norb),[2*norbs,2*norb]),&
+                   fmt='(1pe12.5)')
+               ! call yaml_sequence_open("and the eigenvectors are")
+               ! do iorb=1,2*norbs
+               !     call yaml_sequence(&!yaml_toa(&
+               !          [(hamovr(ish1-1+iorb+(jorb-1)*2*norbs),jorb=1,2*norb)],fmt='(1pe12.5)'))
+               ! end do
+               ! call yaml_sequence_close()
             end if
 
 
@@ -1892,6 +1898,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   use locregs
   use module_types, only: atoms_data,orbitals_data
   use module_interfaces, only: plot_wf
+  use module_bigdft_profiling, only: f_routine, f_release_routine
   implicit none
   !>number of eigenfuncitions to be plotted close to the fermi level
   !! in the case of negative nplot, only the occupied orbitals are plotted
@@ -1908,6 +1915,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
   integer :: ind,iorb,iorbp
   character(len=300) :: orbname,denname
 
+  call f_routine(id='dump_eigenfunctions')
   !add a modulo operator to get rid of the particular k-point
   do iorbp=1,orbsv%norbp!requested: nvirt of nvirte orbitals
      iorb = modulo(orbsv%isorb + iorbp - 1, orbsv%norb) + 1
@@ -1939,6 +1947,7 @@ subroutine dump_eigenfunctions(dir_output,nplot,at,hgrids,lr,orbs,orbsv,rxyz,psi
      endif
   end do
   ! END OF PLOTTING
+  call f_release_routine()
 end subroutine dump_eigenfunctions
 
 

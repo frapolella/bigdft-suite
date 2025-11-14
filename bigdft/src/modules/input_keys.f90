@@ -22,34 +22,34 @@ module module_input_keys
    use constrained_dft
    use chess_base, only: chess_params
    implicit none
- 
+
    private
- 
+
    !public :: input_keys_init, input_keys_finalize
- 
- 
+
+
    type(dictionary), pointer :: parameters=>null()         !< Used to check the keys in input files.
    type(dictionary), pointer :: parsed_parameters=>null()
    type(dictionary), pointer :: profiles=>null()
- 
- 
+
+
   character(len = 12), dimension(0:2), parameter, public :: OUTPUT_DENSPOT_names = &
         (/ "none        ", &
         "density     ", &
         "dens. + pot." /)
- 
+
    character(len = 4), dimension(0:2), parameter, public :: OUTPUT_DENSPOT_format_names = &
         (/ "text", &
         "ETSF", &
         "cube" /)
- 
+
    character(len = 11), dimension(5), parameter, public :: smearing_names = &
         (/ "Error func.", &
         "Fermi      ", &
         "Cold (bumb)", &
         "Cold (mono)", &
         "Meth.-Pax. " /) !< Name of the smearing methods
- 
+
    !> Type used for the orthogonalisation parameters
    type, public :: orthon_data
       !> directDiag decides which input guess is chosen:
@@ -75,7 +75,7 @@ module module_input_keys
       integer :: blocksize_pdgemm      !< Size of the block for the Scalapack routine pdgemm
       integer :: nproc_pdsyev          !< Number of proc for the Scalapack routine pdsyev (linear version)
    end type orthon_data
- 
+
    !> Self-Interaction Correction data
    type, public :: SIC_data
       character(len=4) :: approach !< Approach for the Self-Interaction-Correction (PZ, NK)
@@ -83,7 +83,7 @@ module module_input_keys
       real(gp) :: alpha            !< Downscaling coefficient
       real(gp) :: fref             !< Reference occupation (for alphaNK case)
    end type SIC_data
- 
+
    !> Contains all parameters related to the linear scaling version.
    type, public :: linearInputParameters
       integer :: DIIS_hist_lowaccur
@@ -145,7 +145,7 @@ module module_input_keys
       logical :: extended_ig !< whether or not to do an extended SF input guess (always done for experimental_mode)
       logical :: orthogonalize_sfs !< whether or not to orthogonalize SFs (not done for experimental_mode)
    end type linearInputParameters
- 
+
    !> Structure controlling the nature of the accelerations (Convolutions, Poisson Solver)
    type, public :: material_acceleration
       !> variable for material acceleration
@@ -159,11 +159,11 @@ module module_input_keys
       character(len=max_field_length) :: OCL_platform=repeat(' ',max_field_length) !< Name of the OpenCL platform
       character(len=max_field_length) :: OCL_devices=repeat(' ',max_field_length)  !< Name of the OpenCL devices
    end type material_acceleration
- 
- 
+
+
    !> Structure of the variables read by input.* files (*.dft, *.geopt...)
    type, public :: input_variables
- 
+
       !>reference counter
       type(f_reference_counter) :: refcnt
       !> enumerator for the mode of the run
@@ -178,7 +178,7 @@ module module_input_keys
                                                      !! logfile, iput_minimal, and forces_xxx
       character(len=max_field_length) :: naming_id   !< Name of the job
       !integer :: files                  !< Existing files.
- 
+
       !> Miscellaneous variables
  !     logical :: gaussian_help !to be used as iterator attribute
       integer :: itrpmax
@@ -197,7 +197,7 @@ module module_input_keys
       logical :: multipole_preserving !< Preserve multipole for ionic charge (integrated isf)
       integer :: mp_isf               !< Interpolating scaling function order for multipole preserving
       character(len=100) :: local_potential_filename
- 
+
       !> DFT basic parameters.
       integer :: ixc         !< XC functional Id
       real(gp):: qcharge     !< Total charge of the system
@@ -242,20 +242,20 @@ module module_input_keys
       !> perform LLG spin dynamics using magnetic torques
       logical :: do_spin_dynamics
       !character(len=8) :: set_epsilon !< method for setting the dielectric constant
- 
+
       !> solver parameters
       type(dictionary), pointer :: PS_dict,PS_dict_seq
- 
+
       !> CheSS parameters
       type(dictionary), pointer :: chess_dict
       type(chess_params) :: cp
- 
+
       !> atomic density matrix requests
       type(dictionary), pointer :: at_gamma
- 
+
       !> calculate spatial density of states
       logical :: sdos
- 
+
       !> For absorption calculations
       integer :: iabscalc_type   !< 0 non calc, 1 cheb ,  2 lanc
       !! integer :: iat_absorber, L_absorber, N_absorber, rpower_absorber, Linit_absorber
@@ -273,12 +273,12 @@ module module_input_keys
       character(len=max_field_length) :: nab_options
       character(len=max_field_length) :: sirius_config
       character(len=1000) :: xabs_res_prefix
- 
+
       !> Frequencies calculations (finite difference)
       real(gp) :: freq_alpha  !< Factor for the finite difference step (step = alpha * hgrid)
       integer :: freq_order   !< Order of the finite difference scheme
       integer :: freq_method  !< Method to calculate the frequencies
- 
+
       !> kpoints related input variables
       integer :: gen_nkpt                            !< K points to generate the results
       real(gp), dimension(:,:), pointer :: gen_kpt   !< K points coordinates
@@ -288,11 +288,11 @@ module module_input_keys
       integer :: ngroups_kptv
       integer, dimension(:), pointer :: nkptsv_group
       real(gp), dimension(:,:), pointer :: kptv
- 
+
       ! Orbitals and input occupation.
       integer :: gen_norb, gen_norbu, gen_norbd
       real(gp), dimension(:), pointer :: gen_occup
- 
+
       ! Geometry variables from *.geopt
       character(len=10) :: geopt_approach !<id of geopt driver
       integer :: ncount_cluster_x         !< Maximum number of geopt steps
@@ -320,18 +320,18 @@ module module_input_keys
       real(gp) :: cutoffratio
       real(gp) :: steepthresh
       real(gp) :: trustr
- 
+
       !Force Field Parameter
       logical :: add_coulomb_force
       integer :: plugin_id
       character(len=64) :: mm_paramset
       character(len=64) :: mm_paramfile
       real(gp) :: sw_factor
- 
+
       !Multi section parameters
       logical, dimension(:), pointer :: multi_pass
       integer, dimension(:), pointer :: multi_buf
- 
+
       !MD input keywords
       integer :: mdsteps
       integer :: md_printfrq
@@ -347,7 +347,7 @@ module module_input_keys
       logical  :: restart_pos
       logical  :: restart_vel
       logical  :: always_from_scratch
- 
+
       ! Performance variables from input.perf
       logical :: debug      !< Debug option (used by memocc)
       logical :: distProjApply !< Apply PSP on the fly
@@ -361,13 +361,13 @@ module module_input_keys
       character(len = 64) :: domain           !< Domain to get the IP from hostname.
       double precision :: gmainloop           !< Internal C pointer on the signaling structure.
       integer :: inguess_geopt                !< 0= Wavelet input guess, 1 = real space input guess
- 
+
       !> Orthogonalisation data
       type(orthon_data) :: orthpar
- 
+
       !> Acceleration parameters
       type(material_acceleration) :: matacc
- 
+
       ! Parallelisation parameters
       !> Parallelisation scheme of the exact exchange operator
       !!   BC (Blocking Collective)
@@ -384,19 +384,19 @@ module module_input_keys
  !     integer :: PSolver_groupsize
       !> Global MPI group size (will be written in the mpi_environment)
       ! integer :: mpi_groupsize
- 
+
       !>id of the output wavefunctions
       character(len=64) :: outputpsiid
       !>whether to apply coeffs to SFs when writing orbitals
       logical :: apply_coeffs
- 
+
       !> dump coupling matrix method
       type(f_enumerator) :: dump_coupling_matrix
- 
+
       type(external_potential_descriptors) :: ep !< contains the multipoles for the external potential
       logical :: mp_centers_auto !< indicates whether the multipole centers shall be determined automatically (i.e. the atoms) or provided manually
       real(kind=8),dimension(:,:),pointer :: mp_centers !< contains the positions of the multipoles to be calculated
- 
+
       ! Linear scaling parameters
       type(linearInputParameters) :: lin    !< Linear scaling data
       type(fragmentInputParameters) :: frag !< Fragment data
@@ -410,84 +410,84 @@ module module_input_keys
       logical :: explicit_locregcenters     !< (LS) Explicitely specify localization centers
       logical :: calculate_KS_residue       !< (LS) Calculate Kohn-Sham residue
       logical :: intermediate_forces        !< (LS) Calculate intermediate forces
- 
+
       !> linear scaling: exit kappa for extended input guess (experimental mode)
       real(kind=8) :: kappa_conv
- 
+
       !!!> linear scaling: number of FOE cycles before the eigenvalue bounds are shrinked
       !!integer :: evbounds_nsatur
- 
+
       !!!> linear scaling: maximal number of unsuccessful eigenvalue bounds shrinkings
       !!integer :: evboundsshrink_nsatur
- 
+
       !> linear scaling: calculate the HOMO LUMO gap even when FOE is used for the kernel calculation
       logical :: calculate_gap
- 
+
       !> linear scaling: perform a Loewdin charge analysis at the end of the calculation
       logical :: loewdin_charge_analysis
- 
+
       !> linear scaling: perform a Loewdin charge analysis of the coefficients for fragment calculations
       logical :: coeff_weight_analysis
- 
+
       !> linear scaling: perform a check of the matrix compression routines
       logical :: check_matrix_compression
- 
+
       !> linear scaling: correction covariant / contravariant gradient
       logical :: correction_co_contra
- 
+
       !!!> linear scaling: lower bound for the error function decay length
       !!real(kind=8) :: fscale_lowerbound
- 
+
       !!!> linear scaling: upper bound for the error function decay length
       !!real(kind=8) :: fscale_upperbound
- 
+
       !> linear scaling: Restart method to be used for the FOE method
       integer :: FOE_restart
- 
+
       !> linear scaling: method to calculate the overlap matrices (1=old, 2=new)
       integer :: imethod_overlap
- 
+
       !> linear scaling: enable the matrix taskgroups
       logical :: enable_matrix_taskgroups
- 
+
       !> linear scaling: radius enlargement for the Hamiltonian application (in grid points)
       integer :: hamapp_radius_incr
- 
+
       !> linear scaling: enable the addaptive ajustment of the number of kernel iterations
       logical :: adjust_kernel_iterations
- 
+
       !> linear scaling: enable the addaptive ajustment of the kernel convergence threshold according to the support function convergence
       logical :: adjust_kernel_threshold
- 
+
       !> linear scaling: perform an analysis of the extent of the support functions (and possibly KS orbitals)
       logical :: wf_extent_analysis
- 
+
  !!$     !> Method for the solution of  generalized poisson Equation
  !!$     character(len=4) :: GPS_Method
- 
+
       !> Use the FOE method to calculate the HOMO-LUMO gap at the end
       logical :: foe_gap
- 
+
       !> Calculate the support function multipoles
       logical :: support_function_multipoles
- 
+
       !> Plot the potential generated by the multipoles along axes through this point
       integer,dimension(3) :: plot_mppot_axes
- 
+
       !> Plot the potential along axes through this point
       integer,dimension(3) :: plot_pot_axes
- 
+
       !> Calculate forces
       logical :: calculate_forces
- 
+
    end type input_variables
- 
+
    interface input_set
       module procedure input_set_char, input_set_int, input_set_dbl, input_set_bool, &
            & input_set_int_array, input_set_dbl_array, input_set_bool_array, &
            & input_set_dict
    end interface input_set
- 
+
    public :: SIC_data_null
    public :: free_input_variables,print_dft_parameters,wave_format_from_filename
    public :: inputpsiid_get_policy,inputpsiid_set_policy,set_inputpsiid
@@ -495,22 +495,22 @@ module module_input_keys
    ! Main creation routine
    public :: user_dict_from_files,inputs_from_dict
    public :: input_keys_dump,input_keys_fill_all,print_general_parameters,input_set
- 
- 
+
+
  contains
- 
- 
+
+
    pure function SIC_data_null() result(SIC)
      implicit none
      type(SIC_data) :: SIC
- 
+
      SIC%approach=repeat(' ',len(SIC%approach))
      SIC%ixc=0
      SIC%alpha=0.0_gp
      SIC%fref=0.0_gp
    end function SIC_data_null
- 
- 
+
+
    function material_acceleration_null() result(ma)
      type(material_acceleration) :: ma
      ma%iacceleration=0
@@ -518,23 +518,23 @@ module module_input_keys
      ma%OCL_platform=repeat(' ',len(ma%OCL_platform))
      ma%OCL_platform=repeat(' ',len(ma%OCL_devices))
    end function material_acceleration_null
- 
+
    function output_denspot_validate(id, fid)
      integer, intent(in) :: id, fid
      logical :: output_denspot_validate
- 
+
      output_denspot_validate = (id >= 0 .and. id < size(output_denspot_names)) .and. &
           & (fid >= 0 .and. fid < size(output_denspot_format_names))
    end function output_denspot_validate
- 
- 
+
+
    !> Nullify the linear Input parameters
    subroutine nullifyInputLinparameters(lin)
      implicit none
- 
+
      ! Calling arguments
      type(linearInputParameters),intent(inout):: lin
- 
+
      nullify(lin%locrad)
      nullify(lin%potentialPrefac_lowaccuracy)
      nullify(lin%potentialPrefac_highaccuracy)
@@ -543,10 +543,10 @@ module module_input_keys
      nullify(lin%locrad_type)
      nullify(lin%kernel_cutoff_FOE)
      nullify(lin%kernel_cutoff)
- 
+
    end subroutine nullifyInputLinparameters
- 
- 
+
+
    !> Allocate and initialize the variables 'parameters', 'params' and 'parsed_parameters'/
    subroutine input_keys_init()
      !use yaml_output
@@ -563,12 +563,12 @@ module module_input_keys
      type(dictionary), pointer :: biblio
      external :: get_input_variables_definition
      external :: get_bigdft_bibliography !we put it here but there might be a better place
- 
+
      call f_routine(id='input_keys_init')
- 
+
      call yaml_parse_database(parsed_parameters,&
           get_input_variables_definition)
- 
+
  !!$    !alternative filling of parameters from hard-coded source file
  !!$    !call getstaticinputdef(cbuf_add,params_size)
  !!$    call getinputdefsize(params_size)
@@ -585,31 +585,31 @@ module module_input_keys
  !!$    !print *,'there',params_size
  !!$    call yaml_parse_from_char_array(parsed_parameters,params)
  !!$    call f_free_str(1,params)
- 
+
      !there is only one document in the input variables specifications
      parameters=>parsed_parameters//0
      profiles => parsed_parameters//1
- 
+
      !call yaml_dict_dump(parameters, comment_key = COMMENT)
- 
+
  !!$    !in the case the errors have not been initialized before
  !!$    call input_keys_errors()
- 
+
      !then update the bibliography here
      call yaml_parse_database(biblio,get_bigdft_bibliography)
      call f_bib_update(biblio//0) !only first document
      call dict_free(biblio)
- 
+
      call f_release_routine()
- 
+
    END SUBROUTINE input_keys_init
- 
- 
+
+
    !> De-allocate the variables 'parameters', 'params' and 'parsed_parameters'/
    subroutine input_keys_finalize()
      use dictionaries
      implicit none
- 
+
      if (associated(parsed_parameters)) then
         call dict_free(parsed_parameters)
         nullify(parameters)
@@ -618,8 +618,8 @@ module module_input_keys
         call dict_free(parameters)
      end if
    END SUBROUTINE input_keys_finalize
- 
- 
+
+
    !> Fill the input_variables and atoms_data structures from the information
    !! contained in the dictionary dict
    !! the dictionary should be completed to fill all the information
@@ -660,7 +660,7 @@ module module_input_keys
      character(len = max_field_length) :: msg,filename,run_id,input_id,posinp_id,outdir
      !  type(f_dict) :: dict
      type(dictionary), pointer :: dict_minimal, var, lvl, types, iter, tmp
- 
+
      integer, parameter :: pawlcutd = 10, pawlmix = 10, pawnphi = 13, pawntheta = 12, pawxcdev = 1
      integer, parameter :: usepotzero = 0
      integer :: unt, i, n
@@ -671,13 +671,13 @@ module module_input_keys
      !integer :: impl, l
      logical :: free,positions
      character(len=20) :: key
- 
+
      call f_routine(id='inputs_from_dict')
- 
+
      ! Atoms case.
      !atoms = atoms_data_null()
      call nullify_atoms_data(atoms)
- 
+
      !Check posinp section
      if (.not. has_key(dict, POSINP)) &
           call f_err_throw("missing posinp",err_name='BIGDFT_INPUT_VARIABLES_ERROR')
@@ -686,48 +686,48 @@ module module_input_keys
      positions=ASTRUCT_POSITIONS .notin. dict//POSINP
      if (free .and. positions) call f_err_throw('No given atoms with free boundary conditions',&
                  & ERR_NAME='BIGDFT_INPUT_VARIABLES_ERROR')
- 
+
      !this cannot be called as the input variables are not ready at this stage
  !!$    call astruct_set(atoms%astruct,dict // POSINP,in%randdis,in%disableSym,in%symTol,in%elecfield,in%nspin,&
  !!$         bigdft_mpi%iproc == 0)
- 
+
      !call yaml_map('Dictionary parsed',dict)
- 
+
      call astruct_set_from_dict(dict // POSINP, atoms%astruct)
- 
+
      ! Generate the dict of types for later use.
      call astruct_dict_get_types(dict // POSINP, types)
- 
+
      ! Input variables case.
      call default_input_variables(in)
- 
+
      !call yaml_map('Dictionary parsed',dict)
- 
+
      ! extract also the minimal dictionary which is necessary to do this run
      call input_keys_fill_all(dict,dict_minimal)
- 
+
      !copy the Poisson solver dictionary
      call dict_copy(src=dict // PSOLVER, dest=in%PS_dict)
      call dict_copy(src=in%PS_dict, dest=in%PS_dict_seq)
      !then other treatments for the sequential solver might be added
      call set(in%PS_dict_seq // SETUP_VARIABLES // VERBOSITY, .false.)
- 
+
      !copy the CheSS dictionary
      call dict_copy(src=dict // CHESS, dest=in%chess_dict)
      if (has_ntpoly) then
         call set_bigpoly_parameters(in%chess_dict // NTPOLY)
      end if
- 
+
      ! Add missing pseudo information.
      projr = dict // PERF_VARIABLES // PROJRAD
      cfrmults = dict // DFT_VARIABLES // RMULT
      jxc = dict // DFT_VARIABLES // IXC
- 
+
      nullify(var)
      do while(iterating(var,on=types))
         call psp_dict_fill_all(dict, trim(dict_key(var)), jxc, projr, cfrmults(1), cfrmults(2))
      end do
- 
+
      ! Update interdependent values.
      rlocmin = 999._gp
      var => dict_iter(types)
@@ -744,7 +744,7 @@ module module_input_keys
      case ("fast")
         call set(dict // DFT_VARIABLES // HGRIDS, (/ rlocmin, rlocmin, rlocmin /) * 2.5_gp)
      end select
- 
+
      ! Transfer dict values into input_variables structure.
      lvl => dict_iter(dict)
      do while(associated(lvl))
@@ -760,7 +760,7 @@ module module_input_keys
         end if
         lvl => dict_next(lvl)
      end do
- 
+
      ! Generate the in%dir_output and in%outdir
      !outdir has to be initialized
      call f_zero(outdir)
@@ -769,7 +769,7 @@ module module_input_keys
      call f_strcpy(dest = in%dir_output, src = trim(outdir) // "data" // trim(run_id))
      call f_strcpy(dest= in%naming_id, src=trim(run_id))
      call set_cache_size(in%ncache_fft)
- 
+
      !status of the allocation verbosity and profiling
      !filename of the memory allocation status, if needed
      call f_strcpy(src=trim(in%outdir) // 'memstatus' // trim(run_id) // '.yaml', dest=filename)
@@ -782,10 +782,10 @@ module module_input_keys
      else
         call f_malloc_set_status(output_level=2, iproc=bigdft_mpi%iproc,logfile_name=filename)!,profiling_depth=in%profiling_depth)
      end if
- 
+
      call nullifyInputLinparameters(in%lin)
      call allocateBasicArraysInputLin(in%lin, atoms%astruct%ntypes)
- 
+
      !First fill all the types by the default, then override by per-type values
      lvl => dict_iter(types)
      do while(associated(lvl))
@@ -806,24 +806,24 @@ module module_input_keys
         end do
         lvl => dict_next(lvl)
      end do
- 
+
      call allocate_extra_lin_arrays(in%lin,in%nspin,atoms%astruct)
- 
+
      ! Cross check values of input_variables.
      call input_analyze(in,atoms%astruct)
- 
+
      ! Shake atoms, if required.
      call astruct_set_displacement(atoms%astruct, in%randdis)
      if (bigdft_mpi%nproc > 1) call fmpi_barrier(bigdft_mpi%mpi_comm)
      ! Update atoms with symmetry information
      call astruct_set_symmetries(atoms%astruct, in%disableSym, in%symTol, in%elecfield, in%nspin)
- 
+
      call kpt_input_analyse(bigdft_mpi%iproc, in, dict//KPT_VARIABLES, &
           & atoms%astruct%sym, domain_geocode(atoms%astruct%dom), atoms%astruct%cell_dim)
- 
+
      call atoms_fill(atoms,dict,in%nspin,&
           in%multipole_preserving,in%mp_isf,in%ixc,in%alpha_hartree_fock)
- 
+
  !!$    ! Update atoms with pseudo information.
  !!$    call psp_dict_analyse(dict, atoms)
  !!$    call atomic_data_set_from_dict(dict,IG_OCCUPATION, atoms, in%nspin)
@@ -835,7 +835,7 @@ module module_input_keys
  !!$    ! Add multipole preserving information
  !!$    atoms%multipole_preserving = in%multipole_preserving
  !!$    atoms%mp_isf = in%mp_isf
- 
+
      ! Generate orbital occupation
      call read_n_orbitals(bigdft_mpi%iproc, qelec_up, qelec_down, norb_max, atoms, &
           in%qcharge, in%nspin, in%mpol, in%norbsempty)
@@ -843,7 +843,7 @@ module module_input_keys
           in%gen_norbu, in%gen_norbd, in%gen_occup, &
           in%gen_nkpt, in%gen_wkpt, in%nspin, in%norbsempty, qelec_up, qelec_down, norb_max)
      in%gen_norb = in%gen_norbu + in%gen_norbd
- 
+
      if (in%gen_nkpt > 1 .and. (in%inputpsiid .hasattr. 'GAUSSIAN')) then
         call f_err_throw('Gaussian projection is not implemented with k-point support',err_name='BIGDFT_INPUT_VARIABLES_ERROR')
      end if
@@ -852,25 +852,25 @@ module module_input_keys
         !only on the fly calculation
         in%distProjApply=.true.
      end if
- 
+
      !if other steps are supposed to be done leave the last_run to minus one
      !otherwise put it to one
      if (in%last_run == -1 .and. in%ncount_cluster_x <=1 .or. in%ncount_cluster_x <= 1) then
         in%last_run = 1
      end if
- 
+
      ! Stop the code if it is trying to run GPU with spin=4
      if (in%nspin == 4 .and. in%matacc%iacceleration /= 0) then
         call f_err_throw('GPU calculation not implemented with non-collinear spin',err_name='BIGDFT_INPUT_VARIABLES_ERROR')
      end if
- 
+
      if (in%dispersion /= 0) then
         call vdwcorrection_warnings(atoms, in%dispersion, in%ixc)
      end if
- 
+
      !control atom positions
      call check_atoms_positions(atoms%astruct, (bigdft_mpi%iproc == 0))
- 
+
      ! Warn for all INPUT_VAR_ILLEGAL errors.
      do while (f_err_pop(err_name='INPUT_VAR_ILLEGAL', add_msg = msg) /= 0)
         call yaml_warning(trim(msg))
@@ -880,7 +880,7 @@ module module_input_keys
         call f_err_throw('Error in reading input variables from dictionary',&
              err_name='BIGDFT_INPUT_VARIABLES_ERROR')
      end if
- 
+
      ! override some linear input variables which are inter-dependent
      ! set variables associated with experimental_mode
      ! these should also now be able to be activated independently
@@ -895,10 +895,10 @@ module module_input_keys
      in%lin%dmin_hist_highaccuracy = min(in%lin%dmin_hist_highaccuracy, in%lin%nItdmin_highaccuracy)
      in%lin%DIIS_hist_lowaccur=min(in%lin%DIIS_hist_lowaccur,in%lin%nItBasis_lowaccuracy)
      in%lin%DIIS_hist_highaccur=min(in%lin%DIIS_hist_highaccur,in%lin%nItBasis_highaccuracy)
- 
+
      ! not sure whether to actually make this an input variable or not so just set to false for now
      !in%lin%diag_start=.false.
- 
+
      !then fill also fragment variables
      in%lin%fragment_calculation=FRAG_VARIABLES .in. dict
      in%lin%calc_transfer_integrals=.false.
@@ -909,14 +909,14 @@ module module_input_keys
      else
         call default_fragmentInputParameters(in%frag)
      end if
- 
+
      in%lin%constrained_dft=CDFT_VARIABLES .in. dict
      if (in%lin%constrained_dft) then
         call cdft_from_dict(dict//CDFT_VARIABLES,in%cdft)
      else
         call nullify_cdft_data(in%cdft)
      end if
- 
+
      ! Process the multipoles for the external potential
      call multipoles_from_dict(dict//DFT_VARIABLES//EXTERNAL_POTENTIAL, in%ep)
      ! Check whether the multipole centers shall be determined automatically (i.e. taking the atoms)
@@ -946,19 +946,19 @@ module module_input_keys
              in%mp_centers(1:3,i) = iter//key
          end do
      end if
- 
+
      ! No use anymore of the types.
      call dict_free(types)
- 
+
      if (bigdft_mpi%iproc==0) then
         call input_keys_dump(dict)
      end if
- 
+
      !check whether a directory name should be associated for the data storage
      call check_for_data_writing_directory(bigdft_mpi%iproc,in)
- 
+
      if (bigdft_mpi%iproc == 0)  call print_general_parameters(in,atoms,input_id)
- 
+
      if (associated(dict_minimal) .and. bigdft_mpi%iproc == 0) then
         call dict_get_run_properties(dict, input_id = run_id , minimal_file = filename)
         !       call f_strcpy(src=trim(run_id)//'_minimal.yaml',dest=filename)
@@ -976,12 +976,12 @@ module module_input_keys
         end if
      end if
      if (associated(dict_minimal)) call dict_free(dict_minimal)
- 
+
      call f_release_routine()
- 
+
    end subroutine inputs_from_dict
- 
- 
+
+
    !> Check the directory of data (create if not present)
    subroutine check_for_data_writing_directory(iproc,in)
      use yaml_output
@@ -995,12 +995,12 @@ module module_input_keys
      !local variables
      logical :: shouldwrite
      character(len=100) :: dirname
- 
+
      if (iproc==0) call yaml_comment('|',hfill='-')
- 
+
      !initialize directory name
      !shouldwrite=.false.
- 
+
      shouldwrite= &!shouldwrite .or. &
           in%output_wf /= ENUM_EMPTY .or. &               !write wavefunctions
           in%output_denspot /= ENUM_EMPTY .or. &          !write output density
@@ -1015,9 +1015,9 @@ module module_input_keys
           mod(in%lin%output_coeff_format,10)>0 .or. &     !writing the linear KS coefficients
           in%tddft_approach /= 'NONE' .or. &              !casida's coupling matrix has to be written
           in%mdsteps>0                                    !write the MD restart file always in dir_output
- 
+
      !here you can check whether the etsf format is compiled
- 
+
      if (shouldwrite) then
         !!call create_dir_output(iproc, in)
         call f_zero(dirname)
@@ -1036,11 +1036,11 @@ module module_input_keys
         if (iproc==0) &
              call yaml_map('Data Writing directory','./')
      end if
- 
- 
+
+
    END SUBROUTINE check_for_data_writing_directory
- 
- 
+
+
    !> Fill all the input keys into dict
    subroutine input_keys_fill_all(dict,dict_minimal)
      use module_bigdft_arrays
@@ -1065,12 +1065,12 @@ module module_input_keys
  !!$    logical :: symbool
      integer :: nat
      integer, parameter :: natoms_dump = 500
- 
+
      if (f_err_raise(.not. associated(dict),'The input dictionary has to be associated',&
           err_name='BIGDFT_RUNTIME_ERROR')) return
- 
+
      call f_routine(id='input_keys_fill_all')
- 
+
  !!$    symbool=.true.
  !!$    free=.false.
  !!$    ! Overriding the default for isolated system
@@ -1090,28 +1090,28 @@ module module_input_keys
            call set(dict // DFT_VARIABLES // DISABLE_SYM,.true.)
         end if
      end if
- 
- 
+
+
      nested=>list_new(.item. LIN_BASIS_PARAMS)
- 
- 
+
+
      ! Check and complete dictionary.
      call input_keys_init()
  ! call yaml_map('present status',dict)
- 
+
      !then we can complete the Poisson solver dictionary
      call PS_input_dict(dict // PSOLVER,dict_ps_min)
- 
+
      !then we can complete the CheSS dictionary
      !call yaml_map('dict // CHESS',dict // CHESS)
      call chess_input_dict(dict // CHESS,dict_chess_min)
- 
+
      call input_file_complete(parameters,dict,imports=profiles,nocheck=nested,verbose=.true.)
- 
+
      !create a shortened dictionary which will be associated to the given run
      !call input_minimal(dict,dict_minimal)
      as_is =>list_new(.item. FRAG_VARIABLES,.item. IG_OCCUPATION, .item. OCCUPATION, .item. CDFT_VARIABLES)
- 
+
      nat=0
      if (POSINP .in. dict) then
       tmp => dict//POSINP
@@ -1119,13 +1119,13 @@ module module_input_keys
              nat = dict_len(dict//POSINP//ASTRUCT_POSITIONS)
      end if
      if (nat<=natoms_dump) call add(as_is,POSINP)
- 
+
      call input_file_minimal(parameters,dict,dict_minimal,nested,as_is)
      if (associated(dict_ps_min)) call set(dict_minimal // PSOLVER,dict_ps_min)
      if (associated(dict_chess_min)) call set(dict_minimal // CHESS,dict_chess_min)
      call dict_free(nested,as_is)
- 
- 
+
+
      ! Additional treatments.
      meth = dict // GEOPT_VARIABLES // GEOPT_METHOD
      if (trim(meth) .eqv. "FIRE") then
@@ -1142,13 +1142,13 @@ module module_input_keys
            call set(dict // GEOPT_VARIABLES // DTINIT, 0.5 * dtmax_, fmt = "(F7.4)")
         end if
      end if
- 
+
      call input_keys_finalize()
- 
+
      call f_release_routine()
    end subroutine input_keys_fill_all
- 
- 
+
+
    !> Takes the posinp filename from the dictionary. Starting point is dict//POSINP
    subroutine astruct_dict_get_source(dict, source)
      use public_keys, only: POSINP_SOURCE
@@ -1158,14 +1158,14 @@ module module_input_keys
      character(len = *), intent(inout) :: source !<preserve previous value if present
      !local variables
      type(dictionary), pointer :: dict_tmp
- 
+
      call f_zero(source)
      dict_tmp=dict .get. ASTRUCT_PROPERTIES
      source=dict_tmp .get. POSINP_SOURCE
- 
+
    end subroutine astruct_dict_get_source
- 
- 
+
+
    !> Dump the dictionary of the input variables.
    !! Should dump only the keys relative to the input variables and
    !! print out warnings for the ignored keys
@@ -1175,11 +1175,11 @@ module module_input_keys
      use module_bigdft_arrays
      use module_bigdft_profiling
      use public_keys, only: POSINP,ASTRUCT_PROPERTIES,ASTRUCT_POSITIONS,CODE_LOGO
- 
+
      implicit none
      type(dictionary), pointer :: dict   !< Dictionary to dump
      logical, intent(in), optional :: userOnly
- 
+
      !local variables
      integer, parameter :: natoms_dump=500
      integer :: natoms
@@ -1187,19 +1187,19 @@ module module_input_keys
      character(max_field_length) ::  sourcefile
      logical :: userOnly_
      type(dictionary), pointer :: tmp
- 
+
      call f_routine(id='input_keys_dump')
- 
- 
+
+
      !new mechanism, to see if it works
- 
+
      userOnly_ = .false.
      if (present(userOnly)) userOnly_ = userOnly
- 
+
      !create nodump_list
      tmp => list_new(.item. POSINP, .item. CODE_LOGO)
      call input_file_dump(dict, useronly=userOnly_,nodump_list=tmp)
- 
+
      call dict_free(tmp)
      !then treat separately the posinp list
      call f_strcpy(src='not provided',dest=sourcefile)
@@ -1217,8 +1217,8 @@ module module_input_keys
         call yaml_mapping_close()
      end if
      nullify(tmp)
- 
- 
+
+
  !!$    call yaml_comment("Input parameters", hfill = "-")
  !!$    !TEST (the first dictionary has no key)
  !!$    !if (.not. associated(dict%parent)) then
@@ -1256,100 +1256,100 @@ module module_input_keys
  !!$    else
  !!$       call yaml_scalar(dict%data%value)
  !!$    end if
- 
+
      call f_release_routine()
- 
+
    end subroutine input_keys_dump
- 
- 
+
+
    subroutine input_set_int(in, key, val)
      implicit none
      type(input_variables), intent(inout) :: in
      character(len = *), intent(in) :: key
      integer, intent(in) :: val
- 
+
      type(dictionary), pointer :: dict
      integer :: sep
- 
+
      sep = index(key, "/")
      if (sep == 0) stop "no level in key"
- 
+
      call dict_init(dict)
      call set(dict // key(sep + 1:), val)
      call input_set(in, key(1:sep - 1), dict)
      call dict_free(dict)
    END SUBROUTINE input_set_int
- 
- 
+
+
    subroutine input_set_dbl(in, key, val)
      implicit none
      type(input_variables), intent(inout) :: in
      character(len = *), intent(in) :: key
      real(gp), intent(in) :: val
- 
+
      type(dictionary), pointer :: dict
      integer :: sep
- 
+
      sep = index(key, "/")
      if (sep == 0) stop "no level in key"
- 
+
      call dict_init(dict)
      call set(dict // key(sep + 1:), val)
      call input_set(in, key(1:sep - 1), dict)
      call dict_free(dict)
    END SUBROUTINE input_set_dbl
- 
- 
+
+
    subroutine input_set_bool(in, key, val)
      implicit none
      type(input_variables), intent(inout) :: in
      character(len = *), intent(in) :: key
      logical, intent(in) :: val
- 
+
      type(dictionary), pointer :: dict
      integer :: sep
- 
+
      sep = index(key, "/")
      if (sep == 0) stop "no level in key"
- 
+
      call dict_init(dict)
      call set(dict // key(sep + 1:), val)
      call input_set(in, key(1:sep - 1), dict)
      call dict_free(dict)
    END SUBROUTINE input_set_bool
- 
+
    subroutine input_set_char(in, key, val)
      implicit none
      type(input_variables), intent(inout) :: in
      character(len = *), intent(in) :: key
      character(len = *), intent(in) :: val
- 
+
      type(dictionary), pointer :: dict
      integer :: sep
- 
+
      sep = index(key, "/")
      if (sep == 0) stop "no level in key"
- 
+
      call dict_init(dict)
      call set(dict // key(sep + 1:), val)
      call input_set(in, key(1:sep - 1), dict)
      call dict_free(dict)
    END SUBROUTINE input_set_char
- 
- 
+
+
    subroutine input_set_int_array(in, key, val)
      implicit none
      type(input_variables), intent(inout) :: in
      character(len = *), intent(in) :: key
      integer, dimension(:), intent(in) :: val
- 
+
      integer :: i
      type(dictionary), pointer :: dict
      integer :: sep
- 
+
      sep = index(key, "/")
      if (sep == 0) stop "no level in key"
- 
+
      call dict_init(dict)
      do i = 0, size(val) - 1, 1
         call set(dict // key(sep + 1:) // i, val(i + 1))
@@ -1357,21 +1357,21 @@ module module_input_keys
      call input_set(in, key(1:sep - 1), dict)
      call dict_free(dict)
    END SUBROUTINE input_set_int_array
- 
- 
+
+
    subroutine input_set_dbl_array(in, key, val)
      implicit none
      type(input_variables), intent(inout) :: in
      character(len = *), intent(in) :: key
      real(gp), dimension(:), intent(in) :: val
- 
+
      integer :: i
      type(dictionary), pointer :: dict
      integer :: sep
- 
+
      sep = index(key, "/")
      if (sep == 0) stop "no level in key"
- 
+
      call dict_init(dict)
      do i = 0, size(val) - 1, 1
         call set(dict // key(sep + 1:) // i, val(i + 1))
@@ -1379,21 +1379,21 @@ module module_input_keys
      call input_set(in, key(1:sep - 1), dict)
      call dict_free(dict)
    END SUBROUTINE input_set_dbl_array
- 
- 
+
+
    subroutine input_set_bool_array(in, key, val)
      implicit none
      type(input_variables), intent(inout) :: in
      character(len = *), intent(in) :: key
      logical, dimension(:), intent(in) :: val
- 
+
      integer :: i
      type(dictionary), pointer :: dict
      integer :: sep
- 
+
      sep = index(key, "/")
      if (sep == 0) stop "no level in key"
- 
+
      call dict_init(dict)
      do i = 0, size(val) - 1, 1
         call set(dict // key(sep + 1:) // i, val(i + 1))
@@ -1401,12 +1401,12 @@ module module_input_keys
      call input_set(in, key(1:sep - 1), dict)
      call dict_free(dict)
    END SUBROUTINE input_set_bool_array
- 
+
    subroutine set_scf_mode(iscf,scf_mode)
      implicit none
      integer, intent(in) :: iscf
      type(f_enumerator), intent(out) :: scf_mode
- 
+
      !put the startmix if the mixing has to be done
      if (iscf >  SCF_KIND_DIRECT_MINIMIZATION) then
         !insert the method of mixing
@@ -1423,18 +1423,18 @@ module module_input_keys
         scf_mode=f_enumerator('METHOD',iscf,null())
      end if
    end subroutine set_scf_mode
- 
+
    subroutine set_iscf(scf_mode,iscf)
      implicit none
      type(f_enumerator), intent(in) :: scf_mode
      integer, intent(out) :: iscf
- 
+
      iscf = toi(scf_mode)
      if (scf_mode .hasattr. DEN_MIX_ENUM) iscf=iscf+10
- 
+
    end subroutine set_iscf
- 
- 
+
+
    !> set the inputpsiid enumerator, based on the
    !! profile input variable
    subroutine set_inputpsiid(profile,inputPsiid)
@@ -1442,7 +1442,7 @@ module module_input_keys
      implicit none
      integer, intent(in) :: profile
      type(f_enumerator), intent(out) :: inputPsiid
- 
+
      select case(profile)
      case(INPUT_PSI_EMPTY        )
         inputPsiid=f_enumerator('INPUT_PSI_EMPTY',INPUT_PSI_EMPTY,null())
@@ -1504,16 +1504,16 @@ module module_input_keys
         call f_err_throw(err_name="BIGDFT_INPUT_VARIABLES_ERROR",err_msg='The value '//trim(yaml_toa(profile))//&
              ' for the inputpsiid is unknown')
      end select
- 
+
    end subroutine set_inputpsiid
- 
+
    !> Get the current run policy
    subroutine inputpsiid_get_policy(inputpsiid, policy)
      implicit none
      ! Calling arguments
      type(f_enumerator), intent(in) :: inputPsiid
      type(f_enumerator), intent(out) :: policy
- 
+
      if (inputPsiId .hasattr. 'SCRATCH') then
         policy = ENUM_SCRATCH
      else if (inputPsiId .hasattr. 'MEMORY') then
@@ -1522,7 +1522,7 @@ module module_input_keys
         policy = ENUM_FILE
      end if
    end subroutine inputpsiid_get_policy
- 
+
    !> Set the current run policy
    !! modify the values of inputpsiid according to
    !! the previously chosen policy
@@ -1531,7 +1531,7 @@ module module_input_keys
      ! Calling arguments
      type(f_enumerator), intent(in) :: policy
      type(f_enumerator), intent(inout) :: inputPsiid
- 
+
      ! Set the new ID for the input guess
      !select case(policy)
      !case(INPUT_POLICY_SCRATCH)
@@ -1569,8 +1569,8 @@ module module_input_keys
         end if
      end if
    end subroutine inputpsiid_set_policy
- 
- 
+
+
  !!$  subroutine set_output_wf(profile,output_wf)
  !!$    implicit none
  !!$    integer, intent(in) :: profile
@@ -1588,13 +1588,13 @@ module module_input_keys
  !!$    end select
  !!$
  !!$  end subroutine set_output_wf
- 
- 
+
+
    subroutine set_output_wf_from_text(profile,output_wf)
      implicit none
      character(len=*), intent(in) :: profile
      type(f_enumerator), intent(out) :: output_wf
- 
+
      select case(trim(profile))
      case('None')
         output_wf=ENUM_EMPTY
@@ -1609,10 +1609,10 @@ module module_input_keys
         output_wf=ENUM_TEXT
         call f_enum_attr(output_wf,ENUM_CUBE)
      end select
- 
+
    end subroutine set_output_wf_from_text
- 
- 
+
+
    subroutine set_output_denspot(profile,output_denspot)
      implicit none
      integer, intent(in) :: profile
@@ -1635,8 +1635,8 @@ module module_input_keys
         call f_enum_attr(output_denspot,ENUM_CUBE)
      end select
    end subroutine set_output_denspot
- 
- 
+
+
    !> Set the dictionary from the input variables
    subroutine input_set_dict(in, level, val)
      use wrapper_linalg, only: GPUblas
@@ -1658,9 +1658,9 @@ module module_input_keys
      character(len=256) :: dummy_char
      character(len = max_field_length) :: str
      integer :: i, ipos
- 
+
      if (index(dict_key(val), "_attributes") > 0) return
- 
+
      select case(trim(level))
      case(MODE_VARIABLES)
         select case (trim(dict_key(val)))
@@ -1757,6 +1757,8 @@ module module_input_keys
               in%dump_coupling_matrix=DUMP_COUPLING_MATRIX_RPA_ENUM
            case('fxc')
               in%dump_coupling_matrix=DUMP_COUPLING_MATRIX_FXC_ENUM
+           case('four_point')
+              in%dump_coupling_matrix=DUMP_COUPLING_MATRIX_FP_ENUM
            end select
         end select
      case (DFT_VARIABLES)
@@ -2066,7 +2068,7 @@ module module_input_keys
                 call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
         end select
      case ("geopt")
- 
+
         ! the GEOPT variables ----------------------------------------------------
         select case (trim(dict_key(val)))
         case (GEOPT_METHOD)
@@ -2448,8 +2450,8 @@ module module_input_keys
      case DEFAULT
      end select
    END SUBROUTINE input_set_dict
- 
- 
+
+
    subroutine basis_params_set_dict(dict_basis,lin,jtype)
      implicit none
      integer, intent(in) :: jtype !< local type of which we are filling the values
@@ -2458,7 +2460,7 @@ module module_input_keys
      !local variables
      real(gp), dimension(2) :: dummy_darr
      !-- default parameters for the basis set of linear scaling
- 
+
      !then update the values of each parameter if present
      select case(trim(dict_key(dict_basis)))
      case(NBASIS)
@@ -2482,10 +2484,10 @@ module module_input_keys
      case(RLOC_KERNEL_FOE)
         lin%kernel_cutoff_FOE(jtype)=dict_basis !kco_FOE
      end select
- 
+
    end subroutine basis_params_set_dict
- 
- 
+
+
    !> Creation of the log file (by default log.yaml)
    !! Free all dynamically allocated memory from the kpt input file.
    subroutine free_kpt_variables(in)
@@ -2493,7 +2495,7 @@ module module_input_keys
      implicit none
      type(input_variables), intent(inout) :: in
      character(len=*), parameter :: subname='free_kpt_variables'
- 
+
      call f_free_ptr(in%gen_kpt)
      call f_free_ptr(in%gen_wkpt)
      call f_free_ptr(in%kptv)
@@ -2503,31 +2505,31 @@ module module_input_keys
      nullify(in%kptv)
      nullify(in%nkptsv_group)
    end subroutine free_kpt_variables
- 
- 
+
+
    !>  Free all dynamically allocated memory from the geopt input file.
    subroutine free_geopt_variables(in)
      use module_bigdft_arrays
      implicit none
      type(input_variables), intent(inout) :: in
      character(len=*), parameter :: subname='free_geopt_variables'
- 
+
      call f_free_ptr(in%qmass)
    end subroutine free_geopt_variables
- 
- 
+
+
    !> Set default values for input variables
    subroutine default_input_variables(in)
      use multipole_base, only: external_potential_descriptors_null
      use f_precisions, only: UNINITIALIZED
      implicit none
- 
+
      type(input_variables), intent(inout) :: in
- 
+
      in%refcnt=f_ref_new('inputs')
      in%run_mode=f_enumerator_null()
      in%matacc=material_acceleration_null()
- 
+
      ! Default values.
      in%dir_output = "data"
      !in%output_wf_format = WF_FORMAT_NONE
@@ -2601,14 +2603,14 @@ module module_input_keys
      nullify(in%multi_buf)
      in%local_potential_filename=''
    END SUBROUTINE default_input_variables
- 
- 
+
+
    !> Assign default values for mixing variables
    subroutine mix_input_variables_default(in)
      use fermi_level, only: SMEARING_DIST_ERF
      implicit none
      type(input_variables), intent(inout) :: in
- 
+
      !mixing treatement (hard-coded values)
      in%scf=f_enumerator('METHOD',AB7_MIXING_NONE,null())
      in%itrpmax=1
@@ -2620,16 +2622,16 @@ module module_input_keys
      in%occopt=SMEARING_DIST_ERF
      in%alphadiis=2.d0
      in%diis_sd_switch_tolerance=0.0_gp
- 
+
    END SUBROUTINE mix_input_variables_default
- 
- 
+
+
    !> Assign default values for GEOPT variables
    subroutine geopt_input_variables_default(in)
      use f_precisions, only: UNINITIALIZED
      implicit none
      type(input_variables), intent(inout) :: in
- 
+
      !put some fake values for the geometry optimsation case
      in%geopt_approach='SDCG'
      in%ncount_cluster_x=0
@@ -2653,15 +2655,15 @@ module module_input_keys
      in%mditemp = UNINITIALIZED(in%mditemp)
      in%mdftemp = UNINITIALIZED(in%mdftemp)
      nullify(in%qmass)
- 
+
    END SUBROUTINE geopt_input_variables_default
- 
+
    !> Assign default values for MD variables
    subroutine md_input_variables_default(in)
      use f_precisions, only: UNINITIALIZED
      implicit none
      type(input_variables), intent(inout) :: in
- 
+
      in%mdsteps=0
      in%md_printfrq = 1
      in%temperature = 300.d0
@@ -2674,29 +2676,29 @@ module module_input_keys
      in%nosefrq  = 3000.d0
      in%always_from_scratch=.false.
    END SUBROUTINE md_input_variables_default
- 
+
    !> Assign default values for self-interaction correction variables
    subroutine sic_input_variables_default(in)
      implicit none
      type(input_variables), intent(inout) :: in
- 
+
      in%SIC%approach='NONE'
      in%SIC%alpha=0.0_gp
      in%SIC%fref=0.0_gp
- 
+
    END SUBROUTINE sic_input_variables_default
- 
- 
+
+
    !> Assign default values for TDDFT variables
    subroutine tddft_input_variables_default(in)
      implicit none
      type(input_variables), intent(inout) :: in
- 
+
      in%tddft_approach=ENUM_EMPTY
- 
+
    END SUBROUTINE tddft_input_variables_default
- 
- 
+
+
    !>  Free all dynamically allocated memory from the input variable structure.
    subroutine free_input_variables(in)
      use module_bigdft_arrays, only: f_free_ptr
@@ -2704,7 +2706,7 @@ module module_input_keys
      implicit none
      type(input_variables), intent(inout) :: in
      character(len=*), parameter :: subname='free_input_variables'
- 
+
      !check if freeing is possible
      call f_ref_free(in%refcnt)
      call dict_free(in%PS_dict)
@@ -2720,7 +2722,7 @@ module module_input_keys
      call deallocateInputFragArrays(in%frag)
      call deallocate_external_potential_descriptors(in%ep)
      call f_free_ptr(in%mp_centers)
- 
+
      ! Stop the signaling stuff.
      !Destroy C wrappers on Fortran objects,
      ! and stop the GMainLoop.
@@ -2728,13 +2730,13 @@ module module_input_keys
         call bigdft_signals_free(in%gmainloop)
      end if
    END SUBROUTINE free_input_variables
- 
- 
+
+
    !> Assign default values for ABSCALC variables
    subroutine abscalc_input_variables_default(in)
      implicit none
      type(input_variables), intent(inout) :: in
- 
+
      in%c_absorbtion=.false.
      in%potshortcut=0
      in%iat_absorber=0
@@ -2742,8 +2744,8 @@ module module_input_keys
      in%abscalc_S_do_cg=.false.
      in%abscalc_Sinv_do_cg=.false.
    END SUBROUTINE abscalc_input_variables_default
- 
- 
+
+
    !> Assign default values for frequencies variables
    !!    freq_alpha: frequencies step for finite difference = alpha*hx, alpha*hy, alpha*hz
    !!    freq_order; order of the finite difference (2 or 3 i.e. 2 or 4 points)
@@ -2751,12 +2753,12 @@ module module_input_keys
    subroutine frequencies_input_variables_default(in)
      implicit none
      type(input_variables), intent(inout) :: in
- 
+
      in%freq_alpha=1.d0/real(64,kind(1.d0))
      in%freq_order=2
      in%freq_method=1
    END SUBROUTINE frequencies_input_variables_default
- 
+
    subroutine allocate_extra_lin_arrays(lin,nspin,astruct)
      use module_atoms, only: atomic_structure
      use module_bigdft_arrays
@@ -2774,13 +2776,13 @@ module module_input_keys
         itype=astruct%iatype(iat)
         nlr=nlr+nspin*lin%norbsPerType(itype)
      end do
- 
+
      lin%locrad = f_malloc_ptr(nlr,id='lin%locrad')
      lin%locrad_kernel = f_malloc_ptr(nlr,id='lin%locrad_kernel')
      lin%locrad_mult = f_malloc_ptr(nlr,id='lin%locrad_mult')
      lin%locrad_lowaccuracy = f_malloc_ptr(nlr,id='lin%locrad_lowaccuracy')
      lin%locrad_highaccuracy = f_malloc_ptr(nlr,id='lin%locrad_highaccuracy')
- 
+
      ! Assign the localization radius to each atom.
      iiorb=0
      do ispin=1,nspin
@@ -2801,21 +2803,21 @@ module module_input_keys
          &//trim(yaml_toa(iiorb))//','//trim(yaml_toa(nlr))//')',err_name='BIGDFT_RUNTIME_ERROR')
      end if
    end subroutine allocate_extra_lin_arrays
- 
- 
+
+
    subroutine allocateBasicArraysInputLin(lin, ntypes)
      use module_bigdft_profiling
      implicit none
- 
+
      ! Calling arguments
      type(linearInputParameters), intent(inout) :: lin
      integer, intent(in) :: ntypes
- 
+
      ! Local variables
      character(len=*), parameter :: subname='allocateBasicArrays'
- 
+
      call f_routine(id='allocateBasicArraysInputLin')
- 
+
      lin%norbsPerType = f_malloc_ptr(ntypes,id='lin%norbsPerType')
      lin%potentialPrefac_ao = f_malloc_ptr(ntypes,id='lin%potentialPrefac_ao')
      lin%potentialPrefac_lowaccuracy = f_malloc_ptr(ntypes,id='lin%potentialPrefac_lowaccuracy')
@@ -2824,20 +2826,20 @@ module module_input_keys
      lin%locrad_type = f_malloc_ptr((/ ntypes, 2 /),id='lin%locrad_type')
      lin%kernel_cutoff_FOE = f_malloc_ptr(ntypes,id='lin%kernel_cutoff_FOE')
      lin%kernel_cutoff = f_malloc_ptr(ntypes,id='lin%kernel_cutoff')
- 
+
      call f_release_routine()
- 
+
    end subroutine allocateBasicArraysInputLin
- 
+
    subroutine deallocateBasicArraysInput(lin)
      use module_bigdft_profiling
      implicit none
- 
+
      ! Calling arguments
      type(linearinputParameters), intent(inout) :: lin
- 
+
      call f_routine(id='deallocateBasicArraysInput')
- 
+
      call f_free_ptr(lin%potentialPrefac_ao)
      call f_free_ptr(lin%potentialPrefac_lowaccuracy)
      call f_free_ptr(lin%potentialPrefac_highaccuracy)
@@ -2850,11 +2852,11 @@ module module_input_keys
      call f_free_ptr(lin%locrad_type)
      call f_free_ptr(lin%kernel_cutoff_FOE)
      call f_free_ptr(lin%kernel_cutoff)
- 
+
      call f_release_routine()
- 
+
    end subroutine deallocateBasicArraysInput
- 
+
    !> Cross check values of input_variables.
    !! and change if necessary
    subroutine input_analyze(in,astruct)
@@ -2869,9 +2871,9 @@ module module_input_keys
      type(input_variables), intent(inout) :: in
      type(atomic_structure), intent(in) :: astruct
      real(gp), parameter :: heps = 1.d-5
- 
+
      call f_routine(id='input_analyze')
- 
+
      ! the PERF variables -----------------------------------------------------
      !Check after collecting all values
      if(.not.in%orthpar%directDiag .or. in%orthpar%methOrtho==1) then
@@ -2887,19 +2889,19 @@ module module_input_keys
         end if
         write(*,'(5x,a)') 'This values will be adjusted if it is larger than the number of orbitals.'
      end if
- 
+
      ! the DFT variables ------------------------------------------------------
      in%SIC%ixc = in%ixc
- 
+
      if (in%nx > 0 .and. astruct%cell_dim(1) > 0.) &
           & in%hx = astruct%cell_dim(1) / (in%nx + 1) + heps
      if (in%ny > 0 .and. astruct%cell_dim(2) > 0.) &
           & in%hy = astruct%cell_dim(2) / (in%ny + 1) + heps
      if (in%nz > 0 .and. astruct%cell_dim(3) > 0.) &
           & in%hz = astruct%cell_dim(3) / (in%nz + 1) + heps
- 
+
      in%idsx = min(in%idsx, in%itermax)
- 
+
      !define whether there should be a last_run after geometry optimization
      !also the mulliken charge population should be inserted
      if (in%rbuf > 0.0_gp .or. in%output_wf /= 'NONE' .or. &
@@ -2908,29 +2910,29 @@ module module_input_keys
      else
         in%last_run=0
      end if
- 
+
      if (domain_geocode(astruct%dom) == 'F' .or. astruct%nat == 0) then
         !Disable the symmetry
         in%disableSym = .true.
      end if
- 
+
      if (in%inguess_geopt == 1 .and. domain_geocode(astruct%dom) /= 'F') then
         if (bigdft_mpi%iproc==0) &
              call yaml_warning('The input guess strategy "1" for the restart is only allowed for free BC')
         in%inguess_geopt = 0
      end if
- 
+
      ! the GEOPT variables ----------------------------------------------------
      !target stress tensor
      in%strtarget(:)=0.0_gp
- 
+
      if (trim(in%geopt_approach) .eqv. "AB6MD") then
         if (in%ionmov /= 13) then
            in%nnos=0
            in%qmass = f_malloc_ptr(in%nnos, id = "in%qmass")
         end if
      end if
- 
+
      ! Determine the SCF mode
      select case (in%lin%kernel_mode)
      case (KERNELMODE_DIRMIN)
@@ -2952,15 +2954,15 @@ module module_input_keys
         call f_err_throw('wrong value of in%lin%kernel_mode',&
              err_name='BIGDFT_INPUT_VARIABLES_ERROR')
      end select
- 
- 
+
+
      !determine the TDDFT approach, including the coupling matrix policy
      if (in%tddft_approach /= 'NONE') call f_enum_attr(in%tddft_approach,in%dump_coupling_matrix)
- 
+
      call f_release_routine()
    END SUBROUTINE input_analyze
- 
- 
+
+
    !> Analyse the kpt input and calculates k points if needed
    subroutine kpt_input_analyse(iproc, in, dict, sym, geocode, alat)
      use module_atoms, only: symmetry_data
@@ -2993,21 +2995,21 @@ module module_input_keys
      character(len = 6) :: method
      real(gp), dimension(:,:), pointer :: gen_kpt   !< K points coordinates
      real(gp), dimension(:), pointer :: gen_wkpt    !< Weights of k points
- 
+
      call f_routine(id='kpt_input_analyse')
- 
+
      ! Set default values.
      in%gen_nkpt=1
      in%nkptv=0
      in%ngroups_kptv=1
- 
+
      call free_kpt_variables(in)
      nullify(in%kptv, in%nkptsv_group)
      nullify(in%gen_kpt, in%gen_wkpt)
- 
+
      geobc = geocode_to_bc(geocode)
      peri=bc_periodic_dims(geobc)
- 
+
      method = dict // KPT_METHOD
      if (trim(method) .eqv. 'auto') then
         kptrlen_ = dict // KPTRLEN
@@ -3046,7 +3048,7 @@ module module_input_keys
            shiftk_(1:3,i) = dict // SHIFTK // (i-1)
            end do
         end if
- 
+
         !control whether we are giving k-points to Free BC
         if (geocode == 'F') then
            if (iproc==0 .and. (maxval(ngkpt_) > 1 .or. maxval(abs(shiftk_)) > 0.)) &
@@ -3057,7 +3059,7 @@ module module_input_keys
            in%gen_wkpt=f_malloc_ptr(in%gen_nkpt,id='gen_wkpt')
            in%gen_wkpt = 1.
         else
- 
+
            call kpoints_get_mp_k_grid(sym%symObj, in%gen_nkpt, gen_kpt, gen_wkpt, &
                 & ngkpt_, nshiftk, shiftk_, ierror)
            if (ierror /= AB7_NO_ERROR) then
@@ -3080,7 +3082,7 @@ module module_input_keys
         end if
         in%gen_kpt=f_malloc_ptr([3, in%gen_nkpt],id='gen_kpt')
         in%gen_wkpt=f_malloc_ptr(in%gen_nkpt,id='gen_wkpt')
- 
+
         norm=0.0_gp
         read_wgts=.true.
         if(dict_len(dict//WKPT) /= in%gen_nkpt) then
@@ -3114,14 +3116,14 @@ module module_input_keys
              & trim(method) // ").")
         stop
      end if
- 
+
      ! Convert reduced coordinates into BZ coordinates.
      alat_ = alat
      where( .not. peri) alat_=1.0_gp
      do i = 1, in%gen_nkpt, 1
         in%gen_kpt(:, i) = in%gen_kpt(:, i) / alat_(:) * two_pi
      end do
- 
+
      lstat = dict // BANDS
      if (lstat) then
         !calculate the number of groups of for the band structure
@@ -3132,12 +3134,12 @@ module module_input_keys
            in%nkptv=in%nkptv+iseg_
         end do
         ngranularity_ = dict // NGRANULARITY
- 
+
         in%ngroups_kptv=&
              ceiling(real(in%nkptv,gp)/real(ngranularity_,gp))
- 
+
         in%nkptsv_group = f_malloc_ptr(in%ngroups_kptv,id='in%nkptsv_group')
- 
+
         ncount=0
         do i=1,in%ngroups_kptv-1
            !if ngranularity is bigger than nkptv  then ngroups is one
@@ -3146,9 +3148,9 @@ module module_input_keys
         end do
         !put the rest in the last group
         in%nkptsv_group(in%ngroups_kptv)=in%nkptv-ncount
- 
+
         in%kptv = f_malloc_ptr((/ 3, in%nkptv /),id='in%kptv')
- 
+
         ikpt = 1
         in%kptv(:, ikpt) = dict // KPTV // (ikpt - 1)
         do i=1,nseg
@@ -3162,15 +3164,15 @@ module module_input_keys
                    real(j-ikpt+iseg_,gp)/real(iseg_, gp)
            end do
         end do
- 
+
         ! Convert reduced coordinates into BZ coordinates.
         do i = 1, in%nkptv, 1
            in%kptv(:, i) = in%kptv(:, i) / alat_(:) * two_pi
         end do
- 
+
         if (trim(in%local_potential_filename) /= '') then
            call f_file_exists(in%local_potential_filename, lstat)
- 
+
            if (lstat) then
               !since a file for the local potential is already given,
               !do not perform ground state calculation
@@ -3185,24 +3187,24 @@ module module_input_keys
         in%nkptv = 0
         in%kptv = f_malloc_ptr((/ 3, in%nkptv /),id='in%kptv')
      end if
- 
+
      if (in%nkptv > 0 .and. geocode == 'F' .and. iproc == 0) &
           & call yaml_warning('Defining a k-point path in free boundary conditions.')
- 
+
      call f_release_routine()
- 
+
    END SUBROUTINE kpt_input_analyse
- 
+
    integer function wave_format_from_filename(iproc, filename)
      use yaml_output
      implicit none
      integer, intent(in) :: iproc
      character(len=*), intent(in) :: filename
- 
+
      integer :: isuffix
- 
+
      wave_format_from_filename = WF_FORMAT_NONE
- 
+
      isuffix = index(filename, ".etsf", back = .true.)
      if (isuffix > 0) then
         wave_format_from_filename = WF_FORMAT_ETSF
@@ -3221,7 +3223,7 @@ module module_input_keys
         end if
      end if
    end function wave_format_from_filename
- 
+
    !> Print all general parameters
    subroutine print_general_parameters(in,atoms,input_id)
      use module_atoms, only: atoms_data
@@ -3234,14 +3236,14 @@ module module_input_keys
      type(input_variables), intent(in) :: in
      type(atoms_data), intent(in) :: atoms
      character(len = *), intent(in) :: input_id
- 
+
      integer :: iat, i
      character(len = 11) :: potden
      character(len = 12) :: dos
- 
+
      ! Output for atoms
      call yaml_comment('Input Atomic System (file: '//trim(atoms%astruct%source)//')',hfill='-')
- 
+
      ! Atomic systems
      call yaml_mapping_open('Atomic System Properties')
      call yaml_map('Number of atomic types', atoms%astruct%ntypes, fmt='(i0)')
@@ -3282,12 +3284,12 @@ module module_input_keys
         call yaml_map('Boundary Conditions','Free',advance='no')
         call yaml_comment('Code: '//domain_geocode(atoms%astruct%dom))
      end select
- 
+
      !Symmetries
      call yaml_map('Number of Symmetries',atoms%astruct%sym%nSym)
      call yaml_map('Space group',trim(atoms%astruct%sym%spaceGroup))
      call yaml_mapping_close()
- 
+
      !Geometry imput Parameters
      if (in%ncount_cluster_x > 0) then
         call yaml_comment('Geometry optimization Input Parameters',hfill='-')
@@ -3345,7 +3347,7 @@ module module_input_keys
         call yaml_map('Restart Nose Hoover Chains from md.restart', in%restart_nose)
         call yaml_mapping_close()
      end if
- 
+
      !Output for K points
      if (domain_geocode(atoms%astruct%dom) /= 'F') then
         call yaml_comment('K points description (Reduced and Brillouin zone coordinates, Weight)',hfill='-')
@@ -3369,7 +3371,7 @@ module module_input_keys
            call yaml_comment(trim(yaml_toa(i,fmt='(i4.4)')))
         end do
         call yaml_sequence_close()
- 
+
         if (in%nkptv > 0) then
            call yaml_sequence_open('K points for band structure calculation')
            !write(*, "(1x,a)")    " K points for band structure calculation"
@@ -3390,7 +3392,7 @@ module module_input_keys
            call yaml_sequence_close()
         end if
      end if
- 
+
      ! Printing for mixing parameters.
      if (in%scf .hasattr. 'MIXING') then
         if (in%scf .hasattr. AB7_MIXING_POTENTIAL) then
@@ -3417,10 +3419,10 @@ module module_input_keys
         call yaml_map('output DOS',trim(dos))
         call yaml_mapping_close()
      end if
- 
+
    END SUBROUTINE print_general_parameters
- 
- 
+
+
    !> Print all dft input parameters
    subroutine print_dft_parameters(in,atoms)
      use module_atoms, only: atoms_data
@@ -3432,9 +3434,9 @@ module module_input_keys
      implicit none
      type(input_variables), intent(in) :: in
      type(atoms_data), intent(in) :: atoms
- 
+
      call yaml_comment('Input parameters',hfill='-')
- 
+
      call yaml_mapping_open('DFT parameters')
      call yaml_mapping_open('eXchange Correlation')
      call yaml_map('XC ID',in%ixc,fmt='(i8)',label='ixc')
@@ -3454,18 +3456,18 @@ module module_input_keys
         call yaml_map('Spin polarization',.false.)
      end if
      call yaml_mapping_close()
- 
+
      if (in%qcharge /= 0.0_gp) call yaml_map('Net Charge (Ions-Electrons)',in%qcharge,fmt='(f8.5)')!'(i8)')
      if (sqrt(sum(in%elecfield(:)**2)) > 0.0_gp) &
           call yaml_map('External Electric Field (Ha/a0)',in%elecfield(:),fmt='(1pe8.1)')
      call yaml_mapping_close()
- 
+
      call yaml_mapping_open('Basis set definition')
      call yaml_map('Suggested Grid Spacings (a0)', (/in%hx,in%hy,in%hz/),fmt='(f5.2)')
      call yaml_map('Coarse and Fine Radii Multipliers', (/in%crmult,in%frmult/),fmt='(f4.1)')
      call yaml_mapping_close()
- 
- 
+
+
      call yaml_mapping_open('Self-Consistent Cycle Parameters')
      call yaml_mapping_open('Wavefunction')
      call yaml_map('Gradient Norm Threshold',in%gnrm_cv,fmt='(1pe8.1)',label='gnrm_cv')
@@ -3488,20 +3490,20 @@ module module_input_keys
      else if (in%output_denspot .hasattr. 'ETSF') then
         call yaml_map('Output grid format','ETSF',advance='no')
      end if
- 
+
      call yaml_map('Virtual orbitals',in%nvirt,fmt='(i0)')
      call yaml_map('Number of plotted density orbitals',abs(in%nplot),fmt='(i0)')
- 
+
      call yaml_mapping_close()
- 
+
      call yaml_mapping_open('Density/Potential')
      call yaml_map('Max. Iterations',in%itrpmax)
      call yaml_mapping_close()
      call yaml_mapping_close()
- 
+
      if (domain_geocode(atoms%astruct%dom) == 'F') then
         call yaml_mapping_open('Post Optimization Parameters')
- 
+
         call yaml_mapping_open('Finite-Size Effect estimation')
         call yaml_map('Scheduled',(in%rbuf > 0.0_gp))
         if (in%rbuf > 0.0_gp) then
@@ -3511,10 +3513,10 @@ module module_input_keys
         call yaml_mapping_close()
         call yaml_mapping_close()
      end if
- 
+
    END SUBROUTINE print_dft_parameters
- 
- 
+
+
    !> Read from all input files and build a dictionary
    recursive subroutine user_dict_from_files(dict,radical,posinp_name, mpi_env)
      use yaml_output
@@ -3535,9 +3537,9 @@ module module_input_keys
      logical :: exists
      type(dictionary), pointer :: at, iter
      character(len = max_field_length) :: str, fr, rad
- 
+
      call read_input_dict_from_files(trim(radical), mpi_env, dict)
- 
+
      if (POSINP .in. dict) then
         str = dict_value(dict // POSINP)
         if (trim(str) /= TYPE_DICT .and. trim(str) /= TYPE_LIST .and. trim(str) /= "") then
@@ -3589,19 +3591,19 @@ module module_input_keys
              call dict_remove(dict // POSINP, FORMAT_KEY)
            end if
         end if
- 
+
      else
        !No posinp section
        !read the input file(s) and transform them into a dictionary
        call astruct_file_merge_to_dict(dict,POSINP, trim(posinp_name))
      end if
- 
+
      ! Add old psppar
      call atoms_file_merge_to_dict(dict)
- 
+
      call f_strcpy(src = radical, dest = rad)
      if (len_trim(radical) == 0) rad = "input"
- 
+
      !when the user has not specified the occupation in the input file
      if (.not. has_key(dict,IG_OCCUPATION)) then
         !yaml format should be used even for old method
@@ -3618,7 +3620,7 @@ module module_input_keys
                 call merge_input_file_to_dict(dict//IG_OCCUPATION,trim(str),mpi_env)
         end if
      end if
- 
+
      if (OCCUPATION .notin. dict) then
         ! Add old input.occ
         call occupation_data_file_merge_to_dict(dict,OCCUPATION,trim(rad) // ".occ")
@@ -3628,7 +3630,7 @@ module module_input_keys
            call occupation_data_file_merge_to_dict(dict,OCCUPATION, trim(str))
         end if
      end if
- 
+
      ! Add section files, if any.
      if (has_key(dict, MODE_VARIABLES)) then
         str = dict_value(dict // MODE_VARIABLES // METHOD_KEY)
@@ -3648,7 +3650,7 @@ module module_input_keys
         end if
      end if
    end subroutine user_dict_from_files
- 
+
    !> Calculate the number of electrons and check the polarisation (mpol)
    subroutine read_n_orbitals(iproc, qelec_up, qelec_down, norbe, &
         & atoms, qcharge, nspin, mpol, norbsempty)
@@ -3670,9 +3672,9 @@ module module_input_keys
      logical :: int_charge
      integer :: nel, nel_up,nel_dwn,nchg,iat, ityp, ispinsum, ichgsum, ichg, ispol,iabspol!, nspinor
      real(gp) :: qelec
- 
+
      call f_routine(id='read_n_orbitals')
- 
+
      !calculate number of electrons and orbitals
      ! Number of electrons and number of semicore atoms
      qelec=0
@@ -3687,35 +3689,35 @@ module module_input_keys
      nchg=nint(-qcharge)
      if (-qcharge - real(nchg,gp) > 1.e-12_gp) nchg=nchg+1
      nchg=-nchg
- 
+
      int_charge = real(nint(qelec),gp) == qelec
- 
+
      if(qelec < 0.0_gp ) then
         call f_err_throw('Number of electrons is negative:' // trim(yaml_toa(qelec)) // &
              & '. FIX: decrease value of qcharge.', err_id=BIGDFT_INPUT_VARIABLES_ERROR)
      end if
- 
+
      ! Determine the number of orbitals versus nspin
      if (nspin==1) then
         qelec_up=qelec
         qelec_down=0.0_gp
- 
+
      else if(nspin==4) then
         qelec_up=qelec
         qelec_down=0.0_gp
- 
+
      else if(nspin==2) then
         !TD!    if (mod(nel+mpol,2) /=0 .and. int_charge) &
         !TD!       r&  call f_err_throw('Spin-Polarized calculation (nspin=' // trim(yaml_toa(nspin)) // &
         !TD!           & '). The mpol polarization should have the same parity of the (rounded) number of electrons. ' // &
         !TD!           & '(mpol='+trim(yaml_toa(mpol)) // 'and qelec='+qelec+')', &
         !TD!           & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
- 
+
         if (abs(mpol) > nel) call f_err_throw('Spin-Polarized calculation (nspin=' // trim(yaml_toa(nspin)) // &
              & '). The mpol polarization should be less than the number of electrons' // &
              & '(mpol='+trim(yaml_toa(mpol)) // 'and nel='//trim(yaml_toa(nel))//')', &
              & err_id=BIGDFT_INPUT_VARIABLES_ERROR)
- 
+
         !Put the charge according to the polarization.
         !TD!    !non-integer part always goes to the upper spin shell
         !TD!    nelec_up=min((nelec+mpol)/2,nelec) !this is the integer part (rounded)
@@ -3724,10 +3726,10 @@ module module_input_keys
         !TD!    qelec_down=real(nel_dwn,gp)
         !TD!    !then the elec_up part is redefined with the actual charge
         !TD!    qelec_up=qelec-qelec_down
- 
+
         qelec_up=(qelec+real(mpol,gp))/2.0
         qelec_down=qelec-qelec_up
- 
+
         !test if the spin is compatible with the input guess polarizations
         ispinsum=0
         ichgsum=0
@@ -3738,7 +3740,7 @@ module module_input_keys
            ichgsum=ichgsum+ichg
            iabspol=iabspol+abs(ispol)
         end do
- 
+
         !TD!    if (ispinsum /= nel_up-nel_dwn .and. int_charge) then
         !TD!       call f_err_throw('Total polarization for the input guess (found' // &
         !TD!            trim(yaml_toa(ispinsum)) // &
@@ -3758,7 +3760,7 @@ module module_input_keys
         !TD!            & ' and input charge=' // trim(yaml_toa(ichgsum)), &
         !TD!            & err_name='BIGDFT_INPUT_VARIABLES_ERROR')
         !TD!    end if
- 
+
         !now warn if there is no input guess spin polarisation
  !!$     ispinsum=0
  !!$     do iat=1,atoms%astruct%nat
@@ -3768,21 +3770,20 @@ module module_input_keys
  !!$     if (ispinsum == 0) then
         !TD!    if (iabspol == 0 .and. iproc==0 .and. norbsempty == 0) &
         !TD!         call yaml_warning('Found no input polarisation, add it for a correct input guess')
- 
+
      else
         call f_err_throw('The value of nspin ('//trim(yaml_toa(nspin))//' is not correct', &
              err_id=BIGDFT_RUNTIME_ERROR)
      end if
- 
+
      norbe = 0
      do iat=1,atoms%astruct%nat
         norbe=norbe+atoms%aoig(iat)%nao
      end do
      if (norbe == 0) norbe = nel !elec_up + nelec_down ! electron gas case
- 
+
      call f_release_routine()
- 
+
    end subroutine read_n_orbitals
- 
+
  end module module_input_keys
- 

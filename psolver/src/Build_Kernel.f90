@@ -1135,8 +1135,8 @@ subroutine Free_Kernel(n01,n02,n03,nfft1,nfft2,nfft3,n1k,n2k,n3k,&
 !!$    end do
 !!$    !$omp end parallel do
 !!$  end do
- 
- 
+
+
  fwork = f_malloc(0.to.n_range,id='fwork')
  fftwork = f_malloc((/ 2, max(nfft1, nfft2, nfft3)*2 /),id='fftwork')
 

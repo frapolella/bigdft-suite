@@ -49,6 +49,7 @@ Self-Consistent-Field setup and algorithms
 .. autosummary::
 
    set_scf_convergence
+   set_scf_iterations
    set_random_inputguess
    set_linear_scaling
    set_scf_method
@@ -80,7 +81,7 @@ Post-Processing and other functionalities
 
    calculate_dipole
    calculate_pdos
-   calculate_tddft_coupling_matrix
+   calculate_coupling_matrix
    calculate_multipoles
    add_cdft_constraint
 
@@ -232,7 +233,7 @@ def set_linear_scaling(inp):
     __set__(inp, 'dft', 'inputpsiid', newid)
 
 
-def set_ntpoly(inp, thresh_dens=1e-6, conv_dens=1e-4, 
+def set_ntpoly(inp, thresh_dens=1e-6, conv_dens=1e-4,
                thresh_ovlp=1e-7, conv_ovlp=1e-4):
     """
     In the linear scaling mode, use NTPoly as the solver.
@@ -245,7 +246,7 @@ def set_ntpoly(inp, thresh_dens=1e-6, conv_dens=1e-4,
         conv_dens (float): the energy value to consider the density converged.
         conv_ovlp (float): the value (in terms of norm) to consider the
         overlap matrix converged.
-        solver (int): which solver to use; (1) TRS4, (2) TRS2, 
+        solver (int): which solver to use; (1) TRS4, (2) TRS2,
         (3) Dense eigensolver
     """
     __set__(inp, 'lin_kernel', 'linear_method', "NTPOLY")
@@ -628,9 +629,10 @@ def change_data_directory(inp, name=''):
     __set__(inp, 'radical', name)
 
 
-def calculate_tddft_coupling_matrix(inp, tda=False, rpa=True, fxc=True):
+def calculate_coupling_matrix(inp, tda=False, rpa=True, fxc=True,
+                              four_point=False):
     """
-    Perform a Casida TDDFT coupling matrix extraction.
+    Perform a (Casida TDDFT or four point) coupling matrix extraction.
 
     Args:
        tda (bool): when ``True``, Tamm-Dancoff approximation is used for the
@@ -639,6 +641,8 @@ def calculate_tddft_coupling_matrix(inp, tda=False, rpa=True, fxc=True):
          response of the hartree potential) is switched off
        fxc (bool): when ``False``, the calculation of the fxc term (the linear
          response of the XC operator) is switched off.
+       four_point (bool): when ``True`` the four point matrix is evaluated.
+         This calculations neglects virtual orbitals.
 
     Note:
        The arguments ``fxc`` and ``rpa`` should not be simultaneously
@@ -649,13 +653,16 @@ def calculate_tddft_coupling_matrix(inp, tda=False, rpa=True, fxc=True):
        functionals in ABINIT flavour.
     """
     approach = 'TDA' if tda else 'full'
-    __set__(inp, 'tddft', 'tddft_approach', approach)
-    if rpa and fxc:
-        output = 'complete'
-    elif rpa:
-        output = 'rpa'
+    if not four_point:
+        __set__(inp, 'tddft', 'tddft_approach', approach)
+        if rpa and fxc:
+            output = 'complete'
+        elif rpa:
+            output = 'rpa'
+        else:
+            output = 'fxc'
     else:
-        output = 'fxc'
+        output = 'four_point'
     __set__(inp, 'output', 'coupling_matrix', output)
 
 
@@ -836,7 +843,7 @@ def set_psp_directory(inp, directory='.', elements=None):
        directory (str): path of the psppar directory
        elements (list, dict): Atomic Species to be included (all if None).
           If it is a list, only the elements which are listed will be included.
-          If it is a dictionary, the key expresses the element and the value 
+          If it is a dictionary, the key expresses the element and the value
           its tag.
     """
     from futile.Utils import file_list
@@ -847,7 +854,7 @@ def set_psp_directory(inp, directory='.', elements=None):
         else:
             islist = isinstance(elements, list)
             for element in elements:
-                if psp.endswith(element):
+                if psp.endswith(element+'.yaml'):
                     newel = element if islist else elements[element]
                     set_psp_file(inp, filename=psp, element=newel)
 
@@ -859,7 +866,7 @@ def set_psp_nlcc(inp, elements=None):
     Args:
        elements (list, dict): Atomic Species to be included (all if None).
           If it is a list, only the elements which are listed will be included.
-          If it is a dictionary, the key expresses the element and the value 
+          If it is a dictionary, the key expresses the element and the value
           its tag.
 
     """
@@ -881,13 +888,32 @@ def set_psp_krack(inp, functional="PBE", elements=None):
         functional (str): Either "PBE" or "LDA".
         elements (list, dict): Atomic Species to be included (all if None).
             If it is a list, only the elements which are listed are included.
-            If it is a dictionary, the key expresses the element and the value 
-            its tag.        
+            If it is a dictionary, the key expresses the element and the value
+            its tag.
     """
     from os.path import join, abspath, dirname
     path = abspath(join(dirname(__file__), "Database", "psppar", "Krack",
                    functional.upper()))
     set_psp_directory(inp, path, elements=elements)
+
+
+def set_psp_AE(inp, scales):
+    """
+    Defines the AE pseudopotential for the provided elements
+
+    Arguments:
+        scales (dict): dictionay of {element: scale} determining
+             the nature of the PSP.
+    """
+    from BigDFT.Atoms import _atomic_number
+    for element, a_val in scales.items():
+        Z_val = _atomic_number[element]
+        dt = {"Pseudopotential type": 'AE FG',
+              "Atomic number": Z_val,
+              "No. of Electrons": Z_val,
+              "Inverse scale": a_val}
+
+        __set__(inp, 'psppar.' + element, dt)
 
 
 def load(inp, profile='', profiles=[]):

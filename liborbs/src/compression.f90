@@ -74,7 +74,7 @@ module compression
   interface wfd_decompress
      module procedure decompress, decompress_c, decompress_1d, decompress_cf_1d
   end interface wfd_decompress
-  
+
   public :: create_ocl_wfd, deallocate_ocl_wfd
 
   ! API used within liborbs:
@@ -284,7 +284,7 @@ contains
     nullify(w%nbsegs_cf)
     w%nseg = 0
   end subroutine set_workarrays_tolr
-  
+
   subroutine workarrays_tolr_add_wfd(w, wfd)
     use dynamic_memory
     implicit none
@@ -871,7 +871,7 @@ contains
     nbox(:, 1) = (/ 0, n1 /)
     nbox(:, 2) = (/ 0, n2 /)
     nbox(:, 3) = (/ 0, n3 /)
-    
+
     call init_wfd_from_sub_grids(wfd, n1, n2, n3, logrid_c, nbox, logrid_f, nbox, &
          .true.)
   end subroutine init_wfd_from_full_grids
@@ -888,7 +888,7 @@ contains
     integer, dimension(2, 3), intent(in), optional :: nbox_local
 
     call nullify_wfd(wfd)
-    
+
     ! Do the coarse region.
     call num_segkeys(n1,n2,n3, nbox_c(1,1),nbox_c(2,1), nbox_c(1,2),nbox_c(2,2), &
          nbox_c(1,3),nbox_c(2,3), logrid_c, wfd%nseg_c, wfd%nvctr_c)
@@ -989,7 +989,7 @@ contains
     integer, dimension(2, 3), intent(in) :: nbox
 
     integer, allocatable :: keygloc_tmp(:,:)
-    
+
     !coarse part
     call num_segkeys_sphere(perx, pery, perz, n1, n2, n3, &
          ns1, ns2, ns3, &
@@ -1005,7 +1005,7 @@ contains
          wfd%nseg_f, wfd%nvctr_f)
 
     call allocate_wfd(wfd)
-    
+
     keygloc_tmp = f_malloc((/2,max(1, wfd%nseg_c+wfd%nseg_f)/),id='keygloc_tmp')
 
     !coarse part
@@ -1060,7 +1060,7 @@ contains
     nd3 = (size(full, 5) - n3) / 2 + 1
     s = 1._wp
     if (present(scal)) s = scal
-    
+
     !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3,s)
     !$omp do
     do iseg=1,wfd%nseg_c
@@ -1092,7 +1092,7 @@ contains
     !$omp enddo
     !$omp end parallel
   end subroutine decompress
-  
+
   ! subroutine decompress_test_iter(wfd, n1, n2, n3, full, arr, scal)
   !   use liborbs_precisions
   !   use f_utils
@@ -1113,7 +1113,7 @@ contains
   !   nd3 = (size(full, 5) - n3) / 2 + 1
   !   s = 1._wp
   !   if (present(scal)) s = scal
-    
+
     ! nthreads=1
     ! !$omp parallel default(private) shared(wfd,arr,full,n1,n12,nd1,nd2,nd3,s)
     ! !$omp firstprivate(it)
@@ -1144,7 +1144,7 @@ contains
     !         full(i,2,i2,1,i3,2) = arr(ic + 7*i + 5) * s(5)
     !         full(i,1,i2,2,i3,2) = arr(ic + 7*i + 6) * s(6)
     !         full(i,2,i2,2,i3,2) = arr(ic + 7*i + 7) * s(7)
-    !      enddo          
+    !      enddo
     !     end do
 
     !   end select
@@ -1196,7 +1196,7 @@ contains
     integer :: iseg, n12, i0, i1, i2, i3, jj, i, ip, d1, d2, d3, ic
 
     call f_zero(full)
-    
+
     d1 = n1
     d2 = n2 * 2 * n1
     d3 = n3 * 2 * n2 * 2 * n1
@@ -1232,7 +1232,7 @@ contains
     !$omp enddo
     !$omp end parallel
   end subroutine decompress_1d
-  
+
   subroutine decompress_c(wfd, n1, n2, n3, full, arr)
     use liborbs_precisions
     use f_utils
@@ -1246,7 +1246,7 @@ contains
 
     call f_zero(full)
     n12 = n1 * n2
-    
+
     !$omp parallel default(private) shared(wfd,arr,full,n1,n12)
     !$omp do
     do iseg=1,wfd%nseg_c
@@ -1258,7 +1258,7 @@ contains
     !$omp enddo
     !$omp end parallel
   end subroutine decompress_c
-  
+
   subroutine decompress_cf_1d(wfd, nc, nf, full_c, full_f, arr)
     use liborbs_precisions
     use f_utils
@@ -1277,8 +1277,9 @@ contains
     n12 = n1 * (nc(2,2) - nc(1,2) + 1)
     nf1 = nf(2,1) - nf(1,1) + 1
     nf12 = nf1 * (nf(2,2) - nf(1,2) + 1)
-    !$omp parallel default(private) &
-    !$omp shared(full_c,full_f,arr,wfd,n1,n12,nf, nf1, nf12)
+    !$omp parallel default(shared) &
+    !$omp shared(full_c,full_f,arr,wfd,n1,n12,nf, nf1, nf12) &
+    !$omp private(iseg,i0,i1,i2,i3,jj,ii,ip,i)
     ! coarse part
     !$omp do
     do iseg = 1, wfd%nseg_c
@@ -1311,7 +1312,7 @@ contains
     !$omp end parallel
 
   end subroutine decompress_cf_1d
-  
+
   subroutine compress(wfd, n1, n2, n3, full, arr, scal)
     use liborbs_precisions
     implicit none
@@ -1519,7 +1520,7 @@ contains
     i0=ii-i2*n1
     i1=i0+j1-j0
   END SUBROUTINE segment_to_grid
-  
+
   pure subroutine local_segment_to_grid(wfd,iseg,n1,n12,i0,i1,i2,i3,jj)
     implicit none
     type(wavefunctions_descriptors), intent(in) :: wfd
@@ -1737,7 +1738,7 @@ contains
     real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f), intent(out) :: arr
 
     integer :: istat, i1, i2, i3, j
-    
+
     do j = 1, wfd%nvctr_c
        read(unit, iostat = istat) i1, i2, i3, arr(j)
        if (f_err_raise(istat /= 0, "cannot read psi coarse values.", &
@@ -1762,7 +1763,7 @@ contains
     real(wp), dimension(wfd%nvctr_c+7*wfd%nvctr_f), intent(out) :: arr
 
     integer :: istat, i1, i2, i3, j
-    
+
     do j = 1, wfd%nvctr_c
        read(unit, *, iostat = istat) i1, i2, i3, arr(j)
        if (f_err_raise(istat /= 0, "cannot read psi coarse values.", &
@@ -1777,7 +1778,7 @@ contains
             err_id = LIBORBS_COMPRESSION_ERROR())) return
     end do
   end subroutine read_array_txt
-  
+
 end module compression
 
 ! Need to be out of the module to be able to be called with adresses.
@@ -1969,7 +1970,7 @@ subroutine compress_and_accumulate_mixed(wfd, nc, arr, full)
   n12 = n1 * (nc(2,2) - nc(1,2) + 1)
   !$omp parallel default(shared) &
   !$omp private(iseg,jj,i1,i2,i3,i0,i,ip)
-  
+
   ! coarse part
   !$omp do
   do iseg=1,wfd%nseg_c
@@ -1998,10 +1999,10 @@ subroutine compress_and_accumulate_mixed(wfd, nc, arr, full)
   enddo
   !$omp enddo
   !$omp end parallel
-  
+
 end subroutine compress_and_accumulate_mixed
 
-!> Expands the compressed wavefunction in vector form (psi_c,psi_f) 
+!> Expands the compressed wavefunction in vector form (psi_c,psi_f)
 !! into fine scaling functions (psifscf)
 subroutine decompress_sd_scal(wfd,n1,n2,n3,arr,full,scal)
   use liborbs_precisions
@@ -2020,7 +2021,7 @@ subroutine decompress_sd_scal(wfd,n1,n2,n3,arr,full,scal)
 
   !$omp parallel default(private) &
   !$omp shared(full,arr,wfd,n1,n2,n3,scal)
-  
+
   ! coarse part
 
   !$omp do
@@ -2069,7 +2070,7 @@ subroutine compress_sd_scal(wfd,n1,n2,n3,full,arr,scal)
 
   !$omp parallel default(private) &
   !$omp shared(full,arr,wfd,n1,n2,n3,scal)
-  
+
   ! coarse part
   !$omp do
   do iseg=1,wfd%nseg_c

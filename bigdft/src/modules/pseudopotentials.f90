@@ -302,6 +302,7 @@ contains
       use public_enums
       use dictionaries
       use public_keys, rloc_fake => rloc
+      use numerics, only: oneosqrt2, onethird, oneosqrtpi
       implicit none
       !Arguments
       type(dictionary), pointer :: dict
@@ -313,52 +314,12 @@ contains
       real(gp), dimension(3), intent(out), optional :: radii_cf
       !Local variables
       type(dictionary), pointer :: loc
-      character(len = max_field_length) :: str
-      integer :: l
+      character(len = max_field_length) :: str, pspcode_
+      integer :: l, Z_val
+      real(gp) :: sigma, C_val, A_val, c_v, a_v
 
       ! Default values
       if (present(valid)) valid = .true.
-
-      ! Parameters
-      if (present(nzatom)) nzatom = -1
-      if (present(nelpsp)) nelpsp = -1
-      if (present(ixcpsp)) ixcpsp = -1
-      if (has_key(dict, ATOMIC_NUMBER) .and. present(nzatom))   nzatom = dict // ATOMIC_NUMBER
-      if (has_key(dict, ELECTRON_NUMBER) .and. present(nelpsp)) nelpsp = dict // ELECTRON_NUMBER
-      if (has_key(dict, PSPXC_KEY) .and. present(ixcpsp))       ixcpsp = dict // PSPXC_KEY
-      if (present(valid)) valid = valid .and. has_key(dict, ATOMIC_NUMBER) .and. &
-           & has_key(dict, ELECTRON_NUMBER) .and. has_key(dict, PSPXC_KEY)
-
-      ! Local terms
-      if (present(rloc))   rloc      = 0._gp
-      if (present(lcoeff)) lcoeff(:) = 0._gp
-      if (has_key(dict, LPSP_KEY)) then
-         loc => dict // LPSP_KEY
-         if (has_key(loc, kRLOC) .and. present(rloc)) rloc = loc // kRLOC
-         if (has_key(loc, COEFF_KEY) .and. present(lcoeff)) lcoeff = loc // COEFF_KEY
-         ! Validate
-         if (present(valid)) valid = valid .and. has_key(loc, kRLOC) .and. &
-              & has_key(loc, COEFF_KEY)
-      end if
-
-      ! Nonlocal terms
-      if (present(psppar))   psppar(:,:) = 0._gp
-      if (has_key(dict, NLPSP_KEY) .and. present(psppar)) then
-         loc => dict_iter(dict // NLPSP_KEY)
-         do while (associated(loc))
-            if (has_key(loc, "Channel (l)")) then
-               l = loc // "Channel (l)"
-               l = l + 1
-               if (has_key(loc, kRLOC))       psppar(l,0)   = loc // kRLOC
-               if (has_key(loc, "h_ij terms")) psppar(l,1:6) = loc // 'h_ij terms'
-               if (present(valid)) valid = valid .and. has_key(loc, kRLOC) .and. &
-                    & has_key(loc, "h_ij terms")
-            else
-               if (present(valid)) valid = .false.
-            end if
-            loc => dict_next(loc)
-         end do
-      end if
 
       ! Type
       if (present(npspcode)) npspcode = UNINITIALIZED(npspcode)
@@ -381,9 +342,74 @@ contains
             npspcode = PSPCODE_PAW
          case("PSPIO")
             npspcode = PSPCODE_PSPIO
+         case("AE FG")
+            npspcode = PSPCODE_AE_FG
+            valid = valid .and. has_key(dict, INVERSE_SCALE) .and. &
+                 has_key(dict, ELECTRON_NUMBER)
          case default
             if (present(valid)) valid = .false.
          end select
+      end if
+
+      !values that have to be retrieved from the AE_PSP
+      ! a => sigma (rloc) = eventually stored in psppar(0,0)
+      ! c => tabulated from the value of a if absent and a in some range (1-12) => stored in psppar(0,2)
+
+      ! Parameters
+      if (present(nzatom)) nzatom = -1
+      if (present(nelpsp)) nelpsp = -1
+      if (present(ixcpsp)) ixcpsp = -1
+      if (has_key(dict, ATOMIC_NUMBER) .and. present(nzatom))   nzatom = dict // ATOMIC_NUMBER
+      if (has_key(dict, ELECTRON_NUMBER) .and. present(nelpsp)) nelpsp = dict // ELECTRON_NUMBER
+      if (has_key(dict, PSPXC_KEY) .and. present(ixcpsp))       ixcpsp = dict // PSPXC_KEY
+      if (present(valid)) then
+          pspcode_ = dict // PSP_TYPE
+          valid = valid .and. has_key(dict, ATOMIC_NUMBER) .and. has_key(dict, ELECTRON_NUMBER) .and. &
+             (has_key(dict, PSPXC_KEY) .and. trim(pspcode_) /= 'AE FG')
+      end if
+      ! Local terms
+      if (present(rloc))   rloc      = 0._gp
+      if (present(lcoeff)) lcoeff(:) = 0._gp
+      if (has_key(dict, LPSP_KEY)) then
+         loc => dict // LPSP_KEY
+         if (has_key(loc, kRLOC) .and. present(rloc)) rloc = loc // kRLOC
+         if (has_key(loc, COEFF_KEY) .and. present(lcoeff)) lcoeff = loc // COEFF_KEY
+         ! Validate
+         if (present(valid)) valid = valid .and. has_key(loc, kRLOC) .and. &
+              & has_key(loc, COEFF_KEY)
+      end if
+      if (has_key(dict, INVERSE_SCALE)) then
+         a_v = dict // INVERSE_SCALE
+         Z_val = dict // ELECTRON_NUMBER
+         !we construct the relevant data
+         c_v = AE_FG_NC_coeff(a_v)
+         A_val = Z_val* a_v
+         C_val = Z_val**2*c_v
+         sigma = oneosqrt2 / A_val
+         if (present(rloc)) rloc = sigma
+         if (present(lcoeff)) then
+             lcoeff(1) = A_val
+             lcoeff(2) = C_val
+         end if
+      end if
+
+      ! Nonlocal terms
+      if (present(psppar))   psppar(:,:) = 0._gp
+      if (has_key(dict, NLPSP_KEY) .and. present(psppar)) then
+         loc => dict_iter(dict // NLPSP_KEY)
+         do while (associated(loc))
+            if (has_key(loc, "Channel (l)")) then
+               l = loc // "Channel (l)"
+               l = l + 1
+               if (has_key(loc, kRLOC))       psppar(l,0)   = loc // kRLOC
+               if (has_key(loc, "h_ij terms")) psppar(l,1:6) = loc // 'h_ij terms'
+               if (present(valid)) valid = valid .and. has_key(loc, kRLOC) .and. &
+                    & has_key(loc, "h_ij terms")
+            else
+               if (present(valid)) valid = .false.
+            end if
+            loc => dict_next(loc)
+         end do
       end if
 
       ! Optional values.
@@ -1335,6 +1361,61 @@ contains
       end do
 
     end subroutine apply_paw_coeff
+
+    pure function AE_FG_NC_coeff(A) result(C)
+        use numerics, only: oneosqrtpi
+        implicit none
+        real(gp), intent(in) :: A
+        real(gp) :: C
+        !local variables
+        integer :: ia
+        real(gp) :: dist, B
+
+        !case corresponding to b==0
+        C = -oneosqrtpi*A
+        ia = nint(A)
+        dist = A - real(ia, gp)
+        if (abs(dist) > 2.0_gp*epsilon(1.0_gp)) return
+        select case(ia)
+        case(1)
+        B = -0.3644229386_gp
+        C = -0.1997666449477563_gp
+        case(2)
+        B = -0.19653418941_gp
+        C = -0.3422424094555126_gp
+        case(3)
+        B = -0.13433604767_gp
+        C = -0.4835443216132690_gp
+        case(4)
+        B = -0.10200558632_gp
+        C = -0.6246689530710252_gp
+        case(5)
+        B = -0.082208090847_gp
+        C = -0.7657456465637817_gp
+        case(6)
+        B = -0.068842562733_gp
+        C = -0.9068052428985374_gp
+        case(7)
+        B = -0.059213661071_gp
+        C = -1.047857692355294_gp
+        case(8)
+        B = -0.05194702841_gp
+        C = -1.188906850142050_gp
+        case(9)
+        B = -0.046268541343_gp
+        C = -1.329954403146807_gp
+        case(10)
+        B = -0.041708946804_gp
+        C = -1.471001155077563_gp
+        case(11)
+        B = -0.037967255428_gp
+        C = -1.612047512237319_gp
+        case(12)
+        B = -0.034841536898_gp
+        C = -1.753093689261075_gp
+        end select
+
+    end function AE_FG_NC_coeff
 
 end module pseudopotentials
 

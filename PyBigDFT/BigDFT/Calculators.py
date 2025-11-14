@@ -41,7 +41,6 @@ using binding (GIBinding) or using system call (SystemCalculator).
 
 import os
 from futile.Utils import write as safe_print
-import BigDFT.Logfiles as Lf
 
 import logging
 from BigDFT.LogUtils import format_iterable
@@ -458,15 +457,16 @@ class SystemCalculator(Runner):
         if posinp is not None:
             local_input['posinp'] = self._posinp_dictionary_value(posinp)
 
-        # Creating the yaml input file
-        if 'input' in self.run_options:
-            input_file = self._get_inputfilename()
-        elif 'run_names' not in self.run_options:
-            input_file = os.path.join(self.run_dir, 'default.yaml')
+        # Creating the yaml input file (for a single run case)
+        if 'run_names' not in self.run_options:
+            if 'input' in self.run_options:
+                input_file = self._get_inputfilename()
+            else:
+                input_file = os.path.join(self.run_dir, 'default.yaml')
 
-        if self.run_options['verbose']:
-            safe_print('Creating the yaml input file "%s"' % input_file)
-        Y.dump(local_input, filename=input_file)
+            if self.run_options['verbose']:
+                safe_print('Creating the yaml input file "%s"' % input_file)
+            Y.dump(local_input, filename=input_file)
         return {'command': self._get_command()}
 
     def process_run(self, command):
@@ -529,7 +529,7 @@ class SystemCalculator(Runner):
                 # the debug file is sane, we may print out the error message
                 self._dump_debugfile_info()
             try:
-                return Lf.Logfile(logname)
+                return self._get_logfile_instance(logname)
             except IOError:
                 return None
         if os.path.exists(logname):
@@ -541,7 +541,7 @@ class SystemCalculator(Runner):
                            ") is older than the inputfile (", inputname, ").")
                 return None
             else:
-                return Lf.Logfile(logname)
+                return self._get_logfile_instance(logname)
         else:
             # there can be an error file within this folder
             # if so, print the contents of that
@@ -562,6 +562,14 @@ class SystemCalculator(Runner):
                         i += 1
             raise ValueError(f'The logfile {logname} does not exist.')
 
+    def _get_logfile_instance(self, logname):
+        import BigDFT.Logfiles as Lf
+        log = Lf.Logfile(logname)
+        if self.in_dry_run:
+            assert 'Memory Consumption Report' in log.log
+            setattr(log, 'energy', float('NaN'))
+        return log
+
     def _get_command(self):
         name = self.run_options.get('name', '')
         dry_run = self.run_options['dry_run']
@@ -569,6 +577,14 @@ class SystemCalculator(Runner):
         outdir = self.run_options.get('outdir', '')
         dry_mpi = self.run_options.get('dry_mpi')
         taskgroup_size = self.run_options.get('taskgroup_size', '')
+
+        if not dry_run:
+            mpi_dry_run = os.environ.get('BIGDFT_MPIDRYRUN', '0')
+            if mpi_dry_run != '0':
+                dry_run = True
+                dry_mpi = mpi_dry_run
+
+        self.in_dry_run = dry_run
         # Check if it is a dry run
         if dry_run:
             # Use bigdft-tool (do not use BIGDFT_MPIRUN because it is a python
@@ -590,7 +606,7 @@ class SystemCalculator(Runner):
             if outdir:
                 command += ' -d ' + outdir
             if taskgroup_size:
-                command += ' -t ' + taskgroup_size
+                command += ' -t ' + str(taskgroup_size)
             if self.run_options['skip']:
                 command += ' -s Yes'
         return command
@@ -644,7 +660,7 @@ class SystemCalculator(Runner):
           absolute. Copied into `run_dir` if not existing. If it is a
           dictionary, it is a representation of the atomic position.
           For extensions which are supported externally of the bigdft
-          executable, the system is read by the IO module and converted 
+          executable, the system is read by the IO module and converted
           into a posinp class.
 
         Returns:

@@ -1304,7 +1304,7 @@ subroutine dasxpdy(n,da,dx,incx,dy,incy)
   real(kind=8), dimension(*), intent(inout) :: dy
   !local variables
   integer :: i,ix,iy
-  
+
   ix=1
   iy=1
   do i=1,n
@@ -1323,7 +1323,7 @@ subroutine dscopy(n,dx,incx,dy,incy)
   real(kind=4), dimension(*), intent(out) :: dy
   !local variables
   integer :: i,ix,iy
-  
+
   ix=1
   iy=1
   do i=1,n
@@ -1343,7 +1343,7 @@ subroutine icopy(n,dx,incx,dy,incy)
   integer, dimension(*), intent(out) :: dy
   !local variables
   integer :: i,ix,iy
-  
+
   ix=1
   iy=1
   do i=1,n
@@ -1485,7 +1485,7 @@ subroutine f_itoa(n,src,dest)
   character, dimension(n), intent(out) :: dest
   !local variables
   integer(f_long) :: i
-  
+
   do i=1,n
      dest(i)=achar(src(i))
   end do
@@ -1501,7 +1501,7 @@ subroutine f_litoa(n,src,dest)
   character, dimension(n), intent(out) :: dest
   !local variables
   integer(f_long) :: i
-  
+
   do i=1,n
      dest(i)=achar(src(i))
   end do
@@ -1516,7 +1516,7 @@ subroutine f_atoi(n,src,dest)
   integer(f_integer), dimension(n), intent(out) :: dest
   !local variables
   integer(f_long) :: i
-  
+
   do i=1,n
      dest(i)=ichar(src(i))
   end do
@@ -1531,10 +1531,9 @@ subroutine f_atoli(n,src,dest)
   integer(f_long), dimension(n), intent(out) :: dest
   !local variables
   integer(f_long) :: i
-  
+
   do i=1,n
      dest(i)=ichar(src(i))
   end do
 
 end subroutine f_atoli
-

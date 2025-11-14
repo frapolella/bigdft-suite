@@ -143,7 +143,7 @@ swig-*
 PyBigDFT/source/tutorials/runs
 rdkit*
 biopython*
-ase*
+ase/*
 mpi4py*
 bigpoly*
 pdbfixer*

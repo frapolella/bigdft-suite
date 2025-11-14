@@ -11,7 +11,7 @@ module f_arrays
   use f_refcnts
   use dictionaries, only: f_err_throw
   use dynamic_memory
-  
+
   private
 
   !> scalar type, to handle real or complex
@@ -46,7 +46,7 @@ module f_arrays
   interface f_array_free
      module procedure f_vector_free,f_matrix_free
      module procedure f_vector_v1_free,f_matrix_v1_free
-  end interface f_array_free 
+  end interface f_array_free
 
   interface f_array_ptr_free
      module procedure f_free_vector_1,f_free_matrix_ptr
@@ -213,7 +213,7 @@ module f_arrays
 
       call f_array_free(dest)
       dest%ptr=m
-      dest%rc=f_ref_new('f_matrix')
+      dest%rc=f_ref_new('f_matrix('//trim(m%array_id)//')')
     end subroutine f_matrix_allocate
 
     !> copy an array in the f_vector
@@ -266,14 +266,14 @@ module f_arrays
       nullify(arr)
     end subroutine f_free_matrix_ptr
 
-    
+
     subroutine f_vector_allocate_1(array,m)
       use yaml_output
       use yaml_strings
       implicit none
       type(f_vector), dimension(:), pointer, intent(inout) :: array
       type(malloc_information_ptr), intent(in) :: m
-      !this section might be provided as an include file in the 
+      !this section might be provided as an include file in the
       !directory of installation to profile the allocation
       !of other data structures
       !local variables
@@ -301,7 +301,7 @@ module f_arrays
       integer :: ierror
 
       call f_timer_interrupt(TCAT_ARRAY_ALLOCATIONS)
-      
+
       allocate(array(m%lbounds(1):m%ubounds(1),m%lbounds(2):m%ubounds(2),&
            m%lbounds(3):m%ubounds(3)),stat=ierror)
 

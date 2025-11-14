@@ -1,0 +1,45 @@
+version: 2
+
+# Build PDF & ePub
+formats:
+  - htmlzip
+  - pdf
+
+# Build environment configuration
+build:
+  # Set OS and Python version
+  os: ubuntu-24.04
+  tools:
+    python: "3.11"
+  jobs:
+    # Install step (runs in one shell; commands here can export env for following
+    # commands only if you prefix, so we just install deps here).
+    install:
+      - export PYTHON=python3
+      - python -m pip install --upgrade pip
+      - python -m pip install sphinx-rtd-theme guzzle-sphinx-theme sphinxcontrib-programoutput nbsphinx
+      # If you keep doc deps in a file, this will also work:
+      - if [ -f bigdft-doc/requirements.txt ]; then python -m pip install -r bigdft-doc/requirements.txt; fi
+      # Optional: reproduce your CI's lightweight build (only if you really need it)
+      - python bundler/jhbuild.py --conditions=+devdoc,+python37 -f rcfiles/jhbuildrc build bigdft-client
+
+    build:
+      html:
+        # RTD requires outputs to land under $READTHEDOCS_OUTPUT/html
+        - mkdir -p "$READTHEDOCS_OUTPUT/html"
+        # Generate API stubs just like your CI
+        - sphinx-apidoc -fe -t PyBigDFT/source/templates -o PyBigDFT/source PyBigDFT/ *AiidaCalc* *setup.py
+        # Run sphinx with PYTHONPATH inline so it applies to this command only
+        - export PYTHONPATH="$PWD/install/lib/python3.11/site-packages"
+        - PYTHONPATH="$PWD/install/lib/python3.11/site-packages" sphinx-build -b html bigdft-doc "$READTHEDOCS_OUTPUT/html"
+
+# Sphinx-specific configuration
+sphinx:
+  # Use the configuration from the bigdft-doc directory
+  configuration: bigdft-doc/conf.py
+
+# Python dependencies for the docs build
+python:
+  install:
+    # Optional: install additional requirements for the docs
+    - requirements: bigdft-doc/requirements.txt

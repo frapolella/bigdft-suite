@@ -2,22 +2,52 @@
 This module defines some tools used for reading/writing fragment files.
 
 """
+
 from futile.Utils import write as safe_print
 
 # Standard residue names
 # https://cdn.rcsb.org/wwpdb/docs/documentation/file-format/PDB_format_1992.pdf
-_standard_residues = ["ALA", "ACD", "ALA", "ALB", "ALI", "ARG", "ARO", "ASN",
-                      "ASP", "ASX", "BAS", "CYS", "GLN", "GLU", "GLX", "GLY",
-                      "HIS", "HYP", "ILE", "LEU", "LYS", "MET", "PCA", "PHE",
-                      "PRO", "SAR", "SER", "THR", "TRP", "TYR", "VAL"]
+_standard_residues = [
+    "ALA",
+    "ACD",
+    "ALA",
+    "ALB",
+    "ALI",
+    "ARG",
+    "ARO",
+    "ASN",
+    "ASP",
+    "ASX",
+    "BAS",
+    "CYS",
+    "GLN",
+    "GLU",
+    "GLX",
+    "GLY",
+    "HIS",
+    "HYP",
+    "ILE",
+    "LEU",
+    "LYS",
+    "MET",
+    "PCA",
+    "PHE",
+    "PRO",
+    "SAR",
+    "SER",
+    "THR",
+    "TRP",
+    "TYR",
+    "VAL",
+]
 
 
 def _split_line(line, limit):
     split = line.split()
     # print line, split
     if len(split) < 3:  # there should be at least two atoms
-        tmp = line.lstrip('CONECT')
-        split = ['CONECT'] + _split_malformed_connection(tmp)
+        tmp = line.lstrip("CONECT")
+        split = ["CONECT"] + _split_malformed_connection(tmp)
     resplit = [split[0]]
     for at2 in split[1:]:
         atom = int(at2)
@@ -32,18 +62,23 @@ def _split_line(line, limit):
 def _split_malformed_connection(conect):
     maxl = len(conect)
     if maxl > 10:  # we have three atoms at least
-        ll = 5 if conect[0] == '9' else 6
+        ll = 5 if conect[0] == "9" else 6
         return [conect[:ll]] + _split_malformed_connection(conect[ll:])
     else:
-        ll = int(maxl/2)
+        ll = int(maxl / 2)
         tmp1 = conect[:ll]
         tmp2 = conect[ll:]
         return [tmp1, tmp2]
 
 
-def read_pdb(ifile, include_chain=False, disable_warnings=False,
-             ignore_connectivity=False, ignore_unit_cell=False,
-             charmm_format=False):
+def read_pdb(
+    ifile,
+    include_chain=False,
+    disable_warnings=False,
+    ignore_connectivity=False,
+    ignore_unit_cell=False,
+    charmm_format=False,
+):
     """
     Read a system from a PDB file.
 
@@ -121,7 +156,7 @@ def read_pdb(ifile, include_chain=False, disable_warnings=False,
                 sys.cell = UnitCell([a, b, c], units="angstroem")
 
                 if not disable_warnings:
-                    if (alpha != 90 or beta != 90 or gamma != 90):
+                    if alpha != 90 or beta != 90 or gamma != 90:
                         warn("Cell angles must be 90 degrees", UserWarning)
 
         except IndexError:  # For shorter lines
@@ -151,15 +186,15 @@ def reorder_fragments(frags):
     chs = {}
     good = True
     for frag in frags:
-        chnum = frag.split(':')
+        chnum = frag.split(":")
         if len(chnum) != 2:
             good = False
             break
         chres, num = chnum
         if "-" in chres:
-            ch, res = chres.split('-')
+            ch, res = chres.split("-")
         else:
-            ch = 'A'
+            ch = "A"
         subch = chs.setdefault(ch, {})
         if int(num) in subch:
             good = False
@@ -203,8 +238,8 @@ def read_xyz(ifile, fragmentation="atomic"):
         split = line.split()
         sym = split[0]
         position = [float(x) for x in split[1:4]]
-        at = Atom({'sym': sym, 'r': position, "units": units})
-        sys["ATM:"+str(i)] = Fragment([at])
+        at = Atom({"sym": sym, "r": position, "units": units})
+        sys["ATM:" + str(i)] = Fragment([at])
 
     if fragmentation == "atomic":
         return sys
@@ -228,19 +263,24 @@ def _read_xyz_header(ifile):
     except IndexError:
         units = "angstroem"
 
+    if "reduced" in units:
+        cellunt = "bohr" if "angstro" not in units else "angstroem"
+        units = "reduced"
+    else:
+        cellunt = units
+
     # Read the boundary condition.
     line = next(ifile).split()
     if len(line) == 0:
         cell = UnitCell()
     elif line[0] == "wire":
-        cell = UnitCell([float("inf"), float("inf"),
-                        float(line[3])], units=units)
+        cell = UnitCell([float("inf"), float("inf"), float(line[3])],
+                        units=cellunt)
     elif line[0] == "surface":
-        cell = UnitCell([float(line[1]), float("inf"),
-                        float(line[3])], units=units)
+        cell = UnitCell([float(line[1]), float("inf"), float(line[3])],
+                        units=cellunt)
     elif line[0] == "periodic":
-        cell = UnitCell([float(x) for x in line[1:4]],
-                        units=units)
+        cell = UnitCell([float(x) for x in line[1:4]], units=cellunt)
     else:
         cell = UnitCell()
 
@@ -286,12 +326,14 @@ def write_pdb(system, ofile):
         else:
             atom_type = "HETATM"
         for i, at in enumerate(frag):
-            pos = [str("{:.3f}".format(x))
-                   for x in at.get_position("angstroem", cell=system.cell)]
+            pos = [
+                str("{:.3f}".format(x))
+                for x in at.get_position("angstroem", cell=system.cell)
+            ]
             fragtuple = GetFragTuple(fragid)
             resname = fragtuple[0]
-            chres = resname.split('-')
-            chain = 'A' if '-' not in resname else chres[0]
+            chres = resname.split("-")
+            chain = "A" if "-" not in resname else chres[0]
             resname = chres[-1][:3].ljust(3)
             line = list(" " * 80)
             line[0:6] = atom_type  # HETATM
@@ -371,17 +413,17 @@ def read_mol2(ifile, disable_warnings=False):
         return sys
     # First pass, read in the number of atoms.
     for start, line in enumerate(lines):
-        if ("@<TRIPOS>MOLECULE" in line):
+        if "@<TRIPOS>MOLECULE" in line:
             break
     start += 1
 
-    split = lines[start+1].split()
+    split = lines[start + 1].split()
     natoms = int(split[0])
     nbonds = int(split[1])
 
     # Second pass read in the atoms.
     for start, line in enumerate(lines):
-        if ("@<TRIPOS>ATOM" in line):
+        if "@<TRIPOS>ATOM" in line:
             break
     start += 1
 
@@ -397,8 +439,7 @@ def read_mol2(ifile, disable_warnings=False):
         # Add fragment
         if fragid not in sys:
             sys[fragid] = Fragment()
-        at = Atom({sym: pos, "units": "angstroem", "q0":
-                   charge, "name": name})
+        at = Atom({sym: pos, "units": "angstroem", "q0": charge, "name": name})
         sys[fragid] += [at]
 
         # Lookup table for connectivity
@@ -406,7 +447,7 @@ def read_mol2(ifile, disable_warnings=False):
 
     # Third pass reads the connectivity.
     for start, line in enumerate(lines):
-        if ("@<TRIPOS>BOND" in line):
+        if "@<TRIPOS>BOND" in line:
             break
     start += 1
 
@@ -420,8 +461,8 @@ def read_mol2(ifile, disable_warnings=False):
     bowarn = False
     for i in range(0, nbonds):
         split = lines[start + i].split()
-        frag1, at1 = lookup[int(split[1])-1]
-        frag2, at2 = lookup[int(split[2])-1]
+        frag1, at1 = lookup[int(split[1]) - 1]
+        frag2, at2 = lookup[int(split[2]) - 1]
         bo = split[3]
         try:
             bo = float(split[3])
@@ -436,7 +477,7 @@ def read_mol2(ifile, disable_warnings=False):
 
     # Fourth path reads the unit cell.
     for start, line in enumerate(lines):
-        if ("@<TRIPOS>CRYSIN" in line):
+        if "@<TRIPOS>CRYSIN" in line:
             break
     start += 1
 
@@ -452,7 +493,7 @@ def read_mol2(ifile, disable_warnings=False):
         sys.cell = UnitCell([a, b, c], units="angstroem")
 
         if not disable_warnings:
-            if (alpha != 90 or beta != 90 or gamma != 90):
+            if alpha != 90 or beta != 90 or gamma != 90:
                 warn("Cell angles must be 90 degrees", UserWarning)
 
     if not disable_warnings:
@@ -484,11 +525,13 @@ def write_mol2(system, ofile):
     atomstr = "@<TRIPOS>ATOM\n"
     for fragid, frag in system.items():
         for i, at in enumerate(frag):
-            pos = [str("{:.3f}".format(x))
-                   for x in at.get_position("angstroem", cell=system.cell)]
+            pos = [
+                str("{:.3f}".format(x))
+                for x in at.get_position("angstroem", cell=system.cell)
+            ]
             fragtuple = GetFragTuple(fragid)
 
-            line = str(idx) + " " + at.sym+str(idx) + " "
+            line = str(idx) + " " + at.sym + str(idx) + " "
             line += pos[0] + " " + pos[1] + " " + pos[2] + " "
             line += at.sym + " "
             line += fragtuple[1] + " "
@@ -584,6 +627,7 @@ def _process_atom(line, include_chain=False, charmm_format=False):
       the pdb, and the fragment it belongs to. It may include the chain id.
     """
     from BigDFT.Atoms import Atom
+
     # Get the basic information about this atom
     sym = line[76:78].strip().capitalize()
 
@@ -600,22 +644,33 @@ def _process_atom(line, include_chain=False, charmm_format=False):
     ypos = float(line[38:46])
     zpos = float(line[46:54])
 
-    at = Atom({"sym": sym, "r": [xpos, ypos, zpos], "name": name,
-               "units": "angstroem"})
+    at = Atom({"sym": sym, "r": [xpos, ypos, zpos],
+               "name": name, "units": "angstroem"})
 
     # Get the atom id for building the lookup table
-    atid = int(line[6:11])
+    field = line[6:11].strip()
+    # Standard numeric field
+    if field.isdigit():
+        atid = int(field)
+    else:
+        # Within-block count: interpret suffix as base-36 to allow A,B, digits
+        try:
+            atid = int(field, 36) - int("A0000", 36) + 1
+        except ValueError:
+            raise ValueError(f"Invalid atom id suffix: '{field}'")
+
+    # atid = int(line[6:11])
 
     # Information about the residue
     resname = line[17:20]
     chain = line[20:22].strip()
-    if charmm_format and (line[72:75] in ['PRO', 'HET', 'SOL', 'ION']):
+    if charmm_format and (line[72:75] in ["PRO", "HET", "SOL", "ION"]):
         chain = line[75]
 
     resid = str(int(line[22:26]))
-    fragid = resname+":"+resid
+    fragid = resname + ":" + resid
     if include_chain:
-        fragid = chain+'-'+fragid
+        fragid = chain + "-" + fragid
 
     return at, atid, fragid
 
@@ -635,9 +690,9 @@ def read_yaml(ifile):
     from BigDFT.Systems import system_from_dict_positions
 
     data = load(ifile, Loader=SafeLoader)
-    return system_from_dict_positions(data["positions"],
-                                      data.get("units", "angstroem"),
-                                      data.get('cell'))
+    return system_from_dict_positions(
+        data["positions"], data.get("units", "angstroem"), data.get("cell")
+    )
 
 
 def write_yaml(sys, ofile):
@@ -649,10 +704,11 @@ def write_yaml(sys, ofile):
       ofile (TextIOBase): the file to write to.
     """
     from yaml import dump
+
     dump(sys.get_posinp(), ofile)
 
 
-class XYZReader():
+class XYZReader:
     """
     A class which can be used to read from xyz files.
 
@@ -701,13 +757,14 @@ class XYZReader():
 
     def __next__(self):
         from BigDFT.Atoms import Atom
+
         line = next(self._handle)
         if self.natoms == len(self.atoms_positions):
             raise StopIteration
         split = line.split()
         sym = split[0]
         position = [float(x) for x in split[1:4]]
-        this_pos = Atom({'sym': sym, 'r': position, "units": self.units})
+        this_pos = Atom({"sym": sym, "r": position, "units": self.units})
         self.atoms_positions.append(this_pos)
         return this_pos
 
@@ -716,8 +773,8 @@ class XYZReader():
 
     def close(self):
         if self.natoms != len(self.atoms_positions):
-            raise IOError('The number of atoms is not consistent with the'
-                          ' number of lines')
+            raise IOError(
+                "Number of atoms is not consistent with number of lines")
         self.__exit__()
 
     def __exit__(self, exc_type=None, exc_value=None, traceback=None):
@@ -728,7 +785,7 @@ class XYZReader():
         return self._handle.closed
 
 
-class XYZWriter():
+class XYZWriter:
     """
     A class for writing XYZ files.
 
@@ -744,6 +801,7 @@ class XYZWriter():
 
     def __init__(self, filename, natoms, units="angstroem", cell=None):
         from BigDFT.UnitCells import UnitCell
+
         self.filename = filename
         self.natoms = natoms
         self.units = units
@@ -775,6 +833,7 @@ class XYZWriter():
           atom (dict): a dictionary describing the atom.
         """
         from BigDFT.Atoms import Atom
+
         at = Atom(atomdict)
         self._handle.write(at.sym + " ")
         pos = at.get_position(self.units)
@@ -797,6 +856,7 @@ def _example():
     from BigDFT.Systems import System
     from BigDFT.Fragments import Fragment
     from BigDFT.UnitCells import UnitCell
+
     file = "Si4"
 
     safe_print("First let's try reading an XYZ file.")
@@ -811,8 +871,7 @@ def _example():
 
     safe_print("Now let's try writing an XYZ file.")
     safe_print()
-    with XYZWriter("test.xyz", len(atom_list),
-                   units=reader.units) as writer:
+    with XYZWriter("test.xyz", len(atom_list), units=reader.units) as writer:
         safe_print(writer.closed)
         for at in atom_list:
             writer.write(at)
@@ -820,7 +879,7 @@ def _example():
     safe_print()
     with open("test.xyz") as ifile:
         for line in ifile:
-            safe_print(line, end='')
+            safe_print(line, end="")
     safe_print()
 
     safe_print("Print with various boundary conditions")
@@ -838,7 +897,8 @@ def _example():
     with XYZReader("test.xyz") as ifile:
         print(ifile.cell.get_boundary_condition())
 
-    with XYZWriter("test.xyz", len(atom_list), reader.units,
+    with XYZWriter("test.xyz", len(atom_list),
+                   reader.units,
                    cell=UnitCell([5, float("inf"), 5])) as writer:
         for at in atom_list:
             writer.write(at)
@@ -846,7 +906,8 @@ def _example():
         print(ifile.cell.get_boundary_condition())
 
     with XYZWriter("test.xyz", len(atom_list), reader.units,
-                   cell=UnitCell([float("inf"), float("inf"), 5])) as writer:
+                   cell=UnitCell([float("inf"),
+                                  float("inf"), 5])) as writer:
         for at in atom_list:
             writer.write(at)
     with XYZReader("test.xyz") as ifile:
@@ -860,14 +921,14 @@ def _example():
         write_pdb(sys, ofile)
     with open("test.pdb") as ifile:
         for line in ifile:
-            safe_print(line, end='')
+            safe_print(line, end="")
     safe_print()
 
     with open("test.mol2", "w") as ofile:
         write_mol2(sys, ofile)
     with open("test.mol2") as ifile:
         for line in ifile:
-            safe_print(line, end='')
+            safe_print(line, end="")
     safe_print()
 
 

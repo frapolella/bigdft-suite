@@ -1239,7 +1239,6 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
 !!$$ if (iproc==1) close(201)
 !!$$!MM test END
 
-
            call XC_potential(domain_geocode(atoms%astruct%dom),'D',iproc,nproc,bigdft_mpi%mpi_comm,&
                 KSwfn%Lzd%Glr%mesh%ndims(1),KSwfn%Lzd%Glr%mesh%ndims(2),KSwfn%Lzd%Glr%mesh%ndims(3),denspot%xc,&
                 denspot%dpbox%mesh%hgrids,&
@@ -1348,8 +1347,13 @@ subroutine cluster(nproc,iproc,atoms,rxyz,energy,energs,fxyz,strten,pressure,&
      call dump_eigenfunctions(trim(in%dir_output),-in%nplot,atoms,KSwfn%Lzd%hgrids,KSwfn%Lzd%Glr,&
           KSwfn%orbs,KSwfn%orbs,rxyz,KSwfn%psi,KSwfn%psi)
   end if
-
   if (DoLastRunThings) then
+
+      if (in%dump_coupling_matrix == 'four_point') then
+          call four_point_integrals(iproc,nproc,trim(in%dir_output),denspot%dpbox,KSwfn%Lzd%Glr,KSwfn%orbs,&
+            denspot%pkernelseq,KSwfn%psi,denspot%dpbox%bitp)
+      end if
+
      !perform here the mulliken charge and density of states
      !localise them on the basis of gatom of a number of atoms
      if ((inputpsi .hasattr. 'GAUSSIAN') .and. (inputpsi .hasattr. 'CUBIC')) then
