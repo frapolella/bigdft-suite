@@ -631,7 +631,7 @@ module postprocessing_linear
       tmb%can_use_transposed=.false.
       !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
       if (.not. frag_coeffs) then
-         call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
+         call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, .false., KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
               energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
               order_taylor,input%lin%max_inversion_error,&
               input%calculate_KS_residue,input%calculate_gap, .false., input%lin%coeff_factor, &
@@ -805,13 +805,13 @@ module postprocessing_linear
       call updatePotential(input%nspin,denspot,energs)!%eh,energs%exc,energs%evxc)
       tmb%can_use_transposed=.false.
       !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
-      call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
+      call get_coeff(iproc, nproc, LINEAR_MIXDENS_SIMPLE, .false., KSwfn%orbs, at, rxyz, denspot, GPU, infoCoeff, &
            energs, nlpsp, input%SIC, tmb, fnrm, .true., .true., .true., .false., .true., 0, 0, 0, &
            order_taylor, input%lin%max_inversion_error, &
            input%calculate_KS_residue, input%calculate_gap, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices, updatekernel=.false.)
       !!call gather_matrix_from_taskgroups_inplace(iproc, nproc, tmb%linmat%smat(3), tmb%linmat%kernel_)
-  
+
       energy=energy_kohn_sham(energs) !energs%ebs-energs%eh+energs%exc-energs%evxc-energs%eexctX+energs%eion+energs%edisp
 
       energyDiff=energy-energyold
@@ -1118,7 +1118,7 @@ module postprocessing_linear
          !!$      call untranspose_v(iproc, nproc, KSwfn%orbs, array_dim(tmb%lzd%glr), KSwfn%comms, phiwork_global(1), phi_global(1))
 
          call untranspose_v(iproc, nproc, orbs, array_dim(tmb%lzd%glr), comms, phiwork_global, phi_global)
-   
+
          call f_free_ptr(phi_global)
       else
          ! LR: if apply_coeffs is false, then we actually only want to write the SFs in global format

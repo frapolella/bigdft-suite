@@ -1,11 +1,11 @@
-!> @file 
+!> @file
 !!   Input guess for the linear version
 !! @author
-!!   Copyright (C) 2011-2013 BigDFT group 
+!!   Copyright (C) 2011-2013 BigDFT group
 !!   This file is distributed under the terms of the
 !!   GNU General Public License, see ~/COPYING file
 !!   or http://www.gnu.org/copyleft/gpl.txt .
-!!   For the list of contributors, see ~/AUTHORS 
+!!   For the list of contributors, see ~/AUTHORS
 
 
 !> Input guess wavefunction diagonalization
@@ -129,7 +129,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
 !!!!  do iat=1,at%astruct%nat
 !!!!      aoig_default(iat)=aoig_data_null()
 !!!!  end do
-!!!!  
+!!!!
 !!!!  nl_default=f_malloc((/0.to.3,1.to.at%astruct%nat/),id='nl_default')
 !!!!  do iat=1,at%astruct%nat
 !!!!     itype = at%astruct%iatype(iat)
@@ -170,7 +170,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
       end if
 
 !!$      iadd=0
-!!$      do 
+!!$      do
 !!$          ! Count the number of atomic orbitals and increase the number if necessary until we have more
 !!$          ! (or equal) atomic orbitals than basis functions per atom.
 !!$         !jj=1*nint(at%aocc(1,iat))+3*nint(at%aocc(3,iat))+&
@@ -184,15 +184,15 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
 !!$             ! add additional orbitals
 !!$             iadd=iadd+1
 !!$             select case(iadd)
-!!$             case(1) 
+!!$             case(1)
 !!$                at%aocc(1,iat)=1.d0
-!!$             case(2) 
+!!$             case(2)
 !!$                at%aocc(3,iat)=1.d0
-!!$             case(3) 
+!!$             case(3)
 !!$                at%aocc(7,iat)=1.d0
-!!$             case(4) 
+!!$             case(4)
 !!$                at%aocc(13,iat)=1.d0
-!!$             case default 
+!!$             case default
 !!$                write(*,'(1x,a)') 'ERROR: more than 16 basis functions per atom are not possible!'
 !!$                stop
 !!$             end select
@@ -488,7 +488,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   ! Transform the atomic orbitals to the wavelet basis.
   if (orbs_gauss%norb/=tmb%orbs%norb) then
      !print*,'orbs_gauss%norb does not match tmbs%orbs%norb',orbs_gauss%norb,tmb%orbs%norb
-     !stop 
+     !stop
      call f_err_throw('The number of input guess orbitals ('//trim(yaml_toa(orbs_gauss%norb))//&
           &') is not equal to the number of support functions ('//trim(yaml_toa(tmb%orbs%norb))//')',&
            err_name='BIGDFT_RUNTIME_ERROR')
@@ -591,7 +591,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
 
   !!do istat=1,size(denspot%rhov)
   !!    write(300+iproc,*) istat, denspot%rhov(istat)
-  !!end do 
+  !!end do
   !!call mpi_finalize(istat)
   !!stop
 
@@ -723,7 +723,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           !minval(tmb%collcom%indexrecvorbital_c),maxval(tmb%collcom%indexrecvorbital_c)
           !!if (iproc==0) write(*,*) 'WARNING: no ortho in inguess'
           methTransformOverlap=-1
-    
+
           !iii=0
           !do iorb=1,tmb%orbs%norb
           !    ilr=tmb%orbs%inwhichlocreg(iorb)
@@ -743,7 +743,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
           call orthonormalizeLocalized(iproc, nproc, methTransformOverlap, 1.d0, tmb%npsidim_orbs, tmb%orbs, tmb%lzd, &
                tmb%linmat%smat(1), tmb%linmat%auxs, tmb%linmat%smat(3), tmb%linmat%auxl, &
                tmb%collcom, tmb%orthpar, tmb%psi, tmb%psit_c, tmb%psit_f, tmb%can_use_transposed)
-                
+
      else
          ! Iterative orthonomalization
          call iterative_orthonormalization(iproc, nproc, 2, -1, at, input%nspin, input%lin%norbsPerType, tmb)
@@ -799,7 +799,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
     !!!!             !!    !call yaml_map(adjustl(trim(at%astruct%atomnames(itype))),(/minorbs_type(itype),maxorbs_type(itype)/))
     !!!!             !!end do
     !!!!             !!call yaml_sequence_close()
-    !!!!             call gramschmidt_subset(iproc, nproc, -1, tmb%npsidim_orbs, &                                  
+    !!!!             call gramschmidt_subset(iproc, nproc, -1, tmb%npsidim_orbs, &
     !!!!                  tmb%orbs, at, minorbs_type, maxorbs_type, tmb%lzd, tmb%linmat%smat(1), &
     !!!!                  tmb%linmat%smat(3), tmb%collcom, tmb%orthpar, &
     !!!!                  tmb%psi, tmb%psit_c, tmb%psit_f, tmb%can_use_transposed)
@@ -818,7 +818,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
     !!!!         !!    call yaml_sequence_close()
     !!!!         !!end if
     !!!!         !write(*,*) 'call orthonormalize_subset, methTransformOverlap', methTransformOverlap
-    !!!!         call orthonormalize_subset(iproc, nproc, -1, tmb%npsidim_orbs, &                                  
+    !!!!         call orthonormalize_subset(iproc, nproc, -1, tmb%npsidim_orbs, &
     !!!!              tmb%orbs, at, minorbs_type, maxorbs_type, tmb%lzd, tmb%linmat%smat(1), &
     !!!!              tmb%linmat%smat(3), tmb%collcom, tmb%orthpar, &
     !!!!              tmb%psi, tmb%psit_c, tmb%psit_f, tmb%can_use_transposed)
@@ -829,7 +829,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
     !!!!     call f_free(maxorbs_type)
     !!!!     call f_free(minorbs_type)
     !!!!     call f_free(type_covered)
-    
+
      end if
  end if
 
@@ -928,7 +928,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
       !                          'it_kernel'//trim(adjustl(yaml_toa(itout,fmt='(i3.3)'))))
       !call yaml_sequence(advance='no')
 !      call yaml_mapping_open('Input Guess kernel ')
-!      call yaml_map('Generation method',input%lin%scf_mode) 
+!      call yaml_map('Generation method',input%lin%scf_mode)
       !call yaml_sequence(advance='no')
       !call yaml_mapping_open(flow=.false.)
       !call yaml_comment('kernel iter:'//yaml_toa(0,fmt='(i6)'),hfill='-')
@@ -955,12 +955,12 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
 
   if (input%lin%scf_mode==LINEAR_FOE .or. input%lin%scf_mode==LINEAR_NTPOLY) then
-      call get_coeff(iproc,nproc,input%lin%scf_mode,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
+      call get_coeff(iproc,nproc,input%lin%scf_mode,input%lin%libnegf_on,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
            input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,order_taylor,input%lin%max_inversion_error,&
            input%calculate_KS_residue,input%calculate_gap, .false., input%lin%coeff_factor,&
            input%tel, input%occopt, .false., input%store_overlap_matrices)
   else
-      call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
+      call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,.false.,orbs,at,rxyz,denspot,GPU,infoCoeff,energs,nlpsp,&
            input%SIC,tmb,fnrm,.true.,.true.,.true.,.false.,.true.,0,0,0,order_taylor,input%lin%max_inversion_error,&
            input%calculate_KS_residue,input%calculate_gap, .false., input%lin%coeff_factor, &
            input%tel, input%occopt, .false., input%store_overlap_matrices)
@@ -1099,7 +1099,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !if(associated(tmb%ham_descr%psit_f)) then
   !    call f_free_ptr(tmb%ham_descr%psit_f)
   !end if
-  
+
   !if (iproc==0) then
   !    call yaml_mapping_close()
       !call yaml_sequence_close()
@@ -1107,7 +1107,7 @@ subroutine inputguessConfinement(iproc, nproc, at, input, hx, hy, hz, &
   !end if
   !!if(iproc==0) write(*,'(1x,a)') '------------------------------------------------------------- Input guess generated.'
   if (iproc==0) call yaml_comment('Input guess generated',hfill='=')
-  
+
   ! Deallocate all local arrays.
 
   ! Deallocate all types that are not needed any longer.

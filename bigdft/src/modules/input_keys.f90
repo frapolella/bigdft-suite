@@ -115,6 +115,7 @@ module module_input_keys
       real(kind=8) :: early_stop, gnrm_dynamic, min_gnrm_for_dynamic
       integer, dimension(:), pointer :: norbsPerType
       integer :: kernel_mode, mixing_mode
+      logical :: libnegf_on
       integer :: scf_mode, nlevel_accuracy
       logical :: calc_dipole, calc_quadrupole, iterative_orthogonalization
       logical :: fragment_calculation, calc_transfer_integrals, constrained_dft, curvefit_dmin, diag_end, diag_start
@@ -646,7 +647,7 @@ module module_input_keys
      use PStypes, only: SETUP_VARIABLES,VERBOSITY
      use vdwcorrection, only: vdwcorrection_warnings
      use at_domain, only: domain_geocode
-     use bigpoly, only: set_bigpoly_parameters, has_ntpoly
+     use bigpoly, only: set_bigpoly_parameters, set_negf_parameters, has_ntpoly
      implicit none
      !Arguments
      type(input_variables), intent(out) :: in
@@ -716,6 +717,7 @@ module module_input_keys
      call dict_copy(src=dict // CHESS, dest=in%chess_dict)
      if (has_ntpoly) then
         call set_bigpoly_parameters(in%chess_dict // NTPOLY)
+        call set_negf_parameters(in%chess_dict // NEGF)
      end if
 
      ! Add missing pseudo information.
@@ -2412,6 +2414,8 @@ module module_input_keys
            case('NTPOLY')
               in%lin%kernel_mode = KERNELMODE_NTPOLY
            end select
+        case (LIBNEGF_ON)
+            in%lin%libnegf_on = val
         case (MIXING_METHOD)
            dummy_char = val
            select case(trim(dummy_char))

@@ -14,7 +14,7 @@ module get_kernel
   contains
 
 
-    subroutine get_coeff(iproc,nproc,scf_mode,orbs,at,rxyz,denspot,GPU,infoCoeff,&
+    subroutine get_coeff(iproc,nproc,scf_mode,libnegf_on,orbs,at,rxyz,denspot,GPU,infoCoeff,&
         energs,nlpsp,SIC,tmb,fnrm,calculate_overlap_matrix,invert_overlap_matrix,&
         calculate_pspandkin,communicate_phi_for_lsumrho,&
         calculate_ham,extra_states,itout,it_scc,order_taylor,max_inversion_error,&
@@ -41,6 +41,7 @@ module get_kernel
                               max_asymmetry_of_matrix, diagonalizeHamiltonian2
       use sparsematrix_init, only: sparsebigdft_to_ccs
       use bigpoly_solvers, only: ntpoly_solve
+      use bigpoly_negf, only: negf_driver
       use transposed_operations, only: calculate_overlap_transposed
       use parallel_linalg, only: dsygv_parallel
       use matrix_operations, only: deviation_from_unity_parallel
@@ -61,6 +62,7 @@ module get_kernel
 
       ! Calling arguments
       integer,intent(in) :: iproc, nproc, scf_mode, itout, it_scc, occopt
+      logical, intent(in) :: libnegf_on
       integer,intent(inout) :: order_taylor
       real(kind=8),intent(in) :: max_inversion_error
       type(orbitals_data),intent(inout) :: orbs
@@ -134,7 +136,7 @@ module get_kernel
     if (present(cdft)) then
      allocate(chess_weight_matrices(cdft%num_constraints))
       do i=1,cdft%num_constraints
-         chess_weight_matrices(i) = chess_matrix_map(data=cdft%constraints(i)%weight_matrix_, & 
+         chess_weight_matrices(i) = chess_matrix_map(data=cdft%constraints(i)%weight_matrix_, &
             metadata=tmb%linmat%smat(KERNEL_))
       end do
         chess_ham = chess_matrix_map(from=tmb%linmat, source=HAMILTONIAN_)
@@ -504,6 +506,14 @@ module get_kernel
 
               if (.not. store_overlap_matrices) then
                  call f_free_ptr(tmb%linmat%ovrlppowers_(2)%matrix_compr)
+              end if
+
+              if (libnegf_on) then
+                call negf_driver(iproc, nproc, bigdft_mpi%mpi_comm, &
+                                 tmb%linmat%smat(2), tmb%linmat%ham_, &
+                                 tmb%linmat%smat(1), tmb%linmat%ovrlp_, &
+                                 tmb%linmat%smat(3), tmb%linmat%kernel_, &
+                                 tmb%foe_obj%ef)
               end if
           else if (scf_mode == LINEAR_NTPOLY) then
               if (iproc==0) call yaml_map('method','NTPoly')
@@ -3688,7 +3698,7 @@ module get_kernel
           call small_to_large_locreg(iproc, tmb%orbs%norb, tmb%orbs%norbp, tmb%orbs%isorb, tmb%orbs%inwhichlocreg, &
                tmb%npsidim_orbs, tmb%ham_descr%npsidim_orbs, tmb%lzd, tmb%ham_descr%lzd, &
                tmb%psi, tmb%ham_descr%psi)
- 
+
           call FullHamiltonianApplication(iproc,nproc,lt,at,tmb%orbs,tmb%ham_descr%lzd,nlpsp, &
                tmb%ham_descr%psi,tmb%hpsi,tmb%paw,eH_KS,GPU, &
                pspandkin = hphi_pspandkin, restore = .not. calculate_pspandkin)

@@ -4,17 +4,17 @@
 !!   Copyright (C) 2016 CheSS developers
 !!
 !!   This file is part of CheSS.
-!!   
+!!
 !!   CheSS is free software: you can redistribute it and/or modify
 !!   it under the terms of the GNU Lesser General Public License as published by
 !!   the Free Software Foundation, either version 3 of the License, or
 !!   (at your option) any later version.
-!!   
+!!
 !!   CheSS is distributed in the hope that it will be useful,
 !!   but WITHOUT ANY WARRANTY; without even the implied warranty of
 !!   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 !!   GNU Lesser General Public License for more details.
-!!   
+!!
 !!   You should have received a copy of the GNU Lesser General Public License
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
@@ -160,7 +160,7 @@ module bigpoly_solvers
       do ispin = 1, smat%nspin
          call overlap_step(iproc, nproc, comm, smat, sval, dmat, isq, &
                            invert_overlap, ispin, nt_isq)
-      end do 
+      end do
 
       ! Do the density matrix solve part
       call density_step(iproc, nproc, comm, hmat, hval, nt_isq, 1, &

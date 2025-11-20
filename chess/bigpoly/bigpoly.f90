@@ -27,10 +27,12 @@ module bigpoly
   private
 
   type(dictionary), pointer, public :: bigpoly_options
+  type(dictionary), pointer, public :: negf_options
   logical, parameter, public :: has_ntpoly = .true.
 
   !> Public routines
   public :: set_bigpoly_parameters
+  public :: set_negf_parameters
 
   contains
 
@@ -45,5 +47,17 @@ module bigpoly
 
       call f_release_routine()
     end subroutine set_bigpoly_parameters
+
+    !> Set the parameters for libnegf
+    subroutine set_negf_parameters(options)
+      !> The dictionary specifying the parameters of the calculation.
+      type(dictionary), intent(in), pointer :: options
+
+      call f_routine(id='set_negf_parameters')
+
+      negf_options => options
+
+      call f_release_routine()
+    end subroutine set_negf_parameters
 
 end module bigpoly

@@ -4,17 +4,17 @@
 !!   Copyright (C) 2016-2018 CheSS developers
 !!
 !!   This file is part of CheSS.
-!!   
+!!
 !!   CheSS is free software: you can redistribute it and/or modify
 !!   it under the terms of the GNU Lesser General Public License as published by
 !!   the Free Software Foundation, either version 3 of the License, or
 !!   (at your option) any later version.
-!!   
+!!
 !!   CheSS is distributed in the hope that it will be useful,
 !!   but WITHOUT ANY WARRANTY; without even the implied warranty of
 !!   MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
 !!   GNU Lesser General Public License for more details.
-!!   
+!!
 !!   You should have received a copy of the GNU Lesser General Public License
 !!   along with CheSS.  If not, see <http://www.gnu.org/licenses/>.
 
@@ -71,6 +71,7 @@ module chess_base
   character(len=*),parameter :: FOE_PARAMETERS         = "foe"
   character(len=*),parameter :: LAPACK_PARAMETERS      = "lapack"
   character(len=*),parameter :: NTPOLY_PARAMETERS      = "ntpoly"
+  character(len=*),parameter :: NEGF_PARAMETERS      = "libnegf"
 
   character(len=*),parameter :: EF_INTERPOL_DET        = "ef_interpol_det"
   character(len=*),parameter :: EF_INTERPOL_CHARGEDIFF = "ef_interpol_chargediff"
@@ -171,22 +172,22 @@ module chess_base
       external :: get_chess_input_variables_definition
 
       call f_routine(id='chess_input_dict')
-  
+
       nullify(parameters,parsed_parameters,profiles)
-  
+
       call yaml_parse_database(parsed_parameters,&
            get_chess_input_variables_definition)
       !there is only one document in the input variables specifications
       parameters=>parsed_parameters//0
       profiles => parsed_parameters//1
-  
+
       call input_file_complete(parameters,dict)!,imports=profiles)
-  
+
       if (present(dict_minimal)) then
          nullify(nested,asis)
          call input_file_minimal(parameters,dict,dict_minimal,nested,asis)
       end if
-  
+
       if (associated(parsed_parameters)) then
          call dict_free(parsed_parameters)
          nullify(parameters)
@@ -194,12 +195,12 @@ module chess_base
       else
          call dict_free(parameters)
       end if
-  
+
       !write in the dictionary that it has been completed
       call set(dict//DICT_COMPLETED,.true.)
-  
+
       call f_release_routine()
-  
+
     end subroutine chess_input_dict
 
 
@@ -300,6 +301,7 @@ module chess_base
               call yaml_warning("unknown input key '" // trim(level) // "/" // trim(dict_key(val)) // "'")
           end select
       case(NTPOLY_PARAMETERS)
+      case(NEGF_PARAMETERS)
       case default
           call yaml_warning("unknown input key '" // trim(level) // "'")
       end select

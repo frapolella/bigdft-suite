@@ -78,6 +78,7 @@ module public_keys
 
      character(len = *), parameter :: CHESS = "chess"
      character(len = *), parameter :: NTPOLY = "ntpoly"
+     character(len = *), parameter :: NEGF = "libnegf"
 
      character(len = *), parameter :: CODE_LOGO = "Code logo"
      character(len = *), parameter :: OUTPUT_VARIABLES = "output"
@@ -260,6 +261,7 @@ module public_keys
      character(len=*), parameter :: LIN_BASIS_PARAMS='lin_basis_params'
      character(len=*), parameter :: FRAG_VARIABLES  ='frag'
      character(len=*), parameter :: HYBRID          ='hybrid'
+     character(len=*), parameter :: LIBNEGF_ON      ='libnegf_on'
      character(len=*), parameter :: LINEAR_METHOD   ='linear_method'
      character(len=*), parameter :: MIXING_METHOD   ='mixing_method'
      character(len=*), parameter :: NIT             ='nit'

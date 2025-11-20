@@ -3326,7 +3326,7 @@ subroutine input_wf(iproc,nproc,in,GPU,atoms,rxyz,&
            scf_mode=in%lin%scf_mode
         end if
 
-        call get_coeff(iproc,nproc,scf_mode,KSwfn%orbs,atoms,rxyz,denspot,GPU,&
+        call get_coeff(iproc,nproc,scf_mode,in%lin%libnegf_on,KSwfn%orbs,atoms,rxyz,denspot,GPU,&
              infoCoeff,energs,nlpsp,in%SIC,tmb,pnrm,.false.,.true.,.true.,.false.,&
              .true.,0,0,0,order_taylor,in%lin%max_inversion_error,&
              in%calculate_KS_residue,in%calculate_gap, &

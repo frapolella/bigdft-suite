@@ -475,7 +475,7 @@ subroutine linearScaling(iproc,nproc,KSwfn,tmb,at,input,rxyz,denspot,rhopotold,n
                 !                          (input%method_updatekernel==UPDATE_BY_FOE .or. &
                 !                         input%method_updatekernel==UPDATE_BY_RENORMALIZATION)))
                 !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
-                call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
+                call get_coeff(iproc,nproc,input%lin%scf_mode,input%lin%libnegf_on,KSwfn%orbs,at,rxyz,denspot,GPU,&
                      infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,invert_overlap_matrix,.true.,update_phi,&
                      .true.,input%lin%extra_states,itout,0,norder_taylor,input%lin%max_inversion_error,&
                      input%calculate_KS_residue,input%calculate_gap,.false.,input%lin%coeff_factor,&
@@ -980,7 +980,7 @@ end if
           end if
 
           !!call extract_taskgroup_inplace(tmb%linmat%smat(3), tmb%linmat%kernel_)
-          call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,KSwfn%orbs,at,rxyz,denspot,GPU,&
+          call get_coeff(iproc,nproc,LINEAR_MIXDENS_SIMPLE,.false.,KSwfn%orbs,at,rxyz,denspot,GPU,&
               infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,update_phi,.true.,.true.,.false.,&
               .true.,input%lin%extra_states,itout,0,norder_taylor,input%lin%max_inversion_error,&
               input%calculate_KS_residue,input%calculate_gap,update_kernel,input%lin%coeff_factor, &
@@ -1758,7 +1758,7 @@ end if
 
 
                  ! The self consistency cycle. Here we try to get a self consistent density/potential with the fixed basis.
-                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
+                 call get_coeff(iproc,nproc,input%lin%scf_mode,input%lin%libnegf_on,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
@@ -1775,7 +1775,7 @@ end if
                  deallocate(weight_matrix_)
                  call DIIS_free(vdiis)
               else
-                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
+                 call get_coeff(iproc,nproc,input%lin%scf_mode,input%lin%libnegf_on,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
@@ -1810,7 +1810,7 @@ end if
                  call vcopy(KSwfn%orbs%norbu*tmb%orbs%norbu*input%nspin,tmb%coeff(1,1,1),1,coeff_tmp(1,1,1),1)
 
                  ! The self consistency cycle. Here we try to get a self consistent density/potential with the fixed basis.
-                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
+                 call get_coeff(iproc,nproc,input%lin%scf_mode,input%lin%libnegf_on,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&
@@ -1827,7 +1827,7 @@ end if
                  deallocate(weight_matrix_)
                  call DIIS_free(vdiis)
               else
-                 call get_coeff(iproc,nproc,input%lin%scf_mode,KSwfn%orbs,at,rxyz,denspot,GPU,&
+                 call get_coeff(iproc,nproc,input%lin%scf_mode,input%lin%libnegf_on,KSwfn%orbs,at,rxyz,denspot,GPU,&
                       infoCoeff,energs,nlpsp,input%SIC,tmb,pnrm,calculate_overlap,&
                       invert_overlap_matrix,calculate_pspandkin,update_phi,&
                       calculate_ham,input%lin%extra_states,itout,it_scc,norder_taylor,input%lin%max_inversion_error,&

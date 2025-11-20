@@ -2014,6 +2014,9 @@ lin_kernel:
       When the hybrid mode is used, only the first entry is taken into account.
     RANGE: [1.e-14, 1.e-5]
     default: [1.e-10, 1.e-10]
+  libnegf_on:
+    COMMENT: Turn on libNEGF and have it correct the density.
+    default: false
   linear_method:
     COMMENT: Method to optimize the density kernel
     DESCRIPTION: |
