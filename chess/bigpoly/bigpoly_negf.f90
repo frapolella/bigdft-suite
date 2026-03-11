@@ -38,6 +38,8 @@ module bigpoly_negf
   private
 
   public :: negf_driver
+  public :: scf_solve
+  public :: scf_params_t
 
   type :: scf_params_t
     integer :: max_iterations
@@ -48,6 +50,82 @@ module bigpoly_negf
 
 contains
 
+  ! Main entry point: converts CheSS matrices to NTPoly, reorders into
+  ! device/contact layout, runs the NEGF Fermi level search, and writes
+  ! the resulting density matrix back to CheSS format.
+  subroutine negf_driver(iproc, nproc, comm, &
+                         hmat, hval, smat, sval, kmat, kval, mu)
+    use loadbalancermodule
+    use matrixconversionmodule
+    use permutationmodule
+    use psmatrixalgebramodule
+    use psmatrixmodule
+    use sparsematrix_base, only : sparse_matrix, matrices
+    integer, intent(in) :: iproc, nproc, comm
+    ! chess format matrices
+    type(sparse_matrix), intent(in):: hmat, smat, kmat
+    type(matrices), intent(in) :: hval, sval, kval
+
+    real(ntreal), intent(in) :: mu
+
+    type(matrix_ps) :: H, S, K, K_out, H_reordered, S_reordered, K_reordered
+    integer, dimension(:), allocatable :: order
+    type(permutation_t) :: perm, perm_inv
+    ! type(region_info_t) :: regions
+    integer :: regions(5)
+    real(ntreal) :: mu_final
+    type(scf_params_t) :: scf_params
+    logical :: converged
+    integer :: num_iterations, ii
+
+    ! Create the process grid
+    call constructprocessgrid(comm)
+
+    ! Conversion of Hamiltonian matrix.
+    call chess_to_ntpoly(iproc, nproc, comm, hmat, hval, H, 1)
+    call chess_to_ntpoly(iproc, nproc, comm, smat, sval, S, 1)
+    call chess_to_ntpoly(iproc, nproc, comm, kmat, kval, K, 1)
+
+    allocate(order(K%actual_matrix_dimension))
+    regions = negf_options//'regions'
+    order = negf_options//"reorder"
+
+    call constructdefaultpermutation(perm, h%logical_matrix_dimension)
+
+    perm%index_lookup(:size(order)) = order + 1
+    do ii = 1, h%actual_matrix_dimension
+      perm%reverse_index_lookup(ii) = perm%index_lookup(ii)
+    end do
+
+    call permutematrix(H, H_reordered, perm)
+    call permutematrix(S, S_reordered, perm)
+    call permutematrix(K, K_reordered, perm)
+    call snapmatrixtosparsitypattern(H_reordered, K_reordered)
+    call snapmatrixtosparsitypattern(S_reordered, K_reordered)
+
+    scf_params%max_iterations = negf_options//'mu_iter'
+    scf_params%tolerance = negf_options//'mu_tol'
+    scf_params%bracket_width = 0.1d0
+    scf_params%mu_initial = mu
+
+    call scf_solve(iproc, H_reordered, S_reordered, K_reordered, regions, &
+                   scf_params, mu_final, converged, num_iterations)
+
+    call undopermutematrix(K_reordered, K_out, perm)
+    call ntpoly_to_chess(iproc, nproc, comm, K_out, &
+                         kmat, kval, 1)
+
+    deallocate(order)
+    call destructmatrix(H)
+    call destructmatrix(S)
+    call destructmatrix(K)
+    call destructpermutation(perm)
+    call destructprocessgrid()
+
+  end subroutine negf_driver
+
+  ! Search for the Fermi level (mu) that reproduces the target electron count.
+  ! Uses bisection with linear interpolation on Tr(KS).
   subroutine scf_solve(iproc, H, S, K, regions, params, mu_final, converged, num_iter)
     integer, intent(in) :: iproc
     type(matrix_ps), intent(in) :: H, S
@@ -151,6 +229,8 @@ contains
 
   end subroutine scf_solve
 
+  ! Run a single libNEGF calculation at the given mu. Computes the device
+  ! density and transmission, then assembles K = K_contacts + K_device.
   subroutine run_negf_iteration(Hloc, Sloc, K_contacts, S, K, regions, mu_val, current_trace, iter)
     type(matrix_lsc), intent(in) :: Hloc, Sloc
     type(matrix_ps), intent(in) :: K_contacts, S
@@ -231,55 +311,7 @@ contains
 
   end subroutine run_negf_iteration
 
-  subroutine extract_lnegf(ncol, rowpnt, colind, values, mid, lef1, lef2, rig1, rig2, tlist, trip)
-    integer, intent(in) :: ncol, rowpnt(:), colind(:), mid, lef1, lef2, rig1, rig2
-    complex(kind=8), intent(in) :: values(:)
-    type(tripletlist_c), intent(inout) :: tlist
-    type(triplet_c), intent(inout) :: trip
-    integer :: jj, kk, row
-
-    do jj = 1, ncol
-      do kk = rowpnt(jj), rowpnt(jj+1) - 1
-        row = colind(kk)
-        if (in_region(jj, row, mid, lef1, lef2, rig1, rig2)) then
-          trip%index_column = jj
-          trip%index_row = row
-          trip%point_value = values(kk)
-          call appendtotripletlist(tlist, trip)
-        end if
-      end do
-    end do
-  end subroutine extract_lnegf
-
-  subroutine extract_ntpoly(ncol, rowpnt, colind, values, mid, lef1, lef2, rig1, rig2, tlist, trip)
-    integer, intent(in) :: ncol, rowpnt(:), colind(:), mid, lef1, lef2, rig1, rig2
-    complex(kind=8), intent(in) :: values(:)
-    type(tripletlist_c), intent(inout) :: tlist
-    type(triplet_c), intent(inout) :: trip
-    integer :: jj, kk, row
-
-    do jj = 1, ncol
-      do kk = rowpnt(jj) + 1, rowpnt(jj+1)
-        row = colind(kk)
-        if (.not. in_region(jj, row, mid, lef1, lef2, rig1, rig2)) then
-          trip%index_column = jj
-          trip%index_row = row
-          trip%point_value = values(kk)
-          call appendtotripletlist(tlist, trip)
-        end if
-      end do
-    end do
-  end subroutine extract_ntpoly
-
-  logical function in_region(col, row, mid, lef1, lef2, rig1, rig2)
-    integer, intent(in) :: col, row, mid, lef1, lef2, rig1, rig2
-    in_region = (col <= mid .and. row <= mid) .or. &
-                (col > mid .and. col <= lef1 .and. row <= mid) .or. &
-                (row > mid .and. row <= lef1 .and. col <= mid) .or. &
-                (col > lef2 .and. col <= rig1 .and. row <= mid) .or. &
-                (row > lef2 .and. row <= rig1 .and. col <= mid)
-  end function in_region
-
+  ! Initialize a libNEGF instance and attach it to MPI_COMM_WORLD.
   subroutine setup_negf_local(pnegf)
     use mpi_f08
     type(Tnegf) :: pnegf
@@ -287,6 +319,7 @@ contains
     call set_mpi_bare_comm(pnegf, MPI_COMM_WORLD)
   end subroutine setup_negf_local
 
+  ! Write transmission(E) to tunneling_iter_NNN.dat for the current iteration.
   subroutine write_transmission_data(transmission, emin, estep, iter, mu)
     real(kind(1.d0)), dimension(:,:), intent(in) :: transmission
     real(kind(1.d0)), intent(in) :: emin, estep, mu
@@ -308,75 +341,58 @@ contains
 
   end subroutine write_transmission_data
 
-  subroutine negf_driver(iproc, nproc, comm, &
-                         hmat, hval, smat, sval, kmat, kval, mu)
-    use loadbalancermodule
-    use matrixconversionmodule
-    use permutationmodule
-    use psmatrixalgebramodule
-    use psmatrixmodule
-    use sparsematrix_base, only : sparse_matrix, matrices
-    integer, intent(in) :: iproc, nproc, comm
-    ! chess format matrices
-    type(sparse_matrix), intent(in):: hmat, smat, kmat
-    type(matrices), intent(in) :: hval, sval, kval
+  ! Extract device-region elements from a libNEGF CSC sparse matrix into
+  ! an NTPoly triplet list (1-indexed rowpnt, keeps elements inside the region).
+  subroutine extract_lnegf(ncol, rowpnt, colind, values, mid, lef1, lef2, rig1, rig2, tlist, trip)
+    integer, intent(in) :: ncol, rowpnt(:), colind(:), mid, lef1, lef2, rig1, rig2
+    complex(kind=8), intent(in) :: values(:)
+    type(tripletlist_c), intent(inout) :: tlist
+    type(triplet_c), intent(inout) :: trip
+    integer :: jj, kk, row
 
-    real(ntreal), intent(in) :: mu
-
-    type(matrix_ps) :: H, S, K, K_out, H_reordered, S_reordered, K_reordered
-    integer, dimension(:), allocatable :: order
-    type(permutation_t) :: perm, perm_inv
-    ! type(region_info_t) :: regions
-    integer :: regions(5)
-    real(ntreal) :: mu_final
-    type(scf_params_t) :: scf_params
-    logical :: converged
-    integer :: num_iterations, ii
-
-    ! Create the process grid
-    call constructprocessgrid(comm)
-
-    ! Conversion of Hamiltonian matrix.
-    call chess_to_ntpoly(iproc, nproc, comm, hmat, hval, H, 1)
-    call chess_to_ntpoly(iproc, nproc, comm, smat, sval, S, 1)
-    call chess_to_ntpoly(iproc, nproc, comm, kmat, kval, K, 1)
-
-    allocate(order(K%actual_matrix_dimension))
-    regions = negf_options//'regions'
-    order = negf_options//"reorder"
-
-    call constructdefaultpermutation(perm, h%logical_matrix_dimension)
-
-    perm%index_lookup(:size(order)) = order + 1
-    do ii = 1, h%actual_matrix_dimension
-      perm%reverse_index_lookup(ii) = perm%index_lookup(ii)
+    do jj = 1, ncol
+      do kk = rowpnt(jj), rowpnt(jj+1) - 1
+        row = colind(kk)
+        if (in_region(jj, row, mid, lef1, lef2, rig1, rig2)) then
+          trip%index_column = jj
+          trip%index_row = row
+          trip%point_value = values(kk)
+          call appendtotripletlist(tlist, trip)
+        end if
+      end do
     end do
+  end subroutine extract_lnegf
 
-    call permutematrix(H, H_reordered, perm)
-    call permutematrix(S, S_reordered, perm)
-    call permutematrix(K, K_reordered, perm)
-    call snapmatrixtosparsitypattern(H_reordered, K_reordered)
-    call snapmatrixtosparsitypattern(S_reordered, K_reordered)
+  ! Extract contact-region elements from an NTPoly CSC sparse matrix into
+  ! a triplet list (0-indexed rowpnt, keeps elements outside the device region).
+  subroutine extract_ntpoly(ncol, rowpnt, colind, values, mid, lef1, lef2, rig1, rig2, tlist, trip)
+    integer, intent(in) :: ncol, rowpnt(:), colind(:), mid, lef1, lef2, rig1, rig2
+    complex(kind=8), intent(in) :: values(:)
+    type(tripletlist_c), intent(inout) :: tlist
+    type(triplet_c), intent(inout) :: trip
+    integer :: jj, kk, row
 
-    scf_params%max_iterations = negf_options//'mu_iter'
-    scf_params%tolerance = negf_options//'mu_tol'
-    scf_params%bracket_width = 0.5d0
-    scf_params%mu_initial = mu
+    do jj = 1, ncol
+      do kk = rowpnt(jj) + 1, rowpnt(jj+1)
+        row = colind(kk)
+        if (.not. in_region(jj, row, mid, lef1, lef2, rig1, rig2)) then
+          trip%index_column = jj
+          trip%index_row = row
+          trip%point_value = values(kk)
+          call appendtotripletlist(tlist, trip)
+        end if
+      end do
+    end do
+  end subroutine extract_ntpoly
 
-    call scf_solve(iproc, H_reordered, S_reordered, K_reordered, regions, &
-                   scf_params, mu_final, converged, num_iterations)
-
-    call undopermutematrix(K_reordered, K_out, perm)
-    call ntpoly_to_chess(iproc, nproc, comm, K_out, &
-                         kmat, kval, 1)
-
-    deallocate(order)
-    call destructmatrix(H)
-    call destructmatrix(S)
-    call destructmatrix(K)
-    call destructpermutation(perm)
-    call destructprocessgrid()
-
-  end subroutine negf_driver
+  ! True if (col, row) belongs to the device region or its coupling to contacts.
+  logical function in_region(col, row, mid, lef1, lef2, rig1, rig2)
+    integer, intent(in) :: col, row, mid, lef1, lef2, rig1, rig2
+    in_region = (col <= mid .and. row <= mid) .or. &
+                (col > mid .and. col <= lef1 .and. row <= mid) .or. &
+                (row > mid .and. row <= lef1 .and. col <= mid) .or. &
+                (col > lef2 .and. col <= rig1 .and. row <= mid) .or. &
+                (row > lef2 .and. row <= rig1 .and. col <= mid)
+  end function in_region
 
 end module bigpoly_negf
